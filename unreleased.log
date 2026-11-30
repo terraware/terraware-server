@@ -1,3 +1,4 @@
+f1f6d454 Describe squash-merge-ready commit messages in AGENTS.md (#5539)
 0d268b52 SW-9377 Record seed bank custom purposes in withdrawal events (#5526)
 a4e59803 SW-9377 Show seed bank custom purposes in search and history (#5525)
 fd14b109 SW-9377 Store custom purposes for Other seed bank withdrawals (#5524)
