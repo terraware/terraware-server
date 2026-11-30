@@ -1,5 +1,6 @@
 package com.terraformation.backend.tracking.scenario
 
+import com.terraformation.backend.tracking.model.BiomassStatsModel
 import com.terraformation.backend.tracking.model.ObservationMonitoringPlotResultsModel
 import com.terraformation.backend.tracking.model.ObservationResultsDepth
 import com.terraformation.backend.tracking.model.ObservationResultsModel
@@ -225,6 +226,9 @@ class ExpectedSiteResultStep(
               assertions,
               observation,
           ) {
+        fun biomassStats(expected: BiomassStatsModel?) =
+            expect("biomass stats", expected) { it.biomassStats }
+
         fun pending(expected: Boolean) = expect("pending", expected) { it.pending }
       }
     }

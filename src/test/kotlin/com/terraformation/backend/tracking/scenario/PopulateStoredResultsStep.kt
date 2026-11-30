@@ -13,8 +13,10 @@ import com.terraformation.backend.db.tracking.SubstratumId
 import com.terraformation.backend.db.tracking.tables.references.MONITORING_PLOT_HISTORIES
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATIONS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_PLOTS
+import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_PLOT_RESULTS
 import com.terraformation.backend.db.tracking.tables.references.STRATUM_HISTORIES
 import com.terraformation.backend.db.tracking.tables.references.SUBSTRATUM_HISTORIES
+import com.terraformation.backend.tracking.model.BiomassStatsModel
 import java.math.BigDecimal
 
 class PopulateStoredResultsStep(
@@ -335,6 +337,27 @@ class PopulateStoredResultsStep(
           monitoringPlotId = plotId,
           observationId = observationId,
       )
+    }
+
+    fun biomassStats(stats: BiomassStatsModel) {
+      dslContext
+          .update(OBSERVATION_PLOT_RESULTS)
+          .set(OBSERVATION_PLOT_RESULTS.MAX_TREE_DBH_CM, stats.maxTreeDbhCm)
+          .set(OBSERVATION_PLOT_RESULTS.MAX_TREE_HEIGHT_M, stats.maxTreeHeightM)
+          .set(OBSERVATION_PLOT_RESULTS.MEAN_TREE_DBH_CM, stats.meanTreeDbhCm)
+          .set(OBSERVATION_PLOT_RESULTS.MEAN_TREE_HEIGHT_M, stats.meanTreeHeightM)
+          .set(OBSERVATION_PLOT_RESULTS.MIN_TREE_DBH_CM, stats.minTreeDbhCm)
+          .set(OBSERVATION_PLOT_RESULTS.MIN_TREE_HEIGHT_M, stats.minTreeHeightM)
+          .set(OBSERVATION_PLOT_RESULTS.NUM_LARGE_TREES, stats.numLargeTrees)
+          .set(OBSERVATION_PLOT_RESULTS.NUM_SHRUB_SPECIES, stats.numShrubSpecies)
+          .set(OBSERVATION_PLOT_RESULTS.NUM_SHRUBS, stats.numShrubs)
+          .set(OBSERVATION_PLOT_RESULTS.NUM_TREE_SPECIES, stats.numTreeSpecies)
+          .set(OBSERVATION_PLOT_RESULTS.NUM_TREES, stats.numTrees)
+          .set(OBSERVATION_PLOT_RESULTS.SHRUBS_PER_HECTARE, stats.shrubsPerHectare)
+          .set(OBSERVATION_PLOT_RESULTS.TREES_PER_HECTARE, stats.treesPerHectare)
+          .where(OBSERVATION_PLOT_RESULTS.OBSERVATION_ID.eq(observationId))
+          .and(OBSERVATION_PLOT_RESULTS.MONITORING_PLOT_ID.eq(plotId))
+          .execute()
     }
 
     fun t0Density(species: Int, density: BigDecimal) {

@@ -3,6 +3,7 @@ package com.terraformation.backend.tracking.db
 import com.terraformation.backend.db.tracking.ObservationState
 import com.terraformation.backend.db.tracking.ObservationType
 import com.terraformation.backend.tracking.db.observationStore.BaseObservationStoreTest
+import com.terraformation.backend.tracking.model.BiomassStatsModel
 import com.terraformation.backend.tracking.model.ObservationResultsDepth
 import com.terraformation.backend.tracking.scenario.ExpectedAggregatedResult
 import com.terraformation.backend.tracking.scenario.ExpectedObservationResult
@@ -48,6 +49,24 @@ class ObservationResultsStoreV2BiomassTest : BaseObservationStoreTest() {
           }
         }
       }
+      val plotStats =
+          BiomassStatsModel(
+              maxTreeDbhCm = BigDecimal("70.0"),
+              maxTreeHeightM = BigDecimal("25.0"),
+              meanHerbaceousCoverPercent = null,
+              meanTreeDbhCm = BigDecimal("50.5"),
+              meanTreeHeightM = BigDecimal("20.2"),
+              minTreeDbhCm = BigDecimal("10.1"),
+              minTreeHeightM = BigDecimal("5.0"),
+              numLargeTrees = 1,
+              numPlotsObserved = 1,
+              numShrubSpecies = 2,
+              numShrubs = 3,
+              numTreeSpecies = 4,
+              numTrees = 5,
+              shrubsPerHectare = BigDecimal("1.5"),
+              treesPerHectare = BigDecimal("2.5"),
+          )
       populateStoredResults(2, pending = true) {
         site {
           counts(totalLive = 12, totalDead = 2, permanentLive = 6)
@@ -68,6 +87,7 @@ class ObservationResultsStoreV2BiomassTest : BaseObservationStoreTest() {
                 counts(totalLive = 6, totalDead = 1, permanentLive = permanentLive)
                 species(1, totalLive = 6, permanentLive = permanentLive)
                 species(2, totalDead = 1)
+                biomassStats(plotStats)
               }
             }
           }
@@ -100,6 +120,7 @@ class ObservationResultsStoreV2BiomassTest : BaseObservationStoreTest() {
                   plotsExactly(number.toLong())
                   plot(number.toLong()) {
                     biomassCounts(live = 6, dead = 1, permanentLive = permanentLive)
+                    biomassStats(plotStats)
                     pending(true)
                   }
                 }
