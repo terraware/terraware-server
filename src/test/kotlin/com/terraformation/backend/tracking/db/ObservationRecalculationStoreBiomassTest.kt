@@ -386,6 +386,12 @@ class ObservationRecalculationStoreBiomassTest : BaseObservationStoreTest() {
           }
         }
         stratum(2) { substratum(2) { plot(4) } }
+        stratum(3) {
+          substratum(3) {
+            plot(5)
+            plot(6)
+          }
+        }
       }
       observation(
           1,
@@ -413,6 +419,16 @@ class ObservationRecalculationStoreBiomassTest : BaseObservationStoreTest() {
         plot(4, herbaceousCoverPercent = 40) {
           tree(1, diameterAtBreastHeightCm = BigDecimal(5), heightM = BigDecimal(5))
         }
+        plot(5) {
+          listOf("0.6", "0.7", "0.7").map(::BigDecimal).forEach { measurement ->
+            tree(1, diameterAtBreastHeightCm = measurement, heightM = measurement)
+          }
+        }
+        plot(6) {
+          listOf("11.4", "11.4", "11.5").map(::BigDecimal).forEach { measurement ->
+            tree(1, diameterAtBreastHeightCm = measurement, heightM = measurement)
+          }
+        }
       }
     }
 
@@ -430,6 +446,11 @@ class ObservationRecalculationStoreBiomassTest : BaseObservationStoreTest() {
         pending(true)
         noBiomassStats()
       }
+      stratum(3) {
+        counts(6, permanentLive = 6)
+        pending(true)
+        noBiomassStats()
+      }
     }
 
     // An ended observation's stratum values are computed from its completed plots only.
@@ -441,6 +462,14 @@ class ObservationRecalculationStoreBiomassTest : BaseObservationStoreTest() {
         counts(3, totalDead = 2, permanentLive = 3)
         pending(true)
         biomassStats(
+            maxTreeDbhCm = BigDecimal("70.0"),
+            maxTreeHeightM = BigDecimal("20.0"),
+            // Plot 1's mean of 69.95 is rounded half-up after averaging.
+            meanTreeDbhCm = BigDecimal("70.0"),
+            // Plot 2's null mean is skipped.
+            meanTreeHeightM = BigDecimal("15.0"),
+            minTreeDbhCm = BigDecimal("69.9"),
+            minTreeHeightM = BigDecimal("10.0"),
             numLargeTrees = 1,
             numShrubSpecies = 1,
             numShrubs = 1,
@@ -457,9 +486,34 @@ class ObservationRecalculationStoreBiomassTest : BaseObservationStoreTest() {
       stratum(2) {
         counts(1, permanentLive = 1)
         pending(true)
-        biomassStats(numTreeSpecies = 1, numTrees = 1, treesPerHectare = BigDecimal("11.1"))
+        biomassStats(
+            maxTreeDbhCm = BigDecimal("5.0"),
+            maxTreeHeightM = BigDecimal("5.0"),
+            meanTreeDbhCm = BigDecimal("5.0"),
+            meanTreeHeightM = BigDecimal("5.0"),
+            minTreeDbhCm = BigDecimal("5.0"),
+            minTreeHeightM = BigDecimal("5.0"),
+            numTreeSpecies = 1,
+            numTrees = 1,
+            treesPerHectare = BigDecimal("11.1"),
+        )
         meanHerbaceousCoverPercent(BigDecimal("40.0"))
         numPlotsObserved(1)
+      }
+      stratum(3) {
+        counts(6, permanentLive = 6)
+        pending(true)
+        biomassStats(
+            maxTreeDbhCm = BigDecimal("11.5"),
+            maxTreeHeightM = BigDecimal("11.5"),
+            meanTreeDbhCm = BigDecimal("6.1"),
+            meanTreeHeightM = BigDecimal("6.1"),
+            minTreeDbhCm = BigDecimal("0.6"),
+            minTreeHeightM = BigDecimal("0.6"),
+            numTreeSpecies = 1,
+            numTrees = 6,
+            treesPerHectare = BigDecimal("33.3"),
+        )
       }
     }
   }
