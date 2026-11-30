@@ -156,18 +156,6 @@ class RemoteGoogleDriveWriter(
     return result.id
   }
 
-  override fun getFileContentType(googleFileId: String): String? {
-    return driveClient.files().get(googleFileId).setSupportsAllDrives(true).execute().mimeType
-  }
-
-  override fun downloadFile(googleFileId: String): InputStream {
-    return driveClient
-        .files()
-        .get(googleFileId)
-        .setSupportsAllDrives(true)
-        .executeMediaAsInputStream()
-  }
-
   /** Copies a file from a [FileStore] to Google Drive. */
   override fun copyFile(
       driveId: String,

@@ -95,14 +95,6 @@ class LocalGoogleDriveWriter(
     return id
   }
 
-  override fun getFileContentType(googleFileId: String): String? =
-      entries[googleFileId]?.contentType
-
-  override fun downloadFile(googleFileId: String): InputStream {
-    val entry = entries[googleFileId] ?: throw NoSuchFileException(googleFileId)
-    return fileStore.read(storageUrlFor(entry.path, entry.fileId))
-  }
-
   override fun copyFile(
       driveId: String,
       parentFolderId: String,

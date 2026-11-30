@@ -15,7 +15,6 @@ import com.terraformation.backend.documentproducer.db.VariableNotFoundException
 import com.terraformation.backend.documentproducer.db.VariableNotListException
 import com.terraformation.backend.documentproducer.db.VariableTypeMismatchException
 import com.terraformation.backend.documentproducer.db.VariableValueInvalidException
-import java.lang.Exception
 import java.math.BigDecimal
 import java.net.URI
 import java.time.LocalDate
@@ -199,9 +198,6 @@ sealed interface Variable : BaseVariable {
       oldValue: VariableValue<*, *>,
       newRowValueId: VariableValueId?,
   ): NewValue?
-
-  /** Returns a sequence of this variable and its descendents, if any. */
-  fun walkTree(): Sequence<Variable> = sequenceOf(this)
 }
 
 /**
@@ -560,11 +556,6 @@ data class SectionVariable(
       null
     }
   }
-
-  override fun walkTree(): Sequence<Variable> = sequence {
-    yield(this@SectionVariable)
-    children.forEach { child -> yieldAll(child.walkTree()) }
-  }
 }
 
 data class TableColumn(
@@ -599,11 +590,6 @@ data class TableVariable(
     } else {
       null
     }
-  }
-
-  override fun walkTree(): Sequence<Variable> = sequence {
-    yield(this@TableVariable)
-    columns.forEach { column -> yieldAll(column.variable.walkTree()) }
   }
 }
 

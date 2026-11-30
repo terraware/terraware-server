@@ -1,8 +1,4 @@
 spring:
-  ai:
-    openai:
-      api-key:
-
   security:
     oauth2:
       client:
