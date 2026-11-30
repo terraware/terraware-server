@@ -14,6 +14,7 @@ import com.terraformation.backend.db.tracking.tables.references.MONITORING_PLOT_
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATIONS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_PLOTS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_PLOT_RESULTS
+import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_STRATUM_RESULTS
 import com.terraformation.backend.db.tracking.tables.references.STRATUM_HISTORIES
 import com.terraformation.backend.db.tracking.tables.references.SUBSTRATUM_HISTORIES
 import com.terraformation.backend.tracking.model.BiomassStatsModel
@@ -200,6 +201,32 @@ class PopulateStoredResultsStep(
       private val stratumId: StratumId?,
       private val stratumHistoryId: StratumHistoryId,
   ) : ExpectedResult() {
+    fun biomassStats(stats: BiomassStatsModel) {
+      dslContext
+          .update(OBSERVATION_STRATUM_RESULTS)
+          .set(OBSERVATION_STRATUM_RESULTS.MAX_TREE_DBH_CM, stats.maxTreeDbhCm)
+          .set(OBSERVATION_STRATUM_RESULTS.MAX_TREE_HEIGHT_M, stats.maxTreeHeightM)
+          .set(
+              OBSERVATION_STRATUM_RESULTS.MEAN_HERBACEOUS_COVER_PERCENT,
+              stats.meanHerbaceousCoverPercent,
+          )
+          .set(OBSERVATION_STRATUM_RESULTS.MEAN_TREE_DBH_CM, stats.meanTreeDbhCm)
+          .set(OBSERVATION_STRATUM_RESULTS.MEAN_TREE_HEIGHT_M, stats.meanTreeHeightM)
+          .set(OBSERVATION_STRATUM_RESULTS.MIN_TREE_DBH_CM, stats.minTreeDbhCm)
+          .set(OBSERVATION_STRATUM_RESULTS.MIN_TREE_HEIGHT_M, stats.minTreeHeightM)
+          .set(OBSERVATION_STRATUM_RESULTS.NUM_LARGE_TREES, stats.numLargeTrees)
+          .set(OBSERVATION_STRATUM_RESULTS.NUM_PLOTS_OBSERVED, stats.numPlotsObserved)
+          .set(OBSERVATION_STRATUM_RESULTS.NUM_SHRUB_SPECIES, stats.numShrubSpecies)
+          .set(OBSERVATION_STRATUM_RESULTS.NUM_SHRUBS, stats.numShrubs)
+          .set(OBSERVATION_STRATUM_RESULTS.NUM_TREE_SPECIES, stats.numTreeSpecies)
+          .set(OBSERVATION_STRATUM_RESULTS.NUM_TREES, stats.numTrees)
+          .set(OBSERVATION_STRATUM_RESULTS.SHRUBS_PER_HECTARE, stats.shrubsPerHectare)
+          .set(OBSERVATION_STRATUM_RESULTS.TREES_PER_HECTARE, stats.treesPerHectare)
+          .where(OBSERVATION_STRATUM_RESULTS.OBSERVATION_ID.eq(observationId))
+          .and(OBSERVATION_STRATUM_RESULTS.STRATUM_HISTORY_ID.eq(stratumHistoryId))
+          .execute()
+    }
+
     fun substratum(number: Int, init: Substratum.() -> Unit): Substratum {
       val substratumId = scenario.substratumIds.getValue(number)
       val substratumHistoryId =

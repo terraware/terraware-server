@@ -67,6 +67,25 @@ class ObservationResultsStoreV2BiomassTest : BaseObservationStoreTest() {
               shrubsPerHectare = BigDecimal("1.5"),
               treesPerHectare = BigDecimal("2.5"),
           )
+      val stratumStats =
+          BiomassStatsModel(
+              maxTreeDbhCm = BigDecimal("70.0"),
+              maxTreeHeightM = BigDecimal("25.0"),
+              meanHerbaceousCoverPercent = BigDecimal("33.3"),
+              meanTreeDbhCm = BigDecimal("50.5"),
+              meanTreeHeightM = BigDecimal("20.2"),
+              minTreeDbhCm = BigDecimal("10.1"),
+              minTreeHeightM = BigDecimal("5.0"),
+              numLargeTrees = 2,
+              numPlotsObserved = 2,
+              numShrubSpecies = 4,
+              numShrubs = 6,
+              numTreeSpecies = 8,
+              numTrees = 10,
+              shrubsPerHectare = BigDecimal("1.5"),
+              treesPerHectare = BigDecimal("2.5"),
+          )
+
       populateStoredResults(2, pending = true) {
         site {
           counts(totalLive = 12, totalDead = 2, permanentLive = 6)
@@ -79,6 +98,7 @@ class ObservationResultsStoreV2BiomassTest : BaseObservationStoreTest() {
             counts(totalLive = 6, totalDead = 1, permanentLive = permanentLive)
             species(1, totalLive = 6, permanentLive = permanentLive)
             species(2, totalDead = 1)
+            biomassStats(stratumStats)
             substratum(number) {
               counts(totalLive = 6, totalDead = 1, permanentLive = permanentLive)
               species(1, totalLive = 6, permanentLive = permanentLive)
@@ -112,6 +132,7 @@ class ObservationResultsStoreV2BiomassTest : BaseObservationStoreTest() {
               val permanentLive = if (number == 1) 6 else 0
               stratum(number) {
                 biomassCounts(live = 6, dead = 1, permanentLive = permanentLive)
+                biomassStats(stratumStats)
                 pending(true)
                 substrataExactly(number)
                 substratum(number) {

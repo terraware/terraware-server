@@ -258,6 +258,11 @@ data class ObservationSubstratumResultsModel(
 data class ObservationStratumResultsModel(
     override val anyPlotsCompleted: Boolean,
     val areaHa: BigDecimal,
+    /**
+     * Biomass statistics for this stratum. Null for plant monitoring and ad hoc observations; field
+     * values are null until the observation is completed or ended.
+     */
+    val biomassStats: BiomassStatsModel?,
     val completedTime: Instant?,
     override val estimatedPlants: Int?,
     val name: String,

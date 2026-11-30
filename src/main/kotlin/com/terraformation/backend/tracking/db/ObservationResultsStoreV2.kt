@@ -76,6 +76,9 @@ class ObservationResultsStoreV2(private val dslContext: DSLContext) {
           )
           .`as`("scheduled_biomass")
 
+  private val biomassObservationTypes =
+      setOf(ObservationType.BiomassMeasurements, ObservationType.BaselineSurvey)
+
   /**
    * The planting site history whose map an observation's plots are reported against. Upcoming
    * observations don't have a history ID yet (it's assigned when they start) but can already have
@@ -445,13 +448,7 @@ class ObservationResultsStoreV2(private val dslContext: DSLContext) {
             ObservationMonitoringPlotResultsModel(
                 biomassDetails = biomassDetails,
                 biomassStats =
-                    if (
-                        record[OBSERVATIONS.OBSERVATION_TYPE_ID] in
-                            setOf(
-                                ObservationType.BiomassMeasurements,
-                                ObservationType.BaselineSurvey,
-                            )
-                    ) {
+                    if (record[OBSERVATIONS.OBSERVATION_TYPE_ID] in biomassObservationTypes) {
                       BiomassStatsModel(
                           maxTreeDbhCm = record[OBSERVATION_PLOT_RESULTS.MAX_TREE_DBH_CM],
                           maxTreeHeightM = record[OBSERVATION_PLOT_RESULTS.MAX_TREE_HEIGHT_M],
@@ -762,12 +759,29 @@ class ObservationResultsStoreV2(private val dslContext: DSLContext) {
                     stratumPlantingCompletedField,
                     STRATUM_HISTORIES.plantingSiteHistories.plantingSites
                         .SURVIVAL_RATE_INCLUDES_TEMP_PLOTS,
+                    OBSERVATIONS.IS_AD_HOC,
+                    OBSERVATIONS.OBSERVATION_TYPE_ID,
+                    OBSERVATION_STRATUM_RESULTS.MAX_TREE_DBH_CM,
+                    OBSERVATION_STRATUM_RESULTS.MAX_TREE_HEIGHT_M,
+                    OBSERVATION_STRATUM_RESULTS.MEAN_HERBACEOUS_COVER_PERCENT,
+                    OBSERVATION_STRATUM_RESULTS.MEAN_TREE_DBH_CM,
+                    OBSERVATION_STRATUM_RESULTS.MEAN_TREE_HEIGHT_M,
+                    OBSERVATION_STRATUM_RESULTS.MIN_TREE_DBH_CM,
+                    OBSERVATION_STRATUM_RESULTS.MIN_TREE_HEIGHT_M,
                     OBSERVATION_STRATUM_RESULTS.NEEDS_RECALCULATION,
+                    OBSERVATION_STRATUM_RESULTS.NUM_LARGE_TREES,
+                    OBSERVATION_STRATUM_RESULTS.NUM_PLOTS_OBSERVED,
+                    OBSERVATION_STRATUM_RESULTS.NUM_SHRUB_SPECIES,
+                    OBSERVATION_STRATUM_RESULTS.NUM_SHRUBS,
+                    OBSERVATION_STRATUM_RESULTS.NUM_TREE_SPECIES,
+                    OBSERVATION_STRATUM_RESULTS.NUM_TREES,
+                    OBSERVATION_STRATUM_RESULTS.SHRUBS_PER_HECTARE,
                     OBSERVATION_STRATUM_RESULTS.SURVIVAL_RATE,
                     OBSERVATION_STRATUM_RESULTS.SURVIVAL_RATE_STD_DEV,
                     OBSERVATION_STRATUM_RESULTS.PLANT_DENSITY,
                     OBSERVATION_STRATUM_RESULTS.PLANT_DENSITY_STD_DEV,
                     OBSERVATION_STRATUM_RESULTS.OBSERVED_DENSITY,
+                    OBSERVATION_STRATUM_RESULTS.TREES_PER_HECTARE,
                     observationStratumVariabilityField,
                 )
                 .from(STRATUM_HISTORIES)
@@ -854,6 +868,32 @@ class ObservationResultsStoreV2(private val dslContext: DSLContext) {
             ObservationStratumResultsModel(
                 anyPlotsCompleted = anyCompleted,
                 areaHa = areaHa,
+                biomassStats =
+                    if (
+                        record[OBSERVATIONS.OBSERVATION_TYPE_ID] in biomassObservationTypes &&
+                            record[OBSERVATIONS.IS_AD_HOC] == false
+                    ) {
+                      BiomassStatsModel(
+                          maxTreeDbhCm = record[OBSERVATION_STRATUM_RESULTS.MAX_TREE_DBH_CM],
+                          maxTreeHeightM = record[OBSERVATION_STRATUM_RESULTS.MAX_TREE_HEIGHT_M],
+                          meanHerbaceousCoverPercent =
+                              record[OBSERVATION_STRATUM_RESULTS.MEAN_HERBACEOUS_COVER_PERCENT],
+                          meanTreeDbhCm = record[OBSERVATION_STRATUM_RESULTS.MEAN_TREE_DBH_CM],
+                          meanTreeHeightM = record[OBSERVATION_STRATUM_RESULTS.MEAN_TREE_HEIGHT_M],
+                          minTreeDbhCm = record[OBSERVATION_STRATUM_RESULTS.MIN_TREE_DBH_CM],
+                          minTreeHeightM = record[OBSERVATION_STRATUM_RESULTS.MIN_TREE_HEIGHT_M],
+                          numLargeTrees = record[OBSERVATION_STRATUM_RESULTS.NUM_LARGE_TREES],
+                          numPlotsObserved = record[OBSERVATION_STRATUM_RESULTS.NUM_PLOTS_OBSERVED],
+                          numShrubSpecies = record[OBSERVATION_STRATUM_RESULTS.NUM_SHRUB_SPECIES],
+                          numShrubs = record[OBSERVATION_STRATUM_RESULTS.NUM_SHRUBS],
+                          numTreeSpecies = record[OBSERVATION_STRATUM_RESULTS.NUM_TREE_SPECIES],
+                          numTrees = record[OBSERVATION_STRATUM_RESULTS.NUM_TREES],
+                          shrubsPerHectare = record[OBSERVATION_STRATUM_RESULTS.SHRUBS_PER_HECTARE],
+                          treesPerHectare = record[OBSERVATION_STRATUM_RESULTS.TREES_PER_HECTARE],
+                      )
+                    } else {
+                      null
+                    },
                 completedTime = completedTime,
                 estimatedPlants = estimatedPlants,
                 name = record[STRATUM_HISTORIES.NAME.asNonNullable()],
