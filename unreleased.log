@@ -1,3 +1,6 @@
+0d268b52 SW-9377 Record seed bank custom purposes in withdrawal events (#5526)
+a4e59803 SW-9377 Show seed bank custom purposes in search and history (#5525)
+fd14b109 SW-9377 Store custom purposes for Other seed bank withdrawals (#5524)
 f87aef87 Add test coverage and layout rules to test-engineer agent (#5538)
 1de7f7aa SW-9358 Complete observation when replacement leaves only completed plots (#5532)
 afc4f143 SW-9358 Delete observation when plot replacement leaves it empty (#5531)
