@@ -46,9 +46,12 @@ class StratumPlotAllocator(
       throw StratumFullException(stratum.id)
     }
 
+    val chosenPermanentPlotIds =
+        stratum.choosePermanentPlots(requestedSubstratumIds, observationType)
+
     if (!plan.isShortfall) {
       return Allocation(
-          permanentPlotIds = stratum.choosePermanentPlots(requestedSubstratumIds, observationType),
+          permanentPlotIds = chosenPermanentPlotIds,
           temporaryPlotBoundaries =
               stratum.chooseTemporaryPlots(
                   requestedSubstratumIds,
@@ -66,7 +69,7 @@ class StratumPlotAllocator(
             .take(plan.numPermanent)
             .map { it.id }
             .toSet()
-            .intersect(stratum.choosePermanentPlots(requestedSubstratumIds, observationType))
+            .intersect(chosenPermanentPlotIds)
 
     return Allocation(
         permanentPlotIds = permanentPlotIds,
