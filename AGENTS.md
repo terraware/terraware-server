@@ -41,7 +41,7 @@ If the repo is using jj, you can use jj commands to manage the stack of revision
 
 Unless specifically requested by a human, once a PR has been created and a human has started reviewing it, don't amend, squash, or otherwise rewrite its existing commits. Add new commits on top instead, so reviewers can see exactly what changed in response to their comments.
 
-Write every commit message so it can be used unchanged as the squash-merge message: an imperative title, then a body that says why the change is needed, wrapped at 79 columns. Keep any `Co-authored-by:` trailer on its own unwrapped line at the end. When a human asks you to squash a PR, squash it to a single commit whose message describes the PR's final diff, not the first draft or the review history.
+Write each PR's first commit message so it can be used unchanged as the squash-merge message: an imperative title, then a body that says why the change is needed, wrapped at 79 columns. Later commits that address review comments can describe just their own change. Keep any `Co-authored-by:` trailer on its own unwrapped line at the end. When a human asks you to squash a PR, squash it to a single commit whose message describes the PR's final diff, not the first draft or the review history.
 
 Only push or submit PRs if the user specifically requests it or if you are running as an automated job specifically intended to create pull requests; otherwise the user will create the PRs manually.
 
