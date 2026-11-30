@@ -1,3 +1,4 @@
+f87aef87 Add test coverage and layout rules to test-engineer agent (#5538)
 1de7f7aa SW-9358 Complete observation when replacement leaves only completed plots (#5532)
 afc4f143 SW-9358 Delete observation when plot replacement leaves it empty (#5531)
 fc004c21 Update dependencies (#5534)
