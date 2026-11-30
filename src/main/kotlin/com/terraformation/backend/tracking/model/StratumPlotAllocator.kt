@@ -96,10 +96,6 @@ class StratumPlotAllocator(
    * Returns how many permanent and temporary plots fit in the stratum for its configured counts.
    */
   fun countPlaceable(): PlaceablePlotCounts {
-    if (stratum.substrata.isEmpty()) {
-      return PlaceablePlotCounts(numPermanentPlots = 0, numTemporaryPlots = 0)
-    }
-
     val plan = planAllocation(stratum)
     return PlaceablePlotCounts(
         numPermanentPlots = plan.numPermanent,
