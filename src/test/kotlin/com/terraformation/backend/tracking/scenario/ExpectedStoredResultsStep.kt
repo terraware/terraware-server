@@ -20,6 +20,7 @@ import com.terraformation.backend.db.tracking.tables.references.OBSERVED_STRATUM
 import com.terraformation.backend.db.tracking.tables.references.OBSERVED_SUBSTRATUM_SPECIES_TOTALS
 import com.terraformation.backend.db.tracking.tables.references.STRATUM_HISTORIES
 import com.terraformation.backend.db.tracking.tables.references.SUBSTRATUM_HISTORIES
+import java.math.BigDecimal
 import org.jooq.Record
 import org.jooq.Table
 import org.jooq.TableRecord
@@ -228,6 +229,38 @@ class ExpectedStoredResultsStep(val scenario: ObservationScenario, val observati
     fun plantingDensity(expected: Int?) = expect("plant_density", expected)
 
     fun survivalRate(expected: Int?) = expect("survival_rate", expected)
+
+    fun biomassStats(
+        numLargeTrees: Int = 0,
+        numShrubSpecies: Int = 0,
+        numShrubs: Int = 0,
+        numTreeSpecies: Int = 0,
+        numTrees: Int = 0,
+        shrubsPerHectare: BigDecimal = BigDecimal("0.0"),
+        treesPerHectare: BigDecimal = BigDecimal("0.0"),
+    ) {
+      expect("num_large_trees", numLargeTrees)
+      expect("num_shrub_species", numShrubSpecies)
+      expect("num_shrubs", numShrubs)
+      expect("num_tree_species", numTreeSpecies)
+      expect("num_trees", numTrees)
+      expect("shrubs_per_hectare", shrubsPerHectare)
+      expect("trees_per_hectare", treesPerHectare)
+    }
+
+    fun noBiomassStats() {
+      listOf(
+              "num_large_trees",
+              "num_shrub_species",
+              "num_shrubs",
+              "num_tree_species",
+              "num_trees",
+              "shrubs_per_hectare",
+              "trees_per_hectare",
+          )
+          .filter { identity.field(it) != null }
+          .forEach { expect(it, null) }
+    }
 
     fun noPlantMonitoringMetrics() {
       listOf(

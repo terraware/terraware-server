@@ -1,5 +1,6 @@
 package com.terraformation.backend.db
 
+import java.math.BigDecimal
 import java.util.Locale
 import org.jooq.Collation
 import org.jooq.DSLContext
@@ -68,6 +69,9 @@ val Locale.collation: Collation
 
     return DSL.collation(collationName)
   }
+
+/** Rounds a numeric field to the given number of decimal places. */
+fun Field<BigDecimal?>.rounded(decimals: Int): Field<BigDecimal?> = DSL.round(this, decimals)
 
 /** Wraps a field in the "unaccent" function which removes diacritics. */
 fun Field<String?>.unaccent() = DSL.function("unaccent", String::class.java, this)

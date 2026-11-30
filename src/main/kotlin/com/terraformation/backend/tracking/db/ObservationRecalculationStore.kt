@@ -2,12 +2,14 @@ package com.terraformation.backend.tracking.db
 
 import com.terraformation.backend.customer.model.requirePermissions
 import com.terraformation.backend.db.default_schema.tables.references.SPECIES
+import com.terraformation.backend.db.rounded
 import com.terraformation.backend.db.tracking.ObservationId
 import com.terraformation.backend.db.tracking.ObservationPlotStatus
 import com.terraformation.backend.db.tracking.ObservationState
 import com.terraformation.backend.db.tracking.ObservationType
 import com.terraformation.backend.db.tracking.PlantingSiteId
 import com.terraformation.backend.db.tracking.RecordedSpeciesCertainty
+import com.terraformation.backend.db.tracking.TreeGrowthForm
 import com.terraformation.backend.db.tracking.tables.StratumHistories
 import com.terraformation.backend.db.tracking.tables.references.MONITORING_PLOTS
 import com.terraformation.backend.db.tracking.tables.references.MONITORING_PLOT_HISTORIES
@@ -289,6 +291,40 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
           .and(siteObservationCondition(OBSERVATION_ID, plantingSiteId))
           .execute()
     }
+
+    val biomassStats =
+        BiomassPlotStats(
+            plantingSiteId,
+            DSL.exists(
+                DSL.selectOne()
+                    .from(OBSERVATION_PLOT_RESULTS)
+                    .where(
+                        OBSERVATION_PLOT_RESULTS.OBSERVATION_ID.eq(OBSERVATION_PLOTS.OBSERVATION_ID)
+                    )
+                    .and(
+                        OBSERVATION_PLOT_RESULTS.MONITORING_PLOT_ID.eq(
+                            OBSERVATION_PLOTS.MONITORING_PLOT_ID
+                        )
+                    )
+                    .and(OBSERVATION_PLOT_RESULTS.NEEDS_RECALCULATION.isTrue)
+            ),
+        )
+
+    dslContext
+        .update(OBSERVATION_PLOT_RESULTS)
+        .set(OBSERVATION_PLOT_RESULTS.NUM_TREES, biomassStats.numTrees)
+        .set(OBSERVATION_PLOT_RESULTS.NUM_SHRUBS, biomassStats.numShrubs)
+        .set(OBSERVATION_PLOT_RESULTS.NUM_TREE_SPECIES, biomassStats.numTreeSpecies)
+        .set(OBSERVATION_PLOT_RESULTS.NUM_SHRUB_SPECIES, biomassStats.numShrubSpecies)
+        .set(OBSERVATION_PLOT_RESULTS.NUM_LARGE_TREES, biomassStats.numLargeTrees)
+        .set(OBSERVATION_PLOT_RESULTS.TREES_PER_HECTARE, biomassStats.treesPerHectare.rounded(1))
+        .set(OBSERVATION_PLOT_RESULTS.SHRUBS_PER_HECTARE, biomassStats.shrubsPerHectare.rounded(1))
+        .from(biomassStats.table)
+        .where(biomassStats.observationId.eq(OBSERVATION_PLOT_RESULTS.OBSERVATION_ID))
+        .and(biomassStats.monitoringPlotId.eq(OBSERVATION_PLOT_RESULTS.MONITORING_PLOT_ID))
+        .and(OBSERVATION_PLOT_RESULTS.NEEDS_RECALCULATION.isTrue)
+        .and(siteObservationCondition(OBSERVATION_PLOT_RESULTS.OBSERVATION_ID, plantingSiteId))
+        .execute()
 
     recalculateFlaggedResultsRates(ObservationResultsPlotRow, plantingSiteId)
   }
@@ -634,6 +670,104 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
             observations.IS_AD_HOC.isFalse,
             observationPlots.STATUS_ID.eq(ObservationPlotStatus.Completed),
         )
+  }
+
+  /**
+   * Unrounded per-plot biomass statistics computed from the recorded trees of a planting site's
+   * completed biomass observation plots, keyed by observation and monitoring plot. Only live trees
+   * count; a multi-trunk tree counts as one tree in the tree counts and per-hectare densities,
+   * while height and diameter measurements use one value per live trunk.
+   *
+   * [plotCondition] restricts which observation plots appear in the table; callers pass a condition
+   * on [OBSERVATION_PLOTS]. The same unrounded per-plot values feed the plot-level and
+   * stratum-level results calculations.
+   */
+  private class BiomassPlotStats(
+      plantingSiteId: PlantingSiteId,
+      plotCondition: Condition,
+  ) {
+    private fun Field<Int>.perHectare(): Field<BigDecimal> =
+        cast(SQLDataType.NUMERIC)
+            .times(DSL.inline(SQUARE_METERS_PER_HECTARE.toBigDecimal()))
+            .div(MONITORING_PLOTS.SIZE_METERS.times(MONITORING_PLOTS.SIZE_METERS))
+            .cast(SQLDataType.NUMERIC)
+
+    val table: Table<*> =
+        DSL.select(
+                OBSERVATION_PLOTS.OBSERVATION_ID,
+                OBSERVATION_PLOTS.MONITORING_PLOT_ID,
+                OBSERVATION_PLOTS.MONITORING_PLOT_HISTORY_ID,
+                DSL.countDistinct(RECORDED_TREES.TREE_NUMBER)
+                    .filterWhere(IS_LIVE_TREE_CONDITION)
+                    .`as`("num_trees"),
+                DSL.count().filterWhere(IS_LIVE_SHRUB_CONDITION).`as`("num_shrubs"),
+                DSL.countDistinct(RECORDED_TREES.BIOMASS_SPECIES_ID)
+                    .filterWhere(IS_LIVE_TREE_CONDITION)
+                    .`as`("num_tree_species"),
+                DSL.countDistinct(RECORDED_TREES.BIOMASS_SPECIES_ID)
+                    .filterWhere(IS_LIVE_SHRUB_CONDITION)
+                    .`as`("num_shrub_species"),
+                DSL.countDistinct(RECORDED_TREES.TREE_NUMBER)
+                    .filterWhere(
+                        IS_LIVE_TREE_CONDITION.and(
+                            RECORDED_TREES.DIAMETER_AT_BREAST_HEIGHT_CM.ge(LARGE_TREE_MIN_DBH_CM)
+                        )
+                    )
+                    .`as`("num_large_trees"),
+                DSL.countDistinct(RECORDED_TREES.TREE_NUMBER)
+                    .filterWhere(IS_LIVE_TREE_CONDITION)
+                    .perHectare()
+                    .`as`("trees_per_hectare"),
+                DSL.count()
+                    .filterWhere(IS_LIVE_SHRUB_CONDITION)
+                    .perHectare()
+                    .`as`("shrubs_per_hectare"),
+            )
+            .from(OBSERVATION_PLOTS)
+            .join(MONITORING_PLOTS)
+            .on(MONITORING_PLOTS.ID.eq(OBSERVATION_PLOTS.MONITORING_PLOT_ID))
+            .leftJoin(RECORDED_TREES)
+            .on(
+                RECORDED_TREES.OBSERVATION_ID.eq(OBSERVATION_PLOTS.OBSERVATION_ID),
+                RECORDED_TREES.MONITORING_PLOT_ID.eq(OBSERVATION_PLOTS.MONITORING_PLOT_ID),
+            )
+            .where(OBSERVATION_PLOTS.STATUS_ID.eq(ObservationPlotStatus.Completed))
+            .and(plotCondition)
+            .and(
+                OBSERVATION_PLOTS.OBSERVATION_ID.`in`(
+                    DSL.select(OBSERVATIONS.ID)
+                        .from(OBSERVATIONS)
+                        .where(OBSERVATIONS.PLANTING_SITE_ID.eq(plantingSiteId))
+                        .and(
+                            OBSERVATIONS.OBSERVATION_TYPE_ID.`in`(
+                                ObservationType.BiomassMeasurements,
+                                ObservationType.BaselineSurvey,
+                            )
+                        )
+                )
+            )
+            .groupBy(
+                OBSERVATION_PLOTS.OBSERVATION_ID,
+                OBSERVATION_PLOTS.MONITORING_PLOT_ID,
+                OBSERVATION_PLOTS.MONITORING_PLOT_HISTORY_ID,
+                MONITORING_PLOTS.SIZE_METERS,
+            )
+            .asTable("biomass_plot_stats")
+
+    val observationId = table.field(OBSERVATION_PLOTS.OBSERVATION_ID)!!
+    val monitoringPlotId = table.field(OBSERVATION_PLOTS.MONITORING_PLOT_ID)!!
+    val monitoringPlotHistoryId = table.field(OBSERVATION_PLOTS.MONITORING_PLOT_HISTORY_ID)!!
+
+    val numTrees = column<Int>("num_trees")
+    val numShrubs = column<Int>("num_shrubs")
+    val numTreeSpecies = column<Int>("num_tree_species")
+    val numShrubSpecies = column<Int>("num_shrub_species")
+    val numLargeTrees = column<Int>("num_large_trees")
+    val treesPerHectare = column<BigDecimal>("trees_per_hectare")
+    val shrubsPerHectare = column<BigDecimal>("shrubs_per_hectare")
+
+    @Suppress("UNCHECKED_CAST")
+    private fun <T : Any> column(name: String): Field<T?> = table.field(name) as Field<T?>
   }
 
   /**
@@ -1000,4 +1134,21 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
       observationIdField.`in`(
           DSL.select(OBSERVATIONS.ID).from(OBSERVATIONS).where(OBSERVATIONS.IS_AD_HOC.isFalse)
       )
+
+  private companion object {
+    /** Minimum diameter at breast height, in centimeters, for a tree to count as a large tree. */
+    val LARGE_TREE_MIN_DBH_CM: BigDecimal = BigDecimal(70)
+
+    /** Live recorded trees and trunks. */
+    val IS_LIVE_TREE_CONDITION: Condition =
+        RECORDED_TREES.IS_DEAD.isFalse.and(
+            RECORDED_TREES.TREE_GROWTH_FORM_ID.`in`(TreeGrowthForm.Tree, TreeGrowthForm.Trunk)
+        )
+
+    /** Live recorded shrubs. */
+    val IS_LIVE_SHRUB_CONDITION: Condition =
+        RECORDED_TREES.IS_DEAD.isFalse.and(
+            RECORDED_TREES.TREE_GROWTH_FORM_ID.eq(TreeGrowthForm.Shrub)
+        )
+  }
 }
