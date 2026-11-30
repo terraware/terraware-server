@@ -1,3 +1,8 @@
+0932c172 SW-9401 Serve current and historical planting site map downloads (#5514)
+d3feab14 SW-9402 Export planting site maps as shapefiles (#5513)
+e1de5b79 SW-9402 Export planting site maps as KML (#5512)
+79efa6bc SW-9401 Export planting site maps as GeoJSON (#5511)
+0e67c3fd SW-9401 Assemble current and historical planting site map layers (#5510)
 a222a102 SW-9356 Expose placeable plot counts on plot settings API (#5529)
 200ac276 SW-9356 Add stateless site-level placeable plot count helpers (#5536)
 11d6974f SW-9356 Simulate missing permanent plots in countPlaceable (#5535)
