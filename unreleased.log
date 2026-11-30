@@ -1,3 +1,7 @@
+a222a102 SW-9356 Expose placeable plot counts on plot settings API (#5529)
+200ac276 SW-9356 Add stateless site-level placeable plot count helpers (#5536)
+11d6974f SW-9356 Simulate missing permanent plots in countPlaceable (#5535)
+bca66833 SW-9356 Extract allocation planning and countPlaceable on StratumPlotAllocator (#5528)
 f1f6d454 Describe squash-merge-ready commit messages in AGENTS.md (#5539)
 0d268b52 SW-9377 Record seed bank custom purposes in withdrawal events (#5526)
 a4e59803 SW-9377 Show seed bank custom purposes in search and history (#5525)
