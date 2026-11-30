@@ -2,6 +2,7 @@ package com.terraformation.backend.tracking.model
 
 import com.terraformation.backend.db.tracking.MonitoringPlotId
 import com.terraformation.backend.db.tracking.ObservationType
+import com.terraformation.backend.util.Turtle
 import com.terraformation.backend.util.toMultiPolygon
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -411,6 +412,125 @@ class StratumPlotAllocatorTest : BaseStratumModelTest() {
         setOf(MonitoringPlotId(10), MonitoringPlotId(11)),
         allocation.permanentPlotIds,
         "Only plots in the requested substratum should be returned",
+    )
+  }
+
+  @Test
+  fun `countPlaceable simulates missing permanent plots when proposed count increases`() {
+    val stratum =
+        stratumModel(
+            plantNumPermanentPlots = 3,
+            plantNumTemporaryPlots = 1,
+            substrata =
+                listOf(
+                    substratumModel(
+                        id = 1,
+                        plots =
+                            listOf(
+                                monitoringPlotModel(10, permanentIndex = 1),
+                                monitoringPlotModel(11, permanentIndex = null),
+                            ),
+                        boundary = substratumBoundary(1, 4),
+                    )
+                ),
+        )
+
+    assertEquals(
+        PlaceablePlotCounts(numPermanentPlots = 3, numTemporaryPlots = 1),
+        StratumPlotAllocator(
+                stratum,
+                ObservationType.Monitoring,
+                siteOrigin,
+                exclusion = null,
+                observedPermanentPlotIds = emptySet(),
+            )
+            .countPlaceable(),
+        "Simulates placing missing permanent plots when all requested plots fit",
+    )
+
+    val oversized =
+        stratum.withPlotCounts(
+            mapOf(
+                ObservationType.Monitoring to
+                    stratum.plantPlotCounts.copy(numPermanentPlots = 6, numTemporaryPlots = 2)
+            )
+        )
+    assertEquals(
+        PlaceablePlotCounts(numPermanentPlots = 3, numTemporaryPlots = 1),
+        StratumPlotAllocator(
+                oversized,
+                ObservationType.Monitoring,
+                siteOrigin,
+                exclusion = null,
+                observedPermanentPlotIds = emptySet(),
+            )
+            .countPlaceable(),
+        "Demotes simulated permanent plots to 75/25 split when stratum cannot fit all requested plots",
+    )
+  }
+
+  @Test
+  fun `countPlaceable uses permanent plot spacing when simulating missing permanent plots`() {
+    val sub1 =
+        Turtle(siteOrigin)
+            .makePolygon {
+              startDrawing()
+              north(MONITORING_PLOT_SIZE)
+              east(MONITORING_PLOT_SIZE * 1.5)
+              south(MONITORING_PLOT_SIZE)
+              west(MONITORING_PLOT_SIZE * 1.5)
+            }
+            .toMultiPolygon()
+    val sub2Left =
+        Turtle(siteOrigin).makePolygon {
+          east(MONITORING_PLOT_SIZE * 1.5)
+          startDrawing()
+          north(MONITORING_PLOT_SIZE)
+          east(MONITORING_PLOT_SIZE * 0.5)
+          south(MONITORING_PLOT_SIZE)
+          west(MONITORING_PLOT_SIZE * 0.5)
+        }
+    val sub2Right =
+        Turtle(siteOrigin).makePolygon {
+          east(MONITORING_PLOT_SIZE * 8)
+          square(MONITORING_PLOT_SIZE)
+        }
+    val existingPermanentPlot =
+        monitoringPlotModel(
+            id = 10,
+            boundary = Turtle(siteOrigin).makePolygon { square(MONITORING_PLOT_SIZE) },
+            permanentIndex = 1,
+        )
+    val stratum =
+        stratumModel(
+            plantNumPermanentPlots = 2,
+            plantNumTemporaryPlots = 1,
+            substrata =
+                listOf(
+                    substratumModel(
+                        id = 1,
+                        plots = listOf(existingPermanentPlot),
+                        boundary = sub1,
+                    ),
+                    substratumModel(
+                        id = 2,
+                        plots = emptyList(),
+                        boundary = sub2Left.union(sub2Right).toMultiPolygon(),
+                    ),
+                ),
+        )
+
+    assertEquals(
+        PlaceablePlotCounts(numPermanentPlots = 2, numTemporaryPlots = 0),
+        StratumPlotAllocator(
+                stratum,
+                ObservationType.Monitoring,
+                siteOrigin,
+                exclusion = null,
+                observedPermanentPlotIds = emptySet(),
+            )
+            .countPlaceable(),
+        "200m permanent plot spacing leaves only the boundary-crossing cell, fitting no temporary plots",
     )
   }
 }

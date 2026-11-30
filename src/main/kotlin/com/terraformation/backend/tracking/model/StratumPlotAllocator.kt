@@ -93,10 +93,12 @@ class StratumPlotAllocator(
   }
 
   /**
-   * Returns how many permanent and temporary plots fit in the stratum for its configured counts.
+   * Returns how many permanent and temporary plots fit in the stratum for its configured counts,
+   * simulating placement of any missing permanent plots first.
    */
   fun countPlaceable(): PlaceablePlotCounts {
-    val plan = planAllocation(stratum)
+    val targetStratum = withSimulatedPermanentPlots()
+    val plan = planAllocation(targetStratum)
     return PlaceablePlotCounts(
         numPermanentPlots = plan.numPermanent,
         numTemporaryPlots = plan.numAllocated - plan.numPermanent,
@@ -175,6 +177,62 @@ class StratumPlotAllocator(
         numAllocated = numAllocated,
         numConfigured = numConfigured,
         numPermanent = numPermanent,
+    )
+  }
+
+  private fun withSimulatedPermanentPlots(): ExistingStratumModel {
+    val numPermanentPlots = stratum.plotCounts(observationType).numPermanentPlots
+    val missingIndexes = (1..numPermanentPlots).filterNot { stratum.permanentIndexExists(it) }
+    if (missingIndexes.isEmpty()) {
+      return stratum
+    }
+
+    val placement =
+        stratum.placePermanentPlots(
+            gridOrigin = gridOrigin,
+            exclusion = exclusion,
+            requests = listOf(PermanentPlotPlacementRequest(stratum.boundary, missingIndexes)),
+        )
+    if (placement.plots.isEmpty()) {
+      return stratum
+    }
+
+    val promotedByPlotId = mutableMapOf<MonitoringPlotId, Int>()
+    val addedBySubstratumId = mutableMapOf<SubstratumId, MutableList<MonitoringPlotModel>>()
+
+    placement.plots.forEach { (plotBoundary, permanentIndex) ->
+      val existingPlot = stratum.findMonitoringPlot(plotBoundary)
+      if (existingPlot != null && existingPlot.permanentIndex == null) {
+        promotedByPlotId[existingPlot.id] = permanentIndex
+      } else if (existingPlot == null) {
+        val substratum = stratum.findSubstratum(plotBoundary) ?: return@forEach
+        addedBySubstratumId
+            .getOrPut(substratum.id) { mutableListOf() }
+            .add(
+                MonitoringPlotModel(
+                    boundary = plotBoundary,
+                    elevationMeters = null,
+                    id = MonitoringPlotId(-permanentIndex.toLong()),
+                    isAdHoc = false,
+                    isAvailable = true,
+                    permanentIndex = permanentIndex,
+                    plotNumber = -permanentIndex.toLong(),
+                    sizeMeters = MONITORING_PLOT_SIZE_INT,
+                )
+            )
+      }
+    }
+
+    return stratum.copy(
+        substrata =
+            stratum.substrata.map { substratum ->
+              val updatedPlots =
+                  substratum.monitoringPlots.map { plot ->
+                    val newIndex = promotedByPlotId[plot.id]
+                    if (newIndex != null) plot.copy(permanentIndex = newIndex) else plot
+                  } + addedBySubstratumId[substratum.id].orEmpty()
+              substratum.copy(monitoringPlots = updatedPlots)
+            }
     )
   }
 
