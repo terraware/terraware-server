@@ -56,8 +56,10 @@ import com.terraformation.backend.db.tracking.tables.pojos.RecordedPlantsRow
 import com.terraformation.backend.db.tracking.tables.records.MonitoringPlotsRecord
 import com.terraformation.backend.db.tracking.tables.records.ObservationBiomassDetailsRecord
 import com.terraformation.backend.db.tracking.tables.records.ObservationMediaFilesRecord
+import com.terraformation.backend.db.tracking.tables.records.ObservationPlotResultsRecord
 import com.terraformation.backend.db.tracking.tables.records.ObservationPlotsRecord
 import com.terraformation.backend.db.tracking.tables.records.ObservationSiteResultsRecord
+import com.terraformation.backend.db.tracking.tables.records.ObservationStratumResultsRecord
 import com.terraformation.backend.db.tracking.tables.records.ObservationsRecord
 import com.terraformation.backend.db.tracking.tables.records.ObservedSiteSpeciesTotalsRecord
 import com.terraformation.backend.db.tracking.tables.references.MONITORING_PLOTS
@@ -3813,6 +3815,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
     fun `completes baseline plots with biomass details`(includeSpecies: Boolean) {
       val (observationId, plotIds) = insertObservationWithPlots(ObservationType.BaselineSurvey)
       val plotId = plotIds.single()
+      val siteResultsBefore = dslContext.fetch(OBSERVATION_SITE_RESULTS)
       val details =
           biomassDetails().let {
             if (includeSpecies) it else it.copy(species = emptySet(), trees = emptyList())
@@ -3850,6 +3853,31 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
       )
       assertTableEmpty(RECORDED_PLANTS)
       eventPublisher.assertEventPublished(ObservationCompletedEvent(observationId))
+      assertTableEquals(
+          ObservationPlotResultsRecord(
+              monitoringPlotHistoryId = inserted.monitoringPlotHistoryId,
+              monitoringPlotId = plotId,
+              needsRecalculation = true,
+              observationId = observationId,
+              permanentLive = 0,
+              totalDead = 0,
+              totalExisting = 0,
+              totalLive = 0,
+          )
+      )
+      assertTableEquals(
+          ObservationStratumResultsRecord(
+              needsRecalculation = true,
+              observationId = observationId,
+              permanentLive = 0,
+              stratumHistoryId = inserted.stratumHistoryId,
+              stratumId = inserted.stratumId,
+              totalDead = 0,
+              totalExisting = 0,
+              totalLive = 0,
+          )
+      )
+      assertTableEquals(OBSERVATION_SITE_RESULTS, siteResultsBefore)
     }
 
     @Test

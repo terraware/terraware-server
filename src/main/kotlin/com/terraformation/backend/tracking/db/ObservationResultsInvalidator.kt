@@ -179,26 +179,24 @@ class ObservationResultsInvalidator(private val dslContext: DSLContext) {
 
   /**
    * Flags the results rows affected by a set of observation plots, identified by a condition on
-   * [OBSERVATION_PLOTS]. Only completed plots of monitoring and scheduled biomass observations are
-   * considered. Only monitoring observations invalidate dependent observations.
+   * [OBSERVATION_PLOTS]. Only completed plots are considered. For ad hoc observations, only the
+   * plot-level rows are flagged. Baseline surveys do not have site-level results. Only monitoring
+   * observations invalidate dependent observations.
    */
   private fun invalidate(observationPlotsCondition: Condition) {
     val changedPlotsCondition =
         DSL.and(
             observationPlotsCondition,
             OBSERVATION_PLOTS.STATUS_ID.eq(ObservationPlotStatus.Completed),
-            OBSERVATIONS.OBSERVATION_TYPE_ID.eq(ObservationType.Monitoring)
-                .or(
-                    OBSERVATIONS.OBSERVATION_TYPE_ID.eq(ObservationType.BiomassMeasurements)
-                        .and(OBSERVATIONS.IS_AD_HOC.isFalse)
-                ),
         )
     val nonAdHocCondition = DSL.and(changedPlotsCondition, OBSERVATIONS.IS_AD_HOC.isFalse)
 
     flagPlotResults(changedPlotsCondition)
     flagSubstratumResults(nonAdHocCondition)
     flagStratumResults(nonAdHocCondition)
-    flagSiteResults(nonAdHocCondition)
+    flagSiteResults(
+        nonAdHocCondition.and(OBSERVATIONS.OBSERVATION_TYPE_ID.ne(ObservationType.BaselineSurvey))
+    )
     flagDependentObservations(
         nonAdHocCondition.and(OBSERVATIONS.OBSERVATION_TYPE_ID.eq(ObservationType.Monitoring))
     )

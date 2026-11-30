@@ -109,9 +109,13 @@ class ObservationResultsInvalidatorTest : DatabaseTest(), RunsAsUser {
       )
     }
 
-    @Test
-    fun `inserts placeholder rows for every level when no results exist`() {
-      val observationId = insertCompletedObservation(1, plotIdA)
+    @ParameterizedTest
+    @EnumSource(ObservationType::class)
+    fun `inserts placeholder rows for applicable levels when no results exist`(
+        type: ObservationType
+    ) {
+      val observationId = insertCompletedObservation(1, plotIdA, observationType = type)
+      val siteResultsBefore = dslContext.fetch(OBSERVATION_SITE_RESULTS)
 
       invalidator.invalidateObservationPlots(observationId, listOf(plotIdA))
 
@@ -152,18 +156,22 @@ class ObservationResultsInvalidatorTest : DatabaseTest(), RunsAsUser {
               needsRecalculation = true,
           )
       )
-      assertTableEquals(
-          ObservationSiteResultsRecord(
-              observationId = observationId,
-              plantingSiteId = inserted.plantingSiteId,
-              plantingSiteHistoryId = inserted.plantingSiteHistoryId,
-              totalLive = 0,
-              totalDead = 0,
-              totalExisting = 0,
-              permanentLive = 0,
-              needsRecalculation = true,
-          )
-      )
+      if (type == ObservationType.BaselineSurvey) {
+        assertTableEquals(OBSERVATION_SITE_RESULTS, siteResultsBefore)
+      } else {
+        assertTableEquals(
+            ObservationSiteResultsRecord(
+                observationId = observationId,
+                plantingSiteId = inserted.plantingSiteId,
+                plantingSiteHistoryId = inserted.plantingSiteHistoryId,
+                totalLive = 0,
+                totalDead = 0,
+                totalExisting = 0,
+                permanentLive = 0,
+                needsRecalculation = true,
+            )
+        )
+      }
     }
 
     @Test
@@ -233,7 +241,7 @@ class ObservationResultsInvalidatorTest : DatabaseTest(), RunsAsUser {
 
     @ParameterizedTest
     @EnumSource(ObservationType::class)
-    fun `does not flag non-plot rows for ad-hoc observations`(type: ObservationType) {
+    fun `flags only plot rows for ad-hoc observations`(type: ObservationType) {
       val observationId =
           insertObservation(
               completedTime = Instant.ofEpochSecond(1),
@@ -244,11 +252,7 @@ class ObservationResultsInvalidatorTest : DatabaseTest(), RunsAsUser {
 
       invalidator.invalidateObservationPlots(observationId, listOf(plotIdA))
 
-      assertFlagged(
-          plots =
-              if (type == ObservationType.Monitoring) setOf(observationId to plotIdA)
-              else emptySet()
-      )
+      assertFlagged(plots = setOf(observationId to plotIdA))
     }
 
     @Test
@@ -523,8 +527,13 @@ class ObservationResultsInvalidatorTest : DatabaseTest(), RunsAsUser {
   private fun insertCompletedObservation(
       completedSeconds: Long,
       vararg plotIds: MonitoringPlotId,
+      observationType: ObservationType = ObservationType.Monitoring,
   ): ObservationId {
-    val observationId = insertObservation(completedTime = Instant.ofEpochSecond(completedSeconds))
+    val observationId =
+        insertObservation(
+            completedTime = Instant.ofEpochSecond(completedSeconds),
+            observationType = observationType,
+        )
     plotIds.forEach { plotId ->
       insertObservationPlot(
           monitoringPlotId = plotId,
