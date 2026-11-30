@@ -1,0 +1,31 @@
+ALTER TABLE tracking.observation_plot_results
+    ADD COLUMN num_trees INTEGER,
+    ADD COLUMN num_shrubs INTEGER,
+    ADD COLUMN num_tree_species INTEGER,
+    ADD COLUMN num_shrub_species INTEGER,
+    ADD COLUMN num_large_trees INTEGER,
+    ADD COLUMN trees_per_hectare NUMERIC,
+    ADD COLUMN shrubs_per_hectare NUMERIC,
+    ADD COLUMN min_tree_height_m NUMERIC,
+    ADD COLUMN max_tree_height_m NUMERIC,
+    ADD COLUMN mean_tree_height_m NUMERIC,
+    ADD COLUMN min_tree_dbh_cm NUMERIC,
+    ADD COLUMN max_tree_dbh_cm NUMERIC,
+    ADD COLUMN mean_tree_dbh_cm NUMERIC;
+
+ALTER TABLE tracking.observation_stratum_results
+    ADD COLUMN num_plots_observed INTEGER,
+    ADD COLUMN num_trees INTEGER,
+    ADD COLUMN num_shrubs INTEGER,
+    ADD COLUMN num_tree_species INTEGER,
+    ADD COLUMN num_shrub_species INTEGER,
+    ADD COLUMN num_large_trees INTEGER,
+    ADD COLUMN trees_per_hectare NUMERIC,
+    ADD COLUMN shrubs_per_hectare NUMERIC,
+    ADD COLUMN min_tree_height_m NUMERIC,
+    ADD COLUMN max_tree_height_m NUMERIC,
+    ADD COLUMN mean_tree_height_m NUMERIC,
+    ADD COLUMN min_tree_dbh_cm NUMERIC,
+    ADD COLUMN max_tree_dbh_cm NUMERIC,
+    ADD COLUMN mean_tree_dbh_cm NUMERIC,
+    ADD COLUMN mean_herbaceous_cover_percent NUMERIC;
