@@ -7,6 +7,7 @@ import com.terraformation.backend.accelerator.model.NewCommonIndicatorModel
 import com.terraformation.backend.accelerator.model.NewProjectIndicatorModel
 import com.terraformation.backend.accelerator.model.ProjectAutoCalculatedIndicatorModel
 import com.terraformation.backend.accelerator.model.ProjectIndicatorModel
+import com.terraformation.backend.auth.currentUser
 import com.terraformation.backend.customer.model.requirePermissions
 import com.terraformation.backend.db.CommonIndicatorNotFoundException
 import com.terraformation.backend.db.ProjectIndicatorNotFoundException
@@ -174,7 +175,8 @@ class ReportIndicatorStore(
       indicatorId: CommonIndicatorId,
       model: ExistingCommonIndicatorModel,
   ) {
-    requirePermissions { manageProjectReportConfigs() }
+    requirePermissions { manageProjectIndicators(projectId) }
+    val canEditSharedFields = currentUser().canManageProjectReportConfigs()
 
     dslContext.transaction { _ ->
       val rowsUpdated =
@@ -182,7 +184,7 @@ class ReportIndicatorStore(
             dslContext
                 .update(this)
                 .set(ACTIVE, model.active)
-                .set(IS_PUBLISHABLE, model.isPublishable)
+                .apply { if (canEditSharedFields) set(IS_PUBLISHABLE, model.isPublishable) }
                 .set(NOTES, model.notes)
                 .set(PRIMARY_DATA_SOURCE, model.primaryDataSource)
                 .set(REF_ID, model.refId)
@@ -191,6 +193,7 @@ class ReportIndicatorStore(
                 .execute()
           }
       if (rowsUpdated == 0) throw CommonIndicatorNotFoundException(indicatorId)
+      if (!canEditSharedFields) return@transaction
 
       with(COMMON_INDICATORS) {
         dslContext
@@ -241,14 +244,15 @@ class ReportIndicatorStore(
       notes: String?,
       refId: String?,
   ) {
-    requirePermissions { manageProjectReportConfigs() }
+    requirePermissions { manageProjectIndicators(projectId) }
+    val canEditPublishable = currentUser().canManageProjectReportConfigs()
 
     val rowsUpdated =
         with(PROJECT_AUTO_CALCULATED_INDICATORS) {
           dslContext
               .update(this)
               .set(ACTIVE, active)
-              .set(IS_PUBLISHABLE, isPublishable)
+              .apply { if (canEditPublishable) set(IS_PUBLISHABLE, isPublishable) }
               .set(NOTES, notes)
               .set(REF_ID, refId)
               .where(PROJECT_ID.eq(projectId))
@@ -277,7 +281,8 @@ class ReportIndicatorStore(
   }
 
   fun createProjectIndicator(model: NewProjectIndicatorModel): ProjectIndicatorId {
-    requirePermissions { manageProjectReportConfigs() }
+    requirePermissions { manageProjectIndicators(model.projectId) }
+    val canEditStaffFields = currentUser().canManageProjectReportConfigs()
 
     return with(PROJECT_INDICATORS) {
       dslContext
@@ -287,7 +292,7 @@ class ReportIndicatorStore(
           .set(CLASS_ID, model.classId)
           .set(DESCRIPTION, model.description)
           .set(FREQUENCY_ID, model.frequency)
-          .set(IS_PUBLISHABLE, model.isPublishable)
+          .set(IS_PUBLISHABLE, canEditStaffFields && model.isPublishable)
           .set(LEVEL_ID, model.level)
           .set(NAME, model.name)
           .set(NOTES, model.notes)
@@ -295,7 +300,7 @@ class ReportIndicatorStore(
           .set(PRIMARY_DATA_SOURCE, model.primaryDataSource)
           .set(PROJECT_ID, model.projectId)
           .set(REF_ID, model.refId)
-          .set(TF_OWNER, model.tfOwner)
+          .set(TF_OWNER, model.tfOwner.takeIf { canEditStaffFields })
           .set(UNIT, model.unit)
           .returning(ID)
           .fetchOne(ID)!!
@@ -307,12 +312,20 @@ class ReportIndicatorStore(
       projectId: ProjectId? = null,
       updateFunc: (ExistingProjectIndicatorModel) -> ExistingProjectIndicatorModel,
   ) {
-    requirePermissions { manageProjectReportConfigs() }
-
-    val existing = fetchOneProjectIndicator(indicatorId)
-    if (projectId != null && existing.projectId != projectId) {
-      throw ProjectIndicatorNotFoundException(indicatorId)
+    requirePermissions {
+      if (projectId == null) {
+        manageProjectReportConfigs()
+      } else {
+        manageProjectIndicators(projectId)
+      }
     }
+    val canEditStaffFields = currentUser().canManageProjectReportConfigs()
+    val condition =
+        PROJECT_INDICATORS.ID.eq(indicatorId)
+            .and(projectId?.let { PROJECT_INDICATORS.PROJECT_ID.eq(it) } ?: DSL.noCondition())
+    val existing =
+        fetchProjectIndicators(condition).firstOrNull()
+            ?: throw ProjectIndicatorNotFoundException(indicatorId)
     val new = updateFunc(existing)
 
     // Cannot update projectId of an indicator
@@ -324,16 +337,16 @@ class ReportIndicatorStore(
           .set(CLASS_ID, new.classId)
           .set(DESCRIPTION, new.description)
           .set(FREQUENCY_ID, new.frequency)
-          .set(IS_PUBLISHABLE, new.isPublishable)
+          .apply { if (canEditStaffFields) set(IS_PUBLISHABLE, new.isPublishable) }
           .set(LEVEL_ID, new.level)
           .set(NAME, new.name)
           .set(NOTES, new.notes)
           .set(PRECISION, new.precision)
           .set(PRIMARY_DATA_SOURCE, new.primaryDataSource)
           .set(REF_ID, new.refId)
-          .set(TF_OWNER, new.tfOwner)
+          .apply { if (canEditStaffFields) set(TF_OWNER, new.tfOwner) }
           .set(UNIT, new.unit)
-          .where(ID.eq(indicatorId))
+          .where(condition)
           .execute()
     }
   }

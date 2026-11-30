@@ -1,6 +1,7 @@
 package com.terraformation.backend.accelerator.db
 
 import com.terraformation.backend.RunsAsDatabaseUser
+import com.terraformation.backend.accelerator.model.CommonIndicatorModel
 import com.terraformation.backend.accelerator.model.ExistingCommonIndicatorModel
 import com.terraformation.backend.accelerator.model.ExistingProjectIndicatorModel
 import com.terraformation.backend.accelerator.model.NewCommonIndicatorModel
@@ -10,6 +11,7 @@ import com.terraformation.backend.customer.model.TerrawareUser
 import com.terraformation.backend.db.CommonIndicatorNotFoundException
 import com.terraformation.backend.db.DatabaseTest
 import com.terraformation.backend.db.ProjectIndicatorNotFoundException
+import com.terraformation.backend.db.ProjectNotFoundException
 import com.terraformation.backend.db.accelerator.AutoCalculatedIndicator
 import com.terraformation.backend.db.accelerator.CommonIndicatorId
 import com.terraformation.backend.db.accelerator.IndicatorCategory
@@ -33,6 +35,8 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.security.access.AccessDeniedException
 
 class ReportIndicatorStoreTest : DatabaseTest(), RunsAsDatabaseUser {
@@ -618,15 +622,24 @@ class ReportIndicatorStoreTest : DatabaseTest(), RunsAsDatabaseUser {
         deleteUserGlobalRole(role = GlobalRole.AcceleratorAdmin)
         insertUserGlobalRole(role = GlobalRole.TFExpert)
         assertThrows<AccessDeniedException> { store.createCommonIndicator(model) }
+        deleteUserGlobalRole(role = GlobalRole.TFExpert)
+        insertOrganization()
+        insertOrganizationUser(role = Role.Admin)
+        assertThrows<AccessDeniedException> { store.createCommonIndicator(model) }
       }
     }
 
     @Nested
     inner class ProjectIndicator {
-      @Test
-      fun `inserts new record`() {
+      @ParameterizedTest
+      @ValueSource(booleans = [false, true])
+      fun `inserts new record and restricts staff fields to accelerator admins`(orgAdmin: Boolean) {
         insertOrganization()
         val projectId = insertProject()
+        if (orgAdmin) {
+          deleteUserGlobalRole(role = GlobalRole.AcceleratorAdmin)
+          insertOrganizationUser(role = Role.Admin)
+        }
         val existingIndicatorId =
             insertProjectIndicator(
                 category = IndicatorCategory.Climate,
@@ -647,7 +660,7 @@ class ReportIndicatorStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                 classId = IndicatorClass.LifetimeCumulative,
                 description = "Project objectives indicator description",
                 frequency = IndicatorFrequency.Annual,
-                isPublishable = false,
+                isPublishable = true,
                 level = IndicatorLevel.Goal,
                 name = "Project Objectives Indicator",
                 notes = "Project creation notes",
@@ -684,7 +697,7 @@ class ReportIndicatorStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                     classId = IndicatorClass.LifetimeCumulative,
                     description = "Project objectives indicator description",
                     frequencyId = IndicatorFrequency.Annual,
-                    isPublishable = false,
+                    isPublishable = !orgAdmin,
                     levelId = IndicatorLevel.Goal,
                     name = "Project Objectives Indicator",
                     notes = "Project creation notes",
@@ -692,7 +705,7 @@ class ReportIndicatorStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                     primaryDataSource = "Project creation source",
                     projectId = projectId,
                     refId = null,
-                    tfOwner = "Biodiversity",
+                    tfOwner = if (orgAdmin) null else "Biodiversity",
                     unit = "%",
                 ),
             )
@@ -762,7 +775,14 @@ class ReportIndicatorStoreTest : DatabaseTest(), RunsAsDatabaseUser {
 
         deleteUserGlobalRole(role = GlobalRole.AcceleratorAdmin)
         insertUserGlobalRole(role = GlobalRole.TFExpert)
+        insertOrganizationUser(role = Role.Contributor)
         assertThrows<AccessDeniedException> { store.createProjectIndicator(model) }
+        insertOrganizationUser(role = Role.Admin)
+        insertOrganization()
+        val outsideProjectId = insertProject()
+        assertThrows<ProjectNotFoundException> {
+          store.createProjectIndicator(model.copy(projectId = outsideProjectId))
+        }
       }
     }
   }
@@ -943,10 +963,15 @@ class ReportIndicatorStoreTest : DatabaseTest(), RunsAsDatabaseUser {
 
   @Nested
   inner class ProjectIndicators {
-    @Test
-    fun `updates existing record`() {
+    @ParameterizedTest
+    @ValueSource(booleans = [false, true])
+    fun `updates existing record and preserves staff fields for org owners`(orgOwner: Boolean) {
       insertOrganization()
       val projectId = insertProject()
+      if (orgOwner) {
+        deleteUserGlobalRole(role = GlobalRole.AcceleratorAdmin)
+        insertOrganizationUser(role = Role.Owner)
+      }
       val existingIndicatorId =
           insertProjectIndicator(
               category = IndicatorCategory.Climate,
@@ -1000,7 +1025,7 @@ class ReportIndicatorStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   description = "Project objectives indicator description",
                   frequencyId = IndicatorFrequency.MRVCycle,
                   id = existingIndicatorId,
-                  isPublishable = true,
+                  isPublishable = !orgOwner,
                   levelId = IndicatorLevel.Goal,
                   name = "Project Objectives Indicator",
                   notes = "Project updated notes",
@@ -1008,7 +1033,7 @@ class ReportIndicatorStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   primaryDataSource = "Project updated source",
                   projectId = projectId,
                   refId = null,
-                  tfOwner = "Biodiversity",
+                  tfOwner = if (orgOwner) original.tfOwner else "Biodiversity",
                   unit = "inches",
               )
           )
@@ -1072,6 +1097,10 @@ class ReportIndicatorStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       insertUserGlobalRole(role = GlobalRole.TFExpert)
       assertThrows<AccessDeniedException> {
         store.updateProjectIndicator(existingIndicatorId) { it.copy(refId = "1.0") }
+      }
+      insertOrganizationUser(role = Role.Contributor)
+      assertThrows<AccessDeniedException> {
+        store.updateProjectIndicator(existingIndicatorId, projectId) { it.copy(refId = "1.0") }
       }
     }
   }
@@ -1189,8 +1218,14 @@ class ReportIndicatorStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       )
     }
 
-    @Test
-    fun `updates shared common fields and only one project's settings`() {
+    @ParameterizedTest
+    @ValueSource(booleans = [false, true])
+    fun `updates one project's common settings and restricts shared changes to staff`(
+        orgAdmin: Boolean
+    ) {
+      if (orgAdmin) {
+        deleteUserGlobalRole(role = GlobalRole.AcceleratorAdmin)
+      }
       insertCommonIndicator(
           active = false,
           isPublishable = true,
@@ -1245,16 +1280,18 @@ class ReportIndicatorStoreTest : DatabaseTest(), RunsAsDatabaseUser {
         }
       }
 
-      expectedGlobal.apply {
-        categoryId = model.category
-        classId = model.classId
-        description = model.description
-        frequencyId = model.frequency
-        levelId = model.level
-        name = model.name
-        precision = model.precision
-        tfOwner = model.tfOwner
-        unit = model.unit
+      if (!orgAdmin) {
+        expectedGlobal.apply {
+          categoryId = model.category
+          classId = model.classId
+          description = model.description
+          frequencyId = model.frequency
+          levelId = model.level
+          name = model.name
+          precision = model.precision
+          tfOwner = model.tfOwner
+          unit = model.unit
+        }
       }
       assertTableEquals(expectedGlobal)
       assertTableEquals(
@@ -1262,7 +1299,7 @@ class ReportIndicatorStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               ProjectCommonIndicatorsRecord(
                   active = true,
                   commonIndicatorId = inserted.commonIndicatorId,
-                  isPublishable = false,
+                  isPublishable = orgAdmin,
                   notes = "New notes",
                   primaryDataSource = "New source",
                   projectId = projectId,
@@ -1277,18 +1314,41 @@ class ReportIndicatorStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               ),
           )
       )
+      val shared = CommonIndicatorModel.of(expectedGlobal)
       assertEquals(
-          listOf(model.copy(refId = null)),
+          listOf(
+              shared.copy(
+                  active = true,
+                  isPublishable = orgAdmin,
+                  notes = "New notes",
+                  primaryDataSource = "New source",
+                  refId = null,
+              )
+          ),
           store.fetchCommonIndicatorsForProject(projectId),
       )
       assertEquals(
-          listOf(model.copy(notes = null, primaryDataSource = null, refId = "other")),
+          listOf(
+              shared.copy(
+                  active = true,
+                  isPublishable = false,
+                  notes = null,
+                  primaryDataSource = null,
+                  refId = "other",
+              )
+          ),
           store.fetchCommonIndicatorsForProject(otherProjectId),
       )
     }
 
-    @Test
-    fun `updates only one project's auto-calculated settings and preserves the data source`() {
+    @ParameterizedTest
+    @ValueSource(booleans = [false, true])
+    fun `updates one project's auto-calculated settings and restricts publishing to staff`(
+        orgAdmin: Boolean
+    ) {
+      if (orgAdmin) {
+        deleteUserGlobalRole(role = GlobalRole.AcceleratorAdmin)
+      }
       val indicator = AutoCalculatedIndicator.SeedsCollected
       insertProjectAutoCalculatedIndicator(
           autoCalculatedIndicatorId = indicator,
@@ -1317,7 +1377,7 @@ class ReportIndicatorStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                 ProjectAutoCalculatedIndicatorsRecord(
                     active = false,
                     autoCalculatedIndicatorId = indicator,
-                    isPublishable = true,
+                    isPublishable = !orgAdmin,
                     notes = "New notes",
                     primaryDataSource = "Manual source",
                     projectId = projectId,
@@ -1375,12 +1435,14 @@ class ReportIndicatorStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       insertOrganizationUser(role = Role.Admin)
       assertEquals(emptyList<Any>(), store.fetchCommonIndicatorsForProject(projectId))
       assertEquals(emptyList<Any>(), store.fetchAutoCalculatedIndicatorsForProject(projectId))
-      assertThrows<AccessDeniedException> {
-        store.updateCommonIndicatorForProject(projectId, inserted.commonIndicatorId, model)
+      insertOrganization()
+      val outsideProjectId = insertProject()
+      assertThrows<ProjectNotFoundException> {
+        store.updateCommonIndicatorForProject(outsideProjectId, inserted.commonIndicatorId, model)
       }
-      assertThrows<AccessDeniedException> {
+      assertThrows<ProjectNotFoundException> {
         store.updateAutoCalculatedIndicatorForProject(
-            projectId,
+            outsideProjectId,
             AutoCalculatedIndicator.SeedsCollected,
             active = true,
             isPublishable = false,

@@ -370,6 +370,8 @@ interface TerrawareUser : Principal, UserDetails {
 
   fun canManageObservation(observationId: ObservationId): Boolean = defaultPermission
 
+  fun canManageProjectIndicators(projectId: ProjectId): Boolean = defaultPermission
+
   fun canManageProjectReportConfigs(): Boolean = defaultPermission
 
   fun canMovePlantingSiteToAnyOrg(plantingSiteId: PlantingSiteId): Boolean = defaultPermission
@@ -472,7 +474,7 @@ interface TerrawareUser : Principal, UserDetails {
 
   fun canReadProjectModules(projectId: ProjectId): Boolean = defaultPermission
 
-  fun canReadProjectReportConfigs(): Boolean = defaultPermission
+  fun canReadProjectReportConfigs(projectId: ProjectId? = null): Boolean = defaultPermission
 
   fun canReadProjectReports(projectId: ProjectId): Boolean = defaultPermission
 

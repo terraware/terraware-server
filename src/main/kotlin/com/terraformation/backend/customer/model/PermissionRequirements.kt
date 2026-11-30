@@ -788,6 +788,15 @@ class PermissionRequirements(private val user: TerrawareUser) {
     }
   }
 
+  fun manageProjectIndicators(projectId: ProjectId) {
+    user.recordPermissionChecks {
+      if (!user.canManageProjectIndicators(projectId)) {
+        readProject(projectId)
+        throw AccessDeniedException("No permission to manage indicators for project $projectId")
+      }
+    }
+  }
+
   fun manageProjectReportConfigs() {
     user.recordPermissionChecks {
       if (!user.canManageProjectReportConfigs()) {
@@ -1188,9 +1197,9 @@ class PermissionRequirements(private val user: TerrawareUser) {
     }
   }
 
-  fun readProjectReportConfigs() {
+  fun readProjectReportConfigs(projectId: ProjectId? = null) {
     user.recordPermissionChecks {
-      if (!user.canReadProjectReportConfigs()) {
+      if (!user.canReadProjectReportConfigs(projectId)) {
         throw AccessDeniedException("No permission to read project report configurations")
       }
     }

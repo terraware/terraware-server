@@ -603,6 +603,17 @@ internal class PermissionRequirementsTest : RunsAsUser {
       allow { manageObservation(observationId) } ifUser { canManageObservation(observationId) }
 
   @Test
+  fun manageProjectIndicators() {
+    assertThrows<ProjectNotFoundException> { requirements.manageProjectIndicators(projectId) }
+
+    grant { user.canReadProject(projectId) }
+    assertThrows<AccessDeniedException> { requirements.manageProjectIndicators(projectId) }
+
+    grant { user.canManageProjectIndicators(projectId) }
+    requirements.manageProjectIndicators(projectId)
+  }
+
+  @Test
   fun manageProjectReportConfigs() =
       allow { manageProjectReportConfigs() } ifUser { canManageProjectReportConfigs() }
 
@@ -837,6 +848,14 @@ internal class PermissionRequirementsTest : RunsAsUser {
   @Test
   fun readProjectReportConfigs() =
       allow { readProjectReportConfigs() } ifUser { canReadProjectReportConfigs() }
+
+  @Test
+  fun readProjectReportConfigsForProject() {
+    assertThrows<AccessDeniedException> { requirements.readProjectReportConfigs(projectId) }
+
+    grant { user.canReadProjectReportConfigs(projectId) }
+    requirements.readProjectReportConfigs(projectId)
+  }
 
   @Test
   fun readProjectReports() {
