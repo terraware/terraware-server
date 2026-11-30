@@ -57,30 +57,35 @@ reporting.
    mock user, override the relevant permission to `false`.
 9. For write operations, assert on the persisted database state, not just the return value. Prefer
    `assertTableEquals` and `assertTableEmpty` over sequences of single-field `assertEquals` calls.
-   Expected records must include every non-null column other than generated primary keys. Only
-   use `assertTableEquals`'s `transform` parameter for columns that aren't relevant to the test.
+   Pass a single expected record to `assertTableEquals` without wrapping it in `listOf`. Expected
+   records must include every non-null column other than generated primary keys. Only use
+   `assertTableEquals`'s `transform` parameter for columns that aren't relevant to the test.
 10. Assert that expected events were published using `TestEventPublisher.assertEventPublished`.
     Don't use `assertExactEventsPublished`; tests shouldn't break if the code under test later
     calls something that publishes an additional event.
 11. Name test methods with a backtick sentence describing the scenario.
-12. When checking the values of object fields, prefer `assertEquals` on the whole object rather
-    than on individual fields, unless there are a lot of fields and 3 or fewer of them are
-    relevant to the scenario.
+12. Prefer whole-object `assertEquals` for returned models, event payloads, and other objects
+    rather than asserting on individual fields, unless there are a lot of fields and 3 or fewer
+    of them are relevant to the scenario.
 13. Prefer extending an existing test over adding a new test when a small change to its setup or
-    assertions can cover the new behavior clearly. Consolidate closely related cases that exercise
-    the same behavior, such as variations in input or multiple entities included in or excluded
-    from a result. A test may make multiple calls to the code under test and assert intermediate
-    results when checking related variations or state transitions. Keep unrelated behaviors in
+    assertions can cover the new behavior clearly. Cover each distinct code path once. Inputs
+    that take the same branch count as one case; don't exhaustively test enum values, number sets,
+    roles, or permutations unless the code branches on them. A test may make multiple calls and
+    assert intermediate results for related cases or state transitions. Keep unrelated behaviors in
     separate tests; shared setup alone is not a reason to combine them. Split a test when its
     purpose becomes difficult to describe or its sequence of operations becomes difficult to
     follow. Preserve meaningful coverage and make assertion failures easy to diagnose. Avoid
     duplicating setup and assertions unnecessarily: test code volume, compilation time, and
     execution time all matter.
 14. When asserting on an individual field, include a message naming it unless it's a non-primitive
-    type that's only asserted on once: `assertEquals("Test Foo", model.name, "Name")`.
+    type that's only asserted on once: `assertEquals("Test Foo", model.name, "Name")`. This rule
+    doesn't apply to `assertThrows`.
 15. Use Kotlin-native assertions where available (`assertInstanceOf<Foo>(obj)`, not
     `assertInstanceOf(Foo::class.java, obj)`). When JUnit has no suitable assertion, use AssertJ
     (`assertThat(list).contains(item)`) rather than `assertTrue` on a computed boolean.
+16. Separate setup, the call under test, and assertions with blank lines.
+17. Use existing files under `src/test/resources` (e.g., GIS fixtures) as inputs and expected
+    outputs instead of building them inline.
 
 
 You can't ask the user questions directly. Instead of doing any of the following, stop and report
@@ -97,10 +102,13 @@ back, explaining what you want to do and why:
 1. Read `docs/CONVENTIONS.md`, which has general coding conventions that also apply to tests.
 2. Read the source under test, including its dependencies and permission checks.
 3. List the cases to cover: happy path, edge cases, validation failures, permission denials.
+   If you plan more than three cases for one function, list which branch each case covers and
+   merge cases that take the same branch.
 4. Review existing tests for opportunities to cover the cases with small changes. Extend those
-   tests where appropriate, and add new tests for cases that need separate coverage. Before
-   running, review the changes for unnecessary duplication and opportunities to consolidate
-   related cases.
+   tests where appropriate, and add new tests for cases that need separate coverage. After
+   drafting, count cases and single-property assertions in each new or changed test. Before
+   running the tests, merge duplicate cases and replace runs of more than five single-property
+   assertions with whole-object assertions.
 5. Run them: `./gradlew test --tests "com.terraformation.backend.package.ClassName"`.
    Iterate until they pass or you've identified a source code bug.
 6. Run `./gradlew spotlessApply`.
