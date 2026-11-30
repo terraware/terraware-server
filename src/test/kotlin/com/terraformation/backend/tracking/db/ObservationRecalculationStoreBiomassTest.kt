@@ -262,6 +262,12 @@ class ObservationRecalculationStoreBiomassTest : BaseObservationStoreTest() {
             pending(true)
             noPlantMonitoringMetrics()
             biomassStats(
+                maxTreeDbhCm = BigDecimal("80.0"),
+                maxTreeHeightM = BigDecimal("20.0"),
+                meanTreeDbhCm = BigDecimal("50.9"),
+                meanTreeHeightM = BigDecimal("11.7"),
+                minTreeDbhCm = BigDecimal("0.5"),
+                minTreeHeightM = BigDecimal("5.1"),
                 numLargeTrees = 2,
                 numShrubSpecies = 1,
                 numShrubs = 5,
@@ -318,7 +324,17 @@ class ObservationRecalculationStoreBiomassTest : BaseObservationStoreTest() {
       plot(3) {
         counts(0, permanentLive = 0)
         pending(true)
-        biomassStats(numTreeSpecies = 1, numTrees = 1, treesPerHectare = BigDecimal("11.1"))
+        biomassStats(
+            maxTreeDbhCm = BigDecimal("10.0"),
+            maxTreeHeightM = BigDecimal("10.0"),
+            meanTreeDbhCm = BigDecimal("10.0"),
+            meanTreeHeightM = BigDecimal("10.0"),
+            minTreeDbhCm = BigDecimal("10.0"),
+            minTreeHeightM = BigDecimal("10.0"),
+            numTreeSpecies = 1,
+            numTrees = 1,
+            treesPerHectare = BigDecimal("11.1"),
+        )
       }
     }
     scenario.expectStoredResults(2) {
@@ -327,7 +343,17 @@ class ObservationRecalculationStoreBiomassTest : BaseObservationStoreTest() {
           plot(1) {
             counts(0, permanentLive = 0)
             pending(true)
-            biomassStats(numTreeSpecies = 1, numTrees = 1, treesPerHectare = BigDecimal("11.1"))
+            biomassStats(
+                maxTreeDbhCm = BigDecimal("8.0"),
+                maxTreeHeightM = BigDecimal("20.0"),
+                meanTreeDbhCm = BigDecimal("8.0"),
+                meanTreeHeightM = BigDecimal("20.0"),
+                minTreeDbhCm = BigDecimal("8.0"),
+                minTreeHeightM = BigDecimal("20.0"),
+                numTreeSpecies = 1,
+                numTrees = 1,
+                treesPerHectare = BigDecimal("11.1"),
+            )
           }
         }
       }
