@@ -7,10 +7,12 @@ import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_BIOM
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_BIOMASS_QUADRAT_SPECIES
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_PLOTS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_PLOT_CONDITIONS
+import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_PLOT_RESULTS
 import com.terraformation.backend.db.tracking.tables.references.RECORDED_TREES
 import com.terraformation.backend.search.SearchTable
 import com.terraformation.backend.search.SublistField
 import com.terraformation.backend.search.field.SearchField
+import com.terraformation.backend.search.field.column
 import org.jooq.OrderField
 import org.jooq.Record
 import org.jooq.TableField
@@ -47,6 +49,16 @@ class ObservationPlotsTable(private val tables: SearchTables) : SearchTable() {
               OBSERVATION_PLOTS.OBSERVATION_ID,
               OBSERVATIONS.ID,
           ),
+          observationPlotResult.asSingleValueSublist("plotResults") { thisTable, otherTable ->
+            thisTable
+                .column(OBSERVATION_PLOTS.OBSERVATION_ID)
+                .eq(otherTable.column(OBSERVATION_PLOT_RESULTS.OBSERVATION_ID))
+                .and(
+                    thisTable
+                        .column(OBSERVATION_PLOTS.MONITORING_PLOT_ID)
+                        .eq(otherTable.column(OBSERVATION_PLOT_RESULTS.MONITORING_PLOT_ID))
+                )
+          },
           observationBiomassQuadratSpecies.asMultiValueSublist(
               "quadratSpecies",
               OBSERVATION_PLOTS.OBSERVATION_PLOT_ID,

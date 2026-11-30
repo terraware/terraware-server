@@ -68,15 +68,33 @@ class ObservationStratumResultTable(private val tables: SearchTables) : SearchTa
 
   override val fields: List<SearchField> =
       listOf(
+          bigDecimalField("maxTreeDbhCm", OBSERVATION_STRATUM_RESULTS.MAX_TREE_DBH_CM),
+          bigDecimalField("maxTreeHeightM", OBSERVATION_STRATUM_RESULTS.MAX_TREE_HEIGHT_M),
+          bigDecimalField(
+              "meanHerbaceousCoverPercent",
+              OBSERVATION_STRATUM_RESULTS.MEAN_HERBACEOUS_COVER_PERCENT,
+          ),
+          bigDecimalField("meanTreeDbhCm", OBSERVATION_STRATUM_RESULTS.MEAN_TREE_DBH_CM),
+          bigDecimalField("meanTreeHeightM", OBSERVATION_STRATUM_RESULTS.MEAN_TREE_HEIGHT_M),
+          bigDecimalField("minTreeDbhCm", OBSERVATION_STRATUM_RESULTS.MIN_TREE_DBH_CM),
+          bigDecimalField("minTreeHeightM", OBSERVATION_STRATUM_RESULTS.MIN_TREE_HEIGHT_M),
+          integerField("numLargeTrees", OBSERVATION_STRATUM_RESULTS.NUM_LARGE_TREES),
+          integerField("numPlotsObserved", OBSERVATION_STRATUM_RESULTS.NUM_PLOTS_OBSERVED),
+          integerField("numShrubSpecies", OBSERVATION_STRATUM_RESULTS.NUM_SHRUB_SPECIES),
+          integerField("numShrubs", OBSERVATION_STRATUM_RESULTS.NUM_SHRUBS),
+          integerField("numTreeSpecies", OBSERVATION_STRATUM_RESULTS.NUM_TREE_SPECIES),
+          integerField("numTrees", OBSERVATION_STRATUM_RESULTS.NUM_TREES),
           integerField("observedDensity", OBSERVATION_STRATUM_RESULTS.OBSERVED_DENSITY),
           integerField("permanentLive", OBSERVATION_STRATUM_RESULTS.PERMANENT_LIVE),
           integerField("plantDensity", OBSERVATION_STRATUM_RESULTS.PLANT_DENSITY),
           integerField("plantDensityStdDev", OBSERVATION_STRATUM_RESULTS.PLANT_DENSITY_STD_DEV),
+          bigDecimalField("shrubsPerHectare", OBSERVATION_STRATUM_RESULTS.SHRUBS_PER_HECTARE),
           integerField("survivalRate", OBSERVATION_STRATUM_RESULTS.SURVIVAL_RATE),
           integerField("survivalRateStdDev", OBSERVATION_STRATUM_RESULTS.SURVIVAL_RATE_STD_DEV),
           integerField("totalDead", OBSERVATION_STRATUM_RESULTS.TOTAL_DEAD),
           integerField("totalExisting", OBSERVATION_STRATUM_RESULTS.TOTAL_EXISTING),
           integerField("totalLive", OBSERVATION_STRATUM_RESULTS.TOTAL_LIVE),
+          bigDecimalField("treesPerHectare", OBSERVATION_STRATUM_RESULTS.TREES_PER_HECTARE),
       )
 
   override val defaultOrderFields: List<OrderField<*>>
