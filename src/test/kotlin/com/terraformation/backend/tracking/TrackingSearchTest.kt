@@ -565,7 +565,7 @@ class TrackingSearchTest : DatabaseTest(), RunsAsUser {
                                                     "description" to "Biomass description",
                                                     "forestType" to "Mangrove",
                                                     "herbaceousCoverPercent" to "33",
-                                                    "numPlants" to "2",
+                                                    "numPlants" to "1",
                                                     "numSpecies" to "1",
                                                     "ph" to "0.8",
                                                     "salinity" to "15",
