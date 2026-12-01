@@ -1391,9 +1391,8 @@ class ObservationService(
               )
       )
 
-      dslContext.transaction { _ ->
+      entityLocker.withLockedPlantingSite(source.plantingSiteId) {
         observationStore.mergeObservationData(sourceObservationId, targetObservationId)
-        observationStore.recalculateObservationTotals(targetObservationId)
         observationResultsInvalidator.invalidateSite(source.plantingSiteId)
       }
     }

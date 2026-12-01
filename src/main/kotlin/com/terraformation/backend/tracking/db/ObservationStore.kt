@@ -1439,9 +1439,9 @@ class ObservationStore(
    * You probably want `ObservationService.mergeObservations` instead of this.
    *
    * Moves the raw per-plot data of completed plots from the source observation to the target
-   * observation, repoints/drops t0 baselines, and deletes the source observation. Does NOT delete
-   * media (the caller handles colliding target media) and does NOT rebuild derived aggregates (call
-   * [recalculateObservationTotals] afterward).
+   * observation, repoints/drops t0 baselines, and deletes the source observation. Rebuilds the
+   * target's totals and refreshes affected variability snapshots. The caller handles colliding
+   * target media and holds the planting site lock.
    */
   fun mergeObservationData(
       sourceObservationId: ObservationId,
@@ -1455,8 +1455,10 @@ class ObservationStore(
     // Lock both observations in ID order to avoid deadlocks.
     val idsToLock = listOf(sourceObservationId, targetObservationId).sorted()
 
-    entityLocker.withLockedObservation(idsToLock[0]) {
-      entityLocker.withLockedObservation(idsToLock[1]) {
+    entityLocker.withLockedObservation(idsToLock[0]) { firstObservation ->
+      entityLocker.withLockedObservation(idsToLock[1]) { secondObservation ->
+        val target =
+            if (secondObservation.id == targetObservationId) secondObservation else firstObservation
         val completedInSource =
             dslContext
                 .select(OBSERVATION_PLOTS.MONITORING_PLOT_ID)
@@ -1464,6 +1466,20 @@ class ObservationStore(
                 .where(OBSERVATION_PLOTS.OBSERVATION_ID.eq(sourceObservationId))
                 .and(OBSERVATION_PLOTS.STATUS_ID.eq(ObservationPlotStatus.Completed))
                 .fetchSet(OBSERVATION_PLOTS.MONITORING_PLOT_ID.asNonNullable())
+
+        val affectedStrata =
+            if (
+                completedInSource.isNotEmpty() &&
+                    target.state == ObservationState.Completed &&
+                    target.completedTime != null &&
+                    !parentFetcher.isProjectInAccelerator(
+                        parentFetcher.getProjectId(target.plantingSiteId)
+                    )
+            ) {
+              variabilityStore.fetchAffectedStrata(sourceObservationId, target, completedInSource)
+            } else {
+              emptySet()
+            }
 
         if (completedInSource.isNotEmpty()) {
           val collidingPlots =
@@ -1594,6 +1610,15 @@ class ObservationStore(
 
         // Recompute dependencies of downstream observations
         dependentsOfSource.forEach { recordSubstratumDependencies(it) }
+
+        recalculateObservationTotals(targetObservationId)
+        if (affectedStrata.isNotEmpty()) {
+          variabilityStore.refreshSnapshots(
+              targetObservationId,
+              target.completedTime!!,
+              affectedStrata,
+          )
+        }
       }
     }
   }

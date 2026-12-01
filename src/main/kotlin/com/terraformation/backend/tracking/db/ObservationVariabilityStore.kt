@@ -1,10 +1,13 @@
 package com.terraformation.backend.tracking.db
 
 import com.terraformation.backend.db.asNonNullable
+import com.terraformation.backend.db.default_schema.tables.references.EVENT_LOG
+import com.terraformation.backend.db.tracking.MonitoringPlotId
 import com.terraformation.backend.db.tracking.ObservationId
 import com.terraformation.backend.db.tracking.ObservationPlotStatus
 import com.terraformation.backend.db.tracking.ObservationState
 import com.terraformation.backend.db.tracking.ObservationType
+import com.terraformation.backend.db.tracking.PlotCountRecommendationResolution
 import com.terraformation.backend.db.tracking.PlotSelectionMode
 import com.terraformation.backend.db.tracking.StratumHistoryId
 import com.terraformation.backend.db.tracking.tables.records.ObservationStratumVariabilityRecord
@@ -12,30 +15,131 @@ import com.terraformation.backend.db.tracking.tables.references.MONITORING_PLOTS
 import com.terraformation.backend.db.tracking.tables.references.MONITORING_PLOT_HISTORIES
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATIONS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_PLOTS
+import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_STRATUM_VARIABILITY
 import com.terraformation.backend.db.tracking.tables.references.OBSERVED_PLOT_SPECIES_TOTALS
 import com.terraformation.backend.db.tracking.tables.references.STRATUM_HISTORIES
 import com.terraformation.backend.db.tracking.tables.references.STRATUM_PLOT_SELECTION_PARAMETERS
 import com.terraformation.backend.db.tracking.tables.references.SUBSTRATUM_HISTORIES
 import com.terraformation.backend.log.perClassLogger
+import com.terraformation.backend.tracking.event.StratumPlotSelectionSettingsChangedEvent
+import com.terraformation.backend.tracking.model.ExistingObservationModel
 import com.terraformation.backend.tracking.model.MeasuredVariability
 import com.terraformation.backend.tracking.model.PlausibleVariabilityRange
 import com.terraformation.backend.tracking.model.RecommendedPlotCountRange
 import com.terraformation.backend.tracking.model.VariabilityCalculator
 import com.terraformation.backend.util.SQUARE_METERS_PER_HECTARE
 import java.math.BigDecimal
+import java.time.Instant
+import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.impl.DSL
+import org.jooq.impl.SQLDataType
 
-/**
- * Instantiated by [ObservationStore] to record variability in the observation completion
- * transaction.
- */
+/** Records variability within the observation completion and merge transactions. */
 internal class ObservationVariabilityStore(private val dslContext: DSLContext) {
   private val log = perClassLogger()
 
+  private val plotStratum = STRATUM_HISTORIES.`as`("plot_stratum")
+  private val plotsWithStratumHistory =
+      OBSERVATION_PLOTS.join(MONITORING_PLOTS)
+          .on(MONITORING_PLOTS.ID.eq(OBSERVATION_PLOTS.MONITORING_PLOT_ID))
+          .join(MONITORING_PLOT_HISTORIES)
+          .on(MONITORING_PLOT_HISTORIES.ID.eq(OBSERVATION_PLOTS.MONITORING_PLOT_HISTORY_ID))
+          .join(SUBSTRATUM_HISTORIES)
+          .on(SUBSTRATUM_HISTORIES.ID.eq(MONITORING_PLOT_HISTORIES.SUBSTRATUM_HISTORY_ID))
+          .join(plotStratum)
+          .on(plotStratum.ID.eq(SUBSTRATUM_HISTORIES.STRATUM_HISTORY_ID))
+          // Replacement and merged plots may have been assigned under a different map.
+          .join(STRATUM_HISTORIES)
+          .on(STRATUM_HISTORIES.STABLE_ID.eq(plotStratum.STABLE_ID))
+
   /** Record results while the completing transaction still holds the planting site lock. */
   fun recordVariability(observationId: ObservationId) {
-    val plotStratum = STRATUM_HISTORIES.`as`("plot_stratum")
+    val snapshots =
+        calculateSnapshots(
+            observationId,
+            OBSERVATIONS.STATE_ID.`in`(ObservationState.InProgress, ObservationState.Overdue),
+        )
+    dslContext.batchInsert(snapshots).execute()
+  }
+
+  fun fetchAffectedStrata(
+      sourceObservationId: ObservationId,
+      target: ExistingObservationModel,
+      incomingPlotIds: Set<MonitoringPlotId>,
+  ): Set<StratumHistoryId> =
+      dslContext
+          .selectDistinct(STRATUM_HISTORIES.ID)
+          .from(plotsWithStratumHistory)
+          .where(STRATUM_HISTORIES.PLANTING_SITE_HISTORY_ID.eq(target.plantingSiteHistoryId))
+          .and(OBSERVATION_PLOTS.OBSERVATION_ID.`in`(sourceObservationId, target.id))
+          .and(OBSERVATION_PLOTS.MONITORING_PLOT_ID.`in`(incomingPlotIds))
+          .and(MONITORING_PLOTS.IS_AD_HOC.isFalse)
+          .fetchSet(STRATUM_HISTORIES.ID.asNonNullable())
+
+  fun refreshSnapshots(
+      observationId: ObservationId,
+      completedTime: Instant,
+      stratumHistoryIds: Set<StratumHistoryId>,
+  ) {
+    val snapshots = calculateSnapshots(observationId, STRATUM_HISTORIES.ID.`in`(stratumHistoryIds))
+    with(OBSERVATION_STRATUM_VARIABILITY) {
+      val matchingSnapshots =
+          OBSERVATION_ID.eq(observationId).and(STRATUM_HISTORY_ID.`in`(stratumHistoryIds))
+      val previous =
+          dslContext.selectFrom(this).where(matchingSnapshots).fetchMap(STRATUM_HISTORY_ID)
+      snapshots.forEach { snapshot ->
+        val stratumHistoryId = snapshot.stratumHistoryId!!
+        val settingsChange = latestSettingsChange(stratumHistoryId, completedTime)
+        val previousSnapshot = previous[stratumHistoryId]
+        if (settingsChange != null) {
+          if (snapshot.recommendedPlotCount != null) {
+            snapshot.recommendationResolutionId = PlotCountRecommendationResolution.SettingsChanged
+            snapshot.resolvedBy = settingsChange.value1()
+            snapshot.resolvedTime = settingsChange.value2()
+          }
+        } else if (previousSnapshot != null) {
+          when (previousSnapshot.recommendationResolutionId) {
+            PlotCountRecommendationResolution.Accepted,
+            PlotCountRecommendationResolution.Dismissed -> {
+              snapshot.recommendationResolutionId = previousSnapshot.recommendationResolutionId
+              snapshot.resolvedBy = previousSnapshot.resolvedBy
+              snapshot.resolvedTime = previousSnapshot.resolvedTime
+            }
+            else -> Unit
+          }
+        }
+      }
+
+      dslContext.deleteFrom(this).where(matchingSnapshots).execute()
+      dslContext.batchInsert(snapshots).execute()
+    }
+  }
+
+  private fun latestSettingsChange(stratumHistoryId: StratumHistoryId, completedTime: Instant) =
+      with(EVENT_LOG) {
+        val stratumId = DSL.jsonbGetAttributeAsText(PAYLOAD, "stratumId").cast(SQLDataType.BIGINT)
+        dslContext
+            .select(CREATED_BY, CREATED_TIME)
+            .from(this)
+            .join(STRATUM_HISTORIES)
+            .on(stratumId.eq(STRATUM_HISTORIES.STRATUM_ID.cast(SQLDataType.BIGINT)))
+            .where(STRATUM_HISTORIES.ID.eq(stratumHistoryId))
+            .and(EVENT_CLASS.eq(StratumPlotSelectionSettingsChangedEvent::class.java.name))
+            .and(
+                DSL.jsonbGetAttributeAsText(PAYLOAD, "observationType")
+                    .eq(ObservationType.Monitoring.name)
+            )
+            .and(CREATED_TIME.gt(completedTime))
+            .orderBy(CREATED_TIME.desc(), ID.desc())
+            .limit(1)
+            .fetchOne()
+      }
+
+  private fun calculateSnapshots(
+      observationId: ObservationId,
+      condition: Condition,
+  ): List<ObservationStratumVariabilityRecord> {
     val liveCount =
         with(OBSERVED_PLOT_SPECIES_TOTALS) {
           DSL.field(
@@ -59,21 +163,10 @@ internal class ObservationVariabilityStore(private val dslContext: DSLContext) {
                 STRATUM_PLOT_SELECTION_PARAMETERS.NUM_PERMANENT_PLOTS,
                 STRATUM_PLOT_SELECTION_PARAMETERS.NUM_TEMPORARY_PLOTS,
             )
-            .from(OBSERVATIONS)
-            .join(OBSERVATION_PLOTS)
-            .on(OBSERVATION_PLOTS.OBSERVATION_ID.eq(OBSERVATIONS.ID))
-            .join(MONITORING_PLOTS)
-            .on(MONITORING_PLOTS.ID.eq(OBSERVATION_PLOTS.MONITORING_PLOT_ID))
-            .join(MONITORING_PLOT_HISTORIES)
-            .on(MONITORING_PLOT_HISTORIES.ID.eq(OBSERVATION_PLOTS.MONITORING_PLOT_HISTORY_ID))
-            .join(SUBSTRATUM_HISTORIES)
-            .on(SUBSTRATUM_HISTORIES.ID.eq(MONITORING_PLOT_HISTORIES.SUBSTRATUM_HISTORY_ID))
-            .join(plotStratum)
-            .on(plotStratum.ID.eq(SUBSTRATUM_HISTORIES.STRATUM_HISTORY_ID))
-            // Replacement plots can have been added under a newer map.
-            .join(STRATUM_HISTORIES)
+            .from(plotsWithStratumHistory)
+            .join(OBSERVATIONS)
             .on(
-                STRATUM_HISTORIES.STABLE_ID.eq(plotStratum.STABLE_ID),
+                OBSERVATION_PLOTS.OBSERVATION_ID.eq(OBSERVATIONS.ID),
                 STRATUM_HISTORIES.PLANTING_SITE_HISTORY_ID.eq(
                     OBSERVATIONS.PLANTING_SITE_HISTORY_ID
                 ),
@@ -86,12 +179,12 @@ internal class ObservationVariabilityStore(private val dslContext: DSLContext) {
                 ),
             )
             .where(OBSERVATIONS.ID.eq(observationId))
-            .and(OBSERVATIONS.STATE_ID.`in`(ObservationState.InProgress, ObservationState.Overdue))
+            .and(condition)
             .and(OBSERVATIONS.IS_AD_HOC.isFalse)
             .and(MONITORING_PLOTS.IS_AD_HOC.isFalse)
             .fetchGroups(STRATUM_HISTORIES.ID.asNonNullable())
 
-    val snapshots = plotsByStratum.map { (stratumHistoryId, plots) ->
+    return plotsByStratum.map { (stratumHistoryId, plots) ->
       val settings = plots.first()
       // Filter after grouping so strata with only skipped plots still get a zero-sample snapshot.
       val densities = plots.mapNotNull { plot ->
@@ -136,20 +229,19 @@ internal class ObservationVariabilityStore(private val dslContext: DSLContext) {
           }
 
       ObservationStratumVariabilityRecord(
-          observationId = observationId,
-          stratumHistoryId = stratumHistoryId,
-          sampledPlotCount = densities.size,
-          measuredVariability = measurement?.variability,
-          plausibleVariabilityLow = plausibleRange?.low,
-          plausibleVariabilityHigh = plausibleRange?.high,
           configuredPlotCountAtCompletion = currentPlotCount,
-          estimatedPlotCountLow = plotCountRange?.low?.plotCounts?.deployableTotal,
           estimatedPlotCountBest = plotCountRange?.best?.plotCounts?.deployableTotal,
           estimatedPlotCountHigh = plotCountRange?.high?.plotCounts?.deployableTotal,
+          estimatedPlotCountLow = plotCountRange?.low?.plotCounts?.deployableTotal,
+          measuredVariability = measurement?.variability,
+          observationId = observationId,
+          plausibleVariabilityHigh = plausibleRange?.high,
+          plausibleVariabilityLow = plausibleRange?.low,
           recommendedPlotCount = recommendation?.estimate?.plotCounts?.deployableTotal,
+          sampledPlotCount = densities.size,
+          stratumHistoryId = stratumHistoryId,
       )
     }
-    dslContext.batchInsert(snapshots).execute()
   }
 
   private fun estimatePlotCounts(

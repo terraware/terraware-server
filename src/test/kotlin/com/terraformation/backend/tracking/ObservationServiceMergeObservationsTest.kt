@@ -17,13 +17,19 @@ import com.terraformation.backend.db.tracking.MonitoringPlotId
 import com.terraformation.backend.db.tracking.ObservationId
 import com.terraformation.backend.db.tracking.ObservationState
 import com.terraformation.backend.db.tracking.ObservationType
+import com.terraformation.backend.db.tracking.PlotCountRecommendationResolution
+import com.terraformation.backend.db.tracking.PlotPrecisionLevel
 import com.terraformation.backend.db.tracking.RecordedPlantStatus
 import com.terraformation.backend.db.tracking.RecordedSpeciesCertainty
 import com.terraformation.backend.db.tracking.tables.pojos.RecordedPlantsRow
+import com.terraformation.backend.db.tracking.tables.records.ObservationStratumVariabilityRecord
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATIONS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_MEDIA_FILES
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_PLOTS
+import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_STRATUM_VARIABILITY
 import com.terraformation.backend.db.tracking.tables.references.OBSERVED_SITE_SPECIES_TOTALS
+import com.terraformation.backend.eventlog.EventLogService
+import com.terraformation.backend.eventlog.db.EventLogStore
 import com.terraformation.backend.file.FileService
 import com.terraformation.backend.file.InMemoryFileStore
 import com.terraformation.backend.file.event.FileReferenceDeletedEvent
@@ -38,6 +44,8 @@ import com.terraformation.backend.tracking.db.ObservationTestHelper
 import com.terraformation.backend.tracking.db.PlantingSiteNotificationStore
 import com.terraformation.backend.tracking.db.PlantingSiteStore
 import com.terraformation.backend.tracking.event.ObservationMediaFileDeletedEvent
+import com.terraformation.backend.tracking.event.StratumPlotSelectionSettingsChangedEvent
+import com.terraformation.backend.tracking.model.PlantingSiteDepth
 import com.terraformation.backend.util.GeometrySimplifier
 import com.terraformation.backend.util.toPlantsPerHectare
 import io.mockk.every
@@ -50,7 +58,11 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertNotNull
 import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
+import org.junit.jupiter.params.provider.NullSource
 import org.springframework.transaction.TransactionDefinition
+import tools.jackson.module.kotlin.jacksonObjectMapper
 
 class ObservationServiceMergeObservationsTest : DatabaseTest(), RunsAsDatabaseUser {
   override lateinit var user: TerrawareUser
@@ -98,7 +110,7 @@ class ObservationServiceMergeObservationsTest : DatabaseTest(), RunsAsDatabaseUs
         TestSingletons.countryDetector,
         dslContext,
         entityLocker,
-        TestEventPublisher(),
+        eventPublisher,
         geometrySimplifier,
         IdentifierGenerator(clock, dslContext),
         monitoringPlotsDao,
@@ -154,8 +166,9 @@ class ObservationServiceMergeObservationsTest : DatabaseTest(), RunsAsDatabaseUs
 
   @Test
   fun `combines disjoint plot totals into the target site totals`() {
-    helper.insertPlantedSite(plantNumPermanentPlots = 2)
+    val siteId = helper.insertPlantedSite(plantNumPermanentPlots = 2)
     val speciesId = inserted.speciesId
+    val affectedStratumId = inserted.stratumId
     val plotA = insertMonitoringPlot()
     val plotB = insertMonitoringPlot()
     val sourceObservationId = insertObservation()
@@ -163,8 +176,18 @@ class ObservationServiceMergeObservationsTest : DatabaseTest(), RunsAsDatabaseUs
     val targetObservationId = insertObservation()
     insertObservationRequestedSubstratum()
 
-    completePermanentPlot(sourceObservationId, plotA, speciesId, 1)
     completePermanentPlot(targetObservationId, plotB, speciesId, 1)
+    val originalTargetHistoryId = inserted.stratumHistoryId
+    clock.instant = Instant.ofEpochSecond(1)
+    completePermanentPlot(sourceObservationId, plotA, speciesId, 1)
+
+    insertStratum()
+    insertObservationStratumVariability(observationId = targetObservationId, sampledPlotCount = 3)
+    val unaffectedSnapshot =
+        dslContext.fetchSingle(
+            OBSERVATION_STRATUM_VARIABILITY,
+            OBSERVATION_STRATUM_VARIABILITY.STRATUM_HISTORY_ID.eq(inserted.stratumHistoryId),
+        )
 
     service.mergeObservations(sourceObservationId, targetObservationId)
     recalculator.recalculateAllSites()
@@ -188,6 +211,96 @@ class ObservationServiceMergeObservationsTest : DatabaseTest(), RunsAsDatabaseUs
         ),
         "Site total live count in target observation",
     )
+    val mergedSnapshot =
+        ObservationStratumVariabilityRecord(
+            configuredPlotCountAtCompletion = 3,
+            estimatedPlotCountBest = 2,
+            estimatedPlotCountHigh = 2,
+            estimatedPlotCountLow = 2,
+            measuredVariability = 0.0,
+            observationId = targetObservationId,
+            plausibleVariabilityHigh = 0.0,
+            plausibleVariabilityLow = 0.0,
+            sampledPlotCount = 2,
+            stratumHistoryId = originalTargetHistoryId,
+        )
+    assertTableEquals(
+        listOf(mergedSnapshot, unaffectedSnapshot),
+        "Refresh the affected target snapshot and remove only the source snapshot",
+    )
+    val latest =
+        plantingSiteStore
+            .fetchSiteById(siteId, PlantingSiteDepth.Stratum)
+            .strata
+            .single { it.id == affectedStratumId }
+            .latestObservationVariability
+    assertEquals(targetObservationId, latest?.observationId, "Site falls back to the merged target")
+  }
+
+  @ParameterizedTest
+  @NullSource
+  @EnumSource(PlotCountRecommendationResolution::class)
+  fun `rebuilds a recommendation without reopening a resolved one`(
+      expectedResolution: PlotCountRecommendationResolution?
+  ) {
+    val siteId = helper.insertPlantedSite()
+    val speciesId = inserted.speciesId
+    val sourcePlot = insertMonitoringPlot()
+    val targetPlot = insertMonitoringPlot()
+    val targetId = insertObservation()
+    insertObservationRequestedSubstratum()
+    completePermanentPlot(targetId, targetPlot, speciesId, 1)
+
+    val snapshots = OBSERVATION_STRATUM_VARIABILITY
+    val settingsChanged = expectedResolution == PlotCountRecommendationResolution.SettingsChanged
+    if (expectedResolution == null || settingsChanged) {
+      dslContext.deleteFrom(snapshots).where(snapshots.OBSERVATION_ID.eq(targetId)).execute()
+    } else {
+      dslContext.fetchSingle(snapshots).apply {
+        recommendationResolutionId = expectedResolution
+        recommendedPlotCount = 9
+        resolvedBy = user.userId
+        resolvedTime = clock.instant()
+        update()
+      }
+    }
+    clock.instant = Instant.ofEpochSecond(1)
+    if (settingsChanged) {
+      val eventLogService = EventLogService(EventLogStore(clock, dslContext, jacksonObjectMapper()))
+      eventPublisher.register<StratumPlotSelectionSettingsChangedEvent>(eventLogService::on)
+      plantingSiteStore.updatePlotSelectionSettings(
+          siteId,
+          PlotPrecisionLevel.Medium,
+          mapOf(
+              inserted.stratumId to
+                  mapOf(ObservationType.Monitoring to { it.copy(errorMargin = BigDecimal.TEN) })
+          ),
+      )
+    }
+    val sourceId = insertObservation()
+    insertObservationRequestedSubstratum()
+    completePermanentPlot(sourceId, sourcePlot, speciesId, 3)
+
+    service.mergeObservations(sourceId, targetId)
+
+    val snapshot = dslContext.fetchSingle(snapshots)
+    assertEquals(
+        if (settingsChanged) 136L else 61L,
+        snapshot.recommendedPlotCount,
+        "Recomputed count",
+    )
+    assertEquals(
+        expectedResolution,
+        snapshot.recommendationResolutionId,
+        "Recommendation resolution",
+    )
+    val resolvedTime =
+        when (expectedResolution) {
+          null -> null
+          PlotCountRecommendationResolution.SettingsChanged -> clock.instant()
+          else -> Instant.EPOCH
+        }
+    assertEquals(resolvedTime, snapshot.resolvedTime, "Resolution time")
   }
 
   @Test
@@ -263,6 +376,7 @@ class ObservationServiceMergeObservationsTest : DatabaseTest(), RunsAsDatabaseUs
         ),
         "Target site survival rate after merge",
     )
+    assertTableEmpty(OBSERVATION_STRATUM_VARIABILITY)
   }
 
   @Test
