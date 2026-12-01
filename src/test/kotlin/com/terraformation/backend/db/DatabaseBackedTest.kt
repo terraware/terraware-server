@@ -2056,8 +2056,6 @@ abstract class DatabaseBackedTest {
     return insertedId.also { inserted.subLocationIds.add(it) }
   }
 
-  private var nextStorageUrlNumber = 1
-
   fun insertFile(
       fileName: String = "fileName",
       contentType: String = "image/jpeg",
@@ -2069,7 +2067,7 @@ abstract class DatabaseBackedTest {
       geolocation: Point? = null,
       modifiedBy: UserId = createdBy,
       modifiedTime: Instant = createdTime,
-      storageUrl: Any = "http://dummy/${nextStorageUrlNumber++}",
+      storageUrl: Any = "http://dummy/${nextIdSuffix.getAndIncrement()}",
   ): FileId {
     val row =
         FilesRow(
@@ -5730,8 +5728,6 @@ abstract class DatabaseBackedTest {
     return row
   }
 
-  private var nextDocumentSuffix = 0
-
   protected fun insertDocument(
       createdBy: UserId = inserted.userId,
       createdTime: Instant = clock.instant(),
@@ -5739,7 +5735,7 @@ abstract class DatabaseBackedTest {
       internalComment: String? = null,
       modifiedBy: UserId = createdBy,
       modifiedTime: Instant = createdTime,
-      name: String = "Document ${nextDocumentSuffix++}",
+      name: String = "Document ${nextIdSuffix.getAndIncrement()}",
       ownedBy: UserId = createdBy,
       projectId: ProjectId = inserted.projectId,
       status: DocumentStatus = DocumentStatus.Draft,
@@ -6392,13 +6388,11 @@ abstract class DatabaseBackedTest {
     )
   }
 
-  private var nextBotanicalCountryLevel3Code = 1
-
   fun insertBotanicalCountry(
       boundary: Geometry = rectangle(1),
       level1Code: Int = 3,
       level2Code: Int = 555,
-      level3Code: String = "${nextBotanicalCountryLevel3Code++}",
+      level3Code: String = "${nextIdSuffix.getAndIncrement()}",
       name: String = "country",
   ): String {
     val record =

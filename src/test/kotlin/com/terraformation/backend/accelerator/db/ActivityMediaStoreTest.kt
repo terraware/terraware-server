@@ -101,7 +101,7 @@ class ActivityMediaStoreTest : DatabaseTest(), RunsAsDatabaseUser {
 
     @Test
     fun `returns files without captured times`() {
-      insertFile()
+      insertFile(storageUrl = "s3://x/y/activity-media-store-no-captured-time.jpg")
       insertActivityMediaFile()
 
       val files = store.fetchByActivityId(activityId)
@@ -114,7 +114,7 @@ class ActivityMediaStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   createdBy = user.userId,
                   createdTime = Instant.EPOCH,
                   fileId = inserted.fileId,
-                  fileName = "1",
+                  fileName = "activity-media-store-no-captured-time.jpg",
                   geolocation = null,
                   isCoverPhoto = false,
                   isHiddenOnMap = false,

@@ -494,7 +494,6 @@ internal class PermissionTest : DatabaseTest() {
           applicationId,
           insertApplication(
               createdBy = userId,
-              internalName = "XXX_$applicationId",
               projectId = getDatabaseId(ProjectId(applicationId.value)),
           ),
       )
