@@ -123,6 +123,7 @@ dependencies {
   implementation("net.sf.geographiclib:GeographicLib-Java:2.1")
   implementation("org.apache.commons:commons-statistics-distribution:1.3")
   implementation("org.apache.tika:tika-core:3.4.0")
+  implementation("org.apache.tika:tika-parser-audiovideo-module:3.4.0")
   implementation("org.bouncycastle:bcpkix-jdk18on:1.87")
   implementation("org.flywaydb:flyway-core:$flywayVersion")
   implementation("org.flywaydb:flyway-database-postgresql:$flywayVersion")
