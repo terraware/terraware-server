@@ -35,7 +35,7 @@ We use stacked pull requests for changes of significant size. Stacks should be o
 
 A stack of PRs should represent a clear, logical sequence of internally-consistent incremental steps that add up to the desired goal. It is expected for later PRs in a stack to depend on earlier ones. It's also fine for a PR to include small amounts of temporary code that gets rewritten or removed by later PRs, if that helps the earlier PRs stay coherent.
 
-When possible, keep each PR in a stack under 350 lines of changes, but only if you can meet the "each PR is a complete change that leaves the code base in a working state" goal. 350 lines is a maximum, not a minimum; it's fine to split a change into smaller chunks than that.
+When possible, keep each PR in a stack under 350 lines of changes. 350 lines is a maximum, not a minimum; it's fine to split a change into smaller chunks than that. A PR doesn't have to be a user-visible vertical slice to count as complete: a PR with only store changes, followed by one that adds the service layer and one that adds the controller, is fine as long as each one builds, passes tests, and leaves the system working. Once the first draft of a change exists, check the size of each PR (e.g., `jj diff --stat -r <rev>` or `git diff --shortstat <base>`) and split any that are over the limit before asking anyone to review it. Check again after reworking a PR. If a PR can't be split sensibly (e.g., a generated migration, a mechanical rename, or a change whose parts don't work on their own), it's okay to go over the limit; say why in the PR description.
 
 If the repo is using jj, you can use jj commands to manage the stack of revisions, including splitting, combining, and reordering revisions.
 
