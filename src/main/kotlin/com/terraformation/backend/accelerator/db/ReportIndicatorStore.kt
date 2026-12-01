@@ -339,7 +339,7 @@ class ReportIndicatorStore(
           .set(FREQUENCY_ID, new.frequency)
           .apply { if (canEditStaffFields) set(IS_PUBLISHABLE, new.isPublishable) }
           .set(LEVEL_ID, new.level)
-          .set(NAME, new.name)
+          .apply { if (canEditStaffFields) set(NAME, new.name) }
           .set(NOTES, new.notes)
           .set(PRECISION, new.precision)
           .set(PRIMARY_DATA_SOURCE, new.primaryDataSource)

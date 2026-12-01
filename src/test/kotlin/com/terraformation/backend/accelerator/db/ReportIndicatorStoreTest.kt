@@ -1027,7 +1027,7 @@ class ReportIndicatorStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   id = existingIndicatorId,
                   isPublishable = !orgOwner,
                   levelId = IndicatorLevel.Goal,
-                  name = "Project Objectives Indicator",
+                  name = if (orgOwner) original.name else "Project Objectives Indicator",
                   notes = "Project updated notes",
                   precision = 2,
                   primaryDataSource = "Project updated source",
