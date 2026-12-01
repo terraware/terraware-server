@@ -124,7 +124,7 @@ internal class DeviceManagerStoreTest : DatabaseTest(), RunsAsUser {
   }
 
   private fun newRow(
-      balenaId: Long = nextBalenaId.getAndIncrement(),
+      balenaId: Long = nextIdSuffix.getAndIncrement(),
       balenaUuid: String = UUID.randomUUID().toString(),
       sensorKitId: String = "$balenaId",
       userId: UserId? = null,

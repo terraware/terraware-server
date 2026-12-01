@@ -1,6 +1,10 @@
 package com.terraformation.backend.db
 
 import com.terraformation.backend.TestDiagnostics
+import com.terraformation.backend.db.TestDatabaseContainer.POSTGRES_IDLE_TIMEOUT_MINUTES
+import com.terraformation.backend.db.TestDatabaseContainer.createTestDatabase
+import com.terraformation.backend.db.TestDatabaseContainer.newPostgresContainer
+import com.terraformation.backend.db.TestDatabaseContainer.postgresStartupTimeout
 import java.nio.file.Path
 import java.security.MessageDigest
 import java.sql.DriverManager
@@ -82,6 +86,9 @@ object TestDatabaseContainer {
    */
   private fun newPostgresContainer(reuse: Boolean): PostgreSQLContainer =
       PostgreSQLContainer(imageName)
+          // JIT slows the tests down a lot. This withCommand call can go away when we move to
+          // PostgreSQL 19, which doesn't have JIT enabled by default.
+          .withCommand("postgres", "-c", "fsync=off", "-c", "jit=off")
           .withDatabaseName("terraware")
           .withExposedPorts(PostgreSQLContainer.POSTGRESQL_PORT)
           .withLabel("com.terraformation.test-database", "true")
@@ -239,7 +246,7 @@ object TestDatabaseContainer {
         if (reuse) {
           log.warn(
               "Not stopping abandoned database container ${container.containerId}: other test " +
-                  "runs might be using it"
+                  "runs might be using it",
           )
         } else {
           thread(isDaemon = true, name = "postgres-container-stop-$attempt") {
@@ -255,7 +262,7 @@ object TestDatabaseContainer {
 
     throw IllegalStateException(
         "Database container did not start after $POSTGRES_START_ATTEMPTS attempts; " +
-            "diagnostics are in ${reportPaths.joinToString()}"
+            "diagnostics are in ${reportPaths.joinToString()}",
     )
   }
 

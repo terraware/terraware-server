@@ -142,7 +142,7 @@ internal class BalenaPollerTest : DatabaseTest(), RunsAsUser {
   }
 
   private fun balenaDevice(
-      id: BalenaDeviceId = BalenaDeviceId(nextBalenaId.getAndIncrement()),
+      id: BalenaDeviceId = BalenaDeviceId(nextIdSuffix.getAndIncrement()),
       deviceName: String = "Device $id",
       isActive: Boolean = false,
       isOnline: Boolean = false,
