@@ -149,8 +149,7 @@ class ObservationService(
           throw ObservationAlreadyStartedException(observationId)
         }
 
-        // Plots are usually assigned when the observation is scheduled. Observations that were
-        // scheduled without plots get them now.
+        // Assign plots now for older observations that were scheduled without them.
         val result =
             if (observationPlotStore.hasPlots(observationId)) {
               log.info("Starting observation with previously-assigned plots")
@@ -574,16 +573,14 @@ class ObservationService(
   }
 
   /**
-   * Schedules a new observation.
+   * Schedules a new observation and assigns monitoring plots to it.
    *
-   * @param assignPlots If true, assign monitoring plots now instead of when the observation starts.
    * @param skipValidation If true, don't require the observation to be in the future and don't
    *   require its substrata to have plantings. This is used by the admin UI to allow admins to
    *   override the default restrictions.
    */
   fun scheduleObservation(
       observation: NewObservationModel,
-      assignPlots: Boolean = false,
       skipValidation: Boolean = false,
   ): ObservationId {
     requirePermissions { scheduleObservation(observation.plantingSiteId) }
@@ -601,33 +598,27 @@ class ObservationService(
 
     val (observationId, assignmentResult) =
         dslContext.transactionResult { _ ->
-          if (assignPlots) {
-            // Plot allocation locks the planting site. Creating the observation first would take a
-            // weaker lock on the site via the foreign key, and two concurrent schedulings on the
-            // same site could then deadlock trying to upgrade it. Take the site lock up front
-            // instead; it is held until this transaction ends.
-            systemUser.run { entityLocker.withLockedPlantingSite(observation.plantingSiteId) {} }
-          }
+          // Plot allocation locks the planting site. Creating the observation first would take a
+          // weaker lock on the site via the foreign key, and two concurrent schedulings on the
+          // same site could then deadlock trying to upgrade it. Take the site lock up front
+          // instead; it is held until this transaction ends.
+          systemUser.run { entityLocker.withLockedPlantingSite(observation.plantingSiteId) {} }
 
           val observationId = observationStore.createObservation(observation)
 
+          // The caller's permission to schedule the observation was checked above. Allocation
+          // requires organization-level permissions a super admin might not have.
           val assignmentResult =
-              if (assignPlots) {
-                // The caller's permission to schedule the observation was checked above. Allocation
-                // requires organization-level permissions a super admin might not have.
-                log.withMDC("observationId" to observationId) {
-                  systemUser.run {
-                    entityLocker.withLockedPlantingSiteAndObservation(observationId) { locked ->
-                      when (val result = assignPlots(locked)) {
-                        is PlotAssignmentResult.Unstartable ->
-                            throw ObservationPlotsUnavailableException(observation.plantingSiteId)
-                        is PlotAssignmentResult.Assigned -> result
-                      }
+              log.withMDC("observationId" to observationId) {
+                systemUser.run {
+                  entityLocker.withLockedPlantingSiteAndObservation(observationId) { locked ->
+                    when (val result = assignPlots(locked)) {
+                      is PlotAssignmentResult.Unstartable ->
+                          throw ObservationPlotsUnavailableException(observation.plantingSiteId)
+                      is PlotAssignmentResult.Assigned -> result
                     }
                   }
                 }
-              } else {
-                null
               }
 
           observationId to assignmentResult
@@ -639,9 +630,7 @@ class ObservationService(
 
     eventPublisher.publishEvent(ObservationScheduledEvent(createdObservation))
 
-    if (assignmentResult != null) {
-      publishEventIfUnderallocated(createdObservation, assignmentResult)
-    }
+    publishEventIfUnderallocated(createdObservation, assignmentResult)
 
     return observationId
   }

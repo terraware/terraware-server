@@ -2052,7 +2052,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
   inner class ScheduleObservation {
     @Test
     fun `schedules baseline despite existing baseline observations`() {
-      insertStratum()
+      insertStratum(baselineNumTemporaryPlots = 1)
       insertSubstratum()
       listOf(ObservationState.Upcoming, ObservationState.InProgress, ObservationState.Completed)
           .forEach { state ->
@@ -2191,7 +2191,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
       val endDate = startDate.plusDays(1)
 
       if (observationType == ObservationType.BaselineSurvey) {
-        insertStratum()
+        insertStratum(baselineNumTemporaryPlots = 1)
         insertSubstratum()
       } else {
         helper.insertPlantedSite(plantNumPermanentPlots = 2, plantNumTemporaryPlots = 3)
@@ -2231,12 +2231,18 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
           "Start date should match schedule input",
       )
       assertEquals(endDate, createdObservation.endDate, "End date should match schedule input")
+      val expectedPlotCount = if (observationType == ObservationType.BaselineSurvey) 1 else 5
+      assertEquals(
+          expectedPlotCount,
+          observationPlotsDao.fetchByObservationId(observationId).size,
+          "Number of plots assigned at scheduling",
+      )
 
       eventPublisher.assertEventPublished(ObservationScheduledEvent(createdObservation))
     }
 
     @Test
-    fun `assigns plots when assignPlots is true even if user cannot update planting site`() {
+    fun `assigns plots even if user cannot update planting site`() {
       helper.insertPlantedSite(plantNumPermanentPlots = 2, plantNumTemporaryPlots = 3)
       // Can schedule observations because of the global role, but can't update the planting site.
       deleteOrganizationUser()
@@ -2254,7 +2260,6 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                   plantingSiteId = inserted.plantingSiteId,
                   requestedSubstratumIds = setOf(inserted.substratumId),
               ),
-              assignPlots = true,
           )
 
       val observationPlots = observationPlotsDao.fetchByObservationId(observationId)
@@ -2294,7 +2299,6 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
       assertThrows<ObservationPlotsUnavailableException> {
         service.scheduleObservation(
             newObservationModel(requestedSubstratumIds = setOf(requestedSubstratumId)),
-            assignPlots = true,
         )
       }
 
@@ -2314,7 +2318,6 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
       val observationId =
           service.scheduleObservation(
               newObservationModel(requestedSubstratumIds = setOf(inserted.substratumId)),
-              assignPlots = true,
           )
 
       eventPublisher.assertEventPublished(
@@ -2352,7 +2355,6 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
       val firstObservationId =
           service.scheduleObservation(
               newObservationModel(requestedSubstratumIds = setOf(substratumId)),
-              assignPlots = true,
           )
       assertEquals(
           4,
@@ -2373,7 +2375,6 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
       val secondObservationId =
           service.scheduleObservation(
               newObservationModel(requestedSubstratumIds = setOf(substratumId)),
-              assignPlots = true,
           )
 
       val expectedPermanentPlotIds =
