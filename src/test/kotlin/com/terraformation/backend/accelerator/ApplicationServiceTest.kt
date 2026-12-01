@@ -423,6 +423,8 @@ class ApplicationServiceTest : DatabaseTest(), RunsAsUser {
 
     @Test
     fun `does not set internal name if boundary is not all in one country`() {
+      val before = applicationsDao.fetchOneById(inserted.applicationId)!!
+
       // Intersects France, Belgium, Netherlands
       val boundary = Turtle(point(3.5, 50)).makePolygon { rectangle(200000, 100000) }
       service.updateBoundary(inserted.applicationId, boundary)
@@ -430,7 +432,7 @@ class ApplicationServiceTest : DatabaseTest(), RunsAsUser {
       val application = applicationsDao.fetchOneById(inserted.applicationId)!!
       assertGeometryEquals(boundary, application.boundary, "Boundary")
       assertNull(application.countryCode, "Country code")
-      assertEquals("XXX", application.internalName, "Internal name")
+      assertEquals(before.internalName, application.internalName, "Internal name")
       verify(exactly = 0) {
         applicationVariableValuesService.updateCountryVariable(inserted.projectId, any())
       }

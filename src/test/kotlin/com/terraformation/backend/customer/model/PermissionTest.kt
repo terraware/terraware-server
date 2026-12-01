@@ -331,14 +331,14 @@ internal class PermissionTest : DatabaseTest() {
       val facilityId = FacilityId(deviceManagerId.value)
       val deviceManagersRow =
           DeviceManagersRow(
-              balenaId = BalenaDeviceId(deviceManagerId.value),
+              balenaId = BalenaDeviceId(nextIdSuffix.getAndIncrement()),
               balenaUuid = UUID.randomUUID().toString(),
               balenaModifiedTime = Instant.EPOCH,
               deviceName = "$deviceManagerId",
               isOnline = true,
               createdTime = Instant.EPOCH,
               refreshedTime = Instant.EPOCH,
-              sensorKitId = "$deviceManagerId",
+              sensorKitId = "${nextIdSuffix.getAndIncrement()}",
               facilityId = if (facilityId in facilityIds) getDatabaseId(facilityId) else null,
               userId = if (facilityId in facilityIds) sameOrgUserId else null,
           )
