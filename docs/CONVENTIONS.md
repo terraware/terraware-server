@@ -34,6 +34,8 @@ Prefer throwing exceptions over returning explicit error results that the caller
 
 Prefer immutable objects in your public methods. That is, a class with val fields is usually preferable to var. Use mutability when it’s truly the best solution, but it shouldn’t be your default choice.
 
+When a lambda spans more than one line, name its parameter instead of using `it`. Single-line lambdas can keep `it`.
+
 ### Named arguments
 
 List named arguments in alphabetical order. If one argument is especially important compared to the others, such as the value a test is checking, it can come first.
@@ -74,6 +76,10 @@ We use a schema-first, code-generation approach, as opposed to a code-first appr
 We use the [jOOQ](https://jooq.org) library to generate code that provides a fluent, type-safe SQL query building API as well as some basic ORM features.
 
 To make changes to the data model, add migration scripts. See the "Database migrations" section below for more details.
+
+Use `DSL.value()` rather than its alias `DSL.val()`.
+
+Wrap multi-statement writes in `dslContext.transaction { }`, or `dslContext.transactionResult { }` when the block returns a value, like the rest of the code base. Use Spring's `PlatformTransactionManager` only when you need finer control over transactions than jOOQ supports, such as setting the isolation level.
 
 ### Rows vs. models
 
@@ -172,6 +178,8 @@ In fact, if you look at the implementation, the generated properties are actuall
 
 A `Record` is attached to a database context and knows how to persist itself. To update the database with changes to a `Row` object, you call `xyzDao.update(xyzRow)` but to update the database with changes to a `Record` object that you’ve gotten from a previous database query, you call `xyzRecord.store()`.
 
+To use a jOOQ `Record` you created yourself with a `DSLContext` (for example to call `store()`), use the `attach(dslContext)` extension in `db/Extensions.kt`.
+
 The `Record` classes are more flexible and powerful, and we do use them in places, but we generally prefer the `Row` classes for their lower memory footprint, faster field access, and the convenience of the DAO classes.
 
 ### Database migrations: where to put the “create table” commands
@@ -195,6 +203,8 @@ If you need to call methods in other classes and the other classes can be instan
 Whenever possible, use constructor injection, that is, declaring your dependencies as constructor arguments. You should almost never need to use the `@Autowired` or `@Inject` annotations on a field.
 
 Prefer JSR-299 (CDI) annotations such as `@Named` and `@Inject` over Spring-specific annotations like `@Service` and `@Autowired`. But not all Spring annotations have JSR-299 equivalents, so use the Spring ones as needed.
+
+Follow the patterns the surrounding code already uses. Don't introduce a new Spring stereotype or framework mechanism without asking first.
 
 ## Testability and tests
 

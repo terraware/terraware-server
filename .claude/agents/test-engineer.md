@@ -60,6 +60,7 @@ reporting.
    Pass a single expected record to `assertTableEquals` without wrapping it in `listOf`. Expected
    records must include every non-null column other than generated primary keys. Only use
    `assertTableEquals`'s `transform` parameter for columns that aren't relevant to the test.
+   List the fields of jOOQ `Record`s in expected values in alphabetical order.
 10. Assert that expected events were published using `TestEventPublisher.assertEventPublished`.
     Don't use `assertExactEventsPublished`; tests shouldn't break if the code under test later
     calls something that publishes an additional event.

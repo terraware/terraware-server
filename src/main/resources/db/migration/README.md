@@ -6,6 +6,8 @@ The server uses [Flyway](https://flywaydb.org) to create and modify the database
 * Numbered migrations, whose filenames are prefixed with `V`, are run in numeric order. Once run, a numbered migration is never run again.
 * Replayable migrations, whose filenames are prefixed with `R`, are run whenever they are modified or created. They should be idempotent. They are run after numbered migrations.
 
+In `R__TypeCodes.sql`, put each enum value on its own line.
+
 ## Migration subdirectories and naming
 
 The migrations for production systems all live under this directory. They are numbered based on the dates and times they were added. There are two subdirectory levels for year and month, and then under that, the migrations should be named like `V<year><month><day>.<hour><minute>__<title>.sql`. For example, `2026/07/V20260711.1156__AddSomething.sql`.  The timestamp can be in your local time zone.
