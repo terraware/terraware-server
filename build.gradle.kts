@@ -100,13 +100,6 @@ dependencies {
   implementation(platform("io.awspring.cloud:spring-cloud-aws-dependencies:4.2.2"))
   implementation("io.awspring.cloud:spring-cloud-aws-starter-sqs")
 
-  implementation(platform("org.springframework.ai:spring-ai-bom:2.0.3"))
-  implementation("org.springframework.ai:spring-ai-starter-model-openai")
-  implementation("org.springframework.ai:spring-ai-starter-vector-store-pgvector")
-  implementation("org.springframework.ai:spring-ai-vector-store-advisor")
-  implementation("org.springframework.ai:spring-ai-rag")
-  implementation("org.springframework.ai:spring-ai-tika-document-reader")
-
   implementation("ch.qos.logback.access:logback-access-tomcat:2.0.16")
   implementation("com.drewnoakes:metadata-extractor:2.22.0")
   implementation("com.dropbox.core:dropbox-core-sdk:8.0.2")
@@ -114,7 +107,6 @@ dependencies {
   implementation("com.google.auth:google-auth-library-oauth2-http:1.58.0")
   implementation("com.google.apis:google-api-services-drive:v3-rev20261106-2.9.2")
   implementation("com.opencsv:opencsv:5.12.0")
-  implementation("com.pgvector:pgvector:0.1.6")
   implementation("com.squarespace.cldr-engine:cldr-engine:1.16.0")
   implementation("commons-codec:commons-codec:1.23.0")
   implementation("com.webauthn4j:webauthn4j-core:0.32.0.RELEASE")
@@ -131,8 +123,8 @@ dependencies {
   implementation("net.sf.geographiclib:GeographicLib-Java:2.1")
   implementation("org.apache.commons:commons-statistics-distribution:1.3")
   implementation("org.apache.tika:tika-core:3.4.0")
+  implementation("org.apache.tika:tika-parser-audiovideo-module:3.4.0")
   implementation("org.bouncycastle:bcpkix-jdk18on:1.87")
-  implementation("org.commonmark:commonmark:0.33.0")
   implementation("org.flywaydb:flyway-core:$flywayVersion")
   implementation("org.flywaydb:flyway-database-postgresql:$flywayVersion")
   implementation("org.geotools:gt-epsg-hsql:$geoToolsVersion")
@@ -177,11 +169,6 @@ dependencies {
 
   developmentOnly("org.springframework.boot:spring-boot-devtools")
   developmentOnly("com.h2database:h2")
-}
-
-configurations.configureEach {
-  // Spring includes its own Commons Logging implementation which can conflict with the official one
-  exclude("commons-logging")
 }
 
 tasks.register("downloadDependencies") {

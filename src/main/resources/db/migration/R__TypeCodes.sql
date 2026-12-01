@@ -103,13 +103,6 @@ VALUES (1, 'Terrestrial'),
        (2, 'Mangrove')
 ON CONFLICT (id) DO UPDATE SET name = excluded.name;
 
-INSERT INTO chat_memory_message_types (id, name)
-VALUES (1, 'Assistant'),
-       (2, 'System'),
-       (3, 'ToolResponse'),
-       (4, 'User')
-ON CONFLICT (id) DO UPDATE SET name = excluded.name;
-
 INSERT INTO seedbank.collection_sources (id, name)
 VALUES (1, 'Wild'),
        (2, 'Reintroduced'),

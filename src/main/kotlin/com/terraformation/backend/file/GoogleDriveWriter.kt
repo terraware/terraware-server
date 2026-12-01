@@ -40,10 +40,6 @@ interface GoogleDriveWriter {
       overwriteExistingFile: Boolean = true,
   ): String
 
-  fun getFileContentType(googleFileId: String): String?
-
-  fun downloadFile(googleFileId: String): InputStream
-
   /** Copies a file from a [FileStore] to the document store. */
   fun copyFile(
       driveId: String,
