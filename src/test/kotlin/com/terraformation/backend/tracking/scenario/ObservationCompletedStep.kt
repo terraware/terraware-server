@@ -16,7 +16,10 @@ import com.terraformation.backend.db.tracking.SubstratumId
 import com.terraformation.backend.db.tracking.TreeGrowthForm
 import com.terraformation.backend.db.tracking.tables.pojos.ObservationBiomassSpeciesRow
 import com.terraformation.backend.db.tracking.tables.pojos.RecordedPlantsRow
+import com.terraformation.backend.db.tracking.tables.references.MONITORING_PLOTS
+import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_BIOMASS_DETAILS
 import com.terraformation.backend.db.tracking.tables.references.PLANTING_SITE_HISTORIES
+import com.terraformation.backend.db.tracking.tables.references.RECORDED_TREES
 import com.terraformation.backend.point
 import java.math.BigDecimal
 import org.jooq.impl.DSL
@@ -38,11 +41,16 @@ class ObservationCompletedStep(
 
   fun plot(
       number: Number,
-      isPermanent: Boolean = true,
+      isPermanent: Boolean = !isAdHoc && type != ObservationType.BaselineSurvey,
       conditions: Set<ObservableCondition> = emptySet(),
       status: ObservationPlotStatus = ObservationPlotStatus.Completed,
+      herbaceousCoverPercent: Int? = null,
       init: Plot.() -> Unit = {},
-  ) = initChild(Plot(number.toLong(), isPermanent, conditions, status), init)
+  ) =
+      initChild(
+          Plot(number.toLong(), isPermanent, conditions, status, herbaceousCoverPercent),
+          init,
+      )
 
   fun biomassSpecies(
       number: Int,
@@ -51,7 +59,9 @@ class ObservationCompletedStep(
       isInvasive: Boolean = false,
       isThreatened: Boolean = false,
   ) {
-    require(type == ObservationType.BiomassMeasurements) { "Not a biomass observation" }
+    require(type == ObservationType.BiomassMeasurements || type == ObservationType.BaselineSurvey) {
+      "Not a biomass observation"
+    }
     val speciesId = if (scientificName == null) scenario.getOrInsertSpecies(number) else null
     val id =
         test.insertObservationBiomassSpecies(
@@ -75,6 +85,9 @@ class ObservationCompletedStep(
   }
 
   override fun prepare() {
+    require(!isAdHoc || type != ObservationType.BaselineSurvey) {
+      "Baseline surveys can't be ad hoc"
+    }
     val plantingSiteHistoryId =
         test.dslContext
             .select(DSL.max(PLANTING_SITE_HISTORIES.ID))
@@ -110,6 +123,7 @@ class ObservationCompletedStep(
       val isPermanent: Boolean,
       val conditions: Set<ObservableCondition>,
       val status: ObservationPlotStatus,
+      val herbaceousCoverPercent: Int?,
   ) : NodeWithChildren<Plot.Species>() {
     private lateinit var monitoringPlotId: MonitoringPlotId
 
@@ -131,6 +145,22 @@ class ObservationCompletedStep(
 
     override fun prepare() {
       monitoringPlotId = scenario.getMonitoringPlotId(number)
+      val plotIsAdHoc =
+          test.dslContext
+              .select(MONITORING_PLOTS.IS_AD_HOC)
+              .from(MONITORING_PLOTS)
+              .where(MONITORING_PLOTS.ID.eq(monitoringPlotId))
+              .fetchSingle(MONITORING_PLOTS.IS_AD_HOC) == true
+      require(plotIsAdHoc == this@ObservationCompletedStep.isAdHoc) {
+        if (plotIsAdHoc) "Ad hoc plots can only be in ad hoc observations"
+        else "Ad hoc observations can only contain ad hoc plots"
+      }
+      require(
+          !isPermanent ||
+              (!this@ObservationCompletedStep.isAdHoc && type != ObservationType.BaselineSurvey)
+      ) {
+        "Plots in ad hoc observations and baseline surveys can't be permanent"
+      }
       test.insertObservationPlot(
           claimedBy =
               when (status) {
@@ -147,10 +177,40 @@ class ObservationCompletedStep(
               else status,
       )
 
-      val substratumId = scenario.monitoringPlotSubstratumIds[monitoringPlotId]!!
-      if (substratumId !in requestedSubstratumIds) {
-        test.insertObservationRequestedSubstratum(substratumId = substratumId)
-        requestedSubstratumIds.add(substratumId)
+      if (herbaceousCoverPercent != null) {
+        require(
+            type == ObservationType.BiomassMeasurements || type == ObservationType.BaselineSurvey
+        ) {
+          "Not a biomass observation"
+        }
+        test.insertObservationBiomassDetails(
+            herbaceousCoverPercent = herbaceousCoverPercent,
+            monitoringPlotId = monitoringPlotId,
+            observationId = observationId,
+        )
+      }
+
+      scenario.monitoringPlotSubstratumIds[monitoringPlotId]?.let { substratumId ->
+        if (requestedSubstratumIds.add(substratumId)) {
+          test.insertObservationRequestedSubstratum(substratumId = substratumId)
+        }
+      }
+    }
+
+    override fun finish() {
+      if (herbaceousCoverPercent != null) {
+        test.dslContext
+            .update(OBSERVATION_BIOMASS_DETAILS)
+            .set(
+                OBSERVATION_BIOMASS_DETAILS.NEXT_TREE_NUMBER,
+                DSL.select(DSL.coalesce(DSL.max(RECORDED_TREES.TREE_NUMBER), 0).plus(1))
+                    .from(RECORDED_TREES)
+                    .where(RECORDED_TREES.OBSERVATION_ID.eq(observationId))
+                    .and(RECORDED_TREES.MONITORING_PLOT_ID.eq(monitoringPlotId)),
+            )
+            .where(OBSERVATION_BIOMASS_DETAILS.OBSERVATION_ID.eq(observationId))
+            .and(OBSERVATION_BIOMASS_DETAILS.MONITORING_PLOT_ID.eq(monitoringPlotId))
+            .execute()
       }
     }
 
@@ -177,7 +237,11 @@ class ObservationCompletedStep(
             if (growthForm == TreeGrowthForm.Shrub) null else BigDecimal("1.3"),
         shrubDiameterCm: Int? = if (growthForm == TreeGrowthForm.Shrub) 10 else null,
     ): RecordedTreeId {
-      require(type == ObservationType.BiomassMeasurements) { "Not a biomass observation" }
+      require(
+          type == ObservationType.BiomassMeasurements || type == ObservationType.BaselineSurvey
+      ) {
+        "Not a biomass observation"
+      }
       return test.insertRecordedTree(
           biomassSpeciesId =
               scenario.getBiomassSpeciesId(this@ObservationCompletedStep.number, species),
