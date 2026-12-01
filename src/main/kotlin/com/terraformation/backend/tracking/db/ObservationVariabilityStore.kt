@@ -90,8 +90,17 @@ internal class ObservationVariabilityStore(private val dslContext: DSLContext) {
           dslContext.selectFrom(this).where(matchingSnapshots).fetchMap(STRATUM_HISTORY_ID)
       snapshots.forEach { snapshot ->
         val stratumHistoryId = snapshot.stratumHistoryId!!
-        val settingsChange = latestSettingsChange(stratumHistoryId, completedTime)
         val previousSnapshot = previous[stratumHistoryId]
+        val settingsCutoff =
+            if (
+                previousSnapshot?.recommendationResolutionId ==
+                    PlotCountRecommendationResolution.Accepted
+            ) {
+              maxOf(completedTime, previousSnapshot.resolvedTime!!)
+            } else {
+              completedTime
+            }
+        val settingsChange = latestSettingsChange(stratumHistoryId, settingsCutoff)
         if (settingsChange != null) {
           if (snapshot.recommendedPlotCount != null) {
             snapshot.recommendationResolutionId = PlotCountRecommendationResolution.SettingsChanged
@@ -116,7 +125,7 @@ internal class ObservationVariabilityStore(private val dslContext: DSLContext) {
     }
   }
 
-  private fun latestSettingsChange(stratumHistoryId: StratumHistoryId, completedTime: Instant) =
+  private fun latestSettingsChange(stratumHistoryId: StratumHistoryId, after: Instant) =
       with(EVENT_LOG) {
         val stratumId = DSL.jsonbGetAttributeAsText(PAYLOAD, "stratumId").cast(SQLDataType.BIGINT)
         dslContext
@@ -130,7 +139,7 @@ internal class ObservationVariabilityStore(private val dslContext: DSLContext) {
                 DSL.jsonbGetAttributeAsText(PAYLOAD, "observationType")
                     .eq(ObservationType.Monitoring.name)
             )
-            .and(CREATED_TIME.gt(completedTime))
+            .and(CREATED_TIME.gt(after))
             .orderBy(CREATED_TIME.desc(), ID.desc())
             .limit(1)
             .fetchOne()

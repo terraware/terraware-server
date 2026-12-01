@@ -59,8 +59,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertNotNull
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.params.ParameterizedTest
-import org.junit.jupiter.params.provider.EnumSource
-import org.junit.jupiter.params.provider.NullSource
+import org.junit.jupiter.params.provider.CsvSource
 import org.springframework.transaction.TransactionDefinition
 import tools.jackson.module.kotlin.jacksonObjectMapper
 
@@ -238,10 +237,16 @@ class ObservationServiceMergeObservationsTest : DatabaseTest(), RunsAsDatabaseUs
   }
 
   @ParameterizedTest
-  @NullSource
-  @EnumSource(PlotCountRecommendationResolution::class)
+  @CsvSource(
+      ",false",
+      "Accepted,false",
+      "Dismissed,false",
+      "SettingsChanged,false",
+      "SettingsChanged,true",
+  )
   fun `rebuilds a recommendation without reopening a resolved one`(
-      expectedResolution: PlotCountRecommendationResolution?
+      expectedResolution: PlotCountRecommendationResolution?,
+      editAfterAcceptance: Boolean,
   ) {
     val siteId = helper.insertPlantedSite()
     val speciesId = inserted.speciesId
@@ -253,26 +258,36 @@ class ObservationServiceMergeObservationsTest : DatabaseTest(), RunsAsDatabaseUs
 
     val snapshots = OBSERVATION_STRATUM_VARIABILITY
     val settingsChanged = expectedResolution == PlotCountRecommendationResolution.SettingsChanged
-    if (expectedResolution == null || settingsChanged) {
-      dslContext.deleteFrom(snapshots).where(snapshots.OBSERVATION_ID.eq(targetId)).execute()
-    } else {
-      dslContext.fetchSingle(snapshots).apply {
-        recommendationResolutionId = expectedResolution
-        recommendedPlotCount = 9
-        resolvedBy = user.userId
-        resolvedTime = clock.instant()
-        update()
-      }
-    }
-    clock.instant = Instant.ofEpochSecond(1)
-    if (settingsChanged) {
+    val accept =
+        expectedResolution == PlotCountRecommendationResolution.Accepted || editAfterAcceptance
+    val stratumId = inserted.stratumId
+    if (accept || settingsChanged) {
       val eventLogService = EventLogService(EventLogStore(clock, dslContext, jacksonObjectMapper()))
       eventPublisher.register<StratumPlotSelectionSettingsChangedEvent>(eventLogService::on)
+    }
+    clock.instant = Instant.ofEpochSecond(1)
+    val acceptedTime = clock.instant()
+    if (accept || expectedResolution == PlotCountRecommendationResolution.Dismissed) {
+      dslContext.fetchSingle(snapshots).apply {
+        measuredVariability = 50.0
+        recommendedPlotCount = 9
+        update()
+      }
+      if (accept) {
+        plantingSiteStore.acceptPlotCountRecommendation(siteId, stratumId, targetId)
+      } else {
+        plantingSiteStore.dismissPlotCountRecommendation(siteId, stratumId, targetId)
+      }
+    } else {
+      dslContext.deleteFrom(snapshots).where(snapshots.OBSERVATION_ID.eq(targetId)).execute()
+    }
+    clock.instant = Instant.ofEpochSecond(2)
+    if (settingsChanged) {
       plantingSiteStore.updatePlotSelectionSettings(
           siteId,
           PlotPrecisionLevel.Medium,
           mapOf(
-              inserted.stratumId to
+              stratumId to
                   mapOf(ObservationType.Monitoring to { it.copy(errorMargin = BigDecimal.TEN) })
           ),
       )
@@ -298,7 +313,7 @@ class ObservationServiceMergeObservationsTest : DatabaseTest(), RunsAsDatabaseUs
         when (expectedResolution) {
           null -> null
           PlotCountRecommendationResolution.SettingsChanged -> clock.instant()
-          else -> Instant.EPOCH
+          else -> acceptedTime
         }
     assertEquals(resolvedTime, snapshot.resolvedTime, "Resolution time")
   }
