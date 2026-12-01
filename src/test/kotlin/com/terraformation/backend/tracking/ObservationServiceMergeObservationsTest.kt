@@ -360,6 +360,59 @@ class ObservationServiceMergeObservationsTest : DatabaseTest(), RunsAsDatabaseUs
   }
 
   @Test
+  fun `a plot overwritten across maps refreshes the stratum it leaves and the stratum it joins`() {
+    helper.insertPlantedSite()
+    val oldStratumHistoryId = inserted.stratumHistoryId
+    val overwrittenPlot = insertMonitoringPlot()
+    val remainingPlot = insertMonitoringPlot()
+    insertStratum(plantNumPermanentPlots = 1, plantNumTemporaryPlots = 1, x = 3)
+    insertSubstratum(x = 3)
+    val joiningStratumHistoryId = inserted.stratumHistoryId
+    val existingPlot = insertMonitoringPlot()
+
+    val targetId = insertObservation(completedTime = clock.instant())
+    listOf(overwrittenPlot, remainingPlot, existingPlot).forEach { plotId ->
+      insertObservationPlot(completedBy = user.userId, monitoringPlotId = plotId)
+    }
+    insertObservationStratumVariability(
+        sampledPlotCount = 2,
+        stratumHistoryId = oldStratumHistoryId,
+    )
+    insertObservationStratumVariability(
+        sampledPlotCount = 1,
+        stratumHistoryId = joiningStratumHistoryId,
+    )
+
+    clock.instant = Instant.ofEpochSecond(1)
+    insertPlantingSiteHistory()
+    insertStratumHistory()
+    insertSubstratumHistory()
+    insertMonitoringPlotHistory(monitoringPlotId = overwrittenPlot)
+    val sourceId = insertObservation(completedTime = clock.instant())
+    insertObservationPlot(completedBy = user.userId, monitoringPlotId = overwrittenPlot)
+
+    service.mergeObservations(sourceId, targetId)
+
+    assertTableEquals(
+        listOf(
+            ObservationStratumVariabilityRecord(
+                configuredPlotCountAtCompletion = 2,
+                observationId = targetId,
+                sampledPlotCount = 1,
+                stratumHistoryId = oldStratumHistoryId,
+            ),
+            ObservationStratumVariabilityRecord(
+                configuredPlotCountAtCompletion = 2,
+                observationId = targetId,
+                sampledPlotCount = 2,
+                stratumHistoryId = joiningStratumHistoryId,
+            ),
+        ),
+        "The overwritten plot counts only in the stratum from its incoming map",
+    )
+  }
+
+  @Test
   fun `recalculates survival rate for the target observation`() {
     helper.insertPlantedSite(plantNumPermanentPlots = 2)
     val speciesId = inserted.speciesId
