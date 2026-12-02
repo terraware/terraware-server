@@ -17,18 +17,16 @@ import org.locationtech.jts.geom.Polygon
  * that fit are allocated as permanent, 25% as temporary. This can mean demoting a permanent plot to
  * temporary even though its permanent index is less than [StratumPlotCounts.numPermanentPlots].
  *
- * A permanent plot that has already been observed is never demoted, even if that pushes the split
- * away from the target ratio.
+ * A plot already assigned as permanent is never demoted, even if that pushes the split away from
+ * the target ratio.
  */
 class StratumPlotAllocator(
     private val stratum: ExistingStratumModel,
     private val observationType: ObservationType,
     private val gridOrigin: Point,
     private val exclusion: MultiPolygon?,
-    /**
-     * Plots that have already been observed as permanent. May include plots outside this stratum.
-     */
-    private val observedPermanentPlotIds: Set<MonitoringPlotId>,
+    /** Plots already assigned as permanent. May include plots outside this stratum. */
+    private val assignedPermanentPlotIds: Set<MonitoringPlotId>,
 ) {
   /**
    * Fraction of a stratum's plots that should be treated as permanent when there isn't room for the
@@ -155,12 +153,12 @@ class StratumPlotAllocator(
       )
     }
 
-    val (observed, unobserved) = existingPermanent.partition { it.id in observedPermanentPlotIds }
-    val availablePermanent = observed + unobserved
+    val (assigned, unassigned) = existingPermanent.partition { it.id in assignedPermanentPlotIds }
+    val availablePermanent = assigned + unassigned
     var numPermanent = availablePermanent.size
 
     while (
-        numPermanent > observed.size &&
+        numPermanent > assigned.size &&
             numPermanent > (numAllocated * permanentPlotFraction).roundToInt()
     ) {
       val demotedPlot = availablePermanent[--numPermanent]
@@ -268,7 +266,7 @@ class StratumPlotAllocator(
   companion object {
     fun countPlaceablePlots(
         site: ExistingPlantingSiteModel,
-        observedPermanentPlotIds: Set<MonitoringPlotId> = emptySet(),
+        assignedPermanentPlotIds: Set<MonitoringPlotId> = emptySet(),
     ): Map<StratumId, Map<ObservationType, PlaceablePlotCounts>> {
       val gridOrigin = site.gridOrigin ?: return emptyMap()
       return site.strata.associate { stratum ->
@@ -279,7 +277,7 @@ class StratumPlotAllocator(
                       type,
                       gridOrigin,
                       site.exclusion,
-                      observedPermanentPlotIds,
+                      assignedPermanentPlotIds,
                   )
                   .countPlaceable()
             }
@@ -289,7 +287,7 @@ class StratumPlotAllocator(
     fun countPlaceablePlotsForPreview(
         site: ExistingPlantingSiteModel,
         proposed: Map<StratumId, Map<ObservationType, StratumPlotCounts>>,
-        observedPermanentPlotIds: Set<MonitoringPlotId> = emptySet(),
+        assignedPermanentPlotIds: Set<MonitoringPlotId> = emptySet(),
     ): Map<StratumId, Map<ObservationType, PreviewPlaceablePlotCounts>> {
       val gridOrigin = site.gridOrigin ?: return emptyMap()
       return site.strata.associate { stratum ->
@@ -307,7 +305,7 @@ class StratumPlotAllocator(
                           type,
                           gridOrigin,
                           site.exclusion,
-                          observedPermanentPlotIds,
+                          assignedPermanentPlotIds,
                       )
                       .countPlaceable()
               val proposedPlaceable =
@@ -323,7 +321,7 @@ class StratumPlotAllocator(
                             type,
                             gridOrigin,
                             site.exclusion,
-                            observedPermanentPlotIds,
+                            assignedPermanentPlotIds,
                         )
                         .countPlaceable()
                   }

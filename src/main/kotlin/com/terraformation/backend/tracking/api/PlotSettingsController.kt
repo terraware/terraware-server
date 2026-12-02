@@ -84,10 +84,10 @@ class PlotSettingsController(
 
     val site = plantingSiteStore.fetchSiteById(id, PlantingSiteDepth.Plot)
     val proposed = payload.toSettings(site)
-    val observedPermanentPlotIds =
-        site.gridOrigin?.let { observationPlotStore.fetchObservedPermanentPlotIds(id) }.orEmpty()
+    val assignedPermanentPlotIds =
+        site.gridOrigin?.let { observationPlotStore.fetchAssignedPermanentPlotIds(id) }.orEmpty()
     val placeable =
-        StratumPlotAllocator.countPlaceablePlotsForPreview(site, proposed, observedPermanentPlotIds)
+        StratumPlotAllocator.countPlaceablePlotsForPreview(site, proposed, assignedPermanentPlotIds)
     return PlotSettingsPreviewResponsePayload(site, proposed, placeable)
   }
 
@@ -97,9 +97,9 @@ class PlotSettingsController(
   @ApiResponse404
   fun getPlotSettings(@PathVariable id: PlantingSiteId): PlotSettingsResponsePayload {
     val site = plantingSiteStore.fetchSiteById(id, PlantingSiteDepth.Plot)
-    val observedPermanentPlotIds =
-        site.gridOrigin?.let { observationPlotStore.fetchObservedPermanentPlotIds(id) }.orEmpty()
-    val placeable = StratumPlotAllocator.countPlaceablePlots(site, observedPermanentPlotIds)
+    val assignedPermanentPlotIds =
+        site.gridOrigin?.let { observationPlotStore.fetchAssignedPermanentPlotIds(id) }.orEmpty()
+    val placeable = StratumPlotAllocator.countPlaceablePlots(site, assignedPermanentPlotIds)
     return PlotSettingsResponsePayload(site, placeable)
   }
 

@@ -2343,28 +2343,30 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
     }
 
     @Test
-    fun `second upcoming observation does not treat first observation's permanent plots as observed`() {
-      // A 2x2 stratum: room for exactly 4 plots.
-      val boundary = rectangle(2 * MONITORING_PLOT_SIZE)
+    fun `second upcoming observation uses updated settings and keeps the first observation's permanent plots`() {
+      val boundary = rectangle(width = 7 * MONITORING_PLOT_SIZE, height = MONITORING_PLOT_SIZE)
       val stratumId =
-          insertStratum(boundary = boundary, plantNumPermanentPlots = 4, plantNumTemporaryPlots = 0)
+          insertStratum(boundary = boundary, plantNumPermanentPlots = 6, plantNumTemporaryPlots = 0)
       val substratumId = insertSubstratum(boundary = boundary)
       insertSubstratumPlanting()
 
-      // The first observation fits all 4 permanent plots.
       val firstObservationId =
           service.scheduleObservation(
               newObservationModel(requestedSubstratumIds = setOf(substratumId)),
           )
+
+      val firstObservationPlots = observationPlotsDao.fetchByObservationId(firstObservationId)
+      val firstPermanentPlotIds =
+          firstObservationPlots.filter { it.isPermanent!! }.map { it.monitoringPlotId }.toSet()
+      assertEquals(6, firstPermanentPlotIds.size, "Permanent plots in first observation")
       assertEquals(
-          4,
-          observationPlotsDao.fetchByObservationId(firstObservationId).count { it.isPermanent!! },
-          "Permanent plots in first observation",
+          0,
+          firstObservationPlots.count { !it.isPermanent!! },
+          "Temporary plots in first observation",
       )
 
-      // Now the stratum is configured for 8 plots but only has room for 4. On a site with no prior
-      // observations, the allocator would use 3 permanent plots (75%) and 1 temporary plot. If the
-      // first observation's plots were treated as observed, all 4 would stay permanent.
+      // The stratum has seven spaces. With six permanent and four temporary plots configured,
+      // the 75% shortfall ratio would allow only five permanent plots without prior assignments.
       dslContext
           .update(STRATUM_PLOT_SELECTION_PARAMETERS)
           .set(STRATUM_PLOT_SELECTION_PARAMETERS.NUM_TEMPORARY_PLOTS, 4)
@@ -2377,16 +2379,10 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               newObservationModel(requestedSubstratumIds = setOf(substratumId)),
           )
 
-      val expectedPermanentPlotIds =
-          monitoringPlotsDao
-              .fetchByPlantingSiteId(plantingSiteId)
-              .filter { it.permanentIndex != null && it.permanentIndex!! <= 3 }
-              .map { it.id }
-              .toSet()
       val secondObservationPlots = observationPlotsDao.fetchByObservationId(secondObservationId)
 
       assertSetEquals(
-          expectedPermanentPlotIds,
+          firstPermanentPlotIds,
           secondObservationPlots.filter { it.isPermanent!! }.map { it.monitoringPlotId }.toSet(),
           "Permanent plots in second observation",
       )

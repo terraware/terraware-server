@@ -228,8 +228,8 @@ class ObservationService(
     log.info("Assigning plots")
 
     try {
-      val observedPermanentPlotIds =
-          observationPlotStore.fetchObservedPermanentPlotIds(
+      val assignedPermanentPlotIds =
+          observationPlotStore.fetchAssignedPermanentPlotIds(
               observation.plantingSiteId,
               excludeObservationId = observationId,
           )
@@ -243,7 +243,7 @@ class ObservationService(
                       observation.observationType,
                       gridOrigin,
                       plantingSite.exclusion,
-                      observedPermanentPlotIds,
+                      assignedPermanentPlotIds,
                   )
                   .allocate(observation.requestedSubstratumIds)
 
@@ -1054,7 +1054,7 @@ class ObservationService(
                     upcomingObservation.observationType,
                     gridOrigin,
                     plantingSite.exclusion,
-                    observationPlotStore.fetchObservedPermanentPlotIds(
+                    observationPlotStore.fetchAssignedPermanentPlotIds(
                         plantingSite.id,
                         excludeObservationId = upcomingObservationId,
                     ),
@@ -1656,8 +1656,8 @@ class ObservationService(
     val site = plantingSiteStore.fetchSiteById(observation.plantingSiteId, PlantingSiteDepth.Plot)
     val gridOrigin =
         site.gridOrigin ?: throw IllegalStateException("Planting site has no grid origin")
-    val observedPermanentPlotIds =
-        observationPlotStore.fetchObservedPermanentPlotIds(
+    val assignedPermanentPlotIds =
+        observationPlotStore.fetchAssignedPermanentPlotIds(
             observation.plantingSiteId,
             excludeObservationId = observation.id,
         )
@@ -1682,7 +1682,7 @@ class ObservationService(
                               observation.observationType,
                               gridOrigin,
                               site.exclusion,
-                              observedPermanentPlotIds,
+                              assignedPermanentPlotIds,
                           )
                           .allocate(observation.requestedSubstratumIds)
                   allocation.permanentPlotIds.isNotEmpty() ||
