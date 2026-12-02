@@ -32,6 +32,7 @@ import java.math.BigDecimal
 import java.time.Instant
 import org.jooq.Condition
 import org.jooq.DSLContext
+import org.jooq.SortOrder
 import org.jooq.impl.DSL
 import org.jooq.impl.SQLDataType
 
@@ -101,15 +102,27 @@ internal class ObservationVariabilityStore(private val dslContext: DSLContext) {
               completedTime
             }
         val settingsChange =
-            latestSettingsChange(stratumHistoryId, EVENT_LOG.CREATED_TIME.gt(settingsCutoff))
+            findSettingsChange(stratumHistoryId, EVENT_LOG.CREATED_TIME.gt(settingsCutoff))
         if (previousSnapshot != null) {
           snapshot.configuredPlotCountAtCompletion =
               previousSnapshot.configuredPlotCountAtCompletion
         } else if (settingsChange != null) {
           val settingsAtCompletion =
-              latestSettingsChange(stratumHistoryId, EVENT_LOG.CREATED_TIME.le(completedTime))
+              findSettingsChange(stratumHistoryId, EVENT_LOG.CREATED_TIME.le(completedTime))
+          val firstChangeAfterCompletion =
+              if (settingsAtCompletion == null) {
+                findSettingsChange(
+                    stratumHistoryId,
+                    EVENT_LOG.CREATED_TIME.gt(completedTime),
+                    SortOrder.ASC,
+                )
+              } else {
+                null
+              }
           snapshot.configuredPlotCountAtCompletion =
-              settingsAtCompletion?.value3() ?: snapshot.configuredPlotCountAtCompletion
+              settingsAtCompletion?.value3()
+                  ?: firstChangeAfterCompletion?.value4()
+                  ?: snapshot.configuredPlotCountAtCompletion
         }
         if (settingsChange != null) {
           if (snapshot.recommendedPlotCount != null) {
@@ -135,15 +148,33 @@ internal class ObservationVariabilityStore(private val dslContext: DSLContext) {
     }
   }
 
-  private fun latestSettingsChange(stratumHistoryId: StratumHistoryId, timeCondition: Condition) =
+  private fun findSettingsChange(
+      stratumHistoryId: StratumHistoryId,
+      timeCondition: Condition,
+      order: SortOrder = SortOrder.DESC,
+  ) =
       with(EVENT_LOG) {
         val stratumId = DSL.jsonbGetAttributeAsText(PAYLOAD, "stratumId").cast(SQLDataType.BIGINT)
         val permanentPlots =
             DSL.jsonbGetAttributeAsText(PAYLOAD, "numPermanentPlots").cast(SQLDataType.BIGINT)
         val temporaryPlots =
             DSL.jsonbGetAttributeAsText(PAYLOAD, "numTemporaryPlots").cast(SQLDataType.BIGINT)
+        val changedFrom = DSL.jsonbGetAttribute(PAYLOAD, "changedFrom")
+        val previousPermanentPlots =
+            DSL.jsonbGetAttributeAsText(changedFrom, "numPermanentPlots").cast(SQLDataType.BIGINT)
+        val previousTemporaryPlots =
+            DSL.jsonbGetAttributeAsText(changedFrom, "numTemporaryPlots").cast(SQLDataType.BIGINT)
         dslContext
-            .select(CREATED_BY, CREATED_TIME, permanentPlots.plus(temporaryPlots))
+            .select(
+                CREATED_BY,
+                CREATED_TIME,
+                permanentPlots.plus(temporaryPlots),
+                DSL.`when`(
+                    previousPermanentPlots.isNotNull.or(previousTemporaryPlots.isNotNull),
+                    DSL.coalesce(previousPermanentPlots, permanentPlots)
+                        .plus(DSL.coalesce(previousTemporaryPlots, temporaryPlots)),
+                ),
+            )
             .from(this)
             .join(STRATUM_HISTORIES)
             .on(stratumId.eq(STRATUM_HISTORIES.STRATUM_ID.cast(SQLDataType.BIGINT)))
@@ -153,8 +184,9 @@ internal class ObservationVariabilityStore(private val dslContext: DSLContext) {
                 DSL.jsonbGetAttributeAsText(PAYLOAD, "observationType")
                     .eq(ObservationType.Monitoring.jsonValue)
             )
+            .and(DSL.jsonbGetAttributeAsText(PAYLOAD, "_historical").isDistinctFrom("true"))
             .and(timeCondition)
-            .orderBy(CREATED_TIME.desc(), ID.desc())
+            .orderBy(CREATED_TIME.sort(order), ID.sort(order))
             .limit(1)
             .fetchOne()
       }

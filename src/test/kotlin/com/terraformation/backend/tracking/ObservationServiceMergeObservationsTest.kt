@@ -46,6 +46,7 @@ import com.terraformation.backend.tracking.db.PlantingSiteStore
 import com.terraformation.backend.tracking.event.ObservationMediaFileDeletedEvent
 import com.terraformation.backend.tracking.event.StratumPlotSelectionSettingsChangedEvent
 import com.terraformation.backend.tracking.model.PlantingSiteDepth
+import com.terraformation.backend.tracking.model.StratumPlotCounts
 import com.terraformation.backend.util.GeometrySimplifier
 import com.terraformation.backend.util.toPlantsPerHectare
 import io.mockk.every
@@ -238,15 +239,19 @@ class ObservationServiceMergeObservationsTest : DatabaseTest(), RunsAsDatabaseUs
 
   @ParameterizedTest
   @CsvSource(
-      ",false",
-      "Accepted,false",
-      "Dismissed,false",
-      "SettingsChanged,false",
-      "SettingsChanged,true",
+      ",false,None,2",
+      "Accepted,false,None,2",
+      "Dismissed,false,None,2",
+      "SettingsChanged,false,AtCompletion,3",
+      "SettingsChanged,false,Backfilled,9",
+      "SettingsChanged,false,AfterCompletion,2",
+      "SettingsChanged,true,None,2",
   )
   fun `rebuilds a recommendation without reopening a resolved one`(
       expectedResolution: PlotCountRecommendationResolution?,
       editAfterAcceptance: Boolean,
+      countHistory: String,
+      expectedConfiguredCount: Long,
   ) {
     val siteId = helper.insertPlantedSite()
     val speciesId = inserted.speciesId
@@ -256,26 +261,48 @@ class ObservationServiceMergeObservationsTest : DatabaseTest(), RunsAsDatabaseUs
     val accept =
         expectedResolution == PlotCountRecommendationResolution.Accepted || editAfterAcceptance
     val stratumId = inserted.stratumId
-    val useHistoricalCount = settingsChanged && !editAfterAcceptance
-    if (accept || settingsChanged) {
-      val eventLogService = EventLogService(EventLogStore(clock, dslContext, jacksonObjectMapper()))
+    val eventLogService = EventLogService(EventLogStore(clock, dslContext, jacksonObjectMapper()))
+    if (countHistory != "Backfilled") {
       eventPublisher.register<StratumPlotSelectionSettingsChangedEvent>(eventLogService::on)
     }
-    if (useHistoricalCount) {
+    val editTemporaryCount: (StratumPlotCounts) -> StratumPlotCounts = {
+      it.copy(numTemporaryPlots = 2)
+    }
+    if (countHistory == "AtCompletion") {
       plantingSiteStore.updatePlotSelectionSettings(
           siteId,
           PlotPrecisionLevel.Medium,
-          mapOf(
-              stratumId to mapOf(ObservationType.Monitoring to { it.copy(numTemporaryPlots = 2) })
-          ),
+          mapOf(stratumId to mapOf(ObservationType.Monitoring to editTemporaryCount)),
       )
     }
     val targetId = insertObservation()
     insertObservationRequestedSubstratum()
     completePermanentPlot(targetId, targetPlot, speciesId, 1)
 
-    val snapshots = OBSERVATION_STRATUM_VARIABILITY
     clock.instant = Instant.ofEpochSecond(1)
+    if (countHistory == "Backfilled") {
+      plantingSiteStore.updatePlotSelectionSettings(
+          siteId,
+          PlotPrecisionLevel.Medium,
+          mapOf(stratumId to mapOf(ObservationType.Monitoring to editTemporaryCount)),
+      )
+      val backfill =
+          javaClass
+              .getResource(
+                  "/db/migration/2026/11/V20261117.2332__StratumPlotSelectionSettingsEvents.sql"
+              )!!
+              .readText()
+      dslContext.execute(backfill.substringAfter(';'))
+      eventPublisher.register<StratumPlotSelectionSettingsChangedEvent>(eventLogService::on)
+    } else if (countHistory == "AfterCompletion") {
+      plantingSiteStore.updatePlotSelectionSettings(
+          siteId,
+          PlotPrecisionLevel.Medium,
+          mapOf(stratumId to mapOf(ObservationType.Monitoring to editTemporaryCount)),
+      )
+    }
+
+    val snapshots = OBSERVATION_STRATUM_VARIABILITY
     val acceptedTime = clock.instant()
     if (accept || expectedResolution == PlotCountRecommendationResolution.Dismissed) {
       dslContext.fetchSingle(snapshots).apply {
@@ -315,7 +342,7 @@ class ObservationServiceMergeObservationsTest : DatabaseTest(), RunsAsDatabaseUs
 
     val snapshot = dslContext.fetchSingle(snapshots)
     assertEquals(
-        if (useHistoricalCount) 3L else 2L,
+        expectedConfiguredCount,
         snapshot.configuredPlotCountAtCompletion,
         "Configured plot count at target completion",
     )
