@@ -86,8 +86,6 @@ class ObservationAlreadyEndedException(val observationId: ObservationId) :
 class ObservationAlreadyStartedException(val observationId: ObservationId) :
     MismatchedStateException("Observation $observationId is already started")
 
-class ObservationMergeNotAllowedException(message: String) : MismatchedStateException(message)
-
 class ObservationNotFoundException(val observationId: ObservationId) :
     EntityNotFoundException("Observation $observationId not found")
 
