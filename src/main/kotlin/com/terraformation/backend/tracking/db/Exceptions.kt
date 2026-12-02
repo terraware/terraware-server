@@ -11,7 +11,6 @@ import com.terraformation.backend.db.tracking.DraftStratumId
 import com.terraformation.backend.db.tracking.DraftSubstratumId
 import com.terraformation.backend.db.tracking.MonitoringPlotId
 import com.terraformation.backend.db.tracking.ObservationId
-import com.terraformation.backend.db.tracking.ObservationType
 import com.terraformation.backend.db.tracking.PlantingId
 import com.terraformation.backend.db.tracking.PlantingSiteHistoryId
 import com.terraformation.backend.db.tracking.PlantingSiteId
@@ -218,14 +217,6 @@ class PlotCountRecommendationNotAvailableException(
 
 class SubstratumNotFoundException(val substratumId: SubstratumId) :
     EntityNotFoundException("Substratum $substratumId not found")
-
-class UpcomingObservationAlreadyExistsException(
-    val plantingSiteId: PlantingSiteId,
-    val observationType: ObservationType,
-) :
-    MismatchedStateException(
-        "Planting site $plantingSiteId already has an upcoming observation of type $observationType"
-    )
 
 class WithdrawalNotUndoException(val withdrawalId: WithdrawalId) :
     MismatchedStateException("Withdrawal $withdrawalId is not an undo withdrawal")

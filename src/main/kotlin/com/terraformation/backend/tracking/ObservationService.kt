@@ -60,7 +60,6 @@ import com.terraformation.backend.tracking.db.PlotNotInObservationException
 import com.terraformation.backend.tracking.db.PlotSizeNotReplaceableException
 import com.terraformation.backend.tracking.db.ScheduleObservationWithoutPlantsException
 import com.terraformation.backend.tracking.db.SpeciesInWrongOrganizationException
-import com.terraformation.backend.tracking.db.UpcomingObservationAlreadyExistsException
 import com.terraformation.backend.tracking.edit.StratumEdit
 import com.terraformation.backend.tracking.event.MonitoringSpeciesTotalsEditedEvent
 import com.terraformation.backend.tracking.event.ObservationMediaFileDeletedEvent
@@ -586,14 +585,11 @@ class ObservationService(
   ): ObservationId {
     requirePermissions { scheduleObservation(observation.plantingSiteId) }
 
-    val observationType = observation.observationType
-    val checkForConflict = !observation.isAdHoc && observationType != ObservationType.BaselineSurvey
-
     if (!skipValidation) {
       validateSchedule(observation.plantingSiteId, observation.startDate, observation.endDate)
 
       if (
-          observationType != ObservationType.BaselineSurvey &&
+          observation.observationType != ObservationType.BaselineSurvey &&
               !plantingSiteStore.hasSubstratumPlantings(observation.plantingSiteId)
       ) {
         throw ScheduleObservationWithoutPlantsException(observation.plantingSiteId)
@@ -606,22 +602,7 @@ class ObservationService(
           // weaker lock on the site via the foreign key, and two concurrent schedulings on the
           // same site could then deadlock trying to upgrade it. Take the site lock up front
           // instead; it is held until this transaction ends.
-          systemUser.run {
-            entityLocker.withLockedPlantingSite(observation.plantingSiteId) {
-              if (
-                  checkForConflict &&
-                      observationStore.hasUpcomingScheduledObservation(
-                          observation.plantingSiteId,
-                          observationType,
-                      )
-              ) {
-                throw UpcomingObservationAlreadyExistsException(
-                    observation.plantingSiteId,
-                    observationType,
-                )
-              }
-            }
-          }
+          systemUser.run { entityLocker.withLockedPlantingSite(observation.plantingSiteId) {} }
 
           val observationId = observationStore.createObservation(observation)
 
