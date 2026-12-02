@@ -118,7 +118,6 @@ import com.terraformation.backend.tracking.db.PlotNotInObservationException
 import com.terraformation.backend.tracking.db.PlotSizeNotReplaceableException
 import com.terraformation.backend.tracking.db.ScheduleObservationWithoutPlantsException
 import com.terraformation.backend.tracking.db.SpeciesInWrongOrganizationException
-import com.terraformation.backend.tracking.db.UpcomingObservationAlreadyExistsException
 import com.terraformation.backend.tracking.edit.PlantingSiteEdit
 import com.terraformation.backend.tracking.edit.StratumEdit
 import com.terraformation.backend.tracking.event.MonitoringSpeciesTotalsEditedEvent
@@ -2082,40 +2081,6 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
       eventPublisher.assertEventPublished(ObservationScheduledEvent(created))
     }
 
-    @ParameterizedTest
-    @CsvSource("BiomassMeasurements,false", "Monitoring,true")
-    fun `rejects scheduling when an upcoming observation of the same non-baseline type exists`(
-        observationType: ObservationType,
-        skipValidation: Boolean,
-    ) {
-      insertStratum()
-      insertSubstratum()
-      insertSubstratumPlanting()
-      insertObservation(
-          observationType = observationType,
-          state = ObservationState.Upcoming,
-      )
-      val observationsBefore = dslContext.fetch(OBSERVATIONS)
-      val observation =
-          newObservationModel(requestedSubstratumIds = setOf(inserted.substratumId))
-              .copy(observationType = observationType)
-
-      if (skipValidation) {
-        deleteOrganizationUser()
-        insertUserGlobalRole(role = GlobalRole.SuperAdmin)
-      }
-
-      assertThrows<UpcomingObservationAlreadyExistsException> {
-        service.scheduleObservation(
-            observation,
-            skipValidation = skipValidation,
-        )
-      }
-
-      assertTableEquals(observationsBefore, "Scheduling should not create a second observation")
-      eventPublisher.assertEventNotPublished<ObservationScheduledEvent>()
-    }
-
     @Test
     fun `throws access denied exception scheduling an observation if no permission to schedule observation`() {
       insertOrganizationUser(role = Role.Manager)
@@ -2230,10 +2195,6 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
         insertSubstratum()
       } else {
         helper.insertPlantedSite(plantNumPermanentPlots = 2, plantNumTemporaryPlots = 3)
-        insertObservation(
-            observationType = ObservationType.BiomassMeasurements,
-            state = ObservationState.Upcoming,
-        )
       }
 
       val observationId =
@@ -2382,7 +2343,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
     }
 
     @Test
-    fun `backfilling a second upcoming observation does not treat the first one's permanent plots as observed`() {
+    fun `second upcoming observation does not treat first observation's permanent plots as observed`() {
       // A 2x2 stratum: room for exactly 4 plots.
       val boundary = rectangle(2 * MONITORING_PLOT_SIZE)
       val stratumId =
@@ -2411,13 +2372,10 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
           .and(STRATUM_PLOT_SELECTION_PARAMETERS.OBSERVATION_TYPE_ID.eq(ObservationType.Monitoring))
           .execute()
 
-      val secondObservationId = insertObservation(state = ObservationState.Upcoming)
-      insertObservationRequestedSubstratum(substratumId = substratumId)
-
-      assertEquals(
-          ObservationService.NewObservationAssignment.Assigned,
-          service.assignPlotsToNewObservation(secondObservationId),
-      )
+      val secondObservationId =
+          service.scheduleObservation(
+              newObservationModel(requestedSubstratumIds = setOf(substratumId)),
+          )
 
       val expectedPermanentPlotIds =
           monitoringPlotsDao
