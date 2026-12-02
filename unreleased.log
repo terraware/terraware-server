@@ -1,3 +1,4 @@
+5645fc9f SW-9399 Remove the admin merge observations feature (#5559)
 707877d7 Prefer permanent plots assigned to upcoming observations (#5555)
 8a4c419c Allow scheduling alongside upcoming observations of the same type (#5554)
 b66029f3 Always assign monitoring plots when scheduling observations (#5548)
