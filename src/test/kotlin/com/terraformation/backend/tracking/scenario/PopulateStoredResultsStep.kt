@@ -110,7 +110,10 @@ class PopulateStoredResultsStep(
         permanentLive: Int = 0,
     ) {
       val biomassSpecies =
-          if (observationRow.observationTypeId == ObservationType.BiomassMeasurements) {
+          if (
+              observationRow.observationTypeId == ObservationType.BiomassMeasurements ||
+                  observationRow.observationTypeId == ObservationType.BaselineSurvey
+          ) {
             scenario.biomassSpecies.getValue(observationId to number)
           } else {
             null

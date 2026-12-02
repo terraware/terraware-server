@@ -128,27 +128,31 @@ class ExpectedStoredResultsStep(val scenario: ObservationScenario, val observati
                 substratumId = scenario.substratumIds.getValue(number),
             )
         ) {
-      fun plot(number: Long, init: ExpectedResult.() -> Unit): ExpectedResult {
-        val plotId = scenario.getMonitoringPlotId(number)
-        val plotHistoryId =
-            dslContext
-                .select(OBSERVATION_PLOTS.MONITORING_PLOT_HISTORY_ID)
-                .from(OBSERVATION_PLOTS)
-                .where(OBSERVATION_PLOTS.OBSERVATION_ID.eq(observationId))
-                .and(OBSERVATION_PLOTS.MONITORING_PLOT_ID.eq(plotId))
-                .fetchSingle(OBSERVATION_PLOTS.MONITORING_PLOT_HISTORY_ID)
-        return initChild(
-            ExpectedResult(
-                ObservationPlotResultsRecord(
-                    monitoringPlotHistoryId = plotHistoryId,
-                    monitoringPlotId = plotId,
-                    observationId = observationId,
-                )
-            ),
-            init,
-        )
-      }
+      fun plot(number: Long, init: ExpectedResult.() -> Unit): ExpectedResult =
+          this@ExpectedStoredResultsStep.plot(number, init)
     }
+  }
+
+  /** Expected results for a plot that isn't in a substratum, such as an ad hoc plot. */
+  fun plot(number: Long, init: ExpectedResult.() -> Unit): ExpectedResult {
+    val plotId = scenario.getMonitoringPlotId(number)
+    val plotHistoryId =
+        dslContext
+            .select(OBSERVATION_PLOTS.MONITORING_PLOT_HISTORY_ID)
+            .from(OBSERVATION_PLOTS)
+            .where(OBSERVATION_PLOTS.OBSERVATION_ID.eq(observationId))
+            .and(OBSERVATION_PLOTS.MONITORING_PLOT_ID.eq(plotId))
+            .fetchSingle(OBSERVATION_PLOTS.MONITORING_PLOT_HISTORY_ID)
+    return initChild(
+        ExpectedResult(
+            ObservationPlotResultsRecord(
+                monitoringPlotHistoryId = plotHistoryId,
+                monitoringPlotId = plotId,
+                observationId = observationId,
+            )
+        ),
+        init,
+    )
   }
 
   open inner class ExpectedResult(private val identity: TableRecord<*>) :
@@ -187,7 +191,10 @@ class ExpectedStoredResultsStep(val scenario: ObservationScenario, val observati
         survivalRate: Int? = null,
     ) {
       val biomassSpecies =
-          if (observationRow.observationTypeId == ObservationType.BiomassMeasurements)
+          if (
+              observationRow.observationTypeId == ObservationType.BiomassMeasurements ||
+                  observationRow.observationTypeId == ObservationType.BaselineSurvey
+          )
               scenario.biomassSpecies.getValue(observationId to number)
           else null
       val speciesId =

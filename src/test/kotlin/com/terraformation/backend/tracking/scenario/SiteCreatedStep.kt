@@ -26,6 +26,24 @@ class SiteCreatedStep(
 
   fun stratum(number: Int, init: Stratum.() -> Unit) = initChild(Stratum(number), init)
 
+  /** Declares an ad hoc monitoring plot, which isn't in any substratum. */
+  fun adHocPlot(number: Long) {
+    val monitoringPlotId =
+        test.insertMonitoringPlot(
+            boundary =
+                rectanglePolygon(
+                    width = MONITORING_PLOT_SIZE,
+                    x = number * MONITORING_PLOT_SIZE * 2,
+                ),
+            isAdHoc = true,
+            isAvailable = false,
+            plotNumber = number,
+            substratumId = null,
+        )
+    scenario.monitoringPlotIds[number] = monitoringPlotId
+    scenario.monitoringPlotHistoryIds[monitoringPlotId] = test.inserted.monitoringPlotHistoryId
+  }
+
   override fun prepare() {
     scenario.plantingSiteId =
         test.insertPlantingSite(
