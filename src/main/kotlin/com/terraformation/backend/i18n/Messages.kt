@@ -424,12 +424,7 @@ class Messages {
         DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG)
             .withLocale(currentLocale())
             .format(startDate)
-    val prefix =
-        when (observationType) {
-          ObservationType.Monitoring -> "notification.observation.upcoming"
-          ObservationType.BaselineSurvey,
-          ObservationType.BiomassMeasurements -> "notification.observation.upcoming.biomass"
-        }
+    val prefix = observationStringsPrefix("notification.observation.upcoming", observationType)
     return NotificationMessage(
         title = getMessage("$prefix.app.title"),
         body =
@@ -828,3 +823,15 @@ class Messages {
   private val validSuccessionalGroups
     get() = getEnumValuesList(SuccessionalGroup.entries)
 }
+
+/**
+ * Returns the prefix of the localizable string keys for a notification about an observation of a
+ * particular type. Each type has its own complete set of strings, rather than inserting the type
+ * name into shared strings, so translations can be grammatically correct.
+ */
+internal fun observationStringsPrefix(basePrefix: String, observationType: ObservationType) =
+    when (observationType) {
+      ObservationType.BaselineSurvey -> "$basePrefix.baseline"
+      ObservationType.BiomassMeasurements -> "$basePrefix.biomass"
+      ObservationType.Monitoring -> basePrefix
+    }

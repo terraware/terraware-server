@@ -937,20 +937,29 @@ internal class NotificationServiceEmailTest {
     assertRecipientsEqual(recipients)
   }
 
-  @Test
-  fun `observationUpcomingNotificationDue for biomass observation`() {
+  @ParameterizedTest
+  @CsvSource(
+      "BaselineSurvey, Baseline Survey, Baseline Survey scheduled",
+      "BiomassMeasurements, Biomass Monitoring Observation, Biomass Monitoring observation event",
+  )
+  fun `upcoming observation email names the observation type`(
+      observationType: ObservationType,
+      title: String,
+      bodyText: String,
+  ) {
     every { userStore.fetchByOrganizationId(organization.id, any(), any()) } returns
         listOf(userForEmail("english@x.com"))
 
     val event =
         ObservationUpcomingNotificationDueEvent(
-            upcomingObservation.copy(observationType = ObservationType.BiomassMeasurements)
+            upcomingObservation.copy(observationType = observationType)
         )
 
     service.on(event)
 
-    assertSubjectContains("Upcoming Biomass Monitoring Observation")
-    assertBodyContains("My Site has a Biomass Monitoring observation event")
+    assertSubjectContains("Upcoming $title")
+    assertBodyContains("Upcoming $title")
+    assertBodyContains("My Site has a $bodyText")
     assertBodyContains("September 1, 2023", "Start date")
   }
 
@@ -1000,27 +1009,38 @@ internal class NotificationServiceEmailTest {
     assertRecipientsEqual(setOf(tfContactEmail1, tfContactEmail2))
   }
 
-  @Test
-  fun `observationScheduledNotification for biomass observation`() {
+  @ParameterizedTest
+  @CsvSource(
+      "BaselineSurvey, Baseline Survey",
+      "BiomassMeasurements, Biomass Monitoring observation",
+  )
+  fun `scheduled observation email names the observation type`(
+      observationType: ObservationType,
+      typeName: String,
+  ) {
     val event =
-        ObservationScheduledEvent(
-            upcomingObservation.copy(observationType = ObservationType.BiomassMeasurements)
-        )
+        ObservationScheduledEvent(upcomingObservation.copy(observationType = observationType))
 
     service.on(event)
 
-    assertSubjectContains("has scheduled a Biomass Monitoring observation")
-    assertBodyContains("Biomass Monitoring observation scheduled")
+    assertSubjectContains("has scheduled a $typeName")
+    assertBodyContains("$typeName scheduled")
     assertBodyContains("September 1, 2023", "Start date")
     assertBodyContains("September 30, 2023", "End date")
 
     assertRecipientsEqual(setOf(tfContactEmail1, tfContactEmail2))
   }
 
-  @Test
-  fun `observationRescheduledNotification for biomass observation`() {
-    val originalObservation =
-        upcomingObservation.copy(observationType = ObservationType.BiomassMeasurements)
+  @ParameterizedTest
+  @CsvSource(
+      "BaselineSurvey, Baseline Survey",
+      "BiomassMeasurements, Biomass Monitoring observation",
+  )
+  fun `rescheduled observation email names the observation type`(
+      observationType: ObservationType,
+      typeName: String,
+  ) {
+    val originalObservation = upcomingObservation.copy(observationType = observationType)
     val event =
         ObservationRescheduledEvent(
             originalObservation,
@@ -1032,8 +1052,8 @@ internal class NotificationServiceEmailTest {
 
     service.on(event)
 
-    assertSubjectContains("has rescheduled a Biomass Monitoring observation")
-    assertBodyContains("Biomass Monitoring observation rescheduled")
+    assertSubjectContains("has rescheduled a $typeName")
+    assertBodyContains("$typeName rescheduled")
     assertBodyContains("October 1, 2023", "New start date")
 
     assertRecipientsEqual(setOf(tfContactEmail1, tfContactEmail2))
@@ -1163,19 +1183,26 @@ internal class NotificationServiceEmailTest {
     assertRecipientsEqual(organizationRecipients)
   }
 
-  @Test
-  fun `observationNotStarted for deleted biomass observation`() {
+  @ParameterizedTest
+  @CsvSource(
+      "BaselineSurvey, Baseline Survey",
+      "BiomassMeasurements, Biomass Monitoring Observation",
+  )
+  fun `not started email names the deleted observation type`(
+      observationType: ObservationType,
+      typeName: String,
+  ) {
     val event =
         ObservationNotStartedEvent(
             ObservationId(999),
-            ObservationType.BiomassMeasurements,
+            observationType,
             PlantingSiteId(1),
         )
 
     service.on(event)
 
-    assertSubjectContains("Scheduled Biomass Monitoring Observation for My Site Not Started")
-    assertBodyContains("You scheduled a Biomass Monitoring Observation for My Site")
+    assertSubjectContains("Scheduled $typeName for My Site Not Started")
+    assertBodyContains("You scheduled a $typeName for My Site")
 
     assertRecipientsEqual(organizationRecipients)
   }
@@ -1299,38 +1326,49 @@ internal class NotificationServiceEmailTest {
     assertIsEventListener<ObservationPlotsReassignedEvent>(service)
   }
 
-  @Test
-  fun `observationPlotsReassigned for biomass observation`() {
+  @ParameterizedTest
+  @CsvSource(
+      "BaselineSurvey, Baseline Survey",
+      "BiomassMeasurements, Biomass Monitoring Observation",
+  )
+  fun `plot reassignment email names the upcoming observation type`(
+      observationType: ObservationType,
+      typeName: String,
+  ) {
     every { observationStore.fetchObservationById(observation.id) } returns
         observation.copy(state = ObservationState.Upcoming)
 
     service.on(
         ObservationPlotsReassignedEvent(
             observation.id,
-            ObservationType.BiomassMeasurements,
+            observationType,
             plantingSite.id,
         )
     )
 
-    assertSubjectContains("Upcoming Biomass Monitoring Observation has new plot locations")
-    assertBodyContains("has a Biomass Monitoring Observation scheduled for")
+    assertSubjectContains("Upcoming $typeName has new plot locations")
+    assertBodyContains("has a $typeName scheduled for")
   }
 
-  @Test
-  fun `observationPlotsReassigned for in-progress observation`() {
+  @ParameterizedTest
+  @CsvSource("BaselineSurvey, Baseline Survey", "Monitoring, Plant Monitoring Observation")
+  fun `plot reassignment email names the in-progress observation type`(
+      observationType: ObservationType,
+      typeName: String,
+  ) {
     every { observationStore.fetchObservationById(observation.id) } returns
         observation.copy(state = ObservationState.InProgress)
 
     service.on(
         ObservationPlotsReassignedEvent(
             observation.id,
-            ObservationType.Monitoring,
+            observationType,
             plantingSite.id,
         )
     )
 
-    assertSubjectContains("In-progress Plant Monitoring Observation has new plot locations")
-    assertBodyContains("has a Plant Monitoring Observation that was scheduled to start on")
+    assertSubjectContains("In-progress $typeName has new plot locations")
+    assertBodyContains("has a $typeName that was scheduled to start on")
   }
 
   @Test
@@ -1370,12 +1408,19 @@ internal class NotificationServiceEmailTest {
     assertIsEventListener<ObservationPlotsUnderallocatedEvent>(service)
   }
 
-  @Test
-  fun `observationPlotsUnderallocated for biomass observation`() {
+  @ParameterizedTest
+  @CsvSource(
+      "BaselineSurvey, Baseline Survey",
+      "BiomassMeasurements, Biomass Monitoring observation",
+  )
+  fun `plot underallocation email names the observation type`(
+      observationType: ObservationType,
+      typeName: String,
+  ) {
     val event =
         ObservationPlotsUnderallocatedEvent(
             observation.id,
-            ObservationType.BiomassMeasurements,
+            observationType,
             plantingSite.id,
             listOf(
                 ObservationPlotsUnderallocatedEvent.Shortfall(
@@ -1389,10 +1434,8 @@ internal class NotificationServiceEmailTest {
 
     service.on(event)
 
-    assertSubjectContains(
-        "Biomass Monitoring observation scheduled with fewer than requested monitoring plots"
-    )
-    assertBodyContains("scheduled the Biomass Monitoring observation for My Site")
+    assertSubjectContains("$typeName scheduled with fewer than requested monitoring plots")
+    assertBodyContains("scheduled the $typeName for My Site")
   }
 
   @Test
