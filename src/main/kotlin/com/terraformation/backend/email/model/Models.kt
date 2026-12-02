@@ -17,6 +17,7 @@ import com.terraformation.backend.db.tracking.PlantingSiteId
 import com.terraformation.backend.db.tracking.RecordedPlantStatus
 import com.terraformation.backend.i18n.FormattingResourceBundleModel
 import com.terraformation.backend.i18n.currentLocale
+import com.terraformation.backend.i18n.observationStringsPrefix
 import com.terraformation.backend.tracking.event.ObservationPlotsUnderallocatedEvent
 import com.terraformation.backend.tracking.model.DensityChangedEventModel
 import com.terraformation.backend.tracking.model.PlotT0DensityChangedEventModel
@@ -776,15 +777,3 @@ class WelcomeToTerraware(
   override val templateDir: String
     get() = "user/welcomeToTerraware"
 }
-
-/**
- * Returns the prefix of the localizable string keys for a notification about an observation of a
- * particular type. Each type has its own complete set of strings, rather than inserting the type
- * name into shared strings, so translations can be grammatically correct.
- */
-private fun observationStringsPrefix(basePrefix: String, observationType: ObservationType) =
-    when (observationType) {
-      ObservationType.Monitoring -> basePrefix
-      ObservationType.BaselineSurvey,
-      ObservationType.BiomassMeasurements -> "$basePrefix.biomass"
-    }
