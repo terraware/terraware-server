@@ -100,7 +100,17 @@ internal class ObservationVariabilityStore(private val dslContext: DSLContext) {
             } else {
               completedTime
             }
-        val settingsChange = latestSettingsChange(stratumHistoryId, settingsCutoff)
+        val settingsChange =
+            latestSettingsChange(stratumHistoryId, EVENT_LOG.CREATED_TIME.gt(settingsCutoff))
+        if (previousSnapshot != null) {
+          snapshot.configuredPlotCountAtCompletion =
+              previousSnapshot.configuredPlotCountAtCompletion
+        } else if (settingsChange != null) {
+          val settingsAtCompletion =
+              latestSettingsChange(stratumHistoryId, EVENT_LOG.CREATED_TIME.le(completedTime))
+          snapshot.configuredPlotCountAtCompletion =
+              settingsAtCompletion?.value3() ?: snapshot.configuredPlotCountAtCompletion
+        }
         if (settingsChange != null) {
           if (snapshot.recommendedPlotCount != null) {
             snapshot.recommendationResolutionId = PlotCountRecommendationResolution.SettingsChanged
@@ -125,11 +135,15 @@ internal class ObservationVariabilityStore(private val dslContext: DSLContext) {
     }
   }
 
-  private fun latestSettingsChange(stratumHistoryId: StratumHistoryId, after: Instant) =
+  private fun latestSettingsChange(stratumHistoryId: StratumHistoryId, timeCondition: Condition) =
       with(EVENT_LOG) {
         val stratumId = DSL.jsonbGetAttributeAsText(PAYLOAD, "stratumId").cast(SQLDataType.BIGINT)
+        val permanentPlots =
+            DSL.jsonbGetAttributeAsText(PAYLOAD, "numPermanentPlots").cast(SQLDataType.BIGINT)
+        val temporaryPlots =
+            DSL.jsonbGetAttributeAsText(PAYLOAD, "numTemporaryPlots").cast(SQLDataType.BIGINT)
         dslContext
-            .select(CREATED_BY, CREATED_TIME)
+            .select(CREATED_BY, CREATED_TIME, permanentPlots.plus(temporaryPlots))
             .from(this)
             .join(STRATUM_HISTORIES)
             .on(stratumId.eq(STRATUM_HISTORIES.STRATUM_ID.cast(SQLDataType.BIGINT)))
@@ -137,9 +151,9 @@ internal class ObservationVariabilityStore(private val dslContext: DSLContext) {
             .and(EVENT_CLASS.eq(StratumPlotSelectionSettingsChangedEvent::class.java.name))
             .and(
                 DSL.jsonbGetAttributeAsText(PAYLOAD, "observationType")
-                    .eq(ObservationType.Monitoring.name)
+                    .eq(ObservationType.Monitoring.jsonValue)
             )
-            .and(CREATED_TIME.gt(after))
+            .and(timeCondition)
             .orderBy(CREATED_TIME.desc(), ID.desc())
             .limit(1)
             .fetchOne()

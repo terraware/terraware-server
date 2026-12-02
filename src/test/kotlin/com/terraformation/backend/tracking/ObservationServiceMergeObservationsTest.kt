@@ -252,19 +252,29 @@ class ObservationServiceMergeObservationsTest : DatabaseTest(), RunsAsDatabaseUs
     val speciesId = inserted.speciesId
     val sourcePlot = insertMonitoringPlot()
     val targetPlot = insertMonitoringPlot()
+    val settingsChanged = expectedResolution == PlotCountRecommendationResolution.SettingsChanged
+    val accept =
+        expectedResolution == PlotCountRecommendationResolution.Accepted || editAfterAcceptance
+    val stratumId = inserted.stratumId
+    val useHistoricalCount = settingsChanged && !editAfterAcceptance
+    if (accept || settingsChanged) {
+      val eventLogService = EventLogService(EventLogStore(clock, dslContext, jacksonObjectMapper()))
+      eventPublisher.register<StratumPlotSelectionSettingsChangedEvent>(eventLogService::on)
+    }
+    if (useHistoricalCount) {
+      plantingSiteStore.updatePlotSelectionSettings(
+          siteId,
+          PlotPrecisionLevel.Medium,
+          mapOf(
+              stratumId to mapOf(ObservationType.Monitoring to { it.copy(numTemporaryPlots = 2) })
+          ),
+      )
+    }
     val targetId = insertObservation()
     insertObservationRequestedSubstratum()
     completePermanentPlot(targetId, targetPlot, speciesId, 1)
 
     val snapshots = OBSERVATION_STRATUM_VARIABILITY
-    val settingsChanged = expectedResolution == PlotCountRecommendationResolution.SettingsChanged
-    val accept =
-        expectedResolution == PlotCountRecommendationResolution.Accepted || editAfterAcceptance
-    val stratumId = inserted.stratumId
-    if (accept || settingsChanged) {
-      val eventLogService = EventLogService(EventLogStore(clock, dslContext, jacksonObjectMapper()))
-      eventPublisher.register<StratumPlotSelectionSettingsChangedEvent>(eventLogService::on)
-    }
     clock.instant = Instant.ofEpochSecond(1)
     val acceptedTime = clock.instant()
     if (accept || expectedResolution == PlotCountRecommendationResolution.Dismissed) {
@@ -288,7 +298,12 @@ class ObservationServiceMergeObservationsTest : DatabaseTest(), RunsAsDatabaseUs
           PlotPrecisionLevel.Medium,
           mapOf(
               stratumId to
-                  mapOf(ObservationType.Monitoring to { it.copy(errorMargin = BigDecimal.TEN) })
+                  mapOf(
+                      ObservationType.Monitoring to
+                          {
+                            it.copy(errorMargin = BigDecimal.TEN, numTemporaryPlots = 8)
+                          }
+                  )
           ),
       )
     }
@@ -299,6 +314,11 @@ class ObservationServiceMergeObservationsTest : DatabaseTest(), RunsAsDatabaseUs
     service.mergeObservations(sourceId, targetId)
 
     val snapshot = dslContext.fetchSingle(snapshots)
+    assertEquals(
+        if (useHistoricalCount) 3L else 2L,
+        snapshot.configuredPlotCountAtCompletion,
+        "Configured plot count at target completion",
+    )
     assertEquals(
         if (settingsChanged) 136L else 61L,
         snapshot.recommendedPlotCount,
@@ -375,10 +395,12 @@ class ObservationServiceMergeObservationsTest : DatabaseTest(), RunsAsDatabaseUs
       insertObservationPlot(completedBy = user.userId, monitoringPlotId = plotId)
     }
     insertObservationStratumVariability(
+        configuredPlotCountAtCompletion = 2,
         sampledPlotCount = 2,
         stratumHistoryId = oldStratumHistoryId,
     )
     insertObservationStratumVariability(
+        configuredPlotCountAtCompletion = 2,
         sampledPlotCount = 1,
         stratumHistoryId = joiningStratumHistoryId,
     )
