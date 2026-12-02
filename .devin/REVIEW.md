@@ -64,7 +64,11 @@ The canonical list lives in `terraware/terraware-mobile-app` at
 history too if accessible, in case older app versions still call a retired
 endpoint). As of Dec 2026, the mobile app calls:
 
-- **Users & versions**: `GET`/`PUT`/`DELETE /api/v1/users/me`,
+- **Users, auth & versions**: `GET`/`PUT`/`DELETE /api/v1/users/me`,
+  `POST /api/v1/users/me/restoreCredentials/options`,
+  `POST`/`DELETE /api/v1/users/me/restoreCredentials`,
+  `POST /api/v1/restoreCredentials/challenge`,
+  `POST /api/v1/restoreCredentials/verify`,
   `GET /api/v1/versions`
 - **Organizations & species**: `GET /api/v1/organizations` (with
   `depth=Facility`), `GET /api/v1/organizations/{organizationId}/features`,
