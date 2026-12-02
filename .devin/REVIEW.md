@@ -35,6 +35,7 @@ older mobile app versions—but only for endpoints the mobile app actually calls
 Skip this check for web-only, admin, accelerator, or funder endpoints.
 
 ### What to flag
+
 - **New enum values, record types, or variants returned by default** in
   responses to mobile endpoints (for example, `GET /api/v1/tracking/observations`
   returning new observation types that older app versions don't know how to
