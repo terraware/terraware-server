@@ -5,7 +5,7 @@ import com.terraformation.backend.db.tracking.ObservationType
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
-class ObservationPlotStoreFetchObservedPermanentPlotIdsTest : BaseObservationPlotStoreTest() {
+class ObservationPlotStoreFetchAssignedPermanentPlotIdsTest : BaseObservationPlotStoreTest() {
   @Test
   fun `returns only plots assigned as permanent`() {
     insertStratum()
