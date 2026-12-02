@@ -84,11 +84,15 @@ class PublishedActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
           insertFile(
               capturedLocalTime = LocalDate.EPOCH.atStartOfDay(),
               geolocation = point(0),
-              storageUrl = "s3://x/y/my-file.jpg",
+              storageUrl = "s3://x/y/published-activity-store-list-1.jpg",
           )
       insertActivityMediaFile()
       insertPublishedActivityMediaFile()
-      val activity1FileId2 = insertFile(capturedLocalTime = LocalDate.EPOCH.atStartOfDay())
+      val activity1FileId2 =
+          insertFile(
+              capturedLocalTime = LocalDate.EPOCH.atStartOfDay(),
+              storageUrl = "s3://x/y/published-activity-store-list-2.jpg",
+          )
       insertActivityMediaFile()
       insertPublishedActivityMediaFile()
 
@@ -109,7 +113,7 @@ class PublishedActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
           description = "Activity 2",
       )
       insertPublishedActivityObservation()
-      val activity2FileId = insertFile()
+      val activity2FileId = insertFile(storageUrl = "s3://x/y/published-activity-store-list-3.jpg")
       insertActivityMediaFile()
       insertPublishedActivityMediaFile()
       insertPublishedActivityObservationMediaFile()
@@ -135,7 +139,7 @@ class PublishedActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                               caption = null,
                               capturedLocalTime = LocalDate.EPOCH.atStartOfDay(),
                               fileId = activity1FileId1,
-                              fileName = "my-file.jpg",
+                              fileName = "published-activity-store-list-1.jpg",
                               geolocation = point(0),
                               isCoverPhoto = false,
                               isHiddenOnMap = false,
@@ -147,7 +151,7 @@ class PublishedActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                               caption = null,
                               capturedLocalTime = LocalDate.EPOCH.atStartOfDay(),
                               fileId = activity1FileId2,
-                              fileName = "1",
+                              fileName = "published-activity-store-list-2.jpg",
                               geolocation = null,
                               isCoverPhoto = false,
                               isHiddenOnMap = false,
@@ -172,7 +176,7 @@ class PublishedActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                               caption = null,
                               capturedLocalTime = null,
                               fileId = activity2FileId,
-                              fileName = "2",
+                              fileName = "published-activity-store-list-3.jpg",
                               geolocation = null,
                               isCoverPhoto = false,
                               isHiddenOnMap = false,

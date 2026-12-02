@@ -195,12 +195,16 @@ internal class OrganizationMediaServiceTest : DatabaseTest(), RunsAsUser {
   inner class Read {
     @Test
     fun `returns file contents for a valid file in the organization`() {
+      val storageUrl = URI("s3://x/y/organization-media-service-read.jpg")
       val fileId =
-          insertOrganizationMediaFile(fileId = insertFile(), organizationId = organizationId)
+          insertOrganizationMediaFile(
+              fileId = insertFile(storageUrl = storageUrl),
+              organizationId = organizationId,
+          )
       val content = ByteArray(10) { it.toByte() }
       val sizedInputStream = SizedInputStream(ByteArrayInputStream(content), content.size.toLong())
 
-      fileStore.write(URI("http://dummy/1"), sizedInputStream)
+      fileStore.write(storageUrl, sizedInputStream)
 
       val result = service.read(organizationId, fileId)
 

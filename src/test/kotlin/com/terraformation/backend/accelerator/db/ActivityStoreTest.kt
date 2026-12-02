@@ -283,7 +283,7 @@ class ActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       val fileId1 =
           insertFile(
               capturedLocalTime = LocalDate.of(2024, 2, 19).atStartOfDay(),
-              storageUrl = "s3://x/y/my-file.jpg",
+              storageUrl = "s3://x/y/activity-store-includes-media-1.jpg",
           )
       insertObservationMediaFile(
           position = null,
@@ -298,6 +298,7 @@ class ActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               capturedLocalTime = LocalDate.of(2024, 2, 20).atStartOfDay(),
               createdTime = Instant.ofEpochSecond(1),
               geolocation = point(1),
+              storageUrl = "s3://x/y/activity-store-includes-media-2.jpg",
           )
       insertObservationMediaFile(
           position = ObservationPlotPosition.SouthwestCorner,
@@ -335,7 +336,7 @@ class ActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                           createdBy = user.userId,
                           createdTime = Instant.EPOCH,
                           fileId = fileId1,
-                          fileName = "my-file.jpg",
+                          fileName = "activity-store-includes-media-1.jpg",
                           geolocation = plotCenter,
                           isCoverPhoto = true,
                           isHiddenOnMap = false,
@@ -356,7 +357,7 @@ class ActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                           createdBy = user.userId,
                           createdTime = Instant.ofEpochSecond(1),
                           fileId = fileId2,
-                          fileName = "1",
+                          fileName = "activity-store-includes-media-2.jpg",
                           geolocation = point(1),
                           isCoverPhoto = false,
                           isHiddenOnMap = true,
@@ -414,7 +415,11 @@ class ActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               description = "Test monitoring activity",
           )
 
-      val fileId1 = insertFile(capturedLocalTime = LocalDateTime.of(2025, 5, 4, 3, 2, 1))
+      val fileId1 =
+          insertFile(
+              capturedLocalTime = LocalDateTime.of(2025, 5, 4, 3, 2, 1),
+              storageUrl = "s3://x/y/activity-store-fetches-activities-1.jpg",
+          )
       insertActivityMediaFile(caption = "Caption", isHiddenOnMap = true)
 
       val activityId2 =
@@ -429,7 +434,11 @@ class ActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       val publishedTime = Instant.ofEpochSecond(5858)
       insertPublishedActivity(publishedTime = publishedTime)
 
-      val fileId2 = insertFile(capturedLocalTime = LocalDate.EPOCH.atStartOfDay())
+      val fileId2 =
+          insertFile(
+              capturedLocalTime = LocalDate.EPOCH.atStartOfDay(),
+              storageUrl = "s3://x/y/activity-store-fetches-activities-2.jpg",
+          )
       insertActivityMediaFile(isCoverPhoto = true)
 
       // Activities for other projects shouldn't be included
@@ -456,7 +465,7 @@ class ActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                               createdBy = user.userId,
                               createdTime = Instant.EPOCH,
                               fileId = fileId1,
-                              fileName = "1",
+                              fileName = "activity-store-fetches-activities-1.jpg",
                               geolocation = null,
                               isCoverPhoto = false,
                               isHiddenOnMap = true,
@@ -486,7 +495,7 @@ class ActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                               createdBy = user.userId,
                               createdTime = Instant.EPOCH,
                               fileId = fileId2,
-                              fileName = "2",
+                              fileName = "activity-store-fetches-activities-2.jpg",
                               geolocation = null,
                               isCoverPhoto = true,
                               isHiddenOnMap = false,
