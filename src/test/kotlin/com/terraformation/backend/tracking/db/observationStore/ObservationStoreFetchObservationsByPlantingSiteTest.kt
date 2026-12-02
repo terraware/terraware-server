@@ -9,13 +9,10 @@ import java.time.LocalDate
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
-import org.junit.jupiter.params.ParameterizedTest
-import org.junit.jupiter.params.provider.EnumSource
 
 class ObservationStoreFetchObservationsByPlantingSiteTest : BaseObservationStoreTest() {
-  @ParameterizedTest
-  @EnumSource(ObservationType::class)
-  fun `returns observations in date order`(observationType: ObservationType) {
+  @Test
+  fun `returns observations in date order`() {
     val plantingSiteHistoryId = inserted.plantingSiteHistoryId
     val startDate1 = LocalDate.of(2021, 4, 1)
     val startDate2 = LocalDate.of(2022, 3, 1)
@@ -37,7 +34,6 @@ class ObservationStoreFetchObservationsByPlantingSiteTest : BaseObservationStore
     val observationId1 =
         insertObservation(
             endDate = endDate2,
-            observationType = observationType,
             startDate = startDate2,
             state = ObservationState.Upcoming,
         )
@@ -45,7 +41,6 @@ class ObservationStoreFetchObservationsByPlantingSiteTest : BaseObservationStore
     val observationId2 =
         insertObservation(
             endDate = endDate1,
-            observationType = observationType,
             plantingSiteHistoryId = plantingSiteHistoryId,
             startDate = startDate1,
         )
@@ -55,6 +50,9 @@ class ObservationStoreFetchObservationsByPlantingSiteTest : BaseObservationStore
     insertMonitoringPlot()
     insertObservationPlot()
     insertObservationRequestedSubstratum()
+
+    // Observation of a type we're not asking for
+    insertObservation(observationType = ObservationType.BiomassMeasurements)
 
     // Observation in a different planting site
     insertPlantingSite()
@@ -66,7 +64,7 @@ class ObservationStoreFetchObservationsByPlantingSiteTest : BaseObservationStore
                 endDate = endDate1,
                 id = observationId2,
                 isAdHoc = false,
-                observationType = observationType,
+                observationType = ObservationType.Monitoring,
                 plantingSiteHistoryId = plantingSiteHistoryId,
                 plantingSiteId = plantingSiteId,
                 requestedSubstratumIds = setOf(substratumId),
@@ -77,14 +75,18 @@ class ObservationStoreFetchObservationsByPlantingSiteTest : BaseObservationStore
                 endDate = endDate2,
                 id = observationId1,
                 isAdHoc = false,
-                observationType = observationType,
+                observationType = ObservationType.Monitoring,
                 plantingSiteId = plantingSiteId,
                 startDate = startDate2,
                 state = ObservationState.Upcoming,
             ),
         )
 
-    val actual = store.fetchObservationsByPlantingSite(plantingSiteId)
+    val actual =
+        store.fetchObservationsByPlantingSite(
+            plantingSiteId,
+            observationTypes = setOf(ObservationType.Monitoring),
+        )
 
     assertEquals(expected, actual, "Non-ad-hoc observations")
 

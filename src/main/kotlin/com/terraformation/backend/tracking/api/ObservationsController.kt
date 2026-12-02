@@ -133,24 +133,49 @@ class ObservationsController(
       @RequestParam(defaultValue = "false")
       @Parameter(description = "If true, return ad-hoc observations instead of scheduled ones.")
       isAdHoc: Boolean = false,
+      @RequestParam
+      @ArraySchema(
+          arraySchema =
+              Schema(
+                  description =
+                      "Observation type to list. May be specified more than once to list " +
+                          "multiple observation types.",
+                  defaultValue = "Monitoring",
+              ),
+      )
+      observationType: List<ObservationType>? = null,
   ): ListObservationsResponsePayload {
     val observations: Collection<ExistingObservationModel>
     val plantingSites: Map<PlantingSiteId, ExistingPlantingSiteModel>
     val plotCounts: Map<ObservationId, ObservationPlotCounts>
 
+    // For backward compatibility with old mobile app versions, this endpoint needs to return
+    // only plant monitoring observations by default.
+    val observationTypes = observationType ?: listOf(ObservationType.Monitoring)
+
     if (plantingSiteId != null) {
-      observations = observationStore.fetchObservationsByPlantingSite(plantingSiteId, isAdHoc)
+      observations =
+          observationStore.fetchObservationsByPlantingSite(
+              plantingSiteId,
+              isAdHoc,
+              observationTypes,
+          )
       plantingSites =
           mapOf(
               plantingSiteId to
                   plantingSiteStore.fetchSiteById(plantingSiteId, PlantingSiteDepth.Site)
           )
-      plotCounts = observationPlotStore.countPlots(plantingSiteId, isAdHoc)
+      plotCounts = observationPlotStore.countPlots(plantingSiteId, isAdHoc, observationTypes)
     } else if (organizationId != null) {
-      observations = observationStore.fetchObservationsByOrganization(organizationId, isAdHoc)
+      observations =
+          observationStore.fetchObservationsByOrganization(
+              organizationId,
+              isAdHoc,
+              observationTypes,
+          )
       plantingSites =
           plantingSiteStore.fetchSitesByOrganizationId(organizationId).associateBy { it.id }
-      plotCounts = observationPlotStore.countPlots(organizationId, isAdHoc)
+      plotCounts = observationPlotStore.countPlots(organizationId, isAdHoc, observationTypes)
     } else {
       throw BadRequestException("Must specify organizationId or plantingSiteId")
     }

@@ -131,14 +131,20 @@ class ObservationStore(
   fun fetchObservationsByOrganization(
       organizationId: OrganizationId,
       isAdHoc: Boolean = false,
+      observationTypes: Collection<ObservationType>? = null,
   ): List<ExistingObservationModel> {
     requirePermissions { readOrganization(organizationId) }
 
     return dslContext
         .select(OBSERVATIONS.asterisk(), requestedSubstratumIdsField)
         .from(OBSERVATIONS)
-        .where(OBSERVATIONS.plantingSites.ORGANIZATION_ID.eq(organizationId))
-        .and(OBSERVATIONS.IS_AD_HOC.eq(isAdHoc))
+        .where(
+            listOfNotNull(
+                OBSERVATIONS.plantingSites.ORGANIZATION_ID.eq(organizationId),
+                OBSERVATIONS.IS_AD_HOC.eq(isAdHoc),
+                observationTypes?.let { OBSERVATIONS.OBSERVATION_TYPE_ID.`in`(it) },
+            )
+        )
         .orderBy(OBSERVATIONS.START_DATE, OBSERVATIONS.ID)
         .fetch { ObservationModel.of(it, requestedSubstratumIdsField) }
   }
@@ -146,14 +152,20 @@ class ObservationStore(
   fun fetchObservationsByPlantingSite(
       plantingSiteId: PlantingSiteId,
       isAdHoc: Boolean = false,
+      observationTypes: Collection<ObservationType>? = null,
   ): List<ExistingObservationModel> {
     requirePermissions { readPlantingSite(plantingSiteId) }
 
     return dslContext
         .select(OBSERVATIONS.asterisk(), requestedSubstratumIdsField)
         .from(OBSERVATIONS)
-        .where(OBSERVATIONS.PLANTING_SITE_ID.eq(plantingSiteId))
-        .and(OBSERVATIONS.IS_AD_HOC.eq(isAdHoc))
+        .where(
+            listOfNotNull(
+                OBSERVATIONS.PLANTING_SITE_ID.eq(plantingSiteId),
+                OBSERVATIONS.IS_AD_HOC.eq(isAdHoc),
+                observationTypes?.let { OBSERVATIONS.OBSERVATION_TYPE_ID.`in`(it) },
+            ),
+        )
         .orderBy(OBSERVATIONS.START_DATE, OBSERVATIONS.ID)
         .fetch { ObservationModel.of(it, requestedSubstratumIdsField) }
   }
