@@ -195,7 +195,8 @@ class ObservationStore(
   }
 
   /**
-   * Returns the IDs of upcoming, non-ad-hoc observations that have no assigned plots, in ID order.
+   * Returns the IDs of upcoming, non-ad-hoc observations that have no assigned plots, ordered by
+   * start date and then ID.
    */
   fun fetchUpcomingObservationIdsWithoutPlots(): List<ObservationId> {
     return with(OBSERVATIONS) {
@@ -207,7 +208,7 @@ class ObservationStore(
           .andNotExists(
               DSL.selectOne().from(OBSERVATION_PLOTS).where(OBSERVATION_PLOTS.OBSERVATION_ID.eq(ID))
           )
-          .orderBy(ID)
+          .orderBy(START_DATE, ID)
           .fetch { it.value1() }
     }
   }

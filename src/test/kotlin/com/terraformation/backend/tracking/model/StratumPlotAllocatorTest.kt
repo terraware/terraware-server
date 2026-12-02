@@ -30,7 +30,7 @@ class StratumPlotAllocatorTest : BaseStratumModelTest() {
             ObservationType.BaselineSurvey,
             siteOrigin,
             exclusion = null,
-            observedPermanentPlotIds = emptySet(),
+            assignedPermanentPlotIds = emptySet(),
         )
     val allocation = allocator.allocate(substrataIds(1))
 
@@ -66,7 +66,7 @@ class StratumPlotAllocatorTest : BaseStratumModelTest() {
             ObservationType.BaselineSurvey,
             siteOrigin,
             exclusion = null,
-            observedPermanentPlotIds = emptySet(),
+            assignedPermanentPlotIds = emptySet(),
         )
     assertThrows<StratumFullException> { allocator.allocate(substrataIds(1)) }
     assertEquals(
@@ -116,7 +116,7 @@ class StratumPlotAllocatorTest : BaseStratumModelTest() {
             ObservationType.Monitoring,
             siteOrigin,
             exclusion = null,
-            observedPermanentPlotIds = emptySet(),
+            assignedPermanentPlotIds = emptySet(),
         )
     val allocation = allocator.allocate(substrataIds(1))
 
@@ -147,7 +147,7 @@ class StratumPlotAllocatorTest : BaseStratumModelTest() {
             ObservationType.Monitoring,
             siteOrigin,
             exclusion = null,
-            observedPermanentPlotIds = emptySet(),
+            assignedPermanentPlotIds = emptySet(),
         )
     val allocation = allocator.allocate(substrataIds(1))
 
@@ -228,7 +228,7 @@ class StratumPlotAllocatorTest : BaseStratumModelTest() {
             ObservationType.BiomassMeasurements,
             siteOrigin,
             exclusion = null,
-            observedPermanentPlotIds = permanentPlotIds.take(numObserved).toSet(),
+            assignedPermanentPlotIds = permanentPlotIds.take(numObserved).toSet(),
         )
     val allocation = allocator.allocate(requestedSubstratumIds)
 
@@ -260,7 +260,7 @@ class StratumPlotAllocatorTest : BaseStratumModelTest() {
   }
 
   @Test
-  fun `keeps an observed permanent plot permanent instead of using one with a lower index`() {
+  fun `keeps an assigned permanent plot permanent instead of using one with a lower index`() {
     val stratum = fullStratum()
 
     val allocation =
@@ -269,19 +269,19 @@ class StratumPlotAllocatorTest : BaseStratumModelTest() {
                 ObservationType.Monitoring,
                 siteOrigin,
                 exclusion = null,
-                observedPermanentPlotIds = setOf(MonitoringPlotId(13)),
+                assignedPermanentPlotIds = setOf(MonitoringPlotId(13)),
             )
             .allocate(substrataIds(1))
 
     assertEquals(
         setOf(MonitoringPlotId(10), MonitoringPlotId(11), MonitoringPlotId(13)),
         allocation.permanentPlotIds,
-        "Observed plot should displace the highest unobserved one",
+        "Assigned plot should displace the highest unassigned one",
     )
   }
 
   @Test
-  fun `exceeds the target permanent-temporary ratio when too many plots are previously observed`() {
+  fun `exceeds the target permanent-temporary ratio when too many plots are assigned as permanent`() {
     val stratum = fullStratum()
 
     val allocation =
@@ -290,11 +290,11 @@ class StratumPlotAllocatorTest : BaseStratumModelTest() {
                 ObservationType.Monitoring,
                 siteOrigin,
                 exclusion = null,
-                observedPermanentPlotIds = monitoringPlotIds(10, 11, 12, 13),
+                assignedPermanentPlotIds = monitoringPlotIds(10, 11, 12, 13),
             )
             .allocate(substrataIds(1))
 
-    assertEquals(4, allocation.permanentPlotIds.size, "All observed plots stay permanent")
+    assertEquals(4, allocation.permanentPlotIds.size, "All assigned plots stay permanent")
     assertEquals(0, allocation.temporaryPlotBoundaries.size, "No room left for temporary plots")
   }
 
@@ -328,7 +328,7 @@ class StratumPlotAllocatorTest : BaseStratumModelTest() {
                 ObservationType.Monitoring,
                 siteOrigin,
                 exclusion = null,
-                observedPermanentPlotIds = emptySet(),
+                assignedPermanentPlotIds = emptySet(),
             )
             .allocate(substrataIds(1))
 
@@ -359,7 +359,7 @@ class StratumPlotAllocatorTest : BaseStratumModelTest() {
             ObservationType.Monitoring,
             siteOrigin,
             exclusion = null,
-            observedPermanentPlotIds = emptySet(),
+            assignedPermanentPlotIds = emptySet(),
         )
     assertThrows<StratumFullException> { allocator.allocate(substrataIds(1)) }
     assertEquals(
@@ -404,7 +404,7 @@ class StratumPlotAllocatorTest : BaseStratumModelTest() {
                 ObservationType.Monitoring,
                 siteOrigin,
                 exclusion = null,
-                observedPermanentPlotIds = emptySet(),
+                assignedPermanentPlotIds = emptySet(),
             )
             .allocate(substrataIds(1))
 
@@ -443,7 +443,7 @@ class StratumPlotAllocatorTest : BaseStratumModelTest() {
                 ObservationType.Monitoring,
                 siteOrigin,
                 exclusion = null,
-                observedPermanentPlotIds = emptySet(),
+                assignedPermanentPlotIds = emptySet(),
             )
             .countPlaceable(),
         "Simulates placing missing permanent plots when all requested plots fit",
@@ -463,7 +463,7 @@ class StratumPlotAllocatorTest : BaseStratumModelTest() {
                 ObservationType.Monitoring,
                 siteOrigin,
                 exclusion = null,
-                observedPermanentPlotIds = emptySet(),
+                assignedPermanentPlotIds = emptySet(),
             )
             .countPlaceable(),
         "Demotes simulated permanent plots to 75/25 split when stratum cannot fit all requested plots",
@@ -528,7 +528,7 @@ class StratumPlotAllocatorTest : BaseStratumModelTest() {
                 ObservationType.Monitoring,
                 siteOrigin,
                 exclusion = null,
-                observedPermanentPlotIds = emptySet(),
+                assignedPermanentPlotIds = emptySet(),
             )
             .countPlaceable(),
         "200m permanent plot spacing leaves only the boundary-crossing cell, fitting no temporary plots",
@@ -603,7 +603,7 @@ class StratumPlotAllocatorTest : BaseStratumModelTest() {
         StratumPlotAllocator.countPlaceablePlotsForPreview(smallSite, proposed, allObserved)
             .getValue(stratum.id)
             .getValue(ObservationType.Monitoring),
-        "Preview helper pins observed permanent plots",
+        "Preview helper keeps assigned permanent plots",
     )
     assertEquals(
         emptyMap<Any, Any>(),

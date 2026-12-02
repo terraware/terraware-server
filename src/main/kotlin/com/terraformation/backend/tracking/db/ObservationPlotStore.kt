@@ -433,7 +433,8 @@ class ObservationPlotStore(
     }
   }
 
-  fun fetchObservedPermanentPlotIds(
+  /** Returns plots assigned as permanent, excluding assignments to [excludeObservationId]. */
+  fun fetchAssignedPermanentPlotIds(
       plantingSiteId: PlantingSiteId,
       excludeObservationId: ObservationId? = null,
   ): Set<MonitoringPlotId> {
@@ -444,11 +445,8 @@ class ObservationPlotStore(
         .from(OBSERVATION_PLOTS)
         .join(MONITORING_PLOTS)
         .on(OBSERVATION_PLOTS.MONITORING_PLOT_ID.eq(MONITORING_PLOTS.ID))
-        .join(OBSERVATIONS)
-        .on(OBSERVATION_PLOTS.OBSERVATION_ID.eq(OBSERVATIONS.ID))
         .where(MONITORING_PLOTS.PLANTING_SITE_ID.eq(plantingSiteId))
         .and(OBSERVATION_PLOTS.IS_PERMANENT)
-        .and(OBSERVATIONS.STATE_ID.ne(ObservationState.Upcoming))
         .and(
             excludeObservationId?.let { OBSERVATION_PLOTS.OBSERVATION_ID.ne(it) }
                 ?: DSL.noCondition()
