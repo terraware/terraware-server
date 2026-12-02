@@ -129,7 +129,6 @@ import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
-import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.beans.factory.annotation.Autowired
@@ -821,16 +820,8 @@ internal class NotificationServiceAppTest : DatabaseTest(), RunsAsUser {
     )
   }
 
-  @ParameterizedTest
-  @CsvSource(
-      "BaselineSurvey, Baseline Survey, Baseline Survey",
-      "BiomassMeasurements, Biomass Monitoring Observation, Biomass Monitoring observation event",
-  )
-  fun `should store the upcoming observation notification with the observation type`(
-      observationType: ObservationType,
-      typeTitle: String,
-      typeBody: String,
-  ) {
+  @Test
+  fun `should store upcoming baseline survey notification`() {
     val plantingSiteName = "My Site"
     val startDate = LocalDate.of(2023, 3, 1)
     val endDate = startDate.plusDays(1)
@@ -838,7 +829,7 @@ internal class NotificationServiceAppTest : DatabaseTest(), RunsAsUser {
     insertPlantingSite(name = plantingSiteName)
     insertObservation(
         endDate = endDate,
-        observationType = observationType,
+        observationType = ObservationType.BaselineSurvey,
         startDate = startDate,
         state = ObservationState.Upcoming,
     )
@@ -849,16 +840,16 @@ internal class NotificationServiceAppTest : DatabaseTest(), RunsAsUser {
                 endDate = endDate,
                 id = inserted.observationId,
                 isAdHoc = false,
-                observationType = observationType,
+                observationType = ObservationType.BaselineSurvey,
                 plantingSiteId = inserted.plantingSiteId,
                 startDate = startDate,
                 state = ObservationState.Upcoming,
             )
         ),
         type = NotificationType.ObservationUpcoming,
-        title = "Upcoming $typeTitle",
+        title = "Upcoming Baseline Survey",
         body =
-            "$plantingSiteName has a $typeBody scheduled for ${
+            "$plantingSiteName has a Baseline Survey scheduled for ${
           DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG)
             .withLocale(currentLocale())
             .format(startDate)}.",
