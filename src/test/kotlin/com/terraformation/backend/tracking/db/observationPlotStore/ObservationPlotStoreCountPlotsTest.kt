@@ -2,6 +2,7 @@ package com.terraformation.backend.tracking.db.observationPlotStore
 
 import com.terraformation.backend.db.OrganizationNotFoundException
 import com.terraformation.backend.db.tracking.ObservationId
+import com.terraformation.backend.db.tracking.ObservationType
 import com.terraformation.backend.tracking.db.ObservationNotFoundException
 import com.terraformation.backend.tracking.db.PlantingSiteNotFoundException
 import com.terraformation.backend.tracking.model.ObservationPlotCounts
@@ -38,7 +39,7 @@ class ObservationPlotStoreCountPlotsTest : BaseObservationPlotStoreTest() {
       insertObservationPlot(monitoringPlotId = plotId4)
       insertObservationPlot(monitoringPlotId = plotId5)
 
-      val observationId2 = insertObservation()
+      val observationId2 = insertObservation(observationType = ObservationType.BaselineSurvey)
       insertObservationPlot(monitoringPlotId = plotId1)
       insertObservationPlot(monitoringPlotId = plotId2)
       insertObservationPlot(monitoringPlotId = plotId6)
@@ -70,9 +71,11 @@ class ObservationPlotStoreCountPlotsTest : BaseObservationPlotStoreTest() {
                   ),
           )
 
-      val actual = store.countPlots(plantingSiteId)
-
-      assertEquals(expected, actual, "counting non-ad-hoc")
+      assertEquals(expected, store.countPlots(plantingSiteId), "counting non-ad-hoc")
+      assertEquals(
+          expected - observationId2,
+          store.countPlots(plantingSiteId, observationTypes = setOf(ObservationType.Monitoring)),
+      )
 
       assertEquals(
           mapOf(
@@ -185,7 +188,7 @@ class ObservationPlotStoreCountPlotsTest : BaseObservationPlotStoreTest() {
       insertStratum()
       insertSubstratum()
 
-      val observationId2 = insertObservation()
+      val observationId2 = insertObservation(observationType = ObservationType.BiomassMeasurements)
       insertObservationPlot(monitoringPlotId = insertMonitoringPlot(), claimedBy = user.userId)
       insertObservationPlot(monitoringPlotId = insertMonitoringPlot())
 
@@ -214,9 +217,14 @@ class ObservationPlotStoreCountPlotsTest : BaseObservationPlotStoreTest() {
                   ),
           )
 
-      val actual = store.countPlots(organizationId)
-
-      assertEquals(expected, actual)
+      assertEquals(expected, store.countPlots(organizationId))
+      assertEquals(
+          expected - observationId1,
+          store.countPlots(
+              organizationId,
+              observationTypes = setOf(ObservationType.BiomassMeasurements),
+          ),
+      )
     }
 
     @Test

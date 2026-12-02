@@ -12,6 +12,7 @@ import com.terraformation.backend.db.tracking.MonitoringPlotId
 import com.terraformation.backend.db.tracking.ObservationId
 import com.terraformation.backend.db.tracking.ObservationPlotStatus
 import com.terraformation.backend.db.tracking.ObservationState
+import com.terraformation.backend.db.tracking.ObservationType
 import com.terraformation.backend.db.tracking.PlantingSiteId
 import com.terraformation.backend.db.tracking.tables.pojos.ObservationPlotsRow
 import com.terraformation.backend.db.tracking.tables.references.MONITORING_PLOTS
@@ -141,6 +142,7 @@ class ObservationPlotStore(
   fun countPlots(
       plantingSiteId: PlantingSiteId,
       isAdHoc: Boolean = false,
+      observationTypes: Collection<ObservationType>? = null,
   ): Map<ObservationId, ObservationPlotCounts> {
     requirePermissions { readPlantingSite(plantingSiteId) }
 
@@ -151,8 +153,15 @@ class ObservationPlotStore(
     return dslContext
         .select(OBSERVATION_PLOTS.OBSERVATION_ID, incompleteField, totalField, unclaimedField)
         .from(OBSERVATION_PLOTS)
-        .where(OBSERVATION_PLOTS.observations.PLANTING_SITE_ID.eq(plantingSiteId))
-        .and(OBSERVATION_PLOTS.observations.IS_AD_HOC.eq(isAdHoc))
+        .join(OBSERVATIONS)
+        .on(OBSERVATION_PLOTS.OBSERVATION_ID.eq(OBSERVATIONS.ID))
+        .where(
+            listOfNotNull(
+                OBSERVATIONS.PLANTING_SITE_ID.eq(plantingSiteId),
+                OBSERVATIONS.IS_AD_HOC.eq(isAdHoc),
+                observationTypes?.let { OBSERVATIONS.OBSERVATION_TYPE_ID.`in`(it) },
+            )
+        )
         .groupBy(OBSERVATION_PLOTS.OBSERVATION_ID)
         .fetchMap(OBSERVATION_PLOTS.OBSERVATION_ID.asNonNullable()) { record ->
           ObservationPlotCounts(
@@ -190,6 +199,7 @@ class ObservationPlotStore(
   fun countPlots(
       organizationId: OrganizationId,
       isAdHoc: Boolean = false,
+      observationTypes: Collection<ObservationType>? = null,
   ): Map<ObservationId, ObservationPlotCounts> {
     requirePermissions { readOrganization(organizationId) }
 
@@ -200,8 +210,15 @@ class ObservationPlotStore(
     return dslContext
         .select(OBSERVATION_PLOTS.OBSERVATION_ID, incompleteField, totalField, unclaimedField)
         .from(OBSERVATION_PLOTS)
-        .where(OBSERVATION_PLOTS.observations.plantingSites.ORGANIZATION_ID.eq(organizationId))
-        .and(OBSERVATION_PLOTS.observations.IS_AD_HOC.eq(isAdHoc))
+        .join(OBSERVATIONS)
+        .on(OBSERVATION_PLOTS.OBSERVATION_ID.eq(OBSERVATIONS.ID))
+        .where(
+            listOfNotNull(
+                OBSERVATIONS.plantingSites.ORGANIZATION_ID.eq(organizationId),
+                OBSERVATIONS.IS_AD_HOC.eq(isAdHoc),
+                observationTypes?.let { OBSERVATIONS.OBSERVATION_TYPE_ID.`in`(it) },
+            )
+        )
         .groupBy(OBSERVATION_PLOTS.OBSERVATION_ID)
         .fetchMap(OBSERVATION_PLOTS.OBSERVATION_ID.asNonNullable()) { record ->
           ObservationPlotCounts(
