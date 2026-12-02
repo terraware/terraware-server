@@ -50,8 +50,11 @@ Skip this check for web-only, admin, accelerator, or funder endpoints.
 - **Removing or changing endpoints** still used by mobile releases from the
   past ~6 months, including endpoints the mobile app only recently migrated
   off of.
-- **Search API changes** affecting the prefixes and fields the mobile app
-  queries.
+- **Search API changes** affecting the prefixes and fields (or sublists) the
+  mobile app queries. If you can't inspect `terraware-mobile-app` directly,
+  treat any removal, rename, or breaking change to fields or sublists
+  (including legacy aliases like `plantingZones` / `plantingSubzones` on
+  `plantingSites`) on the mobile-used prefixes below as potentially breaking.
 
 When you spot a potential issue, note the specific breaking behavior and ask
 whether older mobile versions handle it, or whether it should be opt-in /
@@ -95,6 +98,8 @@ endpoint). As of Dec 2026, the mobile app calls:
   `POST /api/v1/tracking/observations/{observationId}/splats`,
   `GET /api/v1/tracking/observations/{observationId}/splats/{fileId}/info`,
   `GET /api/v1/tracking/substrata/{id}/species`
+- **Files**: `POST /api/v1/files/batches`,
+  `POST /api/v1/files/batches/{fileBatchId}/finish`
 - **Search**: `POST /api/v1/search` (prefixes: `batches`,
   `plantingDateRequests`, `plantingSites`), `POST /api/v1/search/values`
   (prefix: `accessions`)
