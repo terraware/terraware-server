@@ -62,10 +62,12 @@ filtered out for older clients (or paired with a minimum-version bump).
 
 ### Endpoints used by the mobile app
 
-The canonical list lives in `terraware/terraware-mobile-app` at
-`src/api/paths.ts` and `src/api/terraware/` (check its recent ~6 months of git
-history too if accessible, in case older app versions still call a retired
-endpoint). As of Dec 2026, the mobile app calls:
+In `terraware/terraware-mobile-app`, check `rtk-codegen.config.js` (which holds
+the endpoint allowlist for `src/queries/generated/*.ts`), along with
+`src/queries/extensions/`, `src/queries/search/`, and `src/api/paths.ts` (media
+upload paths). Also check its git history over the past ~6 months (including
+`src/api/terraware/` on older commits) if accessible, in case older app
+versions still call a retired endpoint. As of Dec 2026, the mobile app calls:
 
 - **Users, auth & versions**: `GET`/`PUT`/`DELETE /api/v1/users/me`,
   `POST /api/v1/users/me/restoreCredentials/options`,
@@ -97,6 +99,7 @@ endpoint). As of Dec 2026, the mobile app calls:
   `POST /api/v1/tracking/observations/{observationId}/plots/{plotId}/otherMedia`,
   `POST /api/v1/tracking/observations/{observationId}/splats`,
   `GET /api/v1/tracking/observations/{observationId}/splats/{fileId}/info`,
+  `GET /api/v1/tracking/sites/{id}`,
   `GET /api/v1/tracking/substrata/{id}/species`
 - **Files**: `POST /api/v1/files/batches`,
   `POST /api/v1/files/batches/{fileBatchId}/finish`
