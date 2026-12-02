@@ -1,3 +1,4 @@
+2fb304cb Support ad hoc plots and baseline surveys in observation scenarios (#5557)
 c8190d68 Only list Monitoring observations by default (#5553)
 5645fc9f SW-9399 Remove the admin merge observations feature (#5559)
 707877d7 Prefer permanent plots assigned to upcoming observations (#5555)
