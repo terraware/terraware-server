@@ -1,3 +1,6 @@
+707877d7 Prefer permanent plots assigned to upcoming observations (#5555)
+8a4c419c Allow scheduling alongside upcoming observations of the same type (#5554)
+b66029f3 Always assign monitoring plots when scheduling observations (#5548)
 6b2083c2 SW-9398 Simplify observation notification wording tests (#5558)
 5d68c254 SW-9431 Let org admins manage their project's indicators (#5541)
 530067d4 SW-9398 Use Baseline Survey wording in observation notifications (#5552)
