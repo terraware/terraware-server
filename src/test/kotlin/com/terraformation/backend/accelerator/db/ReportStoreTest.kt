@@ -4283,10 +4283,19 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
   @Nested
   inner class FetchProjectReportConfigs {
     @Test
-    fun `throws exception for non global role users`() {
+    fun `limits org admins to configs for their own projects`() {
       deleteUserGlobalRole(role = GlobalRole.AcceleratorAdmin)
+      insertOrganization()
+      val outsideProjectId = insertProject()
+
       assertThrows<AccessDeniedException>(message = "No Global Role") {
         store.fetchProjectReportConfigs()
+      }
+      assertThrows<AccessDeniedException>(message = "Outside organization") {
+        store.fetchProjectReportConfigs(outsideProjectId)
+      }
+      assertDoesNotThrow(message = "Admin of project's organization") {
+        store.fetchProjectReportConfigs(projectId)
       }
 
       insertUserGlobalRole(role = GlobalRole.ReadOnly)

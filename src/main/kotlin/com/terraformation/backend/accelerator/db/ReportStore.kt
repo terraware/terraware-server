@@ -446,7 +446,7 @@ class ReportStore(
   fun fetchProjectReportConfigs(
       projectId: ProjectId? = null
   ): List<ExistingProjectReportConfigModel> {
-    requirePermissions { readProjectReportConfigs() }
+    requirePermissions { readProjectReportConfigs(projectId) }
 
     return fetchConfigsByCondition(
         projectId?.let { PROJECT_REPORT_CONFIGS.PROJECT_ID.eq(it) } ?: DSL.trueCondition()

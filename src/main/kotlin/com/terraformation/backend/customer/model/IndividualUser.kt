@@ -330,6 +330,9 @@ data class IndividualUser(
 
   override fun canManageObservation(observationId: ObservationId) = isSuperAdmin()
 
+  override fun canManageProjectIndicators(projectId: ProjectId) =
+      isAcceleratorAdmin() || isProjectOrganizationAdmin(projectId)
+
   override fun canManageProjectReportConfigs() = isAcceleratorAdmin()
 
   override fun canMovePlantingSiteToAnyOrg(plantingSiteId: PlantingSiteId) =
@@ -489,7 +492,8 @@ data class IndividualUser(
         isGlobalReader(organizationId)
   }
 
-  override fun canReadProjectReportConfigs() = isReadOnlyOrHigher()
+  override fun canReadProjectReportConfigs(projectId: ProjectId?) =
+      isReadOnlyOrHigher() || (projectId != null && isProjectOrganizationAdmin(projectId))
 
   override fun canReadProjectReports(projectId: ProjectId) =
       isReadOnlyOrHigher() || isManagerOrHigher(parentFetcher.getOrganizationId(projectId))
@@ -790,6 +794,12 @@ data class IndividualUser(
     return setOf(GlobalRole.TFExpert, GlobalRole.AcceleratorAdmin, GlobalRole.SuperAdmin).any {
       it in globalRoles
     }
+  }
+
+  private fun isProjectOrganizationAdmin(projectId: ProjectId): Boolean {
+    val organizationId = parentFetcher.getOrganizationId(projectId) ?: return false
+    recordPermissionCheck(RolePermissionCheck(Role.Admin, organizationId))
+    return organizationRoles[organizationId] in setOf(Role.Admin, Role.Owner)
   }
 
   private fun isReadOnlyOrHigher(): Boolean {

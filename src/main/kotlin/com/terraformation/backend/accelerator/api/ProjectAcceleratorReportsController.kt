@@ -23,6 +23,7 @@ import com.terraformation.backend.api.SuccessResponsePayload
 import com.terraformation.backend.api.getFilename
 import com.terraformation.backend.api.getPlainContentType
 import com.terraformation.backend.api.toResponseEntity
+import com.terraformation.backend.customer.model.requirePermissions
 import com.terraformation.backend.db.accelerator.AutoCalculatedIndicator
 import com.terraformation.backend.db.accelerator.CommonIndicatorId
 import com.terraformation.backend.db.accelerator.ProjectIndicatorId
@@ -431,6 +432,7 @@ class ProjectReportsController(
       @PathVariable projectId: ProjectId,
       @RequestBody @Valid payload: CreateProjectIndicatorRequestPayload,
   ): SimpleSuccessResponsePayload {
+    requirePermissions { manageProjectReportConfigs() }
     indicatorStore.createProjectIndicator(payload.indicator.toProjectIndicatorModel(projectId))
     return SimpleSuccessResponsePayload()
   }
@@ -444,7 +446,8 @@ class ProjectReportsController(
       @PathVariable projectId: ProjectId,
       @RequestBody @Valid payload: UpdateProjectIndicatorRequestPayload,
   ): SimpleSuccessResponsePayload {
-    indicatorStore.updateProjectIndicator(indicatorId) { payload.indicator.toModel() }
+    requirePermissions { manageProjectReportConfigs() }
+    indicatorStore.updateProjectIndicator(indicatorId, projectId) { payload.indicator.toModel() }
     return SimpleSuccessResponsePayload()
   }
 
