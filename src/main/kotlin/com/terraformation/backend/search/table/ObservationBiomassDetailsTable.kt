@@ -56,7 +56,11 @@ class ObservationBiomassDetailsTable(private val tables: SearchTables) : SearchT
               OBSERVATION_BIOMASS_DETAILS.HERBACEOUS_COVER_PERCENT,
           ),
           integerField("numPlants") { table ->
-            DSL.field(DSL.selectCount().from(RECORDED_TREES).where(sameObservationPlot(table)))
+            DSL.field(
+                DSL.select(DSL.countDistinct(RECORDED_TREES.TREE_NUMBER))
+                    .from(RECORDED_TREES)
+                    .where(sameObservationPlot(table))
+            )
           },
           integerField("numSpecies") { table ->
             DSL.field(

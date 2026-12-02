@@ -109,8 +109,40 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
           )
           .execute()
 
-      val liveCount = DSL.count().filterWhere(RECORDED_TREES.IS_DEAD.isFalse)
-      val deadCount = DSL.count().filterWhere(RECORDED_TREES.IS_DEAD.isTrue)
+      // Count each tree once rather than once per trunk. A tree is live if at least one of its
+      // trunks is live, and dead only if all of its trunks are dead.
+      val trees =
+          DSL.select(
+                  RECORDED_TREES.OBSERVATION_ID,
+                  RECORDED_TREES.MONITORING_PLOT_ID,
+                  RECORDED_TREES.BIOMASS_SPECIES_ID,
+                  RECORDED_TREES.TREE_NUMBER,
+                  DSL.boolOr(RECORDED_TREES.IS_DEAD.isFalse).`as`("is_live"),
+              )
+              .from(RECORDED_TREES)
+              .whereExists(
+                  DSL.selectOne()
+                      .from(OBSERVATION_PLOT_RESULTS)
+                      .where(
+                          OBSERVATION_PLOT_RESULTS.OBSERVATION_ID.eq(RECORDED_TREES.OBSERVATION_ID)
+                      )
+                      .and(
+                          OBSERVATION_PLOT_RESULTS.MONITORING_PLOT_ID.eq(
+                              RECORDED_TREES.MONITORING_PLOT_ID
+                          )
+                      )
+                      .and(flaggedCondition)
+              )
+              .groupBy(
+                  RECORDED_TREES.OBSERVATION_ID,
+                  RECORDED_TREES.MONITORING_PLOT_ID,
+                  RECORDED_TREES.BIOMASS_SPECIES_ID,
+                  RECORDED_TREES.TREE_NUMBER,
+              )
+              .asTable("trees")
+      val treesIsLive = trees.field("is_live", Boolean::class.java)!!
+      val liveCount = DSL.count().filterWhere(treesIsLive.isTrue)
+      val deadCount = DSL.count().filterWhere(treesIsLive.isFalse)
       dslContext
           .insertInto(this)
           .columns(
@@ -149,15 +181,23 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
                           .else_(DSL.inline(0)),
                   )
                   .from(flaggedPlots)
-                  .join(RECORDED_TREES)
+                  .join(trees)
                   .on(
-                      RECORDED_TREES.OBSERVATION_ID.eq(OBSERVATION_PLOTS.OBSERVATION_ID),
-                      RECORDED_TREES.MONITORING_PLOT_ID.eq(OBSERVATION_PLOTS.MONITORING_PLOT_ID),
+                      trees
+                          .field(RECORDED_TREES.OBSERVATION_ID)!!
+                          .eq(OBSERVATION_PLOTS.OBSERVATION_ID),
+                      trees
+                          .field(RECORDED_TREES.MONITORING_PLOT_ID)!!
+                          .eq(OBSERVATION_PLOTS.MONITORING_PLOT_ID),
                   )
                   .join(OBSERVATION_BIOMASS_SPECIES)
                   .on(
-                      OBSERVATION_BIOMASS_SPECIES.OBSERVATION_ID.eq(RECORDED_TREES.OBSERVATION_ID),
-                      OBSERVATION_BIOMASS_SPECIES.ID.eq(RECORDED_TREES.BIOMASS_SPECIES_ID),
+                      OBSERVATION_BIOMASS_SPECIES.OBSERVATION_ID.eq(
+                          trees.field(RECORDED_TREES.OBSERVATION_ID)
+                      ),
+                      OBSERVATION_BIOMASS_SPECIES.ID.eq(
+                          trees.field(RECORDED_TREES.BIOMASS_SPECIES_ID)
+                      ),
                   )
                   .where(flaggedCondition)
                   .and(OBSERVATION_PLOTS.STATUS_ID.eq(ObservationPlotStatus.Completed))

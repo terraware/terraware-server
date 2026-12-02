@@ -304,9 +304,17 @@ data class BiomassTreeSpeciesResultsPayload(
                 "rather than by species ID."
     )
     val speciesName: String?,
-    @Schema(description = "Number of live recorded trees, trunks, and shrubs of this species.")
+    @Schema(
+        description =
+            "Number of live recorded trees and shrubs of this species. A multi-trunk tree " +
+                "counts as one tree if any of its trunks is live."
+    )
     val totalLive: Int,
-    @Schema(description = "Number of dead recorded trees, trunks, and shrubs of this species.")
+    @Schema(
+        description =
+            "Number of dead recorded trees and shrubs of this species. A multi-trunk tree " +
+                "counts as one dead tree only if all of its trunks are dead."
+    )
     val totalDead: Int,
 )
 
@@ -343,9 +351,17 @@ data class ExistingBiomassMeasurementPayload(
                 "that there was no water."
     )
     val tideTime: Instant?,
-    @Schema(description = "Number of dead recorded trees, trunks, and shrubs across all species.")
+    @Schema(
+        description =
+            "Number of dead recorded trees and shrubs across all species. A multi-trunk tree " +
+                "counts as one dead tree only if all of its trunks are dead."
+    )
     val totalDead: Int,
-    @Schema(description = "Number of live recorded trees, trunks, and shrubs across all species.")
+    @Schema(
+        description =
+            "Number of live recorded trees and shrubs across all species. A multi-trunk tree " +
+                "counts as one tree if any of its trunks is live."
+    )
     val totalLive: Int,
     @ArraySchema(
         arraySchema = Schema(description = "Live and dead plant counts per recorded species.")
@@ -378,13 +394,16 @@ data class ExistingBiomassMeasurementPayload(
                 }
               }
               .map { (key, trees) ->
+                val (totalLive, totalDead) = liveAndDeadTreeCounts(trees)
                 BiomassTreeSpeciesResultsPayload(
                     speciesId = key.speciesId,
                     speciesName = key.scientificName,
-                    totalLive = trees.count { !it.isDead },
-                    totalDead = trees.count { it.isDead },
+                    totalLive = totalLive,
+                    totalDead = totalDead,
                 )
               }
+
+      val (totalLive, totalDead) = liveAndDeadTreeCounts(model.trees)
 
       return ExistingBiomassMeasurementPayload(
           additionalSpecies = model.additionalSpecies.map { BiomassSpeciesPayload(it) },
@@ -403,13 +422,23 @@ data class ExistingBiomassMeasurementPayload(
           soilType = model.soilType,
           tide = model.tide,
           tideTime = model.tideTime,
-          totalDead = model.trees.count { it.isDead },
-          totalLive = model.trees.count { !it.isDead },
+          totalDead = totalDead,
+          totalLive = totalLive,
           treeSpecies = treeSpeciesResults,
           treeSpeciesCount = treeSpecies.size,
           trees = model.trees.map { ExistingTreePayload(it, species) },
           waterDepth = model.waterDepthCm,
       )
+    }
+
+    /**
+     * Returns the number of live and dead trees. A tree is live if at least one of its trunks is
+     * live, and dead only if all of its trunks are dead.
+     */
+    private fun liveAndDeadTreeCounts(trees: List<ExistingRecordedTreeModel>): Pair<Int, Int> {
+      val treeGroups = trees.groupBy { it.treeNumber }.values
+      return treeGroups.count { tree -> tree.any { !it.isDead } } to
+          treeGroups.count { tree -> tree.all { it.isDead } }
     }
   }
 }

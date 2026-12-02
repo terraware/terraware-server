@@ -48,6 +48,32 @@ class ObservationRecalculationStoreBiomassTest : BaseObservationStoreTest() {
           repeat(3) { trunk ->
             tree(1, treeNumber = 1, trunkNumber = trunk + 1, growthForm = TreeGrowthForm.Trunk)
           }
+          // Tree with two live trunks, tree with one live and one dead trunk, and tree with all
+          // trunks dead: these count as 2 live trees and 1 dead tree, not 5 and 3.
+          tree(1, treeNumber = 100, trunkNumber = 1, growthForm = TreeGrowthForm.Trunk)
+          tree(1, treeNumber = 100, trunkNumber = 2, growthForm = TreeGrowthForm.Trunk)
+          tree(1, treeNumber = 101, trunkNumber = 1, growthForm = TreeGrowthForm.Trunk)
+          tree(
+              1,
+              treeNumber = 101,
+              trunkNumber = 2,
+              growthForm = TreeGrowthForm.Trunk,
+              isDead = true,
+          )
+          tree(
+              1,
+              treeNumber = 102,
+              trunkNumber = 1,
+              growthForm = TreeGrowthForm.Trunk,
+              isDead = true,
+          )
+          tree(
+              1,
+              treeNumber = 102,
+              trunkNumber = 2,
+              growthForm = TreeGrowthForm.Trunk,
+              isDead = true,
+          )
           repeat(2) { tree(1, growthForm = TreeGrowthForm.Shrub, isDead = true) }
           repeat(4) { tree(2, growthForm = TreeGrowthForm.Shrub) }
         }
@@ -109,21 +135,21 @@ class ObservationRecalculationStoreBiomassTest : BaseObservationStoreTest() {
     scenario.expectStoredResults(1) {
       expectExactResults()
       site {
-        biomassCounts(12, totalDead = 2, permanentLive = 7)
-        species(1, totalLive = 8, totalDead = 2, permanentLive = 3)
+        biomassCounts(12, totalDead = 3, permanentLive = 7)
+        species(1, totalLive = 8, totalDead = 3, permanentLive = 3)
         species(2, totalLive = 4)
       }
       stratum(1) {
-        biomassCounts(7, totalDead = 2)
-        species(1, totalLive = 3, totalDead = 2)
+        biomassCounts(7, totalDead = 3)
+        species(1, totalLive = 3, totalDead = 3)
         species(2, totalLive = 4)
         substratum(1) {
-          biomassCounts(7, totalDead = 2)
-          species(1, totalLive = 3, totalDead = 2)
+          biomassCounts(7, totalDead = 3)
+          species(1, totalLive = 3, totalDead = 3)
           species(2, totalLive = 4)
           plot(1) {
-            biomassCounts(7, totalDead = 2)
-            species(1, totalLive = 3, totalDead = 2)
+            biomassCounts(7, totalDead = 3)
+            species(1, totalLive = 3, totalDead = 3)
             species(2, totalLive = 4)
           }
         }
