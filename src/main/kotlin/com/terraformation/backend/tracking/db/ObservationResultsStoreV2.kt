@@ -315,7 +315,7 @@ class ObservationResultsStoreV2(private val dslContext: DSLContext) {
       depth: ObservationResultsDepth,
   ): Field<List<ObservationMonitoringPlotResultsModel>> {
     // The plot history the observation recorded when the plot was observed. This can be from an
-    // earlier map than the observation's own if the plot was merged in from another observation.
+    // earlier map than the observation's own in data from past admin merges.
     val observedPlotHistories = MONITORING_PLOT_HISTORIES.`as`("observed_plot_histories")
     val plotSubstratumHistories = SUBSTRATUM_HISTORIES.`as`("plot_substratum_histories")
     val plotStratumHistories = STRATUM_HISTORIES.`as`("plot_stratum_histories")

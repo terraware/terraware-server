@@ -385,29 +385,26 @@ class ObservationScenarioV2Test : ObservationScenarioTest() {
     }
 
     @Test
-    fun `includes plots merged from an observation that used an earlier site map`() {
-      every { user.canManageObservation(any()) } returns true
-
+    fun `reports plots recorded against an earlier version of the site map`() {
       insertStratum(name = "S1")
       val substratumId = insertSubstratum(fullName = "S1-Sub1", name = "Sub1")
       val plotId = insertMonitoringPlot()
-      val sourceObservationId = insertObservation(completedTime = Instant.EPOCH)
-      insertObservationPlot(claimedBy = user.userId, completedBy = user.userId)
+      val earlierPlotHistoryId = inserted.monitoringPlotHistoryId
 
-      // A map edit renames the substratum before the target observation starts.
       insertPlantingSiteHistory()
       insertStratumHistory()
       insertSubstratumHistory(fullName = "S1-Renamed", name = "Renamed")
       insertMonitoringPlotHistory()
-      val targetObservationId = insertObservation(completedTime = Instant.ofEpochSecond(1))
+      val observationId = insertObservation(completedTime = Instant.ofEpochSecond(1))
+      insertObservationPlot(
+          completedBy = user.userId,
+          monitoringPlotHistoryId = earlierPlotHistoryId,
+      )
 
-      observationStore.mergeObservationData(sourceObservationId, targetObservationId)
-
-      val substratum =
-          resultsStoreV2.fetchOneById(targetObservationId).strata.single().substrata.single()
+      val substratum = resultsStoreV2.fetchOneById(observationId).strata.single().substrata.single()
       val plot = substratum.monitoringPlots.single()
 
-      assertEquals("Renamed", substratum.name, "Substratum name in target observation's map")
+      assertEquals("Renamed", substratum.name, "Substratum name in the observation's map")
       assertEquals(plotId, plot.monitoringPlotId, "Plot ID")
       assertEquals(substratumId, plot.substratumId, "Substratum ID when plot was observed")
       assertEquals("Sub1", plot.substratumName, "Substratum name when plot was observed")
