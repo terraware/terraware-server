@@ -166,6 +166,21 @@ class ObservationStore(
         .fetch { ObservationModel.of(it, requestedSubstratumIdsField) }
   }
 
+  fun hasUpcomingScheduledObservation(
+      plantingSiteId: PlantingSiteId,
+      observationType: ObservationType,
+  ): Boolean {
+    requirePermissions { readPlantingSite(plantingSiteId) }
+
+    return dslContext.fetchExists(
+        OBSERVATIONS,
+        OBSERVATIONS.PLANTING_SITE_ID.eq(plantingSiteId),
+        OBSERVATIONS.STATE_ID.eq(ObservationState.Upcoming),
+        OBSERVATIONS.OBSERVATION_TYPE_ID.eq(observationType),
+        OBSERVATIONS.IS_AD_HOC.isFalse,
+    )
+  }
+
   /** Evaluates to true if an observation has requested substrata. */
   private val observationHasRequestedSubstrata: Condition =
       DSL.exists(
