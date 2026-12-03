@@ -6,7 +6,6 @@ import com.terraformation.backend.accelerator.db.ReportStore
 import com.terraformation.backend.accelerator.model.AutoCalculatedIndicatorTargetsModel
 import com.terraformation.backend.accelerator.model.CommonIndicatorTargetsModel
 import com.terraformation.backend.accelerator.model.ExistingProjectReportConfigModel
-import com.terraformation.backend.accelerator.model.NewProjectReportConfigModel
 import com.terraformation.backend.accelerator.model.ProjectIndicatorTargetsModel
 import com.terraformation.backend.accelerator.model.YearlyIndicatorTargetModel
 import com.terraformation.backend.api.AcceleratorEndpoint
@@ -348,16 +347,19 @@ class ProjectReportsController(
   @ApiResponse404
   @PutMapping("/configs")
   @Operation(
-      summary = "Insert accelerator report configuration.",
-      description =
-          "Set up an accelerator report configuration for a project. This will create" +
-              "all the reports within the reporting period.",
+      summary = "Create or update the report configuration for a project.",
+      deprecated = true,
   )
   fun createAcceleratorReportConfig(
       @PathVariable projectId: ProjectId,
       @RequestBody payload: CreateAcceleratorReportConfigRequestPayload,
   ): SimpleSuccessResponsePayload {
-    reportStore.insertProjectReportConfig(payload.config.toModel(projectId))
+    reportStore.updateProjectReportConfig(
+        projectId,
+        payload.config.reportingStartDate,
+        payload.config.reportingEndDate,
+        payload.config.logframeUrl,
+    )
 
     return SimpleSuccessResponsePayload()
   }
@@ -380,7 +382,7 @@ class ProjectReportsController(
   @ApiResponse400
   @ApiResponse404
   @PostMapping("/configs")
-  @Operation(summary = "Update all accelerator report configurations for a project.")
+  @Operation(summary = "Create or update the report configuration for a project.")
   fun updateProjectAcceleratorReportConfig(
       @PathVariable projectId: ProjectId,
       @RequestBody payload: UpdateProjectAcceleratorReportConfigRequestPayload,
@@ -618,16 +620,7 @@ data class NewAcceleratorReportConfigPayload(
     val logframeUrl: URI?,
     val reportingEndDate: LocalDate,
     val reportingStartDate: LocalDate,
-) {
-  fun toModel(projectId: ProjectId): NewProjectReportConfigModel =
-      NewProjectReportConfigModel(
-          id = null,
-          logframeUrl = logframeUrl,
-          projectId = projectId,
-          reportingEndDate = reportingEndDate,
-          reportingStartDate = reportingStartDate,
-      )
-}
+)
 
 data class ReportYearsPayload(val startYear: Int, val endYear: Int)
 

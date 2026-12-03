@@ -12,7 +12,6 @@ import com.terraformation.backend.accelerator.model.CommonIndicatorTargetsModel
 import com.terraformation.backend.accelerator.model.CumulativeIndicatorProgressModel
 import com.terraformation.backend.accelerator.model.ExistingCommonIndicatorModel
 import com.terraformation.backend.accelerator.model.ExistingProjectReportConfigModel
-import com.terraformation.backend.accelerator.model.NewProjectReportConfigModel
 import com.terraformation.backend.accelerator.model.ProjectIndicatorModel
 import com.terraformation.backend.accelerator.model.ProjectIndicatorTargetsModel
 import com.terraformation.backend.accelerator.model.ReportAutoCalculatedIndicatorEntryModel
@@ -56,7 +55,6 @@ import com.terraformation.backend.db.accelerator.tables.records.ReportChallenges
 import com.terraformation.backend.db.accelerator.tables.records.ReportCommonIndicatorsRecord
 import com.terraformation.backend.db.accelerator.tables.records.ReportProjectIndicatorsRecord
 import com.terraformation.backend.db.accelerator.tables.records.ReportsRecord
-import com.terraformation.backend.db.accelerator.tables.references.PROJECT_ACCELERATOR_DETAILS
 import com.terraformation.backend.db.accelerator.tables.references.PROJECT_AUTO_CALCULATED_INDICATORS
 import com.terraformation.backend.db.accelerator.tables.references.REPORT_ACHIEVEMENTS
 import com.terraformation.backend.db.accelerator.tables.references.REPORT_CHALLENGES
@@ -4364,21 +4362,24 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     @Test
     fun `throws exception for non accelerator admin users`() {
       deleteUserGlobalRole(role = GlobalRole.AcceleratorAdmin)
+      insertOrganizationUser(organizationId = organizationId, role = Role.Contributor)
 
-      val config =
-          NewProjectReportConfigModel(
-              id = null,
-              projectId = projectId,
-              reportingStartDate = LocalDate.of(2025, Month.MAY, 5),
-              reportingEndDate = LocalDate.of(2028, Month.MARCH, 2),
-              logframeUrl = null,
-          )
-
-      assertThrows<AccessDeniedException> { store.insertProjectReportConfig(config) }
+      assertThrows<AccessDeniedException> {
+        store.updateProjectReportConfig(
+            projectId = projectId,
+            reportingStartDate = LocalDate.of(2025, Month.MAY, 5),
+            reportingEndDate = LocalDate.of(2028, Month.MARCH, 2),
+            logframeUrl = null,
+        )
+      }
     }
 
-    @Test
-    fun `inserts config record and creates reports`() {
+    @ParameterizedTest
+    @ValueSource(booleans = [false, true])
+    fun `inserts config record and creates reports`(orgAdmin: Boolean) {
+      if (orgAdmin) {
+        deleteUserGlobalRole(role = GlobalRole.AcceleratorAdmin)
+      }
       val newIndicatorId =
           insertCommonIndicator(
               active = false,
@@ -4410,16 +4411,12 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       clock.instant = Instant.ofEpochSecond(9000)
 
       deleteProjectAcceleratorDetails(projectId)
-      val config =
-          NewProjectReportConfigModel(
-              id = null,
-              projectId = projectId,
-              reportingStartDate = LocalDate.of(2025, Month.MAY, 5),
-              reportingEndDate = LocalDate.of(2026, Month.MARCH, 29),
-              logframeUrl = URI("https://example.com"),
-          )
-
-      store.insertProjectReportConfig(config)
+      store.updateProjectReportConfig(
+          projectId = projectId,
+          reportingStartDate = LocalDate.of(2025, Month.MAY, 5),
+          reportingEndDate = LocalDate.of(2026, Month.MARCH, 29),
+          logframeUrl = URI("https://example.com"),
+      )
 
       val configId = projectReportConfigsDao.fetchByProjectId(projectId).single().id
 
@@ -4567,41 +4564,16 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       }
     }
 
-    @ParameterizedTest
-    @ValueSource(booleans = [false, true])
-    fun `does not create accelerator details when there is no config to update`(orgAdmin: Boolean) {
-      if (orgAdmin) {
-        deleteUserGlobalRole(role = GlobalRole.AcceleratorAdmin)
-      }
-
-      assertThrows<IllegalArgumentException> {
-        store.updateProjectReportConfig(
-            projectId = otherProjectId,
-            reportingStartDate = LocalDate.of(2025, Month.MAY, 5),
-            reportingEndDate = LocalDate.of(2026, Month.MARCH, 29),
-            logframeUrl = URI("https://example.com/logframe"),
-        )
-      }
-      assertTableEmpty(
-          PROJECT_ACCELERATOR_DETAILS,
-          where = PROJECT_ACCELERATOR_DETAILS.PROJECT_ID.eq(otherProjectId),
-      )
-    }
-
     @Test
     fun `updates the dates of the first and last report`() {
       // In this scenario, a user adjusts the reporting period minimally, so no new reports are
       // required, and no existing reports need to be archived
-      val config =
-          NewProjectReportConfigModel(
-              id = null,
-              projectId = projectId,
-              reportingStartDate = LocalDate.of(2025, Month.MAY, 5),
-              reportingEndDate = LocalDate.of(2026, Month.MARCH, 29),
-              logframeUrl = null,
-          )
-
-      store.insertProjectReportConfig(config)
+      store.updateProjectReportConfig(
+          projectId = projectId,
+          reportingStartDate = LocalDate.of(2025, Month.MAY, 5),
+          reportingEndDate = LocalDate.of(2026, Month.MARCH, 29),
+          logframeUrl = null,
+      )
       val configId = projectReportConfigsDao.fetchByProjectId(projectId).single().id!!
 
       store.updateProjectReportConfig(
@@ -4832,18 +4804,17 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     @Test
     fun `archives all existing reports and creates new reports if dates do not overlap`() {
       deleteProjectAcceleratorDetails(projectId)
-      val config =
-          NewProjectReportConfigModel(
-              id = null,
-              projectId = projectId,
-              reportingStartDate = LocalDate.of(2021, Month.MARCH, 13),
-              reportingEndDate = LocalDate.of(2021, Month.APRIL, 9),
-              logframeUrl = null,
-          )
+      val startDate = LocalDate.of(2021, Month.MARCH, 13)
+      val endDate = LocalDate.of(2021, Month.APRIL, 9)
 
       clock.instant = Instant.ofEpochSecond(300)
 
-      store.insertProjectReportConfig(config)
+      store.updateProjectReportConfig(
+          projectId = projectId,
+          reportingStartDate = startDate,
+          reportingEndDate = endDate,
+          logframeUrl = null,
+      )
       val configId = projectReportConfigsDao.fetchByProjectId(projectId).single().id!!
 
       clock.instant = Instant.ofEpochSecond(900)

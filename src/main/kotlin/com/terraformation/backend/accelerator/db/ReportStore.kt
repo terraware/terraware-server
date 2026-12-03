@@ -9,9 +9,7 @@ import com.terraformation.backend.accelerator.model.CommonIndicatorTargetsModel
 import com.terraformation.backend.accelerator.model.CumulativeIndicatorProgressModel
 import com.terraformation.backend.accelerator.model.ExistingProjectReportConfigModel
 import com.terraformation.backend.accelerator.model.IndicatorTargetsModel
-import com.terraformation.backend.accelerator.model.NewProjectReportConfigModel
 import com.terraformation.backend.accelerator.model.ProjectIndicatorTargetsModel
-import com.terraformation.backend.accelerator.model.ProjectReportConfigModel
 import com.terraformation.backend.accelerator.model.ReportAutoCalculatedIndicatorModel
 import com.terraformation.backend.accelerator.model.ReportAutoCalculatedIndicatorTargetModel
 import com.terraformation.backend.accelerator.model.ReportChallengeModel
@@ -27,6 +25,7 @@ import com.terraformation.backend.auth.currentUser
 import com.terraformation.backend.customer.model.SimpleUserModel
 import com.terraformation.backend.customer.model.SystemUser
 import com.terraformation.backend.customer.model.requirePermissions
+import com.terraformation.backend.db.ProjectNotFoundException
 import com.terraformation.backend.db.ReportConfigNotFoundException
 import com.terraformation.backend.db.ReportNotFoundException
 import com.terraformation.backend.db.accelerator.AutoCalculatedIndicator
@@ -68,6 +67,7 @@ import com.terraformation.backend.db.default_schema.UserId
 import com.terraformation.backend.db.default_schema.UserIdConverter
 import com.terraformation.backend.db.default_schema.tables.references.ORGANIZATIONS
 import com.terraformation.backend.db.default_schema.tables.references.ORGANIZATION_USERS
+import com.terraformation.backend.db.default_schema.tables.references.PROJECTS
 import com.terraformation.backend.db.default_schema.tables.references.USERS
 import com.terraformation.backend.db.funder.tables.references.PUBLISHED_AUTO_CALCULATED_INDICATOR_BASELINES
 import com.terraformation.backend.db.funder.tables.references.PUBLISHED_AUTO_CALCULATED_INDICATOR_TARGETS
@@ -354,50 +354,54 @@ class ReportStore(
     }
   }
 
-  fun insertProjectReportConfig(newModel: NewProjectReportConfigModel) {
-    requirePermissions { manageProjectReportConfigs() }
-
-    dslContext.transaction { _ ->
-      val config =
-          with(PROJECT_REPORT_CONFIGS) {
-            dslContext
-                .insertInto(this)
-                .set(PROJECT_ID, newModel.projectId)
-                .set(REPORTING_START_DATE, newModel.reportingStartDate)
-                .set(REPORTING_END_DATE, newModel.reportingEndDate)
-                .returning(ID.asNonNullable())
-                .fetchOne { record ->
-                  ExistingProjectReportConfigModel.of(newModel, record[ID.asNonNullable()])
-                } ?: throw IllegalStateException("Failed to insert project report config.")
-          }
-      with(PROJECT_COMMON_INDICATORS) {
-        dslContext
-            .insertInto(this, PROJECT_ID, COMMON_INDICATOR_ID)
-            .select(
-                DSL.select(DSL.value(newModel.projectId), COMMON_INDICATORS.ID)
-                    .from(COMMON_INDICATORS)
-            )
-            .onConflictDoNothing()
-            .execute()
-      }
-      with(PROJECT_AUTO_CALCULATED_INDICATORS) {
-        dslContext
-            .insertInto(this, PROJECT_ID, AUTO_CALCULATED_INDICATOR_ID, REF_ID)
-            .select(
-                DSL.select(
-                        DSL.value(newModel.projectId),
-                        AUTO_CALCULATED_INDICATORS.ID,
-                        AUTO_CALCULATED_INDICATORS.REF_ID,
-                    )
-                    .from(AUTO_CALCULATED_INDICATORS)
-            )
-            .onConflictDoNothing()
-            .execute()
-      }
-      val reportRows = createReportRows(config)
-      reportsDao.insert(reportRows)
-      upsertProjectLogframeUrl(newModel.projectId, newModel.logframeUrl)
+  private fun insertProjectReportConfig(
+      projectId: ProjectId,
+      reportingStartDate: LocalDate,
+      reportingEndDate: LocalDate,
+  ) {
+    val configId =
+        with(PROJECT_REPORT_CONFIGS) {
+          dslContext
+              .insertInto(this)
+              .set(PROJECT_ID, projectId)
+              .set(REPORTING_START_DATE, reportingStartDate)
+              .set(REPORTING_END_DATE, reportingEndDate)
+              .returning(ID.asNonNullable())
+              .fetchOne(ID.asNonNullable())
+              ?: throw IllegalStateException("Failed to insert project report config.")
+        }
+    with(PROJECT_COMMON_INDICATORS) {
+      dslContext
+          .insertInto(this, PROJECT_ID, COMMON_INDICATOR_ID)
+          .select(DSL.select(DSL.value(projectId), COMMON_INDICATORS.ID).from(COMMON_INDICATORS))
+          .onConflictDoNothing()
+          .execute()
     }
+    with(PROJECT_AUTO_CALCULATED_INDICATORS) {
+      dslContext
+          .insertInto(this, PROJECT_ID, AUTO_CALCULATED_INDICATOR_ID, REF_ID)
+          .select(
+              DSL.select(
+                      DSL.value(projectId),
+                      AUTO_CALCULATED_INDICATORS.ID,
+                      AUTO_CALCULATED_INDICATORS.REF_ID,
+                  )
+                  .from(AUTO_CALCULATED_INDICATORS)
+          )
+          .onConflictDoNothing()
+          .execute()
+    }
+    reportsDao.insert(
+        createReportRows(
+            ExistingProjectReportConfigModel(
+                id = configId,
+                projectId = projectId,
+                reportingStartDate = reportingStartDate,
+                reportingEndDate = reportingEndDate,
+                logframeUrl = null,
+            )
+        )
+    )
   }
 
   fun updateProjectReportConfig(
@@ -409,6 +413,13 @@ class ReportStore(
     requirePermissions { manageProjectReportConfigs(projectId) }
 
     dslContext.transaction { _ ->
+      dslContext
+          .select(PROJECTS.ID)
+          .from(PROJECTS)
+          .where(PROJECTS.ID.eq(projectId))
+          .forNoKeyUpdate()
+          .fetchOne() ?: throw ProjectNotFoundException(projectId)
+
       val updated =
           updateConfigDatesByCondition(
               PROJECT_REPORT_CONFIGS.PROJECT_ID.eq(projectId),
@@ -416,7 +427,7 @@ class ReportStore(
               reportingEndDate,
           )
       if (updated == 0) {
-        throw IllegalArgumentException("No report configuration to update for project $projectId")
+        insertProjectReportConfig(projectId, reportingStartDate, reportingEndDate)
       }
       upsertProjectLogframeUrl(projectId, logframeUrl)
     }
@@ -1239,7 +1250,7 @@ class ReportStore(
           .leftJoin(PROJECT_ACCELERATOR_DETAILS)
           .on(PROJECT_ACCELERATOR_DETAILS.PROJECT_ID.eq(PROJECT_ID))
           .where(condition)
-          .fetch { ProjectReportConfigModel.of(it) }
+          .fetch { ExistingProjectReportConfigModel.of(it) }
     }
   }
 

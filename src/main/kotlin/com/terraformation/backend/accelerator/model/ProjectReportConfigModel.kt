@@ -8,23 +8,14 @@ import java.net.URI
 import java.time.LocalDate
 import org.jooq.Record
 
-data class ProjectReportConfigModel<ConfigId : ProjectReportConfigId?>(
-    val id: ConfigId,
+data class ExistingProjectReportConfigModel(
+    val id: ProjectReportConfigId,
     val projectId: ProjectId,
     val reportingStartDate: LocalDate,
     val reportingEndDate: LocalDate,
     val logframeUrl: URI?,
 ) {
   companion object {
-    fun of(model: NewProjectReportConfigModel, id: ProjectReportConfigId) =
-        ExistingProjectReportConfigModel(
-            id = id,
-            projectId = model.projectId,
-            reportingStartDate = model.reportingStartDate,
-            reportingEndDate = model.reportingEndDate,
-            logframeUrl = model.logframeUrl,
-        )
-
     fun of(record: Record): ExistingProjectReportConfigModel =
         with(PROJECT_REPORT_CONFIGS) {
           ExistingProjectReportConfigModel(
@@ -37,7 +28,3 @@ data class ProjectReportConfigModel<ConfigId : ProjectReportConfigId?>(
         }
   }
 }
-
-typealias ExistingProjectReportConfigModel = ProjectReportConfigModel<ProjectReportConfigId>
-
-typealias NewProjectReportConfigModel = ProjectReportConfigModel<Nothing?>
