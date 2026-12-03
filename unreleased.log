@@ -1,3 +1,4 @@
+eec1592b Remove "strip PR footers" CI workflow (#5570)
 2fb304cb Support ad hoc plots and baseline surveys in observation scenarios (#5557)
 c8190d68 Only list Monitoring observations by default (#5553)
 5645fc9f SW-9399 Remove the admin merge observations feature (#5559)
