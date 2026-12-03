@@ -536,6 +536,15 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
           .set(NUM_SHRUB_SPECIES, stratumValue(biomassStats.numShrubSpecies))
           .set(TREES_PER_HECTARE, stratumValue(biomassStats.treesPerHectare.rounded(1)))
           .set(SHRUBS_PER_HECTARE, stratumValue(biomassStats.shrubsPerHectare.rounded(1)))
+          .set(MIN_TREE_HEIGHT_M, stratumValue(biomassStats.minTreeHeightM.rounded(1)))
+          .set(MAX_TREE_HEIGHT_M, stratumValue(biomassStats.maxTreeHeightM.rounded(1)))
+          .set(
+              MEAN_TREE_HEIGHT_M,
+              stratumValue(biomassStats.meanTreeHeightM.rounded(10).rounded(1)),
+          )
+          .set(MIN_TREE_DBH_CM, stratumValue(biomassStats.minTreeDbhCm.rounded(1)))
+          .set(MAX_TREE_DBH_CM, stratumValue(biomassStats.maxTreeDbhCm.rounded(1)))
+          .set(MEAN_TREE_DBH_CM, stratumValue(biomassStats.meanTreeDbhCm.rounded(10).rounded(1)))
           .set(
               MEAN_HERBACEOUS_COVER_PERCENT,
               stratumValue(biomassStats.meanHerbaceousCoverPercent.rounded(1)),
@@ -877,6 +886,12 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
                 DSL.sum(plotStats.numLargeTrees).cast(SQLDataType.INTEGER).`as`("num_large_trees"),
                 DSL.avg(plotStats.treesPerHectare).`as`("trees_per_hectare"),
                 DSL.avg(plotStats.shrubsPerHectare).`as`("shrubs_per_hectare"),
+                DSL.min(plotStats.minTreeHeightM).`as`("min_tree_height_m"),
+                DSL.max(plotStats.maxTreeHeightM).`as`("max_tree_height_m"),
+                DSL.avg(plotStats.meanTreeHeightM).`as`("mean_tree_height_m"),
+                DSL.min(plotStats.minTreeDbhCm).`as`("min_tree_dbh_cm"),
+                DSL.max(plotStats.maxTreeDbhCm).`as`("max_tree_dbh_cm"),
+                DSL.avg(plotStats.meanTreeDbhCm).`as`("mean_tree_dbh_cm"),
                 DSL.avg(OBSERVATION_BIOMASS_DETAILS.HERBACEOUS_COVER_PERCENT)
                     .`as`("mean_herbaceous_cover_percent"),
             )
@@ -930,6 +945,12 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
     val numShrubSpecies = speciesColumn<Int>("num_shrub_species")
     val treesPerHectare = column<BigDecimal>("trees_per_hectare")
     val shrubsPerHectare = column<BigDecimal>("shrubs_per_hectare")
+    val minTreeHeightM = column<BigDecimal>("min_tree_height_m")
+    val maxTreeHeightM = column<BigDecimal>("max_tree_height_m")
+    val meanTreeHeightM = column<BigDecimal>("mean_tree_height_m")
+    val minTreeDbhCm = column<BigDecimal>("min_tree_dbh_cm")
+    val maxTreeDbhCm = column<BigDecimal>("max_tree_dbh_cm")
+    val meanTreeDbhCm = column<BigDecimal>("mean_tree_dbh_cm")
     val meanHerbaceousCoverPercent = column<BigDecimal>("mean_herbaceous_cover_percent")
 
     @Suppress("UNCHECKED_CAST")
