@@ -5,7 +5,6 @@ botanical_countries
 asset_statuses
 seed_treatments
 land_use_model_types
-chat_memory_message_types
 conservation_categories
 device_template_categories
 disclaimers
@@ -36,6 +35,7 @@ upload_statuses
 upload_types
 user_types
 wcvp_taxa
+withdrawal_custom_purpose_types
 wood_density_levels
 countries
 notification_types
@@ -47,11 +47,11 @@ file_batches
 species
 files
 facilities
+withdrawal_custom_purposes
 sub_locations
 projects
 devices
 seed_fund_reports
-chat_memory_conversations
 griis_resources
 internal_tags
 splat_annotations
@@ -67,7 +67,6 @@ restore_credential_challenges
 restore_credentials
 thumbnails
 timeseries_values
-chat_memory_messages
 country_botanical_countries
 device_managers
 file_access_tokens
@@ -102,4 +101,3 @@ project_species
 app_versions
 rate_limited_events
 test_clock
-vector_store

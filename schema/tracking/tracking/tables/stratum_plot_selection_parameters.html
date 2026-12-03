@@ -3,7 +3,7 @@
     <head>
         <meta charset="utf-8">
         <meta http-equiv="X-UA-Compatible" content="IE=edge">
-        <title>stratum_plot_selection_parameters - terraware_800aaf68_becd0279ee81.tracking</title>
+        <title>stratum_plot_selection_parameters - terraware_e3cafc17_81d7dd035258.tracking</title>
         <!-- Tell the browser to be responsive to screen width -->
         <meta content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" name="viewport">
         <link rel="icon" type="image/png" sizes="16x16" href="../favicon.png">
@@ -46,7 +46,7 @@
                 <nav class="navbar navbar-static-top">
                     <div class="container">
                         <div class="navbar-header">
-                            <a href="../../index.html" class="navbar-brand"><b>terraware_800aaf68_becd0279ee81</b></a><span class="navbar-brand" style="padding-left: 0">.tracking</span>
+                            <a href="../../index.html" class="navbar-brand"><b>terraware_e3cafc17_81d7dd035258</b></a><span class="navbar-brand" style="padding-left: 0">.tracking</span>
                             <button type="button" class="navbar-toggle collapsed" data-toggle="collapse" data-target="#navbar-collapse"><i class="fa fa-bars"></i></button>
                         </div>
 
@@ -250,6 +250,50 @@
                                     </td>
                                     <td><p>Number of temporary plots to assign to the next observation. For baseline surveys, includes any permanent plots from the statistical formula.</p></td>
                                 </tr>
+                                <tr>
+                                    <td class='foreignKey' title='Foreign Key'><i class='icon ion-key iconkey' style='padding-left: 5px;'></i><span id="plot_precision_level_id">plot_precision_level_id</span></td>
+                                    <td>int4</td>
+                                    <td>10</td>
+                                    <td title='nullable'>√</td>
+                                    <td title=''></td>
+                                    <td>null</td>
+                                    <td>
+                                        <table border='0' cellspacing='0' cellpadding='0'>
+                                        </table>
+                                    </td>
+                                    <td>
+                                        <table border='0' cellspacing='0' cellpadding='0'>
+                                            <tr>
+                                                <td title="stratum_plot_selection_parameters.plot_precision_level_id references plot_precision_levels.id via stratum_plot_selection_parameters_plot_precision_level_id_fkey"><a href='plot_precision_levels.html'>plot_precision_levels</a><span class='relatedKey'>.id</span></td>
+                                                <td class="constraint detail">stratum_plot_selection_parameters_plot_precision_level_id_fkey</td>
+                                                <td class="constraint detail"><span title='Restrict delete:&#10;Parent cannot be deleted if children exist'>R</span></td>
+                                            </tr>
+                                        </table>
+                                    </td>
+                                    <td><p>Precision level for this observation type in Precision Level mode. Null for Custom and Direct modes.</p></td>
+                                </tr>
+                                <tr>
+                                    <td class='foreignKey' title='Foreign Key'><i class='icon ion-key iconkey' style='padding-left: 5px;'></i><span id="plot_selection_mode_id">plot_selection_mode_id</span></td>
+                                    <td>int4</td>
+                                    <td>10</td>
+                                    <td title=''></td>
+                                    <td title=''></td>
+                                    <td>2</td>
+                                    <td>
+                                        <table border='0' cellspacing='0' cellpadding='0'>
+                                        </table>
+                                    </td>
+                                    <td>
+                                        <table border='0' cellspacing='0' cellpadding='0'>
+                                            <tr>
+                                                <td title="stratum_plot_selection_parameters.plot_selection_mode_id references plot_selection_modes.id via stratum_plot_selection_parameters_plot_selection_mode_id_fkey"><a href='plot_selection_modes.html'>plot_selection_modes</a><span class='relatedKey'>.id</span></td>
+                                                <td class="constraint detail">stratum_plot_selection_parameters_plot_selection_mode_id_fkey</td>
+                                                <td class="constraint detail"><span title='Restrict delete:&#10;Parent cannot be deleted if children exist'>R</span></td>
+                                            </tr>
+                                        </table>
+                                    </td>
+                                    <td><p>How the plot selection parameters are configured: precision level, custom statistical inputs, or direct plot counts.</p></td>
+                                </tr>
                                 </tbody>
                             </table>
                         </div>
@@ -292,6 +336,18 @@
                                     <td><span title='Ascending'>Asc</span></td>
                                     <td>observation_type_id</td>
                                 </tr>
+                                <tr>
+                                    <td title='Indexed'>stratum_plot_selection_parameters_plot_precision_level_id_idx</td>
+                                    <td>Performance</td>
+                                    <td><span title='Ascending'>Asc</span></td>
+                                    <td>plot_precision_level_id</td>
+                                </tr>
+                                <tr>
+                                    <td title='Indexed'>stratum_plot_selection_parameters_plot_selection_mode_id_idx</td>
+                                    <td>Performance</td>
+                                    <td><span title='Ascending'>Asc</span></td>
+                                    <td>plot_selection_mode_id</td>
+                                </tr>
                                 </tbody>
                             </table>
                         </div><!-- /.box-body -->
@@ -321,16 +377,20 @@
                                 </thead>
                                 <tbody>
                                 <tr>
-                                    <td>must_have_permanent_plots</td>
-                                    <td>((observation_type_id &lt;&gt; 1) OR (num_permanent_plots &gt; 0))</td>
-                                </tr>
-                                <tr>
                                     <td>no_negative_temporary_plots</td>
                                     <td>((observation_type_id &lt;&gt; 1) OR (num_temporary_plots &gt;&#61; 0))</td>
                                 </tr>
                                 <tr>
                                     <td>stratum_plot_selection_parameters_check</td>
                                     <td>((observation_type_id &lt;&gt; 3) OR (num_permanent_plots &#61; 0))</td>
+                                </tr>
+                                <tr>
+                                    <td>must_have_permanent_plots</td>
+                                    <td>((observation_type_id &lt;&gt; 1) OR (num_permanent_plots &gt; 0))</td>
+                                </tr>
+                                <tr>
+                                    <td>stratum_plot_selection_parameters_check1</td>
+                                    <td>((plot_selection_mode_id &#61; 1) &#61; (plot_precision_level_id IS NOT NULL))</td>
                                 </tr>
                                 </tbody>
                             </table>
@@ -379,7 +439,7 @@
                         <a href="https://github.com/schemaspy/schemaspy" title="GitHub for SchemaSpy"><i class="fa fa-github-square fa-2x"></i></a>
                         <a href="http://stackoverflow.com/questions/tagged/schemaspy" title="StackOverflow for SchemaSpy"><i class="fa fa-stack-overflow fa-2x"></i></a>
                     </div>
-                    <strong>Generated by <a href="http://schemaspy.org/" class="logo-text"><i class="fa fa-database"></i> SchemaSpy 6.2.4</a></strong>
+                    <strong>Generated by <a href="http://schemaspy.org/" class="logo-text"><i class="fa fa-database"></i> SchemaSpy 7.0.2</a></strong>
                 </div>
                 <!-- /.container -->
             </footer>

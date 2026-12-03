@@ -17,6 +17,8 @@ report_common_indicator_targets
 report_auto_calculated_indicator_targets
 project_modules
 project_indicator_targets
+project_common_indicators
+project_auto_calculated_indicators
 participant_project_species
 event_projects
 deliverable_project_due_dates

@@ -2,8 +2,10 @@ growth_forms
 thumbnails
 identifier_sequences
 sub_locations
+withdrawal_custom_purposes
 facilities
 species
+withdrawal_custom_purpose_types
 seed_storage_behaviors
 seed_treatments
 organizations

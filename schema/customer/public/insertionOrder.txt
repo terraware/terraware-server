@@ -15,6 +15,7 @@ upload_problem_types
 upload_statuses
 upload_types
 user_types
+withdrawal_custom_purpose_types
 countries
 notification_types
 users
@@ -23,6 +24,7 @@ organizations
 files
 projects
 facilities
+withdrawal_custom_purposes
 seed_fund_reports
 internal_tags
 uploads

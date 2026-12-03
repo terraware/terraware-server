@@ -1,5 +1,5 @@
-date=2026-11-23 22:41:05+0000
+date=2026-12-03 20:06:09+0000
 os=Linux 6.12.113-138.209.amzn2023.x86_64
-schemaspy-version=6.2.4
-schemaspy-build=6.2.4.41 2023-07-21 11:15:12
-renderer=Graphviz dot 2.47.1 
+schemaspy-version=7.0.2
+schemaspy-revision=v7.0.2
+renderer=Graphviz dot 2.43.0 

@@ -1,3 +1,5 @@
 files
 seed_treatments
+withdrawal_custom_purpose_types
+withdrawal_custom_purposes
 identifier_sequences

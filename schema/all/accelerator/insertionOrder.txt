@@ -43,6 +43,8 @@ common_indicator_targets
 deliverable_project_due_dates
 deliverable_variables
 event_projects
+project_auto_calculated_indicators
+project_common_indicators
 project_indicator_targets
 project_modules
 report_auto_calculated_indicator_targets

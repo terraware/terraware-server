@@ -15,8 +15,10 @@ observed_plot_coordinates
 observation_plot_results
 observation_plot_conditions
 stratum_t0_temp_densities
+stratum_plot_selection_parameters
 plot_t0_densities
 planting_season_allocated_species
+observation_stratum_variability
 observation_dependent_substrata
 scheduled_planting_date_species
 planting_season_notifications
@@ -26,7 +28,6 @@ observation_stratum_results
 observation_site_results
 substratum_populations
 stratum_populations
-stratum_plot_selection_parameters
 planting_site_populations
 planting_site_notifications
 observation_requested_substrata
@@ -61,6 +62,8 @@ observations
 tree_growth_forms
 soil_types
 recorded_plant_statuses
+plot_selection_modes
+plot_count_recommendation_resolutions
 planting_types
 planting_season_statuses
 planting_season_notification_pages
@@ -71,6 +74,7 @@ observable_conditions
 mangrove_tides
 draft_planting_site_types
 biomass_forest_types
+plot_precision_levels
 observation_types
 observation_media_types
 recorded_species_certainties

@@ -6,8 +6,8 @@ batch_stage_details
 batch_photos
 batch_details_history_sub_locations
 batch_details_history
-batches
 withdrawals
+batches
 withdrawal_purposes
 batch_stages
 batch_quantity_history_types

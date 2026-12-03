@@ -22,6 +22,7 @@ organization_report_settings
 uploads
 internal_tags
 seed_fund_reports
+withdrawal_custom_purposes
 facilities
 projects
 files
@@ -30,6 +31,7 @@ country_subdivisions
 users
 notification_types
 countries
+withdrawal_custom_purpose_types
 user_types
 upload_types
 upload_statuses

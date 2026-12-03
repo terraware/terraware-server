@@ -2,8 +2,10 @@ files
 organizations
 seed_treatments
 seed_storage_behaviors
+withdrawal_custom_purpose_types
 species
 facilities
+withdrawal_custom_purposes
 sub_locations
 identifier_sequences
 thumbnails

@@ -3,7 +3,7 @@
     <head>
         <meta charset="utf-8">
         <meta http-equiv="X-UA-Compatible" content="IE=edge">
-        <title>withdrawals - terraware_800aaf68_becd0279ee81.nursery</title>
+        <title>withdrawals - terraware_e3cafc17_81d7dd035258.nursery</title>
         <!-- Tell the browser to be responsive to screen width -->
         <meta content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" name="viewport">
         <link rel="icon" type="image/png" sizes="16x16" href="../favicon.png">
@@ -46,7 +46,7 @@
                 <nav class="navbar navbar-static-top">
                     <div class="container">
                         <div class="navbar-header">
-                            <a href="../../index.html" class="navbar-brand"><b>terraware_800aaf68_becd0279ee81</b></a><span class="navbar-brand" style="padding-left: 0">.nursery</span>
+                            <a href="../../index.html" class="navbar-brand"><b>terraware_e3cafc17_81d7dd035258</b></a><span class="navbar-brand" style="padding-left: 0">.nursery</span>
                             <button type="button" class="navbar-toggle collapsed" data-toggle="collapse" data-target="#navbar-collapse"><i class="fa fa-bars"></i></button>
                         </div>
 
@@ -407,6 +407,28 @@
                                     </td>
                                     <td><p>If the withdrawal is being used to fulfill a scheduled planting date request for a planting season.</p></td>
                                 </tr>
+                                <tr>
+                                    <td class='foreignKey' title='Foreign Key'><i class='icon ion-key iconkey' style='padding-left: 5px;'></i><span id="custom_purpose_id">custom_purpose_id</span></td>
+                                    <td>int8</td>
+                                    <td>19</td>
+                                    <td title='nullable'>√</td>
+                                    <td title=''></td>
+                                    <td>null</td>
+                                    <td>
+                                        <table border='0' cellspacing='0' cellpadding='0'>
+                                        </table>
+                                    </td>
+                                    <td>
+                                        <table border='0' cellspacing='0' cellpadding='0'>
+                                            <tr>
+                                                <td title="withdrawals.custom_purpose_id references public.withdrawal_custom_purposes.id via withdrawals_custom_purpose_id_fkey"><a href='../../public/tables/withdrawal_custom_purposes.html'>withdrawal_custom_purposes</a><span class='relatedKey'>.id</span></td>
+                                                <td class="constraint detail">withdrawals_custom_purpose_id_fkey</td>
+                                                <td class="constraint detail"><span title='Restrict delete:&#10;Parent cannot be deleted if children exist'>R</span></td>
+                                            </tr>
+                                        </table>
+                                    </td>
+                                    <td><p>Optional organization-wide custom purpose, only allowed when purpose_id is Other.</p></td>
+                                </tr>
                                 </tbody>
                             </table>
                         </div>
@@ -490,20 +512,24 @@
                                 </thead>
                                 <tbody>
                                 <tr>
-                                    <td>withdrawals_notes_check</td>
-                                    <td>(notes !~ similar_to_escape(&#39; *&#39;::text))</td>
-                                </tr>
-                                <tr>
                                     <td>withdrawals_planting_date_request_season</td>
                                     <td>((scheduled_planting_date_request_id IS NULL) OR (planting_season_id IS NOT NULL))</td>
                                 </tr>
                                 <tr>
-                                    <td>undo_requires_withdrawal_id</td>
-                                    <td>(((purpose_id &#61; 5) AND (undoes_withdrawal_id IS NOT NULL)) OR ((purpose_id &lt;&gt; 5) AND (undoes_withdrawal_id IS NULL)))</td>
+                                    <td>withdrawals_notes_check</td>
+                                    <td>(notes !~ similar_to_escape(&#39; *&#39;::text))</td>
                                 </tr>
                                 <tr>
                                     <td>withdrawals_season_only_for_planting</td>
                                     <td>((planting_season_id IS NULL) OR (purpose_id &#61; ANY (ARRAY[3, 5])))</td>
+                                </tr>
+                                <tr>
+                                    <td>custom_purpose_only_for_other</td>
+                                    <td>((custom_purpose_id IS NULL) OR (purpose_id &#61; 4))</td>
+                                </tr>
+                                <tr>
+                                    <td>undo_requires_withdrawal_id</td>
+                                    <td>(((purpose_id &#61; 5) AND (undoes_withdrawal_id IS NOT NULL)) OR ((purpose_id &lt;&gt; 5) AND (undoes_withdrawal_id IS NULL)))</td>
                                 </tr>
                                 <tr>
                                     <td>withdrawals_destination_only_for_transfers</td>
@@ -556,7 +582,7 @@
                         <a href="https://github.com/schemaspy/schemaspy" title="GitHub for SchemaSpy"><i class="fa fa-github-square fa-2x"></i></a>
                         <a href="http://stackoverflow.com/questions/tagged/schemaspy" title="StackOverflow for SchemaSpy"><i class="fa fa-stack-overflow fa-2x"></i></a>
                     </div>
-                    <strong>Generated by <a href="http://schemaspy.org/" class="logo-text"><i class="fa fa-database"></i> SchemaSpy 6.2.4</a></strong>
+                    <strong>Generated by <a href="http://schemaspy.org/" class="logo-text"><i class="fa fa-database"></i> SchemaSpy 7.0.2</a></strong>
                 </div>
                 <!-- /.container -->
             </footer>
