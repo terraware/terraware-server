@@ -78,22 +78,9 @@ steps:
     command: .buildkite/scripts/passed-tree.sh check
 
   - <<: *use-existing-checkout
-    label: ":graphite: CI optimizer"
-    key: "graphite-ci-optimizer"
-    soft_fail: true
-    depends_on:
-      - step: "check-passed-tree"
-        allow_failure: true
-    plugins:
-      - *load-secrets
-    command: .buildkite/scripts/graphite-optimizer.sh
-
-  - wait: ~
-    continue_on_failure: true
-
-  - <<: *use-existing-checkout
     label: ":gradle: Compile"
     key: "build"
+    depends_on: "check-passed-tree"
     plugins:
       - cache#v1.12.0:
           <<: *cache-gradle-home-args
@@ -271,7 +258,6 @@ steps:
     key: "remove-checkout"
     depends_on:
       - "check-passed-tree"
-      - "graphite-ci-optimizer"
       - "build"
       - "run-tests"
       - "external-tests"
