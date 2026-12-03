@@ -728,6 +728,7 @@ internal class PermissionTest : DatabaseTest() {
         deleteProject = true,
         listActivities = true,
         listPublishedActivities = true,
+        manageProjectReportConfigs = true,
         readProject = true,
         readProjectDeliverables = true,
         readProjectIndicators = true,
@@ -1046,6 +1047,7 @@ internal class PermissionTest : DatabaseTest() {
         deleteProject = true,
         listActivities = true,
         listPublishedActivities = true,
+        manageProjectReportConfigs = roleName == "Admin",
         readProject = true,
         readProjectDeliverables = true,
         readProjectIndicators = true,
@@ -1759,6 +1761,7 @@ internal class PermissionTest : DatabaseTest() {
         deleteProject = true,
         listActivities = true,
         listPublishedActivities = true,
+        manageProjectReportConfigs = true,
         readDefaultVoters = true,
         readInternalVariableWorkflowDetails = true,
         readProject = true,
@@ -1957,6 +1960,7 @@ internal class PermissionTest : DatabaseTest() {
         deleteProject = true,
         listActivities = true,
         listPublishedActivities = true,
+        manageProjectReportConfigs = true,
         readDefaultVoters = true,
         readInternalVariableWorkflowDetails = true,
         readProject = true,
@@ -2008,6 +2012,7 @@ internal class PermissionTest : DatabaseTest() {
         createSubmission = true,
         listActivities = true,
         listPublishedActivities = true,
+        manageProjectReportConfigs = true,
         readDefaultVoters = true,
         readInternalVariableWorkflowDetails = true,
         readProject = true,
@@ -2259,6 +2264,7 @@ internal class PermissionTest : DatabaseTest() {
         deleteProject = true,
         listActivities = true,
         listPublishedActivities = true,
+        manageProjectReportConfigs = true,
         readDefaultVoters = true,
         readInternalVariableWorkflowDetails = true,
         readProject = true,
@@ -2318,6 +2324,7 @@ internal class PermissionTest : DatabaseTest() {
         createSubmission = true,
         listActivities = true,
         listPublishedActivities = true,
+        manageProjectReportConfigs = true,
         readDefaultVoters = true,
         readInternalVariableWorkflowDetails = true,
         readProject = true,
@@ -2583,6 +2590,7 @@ internal class PermissionTest : DatabaseTest() {
         updateProjectScores = true,
         updateProjectVotes = true,
         updateSubmissionStatus = true,
+        manageProjectReportConfigs = true,
     )
 
     permissions.expect(
@@ -4311,6 +4319,7 @@ internal class PermissionTest : DatabaseTest() {
         deleteProject: Boolean = false,
         listActivities: Boolean = false,
         listPublishedActivities: Boolean = false,
+        manageProjectReportConfigs: Boolean = false,
         readDefaultVoters: Boolean = false,
         readInternalVariableWorkflowDetails: Boolean = false,
         readProject: Boolean = false,
@@ -4385,6 +4394,11 @@ internal class PermissionTest : DatabaseTest() {
             "Can read project modules",
         )
         assertEquals(readProject, user.canReadProject(idInDatabase), "Can read project $projectId")
+        assertEquals(
+            manageProjectReportConfigs,
+            user.canManageProjectReportConfigs(idInDatabase),
+            "Can manage report configurations for project $projectId",
+        )
         assertEquals(
             readProjectAcceleratorDetails,
             user.canReadProjectAcceleratorDetails(idInDatabase),

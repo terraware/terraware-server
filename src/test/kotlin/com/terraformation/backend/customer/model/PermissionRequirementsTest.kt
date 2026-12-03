@@ -618,6 +618,17 @@ internal class PermissionRequirementsTest : RunsAsUser {
       allow { manageProjectReportConfigs() } ifUser { canManageProjectReportConfigs() }
 
   @Test
+  fun manageProjectReportConfigsForProject() {
+    assertThrows<ProjectNotFoundException> { requirements.manageProjectReportConfigs(projectId) }
+
+    grant { user.canReadProject(projectId) }
+    assertThrows<AccessDeniedException> { requirements.manageProjectReportConfigs(projectId) }
+
+    grant { user.canManageProjectReportConfigs(projectId) }
+    requirements.manageProjectReportConfigs(projectId)
+  }
+
+  @Test
   fun movePlantingSite() {
     assertThrows<PlantingSiteNotFoundException> {
       requirements.movePlantingSiteToAnyOrg(plantingSiteId)

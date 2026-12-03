@@ -104,8 +104,6 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertDoesNotThrow
 import org.junit.jupiter.api.assertThrows
-import org.junit.jupiter.params.ParameterizedTest
-import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.security.access.AccessDeniedException
 
 class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
@@ -4360,7 +4358,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
   inner class InsertProjectReportConfig {
 
     @Test
-    fun `throws exception for non accelerator admin users`() {
+    fun `throws exception for contributors`() {
       deleteUserGlobalRole(role = GlobalRole.AcceleratorAdmin)
       insertOrganizationUser(organizationId = organizationId, role = Role.Contributor)
 
@@ -4374,12 +4372,8 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       }
     }
 
-    @ParameterizedTest
-    @ValueSource(booleans = [false, true])
-    fun `inserts config record and creates reports`(orgAdmin: Boolean) {
-      if (orgAdmin) {
-        deleteUserGlobalRole(role = GlobalRole.AcceleratorAdmin)
-      }
+    @Test
+    fun `inserts config record and creates reports`() {
       val newIndicatorId =
           insertCommonIndicator(
               active = false,
@@ -4900,12 +4894,8 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       )
     }
 
-    @ParameterizedTest
-    @ValueSource(booleans = [false, true])
-    fun `updates all configs by projectId as an accelerator admin or org admin`(orgAdmin: Boolean) {
-      if (orgAdmin) {
-        deleteUserGlobalRole(role = GlobalRole.AcceleratorAdmin)
-      }
+    @Test
+    fun `updates report dates and logframe URL by project ID`() {
       deleteProjectAcceleratorDetails(projectId)
       insertProjectAcceleratorDetails(
           projectId = projectId,
