@@ -2,11 +2,14 @@ package com.terraformation.backend.tracking.db.biomassStore
 
 import com.terraformation.backend.db.tracking.ObservationType
 import com.terraformation.backend.db.tracking.TreeGrowthForm
+import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_PLOT_RESULTS
 import com.terraformation.backend.db.tracking.tables.references.RECORDED_TREES
 import com.terraformation.backend.tracking.event.RecordedTreeUpdatedEvent
 import com.terraformation.backend.tracking.event.RecordedTreeUpdatedEventValues
 import io.mockk.every
 import java.math.BigDecimal
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -143,6 +146,8 @@ class BiomassStoreUpdateRecordedTreeTest : BaseBiomassStoreTest() {
             recordedTreeId = inserted.recordedTreeId,
         )
     )
+
+    assertPlotResultsFlagged()
   }
 
   @Test
@@ -156,6 +161,8 @@ class BiomassStoreUpdateRecordedTreeTest : BaseBiomassStoreTest() {
     assertTableEquals(unmodifiedTable)
 
     eventPublisher.assertEventNotPublished<RecordedTreeUpdatedEvent>()
+
+    assertPlotResultsNotFlagged()
   }
 
   @Test
@@ -180,5 +187,22 @@ class BiomassStoreUpdateRecordedTreeTest : BaseBiomassStoreTest() {
         it.copy(description = "New description")
       }
     }
+  }
+
+  private fun assertPlotResultsFlagged(message: String = "Plot results flagged") {
+    assertTrue(plotResultsFlagged(), message)
+  }
+
+  private fun assertPlotResultsNotFlagged(message: String = "Plot results flagged") {
+    assertFalse(plotResultsFlagged(), message)
+  }
+
+  private fun plotResultsFlagged(): Boolean {
+    return dslContext.fetchExists(
+        OBSERVATION_PLOT_RESULTS,
+        OBSERVATION_PLOT_RESULTS.OBSERVATION_ID.eq(inserted.observationId)
+            .and(OBSERVATION_PLOT_RESULTS.MONITORING_PLOT_ID.eq(inserted.monitoringPlotId))
+            .and(OBSERVATION_PLOT_RESULTS.NEEDS_RECALCULATION.isTrue),
+    )
   }
 }

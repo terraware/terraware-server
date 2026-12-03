@@ -5,11 +5,14 @@ import com.terraformation.backend.db.tracking.MangroveTide
 import com.terraformation.backend.db.tracking.ObservationType
 import com.terraformation.backend.db.tracking.SoilType
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_BIOMASS_DETAILS
+import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_PLOT_RESULTS
 import com.terraformation.backend.tracking.event.BiomassDetailsUpdatedEvent
 import com.terraformation.backend.tracking.event.BiomassDetailsUpdatedEventValues
 import io.mockk.every
 import java.math.BigDecimal
 import java.time.Instant
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -95,6 +98,8 @@ class BiomassStoreUpdateBiomassDetailsTest : BaseBiomassStoreTest() {
             plantingSiteId = inserted.plantingSiteId,
         )
     )
+
+    assertTrue(plotResultsFlagged(), "Plot results flagged")
   }
 
   @Test
@@ -284,6 +289,8 @@ class BiomassStoreUpdateBiomassDetailsTest : BaseBiomassStoreTest() {
             plantingSiteId = inserted.plantingSiteId,
         )
     )
+
+    assertFalse(plotResultsFlagged(), "Plot results flagged")
   }
 
   @Test
@@ -387,5 +394,14 @@ class BiomassStoreUpdateBiomassDetailsTest : BaseBiomassStoreTest() {
     assertThrows<AccessDeniedException> {
       store.updateBiomassDetails(inserted.observationId, inserted.monitoringPlotId) { it }
     }
+  }
+
+  private fun plotResultsFlagged(): Boolean {
+    return dslContext.fetchExists(
+        OBSERVATION_PLOT_RESULTS,
+        OBSERVATION_PLOT_RESULTS.OBSERVATION_ID.eq(inserted.observationId)
+            .and(OBSERVATION_PLOT_RESULTS.MONITORING_PLOT_ID.eq(inserted.monitoringPlotId))
+            .and(OBSERVATION_PLOT_RESULTS.NEEDS_RECALCULATION.isTrue),
+    )
   }
 }

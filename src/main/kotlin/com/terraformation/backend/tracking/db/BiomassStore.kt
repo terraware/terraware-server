@@ -752,6 +752,13 @@ class BiomassStore(
               .and(MONITORING_PLOT_ID.eq(plotId))
               .execute()
 
+          if (existing.herbaceousCoverPercent != updated.herbaceousCoverPercent) {
+            observationResultsInvalidator.invalidateObservationPlots(
+                observationId,
+                listOf(plotId),
+            )
+          }
+
           val (plantingSiteId, organizationId) =
               dslContext
                   .select(
@@ -1417,7 +1424,11 @@ class BiomassStore(
                   .where(ID.eq(recordedTreeId))
                   .fetchSingle()
 
-          if (existing.isDead != updated.isDead) {
+          if (
+              existing.isDead != updated.isDead ||
+                  existing.diameterAtBreastHeightCm != updated.diameterAtBreastHeightCm ||
+                  existing.heightM != updated.heightM
+          ) {
             observationResultsInvalidator.invalidateObservationPlots(
                 observationId,
                 listOf(monitoringPlotId),

@@ -27,7 +27,6 @@ import com.terraformation.backend.db.tracking.tables.records.PlantingSitePopulat
 import com.terraformation.backend.db.tracking.tables.records.StratumPopulationsRecord
 import com.terraformation.backend.db.tracking.tables.records.SubstratumPopulationsRecord
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_DEPENDENT_SUBSTRATA
-import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_PLOT_RESULTS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_SITE_RESULTS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_STRATUM_RESULTS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_STRATUM_VARIABILITY
@@ -2871,8 +2870,22 @@ class ObservationStoreCompletePlotTest : BaseObservationStoreTest() {
     assertTableEmpty(OBSERVED_SUBSTRATUM_SPECIES_TOTALS)
     assertTableEmpty(OBSERVED_STRATUM_SPECIES_TOTALS)
     assertTableEmpty(OBSERVED_SITE_SPECIES_TOTALS)
+    // Ad hoc plots get plot-level results rows flagged for recalculation, but no substratum- or
+    // site-level ones.
+    assertTableEquals(
+        ObservationPlotResultsRecord(
+            monitoringPlotHistoryId = inserted.monitoringPlotHistoryId,
+            monitoringPlotId = adHocPlotId,
+            needsRecalculation = true,
+            observationId = adHocObservationId,
+            permanentLive = 0,
+            totalDead = 0,
+            totalExisting = 0,
+            totalLive = 0,
+        ),
+        "observation plot results",
+    )
     if (type == ObservationType.BiomassMeasurements) {
-      assertTableEmpty(OBSERVATION_PLOT_RESULTS)
       assertTableEmpty(OBSERVED_PLOT_SPECIES_TOTALS)
       assertTableEmpty(OBSERVATION_DEPENDENT_SUBSTRATA)
     }
