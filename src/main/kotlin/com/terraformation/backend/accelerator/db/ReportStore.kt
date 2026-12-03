@@ -420,6 +420,7 @@ class ReportStore(
           .forNoKeyUpdate()
           .fetchOne() ?: throw ProjectNotFoundException(projectId)
 
+      updateProjectLogframeUrl(projectId, logframeUrl)
       val updated =
           updateConfigDatesByCondition(
               PROJECT_REPORT_CONFIGS.PROJECT_ID.eq(projectId),
@@ -429,7 +430,6 @@ class ReportStore(
       if (updated == 0) {
         insertProjectReportConfig(projectId, reportingStartDate, reportingEndDate)
       }
-      upsertProjectLogframeUrl(projectId, logframeUrl)
     }
   }
 
@@ -449,12 +449,12 @@ class ReportStore(
             ?: throw ReportConfigNotFoundException(configId)
 
     dslContext.transaction { _ ->
+      updateProjectLogframeUrl(projectId, logframeUrl)
       updateConfigDatesByCondition(
           PROJECT_REPORT_CONFIGS.ID.eq(configId),
           reportingStartDate,
           reportingEndDate,
       )
-      upsertProjectLogframeUrl(projectId, logframeUrl)
     }
   }
 
@@ -1341,11 +1341,22 @@ class ReportStore(
     }
   }
 
-  private fun upsertProjectLogframeUrl(
+  private fun updateProjectLogframeUrl(
       projectId: ProjectId,
       logframeUrl: URI?,
   ) {
     with(PROJECT_ACCELERATOR_DETAILS) {
+      if (logframeUrl == null || logframeUrl.toString().isBlank()) {
+        dslContext.update(this).setNull(LOGFRAME_URL).where(PROJECT_ID.eq(projectId)).execute()
+        return
+      }
+
+      require(
+          dslContext.fetchExists(PROJECTS, PROJECTS.ID.eq(projectId), PROJECTS.PHASE_ID.isNotNull)
+      ) {
+        "A Logframe and M&E Plan URL can only be set for a project in an Accelerator phase."
+      }
+
       dslContext
           .insertInto(this)
           .set(PROJECT_ID, projectId)
