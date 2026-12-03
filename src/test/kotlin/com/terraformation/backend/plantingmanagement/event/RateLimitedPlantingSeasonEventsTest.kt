@@ -55,6 +55,42 @@ class RateLimitedPlantingSeasonEventsTest {
   }
 
   @Nested
+  inner class AllocationQuantitiesChanged {
+    private fun change(speciesId: Long, oldQuantity: Int, newQuantity: Int) =
+        RateLimitedPlantingSeasonAllocationQuantitiesChangedEvent.Change(
+            newQuantity = newQuantity,
+            oldQuantity = oldQuantity,
+            speciesId = SpeciesId(speciesId),
+        )
+
+    private fun event(
+        vararg changes: RateLimitedPlantingSeasonAllocationQuantitiesChangedEvent.Change
+    ) =
+        RateLimitedPlantingSeasonAllocationQuantitiesChangedEvent(
+            changes = changes.toList(),
+            organizationId = organizationId,
+            plantingSeasonId = plantingSeasonId,
+            plantingSiteId = PlantingSiteId(1),
+        )
+
+    @Test
+    fun `keeps first old quantity and last new quantity for each species`() {
+      assertEquals(
+          event(change(1, 5, 20), change(2, 3, 4)),
+          event(change(1, 10, 20), change(2, 3, 4)).combine(event(change(1, 5, 10))),
+      )
+    }
+
+    @Test
+    fun `omits species whose quantity was changed back to its original value`() {
+      assertEquals(
+          event(change(2, 1, 2)),
+          event(change(1, 10, 5)).combine(event(change(1, 5, 10), change(2, 1, 2))),
+      )
+    }
+  }
+
+  @Nested
   inner class PlantingDateRequestSubmitted {
     private fun event(scheduledPlantingDateId: Long) =
         RateLimitedPlantingDateRequestSubmittedEvent(
