@@ -137,11 +137,13 @@ internal class PlantingSiteStoreUpdatePlotSelectionSettingsTest : BasePlantingSi
             observationType = ObservationType.BaselineSurvey,
             changedFrom =
                 StratumPlotSelectionSettingsChangedEventValues(
-                    numTemporaryPlots = previous.numTemporaryPlots
+                    numTemporaryPlots = previous.numTemporaryPlots,
+                    expectedPrecision = previous.expectedPrecision,
                 ),
             changedTo =
                 StratumPlotSelectionSettingsChangedEventValues(
-                    numTemporaryPlots = counts.numTemporaryPlots
+                    numTemporaryPlots = counts.numTemporaryPlots,
+                    expectedPrecision = counts.expectedPrecision,
                 ),
             numPermanentPlots = counts.numPermanentPlots,
             numTemporaryPlots = counts.numTemporaryPlots,

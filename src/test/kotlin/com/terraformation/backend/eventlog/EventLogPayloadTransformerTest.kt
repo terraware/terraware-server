@@ -1478,7 +1478,7 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
             numPermanentPlots = numPermanentPlots,
             numTemporaryPlots = numTemporaryPlots,
         )
-    val event =
+    fun historyEvent(previous: StratumPlotCounts?) =
         StratumPlotSelectionSettingsChangedEvent.of(
             organizationId = organizationId,
             plantingSiteId = plantingSiteId,
@@ -1487,11 +1487,20 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
             source = StratumPlotSelectionSettingsChangedEventSource.AcceptedRecommendation,
             observationType = observationType,
             counts = counts,
-            previous = counts.copy(plotPrecisionLevel = PlotPrecisionLevel.Low),
+            previous = previous,
             observationId = observationId,
             measuredVariability = BigDecimal("32.5"),
         )
+    val previous =
+        counts.copy(
+            plotPrecisionLevel = PlotPrecisionLevel.Low,
+            numPermanentPlots = 1,
+            numTemporaryPlots = 1,
+        )
+    val event = historyEvent(previous)
     val entry = eventLogEntry(knownUserId, event)
+
+    val payloads = Locale.forLanguageTag(locale).use { transformer.eventsToPayloads(listOf(entry)) }
 
     assertEquals(
         listOf(
@@ -1541,8 +1550,30 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
                 userName = "Known User",
             )
         ),
-        Locale.forLanguageTag(locale).use { transformer.eventsToPayloads(listOf(entry)) },
+        payloads.take(1),
     )
+    val precisionAction =
+        (payloads.first().action as FieldUpdatedActionPayload).copy(
+            fieldKey = "expectedPrecision",
+            fieldName = if (locale == "es") "precisión esperada" else "expected precision",
+            changedFrom = listOf(if (locale == "es") "133,9%" else "133.9%"),
+            changedTo = listOf(if (locale == "es") "16,4%" else "16.4%"),
+        )
+    assertEquals(listOf(payloads.first().copy(action = precisionAction)), payloads.drop(1))
+
+    Locale.forLanguageTag(locale).use {
+      val created = entry.copy(event = historyEvent(null))
+      val unchanged =
+          entry.copy(event = historyEvent(counts.copy(plotPrecisionLevel = PlotPrecisionLevel.Low)))
+
+      assertEquals(
+          payloads.first().copy(action = precisionAction.copy(changedFrom = null)),
+          transformer.eventsToPayloads(listOf(created)).single {
+            (it.action as FieldUpdatedActionPayload).fieldKey == "expectedPrecision"
+          },
+      )
+      assertEquals(payloads.take(1), transformer.eventsToPayloads(listOf(unchanged)))
+    }
   }
 
   private fun uploadedEvent(fileId: FileId = this.fileId): ObservationMediaFileUploadedEvent =
