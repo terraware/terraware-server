@@ -56,6 +56,7 @@ import com.terraformation.backend.db.accelerator.tables.records.ReportChallenges
 import com.terraformation.backend.db.accelerator.tables.records.ReportCommonIndicatorsRecord
 import com.terraformation.backend.db.accelerator.tables.records.ReportProjectIndicatorsRecord
 import com.terraformation.backend.db.accelerator.tables.records.ReportsRecord
+import com.terraformation.backend.db.accelerator.tables.references.PROJECT_ACCELERATOR_DETAILS
 import com.terraformation.backend.db.accelerator.tables.references.PROJECT_AUTO_CALCULATED_INDICATORS
 import com.terraformation.backend.db.accelerator.tables.references.REPORT_ACHIEVEMENTS
 import com.terraformation.backend.db.accelerator.tables.references.REPORT_CHALLENGES
@@ -4538,7 +4539,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
   @Nested
   inner class UpdateProjectReportConfig {
     @Test
-    fun `denies config ID updates by org admins and project updates outside their authority`() {
+    fun `denies updates outside the organization admin's project and configuration scope`() {
       deleteUserGlobalRole(role = GlobalRole.AcceleratorAdmin)
 
       val configId = insertProjectReportConfig()
@@ -4551,6 +4552,19 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
             logframeUrl = null,
         )
       }
+
+      assertThrows<AccessDeniedException> {
+        store.updateProjectReportConfig(
+            projectId = otherProjectId,
+            reportingStartDate = LocalDate.of(2025, Month.MAY, 5),
+            reportingEndDate = LocalDate.of(2026, Month.MARCH, 29),
+            logframeUrl = URI("https://example.com/logframe"),
+        )
+      }
+      assertTableEmpty(
+          PROJECT_ACCELERATOR_DETAILS,
+          where = PROJECT_ACCELERATOR_DETAILS.PROJECT_ID.eq(otherProjectId),
+      )
 
       val foreignOrgId = insertOrganization()
       val foreignProjectId = insertProject(organizationId = foreignOrgId)

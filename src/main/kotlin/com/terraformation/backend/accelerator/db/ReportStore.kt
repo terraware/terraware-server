@@ -119,6 +119,7 @@ import org.jooq.TableField
 import org.jooq.impl.DSL
 import org.jooq.impl.SQLDataType
 import org.springframework.context.ApplicationEventPublisher
+import org.springframework.security.access.AccessDeniedException
 
 /** Store class intended for accelerator-admin to configure reports and indicators. */
 @Named
@@ -409,11 +410,17 @@ class ReportStore(
     requirePermissions { manageProjectReportConfigs(projectId) }
 
     dslContext.transaction { _ ->
+      val projectConfigs = PROJECT_REPORT_CONFIGS.PROJECT_ID.eq(projectId)
+      val isStaff = currentUser().canManageProjectReportConfigs()
+      if (!isStaff && !dslContext.fetchExists(PROJECT_REPORT_CONFIGS, projectConfigs)) {
+        throw AccessDeniedException("No report configuration to update for project $projectId")
+      }
+
       if (
-          !currentUser().canManageProjectReportConfigs() &&
+          !isStaff &&
               dslContext.fetchExists(
                   PROJECT_REPORT_CONFIGS,
-                  PROJECT_REPORT_CONFIGS.PROJECT_ID.eq(projectId),
+                  projectConfigs,
                   PROJECT_REPORT_CONFIGS.REPORTING_END_DATE.ne(reportingEndDate),
               )
       ) {
@@ -438,7 +445,7 @@ class ReportStore(
         }
       }
       updateConfigDatesByCondition(
-          PROJECT_REPORT_CONFIGS.PROJECT_ID.eq(projectId),
+          projectConfigs,
           reportingStartDate,
           reportingEndDate,
       )
