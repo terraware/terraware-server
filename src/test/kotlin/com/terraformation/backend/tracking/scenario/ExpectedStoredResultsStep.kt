@@ -231,6 +231,12 @@ class ExpectedStoredResultsStep(val scenario: ObservationScenario, val observati
     fun survivalRate(expected: Int?) = expect("survival_rate", expected)
 
     fun biomassStats(
+        maxTreeDbhCm: BigDecimal? = null,
+        maxTreeHeightM: BigDecimal? = null,
+        meanTreeDbhCm: BigDecimal? = null,
+        meanTreeHeightM: BigDecimal? = null,
+        minTreeDbhCm: BigDecimal? = null,
+        minTreeHeightM: BigDecimal? = null,
         numLargeTrees: Int = 0,
         numShrubSpecies: Int = 0,
         numShrubs: Int = 0,
@@ -239,6 +245,12 @@ class ExpectedStoredResultsStep(val scenario: ObservationScenario, val observati
         shrubsPerHectare: BigDecimal = BigDecimal("0.0"),
         treesPerHectare: BigDecimal = BigDecimal("0.0"),
     ) {
+      expect("max_tree_dbh_cm", maxTreeDbhCm)
+      expect("max_tree_height_m", maxTreeHeightM)
+      expect("mean_tree_dbh_cm", meanTreeDbhCm)
+      expect("mean_tree_height_m", meanTreeHeightM)
+      expect("min_tree_dbh_cm", minTreeDbhCm)
+      expect("min_tree_height_m", minTreeHeightM)
       expect("num_large_trees", numLargeTrees)
       expect("num_shrub_species", numShrubSpecies)
       expect("num_shrubs", numShrubs)
@@ -250,6 +262,12 @@ class ExpectedStoredResultsStep(val scenario: ObservationScenario, val observati
 
     fun noBiomassStats() {
       listOf(
+              "max_tree_dbh_cm",
+              "max_tree_height_m",
+              "mean_tree_dbh_cm",
+              "mean_tree_height_m",
+              "min_tree_dbh_cm",
+              "min_tree_height_m",
               "num_large_trees",
               "num_shrub_species",
               "num_shrubs",

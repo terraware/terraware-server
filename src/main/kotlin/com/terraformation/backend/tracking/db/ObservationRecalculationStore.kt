@@ -319,6 +319,12 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
         .set(OBSERVATION_PLOT_RESULTS.NUM_LARGE_TREES, biomassStats.numLargeTrees)
         .set(OBSERVATION_PLOT_RESULTS.TREES_PER_HECTARE, biomassStats.treesPerHectare.rounded(1))
         .set(OBSERVATION_PLOT_RESULTS.SHRUBS_PER_HECTARE, biomassStats.shrubsPerHectare.rounded(1))
+        .set(OBSERVATION_PLOT_RESULTS.MIN_TREE_HEIGHT_M, biomassStats.minTreeHeightM.rounded(1))
+        .set(OBSERVATION_PLOT_RESULTS.MAX_TREE_HEIGHT_M, biomassStats.maxTreeHeightM.rounded(1))
+        .set(OBSERVATION_PLOT_RESULTS.MEAN_TREE_HEIGHT_M, biomassStats.meanTreeHeightM.rounded(1))
+        .set(OBSERVATION_PLOT_RESULTS.MIN_TREE_DBH_CM, biomassStats.minTreeDbhCm.rounded(1))
+        .set(OBSERVATION_PLOT_RESULTS.MAX_TREE_DBH_CM, biomassStats.maxTreeDbhCm.rounded(1))
+        .set(OBSERVATION_PLOT_RESULTS.MEAN_TREE_DBH_CM, biomassStats.meanTreeDbhCm.rounded(1))
         .from(biomassStats.table)
         .where(biomassStats.observationId.eq(OBSERVATION_PLOT_RESULTS.OBSERVATION_ID))
         .and(biomassStats.monitoringPlotId.eq(OBSERVATION_PLOT_RESULTS.MONITORING_PLOT_ID))
@@ -722,6 +728,24 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
                     .filterWhere(IS_LIVE_SHRUB_CONDITION)
                     .perHectare()
                     .`as`("shrubs_per_hectare"),
+                DSL.min(RECORDED_TREES.HEIGHT_M)
+                    .filterWhere(IS_LIVE_TREE_CONDITION)
+                    .`as`("min_tree_height_m"),
+                DSL.max(RECORDED_TREES.HEIGHT_M)
+                    .filterWhere(IS_LIVE_TREE_CONDITION)
+                    .`as`("max_tree_height_m"),
+                DSL.avg(RECORDED_TREES.HEIGHT_M)
+                    .filterWhere(IS_LIVE_TREE_CONDITION)
+                    .`as`("mean_tree_height_m"),
+                DSL.min(RECORDED_TREES.DIAMETER_AT_BREAST_HEIGHT_CM)
+                    .filterWhere(IS_LIVE_TREE_CONDITION)
+                    .`as`("min_tree_dbh_cm"),
+                DSL.max(RECORDED_TREES.DIAMETER_AT_BREAST_HEIGHT_CM)
+                    .filterWhere(IS_LIVE_TREE_CONDITION)
+                    .`as`("max_tree_dbh_cm"),
+                DSL.avg(RECORDED_TREES.DIAMETER_AT_BREAST_HEIGHT_CM)
+                    .filterWhere(IS_LIVE_TREE_CONDITION)
+                    .`as`("mean_tree_dbh_cm"),
             )
             .from(OBSERVATION_PLOTS)
             .join(MONITORING_PLOTS)
@@ -765,6 +789,12 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
     val numLargeTrees = column<Int>("num_large_trees")
     val treesPerHectare = column<BigDecimal>("trees_per_hectare")
     val shrubsPerHectare = column<BigDecimal>("shrubs_per_hectare")
+    val minTreeHeightM = column<BigDecimal>("min_tree_height_m")
+    val maxTreeHeightM = column<BigDecimal>("max_tree_height_m")
+    val meanTreeHeightM = column<BigDecimal>("mean_tree_height_m")
+    val minTreeDbhCm = column<BigDecimal>("min_tree_dbh_cm")
+    val maxTreeDbhCm = column<BigDecimal>("max_tree_dbh_cm")
+    val meanTreeDbhCm = column<BigDecimal>("mean_tree_dbh_cm")
 
     @Suppress("UNCHECKED_CAST")
     private fun <T : Any> column(name: String): Field<T?> = table.field(name) as Field<T?>
