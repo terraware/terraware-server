@@ -84,6 +84,7 @@ import com.terraformation.backend.i18n.Messages
 import com.terraformation.backend.i18n.currentLocale
 import com.terraformation.backend.mockUser
 import com.terraformation.backend.nursery.event.NurserySeedlingBatchReadyEvent
+import com.terraformation.backend.plantingmanagement.db.PlantingSeasonAllocatedSpeciesStore
 import com.terraformation.backend.plantingmanagement.db.PlantingSeasonScheduledDatesStore
 import com.terraformation.backend.plantingmanagement.db.PlantingSeasonSpeciesTargetsStore
 import com.terraformation.backend.plantingmanagement.db.PlantingSeasonStore
@@ -156,6 +157,7 @@ internal class NotificationServiceAppTest : DatabaseTest(), RunsAsUser {
   private lateinit var notificationStore: NotificationStore
   private lateinit var organizationStore: OrganizationStore
   private lateinit var parentFetcher: ParentFetcher
+  private val plantingSeasonAllocatedSpeciesStore: PlantingSeasonAllocatedSpeciesStore = mockk()
   private val plantingSeasonScheduledDatesStore: PlantingSeasonScheduledDatesStore = mockk()
   private val plantingSeasonSpeciesTargetsStore: PlantingSeasonSpeciesTargetsStore = mockk()
   private val plantingSeasonStore: PlantingSeasonStore = mockk()
@@ -342,6 +344,7 @@ internal class NotificationServiceAppTest : DatabaseTest(), RunsAsUser {
             observationStore,
             organizationStore,
             parentFetcher,
+            plantingSeasonAllocatedSpeciesStore,
             plantingSeasonScheduledDatesStore,
             plantingSeasonSpeciesTargetsStore,
             plantingSeasonStore,

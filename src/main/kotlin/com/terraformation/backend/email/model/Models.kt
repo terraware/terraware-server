@@ -476,6 +476,27 @@ class PlantingDateWithdrawalRequested(
         setOf(EmailNotificationCategory.Nursery, EmailNotificationCategory.PlantingAndObservations)
 }
 
+class PlantingSeasonAllocationQuantitiesChanged(
+    config: TerrawareServerConfig,
+    val changes: List<Change>,
+    val plantingSeasonName: String,
+    val plantingSeasonUrl: String,
+    val plantingSiteName: String,
+) : EmailTemplateModel(config) {
+  class Change(
+      val newQuantity: Int,
+      val oldQuantity: Int,
+      val speciesName: String,
+  )
+
+  override val templateDir: String
+    get() = "plantingSeason/allocationQuantitiesChanged"
+
+  override val emailNotificationCategories: Set<EmailNotificationCategory>
+    get() =
+        setOf(EmailNotificationCategory.Nursery, EmailNotificationCategory.PlantingAndObservations)
+}
+
 class PlantingSeasonTargetQuantitiesChanged(
     config: TerrawareServerConfig,
     val changes: List<Change>,
