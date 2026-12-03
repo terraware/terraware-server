@@ -16,6 +16,7 @@ import com.terraformation.backend.tracking.db.observationStore.BaseObservationSt
 import com.terraformation.backend.tracking.scenario.ExpectedStoredResultsStep
 import com.terraformation.backend.tracking.scenario.ObservationScenario
 import io.mockk.every
+import java.math.BigDecimal
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -165,6 +166,182 @@ class ObservationRecalculationStoreBiomassTest : BaseObservationStoreTest() {
             species(1, totalLive = 5, permanentLive = 0)
           }
           (3L..5L).forEach { plot(it) { biomassCounts(0) } }
+        }
+      }
+    }
+  }
+
+  @Test
+  fun `populates plot-level biomass values from recorded trees`() {
+    scenario.apply {
+      siteCreated {
+        stratum(1) {
+          substratum(1) {
+            plot(1)
+            plot(2)
+          }
+        }
+      }
+      observation(1, type = ObservationType.BiomassMeasurements, recalculate = false) {
+        biomassSpecies(1)
+        biomassSpecies(2)
+        biomassSpecies(3)
+        plot(1) {
+          // Single-trunk live tree.
+          tree(1, diameterAtBreastHeightCm = BigDecimal(10), heightM = BigDecimal(10))
+          // Multi-trunk tree with one live and one dead trunk; counts as one tree per hectare,
+          // and the dead trunk's measurements are ignored.
+          tree(
+              2,
+              diameterAtBreastHeightCm = BigDecimal(70),
+              growthForm = TreeGrowthForm.Trunk,
+              heightM = BigDecimal(20),
+              treeNumber = 2,
+              trunkNumber = 1,
+          )
+          tree(
+              2,
+              diameterAtBreastHeightCm = BigDecimal(80),
+              growthForm = TreeGrowthForm.Trunk,
+              heightM = BigDecimal(30),
+              isDead = true,
+              treeNumber = 2,
+              trunkNumber = 2,
+          )
+          // Multi-trunk tree with all trunks dead; contributes nothing.
+          tree(
+              1,
+              growthForm = TreeGrowthForm.Trunk,
+              isDead = true,
+              treeNumber = 3,
+              trunkNumber = 1,
+          )
+          tree(
+              1,
+              growthForm = TreeGrowthForm.Trunk,
+              isDead = true,
+              treeNumber = 3,
+              trunkNumber = 2,
+          )
+          // Live tree with no height, just below the large-tree DBH threshold.
+          tree(1, diameterAtBreastHeightCm = BigDecimal("69.9"))
+          // Live tree with a tiny DBH; there is no minimum DBH cutoff.
+          tree(2, diameterAtBreastHeightCm = BigDecimal("0.5"), heightM = BigDecimal("5.05"))
+          // Multi-trunk tree with two live trunks; counts as one tree and one large tree.
+          tree(
+              1,
+              diameterAtBreastHeightCm = BigDecimal(75),
+              growthForm = TreeGrowthForm.Trunk,
+              treeNumber = 100,
+              trunkNumber = 1,
+          )
+          tree(
+              1,
+              diameterAtBreastHeightCm = BigDecimal(80),
+              growthForm = TreeGrowthForm.Trunk,
+              treeNumber = 100,
+              trunkNumber = 2,
+          )
+          // Dead single-trunk tree; contributes nothing.
+          tree(1, isDead = true)
+          // Live and dead shrubs.
+          repeat(5) { tree(3, growthForm = TreeGrowthForm.Shrub) }
+          tree(3, growthForm = TreeGrowthForm.Shrub, isDead = true)
+        }
+        plot(2)
+      }
+    }
+
+    recalculationStore.recalculateFlaggedResults(scenario.plantingSiteId)
+
+    scenario.expectStoredResults(1) {
+      stratum(1) {
+        substratum(1) {
+          plot(1) {
+            counts(10, totalDead = 3, permanentLive = 10)
+            pending(true)
+            noPlantMonitoringMetrics()
+            biomassStats(
+                numLargeTrees = 2,
+                numShrubSpecies = 1,
+                numShrubs = 5,
+                numTreeSpecies = 2,
+                numTrees = 5,
+                shrubsPerHectare = BigDecimal("55.6"),
+                treesPerHectare = BigDecimal("55.6"),
+            )
+          }
+          plot(2) {
+            counts(0, permanentLive = 0)
+            pending(true)
+            noPlantMonitoringMetrics()
+            biomassStats()
+          }
+        }
+      }
+    }
+  }
+
+  @Test
+  fun `populates biomass values for ad hoc and baseline plots but not monitoring`() {
+    scenario.apply {
+      siteCreated {
+        stratum(1) {
+          substratum(1) {
+            plot(1)
+            plot(2)
+          }
+        }
+        adHocPlot(3)
+      }
+      observation(
+          1,
+          type = ObservationType.BiomassMeasurements,
+          isAdHoc = true,
+          recalculate = false,
+      ) {
+        biomassSpecies(1)
+        plot(3) {
+          tree(1, diameterAtBreastHeightCm = BigDecimal(10), heightM = BigDecimal(10))
+        }
+      }
+      observation(2, type = ObservationType.BaselineSurvey, recalculate = false) {
+        biomassSpecies(1)
+        plot(1) { tree(1, diameterAtBreastHeightCm = BigDecimal(8), heightM = BigDecimal(20)) }
+      }
+      observation(3, recalculate = false) { plot(2) }
+    }
+
+    recalculationStore.recalculateFlaggedResults(scenario.plantingSiteId)
+
+    scenario.expectStoredResults(1) {
+      plot(3) {
+        counts(0, permanentLive = 0)
+        pending(true)
+        biomassStats(numTreeSpecies = 1, numTrees = 1, treesPerHectare = BigDecimal("11.1"))
+      }
+    }
+    scenario.expectStoredResults(2) {
+      stratum(1) {
+        substratum(1) {
+          plot(1) {
+            counts(0, permanentLive = 0)
+            pending(true)
+            biomassStats(numTreeSpecies = 1, numTrees = 1, treesPerHectare = BigDecimal("11.1"))
+          }
+        }
+      }
+    }
+    // Monitoring observations' biomass columns stay null.
+    scenario.expectStoredResults(3) {
+      stratum(1) {
+        substratum(1) {
+          plot(2) {
+            counts(0, permanentLive = 0)
+            pending(true)
+            plantingDensity(0)
+            noBiomassStats()
+          }
         }
       }
     }

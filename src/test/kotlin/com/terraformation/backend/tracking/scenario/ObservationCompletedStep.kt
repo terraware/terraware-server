@@ -233,6 +233,7 @@ class ObservationCompletedStep(
         isDead: Boolean = false,
         diameterAtBreastHeightCm: BigDecimal? =
             if (growthForm == TreeGrowthForm.Shrub) null else BigDecimal.TEN,
+        heightM: BigDecimal? = null,
         pointOfMeasurementM: BigDecimal? =
             if (growthForm == TreeGrowthForm.Shrub) null else BigDecimal("1.3"),
         shrubDiameterCm: Int? = if (growthForm == TreeGrowthForm.Shrub) 10 else null,
@@ -246,6 +247,7 @@ class ObservationCompletedStep(
           biomassSpeciesId =
               scenario.getBiomassSpeciesId(this@ObservationCompletedStep.number, species),
           diameterAtBreastHeightCm = diameterAtBreastHeightCm,
+          heightM = heightM,
           isDead = isDead,
           monitoringPlotId = monitoringPlotId,
           observationId = observationId,
