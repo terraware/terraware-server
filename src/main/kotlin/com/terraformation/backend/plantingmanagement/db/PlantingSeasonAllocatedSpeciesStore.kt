@@ -2,6 +2,7 @@ package com.terraformation.backend.plantingmanagement.db
 
 import com.terraformation.backend.auth.currentUser
 import com.terraformation.backend.customer.model.requirePermissions
+import com.terraformation.backend.db.asNonNullable
 import com.terraformation.backend.db.default_schema.SpeciesId
 import com.terraformation.backend.db.tracking.PlantingSeasonId
 import com.terraformation.backend.db.tracking.tables.references.PLANTING_SEASON_ALLOCATED_SPECIES
@@ -11,6 +12,8 @@ import com.terraformation.backend.plantingmanagement.event.PlantingSeasonAllocat
 import com.terraformation.backend.plantingmanagement.event.PlantingSeasonAllocatedSpeciesUpdatedEvent
 import com.terraformation.backend.plantingmanagement.event.PlantingSeasonAllocatedSpeciesUpdatedEventValues
 import com.terraformation.backend.plantingmanagement.event.PlantingSeasonSpeciesTargetDeletedEvent
+import com.terraformation.backend.plantingmanagement.event.RateLimitedPlantingSeasonAllocationQuantitiesChangedEvent
+import com.terraformation.backend.ratelimit.RateLimitedEventPublisher
 import jakarta.inject.Named
 import java.time.InstantSource
 import org.jooq.DSLContext
@@ -22,8 +25,21 @@ class PlantingSeasonAllocatedSpeciesStore(
     private val clock: InstantSource,
     private val dslContext: DSLContext,
     private val eventPublisher: ApplicationEventPublisher,
+    private val rateLimitedEventPublisher: RateLimitedEventPublisher,
     private val seasonHelper: SeasonHelper,
 ) {
+  fun fetchQuantities(plantingSeasonId: PlantingSeasonId): Map<SpeciesId, Int> {
+    requirePermissions { readPlantingSeason(plantingSeasonId) }
+
+    return with(PLANTING_SEASON_ALLOCATED_SPECIES) {
+      dslContext
+          .select(SPECIES_ID.asNonNullable(), QUANTITY.asNonNullable())
+          .from(PLANTING_SEASON_ALLOCATED_SPECIES)
+          .where(PLANTING_SEASON_ID.eq(plantingSeasonId))
+          .fetchMap(SPECIES_ID.asNonNullable(), QUANTITY.asNonNullable())
+    }
+  }
+
   fun upsert(plantingSeasonId: PlantingSeasonId, speciesId: SpeciesId, quantity: Int) {
     require(quantity >= 0) { "Quantity must be >= 0" }
     requirePermissions { updatePlantingSeason(plantingSeasonId) }
@@ -62,6 +78,24 @@ class PlantingSeasonAllocatedSpeciesStore(
             .set(MODIFIED_BY, userId)
             .set(MODIFIED_TIME, now)
             .execute()
+      }
+
+      if ((existingQuantity ?: 0) != quantity) {
+        rateLimitedEventPublisher.publishEvent(
+            RateLimitedPlantingSeasonAllocationQuantitiesChangedEvent(
+                changes =
+                    listOf(
+                        RateLimitedPlantingSeasonAllocationQuantitiesChangedEvent.Change(
+                            newQuantity = quantity,
+                            oldQuantity = existingQuantity ?: 0,
+                            speciesId = speciesId,
+                        )
+                    ),
+                organizationId = organizationId,
+                plantingSeasonId = plantingSeasonId,
+                plantingSiteId = plantingSiteId,
+            )
+        )
       }
 
       when {

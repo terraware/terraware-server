@@ -56,6 +56,46 @@ data class RateLimitedPlantingSeasonTargetQuantitiesChangedEvent(
 }
 
 /**
+ * Published when a user edit changes a species allocated quantity in a planting season. Adding a
+ * new allocation is treated as a change from 0.
+ */
+data class RateLimitedPlantingSeasonAllocationQuantitiesChangedEvent(
+    val changes: List<Change>,
+    val organizationId: OrganizationId,
+    val plantingSeasonId: PlantingSeasonId,
+    val plantingSiteId: PlantingSiteId,
+) : RateLimitedEvent<RateLimitedPlantingSeasonAllocationQuantitiesChangedEvent> {
+  data class Change(
+      val newQuantity: Int,
+      val oldQuantity: Int,
+      val speciesId: SpeciesId,
+  )
+
+  override fun getRateLimitKey() = mapOf("plantingSeasonId" to plantingSeasonId)
+
+  override fun getMinimumInterval(): Duration = plantingSeasonNotificationMinimumInterval
+
+  override fun getInitialDelay(): Duration = plantingSeasonNotificationInitialDelay
+
+  override fun combine(
+      existing: RateLimitedPlantingSeasonAllocationQuantitiesChangedEvent
+  ): RateLimitedPlantingSeasonAllocationQuantitiesChangedEvent {
+    require(existing.plantingSeasonId == plantingSeasonId) {
+      "Cannot combine events for different plantingSeasonIds"
+    }
+
+    val combinedChanges =
+        (existing.changes + changes)
+            .groupBy { it.speciesId }
+            .values
+            .map { it.last().copy(oldQuantity = it.first().oldQuantity) }
+            .filter { it.oldQuantity != it.newQuantity }
+
+    return existing.copy(changes = combinedChanges)
+  }
+}
+
+/**
  * Published when a withdrawal request is submitted to the nursery for a planting date. Requests are
  * rate-limited separately for each planting date.
  */
