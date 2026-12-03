@@ -110,7 +110,6 @@ import java.time.InstantSource
 import java.time.LocalDate
 import java.time.Month
 import java.time.ZoneId
-import java.time.temporal.ChronoUnit
 import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.Field
@@ -120,7 +119,6 @@ import org.jooq.TableField
 import org.jooq.impl.DSL
 import org.jooq.impl.SQLDataType
 import org.springframework.context.ApplicationEventPublisher
-import org.springframework.security.access.AccessDeniedException
 
 /** Store class intended for accelerator-admin to configure reports and indicators. */
 @Named
@@ -411,55 +409,15 @@ class ReportStore(
     requirePermissions { manageProjectReportConfigs(projectId) }
 
     dslContext.transaction { _ ->
-      val projectConfigs = PROJECT_REPORT_CONFIGS.PROJECT_ID.eq(projectId)
-      val isStaff = currentUser().canManageProjectReportConfigs()
-      if (!isStaff && !dslContext.fetchExists(PROJECT_REPORT_CONFIGS, projectConfigs)) {
-        throw AccessDeniedException("No report configuration to update for project $projectId")
+      val updated =
+          updateConfigDatesByCondition(
+              PROJECT_REPORT_CONFIGS.PROJECT_ID.eq(projectId),
+              reportingStartDate,
+              reportingEndDate,
+          )
+      if (updated == 0) {
+        throw IllegalArgumentException("No report configuration to update for project $projectId")
       }
-
-      val maxReportingYears = 100L
-      if (
-          !isStaff &&
-              ChronoUnit.YEARS.between(reportingStartDate, reportingEndDate) >= maxReportingYears
-      ) {
-        throw IllegalArgumentException(
-            "Reporting periods must be shorter than $maxReportingYears years."
-        )
-      }
-
-      if (
-          !isStaff &&
-              dslContext.fetchExists(
-                  PROJECT_REPORT_CONFIGS,
-                  projectConfigs,
-                  PROJECT_REPORT_CONFIGS.REPORTING_END_DATE.ne(reportingEndDate),
-              )
-      ) {
-        val latestSubmittedEndDate =
-            dslContext
-                .select(DSL.max(REPORTS.END_DATE))
-                .from(REPORTS)
-                .where(
-                    REPORTS.PROJECT_ID.eq(projectId),
-                    REPORTS.STATUS_ID.`in`(ReportStatus.Submitted, ReportStatus.Approved),
-                )
-                .fetchOne(0, LocalDate::class.java)
-
-        if (latestSubmittedEndDate != null) {
-          val quarterEnd =
-              getStartOfReportingPeriod(latestSubmittedEndDate).plusMonths(3).minusDays(1)
-          if (reportingEndDate.isBefore(quarterEnd)) {
-            throw IllegalArgumentException(
-                "End date can't be before $quarterEnd, because reports up to that date have already been submitted."
-            )
-          }
-        }
-      }
-      updateConfigDatesByCondition(
-          projectConfigs,
-          reportingStartDate,
-          reportingEndDate,
-      )
       upsertProjectLogframeUrl(projectId, logframeUrl)
     }
   }
@@ -489,14 +447,10 @@ class ReportStore(
     }
   }
 
-  fun fetchProjectReportConfigs(
-      projectId: ProjectId? = null
-  ): List<ExistingProjectReportConfigModel> {
+  fun fetchProjectReportConfigs(projectId: ProjectId): List<ExistingProjectReportConfigModel> {
     requirePermissions { readProjectReportConfigs(projectId) }
 
-    return fetchConfigsByCondition(
-        projectId?.let { PROJECT_REPORT_CONFIGS.PROJECT_ID.eq(it) } ?: DSL.trueCondition()
-    )
+    return fetchConfigsByCondition(PROJECT_REPORT_CONFIGS.PROJECT_ID.eq(projectId))
   }
 
   fun refreshAutoCalculatedIndicatorValues(
@@ -1293,21 +1247,20 @@ class ReportStore(
       condition: Condition,
       startDate: LocalDate,
       endDate: LocalDate,
-  ) {
-    dslContext.transaction { _ ->
-      with(PROJECT_REPORT_CONFIGS) {
-        dslContext
-            .update(this)
-            .set(REPORTING_START_DATE, startDate)
-            .set(REPORTING_END_DATE, endDate)
-            .where(condition)
-            .execute()
-      }
+  ): Int = dslContext.transactionResult { _ ->
+    val updated =
+        with(PROJECT_REPORT_CONFIGS) {
+          dslContext
+              .update(this)
+              .set(REPORTING_START_DATE, startDate)
+              .set(REPORTING_END_DATE, endDate)
+              .where(condition)
+              .execute()
+        }
 
-      val updated = fetchConfigsByCondition(condition)
+    fetchConfigsByCondition(condition).forEach { updateReportRows(it) }
 
-      updated.forEach { updateReportRows(it) }
-    }
+    updated
   }
 
   private fun <R : Record> mergeReportAchievements(

@@ -476,7 +476,7 @@ interface TerrawareUser : Principal, UserDetails {
 
   fun canReadProjectModules(projectId: ProjectId): Boolean = defaultPermission
 
-  fun canReadProjectReportConfigs(projectId: ProjectId? = null): Boolean = defaultPermission
+  fun canReadProjectReportConfigs(projectId: ProjectId): Boolean = defaultPermission
 
   fun canReadProjectReports(projectId: ProjectId): Boolean = defaultPermission
 

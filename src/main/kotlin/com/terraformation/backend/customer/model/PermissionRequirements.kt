@@ -1208,7 +1208,7 @@ class PermissionRequirements(private val user: TerrawareUser) {
     }
   }
 
-  fun readProjectReportConfigs(projectId: ProjectId? = null) {
+  fun readProjectReportConfigs(projectId: ProjectId) {
     user.recordPermissionChecks {
       if (!user.canReadProjectReportConfigs(projectId)) {
         throw AccessDeniedException("No permission to read project report configurations")

@@ -4291,9 +4291,6 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       insertOrganization()
       val outsideProjectId = insertProject()
 
-      assertThrows<AccessDeniedException>(message = "No Global Role") {
-        store.fetchProjectReportConfigs()
-      }
       assertThrows<AccessDeniedException>(message = "Outside organization") {
         store.fetchProjectReportConfigs(outsideProjectId)
       }
@@ -4302,7 +4299,9 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       }
 
       insertUserGlobalRole(role = GlobalRole.ReadOnly)
-      assertDoesNotThrow(message = "Read-only Global Role") { store.fetchProjectReportConfigs() }
+      assertDoesNotThrow(message = "Read-only Global Role") {
+        store.fetchProjectReportConfigs(outsideProjectId)
+      }
     }
 
     @Test
@@ -4352,12 +4351,9 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       )
 
       assertSetEquals(
-          setOf(
-              projectConfigModel,
-              otherProjectConfigModel,
-          ),
-          store.fetchProjectReportConfigs().toSet(),
-          "fetches all project configs",
+          setOf(otherProjectConfigModel),
+          store.fetchProjectReportConfigs(otherProjectId).toSet(),
+          "fetches the other project's config",
       )
     }
   }
@@ -4553,19 +4549,6 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
         )
       }
 
-      assertThrows<AccessDeniedException> {
-        store.updateProjectReportConfig(
-            projectId = otherProjectId,
-            reportingStartDate = LocalDate.of(2025, Month.MAY, 5),
-            reportingEndDate = LocalDate.of(2026, Month.MARCH, 29),
-            logframeUrl = URI("https://example.com/logframe"),
-        )
-      }
-      assertTableEmpty(
-          PROJECT_ACCELERATOR_DETAILS,
-          where = PROJECT_ACCELERATOR_DETAILS.PROJECT_ID.eq(otherProjectId),
-      )
-
       val foreignOrgId = insertOrganization()
       val foreignProjectId = insertProject(organizationId = foreignOrgId)
       insertOrganizationUser(organizationId = foreignOrgId, role = Role.Contributor)
@@ -4582,6 +4565,27 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
           )
         }
       }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [false, true])
+    fun `does not create accelerator details when there is no config to update`(orgAdmin: Boolean) {
+      if (orgAdmin) {
+        deleteUserGlobalRole(role = GlobalRole.AcceleratorAdmin)
+      }
+
+      assertThrows<IllegalArgumentException> {
+        store.updateProjectReportConfig(
+            projectId = otherProjectId,
+            reportingStartDate = LocalDate.of(2025, Month.MAY, 5),
+            reportingEndDate = LocalDate.of(2026, Month.MARCH, 29),
+            logframeUrl = URI("https://example.com/logframe"),
+        )
+      }
+      assertTableEmpty(
+          PROJECT_ACCELERATOR_DETAILS,
+          where = PROJECT_ACCELERATOR_DETAILS.PROJECT_ID.eq(otherProjectId),
+      )
     }
 
     @Test
@@ -4944,40 +4948,6 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               reportingStartDate = LocalDate.of(2025, Month.MAY, 5),
               reportingEndDate = LocalDate.of(2026, Month.MARCH, 29),
           )
-
-      if (orgAdmin) {
-        val rangeError =
-            assertThrows<IllegalArgumentException> {
-              store.updateProjectReportConfig(
-                  projectId = projectId,
-                  reportingStartDate = LocalDate.of(2025, Month.MAY, 5),
-                  reportingEndDate = LocalDate.of(2125, Month.MAY, 5),
-                  logframeUrl = null,
-              )
-            }
-        assertEquals("Reporting periods must be shorter than 100 years.", rangeError.message)
-
-        insertReport(
-            configId = configId,
-            status = ReportStatus.Approved,
-            startDate = LocalDate.of(2026, Month.JANUARY, 1),
-            endDate = LocalDate.of(2026, Month.MARCH, 29),
-        )
-
-        val error =
-            assertThrows<IllegalArgumentException> {
-              store.updateProjectReportConfig(
-                  projectId = projectId,
-                  reportingStartDate = LocalDate.of(2025, Month.MAY, 5),
-                  reportingEndDate = LocalDate.of(2026, Month.MARCH, 30),
-                  logframeUrl = null,
-              )
-            }
-        assertEquals(
-            "End date can't be before 2026-03-31, because reports up to that date have already been submitted.",
-            error.message,
-        )
-      }
 
       store.updateProjectReportConfig(
           projectId = projectId,

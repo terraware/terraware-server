@@ -1647,7 +1647,6 @@ internal class PermissionTest : DatabaseTest() {
         readGlobalRoles = true,
         readInternalTags = true,
         readModuleEventParticipants = true,
-        readProjectReportConfigs = true,
         readPublishedProjects = true,
         readReportInternalComments = true,
         reviewReports = true,
@@ -2139,7 +2138,6 @@ internal class PermissionTest : DatabaseTest() {
         readGlobalRoles = true,
         readInternalTags = true,
         readModuleEventParticipants = true,
-        readProjectReportConfigs = true,
         readPublishedProjects = true,
         readReportInternalComments = true,
         regenerateAllDeviceManagerTokens = true,
@@ -2442,7 +2440,6 @@ internal class PermissionTest : DatabaseTest() {
         readGlobalRoles = true,
         readInternalTags = true,
         readModuleEventParticipants = true,
-        readProjectReportConfigs = true,
         readPublishedProjects = true,
         readReportInternalComments = true,
         reviewReports = true,
@@ -2730,7 +2727,6 @@ internal class PermissionTest : DatabaseTest() {
         readGlobalRoles = true,
         readInternalTags = true,
         readModuleEventParticipants = true,
-        readProjectReportConfigs = true,
         readPublishedProjects = true,
         readReportInternalComments = true,
         reviewReports = true,
@@ -3102,7 +3098,6 @@ internal class PermissionTest : DatabaseTest() {
         readAllDeliverables = true,
         readInternalTags = true,
         readModuleEventParticipants = true,
-        readProjectReportConfigs = true,
         readPublishedProjects = true,
         readReportInternalComments = true,
     )
@@ -3812,7 +3807,6 @@ internal class PermissionTest : DatabaseTest() {
         readGlobalRoles: Boolean = false,
         readInternalTags: Boolean = false,
         readModuleEventParticipants: Boolean = false,
-        readProjectReportConfigs: Boolean = false,
         readPublishedProjects: Boolean = false,
         readReportInternalComments: Boolean = false,
         regenerateAllDeviceManagerTokens: Boolean = false,
@@ -3891,11 +3885,6 @@ internal class PermissionTest : DatabaseTest() {
           readModuleEventParticipants,
           user.canReadModuleEventParticipants(),
           "Can read module event participants",
-      )
-      assertEquals(
-          readProjectReportConfigs,
-          user.canReadProjectReportConfigs(),
-          "Can read project report configs",
       )
       assertEquals(
           readPublishedProjects,
