@@ -51,12 +51,25 @@ class ObservationPlotResultTable(private val tables: SearchTables) : SearchTable
 
   override val fields: List<SearchField> =
       listOf(
+          bigDecimalField("maxTreeDbhCm", OBSERVATION_PLOT_RESULTS.MAX_TREE_DBH_CM),
+          bigDecimalField("maxTreeHeightM", OBSERVATION_PLOT_RESULTS.MAX_TREE_HEIGHT_M),
+          bigDecimalField("meanTreeDbhCm", OBSERVATION_PLOT_RESULTS.MEAN_TREE_DBH_CM),
+          bigDecimalField("meanTreeHeightM", OBSERVATION_PLOT_RESULTS.MEAN_TREE_HEIGHT_M),
+          bigDecimalField("minTreeDbhCm", OBSERVATION_PLOT_RESULTS.MIN_TREE_DBH_CM),
+          bigDecimalField("minTreeHeightM", OBSERVATION_PLOT_RESULTS.MIN_TREE_HEIGHT_M),
+          integerField("numLargeTrees", OBSERVATION_PLOT_RESULTS.NUM_LARGE_TREES),
+          integerField("numShrubSpecies", OBSERVATION_PLOT_RESULTS.NUM_SHRUB_SPECIES),
+          integerField("numShrubs", OBSERVATION_PLOT_RESULTS.NUM_SHRUBS),
+          integerField("numTreeSpecies", OBSERVATION_PLOT_RESULTS.NUM_TREE_SPECIES),
+          integerField("numTrees", OBSERVATION_PLOT_RESULTS.NUM_TREES),
           integerField("permanentLive", OBSERVATION_PLOT_RESULTS.PERMANENT_LIVE),
           integerField("plantDensity", OBSERVATION_PLOT_RESULTS.PLANT_DENSITY),
+          bigDecimalField("shrubsPerHectare", OBSERVATION_PLOT_RESULTS.SHRUBS_PER_HECTARE),
           integerField("survivalRate", OBSERVATION_PLOT_RESULTS.SURVIVAL_RATE),
           integerField("totalDead", OBSERVATION_PLOT_RESULTS.TOTAL_DEAD),
           integerField("totalExisting", OBSERVATION_PLOT_RESULTS.TOTAL_EXISTING),
           integerField("totalLive", OBSERVATION_PLOT_RESULTS.TOTAL_LIVE),
+          bigDecimalField("treesPerHectare", OBSERVATION_PLOT_RESULTS.TREES_PER_HECTARE),
       )
 
   override val defaultOrderFields: List<OrderField<*>>
