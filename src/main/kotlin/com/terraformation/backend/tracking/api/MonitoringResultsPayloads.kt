@@ -442,6 +442,12 @@ data class ObservationSubstratumResultsPayload(
 data class ObservationStratumResultsPayload(
     @Schema(description = "Area of this stratum in hectares.") //
     val areaHa: BigDecimal,
+    @Schema(
+        description =
+            "Biomass statistics for this stratum. Null for plant monitoring and ad hoc " +
+                "observations."
+    )
+    val biomassStats: BiomassStatsPayload?,
     val completedTime: Instant?,
     @Schema(
         description =
@@ -507,6 +513,7 @@ data class ObservationStratumResultsPayload(
       model: ObservationStratumResultsModel
   ) : this(
       areaHa = model.areaHa,
+      biomassStats = model.biomassStats?.let { BiomassStatsPayload(it) },
       completedTime = model.completedTime,
       estimatedPlants = model.estimatedPlants,
       name = model.name,

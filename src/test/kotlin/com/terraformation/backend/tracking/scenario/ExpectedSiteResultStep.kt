@@ -95,6 +95,9 @@ class ExpectedSiteResultStep(
       ) {
     val substrata = mutableListOf<Substratum>()
 
+    fun biomassStats(expected: BiomassStatsModel?) =
+        expect("biomass stats", expected) { it.biomassStats }
+
     fun pending(expected: Boolean) = expect("pending", expected) { it.pending }
 
     fun substrataExactly(vararg numbers: Int) =
