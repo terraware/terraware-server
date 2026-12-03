@@ -96,6 +96,7 @@ internal class PlantingSiteStoreUpdateStratumTest : BasePlantingSiteStoreTest() 
                       errorMargin = counts.errorMargin,
                       studentsT = counts.studentsT,
                       variance = counts.variance,
+                      expectedPrecision = counts.expectedPrecision,
                   ),
               changedTo =
                   Values(
@@ -103,6 +104,7 @@ internal class PlantingSiteStoreUpdateStratumTest : BasePlantingSiteStoreTest() 
                       errorMargin = BigDecimal(21),
                       studentsT = BigDecimal("1.96"),
                       variance = BigDecimal(625),
+                      expectedPrecision = changed.expectedPrecision,
                   ),
               numPermanentPlots = changed.numPermanentPlots,
               numTemporaryPlots = changed.numTemporaryPlots,

@@ -17,6 +17,7 @@ import com.terraformation.backend.tracking.model.StratumPlotCounts
 import com.terraformation.backend.util.equalsIgnoreScale
 import java.math.BigDecimal
 import java.math.MathContext
+import java.math.RoundingMode
 
 sealed interface StratumPlotSelectionSettingsPersistentEvent : EntityUpdatedPersistentEvent {
   val observationType: ObservationType
@@ -77,6 +78,11 @@ data class StratumPlotSelectionSettingsChangedEventV1(
                 messages.exactNumericValueOrNull(from.errorMargin)?.plus("%"),
                 messages.exactNumericValueOrNull(to.errorMargin)?.plus("%"),
             ),
+            createUpdatedField(
+                "expectedPrecision",
+                formatExpectedPrecision(from.expectedPrecision, messages),
+                formatExpectedPrecision(to.expectedPrecision, messages),
+            ),
             createDerivedField(
                 "variability",
                 "variance",
@@ -99,6 +105,11 @@ data class StratumPlotSelectionSettingsChangedEventV1(
         )
         .map { it.copy(calculatedValues = calculatedValues) }
   }
+
+  private fun formatExpectedPrecision(value: Double?, messages: Messages): String? =
+      messages
+          .numericValueOrNull(value?.toBigDecimal()?.setScale(1, RoundingMode.HALF_UP))
+          ?.plus("%")
 
   private fun createDerivedField(
       fieldName: String,
@@ -145,7 +156,8 @@ data class StratumPlotSelectionSettingsChangedEventV1(
       val includeCountChanges =
           counts.mode == PlotSelectionMode.Direct ||
               previous?.mode == PlotSelectionMode.Direct ||
-              (from == Values() && to == Values())
+              (from.copy(expectedPrecision = null) == Values() &&
+                  to.copy(expectedPrecision = null) == Values())
 
       return StratumPlotSelectionSettingsChangedEventV1(
           organizationId = organizationId,
@@ -182,7 +194,16 @@ data class StratumPlotSelectionSettingsChangedEventV1(
                 counts.errorMargin.takeUnless {
                   other != null && it.equalsIgnoreScale(other.errorMargin)
                 },
+            expectedPrecision =
+                counts.validExpectedPrecision()?.takeUnless {
+                  it == other?.validExpectedPrecision()
+                },
         )
+
+    private fun StratumPlotCounts.validExpectedPrecision() = takeIf {
+      variance.signum() >= 0
+    }
+        ?.expectedPrecision
 
     private fun Values.withCountChanges(counts: StratumPlotCounts, other: StratumPlotCounts?) =
         copy(
@@ -201,6 +222,7 @@ data class StratumPlotSelectionSettingsChangedEventV1(
       val errorMargin: BigDecimal? = null,
       val numPermanentPlots: Int? = null,
       val numTemporaryPlots: Int? = null,
+      val expectedPrecision: Double? = null,
   )
 }
 

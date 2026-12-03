@@ -96,11 +96,13 @@ internal class PlantingSiteStoreApplyEditTest : BasePlantingSiteStoreTest() {
               observationType = ObservationType.BaselineSurvey,
               changedFrom =
                   StratumPlotSelectionSettingsChangedEventValues(
-                      numTemporaryPlots = initial.baselinePlotCounts.numTemporaryPlots
+                      numTemporaryPlots = initial.baselinePlotCounts.numTemporaryPlots,
+                      expectedPrecision = initial.baselinePlotCounts.expectedPrecision,
                   ),
               changedTo =
                   StratumPlotSelectionSettingsChangedEventValues(
-                      numTemporaryPlots = temporaryTotal
+                      numTemporaryPlots = temporaryTotal,
+                      expectedPrecision = requested.expectedPrecision,
                   ),
               numPermanentPlots = 0,
               numTemporaryPlots = temporaryTotal,

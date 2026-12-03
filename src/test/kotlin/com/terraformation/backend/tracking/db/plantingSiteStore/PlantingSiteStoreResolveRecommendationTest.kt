@@ -536,6 +536,18 @@ internal class PlantingSiteStoreResolveRecommendationTest : BasePlantingSiteStor
             parameters.numTemporaryPlots = temporary
           }
         }
+    val before =
+        store
+            .fetchSiteById(inserted.plantingSiteId, PlantingSiteDepth.Stratum)
+            .strata
+            .single()
+            .plantPlotCounts
+    val after =
+        before.copy(
+            variance = variance,
+            numPermanentPlots = permanent,
+            numTemporaryPlots = temporary,
+        )
     eventPublisher.clear()
     clock.instant = Instant.ofEpochSecond(100)
     snapshot.recommendationResolutionId = PlotCountRecommendationResolution.Accepted
@@ -581,10 +593,12 @@ internal class PlantingSiteStoreResolveRecommendationTest : BasePlantingSiteStor
             measuredVariability = BigDecimal.valueOf(measured),
             changedFrom =
                 StratumPlotSelectionSettingsChangedEventValues(
+                    expectedPrecision = before.expectedPrecision,
                     variance = DEFAULT_VARIANCE,
                 ),
             changedTo =
                 StratumPlotSelectionSettingsChangedEventValues(
+                    expectedPrecision = after.expectedPrecision,
                     variance = variance,
                 ),
             numPermanentPlots = permanent,
