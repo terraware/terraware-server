@@ -1351,10 +1351,15 @@ class ReportStore(
         return
       }
 
-      require(
-          dslContext.fetchExists(PROJECTS, PROJECTS.ID.eq(projectId), PROJECTS.PHASE_ID.isNotNull)
+      if (
+          !dslContext.fetchExists(PROJECTS, PROJECTS.ID.eq(projectId), PROJECTS.PHASE_ID.isNotNull)
       ) {
-        "A Logframe and M&E Plan URL can only be set for a project in an Accelerator phase."
+        require(
+            dslContext.fetchExists(this, PROJECT_ID.eq(projectId), LOGFRAME_URL.eq(logframeUrl))
+        ) {
+          "A Logframe and M&E Plan URL can only be set for a project in an Accelerator phase."
+        }
+        return
       }
 
       dslContext

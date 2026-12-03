@@ -4397,6 +4397,23 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
           dealName = "Existing deal",
           logframeUrl = url,
       )
+      val newEndDate = endDate.plusDays(1)
+      store.updateProjectReportConfig(projectId, startDate, newEndDate, url)
+      assertTableEquals(
+          ProjectReportConfigsRecord(
+              projectId = projectId,
+              reportingStartDate = startDate,
+              reportingEndDate = newEndDate,
+          )
+      )
+      assertTableEquals(
+          ProjectAcceleratorDetailsRecord(
+              projectId = projectId,
+              dealName = "Existing deal",
+              logframeUrl = url,
+          )
+      )
+
       assertThrows<IllegalArgumentException> {
         store.updateProjectReportConfig(projectId, startDate, endDate, URI("https://example.org"))
       }
