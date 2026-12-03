@@ -121,6 +121,11 @@ class ExpectedStoredResultsStep(val scenario: ObservationScenario, val observati
       return initChild(Substratum(number, substratumHistoryId), init)
     }
 
+    fun meanHerbaceousCoverPercent(expected: BigDecimal?) =
+        expect("mean_herbaceous_cover_percent", expected)
+
+    fun numPlotsObserved(expected: Int?) = expect("num_plots_observed", expected)
+
     inner class Substratum(number: Int, substratumHistoryId: SubstratumHistoryId) :
         ExpectedResult(
             ObservationSubstratumResultsRecord(
@@ -264,11 +269,13 @@ class ExpectedStoredResultsStep(val scenario: ObservationScenario, val observati
       listOf(
               "max_tree_dbh_cm",
               "max_tree_height_m",
+              "mean_herbaceous_cover_percent",
               "mean_tree_dbh_cm",
               "mean_tree_height_m",
               "min_tree_dbh_cm",
               "min_tree_height_m",
               "num_large_trees",
+              "num_plots_observed",
               "num_shrub_species",
               "num_shrubs",
               "num_tree_species",
@@ -293,7 +300,7 @@ class ExpectedStoredResultsStep(val scenario: ObservationScenario, val observati
           .forEach { expect(it, null) }
     }
 
-    private fun expect(column: String, expected: Any?) {
+    protected fun expect(column: String, expected: Any?) {
       requireNotNull(identity.field(column)) { "${identity.table.name} has no $column column" }
       fields[column] = expected
     }

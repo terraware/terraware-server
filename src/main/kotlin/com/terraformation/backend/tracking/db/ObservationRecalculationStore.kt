@@ -14,6 +14,7 @@ import com.terraformation.backend.db.tracking.tables.StratumHistories
 import com.terraformation.backend.db.tracking.tables.references.MONITORING_PLOTS
 import com.terraformation.backend.db.tracking.tables.references.MONITORING_PLOT_HISTORIES
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATIONS
+import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_BIOMASS_DETAILS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_BIOMASS_SPECIES
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_PLOTS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_PLOT_RESULTS
@@ -521,6 +522,34 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
           .and(nonAdHocObservationCondition(OBSERVATION_ID))
           .execute()
 
+      val biomassStats = BiomassStratumStats(plantingSiteId)
+      fun <T : Any> stratumValue(value: Field<T?>): Field<T?> =
+          DSL.`when`(observationEndedCondition(OBSERVATION_ID), value)
+
+      dslContext
+          .update(OBSERVATION_STRATUM_RESULTS)
+          .set(NUM_PLOTS_OBSERVED, stratumValue(biomassStats.numPlotsObserved))
+          .set(NUM_TREES, stratumValue(biomassStats.numTrees))
+          .set(NUM_SHRUBS, stratumValue(biomassStats.numShrubs))
+          .set(NUM_LARGE_TREES, stratumValue(biomassStats.numLargeTrees))
+          .set(NUM_TREE_SPECIES, stratumValue(biomassStats.numTreeSpecies))
+          .set(NUM_SHRUB_SPECIES, stratumValue(biomassStats.numShrubSpecies))
+          .set(TREES_PER_HECTARE, stratumValue(biomassStats.treesPerHectare.rounded(1)))
+          .set(SHRUBS_PER_HECTARE, stratumValue(biomassStats.shrubsPerHectare.rounded(1)))
+          .set(
+              MEAN_HERBACEOUS_COVER_PERCENT,
+              stratumValue(biomassStats.meanHerbaceousCoverPercent.rounded(1)),
+          )
+          .from(biomassStats.table, biomassStats.speciesTable)
+          .where(biomassStats.observationId.eq(OBSERVATION_ID))
+          .and(biomassStats.stratumHistoryId.eq(STRATUM_HISTORY_ID))
+          .and(biomassStats.speciesObservationId.eq(biomassStats.observationId))
+          .and(biomassStats.speciesStratumHistoryId.eq(biomassStats.stratumHistoryId))
+          .and(NEEDS_RECALCULATION.isTrue)
+          .and(siteObservationCondition(OBSERVATION_ID, plantingSiteId))
+          .and(nonAdHocObservationCondition(OBSERVATION_ID))
+          .execute()
+
       recalculateFlaggedResultsRates(scope, plantingSiteId)
     }
   }
@@ -798,6 +827,117 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
 
     @Suppress("UNCHECKED_CAST")
     private fun <T : Any> column(name: String): Field<T?> = table.field(name) as Field<T?>
+  }
+
+  /**
+   * Unrounded stratum-level biomass statistics computed by aggregating the per-plot values of
+   * [BiomassPlotStats] over each flagged stratum's completed observation plots. The stratum's plot
+   * set is determined by the plots' monitoring plot histories at observation time.
+   *
+   * [speciesTable] holds the stratum-level distinct species counts, which must count distinct
+   * biomass species across all the stratum's live tree or shrub rows rather than adding up the
+   * per-plot species counts, so it aggregates the raw recorded trees.
+   */
+  private class BiomassStratumStats(plantingSiteId: PlantingSiteId) {
+    private val plotStats =
+        BiomassPlotStats(
+            plantingSiteId,
+            DSL.exists(
+                DSL.selectOne()
+                    .from(MONITORING_PLOT_HISTORIES)
+                    .join(SUBSTRATUM_HISTORIES)
+                    .on(SUBSTRATUM_HISTORIES.ID.eq(MONITORING_PLOT_HISTORIES.SUBSTRATUM_HISTORY_ID))
+                    .join(OBSERVATION_STRATUM_RESULTS)
+                    .on(
+                        OBSERVATION_STRATUM_RESULTS.STRATUM_HISTORY_ID.eq(
+                            SUBSTRATUM_HISTORIES.STRATUM_HISTORY_ID
+                        )
+                    )
+                    .where(
+                        MONITORING_PLOT_HISTORIES.ID.eq(
+                            OBSERVATION_PLOTS.MONITORING_PLOT_HISTORY_ID
+                        )
+                    )
+                    .and(
+                        OBSERVATION_STRATUM_RESULTS.OBSERVATION_ID.eq(
+                            OBSERVATION_PLOTS.OBSERVATION_ID
+                        )
+                    )
+                    .and(OBSERVATION_STRATUM_RESULTS.NEEDS_RECALCULATION.isTrue)
+            ),
+        )
+
+    val table: Table<*> =
+        DSL.select(
+                plotStats.observationId,
+                SUBSTRATUM_HISTORIES.STRATUM_HISTORY_ID,
+                DSL.count().cast(SQLDataType.INTEGER).`as`("num_plots_observed"),
+                DSL.sum(plotStats.numTrees).cast(SQLDataType.INTEGER).`as`("num_trees"),
+                DSL.sum(plotStats.numShrubs).cast(SQLDataType.INTEGER).`as`("num_shrubs"),
+                DSL.sum(plotStats.numLargeTrees).cast(SQLDataType.INTEGER).`as`("num_large_trees"),
+                DSL.avg(plotStats.treesPerHectare).`as`("trees_per_hectare"),
+                DSL.avg(plotStats.shrubsPerHectare).`as`("shrubs_per_hectare"),
+                DSL.avg(OBSERVATION_BIOMASS_DETAILS.HERBACEOUS_COVER_PERCENT)
+                    .`as`("mean_herbaceous_cover_percent"),
+            )
+            .from(plotStats.table)
+            .join(MONITORING_PLOT_HISTORIES)
+            .on(MONITORING_PLOT_HISTORIES.ID.eq(plotStats.monitoringPlotHistoryId))
+            .join(SUBSTRATUM_HISTORIES)
+            .on(SUBSTRATUM_HISTORIES.ID.eq(MONITORING_PLOT_HISTORIES.SUBSTRATUM_HISTORY_ID))
+            .leftJoin(OBSERVATION_BIOMASS_DETAILS)
+            .on(
+                OBSERVATION_BIOMASS_DETAILS.OBSERVATION_ID.eq(plotStats.observationId),
+                OBSERVATION_BIOMASS_DETAILS.MONITORING_PLOT_ID.eq(plotStats.monitoringPlotId),
+            )
+            .groupBy(plotStats.observationId, SUBSTRATUM_HISTORIES.STRATUM_HISTORY_ID)
+            .asTable("biomass_stratum_stats")
+
+    val speciesTable: Table<*> =
+        DSL.select(
+                plotStats.observationId,
+                SUBSTRATUM_HISTORIES.STRATUM_HISTORY_ID,
+                DSL.countDistinct(RECORDED_TREES.BIOMASS_SPECIES_ID)
+                    .filterWhere(IS_LIVE_TREE_CONDITION)
+                    .`as`("num_tree_species"),
+                DSL.countDistinct(RECORDED_TREES.BIOMASS_SPECIES_ID)
+                    .filterWhere(IS_LIVE_SHRUB_CONDITION)
+                    .`as`("num_shrub_species"),
+            )
+            .from(plotStats.table)
+            .join(MONITORING_PLOT_HISTORIES)
+            .on(MONITORING_PLOT_HISTORIES.ID.eq(plotStats.monitoringPlotHistoryId))
+            .join(SUBSTRATUM_HISTORIES)
+            .on(SUBSTRATUM_HISTORIES.ID.eq(MONITORING_PLOT_HISTORIES.SUBSTRATUM_HISTORY_ID))
+            .leftJoin(RECORDED_TREES)
+            .on(
+                RECORDED_TREES.OBSERVATION_ID.eq(plotStats.observationId),
+                RECORDED_TREES.MONITORING_PLOT_ID.eq(plotStats.monitoringPlotId),
+            )
+            .groupBy(plotStats.observationId, SUBSTRATUM_HISTORIES.STRATUM_HISTORY_ID)
+            .asTable("biomass_stratum_species")
+
+    val observationId = table.field(plotStats.observationId)!!
+    val stratumHistoryId = table.field(SUBSTRATUM_HISTORIES.STRATUM_HISTORY_ID)!!
+    val speciesObservationId = speciesTable.field(plotStats.observationId)!!
+    val speciesStratumHistoryId = speciesTable.field(SUBSTRATUM_HISTORIES.STRATUM_HISTORY_ID)!!
+
+    val numPlotsObserved = column<Int>("num_plots_observed")
+    val numTrees = column<Int>("num_trees")
+    val numShrubs = column<Int>("num_shrubs")
+    val numLargeTrees = column<Int>("num_large_trees")
+    val numTreeSpecies = speciesColumn<Int>("num_tree_species")
+    val numShrubSpecies = speciesColumn<Int>("num_shrub_species")
+    val treesPerHectare = column<BigDecimal>("trees_per_hectare")
+    val shrubsPerHectare = column<BigDecimal>("shrubs_per_hectare")
+    val meanHerbaceousCoverPercent = column<BigDecimal>("mean_herbaceous_cover_percent")
+
+    @Suppress("UNCHECKED_CAST")
+    private fun <T : Any> column(name: String): Field<T?> = table.field(name) as Field<T?>
+
+    @Suppress("UNCHECKED_CAST")
+    private fun <T : Any> speciesColumn(name: String): Field<T?> =
+        speciesTable.field(name) as Field<T?>
   }
 
   /**
@@ -1164,6 +1304,14 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
       observationIdField.`in`(
           DSL.select(OBSERVATIONS.ID).from(OBSERVATIONS).where(OBSERVATIONS.IS_AD_HOC.isFalse)
       )
+
+  private fun observationEndedCondition(observationIdField: Field<ObservationId?>): Condition =
+      DSL.field(
+              DSL.select(OBSERVATIONS.STATE_ID)
+                  .from(OBSERVATIONS)
+                  .where(OBSERVATIONS.ID.eq(observationIdField))
+          )
+          .`in`(ObservationState.Completed, ObservationState.Abandoned)
 
   private companion object {
     /** Minimum diameter at breast height, in centimeters, for a tree to count as a large tree. */

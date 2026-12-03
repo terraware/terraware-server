@@ -1,6 +1,7 @@
 package com.terraformation.backend.tracking.db
 
 import com.terraformation.backend.db.tracking.ObservationPlotStatus
+import com.terraformation.backend.db.tracking.ObservationState
 import com.terraformation.backend.db.tracking.ObservationType
 import com.terraformation.backend.db.tracking.TreeGrowthForm
 import com.terraformation.backend.db.tracking.tables.references.MONITORING_PLOTS
@@ -369,6 +370,96 @@ class ObservationRecalculationStoreBiomassTest : BaseObservationStoreTest() {
             noBiomassStats()
           }
         }
+      }
+    }
+  }
+
+  @Test
+  fun `populates stratum-level biomass values once the observation is abandoned`() {
+    scenario.apply {
+      siteCreated {
+        stratum(1) {
+          substratum(1) {
+            plot(1)
+            plot(2)
+            plot(3)
+          }
+        }
+        stratum(2) { substratum(2) { plot(4) } }
+      }
+      observation(
+          1,
+          type = ObservationType.BiomassMeasurements,
+          initialState = ObservationState.InProgress,
+          recalculate = false,
+      ) {
+        biomassSpecies(1)
+        biomassSpecies(2)
+        plot(1, herbaceousCoverPercent = 10) {
+          // Large live tree of species X.
+          tree(1, diameterAtBreastHeightCm = BigDecimal(70), heightM = BigDecimal(10))
+          // Live tree of species Y just under the large-tree threshold.
+          tree(2, diameterAtBreastHeightCm = BigDecimal("69.9"), heightM = BigDecimal(20))
+        }
+        plot(2, herbaceousCoverPercent = 15) {
+          // Dead trees contribute only to the dead count.
+          tree(1, isDead = true)
+          tree(1, isDead = true)
+          // Live shrub of species X, already a tree species in plot 1; still counts once.
+          tree(1, growthForm = TreeGrowthForm.Shrub)
+        }
+        // Plot that won't be observed must be excluded from all stratum values.
+        plot(3, status = ObservationPlotStatus.Unclaimed) { tree(1) }
+        plot(4, herbaceousCoverPercent = 40) {
+          tree(1, diameterAtBreastHeightCm = BigDecimal(5), heightM = BigDecimal(5))
+        }
+      }
+    }
+
+    recalculationStore.recalculateFlaggedResults(scenario.plantingSiteId)
+
+    // While the observation is in progress, all the stratum biomass columns are null.
+    scenario.expectStoredResults(1) {
+      stratum(1) {
+        counts(3, totalDead = 2, permanentLive = 3)
+        pending(true)
+        noBiomassStats()
+      }
+      stratum(2) {
+        counts(1, permanentLive = 1)
+        pending(true)
+        noBiomassStats()
+      }
+    }
+
+    // An ended observation's stratum values are computed from its completed plots only.
+    scenario.observationStore.abandonObservation(scenario.observationIds.getValue(1))
+    recalculationStore.recalculateFlaggedResults(scenario.plantingSiteId)
+
+    scenario.expectStoredResults(1) {
+      stratum(1) {
+        counts(3, totalDead = 2, permanentLive = 3)
+        pending(true)
+        biomassStats(
+            numLargeTrees = 1,
+            numShrubSpecies = 1,
+            numShrubs = 1,
+            numTreeSpecies = 2,
+            numTrees = 2,
+            // Mean of plot values 0 and 11.111.
+            shrubsPerHectare = BigDecimal("5.6"),
+            // Mean of plot values 22.222 and 0.
+            treesPerHectare = BigDecimal("11.1"),
+        )
+        meanHerbaceousCoverPercent(BigDecimal("12.5"))
+        numPlotsObserved(2)
+      }
+      stratum(2) {
+        counts(1, permanentLive = 1)
+        pending(true)
+        biomassStats(numTreeSpecies = 1, numTrees = 1, treesPerHectare = BigDecimal("11.1"))
+        meanHerbaceousCoverPercent(BigDecimal("40.0"))
+        numPlotsObserved(1)
       }
     }
   }
