@@ -35,6 +35,7 @@ import com.terraformation.backend.db.tracking.tables.references.STRATUM_HISTORIE
 import com.terraformation.backend.db.tracking.tables.references.STRATUM_T0_TEMP_DENSITIES
 import com.terraformation.backend.db.tracking.tables.references.SUBSTRATA
 import com.terraformation.backend.db.tracking.tables.references.SUBSTRATUM_HISTORIES
+import com.terraformation.backend.tracking.model.BiomassStatsModel
 import com.terraformation.backend.tracking.model.ObservationIncludedPlotModel
 import com.terraformation.backend.tracking.model.ObservationMonitoringPlotResultsModel
 import com.terraformation.backend.tracking.model.ObservationResultsDepth
@@ -351,9 +352,23 @@ class ObservationResultsStoreV2(private val dslContext: DSLContext) {
                     observationPlotCoordinatesMultiset,
                     observationMediaMultiset,
                     recordedPlantsField,
+                    OBSERVATIONS.OBSERVATION_TYPE_ID,
+                    OBSERVATION_PLOT_RESULTS.MAX_TREE_DBH_CM,
+                    OBSERVATION_PLOT_RESULTS.MAX_TREE_HEIGHT_M,
+                    OBSERVATION_PLOT_RESULTS.MEAN_TREE_DBH_CM,
+                    OBSERVATION_PLOT_RESULTS.MEAN_TREE_HEIGHT_M,
+                    OBSERVATION_PLOT_RESULTS.MIN_TREE_DBH_CM,
+                    OBSERVATION_PLOT_RESULTS.MIN_TREE_HEIGHT_M,
+                    OBSERVATION_PLOT_RESULTS.NUM_LARGE_TREES,
+                    OBSERVATION_PLOT_RESULTS.NUM_SHRUB_SPECIES,
+                    OBSERVATION_PLOT_RESULTS.NUM_SHRUBS,
+                    OBSERVATION_PLOT_RESULTS.NUM_TREE_SPECIES,
+                    OBSERVATION_PLOT_RESULTS.NUM_TREES,
                     OBSERVATION_PLOT_RESULTS.PLANT_DENSITY,
                     OBSERVATION_PLOT_RESULTS.NEEDS_RECALCULATION,
+                    OBSERVATION_PLOT_RESULTS.SHRUBS_PER_HECTARE,
                     OBSERVATION_PLOT_RESULTS.SURVIVAL_RATE,
+                    OBSERVATION_PLOT_RESULTS.TREES_PER_HECTARE,
                     SUBSTRATA.ID,
                     SUBSTRATA.STRATUM_ID,
                     plotSubstratumHistories.SUBSTRATUM_ID,
@@ -425,9 +440,40 @@ class ObservationResultsStoreV2(private val dslContext: DSLContext) {
 
             val survivalRate = record[OBSERVATION_PLOT_RESULTS.SURVIVAL_RATE]
             val plantingDensity = record[OBSERVATION_PLOT_RESULTS.PLANT_DENSITY]
+            val biomassDetails = record[biomassDetailsMultiset]
 
             ObservationMonitoringPlotResultsModel(
-                biomassDetails = record[biomassDetailsMultiset],
+                biomassDetails = biomassDetails,
+                biomassStats =
+                    if (
+                        record[OBSERVATIONS.OBSERVATION_TYPE_ID] in
+                            setOf(
+                                ObservationType.BiomassMeasurements,
+                                ObservationType.BaselineSurvey,
+                            )
+                    ) {
+                      BiomassStatsModel(
+                          maxTreeDbhCm = record[OBSERVATION_PLOT_RESULTS.MAX_TREE_DBH_CM],
+                          maxTreeHeightM = record[OBSERVATION_PLOT_RESULTS.MAX_TREE_HEIGHT_M],
+                          meanHerbaceousCoverPercent =
+                              biomassDetails?.herbaceousCoverPercent?.toBigDecimal(),
+                          meanTreeDbhCm = record[OBSERVATION_PLOT_RESULTS.MEAN_TREE_DBH_CM],
+                          meanTreeHeightM = record[OBSERVATION_PLOT_RESULTS.MEAN_TREE_HEIGHT_M],
+                          minTreeDbhCm = record[OBSERVATION_PLOT_RESULTS.MIN_TREE_DBH_CM],
+                          minTreeHeightM = record[OBSERVATION_PLOT_RESULTS.MIN_TREE_HEIGHT_M],
+                          numLargeTrees = record[OBSERVATION_PLOT_RESULTS.NUM_LARGE_TREES],
+                          numPlotsObserved =
+                              if (status == ObservationPlotStatus.Completed) 1 else null,
+                          numShrubSpecies = record[OBSERVATION_PLOT_RESULTS.NUM_SHRUB_SPECIES],
+                          numShrubs = record[OBSERVATION_PLOT_RESULTS.NUM_SHRUBS],
+                          numTreeSpecies = record[OBSERVATION_PLOT_RESULTS.NUM_TREE_SPECIES],
+                          numTrees = record[OBSERVATION_PLOT_RESULTS.NUM_TREES],
+                          shrubsPerHectare = record[OBSERVATION_PLOT_RESULTS.SHRUBS_PER_HECTARE],
+                          treesPerHectare = record[OBSERVATION_PLOT_RESULTS.TREES_PER_HECTARE],
+                      )
+                    } else {
+                      null
+                    },
                 boundary = record[monitoringPlotsBoundaryField] as Polygon,
                 claimedByName =
                     TerrawareUser.makeFullName(record[USERS.FIRST_NAME], record[USERS.LAST_NAME]),

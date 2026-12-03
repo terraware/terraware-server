@@ -36,6 +36,7 @@ class ObservationResultsStoreV2UpcomingTest : ObservationScenarioTest() {
     fun expectedPlot(monitoringPlotId: MonitoringPlotId, plotNumber: Long, isPermanent: Boolean) =
         ObservationMonitoringPlotResultsModel(
             biomassDetails = null,
+            biomassStats = null,
             boundary = monitoringPlotsDao.fetchOneById(monitoringPlotId)!!.boundary as Polygon,
             claimedByName = null,
             claimedByUserId = null,

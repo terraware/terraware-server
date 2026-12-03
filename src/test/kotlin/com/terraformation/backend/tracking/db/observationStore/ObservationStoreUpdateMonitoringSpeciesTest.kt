@@ -118,6 +118,7 @@ class ObservationStoreUpdateMonitoringSpeciesTest : DatabaseTest(), RunsAsDataba
                   totalExisting = existingCount,
               )
               plot(1) {
+                biomassStats(null)
                 survivalRate(percent(liveCount, density))
                 species(
                     0,

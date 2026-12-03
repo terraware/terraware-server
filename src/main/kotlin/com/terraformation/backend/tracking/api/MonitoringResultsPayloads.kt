@@ -17,6 +17,7 @@ import com.terraformation.backend.db.tracking.RecordedSpeciesCertainty
 import com.terraformation.backend.db.tracking.StratumId
 import com.terraformation.backend.db.tracking.SubstratumId
 import com.terraformation.backend.file.api.MediaKind
+import com.terraformation.backend.tracking.model.BiomassStatsModel
 import com.terraformation.backend.tracking.model.ObservationMonitoringPlotMediaModel
 import com.terraformation.backend.tracking.model.ObservationMonitoringPlotResultsModel
 import com.terraformation.backend.tracking.model.ObservationPlotCountRange
@@ -35,6 +36,89 @@ import java.time.Instant
 import java.time.LocalDate
 import org.locationtech.jts.geom.Point
 import org.locationtech.jts.geom.Polygon
+
+@Schema(
+    description =
+        "Biomass statistics for a monitoring plot or stratum in a biomass observation. Stratum " +
+            "values are aggregated from the stratum's observed plots and are null until the " +
+            "observation is completed or ended."
+)
+data class BiomassStatsPayload(
+    @Schema(description = "Maximum diameter at breast height in centimeters of a live tree.")
+    val maxTreeDbhCm: BigDecimal?,
+    @Schema(description = "Maximum height in meters of a live tree.")
+    val maxTreeHeightM: BigDecimal?,
+    @Schema(
+        description =
+            "Herbaceous cover percentage. For strata, the mean of the observed plots' values, " +
+                "skipping plots without a value."
+    )
+    val meanHerbaceousCoverPercent: BigDecimal?,
+    @Schema(
+        description =
+            "Mean diameter at breast height in centimeters of live trees. For strata, the mean " +
+                "of the observed plots' means."
+    )
+    val meanTreeDbhCm: BigDecimal?,
+    @Schema(
+        description =
+            "Mean height in meters of live trees. For strata, the mean of the observed plots' " +
+                "means."
+    )
+    val meanTreeHeightM: BigDecimal?,
+    @Schema(description = "Minimum diameter at breast height in centimeters of a live tree.")
+    val minTreeDbhCm: BigDecimal?,
+    @Schema(description = "Minimum height in meters of a live tree.")
+    val minTreeHeightM: BigDecimal?,
+    @Schema(
+        description =
+            "Number of live trees with a trunk DBH of at least 70 cm. Multi-trunk trees count once."
+    )
+    val numLargeTrees: Int?,
+    @Schema(
+        description =
+            "Number of plots the values were computed from. Always 1 for a completed plot."
+    )
+    val numPlotsObserved: Int?,
+    @Schema(description = "Number of distinct biomass species among the live shrubs.")
+    val numShrubSpecies: Int?,
+    @Schema(description = "Number of live shrubs.") //
+    val numShrubs: Int?,
+    @Schema(description = "Number of distinct biomass species among the live trees.")
+    val numTreeSpecies: Int?,
+    @Schema(description = "Number of live trees. Multi-trunk trees count once.") //
+    val numTrees: Int?,
+    @Schema(
+        description = "Live shrubs per hectare. For strata, the mean of the observed plots' values."
+    )
+    val shrubsPerHectare: BigDecimal?,
+    @Schema(
+        description =
+            "Live trees per hectare. Multi-trunk trees count once. For strata, the mean of the " +
+                "observed plots' values."
+    )
+    val treesPerHectare: BigDecimal?,
+) {
+  constructor(
+      model: BiomassStatsModel
+  ) : this(
+      maxTreeDbhCm = model.maxTreeDbhCm,
+      maxTreeHeightM = model.maxTreeHeightM,
+      meanHerbaceousCoverPercent = model.meanHerbaceousCoverPercent,
+      meanTreeDbhCm = model.meanTreeDbhCm,
+      meanTreeHeightM = model.meanTreeHeightM,
+      minTreeDbhCm = model.minTreeDbhCm,
+      minTreeHeightM = model.minTreeHeightM,
+      numLargeTrees = model.numLargeTrees,
+      numPlotsObserved = model.numPlotsObserved,
+      numShrubSpecies = model.numShrubSpecies,
+      numShrubs = model.numShrubs,
+      numTreeSpecies = model.numTreeSpecies,
+      numTrees = model.numTrees,
+      shrubsPerHectare = model.shrubsPerHectare,
+      treesPerHectare = model.treesPerHectare,
+  )
+}
 
 @Schema(description = "Information about observed plants of a particular species in a region.")
 data class ObservationSpeciesResultsPayload(
@@ -120,6 +204,10 @@ data class ObservationMonitoringPlotMediaPayload(
 
 data class ObservationMonitoringPlotResultsPayload(
     val biomassMeasurements: ExistingBiomassMeasurementPayload?,
+    @Schema(
+        description = "Biomass statistics for this plot. Null for plant monitoring observations."
+    )
+    val biomassStats: BiomassStatsPayload?,
     val boundary: Polygon,
     val claimedByName: String?,
     val claimedByUserId: UserId?,
@@ -230,6 +318,7 @@ data class ObservationMonitoringPlotResultsPayload(
       model: ObservationMonitoringPlotResultsModel
   ) : this(
       biomassMeasurements = model.biomassDetails?.let { ExistingBiomassMeasurementPayload.of(it) },
+      biomassStats = model.biomassStats?.let { BiomassStatsPayload(it) },
       boundary = model.boundary,
       claimedByName = model.claimedByName,
       claimedByUserId = model.claimedByUserId,

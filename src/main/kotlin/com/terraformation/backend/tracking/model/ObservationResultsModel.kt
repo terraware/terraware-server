@@ -25,6 +25,38 @@ import java.time.LocalDate
 import org.locationtech.jts.geom.Point
 import org.locationtech.jts.geom.Polygon
 
+/**
+ * Biomass statistics for a completed monitoring plot, or for a stratum in a non-ad-hoc observation,
+ * in a biomass measurements or baseline survey observation. Only live trees and shrubs are counted;
+ * a multi-trunk tree counts as one tree in [numTrees] and [treesPerHectare], and as one large tree
+ * in [numLargeTrees] if any of its live trunks has diameter at breast height of at least 70 cm.
+ * Height and diameter measurements use one value per live trunk.
+ *
+ * Stratum values are aggregated from the stratum's completed observation plots and are null until
+ * the observation is completed or ended. A plot's values are the same as aggregating that single
+ * plot, so [numPlotsObserved] is 1 for a completed plot.
+ */
+data class BiomassStatsModel(
+    val maxTreeDbhCm: BigDecimal?,
+    val maxTreeHeightM: BigDecimal?,
+    val meanHerbaceousCoverPercent: BigDecimal?,
+    /** For strata, the mean of the plots' mean DBHs, not a pooled mean across trees. */
+    val meanTreeDbhCm: BigDecimal?,
+    /** For strata, the mean of the plots' mean heights, not a pooled mean across trees. */
+    val meanTreeHeightM: BigDecimal?,
+    val minTreeDbhCm: BigDecimal?,
+    val minTreeHeightM: BigDecimal?,
+    val numLargeTrees: Int?,
+    /** Number of completed plots the values were computed from. */
+    val numPlotsObserved: Int?,
+    val numShrubSpecies: Int?,
+    val numShrubs: Int?,
+    val numTreeSpecies: Int?,
+    val numTrees: Int?,
+    val shrubsPerHectare: BigDecimal?,
+    val treesPerHectare: BigDecimal?,
+)
+
 data class ObservationMonitoringPlotMediaModel(
     val caption: String?,
     val contentType: String,
@@ -114,6 +146,8 @@ interface BaseMonitoringResult {
 
 data class ObservationMonitoringPlotResultsModel(
     val biomassDetails: ExistingBiomassDetailsModel?,
+    /** Biomass statistics for this plot. Null for plant monitoring observations. */
+    val biomassStats: BiomassStatsModel?,
     val boundary: Polygon,
     val claimedByName: String?,
     val claimedByUserId: UserId?,

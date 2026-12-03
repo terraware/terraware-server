@@ -21,6 +21,7 @@ import com.terraformation.backend.rectanglePolygon
 import com.terraformation.backend.tracking.model.BiomassQuadratModel
 import com.terraformation.backend.tracking.model.BiomassQuadratSpeciesModel
 import com.terraformation.backend.tracking.model.BiomassSpeciesModel
+import com.terraformation.backend.tracking.model.BiomassStatsModel
 import com.terraformation.backend.tracking.model.ExistingBiomassDetailsModel
 import com.terraformation.backend.tracking.model.ExistingRecordedTreeModel
 import com.terraformation.backend.tracking.model.ObservationMonitoringPlotResultsModel
@@ -1257,6 +1258,16 @@ class ObservationScenarioV2Test : ObservationScenarioTest() {
       val additionalSpeciesId = insertSpecies()
       insertObservationBiomassSpecies(speciesId = additionalSpeciesId)
       insertObservationBiomassAdditionalSpecies()
+      insertObservationPlotResult(
+          maxTreeDbhCm = BigDecimal("12.3"),
+          meanTreeHeightM = BigDecimal("8.0"),
+          minTreeDbhCm = BigDecimal("10.0"),
+          numLargeTrees = 0,
+          numShrubs = 1,
+          numTreeSpecies = 1,
+          numTrees = 2,
+          treesPerHectare = BigDecimal("4.4"),
+      )
 
       val expected =
           expectedAdHocResults(
@@ -1327,6 +1338,24 @@ class ObservationScenarioV2Test : ObservationScenarioTest() {
                                   )
                               ),
                       ),
+                  biomassStats =
+                      BiomassStatsModel(
+                          maxTreeDbhCm = BigDecimal("12.3"),
+                          maxTreeHeightM = null,
+                          meanHerbaceousCoverPercent = BigDecimal(25),
+                          meanTreeDbhCm = null,
+                          meanTreeHeightM = BigDecimal("8.0"),
+                          minTreeDbhCm = BigDecimal("10.0"),
+                          minTreeHeightM = null,
+                          numLargeTrees = 0,
+                          numPlotsObserved = 1,
+                          numShrubSpecies = null,
+                          numShrubs = 1,
+                          numTreeSpecies = 1,
+                          numTrees = 2,
+                          shrubsPerHectare = null,
+                          treesPerHectare = BigDecimal("4.4"),
+                      ),
               )
               .copy(
                   observationType = observationType,
@@ -1358,11 +1387,13 @@ class ObservationScenarioV2Test : ObservationScenarioTest() {
         areaHa: BigDecimal? = BigDecimal(2500),
         completedTime: Instant = Instant.EPOCH,
         biomassDetails: ExistingBiomassDetailsModel? = null,
+        biomassStats: BiomassStatsModel? = null,
     ) =
         ObservationResultsModel(
             adHocPlot =
                 ObservationMonitoringPlotResultsModel(
                     biomassDetails = biomassDetails,
+                    biomassStats = biomassStats,
                     boundary = rectanglePolygon(30),
                     claimedByName = "First Last",
                     claimedByUserId = user.userId,
