@@ -1,2 +1,4 @@
-06cda74b115 Record expected precision changes in plot settings history (#5573)
-74921163abe Expose stable event and field identities in the event list (#5572)
+4da331b8 SW-9449 Send email when planting season allocations change (#5576)
+6f769bbc SW-9449 Publish event when planting season allocations change (#5575)
+06cda74b Record expected precision changes in plot settings history (#5573)
+74921163 Expose stable event and field identities in the event list (#5572)
