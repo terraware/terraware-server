@@ -4946,6 +4946,17 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
           )
 
       if (orgAdmin) {
+        val rangeError =
+            assertThrows<IllegalArgumentException> {
+              store.updateProjectReportConfig(
+                  projectId = projectId,
+                  reportingStartDate = LocalDate.of(2025, Month.MAY, 5),
+                  reportingEndDate = LocalDate.of(2125, Month.MAY, 5),
+                  logframeUrl = null,
+              )
+            }
+        assertEquals("Reporting periods must be shorter than 100 years.", rangeError.message)
+
         insertReport(
             configId = configId,
             status = ReportStatus.Approved,

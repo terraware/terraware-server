@@ -110,6 +110,7 @@ import java.time.InstantSource
 import java.time.LocalDate
 import java.time.Month
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.Field
@@ -414,6 +415,16 @@ class ReportStore(
       val isStaff = currentUser().canManageProjectReportConfigs()
       if (!isStaff && !dslContext.fetchExists(PROJECT_REPORT_CONFIGS, projectConfigs)) {
         throw AccessDeniedException("No report configuration to update for project $projectId")
+      }
+
+      val maxReportingYears = 100L
+      if (
+          !isStaff &&
+              ChronoUnit.YEARS.between(reportingStartDate, reportingEndDate) >= maxReportingYears
+      ) {
+        throw IllegalArgumentException(
+            "Reporting periods must be shorter than $maxReportingYears years."
+        )
       }
 
       if (
