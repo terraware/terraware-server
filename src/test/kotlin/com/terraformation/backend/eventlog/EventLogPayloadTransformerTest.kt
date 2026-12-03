@@ -189,6 +189,7 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
             EventLogEntryPayload(
                 action = CreatedActionPayload(),
                 subject = subject(fileId, null),
+                eventId = uploadEntry.id,
                 timestamp = uploadEntry.createdTime,
                 userId = knownUserId,
                 userName = "Known User",
@@ -196,11 +197,13 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
             EventLogEntryPayload(
                 action =
                     FieldUpdatedActionPayload(
+                        fieldKey = "caption",
                         fieldName = "caption",
                         changedFrom = listOf("before"),
                         changedTo = listOf("after"),
                     ),
                 subject = subject(fileId, null),
+                eventId = editEntry.id,
                 timestamp = editEntry.createdTime,
                 userId = deletedUserId,
                 userName = "Former User",
@@ -208,6 +211,7 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
             EventLogEntryPayload(
                 action = CreatedActionPayload(),
                 subject = subject(deletedFileId, true),
+                eventId = uploadDeletedEntry.id,
                 timestamp = uploadDeletedEntry.createdTime,
                 userId = knownUserId,
                 userName = "Known User",
@@ -215,6 +219,7 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
             EventLogEntryPayload(
                 action = DeletedActionPayload(),
                 subject = subject(deletedFileId, true),
+                eventId = deleteEntry.id,
                 timestamp = deleteEntry.createdTime,
                 userId = deletedUserId,
                 userName = "Former User",
@@ -280,11 +285,14 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
     val action = Locales.SPANISH.use { transformer.toFieldUpdatedAction(subject, field) }
     assertEquals(
         FieldUpdatedActionPayload(
+            fieldKey = "notes",
             fieldName = "notas de campo",
             changedFrom = listOf("before"),
             changedTo = listOf("after"),
             calculatedValues =
-                listOf(CalculatedValuePayload("condiciones de la parcela", listOf("4"))),
+                listOf(
+                    CalculatedValuePayload("conditions", "condiciones de la parcela", listOf("4"))
+                ),
         ),
         action,
     )
@@ -320,6 +328,7 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
                         shortText = "Allocated species",
                         speciesId = speciesId,
                     ),
+                eventId = entry.id,
                 timestamp = entry.createdTime,
                 userId = knownUserId,
                 userName = "Known User",
@@ -381,6 +390,7 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
             EventLogEntryPayload(
                 action = CreatedActionPayload(),
                 subject = subject,
+                eventId = createEntry.id,
                 timestamp = createEntry.createdTime,
                 userId = knownUserId,
                 userName = "Known User",
@@ -388,11 +398,13 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
             EventLogEntryPayload(
                 action =
                     FieldUpdatedActionPayload(
+                        fieldKey = "collectionSiteName",
                         fieldName = "collection site name",
                         changedFrom = listOf("old"),
                         changedTo = listOf("new"),
                     ),
                 subject = subject,
+                eventId = updateEntry.id,
                 timestamp = updateEntry.createdTime,
                 userId = knownUserId,
                 userName = "Known User",
@@ -400,11 +412,13 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
             EventLogEntryPayload(
                 action =
                     FieldUpdatedActionPayload(
+                        fieldKey = "subsetWeightQuantity",
                         fieldName = "subset weight",
                         changedFrom = listOf("1 gram"),
                         changedTo = listOf("1,234.5 grams"),
                     ),
                 subject = subject,
+                eventId = updateEntry.id,
                 timestamp = updateEntry.createdTime,
                 userId = knownUserId,
                 userName = "Known User",
@@ -445,6 +459,7 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
             EventLogEntryPayload(
                 action =
                     FieldUpdatedActionPayload(
+                        fieldKey = "quantity",
                         fieldName = "quantity",
                         changedFrom = listOf("10 seeds"),
                         changedTo = listOf("1 seed"),
@@ -457,6 +472,7 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
                         fullText = "Accession 10",
                         shortText = "Accession",
                     ),
+                eventId = entry.id,
                 timestamp = entry.createdTime,
                 userId = knownUserId,
                 userName = "Known User",
@@ -468,6 +484,7 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
 
     assertEquals(
         FieldUpdatedActionPayload(
+            fieldKey = "quantity",
             fieldName = "cantidad",
             changedFrom = listOf("10 semillas"),
             changedTo = listOf("1 semilla"),
@@ -516,6 +533,7 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
             EventLogEntryPayload(
                 action = CreatedActionPayload(),
                 subject = subject,
+                eventId = uploadEntry.id,
                 timestamp = uploadEntry.createdTime,
                 userId = knownUserId,
                 userName = "Known User",
@@ -523,6 +541,7 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
             EventLogEntryPayload(
                 action = DeletedActionPayload(),
                 subject = subject,
+                eventId = deleteEntry.id,
                 timestamp = deleteEntry.createdTime,
                 userId = knownUserId,
                 userName = "Known User",
@@ -623,6 +642,7 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
                         )
                     ),
                 subject = subject,
+                eventId = createEntry.id,
                 timestamp = createEntry.createdTime,
                 userId = knownUserId,
                 userName = "Known User",
@@ -630,11 +650,13 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
             EventLogEntryPayload(
                 action =
                     FieldUpdatedActionPayload(
+                        fieldKey = "customPurpose",
                         fieldName = "custom purpose",
                         changedFrom = null,
                         changedTo = listOf("Sále"),
                     ),
                 subject = subject,
+                eventId = updateEntry.id,
                 timestamp = updateEntry.createdTime,
                 userId = knownUserId,
                 userName = "Known User",
@@ -642,11 +664,13 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
             EventLogEntryPayload(
                 action =
                     FieldUpdatedActionPayload(
+                        fieldKey = "notes",
                         fieldName = "notes",
                         changedFrom = listOf("a"),
                         changedTo = listOf("b"),
                     ),
                 subject = subject,
+                eventId = updateEntry.id,
                 timestamp = updateEntry.createdTime,
                 userId = knownUserId,
                 userName = "Known User",
@@ -654,11 +678,13 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
             EventLogEntryPayload(
                 action =
                     FieldUpdatedActionPayload(
+                        fieldKey = "withdrawnQuantity",
                         fieldName = "withdrawn quantity",
                         changedFrom = listOf("300 seeds"),
                         changedTo = listOf("250 seeds"),
                     ),
                 subject = subject,
+                eventId = updateEntry.id,
                 timestamp = updateEntry.createdTime,
                 userId = knownUserId,
                 userName = "Known User",
@@ -666,6 +692,7 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
             EventLogEntryPayload(
                 action = DeletedActionPayload(),
                 subject = subject,
+                eventId = deleteEntry.id,
                 timestamp = deleteEntry.createdTime,
                 userId = knownUserId,
                 userName = "Known User",
@@ -760,6 +787,7 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
                         )
                     ),
                 subject = subject,
+                eventId = createEntry.id,
                 timestamp = createEntry.createdTime,
                 userId = knownUserId,
                 userName = "Known User",
@@ -767,11 +795,13 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
             EventLogEntryPayload(
                 action =
                     FieldUpdatedActionPayload(
+                        fieldKey = "seedsTested",
                         fieldName = "seeds tested",
                         changedFrom = listOf("1"),
                         changedTo = listOf("2"),
                     ),
                 subject = subject,
+                eventId = updateEntry.id,
                 timestamp = updateEntry.createdTime,
                 userId = knownUserId,
                 userName = "Known User",
@@ -779,11 +809,13 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
             EventLogEntryPayload(
                 action =
                     FieldUpdatedActionPayload(
+                        fieldKey = "substrateNotes",
                         fieldName = "substrate notes",
                         changedFrom = listOf("Very sticky"),
                         changedTo = listOf("Still sticky"),
                     ),
                 subject = subject,
+                eventId = updateEntry.id,
                 timestamp = updateEntry.createdTime,
                 userId = knownUserId,
                 userName = "Known User",
@@ -791,6 +823,7 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
             EventLogEntryPayload(
                 action = DeletedActionPayload(),
                 subject = subject,
+                eventId = deleteEntry.id,
                 timestamp = deleteEntry.createdTime,
                 userId = knownUserId,
                 userName = "Known User",
@@ -862,6 +895,7 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
             EventLogEntryPayload(
                 action = CreatedActionPayload(),
                 subject = subject(photoFileId, "new.jpg", true),
+                eventId = addEntry.id,
                 timestamp = addEntry.createdTime,
                 userId = knownUserId,
                 userName = "Known User",
@@ -869,6 +903,7 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
             EventLogEntryPayload(
                 action = DeletedActionPayload(),
                 subject = subject(photoFileId, "new.jpg", true),
+                eventId = deleteEntry.id,
                 timestamp = deleteEntry.createdTime,
                 userId = knownUserId,
                 userName = "Known User",
@@ -876,11 +911,13 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
             EventLogEntryPayload(
                 action =
                     FieldUpdatedActionPayload(
+                        fieldKey = "photo",
                         fieldName = "photo",
                         changedFrom = listOf(replacedFileId.toString()),
                         changedTo = listOf(newFileId.toString()),
                     ),
                 subject = subject(newFileId, "pic.jpg", null),
+                eventId = replacedEntry.id,
                 timestamp = replacedEntry.createdTime,
                 userId = knownUserId,
                 userName = "Known User",
@@ -1073,6 +1110,7 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
 
     assertEquals(
         FieldUpdatedActionPayload(
+            fieldKey = "speciesName",
             fieldName = "species name",
             changedFrom = listOf("Old name"),
             changedTo = listOf("New name"),
@@ -1104,6 +1142,7 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
         EventLogEntryPayload(
             action =
                 FieldUpdatedActionPayload(
+                    fieldKey = "survivalRateIncludesTempPlots",
                     fieldName = "include temporary plots in survival rates",
                     changedFrom = listOf("false"),
                     changedTo = listOf("true"),
@@ -1114,6 +1153,7 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
                     plantingSiteId = plantingSiteId,
                     shortText = "Planting site",
                 ),
+            eventId = entry.id,
             timestamp = entry.createdTime,
             userId = knownUserId,
             userName = "Known User",
@@ -1144,6 +1184,7 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
         EventLogEntryPayload(
             action =
                 FieldUpdatedActionPayload(
+                    fieldKey = "observationStartDate",
                     fieldName = "observation",
                     changedFrom = listOf("2024-01-01"),
                     changedTo = null,
@@ -1156,6 +1197,7 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
                     plotNumber = 7,
                     shortText = "T0 observation",
                 ),
+            eventId = entry.id,
             timestamp = entry.createdTime,
             userId = knownUserId,
             userName = "Known User",
@@ -1200,11 +1242,13 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
             EventLogEntryPayload(
                 action =
                     FieldUpdatedActionPayload(
+                        fieldKey = "observationStartDate",
                         fieldName = "observation",
                         changedFrom = listOf("2024-01-01"),
                         changedTo = listOf("2024-01-01"),
                     ),
                 subject = subject,
+                eventId = entry.id,
                 timestamp = entry.createdTime,
                 userId = knownUserId,
                 userName = "Known User",
@@ -1212,11 +1256,13 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
             EventLogEntryPayload(
                 action =
                     FieldUpdatedActionPayload(
+                        fieldKey = "observationId",
                         fieldName = "observation ID",
                         changedFrom = listOf("3"),
                         changedTo = listOf("4"),
                     ),
                 subject = subject,
+                eventId = entry.id,
                 timestamp = entry.createdTime,
                 userId = knownUserId,
                 userName = "Known User",
@@ -1269,6 +1315,7 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
                 action =
                     CreatedActionPayload(listOf(CreatedFieldPayload("density", listOf("12.5")))),
                 subject = subject,
+                eventId = createdEntry.id,
                 timestamp = createdEntry.createdTime,
                 userId = knownUserId,
                 userName = "Known User",
@@ -1276,11 +1323,13 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
             EventLogEntryPayload(
                 action =
                     FieldUpdatedActionPayload(
+                        fieldKey = "density",
                         fieldName = "density",
                         changedFrom = listOf("12.5"),
                         changedTo = null,
                     ),
                 subject = subject,
+                eventId = updatedEntry.id,
                 timestamp = updatedEntry.createdTime,
                 userId = knownUserId,
                 userName = "Known User",
@@ -1305,6 +1354,7 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
         EventLogEntryPayload(
             action = CreatedActionPayload(listOf(CreatedFieldPayload("density", listOf("12,5")))),
             subject = frenchSubject,
+            eventId = frenchEntry.id,
             timestamp = frenchEntry.createdTime,
             userId = knownUserId,
             userName = "Known User",
@@ -1326,6 +1376,7 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
         EventLogEntryPayload(
             action = CreatedActionPayload(listOf(CreatedFieldPayload("density", listOf("1.0001")))),
             subject = subject,
+            eventId = highPrecisionEntry.id,
             timestamp = highPrecisionEntry.createdTime,
             userId = knownUserId,
             userName = "Known User",
@@ -1379,6 +1430,7 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
                 action =
                     CreatedActionPayload(listOf(CreatedFieldPayload("density", listOf("12.5")))),
                 subject = subject,
+                eventId = createdEntry.id,
                 timestamp = createdEntry.createdTime,
                 userId = knownUserId,
                 userName = "Known User",
@@ -1386,11 +1438,13 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
             EventLogEntryPayload(
                 action =
                     FieldUpdatedActionPayload(
+                        fieldKey = "density",
                         fieldName = "density",
                         changedFrom = listOf("12.5"),
                         changedTo = null,
                     ),
                 subject = subject,
+                eventId = updatedEntry.id,
                 timestamp = updatedEntry.createdTime,
                 userId = knownUserId,
                 userName = "Known User",
@@ -1444,17 +1498,20 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
             EventLogEntryPayload(
                 action =
                     FieldUpdatedActionPayload(
+                        fieldKey = "plotPrecisionLevel",
                         fieldName = if (locale == "es") "nivel de precisión" else "precision level",
                         changedFrom = listOf(if (locale == "es") "Baja" else "Low"),
                         changedTo = listOf(if (locale == "es") "Media" else "Medium"),
                         calculatedValues =
                             listOf(
                                 CalculatedValuePayload(
+                                    "numPermanentPlots",
                                     if (locale == "es") "parcelas permanentes"
                                     else "permanent plots",
                                     listOf(numPermanentPlots.toString()),
                                 ),
                                 CalculatedValuePayload(
+                                    "numTemporaryPlots",
                                     if (locale == "es") "parcelas temporales"
                                     else "temporary plots",
                                     listOf(numTemporaryPlots.toString()),
@@ -1478,6 +1535,7 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
                         observationId = observationId,
                         measuredVariability = BigDecimal("32.5"),
                     ),
+                eventId = entry.id,
                 timestamp = entry.createdTime,
                 userId = knownUserId,
                 userName = "Known User",

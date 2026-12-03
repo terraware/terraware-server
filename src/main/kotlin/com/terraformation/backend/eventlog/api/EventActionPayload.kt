@@ -3,6 +3,7 @@ package com.terraformation.backend.eventlog.api
 import com.fasterxml.jackson.annotation.JsonInclude
 import com.fasterxml.jackson.annotation.JsonTypeInfo
 import com.fasterxml.jackson.annotation.JsonTypeName
+import io.swagger.v3.oas.annotations.media.Schema
 
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, include = JsonTypeInfo.As.PROPERTY, property = "type")
 sealed interface EventActionPayload
@@ -26,6 +27,9 @@ class DeletedActionPayload : EventActionPayload {
 
 @JsonTypeName("FieldUpdated")
 data class FieldUpdatedActionPayload(
+    @Schema(description = "Stable field key, independent of locale.") //
+    val fieldKey: String,
+    @Schema(description = "Localized field name.") //
     val fieldName: String,
     val changedFrom: List<String>?,
     val changedTo: List<String>?,
@@ -33,4 +37,10 @@ data class FieldUpdatedActionPayload(
     val calculatedValues: List<CalculatedValuePayload>? = null,
 ) : EventActionPayload
 
-data class CalculatedValuePayload(val fieldName: String, val value: List<String>)
+data class CalculatedValuePayload(
+    @Schema(description = "Stable field key, independent of locale.") //
+    val fieldKey: String,
+    @Schema(description = "Localized field name.") //
+    val fieldName: String,
+    val value: List<String>,
+)

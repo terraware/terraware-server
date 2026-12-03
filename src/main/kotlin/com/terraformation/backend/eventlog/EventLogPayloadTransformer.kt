@@ -109,6 +109,7 @@ class EventLogPayloadTransformer(
         getActions(entry.event, subject).map { action ->
           EventLogEntryPayload(
               action = action,
+              eventId = entry.id,
               subject = subject,
               timestamp = entry.createdTime,
               userId = entry.createdBy,
@@ -229,6 +230,7 @@ class EventLogPayloadTransformer(
       field: FieldsUpdatedPersistentEvent.UpdatedField,
   ): FieldUpdatedActionPayload =
       FieldUpdatedActionPayload(
+          fieldKey = field.fieldName,
           fieldName = messages.eventSubjectFieldName(subject::class, field.fieldName),
           changedFrom = field.changedFrom,
           changedTo = field.changedTo,
@@ -237,8 +239,9 @@ class EventLogPayloadTransformer(
                   .takeIf { it.isNotEmpty() }
                   ?.map {
                     CalculatedValuePayload(
-                        messages.eventSubjectFieldName(subject::class, it.fieldName),
-                        it.value,
+                        fieldKey = it.fieldName,
+                        fieldName = messages.eventSubjectFieldName(subject::class, it.fieldName),
+                        value = it.value,
                     )
                   },
       )
