@@ -335,6 +335,9 @@ data class IndividualUser(
 
   override fun canManageProjectReportConfigs() = isAcceleratorAdmin()
 
+  override fun canManageProjectReportConfigs(projectId: ProjectId) =
+      isAcceleratorAdmin() || isProjectOrganizationAdmin(projectId)
+
   override fun canMovePlantingSiteToAnyOrg(plantingSiteId: PlantingSiteId) =
       canUpdatePlantingSite(plantingSiteId) && isSuperAdmin()
 

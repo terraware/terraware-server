@@ -105,6 +105,8 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertDoesNotThrow
 import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.security.access.AccessDeniedException
 
 class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
@@ -4536,7 +4538,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
   @Nested
   inner class UpdateProjectReportConfig {
     @Test
-    fun `throws exception for non accelerator admin users`() {
+    fun `denies config ID updates by org admins and project updates outside their authority`() {
       deleteUserGlobalRole(role = GlobalRole.AcceleratorAdmin)
 
       val configId = insertProjectReportConfig()
@@ -4550,13 +4552,21 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
         )
       }
 
-      assertThrows<AccessDeniedException> {
-        store.updateProjectReportConfig(
-            projectId = projectId,
-            reportingStartDate = LocalDate.of(2025, Month.MAY, 5),
-            reportingEndDate = LocalDate.of(2026, Month.MARCH, 29),
-            logframeUrl = null,
-        )
+      val foreignOrgId = insertOrganization()
+      val foreignProjectId = insertProject(organizationId = foreignOrgId)
+      insertOrganizationUser(organizationId = foreignOrgId, role = Role.Contributor)
+      for (deniedProjectId in listOf(foreignProjectId, projectId)) {
+        if (deniedProjectId == projectId) {
+          insertOrganizationUser(organizationId = organizationId, role = Role.Contributor)
+        }
+        assertThrows<AccessDeniedException> {
+          store.updateProjectReportConfig(
+              projectId = deniedProjectId,
+              reportingStartDate = LocalDate.of(2025, Month.MAY, 5),
+              reportingEndDate = LocalDate.of(2026, Month.MARCH, 29),
+              logframeUrl = null,
+          )
+        }
       }
     }
 
@@ -4901,8 +4911,12 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       )
     }
 
-    @Test
-    fun `updates all configs by projectId`() {
+    @ParameterizedTest
+    @ValueSource(booleans = [false, true])
+    fun `updates all configs by projectId as an accelerator admin or org admin`(orgAdmin: Boolean) {
+      if (orgAdmin) {
+        deleteUserGlobalRole(role = GlobalRole.AcceleratorAdmin)
+      }
       deleteProjectAcceleratorDetails(projectId)
       insertProjectAcceleratorDetails(
           projectId = projectId,
@@ -4916,6 +4930,29 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               reportingStartDate = LocalDate.of(2025, Month.MAY, 5),
               reportingEndDate = LocalDate.of(2026, Month.MARCH, 29),
           )
+
+      if (orgAdmin) {
+        insertReport(
+            configId = configId,
+            status = ReportStatus.Approved,
+            startDate = LocalDate.of(2026, Month.JANUARY, 1),
+            endDate = LocalDate.of(2026, Month.MARCH, 29),
+        )
+
+        val error =
+            assertThrows<IllegalArgumentException> {
+              store.updateProjectReportConfig(
+                  projectId = projectId,
+                  reportingStartDate = LocalDate.of(2025, Month.MAY, 5),
+                  reportingEndDate = LocalDate.of(2026, Month.MARCH, 30),
+                  logframeUrl = null,
+              )
+            }
+        assertEquals(
+            "End date can't be before 2026-03-31, because reports up to that date have already been submitted.",
+            error.message,
+        )
+      }
 
       store.updateProjectReportConfig(
           projectId = projectId,

@@ -374,6 +374,8 @@ interface TerrawareUser : Principal, UserDetails {
 
   fun canManageProjectReportConfigs(): Boolean = defaultPermission
 
+  fun canManageProjectReportConfigs(projectId: ProjectId): Boolean = defaultPermission
+
   fun canMovePlantingSiteToAnyOrg(plantingSiteId: PlantingSiteId): Boolean = defaultPermission
 
   fun canNotifyUpcomingReports(): Boolean = defaultPermission

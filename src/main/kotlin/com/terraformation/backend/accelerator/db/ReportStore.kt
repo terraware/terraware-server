@@ -406,9 +406,37 @@ class ReportStore(
       reportingEndDate: LocalDate,
       logframeUrl: URI?,
   ) {
-    requirePermissions { manageProjectReportConfigs() }
+    requirePermissions { manageProjectReportConfigs(projectId) }
 
     dslContext.transaction { _ ->
+      if (
+          !currentUser().canManageProjectReportConfigs() &&
+              dslContext.fetchExists(
+                  PROJECT_REPORT_CONFIGS,
+                  PROJECT_REPORT_CONFIGS.PROJECT_ID.eq(projectId),
+                  PROJECT_REPORT_CONFIGS.REPORTING_END_DATE.ne(reportingEndDate),
+              )
+      ) {
+        val latestSubmittedEndDate =
+            dslContext
+                .select(DSL.max(REPORTS.END_DATE))
+                .from(REPORTS)
+                .where(
+                    REPORTS.PROJECT_ID.eq(projectId),
+                    REPORTS.STATUS_ID.`in`(ReportStatus.Submitted, ReportStatus.Approved),
+                )
+                .fetchOne(0, LocalDate::class.java)
+
+        if (latestSubmittedEndDate != null) {
+          val quarterEnd =
+              getStartOfReportingPeriod(latestSubmittedEndDate).plusMonths(3).minusDays(1)
+          if (reportingEndDate.isBefore(quarterEnd)) {
+            throw IllegalArgumentException(
+                "End date can't be before $quarterEnd, because reports up to that date have already been submitted."
+            )
+          }
+        }
+      }
       updateConfigDatesByCondition(
           PROJECT_REPORT_CONFIGS.PROJECT_ID.eq(projectId),
           reportingStartDate,
