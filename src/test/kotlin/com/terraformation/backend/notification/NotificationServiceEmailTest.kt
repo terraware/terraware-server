@@ -127,11 +127,13 @@ import com.terraformation.backend.multiPolygon
 import com.terraformation.backend.plantingmanagement.ExistingPlantingSeasonModel
 import com.terraformation.backend.plantingmanagement.ExistingPlantingSeasonScheduledDateModel
 import com.terraformation.backend.plantingmanagement.PlantingSeasonSpeciesTargetModel
+import com.terraformation.backend.plantingmanagement.db.PlantingSeasonAllocatedSpeciesStore
 import com.terraformation.backend.plantingmanagement.db.PlantingSeasonScheduledDateNotFoundException
 import com.terraformation.backend.plantingmanagement.db.PlantingSeasonScheduledDatesStore
 import com.terraformation.backend.plantingmanagement.db.PlantingSeasonSpeciesTargetsStore
 import com.terraformation.backend.plantingmanagement.db.PlantingSeasonStore
 import com.terraformation.backend.plantingmanagement.event.RateLimitedPlantingDateRequestSubmittedEvent
+import com.terraformation.backend.plantingmanagement.event.RateLimitedPlantingSeasonAllocationQuantitiesChangedEvent
 import com.terraformation.backend.plantingmanagement.event.RateLimitedPlantingSeasonTargetQuantitiesChangedEvent
 import com.terraformation.backend.polygon
 import com.terraformation.backend.report.event.SeedFundReportCreatedEvent
@@ -227,6 +229,7 @@ internal class NotificationServiceEmailTest {
   private val observationStore: ObservationStore = mockk()
   private val organizationStore: OrganizationStore = mockk()
   private val parentFetcher: ParentFetcher = mockk()
+  private val plantingSeasonAllocatedSpeciesStore: PlantingSeasonAllocatedSpeciesStore = mockk()
   private val plantingSeasonScheduledDatesStore: PlantingSeasonScheduledDatesStore = mockk()
   private val plantingSeasonSpeciesTargetsStore: PlantingSeasonSpeciesTargetsStore = mockk()
   private val plantingSeasonStore: PlantingSeasonStore = mockk()
@@ -301,6 +304,7 @@ internal class NotificationServiceEmailTest {
           observationStore,
           organizationStore,
           parentFetcher,
+          plantingSeasonAllocatedSpeciesStore,
           plantingSeasonScheduledDatesStore,
           plantingSeasonSpeciesTargetsStore,
           plantingSeasonStore,
@@ -1639,6 +1643,83 @@ internal class NotificationServiceEmailTest {
     assertBodyContains(">12<", "Old quantity")
     assertBodyContains(">0<", "Removed target quantity")
     assertRecipientsEqual(organizationRecipients)
+  }
+
+  @ParameterizedTest
+  @CsvSource("false, false, 0", "true, false, 1", "false, true, 1", "true, true, 1")
+  fun `rateLimitedPlantingSeasonAllocationQuantitiesChangedEvent lists changes using current quantities including removed species`(
+      nurseryOptIn: Boolean,
+      plantingOptIn: Boolean,
+      expectedCount: Int,
+  ) {
+    every { emailNotificationSettingsStore.isOptedIn(any(), any()) } answers
+        {
+          val categories = secondArg<Set<EmailNotificationCategory>>()
+          (nurseryOptIn && EmailNotificationCategory.Nursery in categories) ||
+              (plantingOptIn && EmailNotificationCategory.PlantingAndObservations in categories)
+        }
+    every { speciesStore.fetchScientificNames(organization.id, any()) } returns
+        mapOf(
+            species.id to species.scientificName,
+            SpeciesId(2) to "Removed species",
+            SpeciesId(3) to "Unchanged species",
+        )
+    every { plantingSeasonAllocatedSpeciesStore.fetchQuantities(plantingSeason.id) } returns
+        mapOf(species.id to 31, SpeciesId(3) to 7)
+
+    service.on(
+        RateLimitedPlantingSeasonAllocationQuantitiesChangedEvent(
+            changes =
+                listOf(
+                    RateLimitedPlantingSeasonAllocationQuantitiesChangedEvent.Change(
+                        newQuantity = 25,
+                        oldQuantity = 12,
+                        speciesId = species.id,
+                    ),
+                    RateLimitedPlantingSeasonAllocationQuantitiesChangedEvent.Change(
+                        newQuantity = 40,
+                        oldQuantity = 30,
+                        speciesId = SpeciesId(2),
+                    ),
+                    RateLimitedPlantingSeasonAllocationQuantitiesChangedEvent.Change(
+                        newQuantity = 9,
+                        oldQuantity = 7,
+                        speciesId = SpeciesId(3),
+                    ),
+                ),
+            organizationId = organization.id,
+            plantingSeasonId = plantingSeason.id,
+            plantingSiteId = plantingSite.id,
+        )
+    )
+
+    for (recipient in organizationRecipients) {
+      assertEquals(expectedCount, sentMessages[recipient]?.size ?: 0, "Email count for $recipient")
+    }
+    if (expectedCount == 0) {
+      assertNoMessageSent()
+      return
+    }
+
+    assertSubjectContains(
+        "Species allocated to ${plantingSeason.name} for ${plantingSite.name} changed"
+    )
+    assertBodyContains(
+        "Species allocated to ${plantingSeason.name} for ${plantingSite.name} were changed."
+    )
+    assertBodyContains(species.scientificName, "Species name")
+    assertBodyContains(">12<", "Old quantity")
+    assertBodyContains(">31<", "Current quantity")
+    assertBodyNotContains(">25<", "Stale quantity")
+    assertBodyContains("Removed species", "Removed species name")
+    assertBodyContains(">0<", "Removed allocation quantity")
+    assertBodyNotContains("Unchanged species", "Species whose quantity was changed back")
+    assertBodyContains(
+        webAppUrls.fullPlantingSeason(organization.id, plantingSeason.id),
+        "Link URL",
+    )
+    assertRecipientsEqual(organizationRecipients)
+    assertIsEventListener<RateLimitedPlantingSeasonAllocationQuantitiesChangedEvent>(service)
   }
 
   @Test

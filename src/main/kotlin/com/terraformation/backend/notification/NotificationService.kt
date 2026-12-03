@@ -94,6 +94,7 @@ import com.terraformation.backend.email.model.ObservationUpcoming
 import com.terraformation.backend.email.model.ParticipantProjectSpeciesAdded
 import com.terraformation.backend.email.model.ParticipantProjectSpeciesEdited
 import com.terraformation.backend.email.model.PlantingDateWithdrawalRequested
+import com.terraformation.backend.email.model.PlantingSeasonAllocationQuantitiesChanged
 import com.terraformation.backend.email.model.PlantingSeasonNotScheduled
 import com.terraformation.backend.email.model.PlantingSeasonNotScheduledSupport
 import com.terraformation.backend.email.model.PlantingSeasonRescheduled
@@ -120,12 +121,14 @@ import com.terraformation.backend.i18n.use
 import com.terraformation.backend.log.perClassLogger
 import com.terraformation.backend.nursery.event.NurserySeedlingBatchReadyEvent
 import com.terraformation.backend.plantingmanagement.ExistingPlantingSeasonModel
+import com.terraformation.backend.plantingmanagement.db.PlantingSeasonAllocatedSpeciesStore
 import com.terraformation.backend.plantingmanagement.db.PlantingSeasonNotFoundException
 import com.terraformation.backend.plantingmanagement.db.PlantingSeasonScheduledDateNotFoundException
 import com.terraformation.backend.plantingmanagement.db.PlantingSeasonScheduledDatesStore
 import com.terraformation.backend.plantingmanagement.db.PlantingSeasonSpeciesTargetsStore
 import com.terraformation.backend.plantingmanagement.db.PlantingSeasonStore
 import com.terraformation.backend.plantingmanagement.event.RateLimitedPlantingDateRequestSubmittedEvent
+import com.terraformation.backend.plantingmanagement.event.RateLimitedPlantingSeasonAllocationQuantitiesChangedEvent
 import com.terraformation.backend.plantingmanagement.event.RateLimitedPlantingSeasonTargetQuantitiesChangedEvent
 import com.terraformation.backend.report.event.SeedFundReportCreatedEvent
 import com.terraformation.backend.seedbank.event.AccessionDryingEndEvent
@@ -199,6 +202,7 @@ class NotificationService(
     private val observationStore: ObservationStore,
     private val organizationStore: OrganizationStore,
     private val parentFetcher: ParentFetcher,
+    private val plantingSeasonAllocatedSpeciesStore: PlantingSeasonAllocatedSpeciesStore,
     private val plantingSeasonScheduledDatesStore: PlantingSeasonScheduledDatesStore,
     private val plantingSeasonSpeciesTargetsStore: PlantingSeasonSpeciesTargetsStore,
     private val plantingSeasonStore: PlantingSeasonStore,
@@ -1526,6 +1530,61 @@ class NotificationService(
           )
 
       sendToOrganization(event.organizationId, emailContent = emailContent)
+    }
+  }
+
+  @EventListener
+  fun on(event: RateLimitedPlantingSeasonAllocationQuantitiesChangedEvent) {
+    if (event.changes.isEmpty()) {
+      return
+    }
+
+    systemUser.run {
+      val plantingSeason = fetchPlantingSeasonOrNull(event.plantingSeasonId) ?: return@run
+      val plantingSite =
+          plantingSiteStore.fetchSiteById(event.plantingSiteId, PlantingSiteDepth.Site)
+
+      val currentQuantities =
+          plantingSeasonAllocatedSpeciesStore.fetchQuantities(event.plantingSeasonId)
+      val speciesNames =
+          speciesStore.fetchScientificNames(
+              event.organizationId,
+              event.changes.map { it.speciesId },
+          )
+
+      val changes =
+          event.changes
+              .mapNotNull { change ->
+                val speciesName = speciesNames[change.speciesId] ?: return@mapNotNull null
+                val newQuantity = currentQuantities[change.speciesId] ?: 0
+
+                if (newQuantity != change.oldQuantity) {
+                  PlantingSeasonAllocationQuantitiesChanged.Change(
+                      newQuantity = newQuantity,
+                      oldQuantity = change.oldQuantity,
+                      speciesName = speciesName,
+                  )
+                } else {
+                  null
+                }
+              }
+              .sortedBy { it.speciesName }
+
+      if (changes.isNotEmpty()) {
+        val emailContent =
+            PlantingSeasonAllocationQuantitiesChanged(
+                config = config,
+                changes = changes,
+                plantingSeasonName = plantingSeason.name,
+                plantingSeasonUrl =
+                    webAppUrls
+                        .fullPlantingSeason(event.organizationId, event.plantingSeasonId)
+                        .toString(),
+                plantingSiteName = plantingSite.name,
+            )
+
+        sendToOrganization(event.organizationId, emailContent = emailContent)
+      }
     }
   }
 
