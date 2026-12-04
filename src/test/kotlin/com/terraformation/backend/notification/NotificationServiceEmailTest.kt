@@ -15,6 +15,7 @@ import com.terraformation.backend.accelerator.event.DeliverableReadyForReviewEve
 import com.terraformation.backend.accelerator.event.DeliverableStatusUpdatedEvent
 import com.terraformation.backend.accelerator.event.ParticipantProjectSpeciesAddedToProjectNotificationDueEvent
 import com.terraformation.backend.accelerator.event.ParticipantProjectSpeciesApprovedSpeciesEditedNotificationDueEvent
+import com.terraformation.backend.accelerator.event.PartnerProjectIndicatorAddedEvent
 import com.terraformation.backend.accelerator.event.RateLimitedAcceleratorReportSubmittedEvent
 import com.terraformation.backend.accelerator.model.DeliverableSubmissionModel
 import com.terraformation.backend.accelerator.model.ExistingActivityModel
@@ -1964,6 +1965,33 @@ internal class NotificationServiceEmailTest {
     assertSubjectContains(report.prefix, message = message)
     assertBodyContains(report.prefix, message = message)
     assertRecipientsEqual(setOf(tfContactEmail1, tfContactEmail2, acceleratorUser.email))
+  }
+
+  @Test
+  fun `partner indicator added email respects accelerator notification opt out`() {
+    val optedOutId = UserId(1234)
+    val optedOut = userForEmail("opted-out@example.com", optedOutId)
+    every {
+      userStore.fetchWithGlobalRoles(setOf(GlobalRole.AcceleratorAdmin, GlobalRole.SuperAdmin))
+    } returns listOf(acceleratorUser, optedOut)
+    every {
+      emailNotificationSettingsStore.isOptedIn(
+          optedOutId,
+          setOf(EmailNotificationCategory.Accelerator),
+      )
+    } returns false
+
+    service.on(PartnerProjectIndicatorAddedEvent("Avery", "Seedlings Planted", project.id))
+
+    assertRecipientsEqual(setOf(acceleratorUser.email))
+    val message = sentMessageFor(acceleratorUser.email)
+    assertSubjectContains("New indicator added for ${project.name}", message = message)
+    assertBodyContains("Avery added Seedlings Planted.", message = message)
+    assertBodyContains(
+        "https://test.terraware.io/accelerator/projects/${project.id.value}/reports/indicators",
+        "Console Indicators link",
+        message = message,
+    )
   }
 
   @Test

@@ -174,6 +174,21 @@ class Messages {
     )
   }
 
+  fun partnerProjectIndicatorAdded(
+      actorName: String,
+      indicatorName: String,
+      projectName: String,
+  ): NotificationMessage =
+      NotificationMessage(
+          title = getMessage("notification.acceleratorReport.indicatorAdded.title", projectName),
+          body =
+              getMessage(
+                  "notification.acceleratorReport.indicatorAdded.body",
+                  actorName,
+                  indicatorName,
+              ),
+      )
+
   fun acceleratorReportPublished(
       projectDealName: String,
       reportPrefix: String,

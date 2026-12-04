@@ -1,5 +1,6 @@
 package com.terraformation.backend.notification
 
+import com.terraformation.backend.accelerator.PartnerReportingNotifier.Companion.acceleratorAdminRoles
 import com.terraformation.backend.accelerator.ProjectAcceleratorDetailsService
 import com.terraformation.backend.accelerator.db.ActivityStore
 import com.terraformation.backend.accelerator.db.DeliverableStore
@@ -15,6 +16,7 @@ import com.terraformation.backend.accelerator.event.DeliverableStatusUpdatedEven
 import com.terraformation.backend.accelerator.event.ModuleEventStartingEvent
 import com.terraformation.backend.accelerator.event.ParticipantProjectSpeciesAddedToProjectNotificationDueEvent
 import com.terraformation.backend.accelerator.event.ParticipantProjectSpeciesApprovedSpeciesEditedNotificationDueEvent
+import com.terraformation.backend.accelerator.event.PartnerProjectIndicatorAddedEvent
 import com.terraformation.backend.accelerator.event.RateLimitedAcceleratorReportSubmittedEvent
 import com.terraformation.backend.config.TerrawareServerConfig
 import com.terraformation.backend.customer.db.FacilityStore
@@ -93,6 +95,7 @@ import com.terraformation.backend.email.model.ObservationStarted
 import com.terraformation.backend.email.model.ObservationUpcoming
 import com.terraformation.backend.email.model.ParticipantProjectSpeciesAdded
 import com.terraformation.backend.email.model.ParticipantProjectSpeciesEdited
+import com.terraformation.backend.email.model.PartnerProjectIndicatorAdded
 import com.terraformation.backend.email.model.PlantingDateWithdrawalRequested
 import com.terraformation.backend.email.model.PlantingSeasonAllocationQuantitiesChanged
 import com.terraformation.backend.email.model.PlantingSeasonNotScheduled
@@ -1211,6 +1214,36 @@ class NotificationService(
   }
 
   @EventListener
+  fun on(event: PartnerProjectIndicatorAddedEvent) {
+    systemUser.run {
+      val projectName = projectStore.fetchOneById(event.projectId).name
+      val appContent =
+          AppContent(
+              notificationType = NotificationType.PartnerProjectIndicatorAdded,
+              localUrl = webAppUrls.acceleratorConsoleReportIndicators(event.projectId),
+              renderMessage = {
+                messages.partnerProjectIndicatorAdded(
+                    event.actorName,
+                    event.indicatorName,
+                    projectName,
+                )
+              },
+          )
+      val emailContent =
+          PartnerProjectIndicatorAdded(
+              config = config,
+              actorName = event.actorName,
+              indicatorName = event.indicatorName,
+              projectName = projectName,
+              indicatorsUrl =
+                  webAppUrls.fullAcceleratorConsoleReportIndicators(event.projectId).toString(),
+          )
+
+      sendToAcceleratorAdmins(appContent, emailContent)
+    }
+  }
+
+  @EventListener
   fun on(event: AcceleratorReportPublishedEvent) {
     systemUser.run {
       val report = reportStore.fetchOne(event.reportId)
@@ -1815,6 +1848,12 @@ class NotificationService(
       appContent?.let { dispatchApp(recipients, it, appOrgId = null) }
       emailContent?.let { dispatchEmail(recipients, it, requireOptIn = false) }
     }
+  }
+
+  private fun sendToAcceleratorAdmins(appContent: AppContent, emailContent: EmailTemplateModel) {
+    val recipients = userStore.fetchWithGlobalRoles(acceleratorAdminRoles)
+    dispatchApp(recipients, appContent, appOrgId = null)
+    dispatchEmail(recipients, emailContent, requireOptIn = true)
   }
 
   private fun sendToProjectInternalUsers(
