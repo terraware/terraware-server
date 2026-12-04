@@ -4593,6 +4593,33 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
   @Nested
   inner class UpdateProjectReportConfig {
     @Test
+    fun `limits reporting dates to 100 years apart`() {
+      val startDate = LocalDate.of(2024, Month.FEBRUARY, 29)
+      val maxEndDate = LocalDate.of(2124, Month.FEBRUARY, 29)
+      val invalidEndDate = maxEndDate.plusDays(1)
+
+      assertThrows<IllegalArgumentException> {
+        store.updateProjectReportConfig(projectId, startDate, invalidEndDate, null)
+      }
+      assertTableEmpty(PROJECT_REPORT_CONFIGS)
+
+      store.updateProjectReportConfig(projectId, startDate, maxEndDate, null)
+      val configId = store.fetchProjectReportConfigs(projectId).single().id
+
+      assertThrows<IllegalArgumentException> {
+        store.updateProjectReportConfig(configId, startDate, invalidEndDate, null)
+      }
+      assertTableEquals(
+          ProjectReportConfigsRecord(
+              id = configId,
+              projectId = projectId,
+              reportingStartDate = startDate,
+              reportingEndDate = maxEndDate,
+          )
+      )
+    }
+
+    @Test
     fun `denies updates outside the organization admin's project and configuration scope`() {
       deleteUserGlobalRole(role = GlobalRole.AcceleratorAdmin)
 
