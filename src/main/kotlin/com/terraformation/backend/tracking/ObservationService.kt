@@ -46,7 +46,6 @@ import com.terraformation.backend.tracking.db.ObservationNotStartedException
 import com.terraformation.backend.tracking.db.ObservationPlotNotFoundException
 import com.terraformation.backend.tracking.db.ObservationPlotStore
 import com.terraformation.backend.tracking.db.ObservationPlotsUnavailableException
-import com.terraformation.backend.tracking.db.ObservationRescheduleStateException
 import com.terraformation.backend.tracking.db.ObservationResultsInvalidator
 import com.terraformation.backend.tracking.db.ObservationStore
 import com.terraformation.backend.tracking.db.PlantingSiteNotDetailedException
@@ -641,23 +640,12 @@ class ObservationService(
   ) {
     requirePermissions { rescheduleObservation(observationId) }
 
-    val observation = observationStore.fetchObservationById(observationId)
+    val plantingSiteId =
+        parentFetcher.getPlantingSiteId(observationId)
+            ?: throw ObservationNotFoundException(observationId)
+    validateSchedule(plantingSiteId, startDate, endDate)
 
-    validateSchedule(observation.plantingSiteId, startDate, endDate)
-
-    if (observation.state == ObservationState.Completed) {
-      throw ObservationRescheduleStateException(observationId)
-    }
-
-    if (observation.state != ObservationState.Upcoming) {
-      val plotCounts = observationPlotStore.countPlots(observationId)
-      // check for no observed plots
-      if (plotCounts.totalPlots != plotCounts.totalIncomplete) {
-        throw ObservationRescheduleStateException(observationId)
-      }
-    }
-
-    observationStore.rescheduleObservation(observationId, startDate, endDate)
+    val observation = observationStore.rescheduleObservation(observationId, startDate, endDate)
     eventPublisher.publishEvent(
         ObservationRescheduledEvent(
             observation,

@@ -2703,7 +2703,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
         "InProgress,BaselineSurvey",
         "Overdue,BaselineSurvey",
     )
-    fun `reschedules an In-Progress or Overdue observation if there are no observed plots`(
+    fun `moves an In-Progress or Overdue observation with no observed plots to Upcoming`(
         state: ObservationState,
         observationType: ObservationType,
     ) {
@@ -2712,11 +2712,17 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
       insertSubstratum()
       insertMonitoringPlot()
 
-      val observationId = insertObservation(observationType = observationType, state = state)
+      val observationId =
+          insertObservation(
+              endDate = LocalDate.EPOCH.plusDays(if (state == ObservationState.Overdue) -1 else 1),
+              observationType = observationType,
+              startDate = LocalDate.EPOCH.minusDays(10),
+              state = state,
+          )
       insertObservationPlot()
       val originalObservation = observationStore.fetchObservationById(observationId)
 
-      val startDate = LocalDate.EPOCH
+      val startDate = LocalDate.EPOCH.plusDays(7)
       val endDate = startDate.plusDays(1)
 
       service.rescheduleObservation(observationId, startDate, endDate)
