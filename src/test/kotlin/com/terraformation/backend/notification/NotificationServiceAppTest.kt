@@ -20,7 +20,10 @@ import com.terraformation.backend.accelerator.event.ModuleEventStartingEvent
 import com.terraformation.backend.accelerator.event.ParticipantProjectSpeciesAddedToProjectNotificationDueEvent
 import com.terraformation.backend.accelerator.event.ParticipantProjectSpeciesApprovedSpeciesEditedNotificationDueEvent
 import com.terraformation.backend.accelerator.event.PartnerProjectIndicatorAddedEvent
+import com.terraformation.backend.accelerator.event.PartnerProjectIndicatorUpdatedEvent
 import com.terraformation.backend.accelerator.event.RateLimitedAcceleratorReportSubmittedEvent
+import com.terraformation.backend.accelerator.model.ReportingChange
+import com.terraformation.backend.accelerator.model.ReportingField
 import com.terraformation.backend.accelerator.variables.AcceleratorProjectVariableValuesService
 import com.terraformation.backend.assertIsEventListener
 import com.terraformation.backend.auth.InMemoryKeycloakAdminClient
@@ -995,6 +998,23 @@ internal class NotificationServiceAppTest : DatabaseTest(), RunsAsUser {
     testMultipleEventNotifications(
         PartnerProjectIndicatorAddedEvent("Avery", "Seedlings Planted", projectId),
         listOf(notification, notification.copy(userId = superAdmin)),
+    )
+
+    dslContext.deleteFrom(NOTIFICATIONS).execute()
+    val updated =
+        notification.copy(
+            notificationTypeId = NotificationType.PartnerProjectIndicatorUpdated,
+            title = "Indicator updated for Mangrove Restoration",
+            body = "Avery updated Seedlings Planted.",
+        )
+    testMultipleEventNotifications(
+        PartnerProjectIndicatorUpdatedEvent(
+            "Avery",
+            listOf(ReportingChange(ReportingField.Notes)),
+            "Seedlings Planted",
+            projectId,
+        ),
+        listOf(updated, updated.copy(userId = superAdmin)),
     )
   }
 

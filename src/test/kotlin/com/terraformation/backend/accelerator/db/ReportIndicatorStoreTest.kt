@@ -4,12 +4,15 @@ import com.terraformation.backend.RunsAsDatabaseUser
 import com.terraformation.backend.TestEventPublisher
 import com.terraformation.backend.accelerator.PartnerReportingNotifier
 import com.terraformation.backend.accelerator.event.PartnerProjectIndicatorAddedEvent
+import com.terraformation.backend.accelerator.event.PartnerProjectIndicatorUpdatedEvent
 import com.terraformation.backend.accelerator.model.CommonIndicatorModel
 import com.terraformation.backend.accelerator.model.ExistingCommonIndicatorModel
 import com.terraformation.backend.accelerator.model.ExistingProjectIndicatorModel
 import com.terraformation.backend.accelerator.model.NewCommonIndicatorModel
 import com.terraformation.backend.accelerator.model.NewProjectIndicatorModel
 import com.terraformation.backend.accelerator.model.ProjectAutoCalculatedIndicatorModel
+import com.terraformation.backend.accelerator.model.ReportingChange
+import com.terraformation.backend.accelerator.model.ReportingField
 import com.terraformation.backend.customer.db.ParentFetcher
 import com.terraformation.backend.customer.model.TerrawareUser
 import com.terraformation.backend.db.CommonIndicatorNotFoundException
@@ -1132,6 +1135,67 @@ class ReportIndicatorStoreTest : DatabaseTest(), RunsAsDatabaseUser {
 
     private lateinit var projectId: ProjectId
     private lateinit var otherProjectId: ProjectId
+
+    @Test
+    fun `notifies on effective edits to each type of partner indicator`() {
+      deleteUserGlobalRole(role = GlobalRole.AcceleratorAdmin)
+      val partner = insertProject(phase = AcceleratorPhase.Phase1FeasibilityStudy)
+      val custom = insertProjectIndicator(projectId = partner, name = "Custom")
+      val common = insertCommonIndicator(name = "Common")
+      insertProjectCommonIndicator(projectId = partner, commonIndicatorId = common)
+      val auto = AutoCalculatedIndicator.SeedsCollected
+      insertProjectAutoCalculatedIndicator(projectId = partner, autoCalculatedIndicatorId = auto)
+      val commonModel = store.fetchCommonIndicatorsForProject(partner).single()
+      val autoModel = store.fetchAutoCalculatedIndicatorsForProject(partner).single()
+
+      store.updateProjectIndicator(custom, partner) { it.copy(name = "Ignored") }
+      store.updateCommonIndicatorForProject(partner, common, commonModel.copy(name = "Ignored"))
+      store.updateAutoCalculatedIndicatorForProject(
+          partner,
+          auto,
+          autoModel.active,
+          !autoModel.isPublishable,
+          autoModel.notes,
+          autoModel.refId,
+      )
+      eventPublisher.assertNoEventsPublished("No persisted fields changed")
+
+      val actor = user.fullName ?: user.email
+      store.updateProjectIndicator(custom, partner) { it.copy(description = "New definition") }
+      eventPublisher.assertEventPublished(
+          PartnerProjectIndicatorUpdatedEvent(
+              actor,
+              listOf(ReportingChange(ReportingField.Definition)),
+              "Custom",
+              partner,
+          )
+      )
+      store.updateCommonIndicatorForProject(partner, common, commonModel.copy(refId = "new"))
+      eventPublisher.assertEventPublished(
+          PartnerProjectIndicatorUpdatedEvent(
+              actor,
+              listOf(ReportingChange(ReportingField.RefId, commonModel.refId, "new")),
+              "Common",
+              partner,
+          )
+      )
+      store.updateAutoCalculatedIndicatorForProject(
+          partner,
+          auto,
+          autoModel.active,
+          autoModel.isPublishable,
+          "New notes",
+          autoModel.refId,
+      )
+      eventPublisher.assertEventPublished(
+          PartnerProjectIndicatorUpdatedEvent(
+              actor,
+              listOf(ReportingChange(ReportingField.Notes)),
+              auto.jsonValue,
+              partner,
+          )
+      )
+    }
 
     @BeforeEach
     fun setup() {
