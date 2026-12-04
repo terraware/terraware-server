@@ -64,7 +64,6 @@ class BiomassStoreDeleteRecordedTreeTest : BaseBiomassStoreTest() {
             ),
             BiomassSpeciesDeletedEvent(
                 biomassSpeciesId = biomassSpeciesId,
-                commonName = null,
                 isImplicit = true,
                 monitoringPlotId = monitoringPlotId,
                 observationId = observationId,

@@ -68,7 +68,6 @@ class BiomassStoreChangeRecordedTreeSpeciesTest : BaseBiomassStoreTest() {
     val speciesCreatedEvent =
         BiomassSpeciesCreatedEvent(
             biomassSpeciesId = newBiomassSpecies.id!!,
-            commonName = null,
             isInvasive = false,
             isThreatened = false,
             monitoringPlotId = monitoringPlotId,
@@ -97,7 +96,6 @@ class BiomassStoreChangeRecordedTreeSpeciesTest : BaseBiomassStoreTest() {
     val speciesDeletedEvent =
         BiomassSpeciesDeletedEvent(
             biomassSpeciesId = oldBiomassSpeciesId,
-            commonName = null,
             isImplicit = true,
             monitoringPlotId = monitoringPlotId,
             observationId = observationId,

@@ -28,11 +28,7 @@ class BiomassStoreDeleteBiomassSpeciesTest : BaseBiomassStoreTest() {
     insertObservationPlot()
     insertObservationBiomassDetails()
     val speciesId = insertSpecies(scientificName = "Existing species")
-    val biomassSpeciesId =
-        insertObservationBiomassSpecies(
-            speciesId = speciesId,
-            commonName = "Existing common",
-        )
+    val biomassSpeciesId = insertObservationBiomassSpecies(speciesId = speciesId)
     val otherBiomassSpeciesId = insertObservationBiomassSpecies(scientificName = "Other species")
     insertObservationBiomassAdditionalSpecies(biomassSpeciesId = biomassSpeciesId)
     insertObservationBiomassAdditionalSpecies(biomassSpeciesId = otherBiomassSpeciesId)
@@ -65,7 +61,6 @@ class BiomassStoreDeleteBiomassSpeciesTest : BaseBiomassStoreTest() {
             ),
             BiomassSpeciesDeletedEvent(
                 biomassSpeciesId = biomassSpeciesId,
-                commonName = "Existing common",
                 isImplicit = false,
                 monitoringPlotId = inserted.monitoringPlotId,
                 observationId = inserted.observationId,

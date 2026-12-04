@@ -3929,7 +3929,6 @@ abstract class DatabaseBackedTest {
       observationId: ObservationId = inserted.observationId,
       speciesId: SpeciesId? = null,
       scientificName: String? = null,
-      commonName: String? = null,
       isInvasive: Boolean = false,
       isThreatened: Boolean = false,
   ): BiomassSpeciesId {
@@ -3938,7 +3937,6 @@ abstract class DatabaseBackedTest {
             observationId = observationId,
             speciesId = speciesId,
             scientificName = scientificName,
-            commonName = commonName,
             isInvasive = isInvasive,
             isThreatened = isThreatened,
         )

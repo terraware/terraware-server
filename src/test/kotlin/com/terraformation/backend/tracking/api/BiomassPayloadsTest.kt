@@ -181,7 +181,6 @@ class BiomassPayloadsTest {
                       ),
                       BiomassSpeciesModel(
                           scientificName = "Additional species",
-                          commonName = "additional herb",
                           isInvasive = true,
                           isThreatened = false,
                       ),
@@ -257,13 +256,11 @@ class BiomassPayloadsTest {
                       ),
                       BiomassSpeciesModel(
                           scientificName = "Herbaceous species",
-                          commonName = "Common herb",
                           isInvasive = false,
                           isThreatened = true,
                       ),
                       BiomassSpeciesModel(
                           scientificName = "Additional species",
-                          commonName = "additional herb",
                           isInvasive = true,
                           isThreatened = false,
                       ),
@@ -279,7 +276,6 @@ class BiomassPayloadsTest {
                       ),
                       BiomassSpeciesModel(
                           scientificName = "Tree species",
-                          commonName = "Common tree",
                           isInvasive = false,
                           isThreatened = false,
                       ),
@@ -392,14 +388,12 @@ class BiomassPayloadsTest {
                       BiomassSpeciesPayload(
                           speciesId = SpeciesId(3),
                           scientificName = null,
-                          commonName = null,
                           isInvasive = false,
                           isThreatened = true,
                       ),
                       BiomassSpeciesPayload(
                           speciesId = null,
                           scientificName = "Additional species",
-                          commonName = "additional herb",
                           isInvasive = true,
                           isThreatened = false,
                       ),
