@@ -847,7 +847,6 @@ data class BiomassSpeciesCreatedEventV1(
 
 data class BiomassSpeciesCreatedEventV2(
     override val biomassSpeciesId: BiomassSpeciesId,
-    val commonName: String?,
     val isInvasive: Boolean,
     val isThreatened: Boolean,
     override val monitoringPlotId: MonitoringPlotId,
@@ -863,7 +862,6 @@ typealias BiomassSpeciesCreatedEvent = BiomassSpeciesCreatedEventV2
 
 data class BiomassSpeciesDeletedEventV1(
     override val biomassSpeciesId: BiomassSpeciesId,
-    val commonName: String?,
     val isImplicit: Boolean = false,
     override val monitoringPlotId: MonitoringPlotId,
     override val observationId: ObservationId,

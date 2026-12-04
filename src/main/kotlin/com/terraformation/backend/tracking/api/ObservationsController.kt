@@ -414,7 +414,6 @@ class ObservationsController(
                   plotId,
                   element.speciesId,
                   element.scientificName,
-                  element.commonName,
                   element.isInvasive,
                   element.isThreatened,
               )
