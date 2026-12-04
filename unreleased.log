@@ -1,3 +1,4 @@
+b55c62ac SW-9407 Validate rescheduling while holding the observation lock (#5582)
 aa294520 SW-9428 Let non-partner projects mark reports complete (#5581)
 884176ef Limit reporting ranges to 100 years (#5580)
 ad4c2b1f SW-9455 Let org admins edit their project's report settings (#5578)
