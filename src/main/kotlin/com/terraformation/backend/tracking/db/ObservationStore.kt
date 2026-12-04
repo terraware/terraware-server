@@ -442,10 +442,21 @@ class ObservationStore(
       observationId: ObservationId,
       startDate: LocalDate,
       endDate: LocalDate,
-  ) {
+  ): ExistingObservationModel {
     requirePermissions { updateObservation(observationId) }
 
-    entityLocker.withLockedObservation(observationId) { _ ->
+    return entityLocker.withLockedObservation(observationId) { observation ->
+      if (
+          observation.state == ObservationState.Completed ||
+              dslContext.fetchExists(
+                  OBSERVATION_PLOTS,
+                  OBSERVATION_PLOTS.OBSERVATION_ID.eq(observationId)
+                      .and(OBSERVATION_PLOTS.COMPLETED_TIME.isNotNull),
+              )
+      ) {
+        throw ObservationRescheduleStateException(observationId)
+      }
+
       dslContext
           .update(OBSERVATIONS)
           .setNull(OBSERVATIONS.PLANTING_SITE_HISTORY_ID)
@@ -467,6 +478,8 @@ class ObservationStore(
           .where(OBSERVATION_PLOTS.OBSERVATION_ID.eq(observationId))
           .and(OBSERVATION_PLOTS.STATUS_ID.ne(ObservationPlotStatus.Completed))
           .execute()
+
+      observation
     }
   }
 
