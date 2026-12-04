@@ -1026,7 +1026,7 @@ class ReportStore(
   }
 
   private fun validateReportingRange(startDate: LocalDate, endDate: LocalDate) {
-    if (endDate.year - startDate.year >= 100 && endDate.isAfter(startDate.plusYears(100))) {
+    if (endDate.isAfter(startDate.plusYears(100))) {
       throw IllegalArgumentException(
           "Reporting end date cannot be more than 100 years after the start date."
       )
