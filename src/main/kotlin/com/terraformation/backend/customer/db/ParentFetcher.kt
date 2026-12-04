@@ -4,6 +4,7 @@ import com.terraformation.backend.customer.model.IndividualUser
 import com.terraformation.backend.db.AccessionNotFoundException
 import com.terraformation.backend.db.DeviceNotFoundException
 import com.terraformation.backend.db.FacilityNotFoundException
+import com.terraformation.backend.db.accelerator.AcceleratorPhase
 import com.terraformation.backend.db.accelerator.ActivityId
 import com.terraformation.backend.db.accelerator.ApplicationId
 import com.terraformation.backend.db.accelerator.EventId
@@ -459,6 +460,15 @@ class ParentFetcher(private val dslContext: DSLContext) {
               PROJECTS.ID.eq(projectId),
               PROJECTS.PHASE_ID.isNotNull,
           )
+
+  fun isReportingPartner(projectId: ProjectId): Boolean =
+      dslContext.fetchExists(
+          PROJECTS,
+          PROJECTS.ID.eq(projectId)
+              .and(
+                  PROJECTS.PHASE_ID.notIn(AcceleratorPhase.PreScreen, AcceleratorPhase.Application)
+              ),
+      )
 
   /**
    * Looks up a database row by an ID and returns the value of one of the columns, or null if no row

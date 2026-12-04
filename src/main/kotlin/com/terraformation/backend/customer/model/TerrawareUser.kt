@@ -646,6 +646,8 @@ interface TerrawareUser : Principal, UserDetails {
 
   fun canUpdateReport(reportId: ReportId): Boolean = defaultPermission
 
+  fun canMarkReportComplete(reportId: ReportId): Boolean = false
+
   fun canUpdateSeedFundReport(reportId: SeedFundReportId): Boolean = defaultPermission
 
   fun canUpdateSpecies(speciesId: SpeciesId): Boolean = defaultPermission

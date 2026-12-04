@@ -745,6 +745,11 @@ data class IndividualUser(
   override fun canUpdateReport(reportId: ReportId): Boolean =
       isTFExpertOrHigher() || isManagerOrHigher(parentFetcher.getOrganizationId(reportId))
 
+  override fun canMarkReportComplete(reportId: ReportId): Boolean {
+    val projectId = parentFetcher.getProjectId(reportId) ?: return false
+    return isProjectOrganizationAdmin(projectId) && !parentFetcher.isReportingPartner(projectId)
+  }
+
   override fun canUpdateSeedFundReport(reportId: SeedFundReportId) =
       isAdminOrHigher(parentFetcher.getOrganizationId(reportId))
 

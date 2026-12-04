@@ -22,6 +22,7 @@ import com.terraformation.backend.accelerator.model.ReportProjectIndicatorModel
 import com.terraformation.backend.accelerator.model.ReportProjectIndicatorTargetModel
 import com.terraformation.backend.accelerator.model.YearlyIndicatorTargetModel
 import com.terraformation.backend.auth.currentUser
+import com.terraformation.backend.customer.db.ParentFetcher
 import com.terraformation.backend.customer.model.SimpleUserModel
 import com.terraformation.backend.customer.model.SystemUser
 import com.terraformation.backend.customer.model.requirePermissions
@@ -127,6 +128,7 @@ class ReportStore(
     private val dslContext: DSLContext,
     private val eventPublisher: ApplicationEventPublisher,
     private val messages: Messages,
+    private val parentFetcher: ParentFetcher,
     private val reportsDao: ReportsDao,
     private val systemUser: SystemUser,
 ) {
@@ -494,6 +496,7 @@ class ReportStore(
     requirePermissions { reviewReports() }
 
     val report = fetchOne(reportId)
+    requirePartnerReport(report)
 
     if (report.status != status) {
       if (report.status !in ReportModel.submittedStatuses) {
@@ -546,6 +549,7 @@ class ReportStore(
     requirePermissions { reviewReports() }
 
     val report = fetchOne(reportId, true)
+    requirePartnerReport(report)
 
     report.validateIndicatorEntries(
         commonIndicatorEntries = commonIndicatorEntries,
@@ -570,32 +574,70 @@ class ReportStore(
         fetchByCondition(REPORTS.ID.eq(reportId), includeIndicators = true).firstOrNull()
             ?: throw ReportNotFoundException(reportId)
 
+    requirePartnerReport(report)
     report.validateForSubmission()
 
+    changeCompletionStatus(reportId, report.status, ReportStatus.Submitted)
+    eventPublisher.publishEvent(AcceleratorReportSubmittedEvent(reportId))
+  }
+
+  fun markComplete(reportId: ReportId) {
+    requirePermissions { markReportComplete(reportId) }
+    changeCompletionStatus(reportId, ReportStatus.NotSubmitted, ReportStatus.Submitted)
+  }
+
+  fun markIncomplete(reportId: ReportId) {
+    requirePermissions { markReportComplete(reportId) }
+    changeCompletionStatus(reportId, ReportStatus.Submitted, ReportStatus.NotSubmitted)
+  }
+
+  private fun changeCompletionStatus(
+      reportId: ReportId,
+      expectedStatus: ReportStatus,
+      newStatus: ReportStatus,
+  ) {
+    val submitted = newStatus == ReportStatus.Submitted
     dslContext.transaction { _ ->
       val rowsUpdated =
           with(REPORTS) {
             dslContext
                 .update(this)
-                .set(STATUS_ID, ReportStatus.Submitted)
-                .set(SUBMITTED_BY, currentUser().userId)
-                .set(SUBMITTED_TIME, clock.instant())
+                .set(STATUS_ID, newStatus)
+                .set(SUBMITTED_BY, currentUser().userId.takeIf { submitted })
+                .set(SUBMITTED_TIME, if (submitted) clock.instant() else null)
                 .where(ID.eq(reportId))
+                .and(STATUS_ID.eq(expectedStatus))
                 .execute()
           }
 
       if (rowsUpdated < 1) {
-        throw IllegalStateException("Failed to submit report $reportId")
+        throw IllegalArgumentException("Report $reportId is not in status ${expectedStatus.name}")
       }
 
-      // Update all auto calculated indicators values at submission time
-      updateReportAutoCalculatedIndicatorWithTerrawareData(
-          reportId,
-          AutoCalculatedIndicator.entries,
+      if (submitted) {
+        updateReportAutoCalculatedIndicatorWithTerrawareData(
+            reportId,
+            AutoCalculatedIndicator.entries,
+        )
+      } else {
+        with(REPORT_AUTO_CALCULATED_INDICATORS) {
+          dslContext
+              .update(this)
+              .setNull(SYSTEM_VALUE)
+              .setNull(SYSTEM_TIME)
+              .where(REPORT_ID.eq(reportId))
+              .execute()
+        }
+      }
+    }
+  }
+
+  private fun requirePartnerReport(report: ReportModel) {
+    if (!parentFetcher.isReportingPartner(report.projectId)) {
+      throw IllegalArgumentException(
+          "Report ${report.id} does not belong to an Accelerator project"
       )
     }
-
-    eventPublisher.publishEvent(AcceleratorReportSubmittedEvent(reportId))
   }
 
   fun updateReport(
@@ -614,7 +656,11 @@ class ReportStore(
 
     val report = fetchOne(reportId, true)
 
-    if (!report.isEditable()) {
+    if (
+        !report.isEditable() &&
+            !(report.status == ReportStatus.Submitted &&
+                !parentFetcher.isReportingPartner(report.projectId))
+    ) {
       throw IllegalStateException(
           "Cannot update values for report $reportId of status ${report.status.name}"
       )

@@ -1951,6 +1951,15 @@ class PermissionRequirements(private val user: TerrawareUser) {
     }
   }
 
+  fun markReportComplete(reportId: ReportId) {
+    user.recordPermissionChecks {
+      if (!user.canMarkReportComplete(reportId)) {
+        readReport(reportId)
+        throw AccessDeniedException("No permission to change completion of report $reportId")
+      }
+    }
+  }
+
   fun updateSeedFundReport(reportId: SeedFundReportId) {
     user.recordPermissionChecks {
       if (!user.canUpdateSeedFundReport(reportId)) {
