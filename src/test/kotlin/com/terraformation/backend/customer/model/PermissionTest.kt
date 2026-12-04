@@ -3243,18 +3243,18 @@ internal class PermissionTest : DatabaseTest() {
 
     insertUserGlobalRole(userId = userId, role = GlobalRole.AcceleratorAdmin)
     givenRole(OrganizationId(2), Role.Owner)
-    assertFalse(fetchUser().canMarkReportComplete(reportId))
+    assertFalse(fetchUser().canMarkReportComplete(reportId), "Owner of other org")
 
     givenRole(org1Id, Role.Manager)
-    assertFalse(fetchUser().canMarkReportComplete(reportId))
+    assertFalse(fetchUser().canMarkReportComplete(reportId), "Manager")
     deleteOrganizationUser(userId = userId, organizationId = organizationId)
 
     givenRole(org1Id, Role.Admin)
-    assertTrue(fetchUser().canMarkReportComplete(reportId))
+    assertTrue(fetchUser().canMarkReportComplete(reportId), "Admin")
     deleteOrganizationUser(userId = userId, organizationId = organizationId)
 
     givenRole(org1Id, Role.Owner)
-    assertTrue(fetchUser().canMarkReportComplete(reportId))
+    assertTrue(fetchUser().canMarkReportComplete(reportId), "Owner")
   }
 
   @Suppress("UNCHECKED_CAST")
