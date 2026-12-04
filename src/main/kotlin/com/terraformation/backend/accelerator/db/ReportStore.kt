@@ -411,6 +411,7 @@ class ReportStore(
       logframeUrl: URI?,
   ) {
     requirePermissions { manageProjectReportConfigs(projectId) }
+    validateReportingRange(reportingStartDate, reportingEndDate)
 
     dslContext.transaction { _ ->
       dslContext
@@ -448,6 +449,7 @@ class ReportStore(
             .fetchOne(PROJECT_REPORT_CONFIGS.PROJECT_ID)
             ?: throw ReportConfigNotFoundException(configId)
 
+    validateReportingRange(reportingStartDate, reportingEndDate)
     dslContext.transaction { _ ->
       updateProjectLogframeUrl(projectId, logframeUrl)
       updateConfigDatesByCondition(
@@ -1021,6 +1023,14 @@ class ReportStore(
     rows[rows.lastIndex] = rows[rows.lastIndex].copy(endDate = config.reportingEndDate)
 
     return rows
+  }
+
+  private fun validateReportingRange(startDate: LocalDate, endDate: LocalDate) {
+    if (endDate.year - startDate.year >= 100 && endDate.isAfter(startDate.plusYears(100))) {
+      throw IllegalArgumentException(
+          "Reporting end date cannot be more than 100 years after the start date."
+      )
+    }
   }
 
   private fun updateReportRows(
