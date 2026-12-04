@@ -3,6 +3,7 @@ package com.terraformation.backend.accelerator.api
 import com.terraformation.backend.accelerator.ActivityMediaService
 import com.terraformation.backend.accelerator.db.ActivityMediaStore
 import com.terraformation.backend.accelerator.db.ActivityStore
+import com.terraformation.backend.accelerator.model.ActivityMediaDepth
 import com.terraformation.backend.accelerator.model.ActivityMediaModel
 import com.terraformation.backend.accelerator.model.ExistingActivityModel
 import com.terraformation.backend.accelerator.model.NewActivityModel
@@ -23,6 +24,10 @@ import com.terraformation.backend.db.accelerator.ActivityStatus
 import com.terraformation.backend.db.accelerator.ActivityType
 import com.terraformation.backend.db.default_schema.FileId
 import com.terraformation.backend.db.default_schema.ProjectId
+import com.terraformation.backend.db.tracking.ObservationId
+import com.terraformation.backend.db.tracking.ObservationMediaType
+import com.terraformation.backend.db.tracking.ObservationPlotPosition
+import com.terraformation.backend.db.tracking.ObservationType
 import com.terraformation.backend.file.SUPPORTED_MEDIA_TYPES
 import com.terraformation.backend.file.api.GetMuxStreamResponsePayload
 import com.terraformation.backend.file.model.FileMetadata
@@ -62,11 +67,11 @@ class ActivitiesController(
   @GetMapping
   fun listActivities(
       @RequestParam projectId: ProjectId,
-      @Parameter(description = "If true, include a list of media files for each activity.")
-      @RequestParam(defaultValue = "true")
-      includeMedia: Boolean = true,
+      @Parameter(description = "The media files to include for each activity.")
+      @RequestParam(defaultValue = "All")
+      depth: ActivityMediaDepth = ActivityMediaDepth.All,
   ): ListActivitiesResponsePayload {
-    val activities = activityStore.fetchByProjectId(projectId, includeMedia)
+    val activities = activityStore.fetchByProjectId(projectId, depth)
 
     return ListActivitiesResponsePayload(activities.map { ActivityPayload(it) })
   }
@@ -74,7 +79,7 @@ class ActivitiesController(
   @Operation(summary = "Gets information about a single activity.")
   @GetMapping("/{activityId}")
   fun getActivity(@PathVariable activityId: ActivityId): GetActivityResponsePayload {
-    val activity = activityStore.fetchOneById(activityId, includeMedia = true)
+    val activity = activityStore.fetchOneById(activityId, ActivityMediaDepth.All)
 
     return GetActivityResponsePayload(ActivityPayload(activity))
   }
@@ -194,7 +199,7 @@ class ActivitiesController(
       @PathVariable fileId: FileId,
       @RequestBody payload: UpdateActivityMediaRequestPayload,
   ): SimpleSuccessResponsePayload {
-    activityMediaStore.updateMedia(activityId, fileId, payload::applyTo)
+    activityMediaStore.updateMedia(activityId, fileId, applyFunc = payload::applyTo)
 
     return SimpleSuccessResponsePayload()
   }
@@ -211,15 +216,34 @@ class ActivitiesController(
   }
 }
 
+data class ActivityObservationMediaFilePayload(
+    val monitoringPlotNumber: Long,
+    val position: ObservationPlotPosition?,
+    val type: ObservationMediaType,
+) {
+  constructor(
+      observation: ActivityMediaModel.Observation
+  ) : this(
+      monitoringPlotNumber = observation.monitoringPlotNumber,
+      position = observation.position,
+      type = observation.type,
+  )
+}
+
 data class ActivityMediaFilePayload(
     val caption: String?,
-    val capturedDate: LocalDate,
+    val capturedDate: LocalDate?,
     val fileId: FileId,
     val fileName: String,
     val geolocation: Point?,
     val isCoverPhoto: Boolean,
     val isHiddenOnMap: Boolean,
     val listPosition: Int,
+    @Schema(
+        description =
+            "If this file is from an observation, additional observation-specific data about it."
+    )
+    val observation: ActivityObservationMediaFilePayload? = null,
     val type: ActivityMediaType,
 ) {
   constructor(
@@ -233,7 +257,29 @@ data class ActivityMediaFilePayload(
       isCoverPhoto = model.isCoverPhoto,
       isHiddenOnMap = model.isHiddenOnMap,
       listPosition = model.listPosition,
+      observation = model.observation?.let { ActivityObservationMediaFilePayload(it) },
       type = model.type,
+  )
+}
+
+data class ActivityObservationPayload(
+    val isAdHoc: Boolean,
+    @Schema(
+        description =
+            "If this was an ad-hoc observation, its plot number. Not set for assigned " +
+                "observations because they can include multiple plots."
+    )
+    val monitoringPlotNumber: Long?,
+    val observationId: ObservationId,
+    val observationType: ObservationType,
+) {
+  constructor(
+      model: ExistingActivityModel.Observation
+  ) : this(
+      isAdHoc = model.isAdHoc,
+      monitoringPlotNumber = model.monitoringPlotNumber,
+      observationId = model.observationId,
+      observationType = model.observationType,
   )
 }
 
@@ -243,6 +289,7 @@ data class ActivityPayload(
     val id: ActivityId,
     val isHighlight: Boolean,
     val media: List<ActivityMediaFilePayload>,
+    val observation: ActivityObservationPayload? = null,
     val publishedTime: Instant?,
     val status: ActivityStatus,
     val type: ActivityType,
@@ -255,6 +302,7 @@ data class ActivityPayload(
       id = model.id,
       isHighlight = model.isHighlight,
       media = model.media.map { ActivityMediaFilePayload(it) },
+      observation = model.observation?.let { ActivityObservationPayload(it) },
       publishedTime = model.publishedTime,
       status = model.activityStatus,
       type = model.activityType,
@@ -295,7 +343,10 @@ data class UpdateActivityMediaRequestPayload(
 
 data class UpdateActivityRequestPayload(
     val date: LocalDate,
-    val description: String,
+    @Schema(
+        description = "Required for user-created activities; optional for system-generated ones."
+    )
+    val description: String?,
     val status: ActivityStatus,
     val type: ActivityType,
 ) {

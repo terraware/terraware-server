@@ -3,8 +3,7 @@ package com.terraformation.backend.accelerator.db
 import com.terraformation.backend.RunsAsUser
 import com.terraformation.backend.accelerator.model.ModuleModel
 import com.terraformation.backend.db.DatabaseTest
-import com.terraformation.backend.db.accelerator.CohortId
-import com.terraformation.backend.db.accelerator.CohortPhase
+import com.terraformation.backend.db.accelerator.AcceleratorPhase
 import com.terraformation.backend.db.accelerator.EventType
 import com.terraformation.backend.db.accelerator.ModuleId
 import com.terraformation.backend.db.default_schema.ProjectId
@@ -12,10 +11,11 @@ import com.terraformation.backend.mockUser
 import io.mockk.every
 import java.time.Instant
 import java.time.LocalDate
-import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertAll
 import org.junit.jupiter.api.assertThrows
 import org.springframework.dao.DataIntegrityViolationException
 
@@ -23,14 +23,12 @@ class ModuleStoreTest : DatabaseTest(), RunsAsUser {
   override val user = mockUser()
 
   private val store: ModuleStore by lazy { ModuleStore(dslContext) }
-  private lateinit var cohortId: CohortId
   private lateinit var projectId: ProjectId
 
   @BeforeEach
   fun setUp() {
     insertOrganization()
-    cohortId = insertCohort()
-    projectId = insertProject(cohortId = inserted.cohortId)
+    projectId = insertProject(phase = AcceleratorPhase.Phase0DueDiligence)
 
     every { user.canManageModules() } returns true
     every { user.canReadModule(any()) } returns true
@@ -39,11 +37,11 @@ class ModuleStoreTest : DatabaseTest(), RunsAsUser {
   @Nested
   inner class ModulesTableConstraints {
     @Test
-    fun `throws exception if cohort module end date is before start date`() {
+    fun `throws exception if project module end date is before start date`() {
       val moduleId = insertModule()
       assertThrows<DataIntegrityViolationException> {
-        insertCohortModule(
-            cohortId,
+        insertProjectModule(
+            projectId,
             moduleId,
             startDate = LocalDate.of(2024, 1, 31),
             endDate = LocalDate.of(2024, 1, 30),
@@ -64,7 +62,7 @@ class ModuleStoreTest : DatabaseTest(), RunsAsUser {
   @Nested
   inner class FetchOneById {
     @Test
-    fun `returns one module with all cohorts`() {
+    fun `returns one module`() {
       val moduleId =
           insertModule(
               additionalResources = "<b> Additional Resources </b>",
@@ -73,7 +71,7 @@ class ModuleStoreTest : DatabaseTest(), RunsAsUser {
               oneOnOneSessionDescription = "1:1 meetings",
               overview = "<h> Overview </h>",
               preparationMaterials = "<i> Preps </i>",
-              phase = CohortPhase.Phase1FeasibilityStudy,
+              phase = AcceleratorPhase.Phase1FeasibilityStudy,
               workshopDescription = "Workshop ideas",
           )
 
@@ -81,7 +79,7 @@ class ModuleStoreTest : DatabaseTest(), RunsAsUser {
           ModuleModel(
               id = moduleId,
               name = "TestModule",
-              phase = CohortPhase.Phase1FeasibilityStudy,
+              phase = AcceleratorPhase.Phase1FeasibilityStudy,
               position = 1,
               additionalResources = "<b> Additional Resources </b>",
               eventDescriptions =
@@ -98,29 +96,37 @@ class ModuleStoreTest : DatabaseTest(), RunsAsUser {
     }
 
     @Test
-    fun `throws exception if no permission to read module`() {
+    fun `throws exception if no permission to read module or module does not exist`() {
       val moduleId = insertModule()
-      every { user.canReadModule(any()) } returns false
-      assertThrows<ModuleNotFoundException> { store.fetchOneById(moduleId) }
-    }
 
-    @Test
-    fun `throws exception if no module found`() {
-      assertThrows<ModuleNotFoundException> { store.fetchOneById(ModuleId(-1)) }
+      assertAll(
+          {
+            assertThrows<ModuleNotFoundException>("No such module") {
+              store.fetchOneById(ModuleId(-1))
+            }
+          },
+          {
+            every { user.canReadModule(any()) } returns false
+            assertThrows<ModuleNotFoundException>("No read permission") {
+              store.fetchOneById(moduleId)
+            }
+          },
+      )
     }
   }
 
   @Nested
   inner class FetchAllModules {
     @Test
-    fun `returns empty list of module if no module added`() {
-      assertEquals(emptyList<ModuleModel>(), store.fetchAllModules())
-    }
-
-    @Test
-    fun `returns empty list of module if no permission to read any module`() {
-      every { user.canReadModule(any()) } returns false
-      assertEquals(emptyList<ModuleModel>(), store.fetchAllModules())
+    fun `returns empty list of module if no module added or no read permission`() {
+      assertAll(
+          { assertEquals(emptyList<ModuleModel>(), store.fetchAllModules(), "No modules") },
+          {
+            insertModule()
+            every { user.canReadModule(any()) } returns false
+            assertEquals(emptyList<ModuleModel>(), store.fetchAllModules(), "No read permission")
+          },
+      )
     }
 
     @Test
@@ -133,7 +139,7 @@ class ModuleStoreTest : DatabaseTest(), RunsAsUser {
               oneOnOneSessionDescription = "1:1 meetings",
               overview = "<h> Overview </h>",
               preparationMaterials = "<i> Preps </i>",
-              phase = CohortPhase.Phase1FeasibilityStudy,
+              phase = AcceleratorPhase.Phase1FeasibilityStudy,
               workshopDescription = "Workshop ideas",
           )
 
@@ -151,7 +157,7 @@ class ModuleStoreTest : DatabaseTest(), RunsAsUser {
               ModuleModel(
                   id = moduleId,
                   name = "TestModule",
-                  phase = CohortPhase.Phase1FeasibilityStudy,
+                  phase = AcceleratorPhase.Phase1FeasibilityStudy,
                   position = 1,
                   additionalResources = "<b> Additional Resources </b>",
                   eventDescriptions =
@@ -178,23 +184,30 @@ class ModuleStoreTest : DatabaseTest(), RunsAsUser {
   }
 
   @Nested
-  inner class FetchCohortPhase {
+  inner class FetchAcceleratorPhase {
     @Test
-    fun `returns module cohort phase`() {
-      val moduleId = insertModule(phase = CohortPhase.Phase1FeasibilityStudy)
-      assertEquals(CohortPhase.Phase1FeasibilityStudy, store.fetchCohortPhase(moduleId))
+    fun `returns module accelerator phase`() {
+      val moduleId = insertModule(phase = AcceleratorPhase.Phase1FeasibilityStudy)
+      assertEquals(AcceleratorPhase.Phase1FeasibilityStudy, store.fetchAcceleratorPhase(moduleId))
     }
 
     @Test
-    fun `throws exception if no permission to read module`() {
+    fun `throws exception if no permission to read module or module does not exist`() {
       val moduleId = insertModule()
-      every { user.canReadModule(any()) } returns false
-      assertThrows<ModuleNotFoundException> { store.fetchCohortPhase(moduleId) }
-    }
 
-    @Test
-    fun `throws exception if no module found`() {
-      assertThrows<ModuleNotFoundException> { store.fetchCohortPhase(ModuleId(-1)) }
+      assertAll(
+          {
+            assertThrows<ModuleNotFoundException>("No such module") {
+              store.fetchAcceleratorPhase(ModuleId(-1))
+            }
+          },
+          {
+            every { user.canReadModule(any()) } returns false
+            assertThrows<ModuleNotFoundException>("No read permission") {
+              store.fetchAcceleratorPhase(moduleId)
+            }
+          },
+      )
     }
   }
 }

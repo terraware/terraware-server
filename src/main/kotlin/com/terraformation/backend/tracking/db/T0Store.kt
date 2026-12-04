@@ -3,27 +3,41 @@ package com.terraformation.backend.tracking.db
 import com.terraformation.backend.auth.currentUser
 import com.terraformation.backend.customer.model.requirePermissions
 import com.terraformation.backend.db.asNonNullable
+import com.terraformation.backend.db.default_schema.OrganizationId
 import com.terraformation.backend.db.default_schema.SpeciesId
 import com.terraformation.backend.db.tracking.MonitoringPlotId
 import com.terraformation.backend.db.tracking.ObservationId
+import com.terraformation.backend.db.tracking.ObservationPlotStatus
 import com.terraformation.backend.db.tracking.ObservationState
+import com.terraformation.backend.db.tracking.ObservationType
 import com.terraformation.backend.db.tracking.PlantingSiteId
 import com.terraformation.backend.db.tracking.RecordedSpeciesCertainty
 import com.terraformation.backend.db.tracking.StratumId
 import com.terraformation.backend.db.tracking.tables.references.MONITORING_PLOTS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATIONS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_PLOTS
+import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_REQUESTED_SUBSTRATA
 import com.terraformation.backend.db.tracking.tables.references.OBSERVED_PLOT_SPECIES_TOTALS
 import com.terraformation.backend.db.tracking.tables.references.PLANTING_SITES
 import com.terraformation.backend.db.tracking.tables.references.PLOT_T0_DENSITIES
 import com.terraformation.backend.db.tracking.tables.references.PLOT_T0_OBSERVATIONS
+import com.terraformation.backend.db.tracking.tables.references.STRATA
 import com.terraformation.backend.db.tracking.tables.references.STRATUM_T0_TEMP_DENSITIES
 import com.terraformation.backend.db.tracking.tables.references.SUBSTRATA
 import com.terraformation.backend.db.tracking.tables.references.SUBSTRATUM_POPULATIONS
 import com.terraformation.backend.tracking.event.MonitoringSpeciesTotalsEditedEvent
 import com.terraformation.backend.tracking.event.ObservationStateUpdatedEvent
+import com.terraformation.backend.tracking.event.PlotT0DensityCreatedEvent
+import com.terraformation.backend.tracking.event.PlotT0DensityUpdatedEvent
+import com.terraformation.backend.tracking.event.PlotT0DensityUpdatedEventValues
+import com.terraformation.backend.tracking.event.PlotT0ObservationUpdatedEvent
+import com.terraformation.backend.tracking.event.PlotT0ObservationUpdatedEventValues
+import com.terraformation.backend.tracking.event.StratumT0DensityCreatedEvent
+import com.terraformation.backend.tracking.event.StratumT0DensityUpdatedEvent
+import com.terraformation.backend.tracking.event.StratumT0DensityUpdatedEventValues
 import com.terraformation.backend.tracking.event.T0PlotDataAssignedEvent
 import com.terraformation.backend.tracking.event.T0StratumDataAssignedEvent
+import com.terraformation.backend.tracking.model.MonitoringPlotT0StatusModel
 import com.terraformation.backend.tracking.model.ObservationSpeciesDensityModel
 import com.terraformation.backend.tracking.model.OptionalSpeciesDensityModel
 import com.terraformation.backend.tracking.model.PlotObservationSpeciesDensityModel
@@ -85,6 +99,70 @@ class T0Store(
         (!survivalRateIncludesTempPlots(plantingSiteId) || isAllTempT0DataSet(plantingSiteId))
   }
 
+  fun fetchMonitoringPlotsT0Status(
+      plantingSiteId: PlantingSiteId
+  ): List<MonitoringPlotT0StatusModel> {
+    requirePermissions { readPlantingSite(plantingSiteId) }
+
+    val observed =
+        DSL.exists(
+            DSL.selectOne()
+                .from(OBSERVATION_PLOTS)
+                .join(OBSERVATIONS)
+                .on(OBSERVATIONS.ID.eq(OBSERVATION_PLOTS.OBSERVATION_ID))
+                .where(OBSERVATION_PLOTS.MONITORING_PLOT_ID.eq(MONITORING_PLOTS.ID))
+                .and(completedObservationsCondition)
+                .and(OBSERVATION_PLOTS.STATUS_ID.eq(ObservationPlotStatus.Completed))
+        )
+
+    val substratumObserved =
+        DSL.exists(
+            DSL.selectOne()
+                .from(OBSERVATION_REQUESTED_SUBSTRATA)
+                .join(OBSERVATIONS)
+                .on(OBSERVATIONS.ID.eq(OBSERVATION_REQUESTED_SUBSTRATA.OBSERVATION_ID))
+                .where(
+                    OBSERVATION_REQUESTED_SUBSTRATA.SUBSTRATUM_ID.eq(MONITORING_PLOTS.SUBSTRATUM_ID)
+                )
+                .and(completedObservationsCondition)
+        )
+
+    val plotSpecies = permanentPlotSpecies(plantingSiteId, requireObservations = false)
+    val plotSpeciesPlotId = plotSpecies.field("plot_id", MONITORING_PLOTS.ID.dataType)!!
+    val plotSpeciesSpeciesId =
+        plotSpecies.field("species_id", PLOT_T0_DENSITIES.SPECIES_ID.dataType)!!
+
+    val t0set =
+        DSL.notExists(
+            DSL.selectOne()
+                .from(plotSpecies)
+                .leftJoin(PLOT_T0_DENSITIES)
+                .on(
+                    PLOT_T0_DENSITIES.MONITORING_PLOT_ID.eq(plotSpeciesPlotId)
+                        .and(PLOT_T0_DENSITIES.SPECIES_ID.eq(plotSpeciesSpeciesId))
+                )
+                .where(plotSpeciesPlotId.eq(MONITORING_PLOTS.ID))
+                .and(PLOT_T0_DENSITIES.PLOT_DENSITY.isNull)
+        )
+
+    return with(MONITORING_PLOTS) {
+      dslContext
+          .select(ID, observed, substratumObserved, t0set)
+          .from(MONITORING_PLOTS)
+          .where(PLANTING_SITE_ID.eq(plantingSiteId))
+          .and(PERMANENT_INDEX.isNotNull)
+          .and(IS_AD_HOC.eq(false))
+          .fetch { record ->
+            MonitoringPlotT0StatusModel(
+                monitoringPlotId = record[ID]!!,
+                observed = record[observed],
+                substratumObserved = record[substratumObserved],
+                t0set = record[t0set],
+            )
+          }
+    }
+  }
+
   /** Fetch Plots with observations and the species densities of each observation */
   fun fetchPlotObservationSpeciesDensities(
       plantingSiteId: PlantingSiteId
@@ -135,6 +213,7 @@ class T0Store(
                   OBSERVED_PLOT_SPECIES_TOTALS.TOTAL_DEAD.gt(0),
               )
           )
+          .orderBy(MONITORING_PLOT_ID, OBSERVATION_ID, SPECIES_ID)
           .fetchGroups(MONITORING_PLOT_ID.asNonNullable())
           .map { (monitoringPlotId, plotRecords) ->
             PlotObservationSpeciesDensityModel(
@@ -187,10 +266,11 @@ class T0Store(
             .join(SUBSTRATA)
             .on(SUBSTRATUM_POPULATIONS.SUBSTRATUM_ID.eq(SUBSTRATA.ID))
             .where(SUBSTRATA.PLANTING_SITE_ID.eq(plantingSiteId))
+            .and(MONITORING_PLOTS.IS_AD_HOC.isFalse)
             .and(densityField.ge(BigDecimal.valueOf(0.05)))
 
     val observedNotWithdrawnSpecies =
-        DSL.select(
+        DSL.selectDistinct(
                 MONITORING_PLOTS.ID,
                 OBSERVED_PLOT_SPECIES_TOTALS.SPECIES_ID.`as`("species_id"),
                 DSL.castNull(SQLDataType.NUMERIC).`as`("density"),
@@ -233,7 +313,11 @@ class T0Store(
                     )
             )
 
-    val combined = withdrawnSpecies.unionAll(observedNotWithdrawnSpecies).asTable("combined")
+    val combined =
+        withdrawnSpecies
+            .unionAll(observedNotWithdrawnSpecies)
+            .orderBy(MONITORING_PLOTS.ID, DSL.field("species_id"))
+            .asTable("combined")
 
     val plotIdField = combined.field(MONITORING_PLOTS.ID)
     val speciesIdField = combined.field("species_id")!!
@@ -263,10 +347,13 @@ class T0Store(
       throw PlotNotInObservationException(observationId, monitoringPlotId)
     }
 
+    if (isAdHocObservation(observationId)) {
+      throw AdHocPlotNotAllowedException("Cannot use ad-hoc plot as T0 observation")
+    }
+
     val now = clock.instant()
     val currentUserId = currentUser().userId
 
-    val existingDensities = fetchExistingDensities(monitoringPlotId)
     val observationDensities: Map<SpeciesId, Int> =
         with(OBSERVED_PLOT_SPECIES_TOTALS) {
           dslContext
@@ -316,7 +403,15 @@ class T0Store(
     val speciesNotInObservation =
         withdrawnSpeciesNotInObservation.plus(observedSpeciesNotInObservation)
 
-    dslContext.transaction { _ ->
+    val newDensities =
+        observationDensities.mapValues { it.value.toBigDecimal().toPlantsPerHectare() } +
+            speciesNotInObservation.associateWith { BigDecimal.ZERO }
+
+    val speciesDensityChanges = dslContext.transactionResult { _ ->
+      lockMonitoringPlot(monitoringPlotId)
+      val previousT0Observation = fetchT0Observation(monitoringPlotId)
+      val existingDensities = fetchExistingDensities(monitoringPlotId)
+
       with(PLOT_T0_OBSERVATIONS) {
         dslContext
             .insertInto(this)
@@ -402,13 +497,26 @@ class T0Store(
                 observationId = observationId,
             )
         )
-      }
-    }
 
-    val newDensities =
-        observationDensities.mapValues { it.value.toBigDecimal().toPlantsPerHectare() } +
-            speciesNotInObservation.associateWith { BigDecimal.ZERO }
-    val speciesDensityChanges = buildSpeciesDensityChangeList(existingDensities, newDensities)
+        if (previousT0Observation?.observationId != observationId) {
+          val plotEventInfo = fetchPlotEventInfo(monitoringPlotId)
+
+          eventPublisher.publishEvent(
+              PlotT0ObservationUpdatedEvent(
+                  changedFrom = previousT0Observation ?: PlotT0ObservationUpdatedEventValues(),
+                  changedTo = fetchT0Observation(monitoringPlotId)!!,
+                  monitoringPlotId = monitoringPlotId,
+                  observationId = observationId,
+                  organizationId = plotEventInfo.organizationId,
+                  plantingSiteId = plotEventInfo.plantingSiteId,
+                  plotNumber = plotEventInfo.plotNumber,
+              )
+          )
+        }
+      }
+
+      buildSpeciesDensityChangeList(existingDensities, newDensities)
+    }
 
     return PlotT0DensityChangedModel(
         monitoringPlotId = monitoringPlotId,
@@ -429,9 +537,15 @@ class T0Store(
     val now = clock.instant()
     val currentUserId = currentUser().userId
 
-    val existingDensities = fetchExistingDensities(monitoringPlotId)
+    val newDensities = densities.associate { it.speciesId to it.density }
 
-    dslContext.transaction { _ ->
+    val speciesDensityChanges = dslContext.transactionResult { _ ->
+      lockMonitoringPlot(monitoringPlotId)
+      val previousT0Observation = fetchT0Observation(monitoringPlotId)
+      val existingDensities = fetchExistingDensities(monitoringPlotId)
+      val densityEventBaseline =
+          if (previousT0Observation != null) emptyMap() else existingDensities
+
       with(PLOT_T0_OBSERVATIONS) {
         // delete t0 observations associated with this plot so that retrieval doesn't return
         // incorrect data
@@ -483,10 +597,60 @@ class T0Store(
       }
 
       eventPublisher.publishEvent(T0PlotDataAssignedEvent(monitoringPlotId = monitoringPlotId))
-    }
 
-    val newDensities = densities.associate { it.speciesId to it.density }
-    val speciesDensityChanges = buildSpeciesDensityChangeList(existingDensities, newDensities)
+      val densityEventChanges =
+          buildSpeciesDensityChangeList(
+              densityEventBaseline,
+              newDensities,
+              ignoreScale = true,
+          )
+      if (previousT0Observation != null || densityEventChanges.isNotEmpty()) {
+        val plotEventInfo = fetchPlotEventInfo(monitoringPlotId)
+
+        if (previousT0Observation != null) {
+          eventPublisher.publishEvent(
+              PlotT0ObservationUpdatedEvent(
+                  changedFrom = previousT0Observation,
+                  changedTo = PlotT0ObservationUpdatedEventValues(),
+                  monitoringPlotId = monitoringPlotId,
+                  observationId = null,
+                  organizationId = plotEventInfo.organizationId,
+                  plantingSiteId = plotEventInfo.plantingSiteId,
+                  plotNumber = plotEventInfo.plotNumber,
+              )
+          )
+        }
+
+        densityEventChanges.forEach { change ->
+          if (change.previousDensity == null) {
+            eventPublisher.publishEvent(
+                PlotT0DensityCreatedEvent(
+                    density = change.newDensity!!,
+                    monitoringPlotId = monitoringPlotId,
+                    organizationId = plotEventInfo.organizationId,
+                    plantingSiteId = plotEventInfo.plantingSiteId,
+                    plotNumber = plotEventInfo.plotNumber,
+                    speciesId = change.speciesId,
+                )
+            )
+          } else {
+            eventPublisher.publishEvent(
+                PlotT0DensityUpdatedEvent(
+                    changedFrom = PlotT0DensityUpdatedEventValues(density = change.previousDensity),
+                    changedTo = PlotT0DensityUpdatedEventValues(density = change.newDensity),
+                    monitoringPlotId = monitoringPlotId,
+                    organizationId = plotEventInfo.organizationId,
+                    plantingSiteId = plotEventInfo.plantingSiteId,
+                    plotNumber = plotEventInfo.plotNumber,
+                    speciesId = change.speciesId,
+                )
+            )
+          }
+        }
+      }
+
+      buildSpeciesDensityChangeList(existingDensities, newDensities)
+    }
 
     return PlotT0DensityChangedModel(
         monitoringPlotId = monitoringPlotId,
@@ -503,9 +667,12 @@ class T0Store(
     val now = clock.instant()
     val currentUserId = currentUser().userId
 
-    val existingDensities = fetchExistingDensities(stratumId)
+    val newDensities = densities.associate { it.speciesId to it.density }
 
-    dslContext.transaction { _ ->
+    val speciesDensityChanges = dslContext.transactionResult { _ ->
+      lockStratum(stratumId)
+      val existingDensities = fetchExistingDensities(stratumId)
+
       with(STRATUM_T0_TEMP_DENSITIES) {
         dslContext
             .deleteFrom(this)
@@ -550,10 +717,47 @@ class T0Store(
       }
 
       eventPublisher.publishEvent(T0StratumDataAssignedEvent(stratumId = stratumId))
-    }
 
-    val newDensities = densities.associate { it.speciesId to it.density }
-    val speciesDensityChanges = buildSpeciesDensityChangeList(existingDensities, newDensities)
+      val densityEventChanges =
+          buildSpeciesDensityChangeList(
+              existingDensities,
+              newDensities,
+              ignoreScale = true,
+          )
+      if (densityEventChanges.isNotEmpty()) {
+        val stratumEventInfo = fetchStratumEventInfo(stratumId)
+
+        densityEventChanges.forEach { change ->
+          if (change.previousDensity == null) {
+            eventPublisher.publishEvent(
+                StratumT0DensityCreatedEvent(
+                    density = change.newDensity!!,
+                    organizationId = stratumEventInfo.organizationId,
+                    plantingSiteId = stratumEventInfo.plantingSiteId,
+                    speciesId = change.speciesId,
+                    stratumId = stratumId,
+                    stratumName = stratumEventInfo.stratumName,
+                )
+            )
+          } else {
+            eventPublisher.publishEvent(
+                StratumT0DensityUpdatedEvent(
+                    changedFrom =
+                        StratumT0DensityUpdatedEventValues(density = change.previousDensity),
+                    changedTo = StratumT0DensityUpdatedEventValues(density = change.newDensity),
+                    organizationId = stratumEventInfo.organizationId,
+                    plantingSiteId = stratumEventInfo.plantingSiteId,
+                    speciesId = change.speciesId,
+                    stratumId = stratumId,
+                    stratumName = stratumEventInfo.stratumName,
+                )
+            )
+          }
+        }
+      }
+
+      buildSpeciesDensityChangeList(existingDensities, newDensities)
+    }
 
     return StratumT0TempDensityChangedModel(
         stratumId = stratumId,
@@ -563,7 +767,10 @@ class T0Store(
 
   @EventListener
   fun on(event: ObservationStateUpdatedEvent) {
-    if (event.newState in listOf(ObservationState.Completed, ObservationState.Abandoned)) {
+    if (
+        event.newState in listOf(ObservationState.Completed, ObservationState.Abandoned) &&
+            isScheduledPlantMonitoringObservation(event.observationId)
+    ) {
       assignNewObservationSpeciesZero(event.observationId)
     }
   }
@@ -577,7 +784,7 @@ class T0Store(
                 .and(PLOT_T0_OBSERVATIONS.MONITORING_PLOT_ID.eq(event.monitoringPlotId)),
         )
 
-    if (isT0Observation) {
+    if (isT0Observation && !isAdHocObservation(event.observationId)) {
       assignT0PlotObservation(event.monitoringPlotId, event.observationId)
     }
   }
@@ -722,11 +929,18 @@ class T0Store(
   private fun buildSpeciesDensityChangeList(
       existingDensities: Map<SpeciesId, BigDecimal>,
       newDensities: Map<SpeciesId, BigDecimal>,
+      ignoreScale: Boolean = false,
   ): Set<SpeciesDensityChangedModel> {
     val changeList = mutableMapOf<SpeciesId, SpeciesDensityChangedModel>()
     for ((speciesId, newDensity) in newDensities) {
       val previous = existingDensities[speciesId]
-      if (previous != newDensity) {
+      val changed =
+          if (ignoreScale) {
+            previous == null || previous.compareTo(newDensity) != 0
+          } else {
+            previous != newDensity
+          }
+      if (changed) {
         changeList[speciesId] =
             SpeciesDensityChangedModel(
                 speciesId,
@@ -749,6 +963,84 @@ class T0Store(
     return changeList.values.toSet()
   }
 
+  private data class PlotEventInfo(
+      val organizationId: OrganizationId,
+      val plantingSiteId: PlantingSiteId,
+      val plotNumber: Long,
+  )
+
+  private fun fetchPlotEventInfo(monitoringPlotId: MonitoringPlotId): PlotEventInfo =
+      dslContext
+          .select(
+              MONITORING_PLOTS.ORGANIZATION_ID,
+              MONITORING_PLOTS.PLANTING_SITE_ID,
+              MONITORING_PLOTS.PLOT_NUMBER,
+          )
+          .from(MONITORING_PLOTS)
+          .where(MONITORING_PLOTS.ID.eq(monitoringPlotId))
+          .fetchOne { record ->
+            PlotEventInfo(
+                organizationId = record[MONITORING_PLOTS.ORGANIZATION_ID]!!,
+                plantingSiteId = record[MONITORING_PLOTS.PLANTING_SITE_ID]!!,
+                plotNumber = record[MONITORING_PLOTS.PLOT_NUMBER]!!,
+            )
+          }!!
+
+  private data class StratumEventInfo(
+      val organizationId: OrganizationId,
+      val plantingSiteId: PlantingSiteId,
+      val stratumName: String,
+  )
+
+  private fun fetchStratumEventInfo(stratumId: StratumId): StratumEventInfo =
+      dslContext
+          .select(
+              PLANTING_SITES.ORGANIZATION_ID,
+              STRATA.PLANTING_SITE_ID,
+              STRATA.NAME,
+          )
+          .from(STRATA)
+          .join(PLANTING_SITES)
+          .on(PLANTING_SITES.ID.eq(STRATA.PLANTING_SITE_ID))
+          .where(STRATA.ID.eq(stratumId))
+          .fetchOne { record ->
+            StratumEventInfo(
+                organizationId = record[PLANTING_SITES.ORGANIZATION_ID]!!,
+                plantingSiteId = record[STRATA.PLANTING_SITE_ID]!!,
+                stratumName = record[STRATA.NAME]!!,
+            )
+          }!!
+
+  private fun fetchT0Observation(
+      monitoringPlotId: MonitoringPlotId
+  ): PlotT0ObservationUpdatedEventValues? =
+      dslContext
+          .select(PLOT_T0_OBSERVATIONS.OBSERVATION_ID, OBSERVATIONS.START_DATE)
+          .from(PLOT_T0_OBSERVATIONS)
+          .join(OBSERVATIONS)
+          .on(OBSERVATIONS.ID.eq(PLOT_T0_OBSERVATIONS.OBSERVATION_ID))
+          .where(PLOT_T0_OBSERVATIONS.MONITORING_PLOT_ID.eq(monitoringPlotId))
+          .fetchOne { record ->
+            PlotT0ObservationUpdatedEventValues(
+                observationId = record[PLOT_T0_OBSERVATIONS.OBSERVATION_ID]!!,
+                observationStartDate = record[OBSERVATIONS.START_DATE]!!,
+            )
+          }
+
+  private fun lockMonitoringPlot(monitoringPlotId: MonitoringPlotId) {
+    // Serializes concurrent T0 updates so the prior state used for event-log diffs isn't stale.
+    dslContext
+        .selectOne()
+        .from(MONITORING_PLOTS)
+        .where(MONITORING_PLOTS.ID.eq(monitoringPlotId))
+        .forUpdate()
+        .execute()
+  }
+
+  private fun lockStratum(stratumId: StratumId) {
+    dslContext.selectOne().from(STRATA).where(STRATA.ID.eq(stratumId)).forUpdate().execute()
+  }
+
   private fun isMonitoringPlotPermanent(monitoringPlotId: MonitoringPlotId): Boolean {
     return with(MONITORING_PLOTS) {
       dslContext.fetchExists(
@@ -757,6 +1049,20 @@ class T0Store(
       )
     }
   }
+
+  private fun isAdHocObservation(observationId: ObservationId): Boolean =
+      dslContext.fetchExists(
+          OBSERVATIONS,
+          OBSERVATIONS.ID.eq(observationId).and(OBSERVATIONS.IS_AD_HOC.isTrue),
+      )
+
+  private fun isScheduledPlantMonitoringObservation(observationId: ObservationId): Boolean =
+      dslContext.fetchExists(
+          OBSERVATIONS,
+          OBSERVATIONS.ID.eq(observationId)
+              .and(OBSERVATIONS.IS_AD_HOC.isFalse)
+              .and(OBSERVATIONS.OBSERVATION_TYPE_ID.eq(ObservationType.Monitoring)),
+      )
 
   private fun wasMonitoringPlotInObservation(
       monitoringPlotId: MonitoringPlotId,
@@ -770,27 +1076,56 @@ class T0Store(
     }
   }
 
+  /**
+   * Returns a derived table of (plot_id, species_id) pairs for all permanent monitoring plots in
+   * the site that have relevant species. Includes withdrawn species, observed species, and species
+   * with T0 densities already recorded.
+   *
+   * @param requireObservations If true, withdrawn species are only included for plots that have
+   *   been in a completed observation. Set to false when the observation check is handled
+   *   elsewhere.
+   */
+  private fun permanentPlotSpecies(
+      plantingSiteId: PlantingSiteId,
+      requireObservations: Boolean = true,
+  ) =
+      with(MONITORING_PLOTS) {
+        val withdrawnSpecies =
+            if (requireObservations) {
+              plotSpeciesWithObservations(plantingSiteId)
+            } else {
+              DSL.selectDistinct(
+                      ID.`as`("plot_id"),
+                      SUBSTRATUM_POPULATIONS.SPECIES_ID.`as`("species_id"),
+                  )
+                  .from(MONITORING_PLOTS)
+                  .join(SUBSTRATUM_POPULATIONS)
+                  .on(SUBSTRATUM_ID.eq(SUBSTRATUM_POPULATIONS.SUBSTRATUM_ID))
+                  .where(PLANTING_SITE_ID.eq(plantingSiteId))
+            }
+
+        withdrawnSpecies
+            .unionAll(recordedObservationSpecies(plantingSiteId))
+            .unionAll(
+                DSL.selectDistinct(
+                        ID.`as`("plot_id"),
+                        PLOT_T0_DENSITIES.SPECIES_ID.`as`("species_id"),
+                    )
+                    .from(MONITORING_PLOTS)
+                    .join(PLOT_T0_DENSITIES)
+                    .on(ID.eq(PLOT_T0_DENSITIES.MONITORING_PLOT_ID))
+                    .where(PLANTING_SITE_ID.eq(plantingSiteId))
+            )
+            .asTable("permanent_plot_species")
+      }
+
   private fun isAllPermT0DataSet(plantingSiteId: PlantingSiteId): Boolean {
 
-    val permanentPlotSpecies =
-        with(MONITORING_PLOTS) {
-          plotSpeciesWithObservations(plantingSiteId)
-              .unionAll(recordedObservationSpecies(plantingSiteId))
-              .unionAll(
-                  DSL.selectDistinct(
-                          ID.`as`("plot_id"),
-                          PLOT_T0_DENSITIES.SPECIES_ID.`as`("species_id"),
-                      )
-                      .from(MONITORING_PLOTS)
-                      .join(PLOT_T0_DENSITIES)
-                      .on(ID.eq(PLOT_T0_DENSITIES.MONITORING_PLOT_ID))
-                      .where(PLANTING_SITE_ID.eq(plantingSiteId))
-              )
-              .asTable("permanent_plot_species")
-        }
+    val permanentPlotSpecies = permanentPlotSpecies(plantingSiteId)
 
     val permPlotIdField = permanentPlotSpecies.field("plot_id", MONITORING_PLOTS.ID.dataType)
-    val permSpeciesIdField = permanentPlotSpecies.field("species_id", SpeciesId::class.java)!!
+    val permSpeciesIdField =
+        permanentPlotSpecies.field("species_id", PLOT_T0_DENSITIES.SPECIES_ID.dataType)!!
 
     return !with(MONITORING_PLOTS) {
       dslContext.fetchExists(
@@ -851,7 +1186,8 @@ class T0Store(
         }
 
     val tempPlotIdField = tempPlotSpecies.field("plot_id", MONITORING_PLOTS.ID.dataType)
-    val tempSpeciesIdField = tempPlotSpecies.field("species_id", SpeciesId::class.java)!!
+    val tempSpeciesIdField =
+        tempPlotSpecies.field("species_id", PLOT_T0_DENSITIES.SPECIES_ID.dataType)!!
 
     return !with(MONITORING_PLOTS) {
       dslContext.fetchExists(
@@ -940,4 +1276,6 @@ class T0Store(
 
   private val completedObservationsCondition =
       OBSERVATIONS.STATE_ID.`in`(listOf(ObservationState.Completed, ObservationState.Abandoned))
+          .and(OBSERVATIONS.IS_AD_HOC.isFalse)
+          .and(OBSERVATIONS.OBSERVATION_TYPE_ID.eq(ObservationType.Monitoring))
 }

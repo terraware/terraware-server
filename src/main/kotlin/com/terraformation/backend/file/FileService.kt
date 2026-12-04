@@ -5,17 +5,25 @@ import com.drew.imaging.FileTypeDetector
 import com.drew.imaging.ImageMetadataReader
 import com.drew.metadata.Metadata
 import com.terraformation.backend.auth.currentUser
+import com.terraformation.backend.customer.model.requirePermissions
 import com.terraformation.backend.daily.DailyTaskTimeArrivedEvent
 import com.terraformation.backend.db.DefaultCatalog
+import com.terraformation.backend.db.FileBatchNotFoundException
 import com.terraformation.backend.db.FileNotFoundException
 import com.terraformation.backend.db.TokenNotFoundException
+import com.terraformation.backend.db.default_schema.FileBatchId
+import com.terraformation.backend.db.default_schema.FileBatchStatus
+import com.terraformation.backend.db.default_schema.FileBatchType
 import com.terraformation.backend.db.default_schema.FileId
 import com.terraformation.backend.db.default_schema.tables.daos.FilesDao
 import com.terraformation.backend.db.default_schema.tables.pojos.FilesRow
 import com.terraformation.backend.db.default_schema.tables.references.FILES
 import com.terraformation.backend.db.default_schema.tables.references.FILE_ACCESS_TOKENS
+import com.terraformation.backend.db.default_schema.tables.references.FILE_BATCHES
 import com.terraformation.backend.db.default_schema.tables.references.MUX_ASSETS
+import com.terraformation.backend.db.default_schema.tables.references.SPLATS
 import com.terraformation.backend.db.default_schema.tables.references.THUMBNAILS
+import com.terraformation.backend.file.event.FileBatchFinishedUploadingEvent
 import com.terraformation.backend.file.event.FileDeletionStartedEvent
 import com.terraformation.backend.file.event.FileReferenceDeletedEvent
 import com.terraformation.backend.file.event.VideoFileUploadedEvent
@@ -59,6 +67,7 @@ class FileService(
       setOf(
           FILE_ACCESS_TOKENS.FILE_ID,
           MUX_ASSETS.FILE_ID,
+          SPLATS.FILE_ID,
           THUMBNAILS.FILE_ID,
       )
 
@@ -87,8 +96,16 @@ class FileService(
       data: InputStream,
       newFileMetadata: NewFileMetadata,
       populateMetadata: ((NewFileMetadata) -> NewFileMetadata)? = null,
+      fileBatchId: FileBatchId? = null,
       insertChildRows: (StoredFile) -> Unit,
   ): FileId {
+    if (
+        fileBatchId != null &&
+            !dslContext.fetchExists(FILE_BATCHES, FILE_BATCHES.ID.eq(fileBatchId))
+    ) {
+      throw FileBatchNotFoundException(fileBatchId)
+    }
+
     val copier = InputStreamCopier(data)
     val fileTypeStream = copier.getCopy()
     val exifStream = copier.getCopy()
@@ -114,8 +131,9 @@ class FileService(
               // buffered wrapper away and close the copy stream; another copy stream is used to
               // read the actual EXIF metadata to avoid BufferedInputStream copying bytes around
               // needlessly.
-              fileType =
-                  fileTypeStream.use { FileTypeDetector.detectFileType(BufferedInputStream(it)) }
+              fileType = fileTypeStream.use {
+                FileTypeDetector.detectFileType(BufferedInputStream(it))
+              }
 
               if (fileType != FileType.Unknown) {
                 exifMetadata = ImageMetadataReader.readMetadata(exifStream, -1, fileType)
@@ -127,7 +145,13 @@ class FileService(
         }
 
     return storageStream.use {
-      val storageUrl = fileStore.newUrl(clock.instant(), category, newFileMetadata.contentType)
+      val storageUrl =
+          fileStore.newUrl(
+              clock.instant(),
+              category,
+              newFileMetadata.contentType,
+              newFileMetadata.filenameWithoutPath,
+          )
 
       try {
         fileStore.write(storageUrl, storageStream)
@@ -161,6 +185,7 @@ class FileService(
                 contentType = fullMetadata.contentType,
                 createdTime = clock.instant(),
                 createdBy = currentUser().userId,
+                fileBatchId = fileBatchId,
                 fileName = fullMetadata.filename,
                 geolocation = fullMetadata.geolocation,
                 modifiedBy = currentUser().userId,
@@ -190,6 +215,42 @@ class FileService(
         throw e
       }
     }
+  }
+
+  fun createFileBatch(type: FileBatchType): FileBatchId {
+    return with(FILE_BATCHES) {
+      dslContext
+          .insertInto(FILE_BATCHES)
+          .set(BATCH_STATUS_ID, FileBatchStatus.Uploading)
+          .set(BATCH_TYPE_ID, type)
+          .set(CREATED_BY, currentUser().userId)
+          .set(CREATED_TIME, clock.instant())
+          .returning(ID)
+          .fetchOne(ID)!!
+    }
+  }
+
+  /**
+   * Marks a file batch as finished uploading. This sets the batch's asset status to
+   * [FileBatchStatus.UploadComplete] and publishes a [FileBatchFinishedUploadingEvent].
+   */
+  fun finishUploadingFileBatch(fileBatchId: FileBatchId) {
+    requirePermissions { finishUploadingFileBatch(fileBatchId) }
+
+    val rowsUpdated =
+        with(FILE_BATCHES) {
+          dslContext
+              .update(FILE_BATCHES)
+              .set(BATCH_STATUS_ID, FileBatchStatus.UploadComplete)
+              .where(ID.eq(fileBatchId))
+              .execute()
+        }
+
+    if (rowsUpdated != 1) {
+      throw FileBatchNotFoundException(fileBatchId)
+    }
+
+    eventPublisher.publishEvent(FileBatchFinishedUploadingEvent(fileBatchId))
   }
 
   @Throws(IOException::class)
@@ -304,10 +365,9 @@ class FileService(
 
   /** Returns true if a file is referenced by any application-specific entities. */
   private fun isReferenced(fileId: FileId): Boolean {
-    val existsConditions =
-        activeReferringFields.map { field ->
-          DSL.exists(DSL.selectOne().from(field.table).where(field.eq(fileId)))
-        }
+    val existsConditions = activeReferringFields.map { field ->
+      DSL.exists(DSL.selectOne().from(field.table).where(field.eq(fileId)))
+    }
 
     return dslContext.select(DSL.or(existsConditions)).fetchSingle().value1()
   }

@@ -25,7 +25,9 @@ import com.terraformation.backend.db.default_schema.FileId
 import com.terraformation.backend.db.nursery.BatchId
 import com.terraformation.backend.db.nursery.WithdrawalId
 import com.terraformation.backend.db.nursery.WithdrawalPurpose
+import com.terraformation.backend.db.tracking.PlantingSeasonId
 import com.terraformation.backend.db.tracking.PlantingSiteId
+import com.terraformation.backend.db.tracking.ScheduledPlantingDateId
 import com.terraformation.backend.db.tracking.SubstratumId
 import com.terraformation.backend.file.SUPPORTED_PHOTO_TYPES
 import com.terraformation.backend.file.model.FileMetadata
@@ -36,6 +38,7 @@ import com.terraformation.backend.nursery.model.BatchWithdrawalModel
 import com.terraformation.backend.nursery.model.ExistingBatchModel
 import com.terraformation.backend.nursery.model.ExistingWithdrawalModel
 import com.terraformation.backend.nursery.model.NewWithdrawalModel
+import com.terraformation.backend.nursery.model.NurseryWithdrawalPhotoModel
 import com.terraformation.backend.tracking.api.DeliveryPayload
 import com.terraformation.backend.tracking.db.DeliveryStore
 import com.terraformation.backend.tracking.model.DeliveryModel
@@ -43,9 +46,15 @@ import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.media.ArraySchema
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
+import jakarta.validation.Valid
 import jakarta.validation.constraints.Min
+import jakarta.validation.constraints.Size
 import jakarta.ws.rs.QueryParam
+import java.time.Instant
+import java.time.InstantSource
 import java.time.LocalDate
+import java.time.LocalDateTime
+import org.locationtech.jts.geom.Point
 import org.springframework.core.io.InputStreamResource
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
@@ -63,6 +72,7 @@ import org.springframework.web.multipart.MultipartFile
 @RequestMapping("/api/v1/nursery/withdrawals")
 @RestController
 class WithdrawalsController(
+    private val clock: InstantSource,
     val batchService: BatchService,
     val batchStore: BatchStore,
     val deliveryStore: DeliveryStore,
@@ -71,7 +81,7 @@ class WithdrawalsController(
   @GetMapping("/{withdrawalId}")
   @Operation(summary = "Gets information about a specific nursery withdrawal.")
   fun getNurseryWithdrawal(
-      @PathVariable("withdrawalId") withdrawalId: WithdrawalId
+      @PathVariable withdrawalId: WithdrawalId
   ): GetNurseryWithdrawalResponsePayload {
     val withdrawal = batchStore.fetchWithdrawalById(withdrawalId)
     val batches = withdrawal.batchWithdrawals.map { batchStore.fetchOneById(it.batchId) }
@@ -82,13 +92,15 @@ class WithdrawalsController(
           null
         }
 
-    return GetNurseryWithdrawalResponsePayload(batches, deliveryModel, withdrawal)
+    return GetNurseryWithdrawalResponsePayload(batches, deliveryModel, withdrawal, clock.instant())
   }
 
+  @ApiResponse200
+  @ApiResponse409("The planting date request is already fulfilled.")
   @Operation(summary = "Withdraws seedlings from one or more seedling batches at a nursery.")
   @PostMapping
   fun createBatchWithdrawal(
-      @RequestBody payload: CreateNurseryWithdrawalRequestPayload
+      @RequestBody @Valid payload: CreateNurseryWithdrawalRequestPayload
   ): GetNurseryWithdrawalResponsePayload {
     val withdrawal =
         batchService.withdraw(
@@ -100,14 +112,14 @@ class WithdrawalsController(
     val batches = withdrawal.batchWithdrawals.map { batchStore.fetchOneById(it.batchId) }
     val deliveryModel = withdrawal.deliveryId?.let { deliveryStore.fetchOneById(it) }
 
-    return GetNurseryWithdrawalResponsePayload(batches, deliveryModel, withdrawal)
+    return GetNurseryWithdrawalResponsePayload(batches, deliveryModel, withdrawal, clock.instant())
   }
 
   @Operation(summary = "Creates a new photo of a seedling batch withdrawal.")
   @PostMapping("/{withdrawalId}/photos", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
   @RequestBodyPhotoFile
   fun uploadWithdrawalPhoto(
-      @PathVariable("withdrawalId") withdrawalId: WithdrawalId,
+      @PathVariable withdrawalId: WithdrawalId,
       @RequestPart("file") file: MultipartFile,
   ): CreateNurseryWithdrawalPhotoResponsePayload {
     val contentType = file.getPlainContentType(SUPPORTED_PHOTO_TYPES)
@@ -135,8 +147,8 @@ class WithdrawalsController(
   )
   @ResponseBody
   fun getWithdrawalPhoto(
-      @PathVariable("withdrawalId") withdrawalId: WithdrawalId,
-      @PathVariable("photoId") photoId: FileId,
+      @PathVariable withdrawalId: WithdrawalId,
+      @PathVariable photoId: FileId,
       @QueryParam("maxWidth")
       @Schema(description = PHOTO_MAXWIDTH_DESCRIPTION)
       maxWidth: Int? = null,
@@ -154,7 +166,7 @@ class WithdrawalsController(
   @GetMapping("/{withdrawalId}/photos")
   @Operation(summary = "Lists all the photos of a withdrawal.")
   fun listWithdrawalPhotos(
-      @PathVariable("withdrawalId") withdrawalId: WithdrawalId,
+      @PathVariable withdrawalId: WithdrawalId,
   ): ListWithdrawalPhotosResponsePayload {
     val fileIds = withdrawalPhotoService.listPhotos(withdrawalId)
 
@@ -189,8 +201,12 @@ data class BatchWithdrawalPayload(
     @JsonAlias("notReadyQuantityWithdrawn")
     val activeGrowthQuantityWithdrawn: Int,
     val batchId: BatchId,
-    @Schema(defaultValue = "0") @Min(0) val germinatingQuantityWithdrawn: Int? = null,
-    @Schema(defaultValue = "0") @Min(0) val hardeningOffQuantityWithdrawn: Int? = null,
+    @Schema(defaultValue = "0") //
+    @Min(0)
+    val germinatingQuantityWithdrawn: Int? = null,
+    @Schema(defaultValue = "0") //
+    @Min(0)
+    val hardeningOffQuantityWithdrawn: Int? = null,
     @JsonSetter(nulls = Nulls.FAIL) @Min(0) val readyQuantityWithdrawn: Int,
 ) {
   constructor(
@@ -221,6 +237,8 @@ data class BatchWithdrawalPayload(
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class NurseryWithdrawalPayload(
     val batchWithdrawals: List<BatchWithdrawalPayload>,
+    @Schema(description = "If purpose is Other, an optional custom purpose.")
+    val customPurpose: String?,
     @Schema(
         description =
             "If purpose is \"Nursery Transfer\", the ID of the facility to which the seedlings " +
@@ -230,6 +248,8 @@ data class NurseryWithdrawalPayload(
     val facilityId: FacilityId,
     val id: WithdrawalId,
     val notes: String?,
+    val scheduledPlantingDateRequestId: ScheduledPlantingDateId?,
+    val plantingSeasonId: PlantingSeasonId?,
     val purpose: WithdrawalPurpose,
     val withdrawnDate: LocalDate,
     @Schema(description = "If purpose is \"Undo\", the ID of the withdrawal this one undoes.")
@@ -241,10 +261,13 @@ data class NurseryWithdrawalPayload(
       model: ExistingWithdrawalModel
   ) : this(
       model.batchWithdrawals.map { BatchWithdrawalPayload(it) },
+      model.customPurpose,
       model.destinationFacilityId,
       model.facilityId,
       model.id,
       model.notes,
+      model.scheduledPlantingDateRequestId,
+      model.plantingSeasonId,
       model.purpose,
       model.withdrawnDate,
       model.undoesWithdrawalId,
@@ -278,13 +301,27 @@ data class CreateNurseryWithdrawalRequestPayload(
     @ArraySchema(minItems = 1) val batchWithdrawals: List<BatchWithdrawalPayload>,
     @Schema(
         description =
+            "A user-defined name for what an Other withdrawal was used for, saved for reuse " +
+                "across the organization. Only allowed for purpose Other. Matched case- and " +
+                "accent-insensitively after trimming whitespace; created if new."
+    )
+    @field:Size(max = 50)
+    val customPurpose: String? = null,
+    @Schema(
+        description =
             "If purpose is \"Nursery Transfer\", the ID of the facility to transfer to. Must be " +
-                "in the same organization as the originating facility. Not allowed for purposes " +
-                "other than \"Nursery Transfer\"."
+                "in the same organization as the originating facility. Cannot be the same as " +
+                "facilityId. Not allowed for purposes other than \"Nursery Transfer\"."
     )
     val destinationFacilityId: FacilityId? = null,
     val facilityId: FacilityId,
     val notes: String? = null,
+    @Schema(
+        description =
+            "If purpose is \"Out Plant\", the ID of the planting season to which the seedlings " +
+                "were intended. For \"Undo\" withdrawals, this is inherited from the original withdrawal."
+    )
+    val plantingSeasonId: PlantingSeasonId? = null,
     @Schema(
         description =
             "If purpose is \"Out Plant\", the ID of the planting site to which the seedlings " +
@@ -302,6 +339,13 @@ data class CreateNurseryWithdrawalRequestPayload(
     val readyByDate: LocalDate? = null,
     @Schema(
         description =
+            "The ID of the planting date request's scheduled planting date, if this withdrawal " +
+                "should be associated with a request. Planting season id must be specified if this " +
+                "is specified."
+    )
+    val scheduledPlantingDateRequestId: ScheduledPlantingDateId? = null,
+    @Schema(
+        description =
             "If purpose is \"Out Plant\", the ID of the substratum to which the seedlings " +
                 "were delivered. Must be specified if the planting site has substrata, " +
                 "but must be omitted or set to null if the planting site has no substrata."
@@ -312,11 +356,14 @@ data class CreateNurseryWithdrawalRequestPayload(
   fun toModel() =
       NewWithdrawalModel(
           batchWithdrawals = batchWithdrawals.map { it.toModel() },
+          customPurpose = customPurpose,
           destinationFacilityId = destinationFacilityId,
           facilityId = facilityId,
           id = null,
           notes = notes,
+          plantingSeasonId = plantingSeasonId,
           purpose = purpose.purpose,
+          scheduledPlantingDateRequestId = scheduledPlantingDateRequestId,
           withdrawnDate = withdrawnDate,
       )
 }
@@ -336,8 +383,9 @@ data class GetNurseryWithdrawalResponsePayload(
       batches: List<ExistingBatchModel>,
       delivery: DeliveryModel?,
       withdrawal: ExistingWithdrawalModel,
+      now: Instant,
   ) : this(
-      batches.map { BatchPayload(it) },
+      batches.map { BatchPayload(it, now) },
       delivery?.let { DeliveryPayload(it) },
       NurseryWithdrawalPayload(withdrawal),
   )
@@ -345,7 +393,19 @@ data class GetNurseryWithdrawalResponsePayload(
 
 data class CreateNurseryWithdrawalPhotoResponsePayload(val id: FileId) : SuccessResponsePayload
 
-data class NurseryWithdrawalPhotoPayload(val id: FileId)
+data class NurseryWithdrawalPhotoPayload(
+    val capturedTime: LocalDateTime?,
+    val id: FileId,
+    val gpsCoordinates: Point?,
+) {
+  constructor(
+      model: NurseryWithdrawalPhotoModel
+  ) : this(
+      capturedTime = model.capturedTime,
+      id = model.fileId,
+      gpsCoordinates = model.gpsCoordinates,
+  )
+}
 
 data class ListWithdrawalPhotosResponsePayload(val photos: List<NurseryWithdrawalPhotoPayload>) :
     SuccessResponsePayload

@@ -2,14 +2,18 @@ package com.terraformation.backend.util
 
 import com.terraformation.backend.db.SRID
 import com.terraformation.backend.point
+import com.terraformation.backend.polygon
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertNull
+import org.junit.jupiter.api.assertThrows
 import org.locationtech.jts.geom.CoordinateXY
 import org.locationtech.jts.geom.GeometryFactory
 import org.locationtech.jts.geom.PrecisionModel
@@ -22,6 +26,25 @@ class ExtensionsTest {
     val timeZone = ZoneId.of("America/Los_Angeles")
 
     assertEquals(Instant.ofEpochSecond(1672567384), date.toInstant(timeZone, time))
+  }
+
+  @Nested
+  inner class FindLargestOverlap {
+    private val left = polygon(0, 0, 10, 10)
+    private val right = polygon(10, 0, 20, 10)
+
+    @Test
+    fun `returns candidate with the largest intersection area`() {
+      assertEquals(
+          "right",
+          polygon(6, 0, 16, 2).findLargestOverlap(mapOf("left" to left, "right" to right)),
+      )
+    }
+
+    @Test
+    fun `returns null if geometry does not overlap any candidates`() {
+      assertNull(polygon(25, 0, 30, 2).findLargestOverlap(mapOf("left" to left, "right" to right)))
+    }
   }
 
   @Nested
@@ -45,7 +68,7 @@ class ExtensionsTest {
               )
           )
 
-      assertEquals(BigDecimal("101.8"), geometry.calculateAreaHectares())
+      assertEquals(BigDecimal("101.858"), geometry.calculateAreaHectares())
     }
 
     @Test
@@ -66,7 +89,55 @@ class ExtensionsTest {
               )
           )
 
-      assertEquals(BigDecimal("101.8"), geometry.calculateAreaHectares())
+      assertEquals(BigDecimal("101.858"), geometry.calculateAreaHectares())
+    }
+
+    @Test
+    fun `calculates total area of disjoint regions`() {
+      val factory = GeometryFactory(PrecisionModel(), SRID.LONG_LAT)
+      val geometry =
+          factory.createMultiPolygon(
+              arrayOf(
+                  factory.createPolygon(
+                      arrayOf(
+                          CoordinateXY(-76.13567116641384, 5.989357251936355),
+                          CoordinateXY(-76.12762679268639, 5.989357251773201),
+                          CoordinateXY(-76.12762679270281, 5.979015683955292),
+                          CoordinateXY(-76.13567116598097, 5.979015684419131),
+                          CoordinateXY(-76.13567116641384, 5.989357251936355),
+                      )
+                  ),
+                  factory.createPolygon(
+                      arrayOf(
+                          CoordinateXY(-77.13567116641384, 5.989357251936355),
+                          CoordinateXY(-77.12762679268639, 5.989357251773201),
+                          CoordinateXY(-77.12762679270281, 5.979015683955292),
+                          CoordinateXY(-77.13567116598097, 5.979015684419131),
+                          CoordinateXY(-77.13567116641384, 5.989357251936355),
+                      )
+                  ),
+              )
+          )
+
+      assertEquals(BigDecimal("203.715"), geometry.calculateAreaHectares())
+    }
+
+    @Test
+    fun `calculates area of geometry with holes`() {
+      val startingPoint = point(-76, 5)
+      val shell = Turtle(startingPoint).makeLinearRing { rectangle(1000, 1000) }
+      val hole =
+          Turtle(startingPoint).makeLinearRing {
+            east(25)
+            north(20)
+            rectangle(500, 500)
+          }
+
+      val factory = GeometryFactory(PrecisionModel(), SRID.LONG_LAT)
+      val geometry =
+          factory.createMultiPolygon(arrayOf(factory.createPolygon(shell, arrayOf(hole))))
+
+      assertEquals(BigDecimal("74.999"), geometry.calculateAreaHectares())
     }
 
     @Test
@@ -87,7 +158,7 @@ class ExtensionsTest {
               )
           )
 
-      assertEquals(BigDecimal("101.8"), geometry.calculateAreaHectares())
+      assertEquals(BigDecimal("101.858"), geometry.calculateAreaHectares())
     }
 
     @Test
@@ -134,6 +205,25 @@ class ExtensionsTest {
       assertEquals(
           factory.createMultiPolygon(arrayOf(polygon1, polygon2)),
           geometryCollection.toMultiPolygon(),
+      )
+    }
+  }
+
+  @Nested
+  inner class ParallelReduce {
+    @Test
+    fun `returns single element unchanged and rejects empty collection`() {
+      assertEquals("a", runBlocking { listOf("a").parallelReduce { x, y -> x + y } })
+      assertThrows<IllegalArgumentException> {
+        runBlocking { emptyList<String>().parallelReduce { x, y -> x + y } }
+      }
+    }
+
+    @Test
+    fun `reduces odd number of elements in order`() {
+      assertEquals(
+          "abcdefg",
+          runBlocking { "abcdefg".map { "$it" }.parallelReduce { x, y -> x + y } },
       )
     }
   }

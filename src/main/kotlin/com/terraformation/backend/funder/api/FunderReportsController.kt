@@ -1,5 +1,6 @@
 package com.terraformation.backend.funder.api
 
+import com.terraformation.backend.accelerator.api.ReportChallengePayload
 import com.terraformation.backend.accelerator.api.ReportPhotoPayload
 import com.terraformation.backend.api.ApiResponse200
 import com.terraformation.backend.api.ApiResponse200Photo
@@ -10,21 +11,25 @@ import com.terraformation.backend.api.PHOTO_MAXWIDTH_DESCRIPTION
 import com.terraformation.backend.api.PHOTO_OPERATION_DESCRIPTION
 import com.terraformation.backend.api.SuccessResponsePayload
 import com.terraformation.backend.api.toResponseEntity
-import com.terraformation.backend.db.accelerator.MetricComponent
-import com.terraformation.backend.db.accelerator.MetricType
-import com.terraformation.backend.db.accelerator.ReportFrequency
+import com.terraformation.backend.db.accelerator.IndicatorCategory
+import com.terraformation.backend.db.accelerator.IndicatorClass
+import com.terraformation.backend.db.accelerator.IndicatorLevel
 import com.terraformation.backend.db.accelerator.ReportId
-import com.terraformation.backend.db.accelerator.ReportMetricStatus
+import com.terraformation.backend.db.accelerator.ReportIndicatorStatus
 import com.terraformation.backend.db.accelerator.ReportQuarter
 import com.terraformation.backend.db.default_schema.FileId
 import com.terraformation.backend.db.default_schema.ProjectId
 import com.terraformation.backend.db.default_schema.UserId
 import com.terraformation.backend.funder.PublishedReportService
 import com.terraformation.backend.funder.db.PublishedReportStore
-import com.terraformation.backend.funder.model.PublishedReportMetricModel
+import com.terraformation.backend.funder.model.PublishedCumulativeIndicatorProgressModel
+import com.terraformation.backend.funder.model.PublishedReportIndicatorModel
 import com.terraformation.backend.funder.model.PublishedReportModel
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
+import io.swagger.v3.oas.annotations.media.Schema
+import java.math.BigDecimal
+import java.net.URI
 import java.time.Instant
 import java.time.LocalDate
 import org.springframework.core.io.InputStreamResource
@@ -44,6 +49,17 @@ class FunderReportsController(
     private val publishedReportService: PublishedReportService,
     private val publishedReportStore: PublishedReportStore,
 ) {
+  @ApiResponse200
+  @ApiResponse404
+  @GetMapping("/{reportId}")
+  @Operation(summary = "Get one published report.")
+  fun getPublishedReport(
+      @PathVariable reportId: ReportId,
+  ): GetPublishedReportResponsePayload {
+    val report = publishedReportStore.fetchOneById(reportId)
+    return GetPublishedReportResponsePayload(PublishedReportPayload(report))
+  }
+
   @ApiResponse200
   @ApiResponse404
   @GetMapping("/projects/{projectId}")
@@ -78,84 +94,120 @@ class FunderReportsController(
   }
 }
 
-data class ReportChallengePayload(
-    val challenge: String,
-    val mitigationPlan: String,
-)
-
-data class PublishedReportMetricPayload(
-    val component: MetricComponent,
-    val description: String?,
-    val name: String,
-    val progressNotes: String?,
-    val projectsComments: String?,
-    val reference: String,
-    val status: ReportMetricStatus?,
-    val target: Int?,
-    val type: MetricType,
-    val value: Int?,
-    val unit: String?,
+data class PublishedCumulativeIndicatorProgressPayload(
+    val quarter: ReportQuarter,
+    val value: BigDecimal,
 ) {
   constructor(
-      model: PublishedReportMetricModel<*>
+      model: PublishedCumulativeIndicatorProgressModel
   ) : this(
-      component = model.component,
+      quarter = model.quarter,
+      value = model.value,
+  )
+}
+
+data class PublishedReportIndicatorPayload(
+    val baseline: BigDecimal?,
+    val category: IndicatorCategory,
+    val classId: IndicatorClass,
+    @Schema(
+        description =
+            "If the indicator is lifetime or yearly cumulative, the list of actual values for all " +
+                "quarters in the report's year. Note that only the report's quarter will be a " +
+                "published value, the rest will be current values whether or not they are the " +
+                "same as their published counterparts."
+    )
+    val currentYearProgress: List<PublishedCumulativeIndicatorProgressPayload>?,
+    val description: String?,
+    val endOfProjectTarget: BigDecimal?,
+    val level: IndicatorLevel,
+    val name: String,
+    val precision: Int,
+    @Schema(
+        description =
+            "If the indicator is lifetime cumulative, the cumulative total at the end of the " +
+                "previous year. Always null for yearly cumulative indicators."
+    )
+    val previousYearCumulativeTotal: BigDecimal?,
+    val progressNotes: String?,
+    val projectsComments: String?,
+    val refId: String?,
+    val status: ReportIndicatorStatus?,
+    val supportingDocumentUrl: URI?,
+    val target: BigDecimal?,
+    val unit: String?,
+    val value: BigDecimal?,
+) {
+  constructor(
+      model: PublishedReportIndicatorModel<*>
+  ) : this(
+      baseline = model.baseline,
+      category = model.category,
+      classId = model.classId,
+      currentYearProgress =
+          model.currentYearProgress?.map { PublishedCumulativeIndicatorProgressPayload(it) },
       description = model.description,
+      endOfProjectTarget = model.endOfProjectTarget,
+      level = model.level,
       name = model.name,
+      precision = model.precision,
+      previousYearCumulativeTotal = model.previousYearCumulativeTotal,
       progressNotes = model.progressNotes,
       projectsComments = model.projectsComments,
-      reference = model.reference,
+      refId = model.refId,
       status = model.status,
+      supportingDocumentUrl = model.supportingDocumentUrl,
       target = model.target,
-      type = model.type,
-      value = model.value,
       unit = model.unit,
+      value = model.value,
   )
 }
 
 data class PublishedReportPayload(
     val achievements: List<String>,
     val additionalComments: String?,
+    val autoCalculatedIndicators: List<PublishedReportIndicatorPayload>,
     val challenges: List<ReportChallengePayload>,
+    val commonIndicators: List<PublishedReportIndicatorPayload>,
     val endDate: LocalDate,
     val financialSummaries: String?,
-    val frequency: ReportFrequency,
     val highlights: String?,
     val photos: List<ReportPhotoPayload>,
     val projectId: ProjectId,
-    val projectMetrics: List<PublishedReportMetricPayload>,
+    val projectIndicators: List<PublishedReportIndicatorPayload>,
     val projectName: String,
     val publishedBy: UserId,
     val publishedTime: Instant,
     val quarter: ReportQuarter?,
     val reportId: ReportId,
-    val standardMetrics: List<PublishedReportMetricPayload>,
     val startDate: LocalDate,
-    val systemMetrics: List<PublishedReportMetricPayload>,
 ) {
   constructor(
       model: PublishedReportModel
   ) : this(
       achievements = model.achievements,
       additionalComments = model.additionalComments,
+      autoCalculatedIndicators =
+          model.autoCalculatedIndicators.map { PublishedReportIndicatorPayload(it) },
       challenges = model.challenges.map { ReportChallengePayload(it.challenge, it.mitigationPlan) },
+      commonIndicators = model.commonIndicators.map { PublishedReportIndicatorPayload(it) },
       endDate = model.endDate,
       financialSummaries = model.financialSummaries,
-      frequency = model.frequency,
       highlights = model.highlights,
       photos = model.photos.map { ReportPhotoPayload(it) },
       projectId = model.projectId,
-      projectMetrics = model.projectMetrics.map { PublishedReportMetricPayload(it) },
+      projectIndicators = model.projectIndicators.map { PublishedReportIndicatorPayload(it) },
       projectName = model.projectName,
       publishedBy = model.publishedBy,
       publishedTime = model.publishedTime,
       quarter = model.quarter,
       reportId = model.reportId,
-      standardMetrics = model.standardMetrics.map { PublishedReportMetricPayload(it) },
       startDate = model.startDate,
-      systemMetrics = model.systemMetrics.map { PublishedReportMetricPayload(it) },
   )
 }
+
+data class GetPublishedReportResponsePayload(val report: PublishedReportPayload) :
+    SuccessResponsePayload
 
 data class ListPublishedReportsResponsePayload(val reports: List<PublishedReportPayload>) :
     SuccessResponsePayload

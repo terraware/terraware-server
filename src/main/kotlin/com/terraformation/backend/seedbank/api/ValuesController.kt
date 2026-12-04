@@ -25,8 +25,7 @@ class ValuesController(
     tables: SearchTables,
     private val searchService: SearchService,
 ) {
-  private val accessionsTable = tables.accessions
-  private val rootPrefix = SearchFieldPrefix(root = accessionsTable)
+  private val rootPrefix = SearchFieldPrefix(root = tables.accessions)
 
   @Operation(
       summary =
@@ -44,24 +43,23 @@ class ValuesController(
       throw BadRequestException("Cannot list values of nested fields.")
     }
 
-    val values =
-        fields.mapValues { (_, searchField) ->
-          val values =
-              searchService.fetchValues(
-                  rootPrefix,
-                  searchField,
-                  mapOf(rootPrefix to payload.toSearchNode(rootPrefix)),
-                  limit = limit,
-              )
-          val partial = values.size > limit
-          FieldValuesPayload(values.take(limit), partial)
-        }
+    val values = fields.mapValues { (_, searchField) ->
+      val values =
+          searchService.fetchValues(
+              rootPrefix,
+              searchField,
+              mapOf(rootPrefix to payload.toSearchNode(rootPrefix)),
+              limit = limit,
+          )
+      val partial = values.size > limit
+      SeedbankValuesPayload(values.take(limit).map { it.value }, partial)
+    }
 
     return ListFieldValuesResponsePayload(values)
   }
 }
 
-data class FieldValuesPayload(
+data class SeedbankValuesPayload(
     @ArraySchema(
         schema = Schema(nullable = true),
         arraySchema =
@@ -88,5 +86,5 @@ data class ListFieldValuesRequestPayload(
     override val search: SearchNodePayload?,
 ) : HasSearchNode
 
-data class ListFieldValuesResponsePayload(val results: Map<String, FieldValuesPayload>) :
+data class ListFieldValuesResponsePayload(val results: Map<String, SeedbankValuesPayload>) :
     SuccessResponsePayload

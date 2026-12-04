@@ -3,7 +3,6 @@ package com.terraformation.backend.customer.model
 import com.terraformation.backend.RunsAsUser
 import com.terraformation.backend.accelerator.db.ActivityNotFoundException
 import com.terraformation.backend.accelerator.db.ApplicationNotFoundException
-import com.terraformation.backend.accelerator.db.CohortNotFoundException
 import com.terraformation.backend.accelerator.db.ModuleNotFoundException
 import com.terraformation.backend.accelerator.db.ParticipantProjectSpeciesNotFoundException
 import com.terraformation.backend.accelerator.db.SubmissionDocumentNotFoundException
@@ -14,6 +13,7 @@ import com.terraformation.backend.db.DeviceNotFoundException
 import com.terraformation.backend.db.EntityNotFoundException
 import com.terraformation.backend.db.EventNotFoundException
 import com.terraformation.backend.db.FacilityNotFoundException
+import com.terraformation.backend.db.FileBatchNotFoundException
 import com.terraformation.backend.db.NotificationNotFoundException
 import com.terraformation.backend.db.OrganizationNotFoundException
 import com.terraformation.backend.db.ProjectNotFoundException
@@ -26,7 +26,6 @@ import com.terraformation.backend.db.UserNotFoundException
 import com.terraformation.backend.db.ViabilityTestNotFoundException
 import com.terraformation.backend.db.accelerator.ActivityId
 import com.terraformation.backend.db.accelerator.ApplicationId
-import com.terraformation.backend.db.accelerator.CohortId
 import com.terraformation.backend.db.accelerator.DeliverableId
 import com.terraformation.backend.db.accelerator.EventId
 import com.terraformation.backend.db.accelerator.ModuleId
@@ -37,6 +36,7 @@ import com.terraformation.backend.db.default_schema.AutomationId
 import com.terraformation.backend.db.default_schema.DeviceId
 import com.terraformation.backend.db.default_schema.DeviceManagerId
 import com.terraformation.backend.db.default_schema.FacilityId
+import com.terraformation.backend.db.default_schema.FileBatchId
 import com.terraformation.backend.db.default_schema.NotificationId
 import com.terraformation.backend.db.default_schema.OrganizationId
 import com.terraformation.backend.db.default_schema.ProjectId
@@ -46,6 +46,7 @@ import com.terraformation.backend.db.default_schema.SpeciesId
 import com.terraformation.backend.db.default_schema.SubLocationId
 import com.terraformation.backend.db.default_schema.UploadId
 import com.terraformation.backend.db.default_schema.UserId
+import com.terraformation.backend.db.docprod.DocumentId
 import com.terraformation.backend.db.funder.FundingEntityId
 import com.terraformation.backend.db.nursery.BatchId
 import com.terraformation.backend.db.nursery.WithdrawalId
@@ -56,12 +57,15 @@ import com.terraformation.backend.db.tracking.DraftPlantingSiteId
 import com.terraformation.backend.db.tracking.MonitoringPlotId
 import com.terraformation.backend.db.tracking.ObservationId
 import com.terraformation.backend.db.tracking.PlantingId
+import com.terraformation.backend.db.tracking.PlantingSeasonId
 import com.terraformation.backend.db.tracking.PlantingSiteId
 import com.terraformation.backend.db.tracking.StratumId
 import com.terraformation.backend.db.tracking.SubstratumId
+import com.terraformation.backend.documentproducer.db.DocumentNotFoundException
 import com.terraformation.backend.funder.db.FundingEntityNotFoundException
 import com.terraformation.backend.nursery.db.BatchNotFoundException
 import com.terraformation.backend.nursery.db.WithdrawalNotFoundException
+import com.terraformation.backend.plantingmanagement.db.PlantingSeasonNotFoundException
 import com.terraformation.backend.tracking.db.DeliveryNotFoundException
 import com.terraformation.backend.tracking.db.DraftPlantingSiteNotFoundException
 import com.terraformation.backend.tracking.db.ObservationNotFoundException
@@ -130,26 +134,30 @@ internal class PermissionRequirementsTest : RunsAsUser {
   private val automationId: AutomationId by
       readableId(AutomationNotFoundException::class) { canReadAutomation(it) }
   private val batchId: BatchId by readableId(BatchNotFoundException::class) { canReadBatch(it) }
-  private val cohortId: CohortId by readableId(CohortNotFoundException::class) { canReadCohort(it) }
   private val deliverableId: DeliverableId = DeliverableId(1)
   private val deliveryId: DeliveryId by
       readableId(DeliveryNotFoundException::class) { canReadDelivery(it) }
   private val deviceId: DeviceId by readableId(DeviceNotFoundException::class) { canReadDevice(it) }
   private val deviceManagerId: DeviceManagerId by
       readableId(DeviceManagerNotFoundException::class) { canReadDeviceManager(it) }
+  private val documentId: DocumentId by
+      readableId(DocumentNotFoundException::class) { canReadDocument(it) }
   private val draftPlantingSiteId: DraftPlantingSiteId by
       readableId(DraftPlantingSiteNotFoundException::class) { canReadDraftPlantingSite(it) }
   private val eventId: EventId by
       readableId(EventNotFoundException::class) { canReadModuleEvent(it) }
   private val facilityId: FacilityId by
       readableId(FacilityNotFoundException::class) { canReadFacility(it) }
-  private val funderId: UserId by readableId(AccessDeniedException::class) { canReadUser(it) }
+  private val fileBatchId: FileBatchId by
+      readableId(FileBatchNotFoundException::class) { canFinishUploadingFileBatch(it) }
+  private val funderId: UserId by readableId(UserNotFoundException::class) { canReadUser(it) }
   private val fundingEntityId: FundingEntityId by
       readableId(FundingEntityNotFoundException::class) { canReadFundingEntity(it) }
   private val moduleId: ModuleId by readableId(ModuleNotFoundException::class) { canReadModule(it) }
   private val monitoringPlotId: MonitoringPlotId by
       readableId(PlotNotFoundException::class) { canReadMonitoringPlot(it) }
-  private val notificationUserId = UserId(2)
+  private val notificationUserId: UserId by
+      readableId(UserNotFoundException::class) { canReadUser(it) }
   private val notificationId: NotificationId by
       readableId(NotificationNotFoundException::class) { canReadNotification(it) }
   private val observationId: ObservationId by
@@ -163,6 +171,8 @@ internal class PermissionRequirementsTest : RunsAsUser {
       }
   private val plantingId: PlantingId by
       readableId(PlantingNotFoundException::class) { canReadPlanting(it) }
+  private val plantingSeasonId: PlantingSeasonId by
+      readableId(PlantingSeasonNotFoundException::class) { canReadPlantingSeason(it) }
   private val plantingSiteId: PlantingSiteId by
       readableId(PlantingSiteNotFoundException::class) { canReadPlantingSite(it) }
   private val projectId: ProjectId by
@@ -275,20 +285,6 @@ internal class PermissionRequirementsTest : RunsAsUser {
       allow { acceptCurrentDisclaimer() } ifUser { canAcceptCurrentDisclaimer() }
 
   @Test
-  fun addCohortProject() {
-    assertThrows<CohortNotFoundException> { requirements.addCohortProject(cohortId, projectId) }
-
-    grant { user.canReadCohort(cohortId) }
-    assertThrows<ProjectNotFoundException> { requirements.addCohortProject(cohortId, projectId) }
-
-    grant { user.canReadProject(projectId) }
-    assertThrows<AccessDeniedException> { requirements.addCohortProject(cohortId, projectId) }
-
-    grant { user.canAddCohortProject(cohortId, projectId) }
-    requirements.addCohortProject(cohortId, projectId)
-  }
-
-  @Test
   fun addOrganizationUser() =
       allow { addOrganizationUser(organizationId) } ifUser
           {
@@ -346,10 +342,6 @@ internal class PermissionRequirementsTest : RunsAsUser {
 
   @Test fun createBatch() = allow { createBatch(facilityId) } ifUser { canCreateBatch(facilityId) }
 
-  @Test fun createCohort() = allow { createCohort() } ifUser { canCreateCohort() }
-
-  @Test fun createCohortModule() = allow { createCohortModule() } ifUser { canCreateCohortModule() }
-
   @Test
   fun createDelivery() =
       allow { createDelivery(plantingSiteId) } ifUser { canCreateDelivery(plantingSiteId) }
@@ -391,12 +383,25 @@ internal class PermissionRequirementsTest : RunsAsUser {
       allow { createObservation(plantingSiteId) } ifUser { canCreateObservation(plantingSiteId) }
 
   @Test
-  fun createParticipantProjectSpecies() {
-    assertThrows<AccessDeniedException> { requirements.createParticipantProjectSpecies(projectId) }
+  fun createOrganizationMedia() =
+      allow { createOrganizationMedia(organizationId) } ifUser
+          {
+            canCreateOrganizationMedia(organizationId)
+          }
 
-    grant { user.canCreateParticipantProjectSpecies(projectId) }
-    requirements.createParticipantProjectSpecies(projectId)
-  }
+  @Test
+  fun createParticipantProjectSpecies() =
+      allow { createParticipantProjectSpecies(projectId) } ifUser
+          {
+            canCreateParticipantProjectSpecies(projectId)
+          }
+
+  @Test
+  fun createPlantingSeason() =
+      allow { createPlantingSeason(plantingSiteId) } ifUser
+          {
+            canCreatePlantingSeason(plantingSiteId)
+          }
 
   @Test
   fun createPlantingSite() =
@@ -412,6 +417,10 @@ internal class PermissionRequirementsTest : RunsAsUser {
           {
             canCreateSeedFundReport(organizationId)
           }
+
+  @Test
+  fun createSavedVersion() =
+      allow { createSavedVersion(documentId) } ifUser { canCreateSavedVersion(documentId) }
 
   @Test
   fun createSpecies() =
@@ -450,15 +459,6 @@ internal class PermissionRequirementsTest : RunsAsUser {
 
   @Test fun deleteBatch() = allow { deleteBatch(batchId) } ifUser { canDeleteBatch(batchId) }
 
-  @Test fun deleteCohort() = allow { deleteCohort(cohortId) } ifUser { canDeleteCohort(cohortId) }
-
-  @Test
-  fun deleteCohortProject() =
-      allow { deleteCohortProject(cohortId, projectId) } ifUser
-          {
-            canDeleteCohortProject(cohortId, projectId)
-          }
-
   @Test
   fun deleteDraftPlantingSite() =
       allow { deleteDraftPlantingSite(draftPlantingSiteId) } ifUser
@@ -477,10 +477,24 @@ internal class PermissionRequirementsTest : RunsAsUser {
       allow { deleteOrganization(organizationId) } ifUser { canDeleteOrganization(organizationId) }
 
   @Test
+  fun deleteOrganizationMedia() =
+      allow { deleteOrganizationMedia(organizationId) } ifUser
+          {
+            canDeleteOrganizationMedia(organizationId)
+          }
+
+  @Test
   fun deleteParticipantProjectSpecies() =
       allow { deleteParticipantProjectSpecies(participantProjectSpeciesId) } ifUser
           {
             canDeleteParticipantProjectSpecies(participantProjectSpeciesId)
+          }
+
+  @Test
+  fun deletePlantingSeason() =
+      allow { deletePlantingSeason(plantingSeasonId) } ifUser
+          {
+            canDeletePlantingSeason(plantingSeasonId)
           }
 
   @Test
@@ -511,6 +525,12 @@ internal class PermissionRequirementsTest : RunsAsUser {
   @Test fun deleteUpload() = allow { deleteUpload(uploadId) } ifUser { canDeleteUpload(uploadId) }
 
   @Test fun deleteUsers() = allow { deleteUsers() } ifUser { canDeleteUsers() }
+
+  @Test fun finishUploadingFileBatch() = testRead { finishUploadingFileBatch(fileBatchId) }
+
+  //          {
+  //            canFinishUploadingFileBatch(fileBatchId)
+  //          }
 
   @Test
   fun importGlobalSpeciesData() =
@@ -583,6 +603,17 @@ internal class PermissionRequirementsTest : RunsAsUser {
       allow { manageObservation(observationId) } ifUser { canManageObservation(observationId) }
 
   @Test
+  fun manageProjectIndicators() {
+    assertThrows<ProjectNotFoundException> { requirements.manageProjectIndicators(projectId) }
+
+    grant { user.canReadProject(projectId) }
+    assertThrows<AccessDeniedException> { requirements.manageProjectIndicators(projectId) }
+
+    grant { user.canManageProjectIndicators(projectId) }
+    requirements.manageProjectIndicators(projectId)
+  }
+
+  @Test
   fun manageProjectReportConfigs() =
       allow { manageProjectReportConfigs() } ifUser { canManageProjectReportConfigs() }
 
@@ -632,21 +663,6 @@ internal class PermissionRequirementsTest : RunsAsUser {
   @Test fun readAutomation() = testRead { readAutomation(automationId) }
 
   @Test fun readBatch() = testRead { readBatch(batchId) }
-
-  @Test fun readCohort() = testRead { readCohort(cohortId) }
-
-  @Test
-  fun readCohortProjects() {
-    assertThrows<CohortNotFoundException> { requirements.readCohortProjects(cohortId) }
-
-    grant { user.canReadCohort(cohortId) }
-    assertThrows<AccessDeniedException> { requirements.readCohortProjects(cohortId) }
-
-    grant { user.canReadCohortProjects(cohortId) }
-    requirements.readCohortProjects(cohortId)
-  }
-
-  @Test fun readCohorts() = allow { readCohorts() } ifUser { canReadCohorts() }
 
   @Test
   fun readCurrentDisclaimer() =
@@ -743,6 +759,13 @@ internal class PermissionRequirementsTest : RunsAsUser {
   }
 
   @Test
+  fun readOrganizationMedia() =
+      allow { readOrganizationMedia(organizationId) } ifUser
+          {
+            canReadOrganizationMedia(organizationId)
+          }
+
+  @Test
   fun readOrganizationUser() {
     assertThrows<OrganizationNotFoundException> {
       requirements.readOrganizationUser(organizationId, userId)
@@ -763,6 +786,8 @@ internal class PermissionRequirementsTest : RunsAsUser {
   }
 
   @Test fun readPlanting() = testRead { readPlanting(plantingId) }
+
+  @Test fun readPlantingSeason() = testRead { readPlantingSeason(plantingSeasonId) }
 
   @Test fun readPlantingSite() = testRead { readPlantingSite(plantingSiteId) }
 
@@ -802,6 +827,14 @@ internal class PermissionRequirementsTest : RunsAsUser {
   }
 
   @Test
+  fun readProjectIndicators() {
+    assertThrows<AccessDeniedException> { requirements.readProjectIndicators(projectId) }
+
+    grant { user.canReadProjectIndicators(projectId) }
+    requirements.readProjectIndicators(projectId)
+  }
+
+  @Test
   fun readProjectModules() {
     assertThrows<ProjectNotFoundException> { requirements.readProjectModules(projectId) }
 
@@ -815,6 +848,25 @@ internal class PermissionRequirementsTest : RunsAsUser {
   @Test
   fun readProjectReportConfigs() =
       allow { readProjectReportConfigs() } ifUser { canReadProjectReportConfigs() }
+
+  @Test
+  fun readProjectReportConfigsForProject() {
+    assertThrows<AccessDeniedException> { requirements.readProjectReportConfigs(projectId) }
+
+    grant { user.canReadProjectReportConfigs(projectId) }
+    requirements.readProjectReportConfigs(projectId)
+  }
+
+  @Test
+  fun readProjectReports() {
+    assertThrows<ProjectNotFoundException> { requirements.readProjectReports(projectId) }
+
+    grant { user.canReadProject(projectId) }
+    assertThrows<AccessDeniedException> { requirements.readProjectReports(projectId) }
+
+    grant { user.canReadProjectReports(projectId) }
+    requirements.readProjectReports(projectId)
+  }
 
   @Test
   fun readProjectScores() {
@@ -1005,8 +1057,6 @@ internal class PermissionRequirementsTest : RunsAsUser {
 
   @Test fun updateBatch() = allow { updateBatch(batchId) } ifUser { canUpdateBatch(batchId) }
 
-  @Test fun updateCohort() = allow { updateCohort(cohortId) } ifUser { canUpdateCohort(cohortId) }
-
   @Test
   fun updateDelivery() =
       allow { updateDelivery(deliveryId) } ifUser { canUpdateDelivery(deliveryId) }
@@ -1026,6 +1076,10 @@ internal class PermissionRequirementsTest : RunsAsUser {
   @Test
   fun updateDeviceTemplates() =
       allow { updateDeviceTemplates() } ifUser { canUpdateDeviceTemplates() }
+
+  @Test
+  fun updateDocument() =
+      allow { updateDocument(documentId) } ifUser { canUpdateDocument(documentId) }
 
   @Test
   fun updateDraftPlantingSite() =
@@ -1048,6 +1102,11 @@ internal class PermissionRequirementsTest : RunsAsUser {
 
   @Test
   fun updateFundingEntityUsers() {
+    assertThrows<FundingEntityNotFoundException> {
+      requirements.updateFundingEntityUsers(fundingEntityId)
+    }
+
+    grant { user.canReadFundingEntity(fundingEntityId) }
     assertThrows<AccessDeniedException> { requirements.updateFundingEntityUsers(fundingEntityId) }
 
     grant { user.canUpdateFundingEntityUsers(fundingEntityId) }
@@ -1094,6 +1153,20 @@ internal class PermissionRequirementsTest : RunsAsUser {
       allow { updateOrganization(organizationId) } ifUser { canUpdateOrganization(organizationId) }
 
   @Test
+  fun updateOrganizationLocation() =
+      allow { updateOrganizationLocation(organizationId) } ifUser
+          {
+            canUpdateOrganizationLocation(organizationId)
+          }
+
+  @Test
+  fun updateOrganizationMedia() =
+      allow { updateOrganizationMedia(organizationId) } ifUser
+          {
+            canUpdateOrganizationMedia(organizationId)
+          }
+
+  @Test
   fun updateOrganizationNotifications() =
       allow { updateNotifications(organizationId) } ifUser
           {
@@ -1105,6 +1178,13 @@ internal class PermissionRequirementsTest : RunsAsUser {
       allow { updateParticipantProjectSpecies(participantProjectSpeciesId) } ifUser
           {
             canUpdateParticipantProjectSpecies(participantProjectSpeciesId)
+          }
+
+  @Test
+  fun updatePlantingSeason() =
+      allow { updatePlantingSeason(plantingSeasonId) } ifUser
+          {
+            canUpdatePlantingSeason(plantingSeasonId)
           }
 
   @Test
@@ -1120,6 +1200,10 @@ internal class PermissionRequirementsTest : RunsAsUser {
 
   @Test
   fun updateProject() = allow { updateProject(projectId) } ifUser { canUpdateProject(projectId) }
+
+  @Test
+  fun updateProjectLocation() =
+      allow { updateProjectLocation(projectId) } ifUser { canUpdateProjectLocation(projectId) }
 
   @Test
   fun updateProjectAcceleratorDetails() =

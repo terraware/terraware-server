@@ -1,10 +1,9 @@
 package com.terraformation.backend.accelerator
 
 import com.terraformation.backend.RunsAsUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.assertJsonEquals
-import com.terraformation.backend.customer.model.InternalTagIds
 import com.terraformation.backend.db.DatabaseTest
+import com.terraformation.backend.db.accelerator.AcceleratorPhase
 import com.terraformation.backend.db.accelerator.DealStage
 import com.terraformation.backend.db.accelerator.Pipeline
 import com.terraformation.backend.db.default_schema.LandUseModelType
@@ -16,6 +15,7 @@ import com.terraformation.backend.i18n.use
 import com.terraformation.backend.mockUser
 import com.terraformation.backend.search.FieldNode
 import com.terraformation.backend.search.NoConditionNode
+import com.terraformation.backend.search.NotNode
 import com.terraformation.backend.search.SearchFieldPrefix
 import com.terraformation.backend.search.SearchResults
 import com.terraformation.backend.search.SearchService
@@ -28,7 +28,6 @@ import org.junit.jupiter.api.Test
 class AcceleratorSearchTest : DatabaseTest(), RunsAsUser {
   override val user = mockUser()
 
-  private val clock = TestClock()
   private val searchService: SearchService by lazy { SearchService(dslContext) }
   private val searchTables = SearchTables(clock)
 
@@ -37,8 +36,7 @@ class AcceleratorSearchTest : DatabaseTest(), RunsAsUser {
   @BeforeEach
   fun setUp() {
     organizationId = insertOrganization()
-    insertOrganizationInternalTag(tagId = InternalTagIds.Accelerator)
-    insertProject(countryCode = "KE")
+    insertProject(countryCode = "KE", phase = AcceleratorPhase.Phase0DueDiligence)
 
     every { user.canReadAllAcceleratorDetails() } returns true
     every { user.canReadInternalTags() } returns true
@@ -148,8 +146,8 @@ class AcceleratorSearchTest : DatabaseTest(), RunsAsUser {
 
     insertOrganizationUser()
 
-    val otherAcceleratorOrgId = insertOrganization()
-    insertOrganizationInternalTag(otherAcceleratorOrgId, InternalTagIds.Accelerator)
+    insertOrganization()
+    insertProject(phase = AcceleratorPhase.Phase0DueDiligence)
 
     insertOrganization()
 
@@ -177,8 +175,8 @@ class AcceleratorSearchTest : DatabaseTest(), RunsAsUser {
 
     insertOrganizationUser()
 
-    val otherAcceleratorOrgId = insertOrganization()
-    insertOrganizationInternalTag(otherAcceleratorOrgId, InternalTagIds.Accelerator)
+    insertOrganization()
+    insertProject(phase = AcceleratorPhase.Phase0DueDiligence)
 
     val prefix = SearchFieldPrefix(searchTables.organizations)
     val fields = listOf(prefix.resolve("name"))
@@ -219,8 +217,10 @@ class AcceleratorSearchTest : DatabaseTest(), RunsAsUser {
     insertOrganizationUser()
 
     val otherAcceleratorOrgId = insertOrganization()
-    insertOrganizationInternalTag(otherAcceleratorOrgId, InternalTagIds.Accelerator)
-    insertProject(organizationId = otherAcceleratorOrgId)
+    insertProject(
+        organizationId = otherAcceleratorOrgId,
+        phase = AcceleratorPhase.Phase0DueDiligence,
+    )
 
     val prefix = SearchFieldPrefix(searchTables.projects)
     val fields = listOf(prefix.resolve("name"))
@@ -234,7 +234,7 @@ class AcceleratorSearchTest : DatabaseTest(), RunsAsUser {
   }
 
   @Test
-  fun `can filter organizations by internal tag to only retrieve accelerator data`() {
+  fun `can filter organizations by project phase to only retrieve accelerator data`() {
     val nonAcceleratorOrgId = insertOrganization()
 
     insertOrganizationUser(organizationId = organizationId, role = Role.TerraformationContact)
@@ -245,7 +245,7 @@ class AcceleratorSearchTest : DatabaseTest(), RunsAsUser {
 
     val prefix = SearchFieldPrefix(searchTables.organizations)
     val fields = listOf(prefix.resolve("name"))
-    val condition = FieldNode(prefix.resolve("internalTags_name"), listOf("Accelerator"))
+    val condition = NotNode(FieldNode(prefix.resolve("projects_phase"), listOf(null)))
 
     val expected = SearchResults(listOf(mapOf("name" to "Organization 1")))
 
@@ -322,20 +322,24 @@ class AcceleratorSearchTest : DatabaseTest(), RunsAsUser {
     val moduleId1 = insertModule(name = "Module 1 $suffix")
     val deliverableId1 = insertDeliverable(name = "Deliverable 1 $suffix")
     val deliverableId2 = insertDeliverable(name = "Deliverable 2 $suffix")
-    val cohortId1 = insertCohort(name = "Cohort 1 $suffix")
-    val cohortId2 = insertCohort(name = "Cohort 2 $suffix")
     val moduleId2 = insertModule(name = "Module 2 $suffix")
     insertDeliverable(name = "Deliverable 3 $suffix")
-    insertCohortModule(cohortId1, moduleId1)
-    insertCohortModule(cohortId2, moduleId1)
-    insertCohortModule(cohortId2, moduleId2)
+    val projectId1 = insertProject(phase = AcceleratorPhase.Phase0DueDiligence)
+    insertProjectModule(moduleId = moduleId1)
+    val projectId2 = insertProject(phase = AcceleratorPhase.Phase0DueDiligence)
+    insertProjectModule(moduleId = moduleId1)
+    val projectId3 = insertProject(phase = AcceleratorPhase.Phase0DueDiligence)
+    insertProjectModule(moduleId = moduleId1)
+    insertProjectModule(moduleId = moduleId2)
+    insertProject(phase = AcceleratorPhase.Phase1FeasibilityStudy)
+    insertProjectModule(moduleId = moduleId2)
 
     val prefix = SearchFieldPrefix(searchTables.modules)
     val fields =
         listOf(
                 "id",
                 "name",
-                "cohortModules.cohort_id",
+                "projectModules.project_id",
                 "deliverables.id",
             )
             .map { prefix.resolve(it) }
@@ -346,15 +350,16 @@ class AcceleratorSearchTest : DatabaseTest(), RunsAsUser {
                 mapOf(
                     "id" to "$moduleId1",
                     "name" to "Module 1 $suffix",
-                    "cohortModules" to
-                        listOf(
-                            mapOf("cohort_id" to "$cohortId1"),
-                            mapOf("cohort_id" to "$cohortId2"),
-                        ),
                     "deliverables" to
                         listOf(
                             mapOf("id" to "$deliverableId1"),
                             mapOf("id" to "$deliverableId2"),
+                        ),
+                    "projectModules" to
+                        listOf(
+                            mapOf("project_id" to "$projectId1"),
+                            mapOf("project_id" to "$projectId2"),
+                            mapOf("project_id" to "$projectId3"),
                         ),
                 )
             ),
@@ -366,108 +371,10 @@ class AcceleratorSearchTest : DatabaseTest(), RunsAsUser {
             prefix,
             fields,
             mapOf(
-                prefix to FieldNode(prefix.resolve("cohortModules.cohort_id"), listOf("$cohortId1"))
+                prefix to
+                    FieldNode(prefix.resolve("projectModules.project_id"), listOf("$projectId1"))
             ),
         )
-
-    assertJsonEquals(expected, actual)
-  }
-
-  @Test
-  fun `searches cohorts`() {
-    val suffix = "${UUID.randomUUID()}"
-    val cohortId1 = insertCohort(name = "Cohort 1 $suffix")
-    val projectId2 = insertProject(cohortId = cohortId1)
-    val projectId3 = insertProject(cohortId = cohortId1)
-
-    // Test setup already inserts a project with no cohort; also insert a second cohort
-    insertCohort(name = "Cohort 2 $suffix")
-    insertProject(cohortId = inserted.cohortId)
-
-    val prefix = SearchFieldPrefix(searchTables.cohorts)
-    val fields =
-        listOf(
-                "id",
-                "name",
-                "phase",
-                "projects.id",
-                "projects.name",
-            )
-            .map { prefix.resolve(it) }
-
-    val expected =
-        SearchResults(
-            listOf(
-                mapOf(
-                    "id" to "$cohortId1",
-                    "name" to "Cohort 1 $suffix",
-                    "phase" to "Phase 0 - Due Diligence",
-                    "projects" to
-                        listOf(
-                            mapOf(
-                                "id" to "$projectId2",
-                                "name" to "Project 2",
-                            ),
-                            mapOf(
-                                "id" to "$projectId3",
-                                "name" to "Project 3",
-                            ),
-                        ),
-                ),
-            )
-        )
-
-    val actual =
-        searchService.search(
-            prefix,
-            fields,
-            mapOf(prefix to FieldNode(prefix.resolve("name"), listOf("Cohort 1 $suffix"))),
-        )
-
-    assertJsonEquals(expected, actual)
-  }
-
-  @Test
-  fun `searches cohorts by organization membership for external users`() {
-    every { user.canReadAllAcceleratorDetails() } returns false
-    every { user.organizationRoles } returns mapOf(inserted.organizationId to Role.Admin)
-
-    // Test setup already inserts a project with no cohort
-    val cohortId = insertCohort()
-    val projectId =
-        insertProject(
-            cohortId = cohortId,
-            organizationId = inserted.organizationId,
-        )
-
-    val otherUser = insertUser()
-    val otherOrganization = insertOrganization(createdBy = otherUser)
-    insertOrganizationUser(
-        userId = otherUser,
-        organizationId = otherOrganization,
-        role = Role.Admin,
-    )
-    val otherCohort = insertCohort()
-    insertProject(
-        cohortId = otherCohort,
-        organizationId = otherOrganization,
-        createdBy = otherUser,
-    )
-
-    val prefix = SearchFieldPrefix(searchTables.cohorts)
-    val fields = listOf("id", "projects.id").map { prefix.resolve(it) }
-
-    val expected =
-        SearchResults(
-            listOf(
-                mapOf(
-                    "id" to "$cohortId",
-                    "projects" to listOf(mapOf("id" to "$projectId")),
-                )
-            )
-        )
-
-    val actual = searchService.search(prefix, fields, mapOf(prefix to NoConditionNode()))
 
     assertJsonEquals(expected, actual)
   }

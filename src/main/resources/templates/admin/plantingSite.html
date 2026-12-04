@@ -10,13 +10,17 @@
             padding: .25em;
         }
 
-        table#substrata>tbody>tr>:nth-child(n+3):nth-child(-n+5) {
+        table#substrata > tbody > tr > :nth-child(n+3):nth-child(-n+5) {
             text-align: right;
         }
 
         label::before {
             content: '';
             display: block;
+        }
+
+        table#plotCounts tbody:nth-child(odd) {
+            background-color: #cccccc;
         }
 
         table#plotCounts input[type="number"] {
@@ -39,52 +43,58 @@
     <th:block th:fragment="additionalScript">
         <script th:inline="javascript">
             function registerPlotCalculator(stratumId) {
-                const errorMarginField = document.getElementById(`errorMargin-${stratumId}`);
-                const permanentPlotsField = document.getElementById(`numPermanent-${stratumId}`);
-                const studentsTField = document.getElementById(`studentsT-${stratumId}`);
-                const temporaryPlotsField = document.getElementById(`numTemporary-${stratumId}`);
-                const totalPlotsField = document.getElementById(`total-${stratumId}`);
-                const varianceField = document.getElementById(`variance-${stratumId}`);
+                function registerCalculator(prefix) {
+                    const errorMarginField = document.getElementById(`${prefix}ErrorMargin-${stratumId}`);
+                    const permanentPlotsField = document.getElementById(`${prefix}NumPermanent-${stratumId}`);
+                    const studentsTField = document.getElementById(`${prefix}StudentsT-${stratumId}`);
+                    const temporaryPlotsField = document.getElementById(`${prefix}NumTemporary-${stratumId}`);
+                    const totalPlotsField = document.getElementById(`${prefix}TotalPlots-${stratumId}`);
+                    const varianceField = document.getElementById(`${prefix}Variance-${stratumId}`);
 
-                const calculateDefaultTotalPlots = () => {
-                    const errorMargin = Number.parseFloat(errorMarginField.value);
-                    const studentsT = Number.parseFloat(studentsTField.value);
-                    const variance = Number.parseFloat(varianceField.value);
-                    return Math.ceil((studentsT * studentsT) * variance / errorMargin / errorMargin);
-                };
+                    const calculateDefaultTotalPlots = () => {
+                        const errorMargin = Number.parseFloat(errorMarginField.value);
+                        const studentsT = Number.parseFloat(studentsTField.value);
+                        const variance = Number.parseFloat(varianceField.value);
+                        return Math.ceil((studentsT * studentsT) * variance / errorMargin / errorMargin);
+                    };
 
-                const recalculateTotalPlots = () => {
-                    const permanentPlots = Number.parseFloat(permanentPlotsField.value) || 0;
-                    const temporaryPlots = Number.parseFloat(temporaryPlotsField.value) || 0;
-                    const totalPlots = permanentPlots + temporaryPlots;
+                    const recalculateTotalPlots = () => {
+                        const permanentPlots = Number.parseFloat(permanentPlotsField.value) || 0;
+                        const temporaryPlots = Number.parseFloat(temporaryPlotsField.value) || 0;
+                        const totalPlots = permanentPlots + temporaryPlots;
 
-                    totalPlotsField.innerText = `${totalPlots}`;
-                };
+                        totalPlotsField.innerText = `${totalPlots}`;
+                    };
 
-                const recalculateTemporaryPlots = () => {
-                    const defaultTotalPlots = calculateDefaultTotalPlots();
-                    const permanentPlots = Number.parseFloat(permanentPlotsField.value);
-                    const temporaryPlots = Math.max(1, defaultTotalPlots - permanentPlots);
+                    const recalculateTemporaryPlots = () => {
+                        const defaultTotalPlots = calculateDefaultTotalPlots();
+                        const permanentPlots = Number.parseFloat(permanentPlotsField.value);
+                        const temporaryPlots = Math.max(1, defaultTotalPlots - permanentPlots);
 
-                    temporaryPlotsField.value = `${temporaryPlots}`;
+                        temporaryPlotsField.value = `${temporaryPlots}`;
 
-                    recalculateTotalPlots();
-                };
+                        recalculateTotalPlots();
+                    };
 
-                const recalculatePermanentPlots = () => {
-                    const defaultTotalPlots = calculateDefaultTotalPlots();
-                    const permanentPlots = Math.round(defaultTotalPlots * 0.75);
+                    const recalculatePermanentPlots = () => {
+                        const defaultTotalPlots = calculateDefaultTotalPlots();
+                        const permanentPlots = prefix === 'baseline' ? 0 : Math.round(defaultTotalPlots * 0.75);
 
-                    permanentPlotsField.value = `${permanentPlots}`;
+                        permanentPlotsField.value = `${permanentPlots}`;
 
-                    recalculateTemporaryPlots();
-                };
+                        recalculateTemporaryPlots();
+                    };
 
-                errorMarginField.addEventListener('change', recalculatePermanentPlots);
-                studentsTField.addEventListener('change', recalculatePermanentPlots);
-                varianceField.addEventListener('change', recalculatePermanentPlots);
-                permanentPlotsField.addEventListener('change', recalculateTemporaryPlots);
-                temporaryPlotsField.addEventListener('change', recalculateTotalPlots);
+                    errorMarginField.addEventListener('change', recalculatePermanentPlots);
+                    studentsTField.addEventListener('change', recalculatePermanentPlots);
+                    varianceField.addEventListener('change', recalculatePermanentPlots);
+                    permanentPlotsField.addEventListener('change', recalculateTemporaryPlots);
+                    temporaryPlotsField.addEventListener('change', recalculateTotalPlots);
+                }
+
+                registerCalculator('baseline');
+                registerCalculator('biomass');
+                registerCalculator('plant');
             }
 
             function showMapPopup() {
@@ -104,8 +114,8 @@
                 let plantsWarning = '';
                 if (numPlants > 0) {
                     plantsWarning =
-                        `This site has ${numPlants} plants of ${numSpecies} species! ` +
-                        'Deleting it will destroy all records of those plants. ';
+                            `This site has ${numPlants} plants of ${numSpecies} species! ` +
+                            'Deleting it will destroy all records of those plants. ';
                 }
 
                 if (!confirm(plantsWarning + 'Are you sure?')) {
@@ -147,7 +157,8 @@
 </p>
 
 <div id="mapButton" th:if="${site.boundary} != null">
-    <button onclick="showMapPopup()">Click to View Map</button> (opens in new window)
+    <button onclick="showMapPopup()">Click to View Map</button>
+    (opens in new window)
 </div>
 
 <form method="POST" action="/admin/updatePlantingSite" th:if="${canUpdatePlantingSite}">
@@ -160,40 +171,6 @@
     <br/>
     <input type="submit" value="Update"/>
 </form>
-
-<h3>Planting Seasons</h3>
-
-<ol>
-    <li th:each="season : ${pastPlantingSeasons}">
-        <input type="date" disabled th:value="${season.startDate}">
-        -
-        <input type="date" disabled th:value="${season.endDate}">
-    </li>
-    <li th:each="season : ${futurePlantingSeasons}">
-        <form method="POST" action="/admin/updatePlantingSeason" style="display: inline-block;">
-            <input type="hidden" name="plantingSiteId" th:value="${site.id}"/>
-            <input type="hidden" name="plantingSeasonId" th:value="${season.id}"/>
-            <input type="date" name="startDate" required th:value="${season.startDate}"/>
-            -
-            <input type="date" name="endDate" required th:value="${season.endDate}"/>
-            <input type="submit" value="Update"/>
-        </form>
-        <form method="POST" action="/admin/deletePlantingSeason" style="display: inline-block;">
-            <input type="hidden" name="plantingSiteId" th:value="${site.id}"/>
-            <input type="hidden" name="plantingSeasonId" th:value="${season.id}"/>
-            <input type="submit" value="Delete"/>
-        </form>
-    </li>
-    <li>
-        <form method="POST" action="/admin/createPlantingSeason">
-            <input type="hidden" name="plantingSiteId" th:value="${site.id}"/>
-            <input type="date" name="startDate" required/>
-            -
-            <input type="date" name="endDate" required/>
-            <input type="submit" value="Create"/>
-        </form>
-    </li>
-</ol>
 
 <form method="POST" action="/admin/movePlantingSite" th:if="${canMovePlantingSiteToAnyOrg}"
       id="moveForm">
@@ -231,7 +208,9 @@
             <tr>
                 <th>Stratum ID</th>
                 <th>Name</th>
+                <th>Initial<br/>Density</th>
                 <th>Target<br/>Density</th>
+                <th>Monitoring<br/>Type</th>
                 <th>Variance</th>
                 <th>Error</th>
                 <th>Student's t</th>
@@ -241,82 +220,190 @@
                 <th></th>
             </tr>
 
-            <tr th:each="stratum : ${site.strata}">
-                <td th:text="${stratum.id}">1</td>
-                <td title="Stratum name edits will not show up in the site's map history; they will be applied retroactively, as if they had been the names in the most recently uploaded shapefile. If you want the old names to appear in the map history, upload a new shapefile instead of renaming the strata here.">
-                    <input required name="name" th:value="${stratum.name}" th:form="|stratum-${stratum.id}|"/>
-                    &#9432;
-                </td>
-                <td>
-                    <input type="number" required min="1" name="targetPlantingDensity" size="8"
-                           th:value="${stratum.targetPlantingDensity}" th:form="|stratum-${stratum.id}|"/>
-                </td>
-                <td>
-                    <input type="number" required min="0.001" step="0.001" name="variance" size="8" th:id="|variance-${stratum.id}|"
-                           th:value="${stratum.variance}" th:form="|stratum-${stratum.id}|"/>
-                </td>
-                <td>
-                    <input type="number" required min="0.001" step="0.001" name="errorMargin" th:id="|errorMargin-${stratum.id}|"
-                           th:value="${stratum.errorMargin}" th:form="|stratum-${stratum.id}|"/>
-                </td>
-                <td>
-                    <input type="number" required min="0.001" step="0.001" name="studentsT" th:id="|studentsT-${stratum.id}|"
-                           th:value="${stratum.studentsT}" th:form="|stratum-${stratum.id}|"/>
-                </td>
-                <td>
-                    <input type="number" required min="1" name="numPermanent" th:id="|numPermanent-${stratum.id}|"
-                           th:value="${stratum.numPermanentPlots}" th:form="|stratum-${stratum.id}|"/>
-                </td>
-                <td>
-                    <input type="number" required min="0" name="numTemporary" th:id="|numTemporary-${stratum.id}|"
-                           th:value="${stratum.numTemporaryPlots}" th:form="|stratum-${stratum.id}|"/>
-                </td>
-                <td>
-                    <span th:id="|total-${stratum.id}|"
-                          th:text="${stratum.numPermanentPlots != null || stratum.numTemporaryPlots != null ? (stratum.numPermanentPlots ?: 0) + (stratum.numTemporaryPlots ?: 0) : ''}">
-                        123
-                    </span>
-                </td>
-                <td style="padding-left: 8px;">
-                    <form method="POST" action="/admin/updateStratum" th:id="|stratum-${stratum.id}|">
-                        <input type="hidden" name="plantingSiteId" th:value="${site.id}"/>
-                        <input type="hidden" name="stratumId" th:value="${stratum.id}"/>
-                        <input type="submit" value="Update"/>
-                    </form>
-                    <script th:inline="javascript">
-                        /*<![CDATA[*/
-                        registerPlotCalculator(/*[[${stratum.id}]]*/);
-                        /*]]>*/
-                    </script>
-                </td>
-            </tr>
+            <tbody th:each="stratum : ${site.strata}">
+                <tr>
+                    <td th:text="${stratum.id}">1</td>
+                    <td title="Stratum name edits will not show up in the site's map history; they will be applied retroactively, as if they had been the names in the most recently uploaded shapefile. If you want the old names to appear in the map history, upload a new shapefile instead of renaming the strata here.">
+                        <input required name="name" th:value="${stratum.name}"
+                               th:form="|stratum-${stratum.id}|"/>
+                        &#9432;
+                    </td>
+                    <td>
+                        <input type="number" required min="1" name="initialPlantingDensity" size="8"
+                               th:value="${stratum.initialPlantingDensity}"
+                               th:form="|stratum-${stratum.id}|"/>
+                    </td>
+                    <td>
+                        <input type="number" min="1" name="targetPlantDensity" size="8"
+                               th:value="${stratum.targetPlantDensity}"
+                               th:form="|stratum-${stratum.id}|"/>
+                    </td>
+                    <td>Biomass</td>
+                    <td>
+                        <input type="number" required min="0.001" step="0.001" name="biomassVariance" size="8"
+                               th:id="|biomassVariance-${stratum.id}|"
+                               th:value="${stratum.biomassPlotCounts.variance}" th:form="|stratum-${stratum.id}|"/>
+                    </td>
+                    <td>
+                        <input type="number" required min="0.001" step="0.001" name="biomassErrorMargin"
+                               th:id="|biomassErrorMargin-${stratum.id}|"
+                               th:value="${stratum.biomassPlotCounts.errorMargin}" th:form="|stratum-${stratum.id}|"/>
+                    </td>
+                    <td>
+                        <input type="number" required min="0.001" step="0.001" name="biomassStudentsT"
+                               th:id="|biomassStudentsT-${stratum.id}|"
+                               th:value="${stratum.biomassPlotCounts.studentsT}" th:form="|stratum-${stratum.id}|"/>
+                    </td>
+                    <td>
+                        <input type="number" required min="1" name="biomassNumPermanent"
+                               th:id="|biomassNumPermanent-${stratum.id}|"
+                               th:value="${stratum.biomassPlotCounts.numPermanentPlots}"
+                               th:form="|stratum-${stratum.id}|"/>
+                    </td>
+                    <td>
+                        <input type="number" required min="0" name="biomassNumTemporary"
+                               th:id="|biomassNumTemporary-${stratum.id}|"
+                               th:value="${stratum.biomassPlotCounts.numTemporaryPlots}"
+                               th:form="|stratum-${stratum.id}|"/>
+                    </td>
+                    <td>
+                        <span th:id="|biomassTotalPlots-${stratum.id}|"
+                              th:text="${stratum.biomassPlotCounts.numPermanentPlots + stratum.biomassPlotCounts.numTemporaryPlots}">
+                            123
+                        </span>
+                    </td>
+                    <td style="padding-left: 8px;" rowspan="3">
+                        <form method="POST" action="/admin/updateStratum"
+                              th:id="|stratum-${stratum.id}|">
+                            <input type="hidden" name="plantingSiteId" th:value="${site.id}"/>
+                            <input type="hidden" name="stratumId" th:value="${stratum.id}"/>
+                            <input type="submit" value="Update"/>
+                        </form>
+                    </td>
+                </tr>
+
+                <tr>
+                    <td colspan="4"></td>
+                    <td>Plant</td>
+                    <td>
+                        <input type="number" required min="0.001" step="0.001" name="plantVariance" size="8"
+                               th:id="|plantVariance-${stratum.id}|"
+                               th:value="${stratum.plantPlotCounts.variance}" th:form="|stratum-${stratum.id}|"/>
+                    </td>
+                    <td>
+                        <input type="number" required min="0.001" step="0.001" name="plantErrorMargin"
+                               th:id="|plantErrorMargin-${stratum.id}|"
+                               th:value="${stratum.plantPlotCounts.errorMargin}" th:form="|stratum-${stratum.id}|"/>
+                    </td>
+                    <td>
+                        <input type="number" required min="0.001" step="0.001" name="plantStudentsT"
+                               th:id="|plantStudentsT-${stratum.id}|"
+                               th:value="${stratum.plantPlotCounts.studentsT}" th:form="|stratum-${stratum.id}|"/>
+                    </td>
+                    <td>
+                        <input type="number" required min="1" name="plantNumPermanent"
+                               th:id="|plantNumPermanent-${stratum.id}|"
+                               th:value="${stratum.plantPlotCounts.numPermanentPlots}"
+                               th:form="|stratum-${stratum.id}|"/>
+                    </td>
+                    <td>
+                        <input type="number" required min="0" name="plantNumTemporary"
+                               th:id="|plantNumTemporary-${stratum.id}|"
+                               th:value="${stratum.plantPlotCounts.numTemporaryPlots}"
+                               th:form="|stratum-${stratum.id}|"/>
+                    </td>
+                    <td>
+                        <span th:id="|plantTotalPlots-${stratum.id}|"
+                              th:text="${stratum.plantPlotCounts.numPermanentPlots + stratum.plantPlotCounts.numTemporaryPlots}">
+                            123
+                        </span>
+                    </td>
+                </tr>
+
+                <tr>
+                    <td colspan="4"></td>
+                    <td>Baseline Survey</td>
+                    <td>
+                        <input type="number" required min="0.001" step="0.001" name="baselineVariance" size="8"
+                               th:id="|baselineVariance-${stratum.id}|"
+                               th:value="${stratum.baselinePlotCounts.variance}" th:form="|stratum-${stratum.id}|"/>
+                    </td>
+                    <td>
+                        <input type="number" required min="0.001" step="0.001" name="baselineErrorMargin"
+                               th:id="|baselineErrorMargin-${stratum.id}|"
+                               th:value="${stratum.baselinePlotCounts.errorMargin}" th:form="|stratum-${stratum.id}|"/>
+                    </td>
+                    <td>
+                        <input type="number" required min="0.001" step="0.001" name="baselineStudentsT"
+                               th:id="|baselineStudentsT-${stratum.id}|"
+                               th:value="${stratum.baselinePlotCounts.studentsT}" th:form="|stratum-${stratum.id}|"/>
+                    </td>
+                    <td>
+                        <input type="number" disabled name="baselineNumPermanent" value="0"
+                               th:id="|baselineNumPermanent-${stratum.id}|"
+                               th:form="|stratum-${stratum.id}|"/>
+                    </td>
+                    <td>
+                        <input type="number" required min="0" name="baselineNumTemporary"
+                               th:id="|baselineNumTemporary-${stratum.id}|"
+                               th:value="${stratum.baselinePlotCounts.numTemporaryPlots}"
+                               th:form="|stratum-${stratum.id}|"/>
+                    </td>
+                    <td>
+                        <span th:id="|baselineTotalPlots-${stratum.id}|"
+                              th:text="${stratum.baselinePlotCounts.numTemporaryPlots}">123</span>
+                    </td>
+                </tr>
+
+                <script th:inline="javascript">
+                    /*<![CDATA[*/
+                    registerPlotCalculator(/*[[${stratum.id}]]*/);
+                    /*]]>*/
+                </script>
+            </tbody>
         </table>
+    </th:block>
+</th:block>
 
-        <h3>Upload New Shapefiles</h3>
+<th:block th:if="${canUpdatePlantingSite}">
+    <h3>Upload New Shapefiles</h3>
 
-        <form method="POST" enctype="multipart/form-data" action="/admin/updatePlantingSiteShapefiles">
-            <input type="hidden" name="plantingSiteId" th:value="${site.id}"/>
-            <label>
-                Zipfile
-                <input type="file" name="zipfile" required/>
-            </label>
-            <br/>
-            <label>
-                Operation
-                <select name="dryRun">
-                    <option value="true" selected>Dry run (no change to site)</option>
-                    <option value="false">Apply changes to site</option>
-                </select>
-            </label>
-            <br/>
+    <form method="POST" enctype="multipart/form-data"
+          action="/admin/updatePlantingSiteShapefiles">
+        <input type="hidden" name="plantingSiteId" th:value="${site.id}"/>
+        <label>
+            Zipfile
+            <input type="file" name="zipfile" required/>
+        </label>
+        <br/>
+        <label>
+            Operation
+            <select name="dryRun">
+                <option value="true" selected>Dry run (no change to site)</option>
+                <option value="false">Apply changes to site</option>
+            </select>
+        </label>
+        <br/>
+        <th:block th:if="!${site.strata.isEmpty()}">
             <label>
                 Substratum IDs to mark incomplete (comma-separated)
                 <input type="text" name="substratumIdsToMarkIncomplete"/>
             </label>
             <br/>
-            <input type="submit" value="Use Updated Shapefiles"/>
-        </form>
-    </th:block>
+        </th:block>
+        <input type="submit" value="Use Updated Shapefiles"/>
+    </form>
+</th:block>
+
+<h3>Survival Rates</h3>
+
+<p>
+    <a th:href="|/admin/plantingSite/${site.id}/survivalRates|">
+        View survival rate diagnostics
+    </a>
+</p>
+
+<th:block th:if="!${site.strata.isEmpty()}">
 
     <h3>Site Details</h3>
 
@@ -359,6 +446,7 @@
     <table border="1">
         <tr>
             <th>ID</th>
+            <th>Type</th>
             <th>Start</th>
             <th>End</th>
             <th>
@@ -374,13 +462,14 @@
 
         <tr th:each="observation : ${observations}">
             <td th:text="${observation.id}">1</td>
+            <td th:text="${observation.observationType == T(com.terraformation.backend.db.tracking.ObservationType).Monitoring ? 'Plant' : (observation.observationType == T(com.terraformation.backend.db.tracking.ObservationType).BaselineSurvey ? 'Baseline' : 'Biomass')}">Plant Monitoring</td>
             <td th:text="${observation.startDate}">2023-01-01</td>
             <td th:text="${observation.endDate}">2023-01-31</td>
             <td>
-                    <div th:each="substratumId : ${observation.requestedSubstratumIds}"
-                        th:text="|${substrataById.get(substratumId).fullName} (${substratumId})|">
-                        abc-123 (456)
-                    </div>
+                <div th:each="substratumId : ${observation.requestedSubstratumIds}"
+                     th:text="|${substrataById.get(substratumId).fullName} (${substratumId})|">
+                    abc-123 (456)
+                </div>
             </td>
             <td th:text="${observation.state}">Upcoming</td>
             <td>
@@ -398,10 +487,17 @@
         <tr th:if="${canCreateObservation}">
             <td></td>
             <td>
-                <input type="date" form="createObservation" name="startDate" th:value="${nextObservationStart}"/>
+                <select form="createObservation" name="observationType">
+                    <option value="Baseline Survey">Baseline Survey</option>
+                    <option value="Biomass Measurements">Biomass</option>
+                    <option selected value="Monitoring">Plant</option>
+                </select>
             </td>
             <td>
-                <input type="date" form="createObservation" name="endDate" th:value="${nextObservationEnd}"/>
+                <input type="date" form="createObservation" name="startDate"/>
+            </td>
+            <td>
+                <input type="date" form="createObservation" name="endDate"/>
             </td>
             <td>
                 <select multiple form="createObservation" name="requestedSubstratumIds">

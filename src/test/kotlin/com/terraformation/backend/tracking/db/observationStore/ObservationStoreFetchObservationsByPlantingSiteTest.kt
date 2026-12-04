@@ -51,6 +51,9 @@ class ObservationStoreFetchObservationsByPlantingSiteTest : BaseObservationStore
     insertObservationPlot()
     insertObservationRequestedSubstratum()
 
+    // Observation of a type we're not asking for
+    insertObservation(observationType = ObservationType.BiomassMeasurements)
+
     // Observation in a different planting site
     insertPlantingSite()
     insertObservation()
@@ -79,7 +82,11 @@ class ObservationStoreFetchObservationsByPlantingSiteTest : BaseObservationStore
             ),
         )
 
-    val actual = store.fetchObservationsByPlantingSite(plantingSiteId)
+    val actual =
+        store.fetchObservationsByPlantingSite(
+            plantingSiteId,
+            observationTypes = setOf(ObservationType.Monitoring),
+        )
 
     assertEquals(expected, actual, "Non-ad-hoc observations")
 

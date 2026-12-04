@@ -9,6 +9,7 @@ import com.terraformation.backend.db.accelerator.EventId
 import com.terraformation.backend.db.accelerator.ModuleId
 import com.terraformation.backend.db.accelerator.ReportId
 import com.terraformation.backend.db.default_schema.FacilityId
+import com.terraformation.backend.db.default_schema.FileId
 import com.terraformation.backend.db.default_schema.OrganizationId
 import com.terraformation.backend.db.default_schema.ProjectId
 import com.terraformation.backend.db.default_schema.SeedFundReportId
@@ -20,6 +21,8 @@ import com.terraformation.backend.db.nursery.BatchId
 import com.terraformation.backend.db.seedbank.AccessionId
 import com.terraformation.backend.db.seedbank.AccessionState
 import com.terraformation.backend.db.seedbank.ViabilityTestType
+import com.terraformation.backend.db.tracking.ObservationId
+import com.terraformation.backend.db.tracking.PlantingSeasonId
 import com.terraformation.backend.db.tracking.PlantingSiteId
 import jakarta.inject.Named
 import jakarta.ws.rs.core.UriBuilder
@@ -52,6 +55,10 @@ class WebAppUrls(
 
   fun funderPortalRegistrationUrl(email: String): URI {
     return buildRegistrationUrl(fullFunderPortalHome(), email, mapOf("funderLogin" to "true"))
+  }
+
+  fun acceleratorAdminRegistrationUrl(email: String): URI {
+    return buildRegistrationUrl(fullAcceleratorConsoleHome(), email)
   }
 
   fun fullAccession(accessionId: AccessionId, organizationId: OrganizationId): URI {
@@ -130,6 +137,14 @@ class WebAppUrls(
         .build()
   }
 
+  fun fullNurseryWithdrawalRequests(organizationId: OrganizationId): URI {
+    return UriBuilder.fromUri(config.webAppUrl)
+        .path("/nursery/withdrawals")
+        .queryParam("organizationId", organizationId)
+        .queryParam("tab", "requests")
+        .build()
+  }
+
   fun nurseryInventory(): URI {
     return URI.create("/inventory")
   }
@@ -186,6 +201,21 @@ class WebAppUrls(
     return UriBuilder.fromPath("/seed-fund-reports/$seedFundReportId").build()
   }
 
+  fun fullPlantingSiteGoals(organizationId: OrganizationId, plantingSiteId: PlantingSiteId): URI {
+    return UriBuilder.fromUri(config.webAppUrl)
+        .path("/planting-plans/$plantingSiteId")
+        .queryParam("section", "siteGoals")
+        .queryParam("organizationId", organizationId)
+        .build()
+  }
+
+  fun fullPlantingSeason(organizationId: OrganizationId, plantingSeasonId: PlantingSeasonId): URI {
+    return UriBuilder.fromUri(config.webAppUrl)
+        .path("/plants/planting-seasons/$plantingSeasonId")
+        .queryParam("organizationId", organizationId)
+        .build()
+  }
+
   fun fullPlantingSite(organizationId: OrganizationId, plantingSiteId: PlantingSiteId): URI {
     return UriBuilder.fromUri(config.webAppUrl)
         .path("/planting-sites/$plantingSiteId")
@@ -197,16 +227,30 @@ class WebAppUrls(
     return URI("/planting-sites/$plantingSiteId")
   }
 
+  fun fullObservation(
+      organizationId: OrganizationId,
+      plantingSiteId: PlantingSiteId,
+      observationId: ObservationId,
+  ): URI {
+    return UriBuilder.fromUri(config.webAppUrl)
+        .path("/observations/$observationId")
+        .queryParam("organizationId", organizationId)
+        .queryParam("plantingSiteId", plantingSiteId)
+        .build()
+  }
+
   fun fullObservations(organizationId: OrganizationId, plantingSiteId: PlantingSiteId): URI {
     return UriBuilder.fromUri(config.webAppUrl)
-        .path("/observations/$plantingSiteId")
+        .path("/observations")
         .queryParam("organizationId", organizationId)
+        .queryParam("plantingSiteId", plantingSiteId)
         .build()
   }
 
   fun observations(organizationId: OrganizationId, plantingSiteId: PlantingSiteId): URI {
-    return UriBuilder.fromPath("/observations/$plantingSiteId")
+    return UriBuilder.fromPath("/observations")
         .queryParam("organizationId", organizationId)
+        .queryParam("plantingSiteId", plantingSiteId)
         .build()
   }
 
@@ -305,6 +349,24 @@ class WebAppUrls(
     return UriBuilder.fromUri(config.webAppUrl).path("/help-support/contact-us").build()
   }
 
+  fun fullLearnMore(): URI {
+    return UriBuilder.fromUri(config.webAppUrl).path("/learn-more").build()
+  }
+
+  fun fullVirtualWalkthroughs(organizationId: OrganizationId, fileId: FileId): URI {
+    return UriBuilder.fromUri(config.webAppUrl)
+        .path("/virtual-walkthroughs")
+        .queryParam("organizationId", organizationId)
+        .queryParam("virtualWalkthrough", fileId)
+        .build()
+  }
+
+  fun virtualWalkthroughs(fileId: FileId): URI {
+    return UriBuilder.fromUri("/virtual-walkthroughs")
+        .queryParam("virtualWalkthrough", fileId)
+        .build()
+  }
+
   /** URL of the mobile app's page in the App Store. */
   val appStore = URI("https://apps.apple.com/us/app/terraware/id1568369900")
 
@@ -351,6 +413,10 @@ class WebAppUrls(
     additionalParams.forEach { (key, value) -> builder.queryParam(key, value) }
 
     return builder.build()
+  }
+
+  private fun fullAcceleratorConsoleHome(): URI {
+    return UriBuilder.fromUri(config.webAppUrl).path("/accelerator").build()
   }
 
   private fun fullFunderPortalHome(): URI {

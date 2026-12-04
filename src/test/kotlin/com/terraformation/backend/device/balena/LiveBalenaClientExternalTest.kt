@@ -1,8 +1,6 @@
 package com.terraformation.backend.device.balena
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
-import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.terraformation.backend.config.TerrawareServerConfig
 import com.terraformation.backend.db.default_schema.BalenaDeviceId
 import com.terraformation.backend.db.default_schema.FacilityId
@@ -22,6 +20,7 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.junit.jupiter.api.assertThrows
+import tools.jackson.module.kotlin.jacksonObjectMapper
 
 /**
  * End-to-end tests for the Balena client. This talks to the actual Balena API. To run it, you will
@@ -63,6 +62,7 @@ internal class LiveBalenaClientExternalTest {
 
   private lateinit var deviceId: BalenaDeviceId
   private var fleetId: Long = System.getenv("TEST_BALENA_FLEET_ID")?.toLongOrNull() ?: -1
+  private var organizationId: Long = -1
   private var raspberryPiDeviceTypeId: Long = -1
 
   private var createdDevice: Boolean = false
@@ -80,11 +80,13 @@ internal class LiveBalenaClientExternalTest {
 
     val clientConfig = HttpClientConfig()
     val engine = clientConfig.ktorEngine()
-    val objectMapper = jacksonObjectMapper().registerModule(JavaTimeModule())
+    val objectMapper = jacksonObjectMapper()
 
     client = LiveBalenaClient(config, clientConfig.httpClient(engine, objectMapper))
 
     raspberryPiDeviceTypeId = getDeviceTypeId()
+
+    organizationId = getOrganizationId()
 
     val fleetIdVar = System.getenv("TEST_BALENA_FLEET_ID")?.toLong()
     if (fleetIdVar != null) {
@@ -264,11 +266,21 @@ internal class LiveBalenaClientExternalTest {
     )
   }
 
+  private fun getOrganizationId(): Long {
+    val response = client.sendRequest<GetOrganizationsResponse>(LiveBalenaClient.ORGANIZATION_PATH)
+    return response.d.first().id
+  }
+
   private fun createFleet(fleetName: String): Long {
     val response =
         client.sendRequest<Map<String, Any?>>(
             LiveBalenaClient.FLEET_PATH,
-            body = mapOf("app_name" to fleetName, "device_type" to RASPBERRY_PI_DEVICE_TYPE_SLUG),
+            body =
+                mapOf(
+                    "app_name" to fleetName,
+                    "device_type" to RASPBERRY_PI_DEVICE_TYPE_SLUG,
+                    "organization" to "$organizationId",
+                ),
         )
     val fleetId = response["id"].toString().toLong()
 
@@ -323,6 +335,11 @@ internal class LiveBalenaClientExternalTest {
   data class GetDeviceTypesResponse(val d: List<DeviceType>) {
     @JsonIgnoreProperties(ignoreUnknown = true)
     data class DeviceType(val id: Long, val slug: String)
+  }
+
+  @JsonIgnoreProperties(ignoreUnknown = true)
+  data class GetOrganizationsResponse(val d: List<Organization>) {
+    @JsonIgnoreProperties(ignoreUnknown = true) data class Organization(val id: Long)
   }
 
   companion object {

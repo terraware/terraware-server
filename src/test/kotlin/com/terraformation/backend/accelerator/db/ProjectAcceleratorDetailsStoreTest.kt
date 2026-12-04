@@ -1,18 +1,22 @@
 package com.terraformation.backend.accelerator.db
 
 import com.terraformation.backend.RunsAsUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.TestEventPublisher
 import com.terraformation.backend.accelerator.event.ParticipantProjectFileNamingUpdatedEvent
-import com.terraformation.backend.accelerator.model.MetricProgressModel
+import com.terraformation.backend.accelerator.event.ProjectPhaseUpdatedEvent
+import com.terraformation.backend.accelerator.model.IndicatorProgressModel
 import com.terraformation.backend.accelerator.model.ProjectAcceleratorDetailsModel
 import com.terraformation.backend.accelerator.model.ProjectAcceleratorVariableValuesModel
 import com.terraformation.backend.assertSetEquals
+import com.terraformation.backend.customer.db.ParentFetcher
+import com.terraformation.backend.customer.event.ProjectUpdatedEvent
+import com.terraformation.backend.customer.event.ProjectUpdatedEventValues
 import com.terraformation.backend.db.DatabaseTest
-import com.terraformation.backend.db.accelerator.CohortPhase
+import com.terraformation.backend.db.accelerator.AcceleratorPhase
+import com.terraformation.backend.db.accelerator.AutoCalculatedIndicator
 import com.terraformation.backend.db.accelerator.DealStage
 import com.terraformation.backend.db.accelerator.Pipeline
-import com.terraformation.backend.db.accelerator.SystemMetric
+import com.terraformation.backend.db.accelerator.tables.records.ProjectAcceleratorDetailsRecord
 import com.terraformation.backend.db.default_schema.LandUseModelType
 import com.terraformation.backend.db.default_schema.Region
 import com.terraformation.backend.db.default_schema.tables.references.PROJECTS
@@ -21,19 +25,26 @@ import io.mockk.every
 import java.math.BigDecimal
 import java.net.URI
 import org.jooq.impl.DSL
-import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertAll
 import org.junit.jupiter.api.assertThrows
 import org.springframework.security.access.AccessDeniedException
 
 class ProjectAcceleratorDetailsStoreTest : DatabaseTest(), RunsAsUser {
   override val user = mockUser()
 
-  private val clock = TestClock()
   private val eventPublisher = TestEventPublisher()
-  private val store by lazy { ProjectAcceleratorDetailsStore(clock, dslContext, eventPublisher) }
+  private val store by lazy {
+    ProjectAcceleratorDetailsStore(
+        clock,
+        dslContext,
+        eventPublisher,
+        ParentFetcher(dslContext),
+    )
+  }
 
   @BeforeEach
   fun setUp() {
@@ -50,25 +61,48 @@ class ProjectAcceleratorDetailsStoreTest : DatabaseTest(), RunsAsUser {
   inner class FetchOneById {
     @Test
     fun `returns all details fields`() {
-      insertCohort(name = "Cohort name", phase = CohortPhase.Phase0DueDiligence)
-      val projectId = insertProject(cohortId = inserted.cohortId)
+      val projectId = insertProject(phase = AcceleratorPhase.Phase0DueDiligence)
       insertProjectLandUseModelType(landUseModelType = LandUseModelType.Agroforestry)
       insertProjectLandUseModelType(landUseModelType = LandUseModelType.Mangroves)
 
       insertProjectReportConfig()
       insertReport()
       insertPublishedReport()
-      insertPublishedReportSystemMetric(metric = SystemMetric.HectaresPlanted, value = 100)
-      insertPublishedReportSystemMetric(metric = SystemMetric.TreesPlanted, value = 10)
-      insertPublishedReportSystemMetric(metric = SystemMetric.SeedsCollected, value = 1000)
-      insertPublishedReportSystemMetric(metric = SystemMetric.SpeciesPlanted, value = 1)
+      insertPublishedReportAutoCalculatedIndicator(
+          indicator = AutoCalculatedIndicator.HectaresPlanted,
+          value = BigDecimal(100),
+      )
+      insertPublishedReportAutoCalculatedIndicator(
+          indicator = AutoCalculatedIndicator.TreesPlanted,
+          value = BigDecimal(10),
+      )
+      insertPublishedReportAutoCalculatedIndicator(
+          indicator = AutoCalculatedIndicator.SeedsCollected,
+          value = BigDecimal(1000),
+      )
+      insertPublishedReportAutoCalculatedIndicator(
+          indicator = AutoCalculatedIndicator.SpeciesPlanted,
+          value = BigDecimal(1),
+      )
 
       insertReport()
       insertPublishedReport()
-      insertPublishedReportSystemMetric(metric = SystemMetric.HectaresPlanted, value = 200)
-      insertPublishedReportSystemMetric(metric = SystemMetric.TreesPlanted, value = 20)
-      insertPublishedReportSystemMetric(metric = SystemMetric.SeedsCollected, value = 2000)
-      insertPublishedReportSystemMetric(metric = SystemMetric.SpeciesPlanted, value = 2)
+      insertPublishedReportAutoCalculatedIndicator(
+          indicator = AutoCalculatedIndicator.HectaresPlanted,
+          value = BigDecimal(200),
+      )
+      insertPublishedReportAutoCalculatedIndicator(
+          indicator = AutoCalculatedIndicator.TreesPlanted,
+          value = BigDecimal(20),
+      )
+      insertPublishedReportAutoCalculatedIndicator(
+          indicator = AutoCalculatedIndicator.SeedsCollected,
+          value = BigDecimal(2000),
+      )
+      insertPublishedReportAutoCalculatedIndicator(
+          indicator = AutoCalculatedIndicator.SpeciesPlanted,
+          value = BigDecimal(2),
+      )
 
       // To ensure that the fetchOne works as expected when there are multiple rows
       insertProject()
@@ -129,9 +163,6 @@ class ProjectAcceleratorDetailsStoreTest : DatabaseTest(), RunsAsUser {
               annualCarbon = detailsRow.annualCarbon,
               applicationReforestableLand = detailsRow.applicationReforestableLand,
               carbonCapacity = detailsRow.carbonCapacity,
-              cohortId = inserted.cohortId,
-              cohortName = "Cohort name",
-              cohortPhase = CohortPhase.Phase0DueDiligence,
               confirmedReforestableLand = detailsRow.confirmedReforestableLand,
               countryCode = "KE",
               dealDescription = detailsRow.dealDescription,
@@ -145,18 +176,28 @@ class ProjectAcceleratorDetailsStoreTest : DatabaseTest(), RunsAsUser {
               investmentThesis = detailsRow.investmentThesis,
               landUseModelTypes = setOf(LandUseModelType.Agroforestry, LandUseModelType.Mangroves),
               maxCarbonAccumulation = detailsRow.maxCarbonAccumulation,
-              metricProgress =
+              indicatorProgress =
                   listOf(
-                      MetricProgressModel(metric = SystemMetric.TreesPlanted, 30),
-                      // Species Planted utilitze max instead of sum
-                      MetricProgressModel(metric = SystemMetric.SpeciesPlanted, 2),
-                      MetricProgressModel(metric = SystemMetric.HectaresPlanted, 300),
-                      // Seeds Collected and other metric progress is not tracked
+                      IndicatorProgressModel(
+                          indicator = AutoCalculatedIndicator.TreesPlanted,
+                          BigDecimal(30),
+                      ),
+                      // Species Planted utilize max instead of sum
+                      IndicatorProgressModel(
+                          indicator = AutoCalculatedIndicator.SpeciesPlanted,
+                          BigDecimal(2),
+                      ),
+                      IndicatorProgressModel(
+                          indicator = AutoCalculatedIndicator.HectaresPlanted,
+                          BigDecimal(300),
+                      ),
+                      // Seeds Collected and other indicator progress is not tracked
                   ),
               minCarbonAccumulation = detailsRow.minCarbonAccumulation,
               numCommunities = detailsRow.numCommunities,
               numNativeSpecies = detailsRow.numNativeSpecies,
               perHectareBudget = detailsRow.perHectareBudget,
+              phase = AcceleratorPhase.Phase0DueDiligence,
               pipeline = detailsRow.pipelineId,
               plantingSitesCql = "tf_accelerator:fid=123",
               projectBoundariesCql = "project_no=5",
@@ -521,6 +562,198 @@ class ProjectAcceleratorDetailsStoreTest : DatabaseTest(), RunsAsUser {
       assertThrows<AccessDeniedException> {
         store.update(projectId, ProjectAcceleratorVariableValuesModel(projectId = projectId)) { it }
       }
+    }
+
+    @Test
+    fun `updates phase and publishes event when project phase changes`() {
+      val projectId = insertProject(phase = AcceleratorPhase.Phase0DueDiligence)
+      insertProject(phase = AcceleratorPhase.Phase0DueDiligence)
+
+      val existingValues =
+          ProjectAcceleratorVariableValuesModel(
+              projectId = projectId,
+          )
+
+      clock.instant = clock.instant.plusSeconds(100)
+
+      store.update(projectId, existingValues) {
+        it.copy(
+            phase = AcceleratorPhase.Phase1FeasibilityStudy,
+            fileNaming = "test-naming",
+            dropboxFolderPath = "/dropbox/test",
+            googleFolderUrl = URI("https://drive.google.com/test"),
+        )
+      }
+
+      assertEquals(
+          setOf(AcceleratorPhase.Phase0DueDiligence, AcceleratorPhase.Phase1FeasibilityStudy),
+          projectsDao.findAll().map { it.phaseId }.toSet(),
+          "Project phases",
+      )
+
+      eventPublisher.assertEventPublished(
+          ProjectPhaseUpdatedEvent(projectId, AcceleratorPhase.Phase1FeasibilityStudy)
+      )
+    }
+
+    @Test
+    fun `does not publish event when project phase is unchanged`() {
+      val projectId = insertProject(phase = AcceleratorPhase.Phase0DueDiligence)
+
+      val existingValues =
+          ProjectAcceleratorVariableValuesModel(
+              projectId = projectId,
+          )
+
+      store.update(projectId, existingValues) {
+        it.copy(
+            numCommunities = 5,
+            phase = AcceleratorPhase.Phase0DueDiligence,
+            fileNaming = "test-naming",
+            dropboxFolderPath = "/dropbox/test",
+            googleFolderUrl = URI("https://drive.google.com/test"),
+        )
+      }
+
+      eventPublisher.assertEventNotPublished<ProjectPhaseUpdatedEvent>()
+    }
+
+    @Test
+    fun `throws exception when phase is set but a required field is null`() {
+      val projectId = insertProject()
+
+      val existingValues = ProjectAcceleratorVariableValuesModel(projectId = projectId)
+      val expectedMessage =
+          "If phase is selected, file naming, dropbox folder path, and Google folder URL must be set."
+
+      fun assertThrowsMissingField(
+          field: String,
+          update: (ProjectAcceleratorDetailsModel) -> ProjectAcceleratorDetailsModel,
+      ) {
+        val exception =
+            assertThrows<IllegalArgumentException> {
+              store.update(projectId, existingValues, update)
+            }
+        assertEquals(expectedMessage, exception.message, field)
+      }
+
+      assertAll(
+          {
+            assertThrowsMissingField("fileNaming") {
+              it.copy(
+                  phase = AcceleratorPhase.Phase1FeasibilityStudy,
+                  fileNaming = null,
+                  dropboxFolderPath = "/dropbox/test",
+                  googleFolderUrl = URI("https://drive.google.com/test"),
+              )
+            }
+          },
+          {
+            assertThrowsMissingField("dropboxFolderPath") {
+              it.copy(
+                  phase = AcceleratorPhase.Phase1FeasibilityStudy,
+                  fileNaming = "test-naming",
+                  dropboxFolderPath = null,
+                  googleFolderUrl = URI("https://drive.google.com/test"),
+              )
+            }
+          },
+          {
+            assertThrowsMissingField("googleFolderUrl") {
+              it.copy(
+                  phase = AcceleratorPhase.Phase1FeasibilityStudy,
+                  fileNaming = "test-naming",
+                  dropboxFolderPath = "/dropbox/test",
+                  googleFolderUrl = null,
+              )
+            }
+          },
+      )
+    }
+
+    @Test
+    fun `allows update when phase is null and document fields are null`() {
+      val projectId = insertProject()
+
+      val existingValues = ProjectAcceleratorVariableValuesModel(projectId = projectId)
+
+      store.update(projectId, existingValues) {
+        it.copy(
+            phase = null,
+            fileNaming = null,
+            dropboxFolderPath = null,
+            googleFolderUrl = null,
+            numCommunities = 5,
+        )
+      }
+
+      assertTableEquals(
+          ProjectAcceleratorDetailsRecord(
+              projectId = projectId,
+              fileNaming = null,
+              dropboxFolderPath = null,
+              googleFolderUrl = null,
+              numCommunities = 5,
+          )
+      )
+    }
+
+    @Test
+    fun `allows update when phase and all required document fields are set`() {
+      val projectId = insertProject()
+
+      val existingValues = ProjectAcceleratorVariableValuesModel(projectId = projectId)
+
+      store.update(projectId, existingValues) {
+        it.copy(
+            phase = AcceleratorPhase.Phase1FeasibilityStudy,
+            fileNaming = "test-naming",
+            dropboxFolderPath = "/dropbox/test",
+            googleFolderUrl = URI("https://drive.google.com/test"),
+        )
+      }
+
+      assertTableEquals(
+          ProjectAcceleratorDetailsRecord(
+              projectId = projectId,
+              fileNaming = "test-naming",
+              dropboxFolderPath = "/dropbox/test",
+              googleFolderUrl = URI("https://drive.google.com/test"),
+          )
+      )
+    }
+
+    @Test
+    fun `publishes ProjectUpdatedEvent if country code is updated`() {
+      val projectId = insertProject(countryCode = "KE")
+      insertProjectAcceleratorDetails(projectId = projectId)
+
+      val existingValues =
+          ProjectAcceleratorVariableValuesModel(projectId = projectId, countryCode = "KE")
+
+      store.update(projectId, existingValues) { it.copy(countryCode = "JP") }
+
+      eventPublisher.assertEventPublished(
+          ProjectUpdatedEvent(
+              changedFrom = ProjectUpdatedEventValues(countryCode = "KE"),
+              changedTo = ProjectUpdatedEventValues(countryCode = "JP"),
+              organizationId = inserted.organizationId,
+              projectId = projectId,
+          )
+      )
+    }
+
+    @Test
+    fun `does not publish ProjectUpdatedEvent if country code is unchanged`() {
+      val projectId = insertProject(countryCode = "KE")
+      insertProjectAcceleratorDetails(projectId = projectId)
+
+      val existingValues =
+          ProjectAcceleratorVariableValuesModel(projectId = projectId, countryCode = "KE")
+
+      store.update(projectId, existingValues) { it.copy(dealDescription = "new description") }
+
+      eventPublisher.assertEventNotPublished<ProjectUpdatedEvent>()
     }
   }
 }

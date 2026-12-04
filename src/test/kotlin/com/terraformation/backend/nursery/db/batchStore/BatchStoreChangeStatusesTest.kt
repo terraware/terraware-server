@@ -2,8 +2,12 @@ package com.terraformation.backend.nursery.db.batchStore
 
 import com.terraformation.backend.db.nursery.BatchId
 import com.terraformation.backend.db.nursery.BatchQuantityHistoryType
+import com.terraformation.backend.db.nursery.BatchStage
 import com.terraformation.backend.db.nursery.tables.pojos.BatchQuantityHistoryRow
+import com.terraformation.backend.db.nursery.tables.pojos.BatchStageDetailsRow
+import com.terraformation.backend.db.nursery.tables.records.BatchStageDetailsRecord
 import com.terraformation.backend.db.nursery.tables.references.BATCH_QUANTITY_HISTORY
+import com.terraformation.backend.db.nursery.tables.references.BATCH_STAGE_DETAILS
 import com.terraformation.backend.nursery.db.BatchInventoryInsufficientException
 import com.terraformation.backend.nursery.db.BatchPhaseReversalNotAllowedException
 import com.terraformation.backend.nursery.model.NurseryBatchPhase
@@ -36,6 +40,12 @@ internal class BatchStoreChangeStatusesTest : BatchStoreTest() {
 
   @Test
   fun `updates quantities and creates history entry`() {
+    val initialQuantities =
+        dslContext
+            .selectFrom(BATCH_STAGE_DETAILS)
+            .fetchInto(BatchStageDetailsRow::class.java)
+            .associateBy { it.stageId }
+
     val before = batchesDao.fetchOneById(batchId)!!
 
     store.changeStatuses(batchId, NurseryBatchPhase.Germinating, NurseryBatchPhase.ActiveGrowth, 2)
@@ -46,10 +56,6 @@ internal class BatchStoreChangeStatusesTest : BatchStoreTest() {
 
     assertEquals(
         before.copy(
-            germinatingQuantity = 8,
-            hardeningOffQuantity = 42,
-            activeGrowthQuantity = 15,
-            readyQuantity = 35,
             totalLost = 0,
             // moved 2 seeds from germinating to active-growth
             totalLossCandidates = 92,
@@ -57,6 +63,22 @@ internal class BatchStoreChangeStatusesTest : BatchStoreTest() {
             version = 4,
         ),
         after,
+    )
+    assertTableEquals(
+        listOf(
+            BatchStageDetailsRecord(
+                initialQuantities.getValue(BatchStage.Germinating).copy(quantity = 8)
+            ),
+            BatchStageDetailsRecord(
+                initialQuantities.getValue(BatchStage.ActiveGrowth).copy(quantity = 15)
+            ),
+            BatchStageDetailsRecord(
+                initialQuantities.getValue(BatchStage.HardeningOff).copy(quantity = 42)
+            ),
+            BatchStageDetailsRecord(
+                initialQuantities.getValue(BatchStage.Ready).copy(quantity = 35)
+            ),
+        ),
     )
 
     assertEquals(
@@ -71,6 +93,7 @@ internal class BatchStoreChangeStatusesTest : BatchStoreTest() {
                 hardeningOffQuantity = 40,
                 readyQuantity = 30,
                 version = 2,
+                effectiveTime = updateTime,
             ),
             BatchQuantityHistoryRow(
                 batchId = batchId,
@@ -82,6 +105,7 @@ internal class BatchStoreChangeStatusesTest : BatchStoreTest() {
                 hardeningOffQuantity = 47,
                 readyQuantity = 30,
                 version = 3,
+                effectiveTime = updateTime,
             ),
             BatchQuantityHistoryRow(
                 batchId = batchId,
@@ -93,6 +117,7 @@ internal class BatchStoreChangeStatusesTest : BatchStoreTest() {
                 hardeningOffQuantity = 42,
                 readyQuantity = 35,
                 version = 4,
+                effectiveTime = updateTime,
             ),
         ),
         batchQuantityHistoryDao.findAll().map { it.copy(id = null) },
@@ -101,6 +126,12 @@ internal class BatchStoreChangeStatusesTest : BatchStoreTest() {
 
   @Test
   fun `supports moves from any status to any later status`() {
+    val initialQuantities =
+        dslContext
+            .selectFrom(BATCH_STAGE_DETAILS)
+            .fetchInto(BatchStageDetailsRow::class.java)
+            .associateBy { it.stageId }
+
     val before = batchesDao.fetchOneById(batchId)!!
 
     store.changeStatuses(batchId, NurseryBatchPhase.Germinating, NurseryBatchPhase.HardeningOff, 3)
@@ -109,16 +140,28 @@ internal class BatchStoreChangeStatusesTest : BatchStoreTest() {
 
     assertEquals(
         before.copy(
-            activeGrowthQuantity = 20,
-            germinatingQuantity = 7,
-            hardeningOffQuantity = 43,
-            readyQuantity = 30,
             totalLost = 0,
             totalLossCandidates = 93,
             modifiedTime = updateTime,
             version = 2,
         ),
         after,
+    )
+    assertTableEquals(
+        listOf(
+            BatchStageDetailsRecord(
+                initialQuantities.getValue(BatchStage.Germinating).copy(quantity = 7)
+            ),
+            BatchStageDetailsRecord(
+                initialQuantities.getValue(BatchStage.ActiveGrowth).copy(quantity = 20)
+            ),
+            BatchStageDetailsRecord(
+                initialQuantities.getValue(BatchStage.HardeningOff).copy(quantity = 43)
+            ),
+            BatchStageDetailsRecord(
+                initialQuantities.getValue(BatchStage.Ready).copy(quantity = 30)
+            ),
+        ),
     )
 
     assertEquals(
@@ -133,6 +176,7 @@ internal class BatchStoreChangeStatusesTest : BatchStoreTest() {
                 hardeningOffQuantity = 43,
                 readyQuantity = 30,
                 version = 2,
+                effectiveTime = updateTime,
             )
         ),
         batchQuantityHistoryDao.findAll().map { it.copy(id = null) },

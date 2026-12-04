@@ -1,7 +1,6 @@
 package com.terraformation.backend.accelerator
 
 import com.terraformation.backend.RunsAsUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.TestEventPublisher
 import com.terraformation.backend.accelerator.db.ModuleEventStore
 import com.terraformation.backend.accelerator.event.ModuleEventScheduledEvent
@@ -10,6 +9,7 @@ import com.terraformation.backend.assertIsEventListener
 import com.terraformation.backend.customer.model.SystemUser
 import com.terraformation.backend.customer.model.TerrawareUser
 import com.terraformation.backend.db.DatabaseTest
+import com.terraformation.backend.db.accelerator.AcceleratorPhase
 import com.terraformation.backend.db.accelerator.EventId
 import com.terraformation.backend.db.accelerator.EventStatus
 import com.terraformation.backend.db.default_schema.ProjectId
@@ -22,7 +22,8 @@ import java.time.Instant
 import java.util.UUID
 import org.jobrunr.jobs.JobId
 import org.jobrunr.scheduling.JobScheduler
-import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Assertions.assertDoesNotThrow
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
@@ -30,7 +31,6 @@ import org.junit.jupiter.api.Test
 class ModuleEventServiceTest : DatabaseTest(), RunsAsUser {
   override val user: TerrawareUser = mockUser()
 
-  private val clock = TestClock()
   private val eventPublisher = TestEventPublisher()
 
   private val eventStore: ModuleEventStore by lazy {
@@ -55,9 +55,8 @@ class ModuleEventServiceTest : DatabaseTest(), RunsAsUser {
   fun setUp() {
     insertOrganization()
     insertModule()
-    insertCohort()
 
-    projectId = insertProject(cohortId = inserted.cohortId)
+    projectId = insertProject(phase = AcceleratorPhase.Phase0DueDiligence)
 
     every { scheduler.schedule<ModuleEventService>(any<Instant>(), any()) } returns
         JobId(UUID.randomUUID())

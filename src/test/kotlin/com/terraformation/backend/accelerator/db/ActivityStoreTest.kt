@@ -1,18 +1,19 @@
 package com.terraformation.backend.accelerator.db
 
 import com.terraformation.backend.RunsAsDatabaseUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.TestEventPublisher
 import com.terraformation.backend.accelerator.event.ActivityCreatedEvent
 import com.terraformation.backend.accelerator.event.ActivityDeletionStartedEvent
+import com.terraformation.backend.accelerator.model.ActivityMediaDepth
 import com.terraformation.backend.accelerator.model.ActivityMediaModel
 import com.terraformation.backend.accelerator.model.ExistingActivityModel
 import com.terraformation.backend.accelerator.model.NewActivityModel
 import com.terraformation.backend.auth.currentUser
-import com.terraformation.backend.customer.db.ParentStore
+import com.terraformation.backend.customer.db.ParentFetcher
 import com.terraformation.backend.customer.model.TerrawareUser
 import com.terraformation.backend.db.DatabaseTest
 import com.terraformation.backend.db.ProjectNotFoundException
+import com.terraformation.backend.db.accelerator.AcceleratorPhase
 import com.terraformation.backend.db.accelerator.ActivityId
 import com.terraformation.backend.db.accelerator.ActivityMediaType
 import com.terraformation.backend.db.accelerator.ActivityStatus
@@ -23,6 +24,9 @@ import com.terraformation.backend.db.default_schema.GlobalRole
 import com.terraformation.backend.db.default_schema.ProjectId
 import com.terraformation.backend.db.default_schema.Role
 import com.terraformation.backend.db.default_schema.tables.references.PROJECTS
+import com.terraformation.backend.db.tracking.ObservationMediaType
+import com.terraformation.backend.db.tracking.ObservationPlotPosition
+import com.terraformation.backend.db.tracking.ObservationType
 import com.terraformation.backend.point
 import java.time.Instant
 import java.time.LocalDate
@@ -37,10 +41,9 @@ import org.springframework.security.access.AccessDeniedException
 class ActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
   override lateinit var user: TerrawareUser
 
-  private val clock = TestClock()
   private val eventPublisher = TestEventPublisher()
   private val store: ActivityStore by lazy {
-    ActivityStore(clock, dslContext, eventPublisher, ParentStore(dslContext))
+    ActivityStore(clock, dslContext, eventPublisher, ParentFetcher(dslContext))
   }
 
   private lateinit var projectId: ProjectId
@@ -48,8 +51,7 @@ class ActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
   @BeforeEach
   fun setUp() {
     insertOrganization()
-    val cohortId = insertCohort()
-    projectId = insertProject(cohortId = cohortId)
+    projectId = insertProject(phase = AcceleratorPhase.Phase0DueDiligence)
   }
 
   @Nested
@@ -66,7 +68,7 @@ class ActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   description = "Test activity description",
                   isHighlight = true,
                   projectId = projectId,
-              )
+              ),
           )
 
       assertTableEquals(
@@ -84,7 +86,7 @@ class ActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               projectId = projectId,
               verifiedBy = null,
               verifiedTime = null,
-          )
+          ),
       )
 
       eventPublisher.assertEventPublished(ActivityCreatedEvent(model.id))
@@ -102,7 +104,7 @@ class ActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   activityType = ActivityType.SeedCollection,
                   description = "Test activity description",
                   projectId = projectId,
-              )
+              ),
           )
 
       assertTableEquals(
@@ -120,7 +122,7 @@ class ActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               projectId = projectId,
               verifiedBy = currentUser().userId,
               verifiedTime = clock.instant(),
-          )
+          ),
       )
     }
 
@@ -140,9 +142,9 @@ class ActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     }
 
     @Test
-    fun `throws exception if project is not in a cohort`() {
+    fun `throws exception if project is not in a phase`() {
       insertOrganizationUser(role = Role.Admin)
-      dslContext.update(PROJECTS).setNull(PROJECTS.COHORT_ID).execute()
+      dslContext.update(PROJECTS).setNull(PROJECTS.PHASE_ID).execute()
 
       val model =
           NewActivityModel(
@@ -152,7 +154,7 @@ class ActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               projectId = projectId,
           )
 
-      assertThrows<ProjectNotInCohortException> { store.create(model) }
+      assertThrows<ProjectNotInAcceleratorPhaseException> { store.create(model) }
     }
   }
 
@@ -193,14 +195,14 @@ class ActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     }
 
     @Test
-    fun `includes activity media`() {
+    fun `includes cover photo`() {
       insertOrganizationUser(role = Role.Admin)
 
       val activityId =
           insertActivity(
               activityDate = LocalDate.of(2024, 2, 20),
               activityType = ActivityType.Monitoring,
-              description = "Test monitoring activity",
+              description = null,
           )
       val fileId1 =
           insertFile(
@@ -211,12 +213,11 @@ class ActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
           caption = "Caption 1",
           isCoverPhoto = true,
       )
-      val fileId2 =
-          insertFile(
-              capturedLocalTime = LocalDate.of(2024, 2, 20).atStartOfDay(),
-              createdTime = Instant.ofEpochSecond(1),
-              geolocation = point(1),
-          )
+      insertFile(
+          capturedLocalTime = LocalDate.of(2024, 2, 20).atStartOfDay(),
+          createdTime = Instant.ofEpochSecond(1),
+          geolocation = point(1),
+      )
       insertActivityMediaFile(
           caption = "Caption 2",
           isHiddenOnMap = true,
@@ -226,6 +227,95 @@ class ActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       insertActivity()
       insertFile()
       insertActivityMediaFile()
+
+      val expected =
+          ExistingActivityModel(
+              activityDate = LocalDate.of(2024, 2, 20),
+              activityStatus = ActivityStatus.NotVerified,
+              activityType = ActivityType.Monitoring,
+              createdBy = user.userId,
+              createdTime = Instant.EPOCH,
+              description = null,
+              id = activityId,
+              isHighlight = false,
+              media =
+                  listOf(
+                      ActivityMediaModel(
+                          activityId = activityId,
+                          caption = "Caption 1",
+                          capturedLocalTime = LocalDate.of(2024, 2, 19).atStartOfDay(),
+                          createdBy = user.userId,
+                          createdTime = Instant.EPOCH,
+                          fileId = fileId1,
+                          fileName = "my-file.jpg",
+                          geolocation = null,
+                          isCoverPhoto = true,
+                          isHiddenOnMap = false,
+                          listPosition = 1,
+                          type = ActivityMediaType.Photo,
+                      ),
+                  ),
+              modifiedBy = user.userId,
+              modifiedTime = Instant.EPOCH,
+              projectId = projectId,
+          )
+
+      assertEquals(expected, store.fetchOneById(activityId, ActivityMediaDepth.CoverPhotos))
+    }
+
+    @Test
+    fun `includes activity media`() {
+      insertOrganizationUser(role = Role.Admin)
+      insertPlantingSite()
+      insertStratum()
+      insertSubstratum()
+      insertMonitoringPlot(plotNumber = 321)
+      val observationId = insertObservation(completedTime = Instant.EPOCH)
+      insertObservationPlot()
+
+      val activityId =
+          insertActivity(
+              activityDate = LocalDate.of(2024, 2, 20),
+              activityType = ActivityType.Monitoring,
+              description = "Test monitoring activity",
+          )
+      insertActivityObservation()
+      val fileId1 =
+          insertFile(
+              capturedLocalTime = LocalDate.of(2024, 2, 19).atStartOfDay(),
+              storageUrl = "s3://x/y/activity-store-includes-media-1.jpg",
+          )
+      insertObservationMediaFile(
+          position = null,
+          type = ObservationMediaType.Soil,
+      )
+      insertActivityMediaFile(
+          caption = "Caption 1",
+          isCoverPhoto = true,
+      )
+      val fileId2 =
+          insertFile(
+              capturedLocalTime = LocalDate.of(2024, 2, 20).atStartOfDay(),
+              createdTime = Instant.ofEpochSecond(1),
+              geolocation = point(1),
+              storageUrl = "s3://x/y/activity-store-includes-media-2.jpg",
+          )
+      insertObservationMediaFile(
+          position = ObservationPlotPosition.SouthwestCorner,
+          type = ObservationMediaType.Plot,
+      )
+      insertActivityMediaFile(
+          caption = "Caption 2",
+          isHiddenOnMap = true,
+          type = ActivityMediaType.Video,
+      )
+
+      insertActivity()
+      insertFile()
+      insertActivityMediaFile()
+
+      val plotCenter =
+          monitoringPlotsDao.fetchOneById(inserted.monitoringPlotId)!!.boundary!!.centroid
 
       val expected =
           ExistingActivityModel(
@@ -246,11 +336,18 @@ class ActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                           createdBy = user.userId,
                           createdTime = Instant.EPOCH,
                           fileId = fileId1,
-                          fileName = "my-file.jpg",
-                          geolocation = null,
+                          fileName = "activity-store-includes-media-1.jpg",
+                          geolocation = plotCenter,
                           isCoverPhoto = true,
                           isHiddenOnMap = false,
                           listPosition = 1,
+                          observation =
+                              ActivityMediaModel.Observation(
+                                  monitoringPlotNumber = 321,
+                                  observationId = inserted.observationId,
+                                  position = null,
+                                  type = ObservationMediaType.Soil,
+                              ),
                           type = ActivityMediaType.Photo,
                       ),
                       ActivityMediaModel(
@@ -260,20 +357,34 @@ class ActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                           createdBy = user.userId,
                           createdTime = Instant.ofEpochSecond(1),
                           fileId = fileId2,
-                          fileName = "1",
+                          fileName = "activity-store-includes-media-2.jpg",
                           geolocation = point(1),
                           isCoverPhoto = false,
                           isHiddenOnMap = true,
                           listPosition = 2,
+                          observation =
+                              ActivityMediaModel.Observation(
+                                  monitoringPlotNumber = 321,
+                                  observationId = inserted.observationId,
+                                  position = ObservationPlotPosition.SouthwestCorner,
+                                  type = ObservationMediaType.Plot,
+                              ),
                           type = ActivityMediaType.Video,
                       ),
                   ),
               modifiedBy = user.userId,
               modifiedTime = Instant.EPOCH,
+              observation =
+                  ExistingActivityModel.Observation(
+                      isAdHoc = false,
+                      monitoringPlotNumber = null,
+                      observationId = observationId,
+                      observationType = ObservationType.Monitoring,
+                  ),
               projectId = projectId,
           )
 
-      assertEquals(expected, store.fetchOneById(activityId, true))
+      assertEquals(expected, store.fetchOneById(activityId, ActivityMediaDepth.All))
     }
 
     @Test
@@ -304,7 +415,11 @@ class ActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               description = "Test monitoring activity",
           )
 
-      val fileId1 = insertFile(capturedLocalTime = LocalDateTime.of(2025, 5, 4, 3, 2, 1))
+      val fileId1 =
+          insertFile(
+              capturedLocalTime = LocalDateTime.of(2025, 5, 4, 3, 2, 1),
+              storageUrl = "s3://x/y/activity-store-fetches-activities-1.jpg",
+          )
       insertActivityMediaFile(caption = "Caption", isHiddenOnMap = true)
 
       val activityId2 =
@@ -319,7 +434,11 @@ class ActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       val publishedTime = Instant.ofEpochSecond(5858)
       insertPublishedActivity(publishedTime = publishedTime)
 
-      val fileId2 = insertFile(capturedLocalTime = LocalDate.EPOCH.atStartOfDay())
+      val fileId2 =
+          insertFile(
+              capturedLocalTime = LocalDate.EPOCH.atStartOfDay(),
+              storageUrl = "s3://x/y/activity-store-fetches-activities-2.jpg",
+          )
       insertActivityMediaFile(isCoverPhoto = true)
 
       // Activities for other projects shouldn't be included
@@ -346,7 +465,7 @@ class ActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                               createdBy = user.userId,
                               createdTime = Instant.EPOCH,
                               fileId = fileId1,
-                              fileName = "1",
+                              fileName = "activity-store-fetches-activities-1.jpg",
                               geolocation = null,
                               isCoverPhoto = false,
                               isHiddenOnMap = true,
@@ -376,7 +495,7 @@ class ActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                               createdBy = user.userId,
                               createdTime = Instant.EPOCH,
                               fileId = fileId2,
-                              fileName = "2",
+                              fileName = "activity-store-fetches-activities-2.jpg",
                               geolocation = null,
                               isCoverPhoto = true,
                               isHiddenOnMap = false,
@@ -392,7 +511,7 @@ class ActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               ),
           )
 
-      assertEquals(expected, store.fetchByProjectId(projectId, includeMedia = true))
+      assertEquals(expected, store.fetchByProjectId(projectId, ActivityMediaDepth.All))
     }
 
     @Test
@@ -526,7 +645,7 @@ class ActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               projectId = projectId,
               verifiedBy = null,
               verifiedTime = null,
-          )
+          ),
       )
     }
 
@@ -541,6 +660,8 @@ class ActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               activityStatus = ActivityStatus.Verified,
               activityType = ActivityType.SeedCollection,
               description = "Original description",
+              modifiedBy = otherUserId,
+              modifiedTime = Instant.ofEpochSecond(50),
               projectId = projectId,
               verifiedBy = otherUserId,
               verifiedTime = Instant.ofEpochSecond(50),
@@ -549,6 +670,29 @@ class ActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       val updateTime = Instant.ofEpochSecond(100)
       clock.instant = updateTime
 
+      // A no-op update leaves status, modifiedBy, and modifiedTime unchanged
+      store.update(activityId) { it }
+
+      assertTableEquals(
+          ActivitiesRecord(
+              activityDate = LocalDate.of(2024, 1, 1),
+              activityStatusId = ActivityStatus.Verified,
+              activityTypeId = ActivityType.SeedCollection,
+              createdBy = otherUserId,
+              createdTime = Instant.EPOCH,
+              description = "Original description",
+              id = activityId,
+              isHighlight = false,
+              modifiedBy = otherUserId,
+              modifiedTime = Instant.ofEpochSecond(50),
+              projectId = projectId,
+              verifiedBy = otherUserId,
+              verifiedTime = Instant.ofEpochSecond(50),
+          ),
+          "Unchanged activity",
+      )
+
+      // A real update resets the status and updates modifiedBy/modifiedTime
       store.update(activityId) { existing ->
         existing.copy(
             activityType = ActivityType.Planting,
@@ -562,7 +706,7 @@ class ActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               activityDate = LocalDate.of(2024, 2, 1),
               activityStatusId = ActivityStatus.NotVerified,
               activityTypeId = ActivityType.Planting,
-              createdBy = user.userId,
+              createdBy = otherUserId,
               createdTime = Instant.EPOCH,
               description = "Updated description",
               id = activityId,
@@ -572,49 +716,8 @@ class ActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               projectId = projectId,
               verifiedBy = otherUserId,
               verifiedTime = Instant.ofEpochSecond(50),
-          )
-      )
-    }
-
-    @Test
-    fun `does not update status, modifiedBy or modifiedTime if unchanged`() {
-      insertOrganizationUser(role = Role.Admin)
-      val otherUserId = insertUser()
-
-      val activityId =
-          insertActivity(
-              activityDate = LocalDate.of(2024, 1, 1),
-              activityStatus = ActivityStatus.Verified,
-              activityType = ActivityType.SeedCollection,
-              description = "Original description",
-              modifiedBy = otherUserId,
-              modifiedTime = Instant.ofEpochSecond(50),
-              projectId = projectId,
-              verifiedBy = otherUserId,
-              verifiedTime = Instant.ofEpochSecond(50),
-          )
-
-      val updateTime = Instant.ofEpochSecond(100)
-      clock.instant = updateTime
-
-      store.update(activityId) { it }
-
-      assertTableEquals(
-          ActivitiesRecord(
-              activityDate = LocalDate.of(2024, 1, 1),
-              activityStatusId = ActivityStatus.Verified,
-              activityTypeId = ActivityType.SeedCollection,
-              createdBy = user.userId,
-              createdTime = Instant.EPOCH,
-              description = "Original description",
-              id = activityId,
-              isHighlight = false,
-              modifiedBy = otherUserId,
-              modifiedTime = Instant.ofEpochSecond(50),
-              projectId = projectId,
-              verifiedBy = otherUserId,
-              verifiedTime = Instant.ofEpochSecond(50),
-          )
+          ),
+          "Updated activity",
       )
     }
 
@@ -659,7 +762,7 @@ class ActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               projectId = projectId,
               verifiedBy = user.userId,
               verifiedTime = updateTime,
-          )
+          ),
       )
     }
 
@@ -708,45 +811,58 @@ class ActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     }
 
     @Test
-    fun `clears verifiedBy and verifiedTime if status goes from Verified to NotVerified`() {
+    fun `clears verifiedBy and verifiedTime if status goes from Verified to unverified`() {
       insertUserGlobalRole(role = GlobalRole.AcceleratorAdmin)
 
-      val activityId = insertActivity(verifiedBy = user.userId, verifiedTime = Instant.EPOCH)
-      val record = dslContext.fetchOne(ACTIVITIES)!!
+      val activityIdNotVerified =
+          insertActivity(verifiedBy = user.userId, verifiedTime = Instant.EPOCH)
+      val activityIdDoNotUse =
+          insertActivity(verifiedBy = user.userId, verifiedTime = Instant.EPOCH)
+
+      val records = dslContext.fetch(ACTIVITIES).sortedBy { it.id }
 
       val updateTime = Instant.ofEpochSecond(100)
       clock.instant = updateTime
 
-      store.updateForAdmin(activityId) { model ->
+      store.updateForAdmin(activityIdNotVerified) { model ->
         model.copy(activityStatus = ActivityStatus.NotVerified)
       }
-
-      record.activityStatusId = ActivityStatus.NotVerified
-      record.modifiedTime = updateTime
-      record.verifiedBy = null
-      record.verifiedTime = null
-
-      assertTableEquals(record)
-    }
-
-    @Test
-    fun `clears verifiedBy and verifiedTime if status goes from Verified to DoNotUse`() {
-      insertUserGlobalRole(role = GlobalRole.AcceleratorAdmin)
-
-      val activityId = insertActivity(verifiedBy = user.userId, verifiedTime = Instant.EPOCH)
-      val record = dslContext.fetchOne(ACTIVITIES)!!
-
-      val updateTime = Instant.ofEpochSecond(100)
-      clock.instant = updateTime
-
-      store.updateForAdmin(activityId) { model ->
+      store.updateForAdmin(activityIdDoNotUse) { model ->
         model.copy(activityStatus = ActivityStatus.DoNotUse)
       }
 
-      record.activityStatusId = ActivityStatus.DoNotUse
-      record.modifiedTime = updateTime
-      record.verifiedBy = null
-      record.verifiedTime = null
+      records[0].activityStatusId = ActivityStatus.NotVerified
+      records[0].modifiedTime = updateTime
+      records[0].verifiedBy = null
+      records[0].verifiedTime = null
+
+      records[1].activityStatusId = ActivityStatus.DoNotUse
+      records[1].modifiedTime = updateTime
+      records[1].verifiedBy = null
+      records[1].verifiedTime = null
+
+      assertTableEquals(records)
+    }
+
+    @Test
+    fun `allows null descriptions on observation activities`() {
+      insertOrganizationUser(role = Role.Admin)
+
+      val activityId =
+          insertActivity(
+              activityDate = LocalDate.EPOCH,
+              activityType = ActivityType.Monitoring,
+              description = "Original description",
+              projectId = projectId,
+          )
+      insertPlantingSite()
+      insertObservation()
+      insertActivityObservation()
+
+      val record = dslContext.fetchSingle(ACTIVITIES)
+      record.description = null
+
+      store.update(activityId) { it.copy(description = null) }
 
       assertTableEquals(record)
     }
@@ -765,6 +881,7 @@ class ActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
 
       store.updateForAdmin(activityId) { it.copy(description = "New Description") }
 
+      record.modifiedBy = currentUser().userId
       record.modifiedTime = updateTime
       record.description = "New Description"
 
@@ -812,6 +929,40 @@ class ActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
 
       assertThrows<CannotUpdatePublishedActivityException> {
         store.update(activityId) { it.copy(description = "Updated") }
+      }
+    }
+
+    @Test
+    fun `throws exception if user-created activity is missing a description on update`() {
+      insertOrganizationUser(role = Role.Admin)
+
+      val activityId =
+          insertActivity(
+              activityDate = LocalDate.EPOCH,
+              activityType = ActivityType.SeedCollection,
+              description = "Original description",
+              projectId = projectId,
+          )
+
+      assertThrows<IllegalArgumentException> {
+        store.update(activityId) { it.copy(description = null) }
+      }
+    }
+
+    @Test
+    fun `throws exception if user-created activity is missing a description on admin update`() {
+      insertUserGlobalRole(role = GlobalRole.AcceleratorAdmin)
+
+      val activityId =
+          insertActivity(
+              activityDate = LocalDate.EPOCH,
+              activityType = ActivityType.SeedCollection,
+              description = "Original description",
+              projectId = projectId,
+          )
+
+      assertThrows<IllegalArgumentException> {
+        store.updateForAdmin(activityId) { it.copy(description = null) }
       }
     }
   }

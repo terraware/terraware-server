@@ -1,11 +1,16 @@
 package com.terraformation.backend.tracking.db
 
-import com.terraformation.backend.customer.db.ParentStore
+import com.terraformation.backend.customer.db.ParentFetcher
 import com.terraformation.backend.customer.model.requirePermissions
+import com.terraformation.backend.db.EntityLocker
+import com.terraformation.backend.db.SpeciesNotFoundException
 import com.terraformation.backend.db.asNonNullable
 import com.terraformation.backend.db.attach
+import com.terraformation.backend.db.default_schema.OrganizationId
 import com.terraformation.backend.db.default_schema.SpeciesId
+import com.terraformation.backend.db.default_schema.tables.references.SPECIES
 import com.terraformation.backend.db.tracking.BiomassForestType
+import com.terraformation.backend.db.tracking.BiomassSpeciesId
 import com.terraformation.backend.db.tracking.MonitoringPlotId
 import com.terraformation.backend.db.tracking.ObservationId
 import com.terraformation.backend.db.tracking.ObservationPlotPosition
@@ -13,11 +18,13 @@ import com.terraformation.backend.db.tracking.ObservationState
 import com.terraformation.backend.db.tracking.ObservationType
 import com.terraformation.backend.db.tracking.RecordedTreeId
 import com.terraformation.backend.db.tracking.TreeGrowthForm
+import com.terraformation.backend.db.tracking.tables.records.ObservationBiomassAdditionalSpeciesRecord
 import com.terraformation.backend.db.tracking.tables.records.ObservationBiomassDetailsRecord
 import com.terraformation.backend.db.tracking.tables.records.ObservationBiomassQuadratDetailsRecord
 import com.terraformation.backend.db.tracking.tables.records.ObservationBiomassQuadratSpeciesRecord
 import com.terraformation.backend.db.tracking.tables.records.ObservationBiomassSpeciesRecord
 import com.terraformation.backend.db.tracking.tables.records.RecordedTreesRecord
+import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_BIOMASS_ADDITIONAL_SPECIES
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_BIOMASS_DETAILS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_BIOMASS_QUADRAT_DETAILS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_BIOMASS_QUADRAT_SPECIES
@@ -25,15 +32,22 @@ import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_BIOM
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_PLOTS
 import com.terraformation.backend.db.tracking.tables.references.RECORDED_TREES
 import com.terraformation.backend.log.perClassLogger
+import com.terraformation.backend.tracking.event.BiomassAdditionalSpeciesCreatedEvent
+import com.terraformation.backend.tracking.event.BiomassAdditionalSpeciesDeletedEvent
 import com.terraformation.backend.tracking.event.BiomassDetailsCreatedEvent
 import com.terraformation.backend.tracking.event.BiomassDetailsUpdatedEvent
 import com.terraformation.backend.tracking.event.BiomassQuadratCreatedEvent
 import com.terraformation.backend.tracking.event.BiomassQuadratDetailsUpdatedEvent
+import com.terraformation.backend.tracking.event.BiomassQuadratSpeciesCreatedEvent
+import com.terraformation.backend.tracking.event.BiomassQuadratSpeciesDeletedEvent
 import com.terraformation.backend.tracking.event.BiomassQuadratSpeciesUpdatedEvent
 import com.terraformation.backend.tracking.event.BiomassSpeciesCreatedEvent
+import com.terraformation.backend.tracking.event.BiomassSpeciesDeletedEvent
 import com.terraformation.backend.tracking.event.BiomassSpeciesUpdatedEvent
 import com.terraformation.backend.tracking.event.RecordedTreeCreatedEvent
+import com.terraformation.backend.tracking.event.RecordedTreeDeletedEvent
 import com.terraformation.backend.tracking.event.RecordedTreeUpdatedEvent
+import com.terraformation.backend.tracking.event.RecordedTreeUpdatedEventValues
 import com.terraformation.backend.tracking.model.BiomassSpeciesKey
 import com.terraformation.backend.tracking.model.EditableBiomassDetailsModel
 import com.terraformation.backend.tracking.model.EditableBiomassQuadratDetailsModel
@@ -41,6 +55,7 @@ import com.terraformation.backend.tracking.model.EditableBiomassQuadratSpeciesMo
 import com.terraformation.backend.tracking.model.EditableBiomassSpeciesModel
 import com.terraformation.backend.tracking.model.ExistingRecordedTreeModel
 import com.terraformation.backend.tracking.model.NewBiomassDetailsModel
+import com.terraformation.backend.tracking.model.NewRecordedTreeModel
 import com.terraformation.backend.tracking.model.RecordedTreeModel
 import jakarta.inject.Named
 import org.jooq.Condition
@@ -51,9 +66,10 @@ import org.springframework.context.ApplicationEventPublisher
 @Named
 class BiomassStore(
     private val dslContext: DSLContext,
+    private val entityLocker: EntityLocker,
     private val eventPublisher: ApplicationEventPublisher,
-    private val observationLocker: ObservationLocker,
-    private val parentStore: ParentStore,
+    private val observationResultsInvalidator: ObservationResultsInvalidator,
+    private val parentFetcher: ParentFetcher,
 ) {
   private val log = perClassLogger()
 
@@ -67,6 +83,7 @@ class BiomassStore(
       dslContext
           .select(
               ID,
+              BOLE_HEIGHT_M,
               DESCRIPTION,
               DIAMETER_AT_BREAST_HEIGHT_CM,
               GPS_COORDINATES,
@@ -76,6 +93,7 @@ class BiomassStore(
               SHRUB_DIAMETER_CM,
               recordedTreesBiomassSpeciesIdFkey.SPECIES_ID,
               recordedTreesBiomassSpeciesIdFkey.SCIENTIFIC_NAME,
+              TREE_CROWN_DIAMETER_CM,
               TREE_GROWTH_FORM_ID,
               TREE_NUMBER,
               TRUNK_NUMBER,
@@ -96,9 +114,9 @@ class BiomassStore(
     requirePermissions { updateObservation(observationId) }
 
     val plantingSiteId =
-        parentStore.getPlantingSiteId(plotId) ?: throw PlotNotFoundException(plotId)
+        parentFetcher.getPlantingSiteId(plotId) ?: throw PlotNotFoundException(plotId)
     val organizationId =
-        parentStore.getOrganizationId(plantingSiteId) ?: throw PlotNotFoundException(plotId)
+        parentFetcher.getOrganizationId(plantingSiteId) ?: throw PlotNotFoundException(plotId)
 
     val (observationType, observationState) =
         with(OBSERVATION_PLOTS) {
@@ -120,7 +138,10 @@ class BiomassStore(
       throw IllegalStateException("Observation $observationId is already completed.")
     }
 
-    if (observationType != ObservationType.BiomassMeasurements) {
+    if (
+        observationType != ObservationType.BiomassMeasurements &&
+            observationType != ObservationType.BaselineSurvey
+    ) {
       throw IllegalStateException("Observation $observationId is not a biomass measurement")
     }
 
@@ -137,6 +158,7 @@ class BiomassStore(
                   smallTreesCountHigh = model.smallTreeCountRange.second,
                   herbaceousCoverPercent = model.herbaceousCoverPercent,
                   soilAssessment = model.soilAssessment,
+                  soilTypeId = model.soilType,
                   waterDepthCm =
                       if (model.forestType == BiomassForestType.Mangrove) model.waterDepthCm
                       else null,
@@ -147,6 +169,7 @@ class BiomassStore(
                   tideId = if (model.forestType == BiomassForestType.Mangrove) model.tide else null,
                   tideTime =
                       if (model.forestType == BiomassForestType.Mangrove) model.tideTime else null,
+                  nextTreeNumber = (model.trees.maxOfOrNull { it.treeNumber } ?: 0) + 1,
               )
               .attach(dslContext)
 
@@ -166,6 +189,7 @@ class BiomassStore(
               smallTreesCountHigh = model.smallTreeCountRange.second,
               smallTreesCountLow = model.smallTreeCountRange.first,
               soilAssessment = model.soilAssessment,
+              soilType = model.soilType,
               tide = observationBiomassDetailsRecord.tideId,
               tideTime = observationBiomassDetailsRecord.tideTime,
               waterDepthCm = observationBiomassDetailsRecord.waterDepthCm,
@@ -173,34 +197,48 @@ class BiomassStore(
       )
 
       model.species.forEach { speciesModel ->
-        val record =
-            ObservationBiomassSpeciesRecord(
-                    observationId = observationId,
-                    monitoringPlotId = plotId,
-                    commonName = speciesModel.commonName,
-                    isInvasive = speciesModel.isInvasive,
-                    isThreatened = speciesModel.isThreatened,
-                    scientificName = speciesModel.scientificName,
-                    speciesId = speciesModel.speciesId,
-                )
-                .attach(dslContext)
+        val existing =
+            with(OBSERVATION_BIOMASS_SPECIES) {
+              dslContext
+                  .selectFrom(this)
+                  .where(OBSERVATION_ID.eq(observationId))
+                  .and(
+                      speciesModel.speciesId?.let { SPECIES_ID.eq(it) }
+                          ?: SCIENTIFIC_NAME.eq(speciesModel.scientificName)
+                  )
+                  .fetchOne()
+            }
 
-        record.insert()
+        if (existing == null) {
+          val record =
+              ObservationBiomassSpeciesRecord(
+                      observationId = observationId,
+                      commonName = speciesModel.commonName,
+                      isInvasive = speciesModel.isInvasive,
+                      isThreatened = speciesModel.isThreatened,
+                      scientificName = speciesModel.scientificName,
+                      speciesId = speciesModel.speciesId,
+                  )
+                  .attach(dslContext)
 
-        eventPublisher.publishEvent(
-            BiomassSpeciesCreatedEvent(
-                biomassSpeciesId = record.id!!,
-                commonName = speciesModel.commonName,
-                isInvasive = speciesModel.isInvasive,
-                isThreatened = speciesModel.isThreatened,
-                monitoringPlotId = plotId,
-                observationId = observationId,
-                organizationId = organizationId,
-                plantingSiteId = plantingSiteId,
-                scientificName = speciesModel.scientificName,
-                speciesId = speciesModel.speciesId,
-            )
-        )
+          record.insert()
+
+          eventPublisher.publishEvent(
+              BiomassSpeciesCreatedEvent(
+                  biomassSpeciesId = record.id!!,
+                  commonName = speciesModel.commonName,
+                  isInvasive = speciesModel.isInvasive,
+                  isThreatened = speciesModel.isThreatened,
+                  monitoringPlotId = plotId,
+                  observationId = observationId,
+                  organizationId = organizationId,
+                  plantingSiteId = plantingSiteId,
+                  scientificName = speciesModel.scientificName,
+                  speciesId = speciesModel.speciesId,
+                  speciesName = getBiomassSpeciesName(record.speciesId, record.scientificName),
+              )
+          )
+        }
       }
 
       val biomassSpeciesIdsBySpeciesIdentifiers =
@@ -214,6 +252,26 @@ class BiomassStore(
                   BiomassSpeciesKey(it[SPECIES_ID], it[SCIENTIFIC_NAME]) to it[ID.asNonNullable()]
                 }
           }
+
+      val measuredSpeciesKeys =
+          model.trees.map { BiomassSpeciesKey(it.speciesId, it.speciesName) }.toSet() +
+              model.quadrats.values.flatMap { quadrat ->
+                quadrat.species.map { BiomassSpeciesKey(it.speciesId, it.speciesName) }
+              }
+      val additionalSpeciesRecords =
+          model.species
+              .map { BiomassSpeciesKey(it.speciesId, it.scientificName) }
+              .filter { it !in measuredSpeciesKeys }
+              .map { key ->
+                ObservationBiomassAdditionalSpeciesRecord(
+                    biomassSpeciesId = biomassSpeciesIdsBySpeciesIdentifiers[key],
+                    monitoringPlotId = plotId,
+                    observationId = observationId,
+                )
+              }
+      if (additionalSpeciesRecords.isNotEmpty()) {
+        dslContext.batchInsert(additionalSpeciesRecords).execute()
+      }
 
       model.quadrats.forEach { (position, details) ->
         val record =
@@ -252,7 +310,7 @@ class BiomassStore(
                           ?: throw IllegalArgumentException(
                               "Biomass species ${it.speciesName ?: "#${it.speciesId}"} not found."
                           ),
-                  abundancePercent = it.abundancePercent,
+                  abundanceCount = it.abundanceCount,
               )
             }
           }
@@ -274,6 +332,7 @@ class BiomassStore(
                     treeGrowthFormId = treeModel.treeGrowthForm,
                     gpsCoordinates = treeModel.gpsCoordinates,
                     isDead = treeModel.isDead,
+                    boleHeightM = treeModel.boleHeightM,
                     diameterAtBreastHeightCm =
                         if (
                             treeModel.treeGrowthForm == TreeGrowthForm.Tree ||
@@ -299,6 +358,13 @@ class BiomassStore(
                         if (treeModel.treeGrowthForm == TreeGrowthForm.Shrub)
                             treeModel.shrubDiameterCm
                         else null,
+                    treeCrownDiameterCm =
+                        if (
+                            treeModel.treeGrowthForm == TreeGrowthForm.Tree ||
+                                treeModel.treeGrowthForm == TreeGrowthForm.Trunk
+                        )
+                            treeModel.treeCrownDiameterCm
+                        else null,
                     description = treeModel.description,
                 )
                 .attach(dslContext)
@@ -308,6 +374,7 @@ class BiomassStore(
         eventPublisher.publishEvent(
             RecordedTreeCreatedEvent(
                 biomassSpeciesId = record.biomassSpeciesId!!,
+                boleHeightM = record.boleHeightM,
                 description = treeModel.description,
                 diameterAtBreastHeightCm = record.diameterAtBreastHeightCm,
                 gpsCoordinates = treeModel.gpsCoordinates,
@@ -322,12 +389,127 @@ class BiomassStore(
                 shrubDiameterCm = record.shrubDiameterCm,
                 speciesId = treeModel.speciesId,
                 speciesName = treeModel.speciesName,
+                treeCrownDiameterCm = record.treeCrownDiameterCm,
                 treeGrowthForm = treeModel.treeGrowthForm,
                 treeNumber = treeModel.treeNumber,
                 trunkNumber = treeModel.trunkNumber,
             )
         )
       }
+    }
+  }
+
+  fun createRecordedTree(
+      observationId: ObservationId,
+      monitoringPlotId: MonitoringPlotId,
+      model: NewRecordedTreeModel,
+  ) {
+    requirePermissions { updateObservationQuantities(observationId) }
+    require((model.speciesId == null) xor (model.speciesName == null)) {
+      "One of species ID or scientific name must be specified"
+    }
+    require(model.treeGrowthForm != TreeGrowthForm.Trunk) {
+      "Trunk growth form is not allowed for a new recorded tree"
+    }
+
+    val plantingSiteId =
+        parentFetcher.getPlantingSiteId(monitoringPlotId)
+            ?: throw PlotNotFoundException(monitoringPlotId)
+    val organizationId =
+        parentFetcher.getOrganizationId(plantingSiteId)
+            ?: throw PlotNotFoundException(monitoringPlotId)
+
+    entityLocker.withLockedObservation(observationId) { _ ->
+      val isObservationPlot =
+          dslContext.fetchExists(
+              OBSERVATION_PLOTS,
+              OBSERVATION_PLOTS.OBSERVATION_ID.eq(observationId)
+                  .and(OBSERVATION_PLOTS.MONITORING_PLOT_ID.eq(monitoringPlotId)),
+          )
+      if (!isObservationPlot) {
+        throw ObservationPlotNotFoundException(observationId, monitoringPlotId)
+      }
+
+      val treeNumber =
+          dslContext
+              .select(OBSERVATION_BIOMASS_DETAILS.NEXT_TREE_NUMBER)
+              .from(OBSERVATION_BIOMASS_DETAILS)
+              .where(
+                  OBSERVATION_BIOMASS_DETAILS.OBSERVATION_ID.eq(observationId)
+                      .and(OBSERVATION_BIOMASS_DETAILS.MONITORING_PLOT_ID.eq(monitoringPlotId))
+              )
+              .fetchOne()
+              ?.value1() ?: throw ObservationPlotNotFoundException(observationId, monitoringPlotId)
+
+      val newTree = model.copy(treeNumber = treeNumber, trunkNumber = 1)
+      newTree.validate()
+
+      val biomassSpeciesId =
+          getOrCreateMeasuredBiomassSpecies(
+              observationId,
+              monitoringPlotId,
+              newTree.speciesId,
+              newTree.speciesName,
+          )
+
+      dslContext
+          .update(OBSERVATION_BIOMASS_DETAILS)
+          .set(OBSERVATION_BIOMASS_DETAILS.NEXT_TREE_NUMBER, treeNumber + 1)
+          .where(
+              OBSERVATION_BIOMASS_DETAILS.OBSERVATION_ID.eq(observationId)
+                  .and(OBSERVATION_BIOMASS_DETAILS.MONITORING_PLOT_ID.eq(monitoringPlotId))
+          )
+          .execute()
+
+      val record =
+          RecordedTreesRecord(
+                  biomassSpeciesId = biomassSpeciesId,
+                  boleHeightM = newTree.boleHeightM,
+                  description = newTree.description,
+                  diameterAtBreastHeightCm = newTree.diameterAtBreastHeightCm,
+                  gpsCoordinates = newTree.gpsCoordinates,
+                  heightM = newTree.heightM,
+                  isDead = newTree.isDead,
+                  monitoringPlotId = monitoringPlotId,
+                  observationId = observationId,
+                  pointOfMeasurementM = newTree.pointOfMeasurementM,
+                  shrubDiameterCm = newTree.shrubDiameterCm,
+                  treeCrownDiameterCm = newTree.treeCrownDiameterCm,
+                  treeGrowthFormId = newTree.treeGrowthForm,
+                  treeNumber = newTree.treeNumber,
+                  trunkNumber = newTree.trunkNumber,
+              )
+              .attach(dslContext)
+      record.insert()
+      observationResultsInvalidator.invalidateObservationPlots(
+          observationId,
+          listOf(monitoringPlotId),
+      )
+
+      eventPublisher.publishEvent(
+          RecordedTreeCreatedEvent(
+              biomassSpeciesId = biomassSpeciesId,
+              boleHeightM = newTree.boleHeightM,
+              description = newTree.description,
+              diameterAtBreastHeightCm = newTree.diameterAtBreastHeightCm,
+              gpsCoordinates = newTree.gpsCoordinates,
+              heightM = newTree.heightM,
+              isDead = newTree.isDead,
+              monitoringPlotId = monitoringPlotId,
+              observationId = observationId,
+              organizationId = organizationId,
+              plantingSiteId = plantingSiteId,
+              pointOfMeasurementM = newTree.pointOfMeasurementM,
+              recordedTreeId = record.id!!,
+              shrubDiameterCm = newTree.shrubDiameterCm,
+              speciesId = newTree.speciesId,
+              speciesName = newTree.speciesName,
+              treeCrownDiameterCm = newTree.treeCrownDiameterCm,
+              treeGrowthForm = newTree.treeGrowthForm,
+              treeNumber = newTree.treeNumber,
+              trunkNumber = newTree.trunkNumber,
+          )
+      )
     }
   }
 
@@ -372,6 +554,7 @@ class BiomassStore(
             .execute()
       }
 
+      observationResultsInvalidator.invalidateObservation(observationId)
       return
     }
 
@@ -384,9 +567,9 @@ class BiomassStore(
           .execute()
     }
 
-    // For quadrat species, we need to add the abundance percentages of the numbered species and the
-    // "Other" one if both exist in the quadrat. If only the "Other" one exists, then we can just
-    // switch its biomass species ID in place.
+    // For quadrat species, we need to add the abundance square counts of the numbered species and
+    // the "Other" one if both exist in the quadrat. If only the "Other" one exists, then we can
+    // just switch its biomass species ID in place. The total is capped at 25.
     with(OBSERVATION_BIOMASS_QUADRAT_SPECIES) {
       val quadratSpeciesTable2 = OBSERVATION_BIOMASS_QUADRAT_SPECIES.`as`("quadrat2")
 
@@ -399,20 +582,27 @@ class BiomassStore(
                   .from(quadratSpeciesTable2)
                   .where(quadratSpeciesTable2.BIOMASS_SPECIES_ID.eq(targetBiomassSpeciesId))
                   .and(quadratSpeciesTable2.POSITION_ID.eq(POSITION_ID))
+                  .and(quadratSpeciesTable2.MONITORING_PLOT_ID.eq(MONITORING_PLOT_ID))
           )
           .execute()
 
       dslContext
           .update(OBSERVATION_BIOMASS_QUADRAT_SPECIES)
           .set(
-              ABUNDANCE_PERCENT,
-              ABUNDANCE_PERCENT.plus(
-                  DSL.field(
-                      DSL.select(quadratSpeciesTable2.ABUNDANCE_PERCENT)
-                          .from(quadratSpeciesTable2)
-                          .where(quadratSpeciesTable2.BIOMASS_SPECIES_ID.eq(otherBiomassSpeciesId))
-                          .and(quadratSpeciesTable2.POSITION_ID.eq(POSITION_ID))
-                  )
+              ABUNDANCE_COUNT,
+              DSL.least(
+                  ABUNDANCE_COUNT.plus(
+                      DSL.field(
+                          DSL.select(quadratSpeciesTable2.ABUNDANCE_COUNT)
+                              .from(quadratSpeciesTable2)
+                              .where(
+                                  quadratSpeciesTable2.BIOMASS_SPECIES_ID.eq(otherBiomassSpeciesId)
+                              )
+                              .and(quadratSpeciesTable2.POSITION_ID.eq(POSITION_ID))
+                              .and(quadratSpeciesTable2.MONITORING_PLOT_ID.eq(MONITORING_PLOT_ID))
+                      )
+                  ),
+                  DSL.value(25),
               ),
           )
           .where(BIOMASS_SPECIES_ID.eq(targetBiomassSpeciesId))
@@ -421,6 +611,7 @@ class BiomassStore(
                   .from(quadratSpeciesTable2)
                   .where(quadratSpeciesTable2.BIOMASS_SPECIES_ID.eq(otherBiomassSpeciesId))
                   .and(quadratSpeciesTable2.POSITION_ID.eq(POSITION_ID))
+                  .and(quadratSpeciesTable2.MONITORING_PLOT_ID.eq(MONITORING_PLOT_ID))
           )
           .execute()
     }
@@ -445,11 +636,77 @@ class BiomassStore(
           .execute()
     }
 
-    // ON DELETE CASCADE will remove the data for the "Other" species from all the biomass tables.
+    // Remove remaining quadrat rows for the "Other" species.
+    dslContext
+        .deleteFrom(OBSERVATION_BIOMASS_QUADRAT_SPECIES)
+        .where(OBSERVATION_BIOMASS_QUADRAT_SPECIES.BIOMASS_SPECIES_ID.eq(otherBiomassSpeciesId))
+        .execute()
+
+    // The target species is additional in each plot where either version of the species was
+    // additional, unless the target species has measurements (trees or quadrat abundance) in
+    // the plot.
+    with(OBSERVATION_BIOMASS_ADDITIONAL_SPECIES) {
+      val additionalSpeciesTable2 = OBSERVATION_BIOMASS_ADDITIONAL_SPECIES.`as`("additional2")
+
+      dslContext
+          .update(OBSERVATION_BIOMASS_ADDITIONAL_SPECIES)
+          .set(BIOMASS_SPECIES_ID, targetBiomassSpeciesId)
+          .where(BIOMASS_SPECIES_ID.eq(otherBiomassSpeciesId))
+          .andNotExists(
+              DSL.selectOne()
+                  .from(additionalSpeciesTable2)
+                  .where(additionalSpeciesTable2.BIOMASS_SPECIES_ID.eq(targetBiomassSpeciesId))
+                  .and(additionalSpeciesTable2.OBSERVATION_ID.eq(OBSERVATION_ID))
+                  .and(additionalSpeciesTable2.MONITORING_PLOT_ID.eq(MONITORING_PLOT_ID))
+          )
+          .execute()
+
+      dslContext
+          .deleteFrom(OBSERVATION_BIOMASS_ADDITIONAL_SPECIES)
+          .where(BIOMASS_SPECIES_ID.eq(otherBiomassSpeciesId))
+          .execute()
+
+      dslContext
+          .deleteFrom(OBSERVATION_BIOMASS_ADDITIONAL_SPECIES)
+          .where(BIOMASS_SPECIES_ID.eq(targetBiomassSpeciesId))
+          .and(
+              DSL.exists(
+                      DSL.selectOne()
+                          .from(RECORDED_TREES)
+                          .where(RECORDED_TREES.BIOMASS_SPECIES_ID.eq(BIOMASS_SPECIES_ID))
+                          .and(RECORDED_TREES.OBSERVATION_ID.eq(OBSERVATION_ID))
+                          .and(RECORDED_TREES.MONITORING_PLOT_ID.eq(MONITORING_PLOT_ID))
+                  )
+                  .or(
+                      DSL.exists(
+                          DSL.selectOne()
+                              .from(OBSERVATION_BIOMASS_QUADRAT_SPECIES)
+                              .where(
+                                  OBSERVATION_BIOMASS_QUADRAT_SPECIES.BIOMASS_SPECIES_ID.eq(
+                                      BIOMASS_SPECIES_ID
+                                  )
+                              )
+                              .and(
+                                  OBSERVATION_BIOMASS_QUADRAT_SPECIES.OBSERVATION_ID.eq(
+                                      OBSERVATION_ID
+                                  )
+                              )
+                              .and(
+                                  OBSERVATION_BIOMASS_QUADRAT_SPECIES.MONITORING_PLOT_ID.eq(
+                                      MONITORING_PLOT_ID
+                                  )
+                              )
+                      )
+                  )
+          )
+          .execute()
+    }
+
     dslContext
         .deleteFrom(OBSERVATION_BIOMASS_SPECIES)
         .where(OBSERVATION_BIOMASS_SPECIES.ID.eq(otherBiomassSpeciesId))
         .execute()
+    observationResultsInvalidator.invalidateObservation(observationId)
   }
 
   fun updateBiomassDetails(
@@ -459,7 +716,7 @@ class BiomassStore(
   ) {
     requirePermissions { updateObservation(observationId) }
 
-    observationLocker.withLockedObservation(observationId) { _ ->
+    entityLocker.withLockedObservation(observationId) { _ ->
       val existing =
           with(OBSERVATION_BIOMASS_DETAILS) {
             dslContext
@@ -487,12 +744,20 @@ class BiomassStore(
               .set(SMALL_TREES_COUNT_LOW, updated.smallTreeCountRange.first)
               .set(SMALL_TREES_COUNT_HIGH, updated.smallTreeCountRange.second)
               .set(SOIL_ASSESSMENT, updated.soilAssessment)
+              .set(SOIL_TYPE_ID, updated.soilType)
               .set(TIDE_ID, updated.tide)
               .set(TIDE_TIME, updated.tideTime)
               .set(WATER_DEPTH_CM, updated.waterDepthCm)
               .where(OBSERVATION_ID.eq(observationId))
               .and(MONITORING_PLOT_ID.eq(plotId))
               .execute()
+
+          if (existing.herbaceousCoverPercent != updated.herbaceousCoverPercent) {
+            observationResultsInvalidator.invalidateObservationPlots(
+                observationId,
+                listOf(plotId),
+            )
+          }
 
           val (plantingSiteId, organizationId) =
               dslContext
@@ -536,15 +801,15 @@ class BiomassStore(
     }
 
     val organizationId =
-        parentStore.getOrganizationId(observationId)
+        parentFetcher.getOrganizationId(observationId)
             ?: throw ObservationNotFoundException(observationId)
     val plantingSiteId =
-        parentStore.getPlantingSiteId(observationId)
+        parentFetcher.getPlantingSiteId(observationId)
             ?: throw ObservationNotFoundException(observationId)
 
-    observationLocker.withLockedObservation(observationId) { _ ->
-      val biomassSpeciesRecord =
-          fetchBiomassSpecies(speciesId, scientificName, observationId, monitoringPlotId)
+    entityLocker.withLockedObservation(observationId) { _ ->
+      validateBiomassSpeciesPlot(observationId, monitoringPlotId)
+      val biomassSpeciesRecord = fetchBiomassSpecies(speciesId, scientificName, observationId)
 
       val biomassSpeciesId = biomassSpeciesRecord[OBSERVATION_BIOMASS_SPECIES.ID]!!
 
@@ -573,8 +838,214 @@ class BiomassStore(
                 observationId = observationId,
                 organizationId = organizationId,
                 plantingSiteId = plantingSiteId,
+                speciesId = biomassSpeciesRecord[OBSERVATION_BIOMASS_SPECIES.SPECIES_ID],
+                speciesName =
+                    getBiomassSpeciesName(
+                        biomassSpeciesRecord[OBSERVATION_BIOMASS_SPECIES.SPECIES_ID],
+                        biomassSpeciesRecord[OBSERVATION_BIOMASS_SPECIES.SCIENTIFIC_NAME],
+                    ),
             )
         )
+      }
+    }
+  }
+
+  fun createBiomassSpecies(
+      observationId: ObservationId,
+      monitoringPlotId: MonitoringPlotId,
+      speciesId: SpeciesId?,
+      scientificName: String?,
+      commonName: String?,
+      isInvasive: Boolean,
+      isThreatened: Boolean,
+  ) {
+    requirePermissions { updateObservationQuantities(observationId) }
+    require((speciesId == null) xor (scientificName == null)) {
+      "One of species ID or scientific name must be specified"
+    }
+
+    entityLocker.withLockedObservation(observationId) { _ ->
+      validateBiomassSpeciesPlot(observationId, monitoringPlotId)
+
+      val organizationId =
+          parentFetcher.getOrganizationId(observationId)
+              ?: throw ObservationNotFoundException(observationId)
+      if (speciesId != null && parentFetcher.getOrganizationId(speciesId) != organizationId) {
+        throw SpeciesNotFoundException(speciesId)
+      }
+
+      val speciesCondition =
+          speciesId?.let { OBSERVATION_BIOMASS_SPECIES.SPECIES_ID.eq(it) }
+              ?: OBSERVATION_BIOMASS_SPECIES.SCIENTIFIC_NAME.eq(scientificName)
+      val existingBiomassSpecies =
+          dslContext
+              .selectFrom(OBSERVATION_BIOMASS_SPECIES)
+              .where(OBSERVATION_BIOMASS_SPECIES.OBSERVATION_ID.eq(observationId))
+              .and(speciesCondition)
+              .fetchOne()
+      val biomassSpeciesId =
+          if (existingBiomassSpecies == null) {
+            insertBiomassSpecies(
+                observationId,
+                monitoringPlotId,
+                speciesId,
+                scientificName,
+                commonName,
+                isInvasive,
+                isThreatened,
+                organizationId = organizationId,
+            )
+          } else {
+            val existingId = existingBiomassSpecies.id!!
+            val isAdditionalInPlot =
+                dslContext.fetchExists(
+                    OBSERVATION_BIOMASS_ADDITIONAL_SPECIES,
+                    OBSERVATION_BIOMASS_ADDITIONAL_SPECIES.OBSERVATION_ID.eq(observationId)
+                        .and(
+                            OBSERVATION_BIOMASS_ADDITIONAL_SPECIES.MONITORING_PLOT_ID.eq(
+                                monitoringPlotId
+                            )
+                        )
+                        .and(
+                            OBSERVATION_BIOMASS_ADDITIONAL_SPECIES.BIOMASS_SPECIES_ID.eq(existingId)
+                        ),
+                )
+            val isMeasuredInPlot =
+                dslContext.fetchExists(
+                    RECORDED_TREES,
+                    RECORDED_TREES.OBSERVATION_ID.eq(observationId)
+                        .and(RECORDED_TREES.MONITORING_PLOT_ID.eq(monitoringPlotId))
+                        .and(RECORDED_TREES.BIOMASS_SPECIES_ID.eq(existingId)),
+                ) ||
+                    dslContext.fetchExists(
+                        OBSERVATION_BIOMASS_QUADRAT_SPECIES,
+                        OBSERVATION_BIOMASS_QUADRAT_SPECIES.OBSERVATION_ID.eq(observationId)
+                            .and(
+                                OBSERVATION_BIOMASS_QUADRAT_SPECIES.MONITORING_PLOT_ID.eq(
+                                    monitoringPlotId
+                                )
+                            )
+                            .and(
+                                OBSERVATION_BIOMASS_QUADRAT_SPECIES.BIOMASS_SPECIES_ID.eq(
+                                    existingId
+                                )
+                            ),
+                    )
+            if (isAdditionalInPlot || isMeasuredInPlot) {
+              throw IllegalArgumentException("Biomass species already exists in observation plot")
+            }
+
+            existingId
+          }
+
+      with(OBSERVATION_BIOMASS_ADDITIONAL_SPECIES) {
+        dslContext
+            .insertInto(this)
+            .set(BIOMASS_SPECIES_ID, biomassSpeciesId)
+            .set(MONITORING_PLOT_ID, monitoringPlotId)
+            .set(OBSERVATION_ID, observationId)
+            .execute()
+      }
+
+      eventPublisher.publishEvent(
+          BiomassAdditionalSpeciesCreatedEvent(
+              biomassSpeciesId = biomassSpeciesId,
+              monitoringPlotId = monitoringPlotId,
+              observationId = observationId,
+              organizationId = organizationId,
+              plantingSiteId =
+                  parentFetcher.getPlantingSiteId(observationId)
+                      ?: throw ObservationNotFoundException(observationId),
+              speciesId = speciesId,
+              speciesName = getBiomassSpeciesName(speciesId, scientificName),
+          )
+      )
+    }
+  }
+
+  fun deleteBiomassSpecies(
+      observationId: ObservationId,
+      monitoringPlotId: MonitoringPlotId,
+      speciesId: SpeciesId?,
+      scientificName: String?,
+  ) {
+    requirePermissions { updateObservationQuantities(observationId) }
+    require((speciesId == null) xor (scientificName == null)) {
+      "One of species ID or scientific name must be specified"
+    }
+
+    entityLocker.withLockedObservation(observationId) { _ ->
+      validateBiomassSpeciesPlot(observationId, monitoringPlotId)
+      val biomassSpecies = fetchBiomassSpecies(speciesId, scientificName, observationId)
+      val biomassSpeciesId = biomassSpecies.id!!
+      val hasRecordedTreesInPlot =
+          dslContext.fetchExists(
+              RECORDED_TREES,
+              RECORDED_TREES.OBSERVATION_ID.eq(observationId)
+                  .and(RECORDED_TREES.MONITORING_PLOT_ID.eq(monitoringPlotId))
+                  .and(RECORDED_TREES.BIOMASS_SPECIES_ID.eq(biomassSpeciesId)),
+          )
+      val hasQuadratSpeciesInPlot =
+          dslContext.fetchExists(
+              OBSERVATION_BIOMASS_QUADRAT_SPECIES,
+              OBSERVATION_BIOMASS_QUADRAT_SPECIES.OBSERVATION_ID.eq(observationId)
+                  .and(OBSERVATION_BIOMASS_QUADRAT_SPECIES.MONITORING_PLOT_ID.eq(monitoringPlotId))
+                  .and(OBSERVATION_BIOMASS_QUADRAT_SPECIES.BIOMASS_SPECIES_ID.eq(biomassSpeciesId)),
+          )
+      if (hasRecordedTreesInPlot || hasQuadratSpeciesInPlot) {
+        throw IllegalArgumentException(
+            "Biomass species is still referenced by trees or quadrat entries"
+        )
+      }
+
+      val additionalSpeciesRowsDeleted =
+          with(OBSERVATION_BIOMASS_ADDITIONAL_SPECIES) {
+            dslContext
+                .deleteFrom(this)
+                .where(OBSERVATION_ID.eq(observationId))
+                .and(MONITORING_PLOT_ID.eq(monitoringPlotId))
+                .and(BIOMASS_SPECIES_ID.eq(biomassSpeciesId))
+                .execute()
+          }
+
+      if (additionalSpeciesRowsDeleted > 0) {
+        eventPublisher.publishEvent(
+            BiomassAdditionalSpeciesDeletedEvent(
+                biomassSpeciesId = biomassSpeciesId,
+                monitoringPlotId = monitoringPlotId,
+                observationId = observationId,
+                organizationId =
+                    parentFetcher.getOrganizationId(observationId)
+                        ?: throw ObservationNotFoundException(observationId),
+                plantingSiteId =
+                    parentFetcher.getPlantingSiteId(observationId)
+                        ?: throw ObservationNotFoundException(observationId),
+                speciesId = biomassSpecies.speciesId,
+                speciesName =
+                    getBiomassSpeciesName(biomassSpecies.speciesId, biomassSpecies.scientificName),
+            )
+        )
+      }
+
+      val hasRecordedTrees =
+          dslContext.fetchExists(
+              RECORDED_TREES,
+              RECORDED_TREES.BIOMASS_SPECIES_ID.eq(biomassSpeciesId),
+          )
+      val hasQuadratSpecies =
+          dslContext.fetchExists(
+              OBSERVATION_BIOMASS_QUADRAT_SPECIES,
+              OBSERVATION_BIOMASS_QUADRAT_SPECIES.BIOMASS_SPECIES_ID.eq(biomassSpeciesId),
+          )
+      val isAdditionalSpecies =
+          dslContext.fetchExists(
+              OBSERVATION_BIOMASS_ADDITIONAL_SPECIES,
+              OBSERVATION_BIOMASS_ADDITIONAL_SPECIES.BIOMASS_SPECIES_ID.eq(biomassSpeciesId),
+          )
+      if (!hasRecordedTrees && !hasQuadratSpecies && !isAdditionalSpecies) {
+        deleteBiomassSpeciesRow(biomassSpecies, monitoringPlotId, isImplicit = false)
+      } else if (additionalSpeciesRowsDeleted == 0) {
+        throw BiomassSpeciesNotFoundException(speciesId, scientificName)
       }
     }
   }
@@ -588,13 +1059,13 @@ class BiomassStore(
     requirePermissions { updateObservation(observationId) }
 
     val organizationId =
-        parentStore.getOrganizationId(observationId)
+        parentFetcher.getOrganizationId(observationId)
             ?: throw ObservationNotFoundException(observationId)
     val plantingSiteId =
-        parentStore.getPlantingSiteId(observationId)
+        parentFetcher.getPlantingSiteId(observationId)
             ?: throw ObservationNotFoundException(observationId)
 
-    observationLocker.withLockedObservation(observationId) { _ ->
+    entityLocker.withLockedObservation(observationId) { _ ->
       val existing =
           with(OBSERVATION_BIOMASS_QUADRAT_DETAILS) {
             dslContext
@@ -676,19 +1147,18 @@ class BiomassStore(
     }
 
     val organizationId =
-        parentStore.getOrganizationId(observationId)
+        parentFetcher.getOrganizationId(observationId)
             ?: throw ObservationNotFoundException(observationId)
 
-    observationLocker.withLockedObservation(observationId) { observation ->
-      val biomassSpeciesRecord =
-          fetchBiomassSpecies(speciesId, scientificName, observationId, monitoringPlotId)
+    entityLocker.withLockedObservation(observationId) { observation ->
+      val biomassSpeciesRecord = fetchBiomassSpecies(speciesId, scientificName, observationId)
 
       val biomassSpeciesId = biomassSpeciesRecord[OBSERVATION_BIOMASS_SPECIES.ID]!!
 
       val existing =
           with(OBSERVATION_BIOMASS_QUADRAT_SPECIES) {
             dslContext
-                .select(ABUNDANCE_PERCENT)
+                .select(ABUNDANCE_COUNT)
                 .from(OBSERVATION_BIOMASS_QUADRAT_SPECIES)
                 .where(OBSERVATION_ID.eq(observationId))
                 .and(MONITORING_PLOT_ID.eq(monitoringPlotId))
@@ -707,7 +1177,7 @@ class BiomassStore(
         with(OBSERVATION_BIOMASS_QUADRAT_SPECIES) {
           dslContext
               .update(OBSERVATION_BIOMASS_QUADRAT_SPECIES)
-              .set(ABUNDANCE_PERCENT, updated.abundance)
+              .set(ABUNDANCE_COUNT, updated.abundance)
               .where(OBSERVATION_ID.eq(observationId))
               .and(MONITORING_PLOT_ID.eq(monitoringPlotId))
               .and(POSITION_ID.eq(position))
@@ -725,9 +1195,192 @@ class BiomassStore(
                 organizationId = organizationId,
                 plantingSiteId = observation.plantingSiteId,
                 position = position,
+                speciesId = biomassSpeciesRecord[OBSERVATION_BIOMASS_SPECIES.SPECIES_ID],
+                speciesName =
+                    getBiomassSpeciesName(
+                        biomassSpeciesRecord[OBSERVATION_BIOMASS_SPECIES.SPECIES_ID],
+                        biomassSpeciesRecord[OBSERVATION_BIOMASS_SPECIES.SCIENTIFIC_NAME],
+                    ),
             )
         )
       }
+    }
+  }
+
+  fun createBiomassQuadratSpecies(
+      observationId: ObservationId,
+      monitoringPlotId: MonitoringPlotId,
+      position: ObservationPlotPosition,
+      speciesId: SpeciesId?,
+      scientificName: String?,
+      abundance: Int,
+  ) {
+    requirePermissions { updateObservationQuantities(observationId) }
+
+    if (
+        speciesId == null && scientificName == null || speciesId != null && scientificName != null
+    ) {
+      throw IllegalArgumentException("One of species ID or scientific name must be specified")
+    }
+    require(abundance in 0..25) { "Abundance must be between 0 and 25" }
+
+    val organizationId =
+        parentFetcher.getOrganizationId(observationId)
+            ?: throw ObservationNotFoundException(observationId)
+
+    entityLocker.withLockedObservation(observationId) { observation ->
+      val isObservationPlot =
+          dslContext.fetchExists(
+              OBSERVATION_PLOTS,
+              OBSERVATION_PLOTS.OBSERVATION_ID.eq(observationId)
+                  .and(OBSERVATION_PLOTS.MONITORING_PLOT_ID.eq(monitoringPlotId)),
+          )
+      if (!isObservationPlot) {
+        throw ObservationPlotNotFoundException(observationId, monitoringPlotId)
+      }
+
+      val hasBiomassDetails =
+          dslContext.fetchExists(
+              OBSERVATION_BIOMASS_DETAILS,
+              OBSERVATION_BIOMASS_DETAILS.OBSERVATION_ID.eq(observationId)
+                  .and(OBSERVATION_BIOMASS_DETAILS.MONITORING_PLOT_ID.eq(monitoringPlotId)),
+          )
+      if (!hasBiomassDetails) {
+        throw ObservationPlotNotFoundException(observationId, monitoringPlotId)
+      }
+
+      val biomassSpeciesId =
+          getOrCreateMeasuredBiomassSpecies(
+              observationId,
+              monitoringPlotId,
+              speciesId,
+              scientificName,
+          )
+      val hasQuadratDetails =
+          dslContext.fetchExists(
+              OBSERVATION_BIOMASS_QUADRAT_DETAILS,
+              OBSERVATION_BIOMASS_QUADRAT_DETAILS.OBSERVATION_ID.eq(observationId)
+                  .and(OBSERVATION_BIOMASS_QUADRAT_DETAILS.MONITORING_PLOT_ID.eq(monitoringPlotId))
+                  .and(OBSERVATION_BIOMASS_QUADRAT_DETAILS.POSITION_ID.eq(position)),
+          )
+      if (!hasQuadratDetails) {
+        dslContext
+            .insertInto(OBSERVATION_BIOMASS_QUADRAT_DETAILS)
+            .set(OBSERVATION_BIOMASS_QUADRAT_DETAILS.DESCRIPTION, null as String?)
+            .set(OBSERVATION_BIOMASS_QUADRAT_DETAILS.MONITORING_PLOT_ID, monitoringPlotId)
+            .set(OBSERVATION_BIOMASS_QUADRAT_DETAILS.OBSERVATION_ID, observationId)
+            .set(OBSERVATION_BIOMASS_QUADRAT_DETAILS.POSITION_ID, position)
+            .execute()
+
+        eventPublisher.publishEvent(
+            BiomassQuadratCreatedEvent(
+                description = null,
+                monitoringPlotId = monitoringPlotId,
+                observationId = observationId,
+                organizationId = organizationId,
+                plantingSiteId = observation.plantingSiteId,
+                position = position,
+            )
+        )
+      }
+
+      val alreadyExists =
+          dslContext.fetchExists(
+              OBSERVATION_BIOMASS_QUADRAT_SPECIES,
+              OBSERVATION_BIOMASS_QUADRAT_SPECIES.OBSERVATION_ID.eq(observationId)
+                  .and(OBSERVATION_BIOMASS_QUADRAT_SPECIES.MONITORING_PLOT_ID.eq(monitoringPlotId))
+                  .and(OBSERVATION_BIOMASS_QUADRAT_SPECIES.POSITION_ID.eq(position))
+                  .and(OBSERVATION_BIOMASS_QUADRAT_SPECIES.BIOMASS_SPECIES_ID.eq(biomassSpeciesId)),
+          )
+      if (alreadyExists) {
+        throw IllegalArgumentException("Biomass species is already present in quadrat")
+      }
+
+      dslContext
+          .insertInto(OBSERVATION_BIOMASS_QUADRAT_SPECIES)
+          .set(OBSERVATION_BIOMASS_QUADRAT_SPECIES.ABUNDANCE_COUNT, abundance)
+          .set(OBSERVATION_BIOMASS_QUADRAT_SPECIES.BIOMASS_SPECIES_ID, biomassSpeciesId)
+          .set(OBSERVATION_BIOMASS_QUADRAT_SPECIES.MONITORING_PLOT_ID, monitoringPlotId)
+          .set(OBSERVATION_BIOMASS_QUADRAT_SPECIES.OBSERVATION_ID, observationId)
+          .set(OBSERVATION_BIOMASS_QUADRAT_SPECIES.POSITION_ID, position)
+          .execute()
+
+      eventPublisher.publishEvent(
+          BiomassQuadratSpeciesCreatedEvent(
+              abundance = abundance,
+              biomassSpeciesId = biomassSpeciesId,
+              monitoringPlotId = monitoringPlotId,
+              observationId = observationId,
+              organizationId = organizationId,
+              plantingSiteId = observation.plantingSiteId,
+              position = position,
+              speciesId = speciesId,
+              speciesName = getBiomassSpeciesName(speciesId, scientificName),
+          )
+      )
+    }
+  }
+
+  fun deleteBiomassQuadratSpecies(
+      observationId: ObservationId,
+      monitoringPlotId: MonitoringPlotId,
+      position: ObservationPlotPosition,
+      speciesId: SpeciesId?,
+      scientificName: String?,
+  ) {
+    requirePermissions { updateObservationQuantities(observationId) }
+
+    if (
+        speciesId == null && scientificName == null || speciesId != null && scientificName != null
+    ) {
+      throw IllegalArgumentException("One of species ID or scientific name must be specified")
+    }
+
+    val organizationId =
+        parentFetcher.getOrganizationId(observationId)
+            ?: throw ObservationNotFoundException(observationId)
+
+    entityLocker.withLockedObservation(observationId) { observation ->
+      val biomassSpecies = fetchBiomassSpecies(speciesId, scientificName, observationId)
+      val biomassSpeciesId = biomassSpecies[OBSERVATION_BIOMASS_SPECIES.ID]!!
+      val exists =
+          dslContext.fetchExists(
+              OBSERVATION_BIOMASS_QUADRAT_SPECIES,
+              OBSERVATION_BIOMASS_QUADRAT_SPECIES.OBSERVATION_ID.eq(observationId)
+                  .and(OBSERVATION_BIOMASS_QUADRAT_SPECIES.MONITORING_PLOT_ID.eq(monitoringPlotId))
+                  .and(OBSERVATION_BIOMASS_QUADRAT_SPECIES.POSITION_ID.eq(position))
+                  .and(OBSERVATION_BIOMASS_QUADRAT_SPECIES.BIOMASS_SPECIES_ID.eq(biomassSpeciesId)),
+          )
+      if (!exists) {
+        throw BiomassSpeciesNotFoundException(speciesId, scientificName)
+      }
+
+      dslContext
+          .deleteFrom(OBSERVATION_BIOMASS_QUADRAT_SPECIES)
+          .where(OBSERVATION_BIOMASS_QUADRAT_SPECIES.OBSERVATION_ID.eq(observationId))
+          .and(OBSERVATION_BIOMASS_QUADRAT_SPECIES.MONITORING_PLOT_ID.eq(monitoringPlotId))
+          .and(OBSERVATION_BIOMASS_QUADRAT_SPECIES.POSITION_ID.eq(position))
+          .and(OBSERVATION_BIOMASS_QUADRAT_SPECIES.BIOMASS_SPECIES_ID.eq(biomassSpeciesId))
+          .execute()
+
+      eventPublisher.publishEvent(
+          BiomassQuadratSpeciesDeletedEvent(
+              biomassSpeciesId = biomassSpeciesId,
+              monitoringPlotId = monitoringPlotId,
+              observationId = observationId,
+              organizationId = organizationId,
+              plantingSiteId = observation.plantingSiteId,
+              position = position,
+              speciesId = biomassSpecies[OBSERVATION_BIOMASS_SPECIES.SPECIES_ID],
+              speciesName =
+                  getBiomassSpeciesName(
+                      biomassSpecies[OBSERVATION_BIOMASS_SPECIES.SPECIES_ID],
+                      biomassSpecies[OBSERVATION_BIOMASS_SPECIES.SCIENTIFIC_NAME],
+                  ),
+          )
+      )
+
+      deleteBiomassSpeciesIfUnreferenced(biomassSpeciesId, monitoringPlotId)
     }
   }
 
@@ -738,7 +1391,7 @@ class BiomassStore(
   ) {
     requirePermissions { updateObservation(observationId) }
 
-    observationLocker.withLockedObservation(observationId) { observation ->
+    entityLocker.withLockedObservation(observationId) { observation ->
       val existing = fetchRecordedTree(observationId, recordedTreeId)
       val updated = updateFunc(existing)
       validateRecordedTreeUpdate(existing, updated)
@@ -750,12 +1403,14 @@ class BiomassStore(
         with(RECORDED_TREES) {
           dslContext
               .update(RECORDED_TREES)
+              .set(BOLE_HEIGHT_M, updated.boleHeightM)
               .set(DESCRIPTION, updated.description)
               .set(DIAMETER_AT_BREAST_HEIGHT_CM, updated.diameterAtBreastHeightCm)
               .set(HEIGHT_M, updated.heightM)
               .set(IS_DEAD, updated.isDead)
               .set(POINT_OF_MEASUREMENT_M, updated.pointOfMeasurementM)
               .set(SHRUB_DIAMETER_CM, updated.shrubDiameterCm)
+              .set(TREE_CROWN_DIAMETER_CM, updated.treeCrownDiameterCm)
               .where(ID.eq(recordedTreeId))
               .execute()
 
@@ -768,6 +1423,17 @@ class BiomassStore(
                   .from(RECORDED_TREES)
                   .where(ID.eq(recordedTreeId))
                   .fetchSingle()
+
+          if (
+              existing.isDead != updated.isDead ||
+                  existing.diameterAtBreastHeightCm != updated.diameterAtBreastHeightCm ||
+                  existing.heightM != updated.heightM
+          ) {
+            observationResultsInvalidator.invalidateObservationPlots(
+                observationId,
+                listOf(monitoringPlotId),
+            )
+          }
 
           eventPublisher.publishEvent(
               RecordedTreeUpdatedEvent(
@@ -785,11 +1451,187 @@ class BiomassStore(
     }
   }
 
+  fun changeRecordedTreeSpecies(
+      observationId: ObservationId,
+      monitoringPlotId: MonitoringPlotId,
+      recordedTreeId: RecordedTreeId,
+      speciesId: SpeciesId?,
+      scientificName: String?,
+  ) {
+    requirePermissions { updateObservationQuantities(observationId) }
+    require((speciesId == null) xor (scientificName == null)) {
+      "One of species ID or scientific name must be specified"
+    }
+
+    entityLocker.withLockedObservation(observationId) { observation ->
+      val recordedTree =
+          dslContext
+              .selectFrom(RECORDED_TREES)
+              .where(RECORDED_TREES.ID.eq(recordedTreeId))
+              .and(RECORDED_TREES.OBSERVATION_ID.eq(observationId))
+              .and(RECORDED_TREES.MONITORING_PLOT_ID.eq(monitoringPlotId))
+              .fetchOne() ?: throw RecordedTreeNotFoundException(recordedTreeId)
+      val oldBiomassSpeciesId =
+          recordedTree.biomassSpeciesId
+              ?: throw IllegalStateException("Recorded tree $recordedTreeId has no species")
+      val organizationId =
+          parentFetcher.getOrganizationId(observationId)
+              ?: throw ObservationNotFoundException(observationId)
+      val newBiomassSpeciesId =
+          getOrCreateMeasuredBiomassSpecies(
+              observationId,
+              monitoringPlotId,
+              speciesId,
+              scientificName,
+          )
+      if (newBiomassSpeciesId == oldBiomassSpeciesId) {
+        return@withLockedObservation
+      }
+
+      val oldSpecies =
+          dslContext
+              .selectFrom(OBSERVATION_BIOMASS_SPECIES)
+              .where(OBSERVATION_BIOMASS_SPECIES.ID.eq(oldBiomassSpeciesId))
+              .fetchOne()
+              ?: throw IllegalStateException("Biomass species $oldBiomassSpeciesId not found")
+      val changedFrom =
+          RecordedTreeUpdatedEventValues(
+              biomassSpeciesId = oldBiomassSpeciesId,
+              speciesId = oldSpecies.speciesId,
+              speciesName = getBiomassSpeciesName(oldSpecies.speciesId, oldSpecies.scientificName),
+          )
+      val changedTo =
+          RecordedTreeUpdatedEventValues(
+              biomassSpeciesId = newBiomassSpeciesId,
+              speciesId = speciesId,
+              speciesName = getBiomassSpeciesName(speciesId, scientificName),
+          )
+      val recordedTreeIds =
+          dslContext
+              .select(RECORDED_TREES.ID)
+              .from(RECORDED_TREES)
+              .where(RECORDED_TREES.OBSERVATION_ID.eq(observationId))
+              .and(RECORDED_TREES.TREE_NUMBER.eq(recordedTree.treeNumber))
+              .and(RECORDED_TREES.MONITORING_PLOT_ID.eq(monitoringPlotId))
+              .orderBy(RECORDED_TREES.TRUNK_NUMBER)
+              .fetch(RECORDED_TREES.ID.asNonNullable())
+
+      dslContext
+          .update(RECORDED_TREES)
+          .set(RECORDED_TREES.BIOMASS_SPECIES_ID, newBiomassSpeciesId)
+          .where(RECORDED_TREES.OBSERVATION_ID.eq(observationId))
+          .and(RECORDED_TREES.TREE_NUMBER.eq(recordedTree.treeNumber))
+          .and(RECORDED_TREES.MONITORING_PLOT_ID.eq(monitoringPlotId))
+          .execute()
+
+      recordedTreeIds.forEach { id ->
+        eventPublisher.publishEvent(
+            RecordedTreeUpdatedEvent(
+                changedFrom = changedFrom,
+                changedTo = changedTo,
+                monitoringPlotId = monitoringPlotId,
+                observationId = observationId,
+                organizationId = organizationId,
+                plantingSiteId = observation.plantingSiteId,
+                recordedTreeId = id,
+            )
+        )
+      }
+
+      deleteBiomassSpeciesIfUnreferenced(oldBiomassSpeciesId, recordedTree.monitoringPlotId!!)
+      observationResultsInvalidator.invalidateObservationPlots(
+          observationId,
+          listOf(monitoringPlotId),
+      )
+    }
+  }
+
+  fun deleteRecordedTree(
+      observationId: ObservationId,
+      monitoringPlotId: MonitoringPlotId,
+      recordedTreeId: RecordedTreeId,
+  ) {
+    requirePermissions { updateObservationQuantities(observationId) }
+
+    entityLocker.withLockedObservation(observationId) { _ ->
+      val recordedTree =
+          dslContext
+              .selectFrom(RECORDED_TREES)
+              .where(RECORDED_TREES.ID.eq(recordedTreeId))
+              .and(RECORDED_TREES.OBSERVATION_ID.eq(observationId))
+              .and(RECORDED_TREES.MONITORING_PLOT_ID.eq(monitoringPlotId))
+              .fetchOne() ?: throw RecordedTreeNotFoundException(recordedTreeId)
+      val biomassSpecies =
+          dslContext
+              .selectFrom(OBSERVATION_BIOMASS_SPECIES)
+              .where(OBSERVATION_BIOMASS_SPECIES.ID.eq(recordedTree.biomassSpeciesId))
+              .fetchOne()
+              ?: throw IllegalStateException(
+                  "Biomass species ${recordedTree.biomassSpeciesId} not found"
+              )
+      val organizationId =
+          parentFetcher.getOrganizationId(observationId)
+              ?: throw ObservationNotFoundException(observationId)
+      val plantingSiteId =
+          parentFetcher.getPlantingSiteId(observationId)
+              ?: throw ObservationNotFoundException(observationId)
+
+      dslContext.deleteFrom(RECORDED_TREES).where(RECORDED_TREES.ID.eq(recordedTreeId)).execute()
+
+      eventPublisher.publishEvent(
+          RecordedTreeDeletedEvent(
+              biomassSpeciesId = recordedTree.biomassSpeciesId!!,
+              monitoringPlotId = monitoringPlotId,
+              observationId = observationId,
+              organizationId = organizationId,
+              plantingSiteId = plantingSiteId,
+              recordedTreeId = recordedTreeId,
+              speciesId = biomassSpecies.speciesId,
+              speciesName =
+                  getBiomassSpeciesName(biomassSpecies.speciesId, biomassSpecies.scientificName),
+              treeGrowthForm = recordedTree.treeGrowthFormId!!,
+              treeNumber = recordedTree.treeNumber!!,
+              trunkNumber = recordedTree.trunkNumber!!,
+          )
+      )
+
+      deleteBiomassSpeciesIfUnreferenced(recordedTree.biomassSpeciesId!!, monitoringPlotId)
+      observationResultsInvalidator.invalidateObservationPlots(
+          observationId,
+          listOf(monitoringPlotId),
+      )
+    }
+  }
+
+  private fun validateBiomassSpeciesPlot(
+      observationId: ObservationId,
+      monitoringPlotId: MonitoringPlotId,
+  ) {
+    val isObservationPlot =
+        dslContext.fetchExists(
+            OBSERVATION_PLOTS,
+            OBSERVATION_PLOTS.OBSERVATION_ID.eq(observationId)
+                .and(OBSERVATION_PLOTS.MONITORING_PLOT_ID.eq(monitoringPlotId)),
+        )
+    if (!isObservationPlot) {
+      throw ObservationPlotNotFoundException(observationId, monitoringPlotId)
+    }
+
+    val hasBiomassDetails =
+        dslContext.fetchExists(
+            OBSERVATION_BIOMASS_DETAILS,
+            OBSERVATION_BIOMASS_DETAILS.OBSERVATION_ID.eq(observationId)
+                .and(OBSERVATION_BIOMASS_DETAILS.MONITORING_PLOT_ID.eq(monitoringPlotId)),
+        )
+    if (!hasBiomassDetails) {
+      throw ObservationPlotNotFoundException(observationId, monitoringPlotId)
+    }
+  }
+
   private fun fetchBiomassSpecies(
       speciesId: SpeciesId?,
       scientificName: String?,
       observationId: ObservationId,
-      monitoringPlotId: MonitoringPlotId,
   ): ObservationBiomassSpeciesRecord {
     return with(OBSERVATION_BIOMASS_SPECIES) {
       val idOrNameCondition =
@@ -799,10 +1641,184 @@ class BiomassStore(
       dslContext
           .selectFrom(OBSERVATION_BIOMASS_SPECIES)
           .where(OBSERVATION_ID.eq(observationId))
-          .and(MONITORING_PLOT_ID.eq(monitoringPlotId))
           .and(idOrNameCondition)
           .fetchOne() ?: throw BiomassSpeciesNotFoundException(speciesId, scientificName)
     }
+  }
+
+  private fun getBiomassSpeciesName(speciesId: SpeciesId?, scientificName: String?): String =
+      speciesId?.let { dslContext.fetchValue(SPECIES.SCIENTIFIC_NAME, SPECIES.ID.eq(it)) }
+          ?: scientificName
+          ?: throw IllegalStateException(
+              "Biomass species must have a species ID or scientific name"
+          )
+
+  /**
+   * Returns the ID of the biomass species that a new tree or quadrat measurement in a plot will
+   * refer to, creating it if needed. The species is removed from the plot's additional species list
+   * since it is now referenced in a measurement there.
+   */
+  private fun getOrCreateMeasuredBiomassSpecies(
+      observationId: ObservationId,
+      monitoringPlotId: MonitoringPlotId,
+      speciesId: SpeciesId?,
+      scientificName: String?,
+  ): BiomassSpeciesId {
+    val organizationId =
+        parentFetcher.getOrganizationId(observationId)
+            ?: throw ObservationNotFoundException(observationId)
+    if (speciesId != null && parentFetcher.getOrganizationId(speciesId) != organizationId) {
+      throw SpeciesNotFoundException(speciesId)
+    }
+
+    val existing =
+        with(OBSERVATION_BIOMASS_SPECIES) {
+          val speciesCondition =
+              speciesId?.let { SPECIES_ID.eq(it) } ?: SCIENTIFIC_NAME.eq(scientificName)
+          dslContext
+              .selectFrom(OBSERVATION_BIOMASS_SPECIES)
+              .where(OBSERVATION_ID.eq(observationId))
+              .and(speciesCondition)
+              .fetchOne()
+        }
+    if (existing != null) {
+      with(OBSERVATION_BIOMASS_ADDITIONAL_SPECIES) {
+        dslContext
+            .deleteFrom(this)
+            .where(OBSERVATION_ID.eq(observationId))
+            .and(MONITORING_PLOT_ID.eq(monitoringPlotId))
+            .and(BIOMASS_SPECIES_ID.eq(existing.id))
+            .execute()
+      }
+
+      return existing.id!!
+    }
+
+    return insertBiomassSpecies(
+        observationId,
+        monitoringPlotId,
+        speciesId,
+        scientificName,
+        commonName = null,
+        isInvasive = false,
+        isThreatened = false,
+        organizationId = organizationId,
+    )
+  }
+
+  private fun insertBiomassSpecies(
+      observationId: ObservationId,
+      monitoringPlotId: MonitoringPlotId,
+      speciesId: SpeciesId?,
+      scientificName: String?,
+      commonName: String?,
+      isInvasive: Boolean,
+      isThreatened: Boolean,
+      organizationId: OrganizationId,
+  ): BiomassSpeciesId {
+    val record =
+        ObservationBiomassSpeciesRecord(
+                commonName = commonName,
+                isInvasive = isInvasive,
+                isThreatened = isThreatened,
+                observationId = observationId,
+                scientificName = scientificName,
+                speciesId = speciesId,
+            )
+            .attach(dslContext)
+    record.insert()
+
+    val plantingSiteId =
+        parentFetcher.getPlantingSiteId(observationId)
+            ?: throw ObservationNotFoundException(observationId)
+    eventPublisher.publishEvent(
+        BiomassSpeciesCreatedEvent(
+            biomassSpeciesId = record.id!!,
+            commonName = commonName,
+            isInvasive = isInvasive,
+            isThreatened = isThreatened,
+            monitoringPlotId = monitoringPlotId,
+            observationId = observationId,
+            organizationId = organizationId,
+            plantingSiteId = plantingSiteId,
+            scientificName = scientificName,
+            speciesId = speciesId,
+            speciesName = getBiomassSpeciesName(speciesId, scientificName),
+        )
+    )
+
+    return record.id!!
+  }
+
+  private fun deleteBiomassSpeciesIfUnreferenced(
+      biomassSpeciesId: BiomassSpeciesId,
+      monitoringPlotId: MonitoringPlotId,
+  ) {
+    val hasRecordedTrees =
+        dslContext.fetchExists(
+            RECORDED_TREES,
+            RECORDED_TREES.BIOMASS_SPECIES_ID.eq(biomassSpeciesId),
+        )
+    val hasQuadratSpecies =
+        dslContext.fetchExists(
+            OBSERVATION_BIOMASS_QUADRAT_SPECIES,
+            OBSERVATION_BIOMASS_QUADRAT_SPECIES.BIOMASS_SPECIES_ID.eq(biomassSpeciesId),
+        )
+    val isAdditionalSpecies =
+        dslContext.fetchExists(
+            OBSERVATION_BIOMASS_ADDITIONAL_SPECIES,
+            OBSERVATION_BIOMASS_ADDITIONAL_SPECIES.BIOMASS_SPECIES_ID.eq(biomassSpeciesId),
+        )
+    if (hasRecordedTrees || hasQuadratSpecies || isAdditionalSpecies) {
+      return
+    }
+
+    val record =
+        dslContext
+            .selectFrom(OBSERVATION_BIOMASS_SPECIES)
+            .where(OBSERVATION_BIOMASS_SPECIES.ID.eq(biomassSpeciesId))
+            .fetchOne() ?: return
+    deleteBiomassSpeciesRow(record, monitoringPlotId, isImplicit = true)
+  }
+
+  private fun deleteBiomassSpeciesRow(
+      record: ObservationBiomassSpeciesRecord,
+      monitoringPlotId: MonitoringPlotId,
+      isImplicit: Boolean,
+  ) {
+    val biomassSpeciesId = record.id!!
+    val observationId = record.observationId!!
+    val organizationId =
+        parentFetcher.getOrganizationId(observationId)
+            ?: throw ObservationNotFoundException(observationId)
+    val plantingSiteId =
+        parentFetcher.getPlantingSiteId(observationId)
+            ?: throw ObservationNotFoundException(observationId)
+
+    dslContext
+        .deleteFrom(OBSERVATION_BIOMASS_ADDITIONAL_SPECIES)
+        .where(OBSERVATION_BIOMASS_ADDITIONAL_SPECIES.BIOMASS_SPECIES_ID.eq(biomassSpeciesId))
+        .execute()
+
+    dslContext
+        .deleteFrom(OBSERVATION_BIOMASS_SPECIES)
+        .where(OBSERVATION_BIOMASS_SPECIES.ID.eq(biomassSpeciesId))
+        .execute()
+
+    eventPublisher.publishEvent(
+        BiomassSpeciesDeletedEvent(
+            biomassSpeciesId = biomassSpeciesId,
+            commonName = record.commonName,
+            isImplicit = isImplicit,
+            monitoringPlotId = monitoringPlotId,
+            observationId = observationId,
+            organizationId = organizationId,
+            plantingSiteId = plantingSiteId,
+            scientificName = record.scientificName,
+            speciesId = record.speciesId,
+            speciesName = getBiomassSpeciesName(record.speciesId, record.scientificName),
+        )
+    )
   }
 
   private fun validateRecordedTreeUpdate(
@@ -812,9 +1828,11 @@ class BiomassStore(
     when (existing.treeGrowthForm) {
       TreeGrowthForm.Shrub ->
           require(
-              updated.diameterAtBreastHeightCm == null &&
+              updated.boleHeightM == null &&
+                  updated.diameterAtBreastHeightCm == null &&
                   updated.heightM == null &&
-                  updated.pointOfMeasurementM == null
+                  updated.pointOfMeasurementM == null &&
+                  updated.treeCrownDiameterCm == null
           ) {
             "Tree measurements may not be edited on shrubs"
           }

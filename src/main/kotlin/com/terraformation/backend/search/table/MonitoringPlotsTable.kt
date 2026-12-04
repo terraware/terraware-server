@@ -12,8 +12,10 @@ import com.terraformation.backend.search.SublistField
 import com.terraformation.backend.search.field.CoordinateField.Companion.LATITUDE
 import com.terraformation.backend.search.field.CoordinateField.Companion.LONGITUDE
 import com.terraformation.backend.search.field.SearchField
+import com.terraformation.backend.search.field.column
 import org.jooq.Condition
 import org.jooq.Record
+import org.jooq.Table
 import org.jooq.TableField
 
 class MonitoringPlotsTable(tables: SearchTables) : SearchTable() {
@@ -25,23 +27,28 @@ class MonitoringPlotsTable(tables: SearchTables) : SearchTable() {
       listOf(
           monitoringPlotHistories.asMultiValueSublist(
               "histories",
-              MONITORING_PLOTS.ID.eq(MONITORING_PLOT_HISTORIES.MONITORING_PLOT_ID),
+              MONITORING_PLOTS.ID,
+              MONITORING_PLOT_HISTORIES.MONITORING_PLOT_ID,
           ),
           plantingSites.asSingleValueSublist(
               "plantingSite",
-              MONITORING_PLOTS.PLANTING_SITE_ID.eq(PLANTING_SITE_SUMMARIES.ID),
+              MONITORING_PLOTS.PLANTING_SITE_ID,
+              PLANTING_SITE_SUMMARIES.ID,
           ),
           observationPlots.asMultiValueSublist(
               "observationPlots",
-              MONITORING_PLOTS.ID.eq(OBSERVATION_PLOTS.MONITORING_PLOT_ID),
+              MONITORING_PLOTS.ID,
+              OBSERVATION_PLOTS.MONITORING_PLOT_ID,
           ),
           substrata.asSingleValueSublist(
               "plantingSubzone",
-              MONITORING_PLOTS.SUBSTRATUM_ID.eq(SUBSTRATA.ID),
+              MONITORING_PLOTS.SUBSTRATUM_ID,
+              SUBSTRATA.ID,
           ),
           substrata.asSingleValueSublist(
               "substratum",
-              MONITORING_PLOTS.SUBSTRATUM_ID.eq(SUBSTRATA.ID),
+              MONITORING_PLOTS.SUBSTRATUM_ID,
+              SUBSTRATA.ID,
           ),
       )
     }
@@ -73,8 +80,8 @@ class MonitoringPlotsTable(tables: SearchTables) : SearchTable() {
           coordinateField("southwestLongitude", MONITORING_PLOTS.BOUNDARY, SOUTHWEST, LONGITUDE),
       )
 
-  override fun conditionForVisibility(): Condition {
-    return MONITORING_PLOTS.ORGANIZATION_ID.`in`(currentUser().organizationRoles.keys)
+  override fun conditionForVisibility(table: Table<*>): Condition {
+    return table.column(MONITORING_PLOTS.ORGANIZATION_ID).`in`(currentUser().organizationRoles.keys)
   }
 
   companion object {

@@ -14,21 +14,25 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.Optional
+import kotlin.math.absoluteValue
 import kotlin.math.ceil
 import kotlin.math.log10
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import net.sf.geographiclib.Geodesic
+import net.sf.geographiclib.PolygonArea
 import org.geotools.api.referencing.FactoryException
-import org.geotools.api.referencing.crs.CoordinateReferenceSystem
 import org.geotools.geometry.jts.JTS
 import org.geotools.referencing.CRS
 import org.geotools.referencing.crs.DefaultGeographicCRS
-import org.geotools.referencing.operation.projection.TransverseMercator
 import org.jooq.Field
 import org.locationtech.jts.geom.Coordinate
 import org.locationtech.jts.geom.Geometry
 import org.locationtech.jts.geom.GeometryCollection
 import org.locationtech.jts.geom.GeometryFactory
+import org.locationtech.jts.geom.LinearRing
 import org.locationtech.jts.geom.MultiPolygon
-import org.locationtech.jts.geom.Point
 import org.locationtech.jts.geom.Polygon
 import org.locationtech.jts.geom.util.GeometryFixer
 
@@ -94,6 +98,43 @@ fun URI.appendPath(additionalPath: String): URI {
  */
 fun <T> Sequence<T>.onChunk(chunkSize: Int, func: (List<T>) -> Unit): Sequence<T> {
   return chunked(chunkSize).onEach { func(it) }.flatten()
+}
+
+/**
+ * Reduces a collection by applying [reducer] to adjacent pairs of elements in parallel, then
+ * repeating on the results until a single value remains. The reducer should be associative.
+ *
+ * @throws IllegalArgumentException The collection is empty.
+ */
+suspend fun <T> Collection<T>.parallelReduce(reducer: (T, T) -> T): T = coroutineScope {
+  require(isNotEmpty()) { "Cannot reduce an empty collection" }
+
+  if (size == 1) {
+    first()
+  } else {
+    chunked(2)
+        .map { pair -> async { if (pair.size == 1) pair[0] else reducer(pair[0], pair[1]) } }
+        .awaitAll()
+        .parallelReduce(reducer)
+  }
+}
+
+private val multipleWhitespaceRegex = Regex("\\p{IsWhite_Space}+")
+
+/**
+ * Strips leading and trailing whitespace and replaces stretches of adjacent whitespace characters
+ * with single ASCII spaces.
+ */
+fun String.normalizeWhitespace(): String {
+  return replace(multipleWhitespaceRegex, " ").trim()
+}
+
+/**
+ * Strips leading and trailing whitespace and replaces stretches of adjacent whitespace characters
+ * with single ASCII spaces. If the resulting string is empty, returns null.
+ */
+fun String.normalizeWhitespaceOrNull(): String? {
+  return normalizeWhitespace().nullIfEquals("")
 }
 
 private val combiningMarksRegex = Regex("[\\u0000\\p{Mn}]+")
@@ -166,6 +207,29 @@ fun Geometry.toMultiPolygon(): MultiPolygon {
   }
 }
 
+/**
+ * Returns this geometry if it is a Polygon or MultiPolygon.
+ *
+ * @param description What the geometry is, for the error message, e.g., "Exclusion area".
+ * @throws IllegalArgumentException The geometry is some other type.
+ */
+fun Geometry.requirePolygonal(description: String): Geometry {
+  if (this !is MultiPolygon && this !is Polygon) {
+    throw IllegalArgumentException("$description must be Polygon or MultiPolygon")
+  }
+  return this
+}
+
+/**
+ * Returns a MultiPolygon version of a Polygon or MultiPolygon.
+ *
+ * @param description What the geometry is, for the error message, e.g., "Exclusion area".
+ * @throws IllegalArgumentException The geometry is some other type.
+ */
+fun Geometry.toValidatedMultiPolygon(description: String): MultiPolygon {
+  return requirePolygonal(description).toMultiPolygon()
+}
+
 fun MultiPolygon.orEmpty(): MultiPolygon = if (isEmpty) factory.createMultiPolygon() else this
 
 fun Geometry.toNormalizedMultiPolygon() = norm().toMultiPolygon().orEmpty()
@@ -188,43 +252,59 @@ fun Geometry.fixIfNeeded(): Geometry {
 }
 
 /**
- * Calculates the approximate area of a geometry in hectares. If this feature isn't already in a UTM
- * coordinate system, converts it to the appropriate one first.
- *
- * @throws FactoryException The geometry couldn't be converted to UTM.
+ * Returns the area of a geometry in square meters. The geometry must already be in the WGS84
+ * coordinate system.
  */
-fun Geometry.calculateAreaHectares(originalCrs: CoordinateReferenceSystem? = null): BigDecimal {
+private fun Geometry.calculateAreaSquareMeters(): Double {
+  return when (this) {
+    is MultiPolygon -> {
+      (0..<numGeometries).map { getGeometryN(it) }.sumOf { it.calculateAreaSquareMeters() }
+    }
+    is Polygon -> {
+      val holesTotal =
+          (0..<numInteriorRing)
+              .map { getInteriorRingN(it) }
+              .sumOf { it.calculateAreaSquareMeters() }
+      exteriorRing.calculateAreaSquareMeters() - holesTotal
+    }
+    is LinearRing -> {
+      val polygonArea = PolygonArea(Geodesic.WGS84, false)
+      coordinates.forEach { coord -> polygonArea.AddPoint(coord.y, coord.x) }
+
+      // absoluteValue is because Compute() returns negative areas for counterclockwise polygons.
+      polygonArea.Compute().area.absoluteValue
+    }
+    else -> {
+      throw IllegalArgumentException("Area calculation not supported for ${javaClass.simpleName}")
+    }
+  }
+}
+
+/**
+ * Calculates the approximate area of a geometry in hectares.
+ *
+ * @throws FactoryException The geometry couldn't be converted to WGS84.
+ */
+fun Geometry.calculateAreaHectares(): BigDecimal {
   if (isEmpty) {
     return BigDecimal.ZERO.setScale(HECTARES_SCALE)
   }
 
-  val crs = originalCrs ?: CRS.decode("EPSG:$srid", true)
-
-  // Transform to UTM if it isn't already.
-  val utmGeometry =
-      if (CRS.getProjectedCRS(crs) is TransverseMercator) {
+  val wgs84Geometry =
+      if (srid == SRID.LONG_LAT) {
         this
       } else {
-        // To use the "look up the right UTM for a location" feature of GeoTools, we need to
-        // know the location in WGS84 (EPSG:4326) longitude and latitude; transform the feature's
-        // centroid coordinates to WGS84.
-        val wgs84Centroid =
-            if (CRS.lookupEpsgCode(crs, false) == SRID.LONG_LAT) {
-              centroid
-            } else {
-              val wgs84Transform = CRS.findMathTransform(crs, DefaultGeographicCRS.WGS84)
-              JTS.transform(centroid, wgs84Transform) as Point
-            }
-
-        val utmCrs = CRS.decode("AUTO2:42001,${wgs84Centroid.x},${wgs84Centroid.y}")
-
-        JTS.transform(this, CRS.findMathTransform(crs, utmCrs))
+        JTS.transform(
+            this,
+            CRS.findMathTransform(
+                CRS.decode("EPSG:${this.srid}", true),
+                DefaultGeographicCRS.WGS84,
+            ),
+        )
       }
 
-  val hectares = utmGeometry.area / SQUARE_METERS_PER_HECTARE
+  val hectares = wgs84Geometry.calculateAreaSquareMeters() / SQUARE_METERS_PER_HECTARE
 
-  // Use a default number of decimal places unless the area is very small, in which case use as
-  // many decimal places as needed to capture the first significant digit.
   val scale =
       if (hectares > 0 && hectares < 0.1) {
         ceil(-log10(hectares)).toInt()
@@ -249,10 +329,56 @@ fun Geometry.coveragePercent(other: Geometry): Double {
  * in that it allows a small margin of error to account for floating-point inaccuracy.
  *
  * @param minCoveragePercent Minimum percentage of this geometry's area that needs to be covered by
- *   the other geometry. Default is 99.99%.
+ *   the other geometry. Default is 99.9%.
  */
-fun Geometry.nearlyCoveredBy(other: Geometry, minCoveragePercent: Double = 99.99): Boolean {
+fun Geometry.nearlyCoveredBy(other: Geometry, minCoveragePercent: Double = 99.9): Boolean {
   return coveredBy(other) || coveragePercent(other) >= minCoveragePercent
+}
+
+/** Implementation of [intersects] that's optimized for matching pairs of MultiPolygons. */
+fun Geometry.intersectsFast(other: Geometry): Boolean {
+  val geometries =
+      if (this is MultiPolygon) {
+        (0..<numGeometries).map { getGeometryN(it) }
+      } else {
+        listOf(this)
+      }
+
+  val otherGeometries =
+      if (other is MultiPolygon) {
+        (0..<other.numGeometries).map { other.getGeometryN(it) }
+      } else {
+        listOf(other)
+      }
+
+  return geometries
+      .asSequence()
+      .flatMap { ourPolygon ->
+        otherGeometries.asSequence().map { otherPolygon -> ourPolygon to otherPolygon }
+      }
+      .any { (ourPolygon, otherPolygon) -> ourPolygon.intersects(otherPolygon) }
+}
+
+/**
+ * Returns the key of the candidate geometry with the largest intersection area with this one, or
+ * null if no candidate overlaps it by a nonzero area. Ties go to the earliest candidate in the
+ * map's iteration order.
+ */
+fun <K> Geometry.findLargestOverlap(candidates: Map<K, Geometry>): K? {
+  var bestKey: K? = null
+  var bestArea = 0.0
+
+  candidates.forEach { (key, candidate) ->
+    if (candidate.intersects(this)) {
+      val area = candidate.intersection(this).area
+      if (area > bestArea) {
+        bestKey = key
+        bestArea = area
+      }
+    }
+  }
+
+  return bestKey
 }
 
 /**
@@ -261,6 +387,53 @@ fun Geometry.nearlyCoveredBy(other: Geometry, minCoveragePercent: Double = 99.99
  */
 fun Geometry.differenceNullable(other: Geometry?): Geometry =
     if (other != null) difference(other) else this
+
+/**
+ * Reprojects this geometry to a different coordinate reference system.
+ *
+ * @throws FactoryException Either SRID doesn't identify a known coordinate reference system.
+ */
+fun Geometry.projectTo(targetSrid: Int): Geometry {
+  if (srid == targetSrid) {
+    return this
+  }
+
+  val sourceCrs = CRS.decode("EPSG:$srid", true)
+  val targetCrs = CRS.decode("EPSG:$targetSrid", true)
+
+  if (sourceCrs == targetCrs) {
+    return this
+  }
+
+  val transformed = JTS.transform(this, CRS.findMathTransform(sourceCrs, targetCrs))
+
+  // JTS.transform reuses the source geometry's factory, so the result would otherwise report the
+  // source SRID.
+  transformed.srid = targetSrid
+
+  return transformed
+}
+
+/** Expands a geometry in meters using a local azimuthal equidistant projection. */
+fun Geometry.bufferMeters(distanceMeters: Double): Geometry {
+  val center = centroid.also { it.srid = srid }.projectTo(SRID.LONG_LAT).coordinate
+  val sourceCrs = CRS.decode("EPSG:$srid", true)
+  val localCrs =
+      CRS.parseWKT(
+          """
+          PROJCS["Local equidistant",
+            GEOGCS["WGS 84", DATUM["WGS_1984", SPHEROID["WGS 84",6378137,298.257223563]],
+              PRIMEM["Greenwich",0], UNIT["degree",0.0174532925199433]],
+            PROJECTION["Azimuthal_Equidistant"],
+            PARAMETER["latitude_of_center",${center.y}],
+            PARAMETER["longitude_of_center",${center.x}], UNIT["metre",1]]
+          """
+              .trimIndent()
+      )
+  val projected = JTS.transform(this, CRS.findMathTransform(sourceCrs, localCrs))
+  val buffered = projected.buffer(distanceMeters)
+  return JTS.transform(buffered, CRS.findMathTransform(localCrs, sourceCrs)).also { it.srid = srid }
+}
 
 /**
  * Applies this `Optional` as a replacement for an existing value.

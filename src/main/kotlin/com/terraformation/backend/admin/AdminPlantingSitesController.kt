@@ -1,12 +1,9 @@
 package com.terraformation.backend.admin
 
-import com.fasterxml.jackson.databind.ObjectMapper
-import com.fasterxml.jackson.module.kotlin.readValue
 import com.terraformation.backend.api.RequireGlobalRole
 import com.terraformation.backend.auth.currentUser
 import com.terraformation.backend.customer.db.OrganizationStore
 import com.terraformation.backend.customer.model.SystemUser
-import com.terraformation.backend.customer.model.requirePermissions
 import com.terraformation.backend.db.SRID
 import com.terraformation.backend.db.default_schema.GlobalRole
 import com.terraformation.backend.db.default_schema.OrganizationId
@@ -16,34 +13,32 @@ import com.terraformation.backend.db.tracking.MonitoringPlotId
 import com.terraformation.backend.db.tracking.ObservationId
 import com.terraformation.backend.db.tracking.ObservationState
 import com.terraformation.backend.db.tracking.ObservationType
-import com.terraformation.backend.db.tracking.PlantingSeasonId
 import com.terraformation.backend.db.tracking.PlantingSiteId
+import com.terraformation.backend.db.tracking.PlotSelectionMode
 import com.terraformation.backend.db.tracking.StratumId
 import com.terraformation.backend.db.tracking.SubstratumId
 import com.terraformation.backend.file.useAndDelete
 import com.terraformation.backend.log.perClassLogger
 import com.terraformation.backend.time.DatabaseBackedClock
+import com.terraformation.backend.tracking.ObservationResultsRecalculator
 import com.terraformation.backend.tracking.ObservationService
+import com.terraformation.backend.tracking.PlantingSiteMapEditService
 import com.terraformation.backend.tracking.db.DeliveryStore
+import com.terraformation.backend.tracking.db.ObservationResultsInvalidator
 import com.terraformation.backend.tracking.db.ObservationStore
 import com.terraformation.backend.tracking.db.PlantingSiteImporter
 import com.terraformation.backend.tracking.db.PlantingSiteMapInvalidException
 import com.terraformation.backend.tracking.db.PlantingSiteStore
 import com.terraformation.backend.tracking.db.ShapefilesInvalidException
-import com.terraformation.backend.tracking.edit.MonitoringPlotEdit
 import com.terraformation.backend.tracking.edit.PlantingSiteEdit
-import com.terraformation.backend.tracking.edit.PlantingSiteEditCalculator
-import com.terraformation.backend.tracking.edit.StratumEdit
-import com.terraformation.backend.tracking.edit.SubstratumEdit
+import com.terraformation.backend.tracking.edit.PlantingSiteEditSummaryItem
 import com.terraformation.backend.tracking.mapbox.MapboxService
 import com.terraformation.backend.tracking.model.ExistingPlantingSiteModel
 import com.terraformation.backend.tracking.model.NewObservationModel
 import com.terraformation.backend.tracking.model.PlantingSiteDepth
 import com.terraformation.backend.tracking.model.PlantingSiteModel
 import com.terraformation.backend.tracking.model.Shapefile
-import com.terraformation.backend.tracking.model.SubstratumFullException
-import com.terraformation.backend.tracking.model.UpdatedPlantingSeasonModel
-import com.terraformation.backend.util.nearlyCoveredBy
+import com.terraformation.backend.tracking.model.StratumPlotCounts
 import com.terraformation.backend.util.toMultiPolygon
 import io.swagger.v3.oas.annotations.Hidden
 import java.math.BigDecimal
@@ -53,8 +48,8 @@ import java.time.LocalDate
 import java.time.Month
 import java.time.format.TextStyle
 import java.util.Locale
+import kotlin.io.path.createTempFile
 import org.locationtech.jts.geom.Coordinate
-import org.locationtech.jts.geom.Geometry
 import org.locationtech.jts.geom.GeometryFactory
 import org.locationtech.jts.geom.Polygon
 import org.locationtech.jts.geom.PrecisionModel
@@ -71,6 +66,8 @@ import org.springframework.web.bind.annotation.RequestPart
 import org.springframework.web.bind.annotation.ResponseBody
 import org.springframework.web.multipart.MultipartFile
 import org.springframework.web.servlet.mvc.support.RedirectAttributes
+import tools.jackson.databind.ObjectMapper
+import tools.jackson.module.kotlin.readValue
 
 @Controller
 @RequestMapping("/admin")
@@ -82,12 +79,15 @@ class AdminPlantingSitesController(
     private val deliveryStore: DeliveryStore,
     private val mapboxService: MapboxService,
     private val objectMapper: ObjectMapper,
+    private val observationResultsInvalidator: ObservationResultsInvalidator,
+    private val observationResultsRecalculator: ObservationResultsRecalculator,
     private val observationService: ObservationService,
     private val observationStore: ObservationStore,
     private val organizationsDao: OrganizationsDao,
     private val organizationStore: OrganizationStore,
     private val plantingSiteStore: PlantingSiteStore,
     private val plantingSiteImporter: PlantingSiteImporter,
+    private val plantingSiteMapEditService: PlantingSiteMapEditService,
     private val systemUser: SystemUser,
 ) {
   private val log = perClassLogger()
@@ -118,32 +118,26 @@ class AdminPlantingSitesController(
         observations.map { it.id }.associateWith { currentUser().canManageObservation(it) }
 
     // Explain why an observation doesn't have a "Start" button if it's not obvious from the state.
-    val observationMessages =
-        observations.associate { observation ->
-          observation.id to
-              when {
-                plantCounts.isEmpty() -> "No reported plants"
-                observation.startDate > LocalDate.now(clock) -> "Start date is in future"
-                canManageObservations[observation.id] != true ->
-                    "No permission to start observation"
-                else -> null
-              }
-        }
-    val canStartObservations =
-        observations.associate { observation ->
-          observation.id to
-              (observation.state == ObservationState.Upcoming &&
-                  observation.startDate <= LocalDate.now(clock) &&
-                  canManageObservations[observation.id] == true &&
-                  plantCounts.isNotEmpty())
-        }
-
-    val nextObservationStart = plantingSite.getNextObservationStart(clock)
-    val nextObservationEnd = nextObservationStart?.plusMonths(1)?.minusDays(1)
-
-    val now = clock.instant()
-    val (pastPlantingSeasons, futurePlantingSeasons) =
-        plantingSite.plantingSeasons.partition { it.endTime < now }
+    val observationMessages = observations.associate { observation ->
+      observation.id to
+          when {
+            plantCounts.isEmpty() &&
+                observation.observationType != ObservationType.BaselineSurvey ->
+                "No reported plants"
+            observation.startDate > LocalDate.now(clock) -> "Start date is in future"
+            canManageObservations[observation.id] != true -> "No permission to start observation"
+            else -> null
+          }
+    }
+    val canStartObservations = observations.associate { observation ->
+      observation.id to
+          (observation.state == ObservationState.Upcoming &&
+              observation.startDate <= LocalDate.now(clock) &&
+              canManageObservations[observation.id] == true &&
+              (plantCounts.isNotEmpty() ||
+                  observation.observationType == ObservationType.BaselineSurvey ||
+                  observation.observationType == ObservationType.BiomassMeasurements))
+    }
 
     model.addAttribute("allOrganizations", allOrganizations)
     model.addAttribute("canCreateObservation", currentUser().canCreateObservation(plantingSiteId))
@@ -156,10 +150,7 @@ class AdminPlantingSitesController(
     )
     model.addAttribute("canUpdatePlantingSite", currentUser().canUpdatePlantingSite(plantingSiteId))
     model.addAttribute("country", country)
-    model.addAttribute("futurePlantingSeasons", futurePlantingSeasons)
     model.addAttribute("months", months)
-    model.addAttribute("nextObservationEnd", nextObservationEnd)
-    model.addAttribute("nextObservationStart", nextObservationStart)
     model.addAttribute("numStrata", plantingSite.strata.size)
     model.addAttribute(
         "numSubstrata",
@@ -169,7 +160,6 @@ class AdminPlantingSitesController(
     model.addAttribute("observations", observations)
     model.addAttribute("observationMessages", observationMessages)
     model.addAttribute("organization", organization)
-    model.addAttribute("pastPlantingSeasons", pastPlantingSeasons)
     model.addAttribute("plantCounts", plantCounts)
     model.addAttribute("plotCounts", plotCounts)
     model.addAttribute("reportedPlants", reportedPlants)
@@ -242,22 +232,29 @@ class AdminPlantingSitesController(
           "type" to "FeatureCollection",
           "features" to
               site.strata.flatMap { stratum ->
-                val numPermanent = stratum.numPermanentPlots
+                val numPermanent = stratum.maxPermanentPlots
+                val stratumPermanentPlotIds =
+                    stratum.substrata
+                        .flatMap { it.monitoringPlots }
+                        .filter {
+                          it.permanentIndex != null && it.permanentIndex <= numPermanent
+                        }
+                        .map { it.id }
+                        .toSet()
 
                 val temporaryPlotsAndIds: List<Pair<Polygon, MonitoringPlotId?>> =
-                    try {
-                      stratum
-                          .chooseTemporaryPlots(
-                              site.strata
-                                  .flatMap { stratum -> stratum.substrata.map { it.id } }
-                                  .toSet(),
-                              gridOrigin = site.gridOrigin!!,
-                              exclusion = site.exclusion,
-                          )
-                          .map { boundary -> boundary to stratum.findMonitoringPlot(boundary)?.id }
-                    } catch (e: SubstratumFullException) {
-                      emptyList()
-                    }
+                    stratum
+                        .chooseTemporaryPlots(
+                            site.strata
+                                .flatMap { stratum -> stratum.substrata.map { it.id } }
+                                .toSet(),
+                            gridOrigin = site.gridOrigin!!,
+                            observationType = ObservationType.Monitoring,
+                            exclusion = site.exclusion,
+                            count = stratum.maxTemporaryPlots,
+                            permanentPlotIds = stratumPermanentPlotIds,
+                        )
+                        .map { boundary -> boundary to stratum.findMonitoringPlot(boundary)?.id }
                 val temporaryPlotIds = temporaryPlotsAndIds.mapNotNull { (_, id) -> id }.toSet()
 
                 // Temporary plots that, if this were the start of an actual observation, we would
@@ -283,18 +280,10 @@ class AdminPlantingSitesController(
 
                 val existingPlots =
                     stratum.substrata.flatMap { substratum ->
-                      val permanentPlotIds =
-                          substratum.monitoringPlots
-                              .filter {
-                                it.permanentIndex != null && it.permanentIndex <= numPermanent
-                              }
-                              .map { it.id }
-                              .toSet()
-
                       substratum.monitoringPlots.map { plot ->
                         val plotTypeProperty =
                             when (plot.id) {
-                              in permanentPlotIds -> mapOf("type" to "permanent")
+                              in stratumPermanentPlotIds -> mapOf("type" to "permanent")
                               in temporaryPlotIds -> mapOf("type" to "temporary")
                               else -> emptyMap()
                             }
@@ -332,7 +321,7 @@ class AdminPlantingSitesController(
       redirectAttributes: RedirectAttributes,
   ): String {
     try {
-      kotlin.io.path.createTempFile(suffix = ".zip").useAndDelete { localZipFile ->
+      createTempFile(suffix = ".zip").useAndDelete { localZipFile ->
         zipfile.inputStream.use { inputStream ->
           Files.copy(inputStream, localZipFile, StandardCopyOption.REPLACE_EXISTING)
         }
@@ -432,14 +421,7 @@ class AdminPlantingSitesController(
       redirectAttributes: RedirectAttributes,
   ): String {
     try {
-      // Retain the existing list of planting seasons, if any.
-      val plantingSite = plantingSiteStore.fetchSiteById(plantingSiteId, PlantingSiteDepth.Site)
-      val updatedSeasons =
-          plantingSite.plantingSeasons.map { season ->
-            UpdatedPlantingSeasonModel(season.endDate, season.id, season.startDate)
-          }
-
-      plantingSiteStore.updatePlantingSite(plantingSiteId, updatedSeasons) { model ->
+      plantingSiteStore.updatePlantingSite(plantingSiteId) { model ->
         model.copy(
             description = description?.ifBlank { null },
             name = siteName,
@@ -463,7 +445,7 @@ class AdminPlantingSitesController(
       redirectAttributes: RedirectAttributes,
   ): String {
     try {
-      kotlin.io.path.createTempFile(suffix = ".zip").useAndDelete { localZipFile ->
+      createTempFile(suffix = ".zip").useAndDelete { localZipFile ->
         zipfile.inputStream.use { inputStream ->
           Files.copy(inputStream, localZipFile, StandardCopyOption.REPLACE_EXISTING)
         }
@@ -475,12 +457,10 @@ class AdminPlantingSitesController(
                 existing.name,
                 existing.description,
                 existing.organizationId,
-                requireStableIds = true,
+                requireStableIds = existing.boundary != null,
             )
 
-        val calculator = PlantingSiteEditCalculator(existing, desired)
-
-        val edit = calculator.calculateSiteEdit()
+        val edit = plantingSiteMapEditService.calculateEdit(existing, desired, validate = false)
 
         if (dryRun) {
           redirectAttributes.successMessage = "Would make the following changes:"
@@ -532,24 +512,61 @@ class AdminPlantingSitesController(
       @RequestParam plantingSiteId: PlantingSiteId,
       @RequestParam stratumId: StratumId,
       @RequestParam name: String,
-      @RequestParam variance: BigDecimal,
-      @RequestParam errorMargin: BigDecimal,
-      @RequestParam studentsT: BigDecimal,
-      @RequestParam numPermanent: Int,
-      @RequestParam numTemporary: Int,
-      @RequestParam targetPlantingDensity: BigDecimal,
+      @RequestParam baselineErrorMargin: BigDecimal,
+      @RequestParam baselineNumTemporary: Int,
+      @RequestParam baselineStudentsT: BigDecimal,
+      @RequestParam baselineVariance: BigDecimal,
+      @RequestParam biomassErrorMargin: BigDecimal,
+      @RequestParam biomassNumPermanent: Int,
+      @RequestParam biomassNumTemporary: Int,
+      @RequestParam biomassStudentsT: BigDecimal,
+      @RequestParam biomassVariance: BigDecimal,
+      @RequestParam plantErrorMargin: BigDecimal,
+      @RequestParam plantNumPermanent: Int,
+      @RequestParam plantNumTemporary: Int,
+      @RequestParam plantStudentsT: BigDecimal,
+      @RequestParam plantVariance: BigDecimal,
+      @RequestParam initialPlantingDensity: BigDecimal,
+      @RequestParam targetPlantDensity: BigDecimal?,
       redirectAttributes: RedirectAttributes,
   ): String {
     try {
-      plantingSiteStore.updateStratum(stratumId) { row ->
+      plantingSiteStore.updateStratum(
+          stratumId,
+          mapOf(
+              ObservationType.BaselineSurvey to
+                  StratumPlotCounts(
+                      mode = PlotSelectionMode.Custom,
+                      errorMargin = baselineErrorMargin,
+                      numPermanentPlots = 0,
+                      numTemporaryPlots = baselineNumTemporary,
+                      studentsT = baselineStudentsT,
+                      variance = baselineVariance,
+                  ),
+              ObservationType.BiomassMeasurements to
+                  StratumPlotCounts(
+                      mode = PlotSelectionMode.Custom,
+                      errorMargin = biomassErrorMargin,
+                      numPermanentPlots = biomassNumPermanent,
+                      numTemporaryPlots = biomassNumTemporary,
+                      studentsT = biomassStudentsT,
+                      variance = biomassVariance,
+                  ),
+              ObservationType.Monitoring to
+                  StratumPlotCounts(
+                      mode = PlotSelectionMode.Custom,
+                      errorMargin = plantErrorMargin,
+                      numPermanentPlots = plantNumPermanent,
+                      numTemporaryPlots = plantNumTemporary,
+                      studentsT = plantStudentsT,
+                      variance = plantVariance,
+                  ),
+          ),
+      ) { row ->
         row.copy(
-            errorMargin = errorMargin,
+            initialPlantingDensity = initialPlantingDensity,
             name = name,
-            numPermanentPlots = numPermanent,
-            numTemporaryPlots = numTemporary,
-            studentsT = studentsT,
-            targetPlantingDensity = targetPlantingDensity,
-            variance = variance,
+            targetPlantDensity = targetPlantDensity,
         )
       }
 
@@ -586,112 +603,36 @@ class AdminPlantingSitesController(
     }
   }
 
-  @PostMapping("/createPlantingSeason")
-  fun createPlantingSeason(
-      @RequestParam plantingSiteId: PlantingSiteId,
-      @RequestParam startDate: String,
-      @RequestParam endDate: String,
-      redirectAttributes: RedirectAttributes,
-  ): String {
-    try {
-      val site = plantingSiteStore.fetchSiteById(plantingSiteId, PlantingSiteDepth.Site)
-      val desiredSeasons =
-          site.plantingSeasons.map { UpdatedPlantingSeasonModel(it) } +
-              UpdatedPlantingSeasonModel(
-                  endDate = LocalDate.parse(endDate),
-                  startDate = LocalDate.parse(startDate),
-              )
-
-      plantingSiteStore.updatePlantingSite(plantingSiteId, desiredSeasons) { it }
-
-      redirectAttributes.successMessage = "Planting season created."
-    } catch (e: Exception) {
-      log.warn("Planting season creation failed", e)
-      redirectAttributes.failureMessage = "Planting season creation failed: ${e.message}"
-    }
-
-    return redirectToPlantingSite(plantingSiteId)
-  }
-
-  @PostMapping("/deletePlantingSeason")
-  fun deletePlantingSeason(
-      @RequestParam plantingSiteId: PlantingSiteId,
-      @RequestParam plantingSeasonId: PlantingSeasonId,
-      redirectAttributes: RedirectAttributes,
-  ): String {
-    try {
-      val site = plantingSiteStore.fetchSiteById(plantingSiteId, PlantingSiteDepth.Site)
-      val desiredSeasons =
-          site.plantingSeasons
-              .filter { it.id != plantingSeasonId }
-              .map { UpdatedPlantingSeasonModel(it) }
-
-      plantingSiteStore.updatePlantingSite(plantingSiteId, desiredSeasons) { it }
-
-      redirectAttributes.successMessage = "Planting season deleted."
-    } catch (e: Exception) {
-      log.warn("Planting season deletion failed", e)
-      redirectAttributes.failureMessage = "Planting season deletion failed: ${e.message}"
-    }
-
-    return redirectToPlantingSite(plantingSiteId)
-  }
-
-  @PostMapping("/updatePlantingSeason")
-  fun updatePlantingSeason(
-      @RequestParam plantingSiteId: PlantingSiteId,
-      @RequestParam plantingSeasonId: PlantingSeasonId,
-      @RequestParam startDate: String,
-      @RequestParam endDate: String,
-      redirectAttributes: RedirectAttributes,
-  ): String {
-    try {
-      val site = plantingSiteStore.fetchSiteById(plantingSiteId, PlantingSiteDepth.Site)
-      val desiredSeasons =
-          site.plantingSeasons.map { season ->
-            if (season.id == plantingSeasonId) {
-              UpdatedPlantingSeasonModel(
-                  endDate = LocalDate.parse(endDate),
-                  id = plantingSeasonId,
-                  startDate = LocalDate.parse(startDate),
-              )
-            } else {
-              UpdatedPlantingSeasonModel(season)
-            }
-          }
-
-      plantingSiteStore.updatePlantingSite(plantingSiteId, desiredSeasons) { it }
-
-      redirectAttributes.successMessage = "Planting season updated."
-    } catch (e: Exception) {
-      log.warn("Planting season update failed", e)
-      redirectAttributes.failureMessage = "Planting season update failed: ${e.message}"
-    }
-
-    return redirectToPlantingSite(plantingSiteId)
-  }
-
   @PostMapping("/createObservation")
   fun createObservation(
       @RequestParam plantingSiteId: PlantingSiteId,
       @RequestParam startDate: String,
       @RequestParam endDate: String,
-      @RequestParam requestedSubstratumIds: Set<SubstratumId>,
+      @RequestParam observationType: ObservationType,
+      @RequestParam requestedSubstratumIds: Set<SubstratumId>?,
       redirectAttributes: RedirectAttributes,
   ): String {
+    val substratumIds =
+        requestedSubstratumIds
+            ?: plantingSiteStore
+                .fetchSiteById(plantingSiteId, depth = PlantingSiteDepth.Substratum)
+                .strata
+                .flatMap { stratum -> stratum.substrata.map { it.id } }
+                .toSet()
     try {
       val observationId =
-          observationStore.createObservation(
+          observationService.scheduleObservation(
               NewObservationModel(
                   endDate = LocalDate.parse(endDate),
                   id = null,
                   isAdHoc = false,
-                  observationType = ObservationType.Monitoring,
+                  observationType = observationType,
                   plantingSiteId = plantingSiteId,
-                  requestedSubstratumIds = requestedSubstratumIds,
+                  requestedSubstratumIds = substratumIds,
                   startDate = LocalDate.parse(startDate),
                   state = ObservationState.Upcoming,
               ),
+              skipValidation = true,
           )
 
       redirectAttributes.successMessage = "Created observation $observationId"
@@ -719,21 +660,108 @@ class AdminPlantingSitesController(
     return redirectToPlantingSite(plantingSiteId)
   }
 
+  @RequireGlobalRole([GlobalRole.SuperAdmin])
   @PostMapping("/recalculateSurvivalRates")
-  fun recalculateMortalityRates(
-      @RequestParam observationId: ObservationId,
-      @RequestParam plantingSiteId: PlantingSiteId,
+  fun recalculateSurvivalRates(
+      @RequestParam(required = false) observationId: ObservationId?,
+      @RequestParam(required = false) plantingSiteId: PlantingSiteId?,
       redirectAttributes: RedirectAttributes,
   ): String {
-    requirePermissions { manageObservation(observationId) }
-
     try {
-      observationStore.recalculateSurvivalRates(observationId, plantingSiteId)
-      redirectAttributes.successMessage =
-          "Recalculated survival rates for observation $observationId."
+      when {
+        observationId != null -> {
+          val siteId =
+              plantingSiteId ?: observationStore.fetchObservationById(observationId).plantingSiteId
+          observationResultsInvalidator.invalidateObservation(observationId)
+          reportSiteRecalculation(
+              observationResultsRecalculator.recalculateSite(siteId),
+              "observation $observationId",
+              redirectAttributes,
+          )
+        }
+        plantingSiteId != null -> {
+          observationResultsInvalidator.invalidateSite(plantingSiteId)
+          reportSiteRecalculation(
+              observationResultsRecalculator.recalculateSite(plantingSiteId),
+              "planting site $plantingSiteId",
+              redirectAttributes,
+          )
+        }
+        else -> {
+          observationResultsInvalidator.invalidateAllSites()
+          val notRecalculated = observationResultsRecalculator.recalculateAllSites()
+          if (notRecalculated.isEmpty()) {
+            redirectAttributes.successMessage =
+                "Recalculated survival rates for all planting sites."
+          } else {
+            redirectAttributes.failureMessage =
+                "Could not recalculate survival rates for some planting sites. They will be " +
+                    "retried by the scheduled recalculation job."
+            redirectAttributes.failureDetails = notRecalculated.map { "$it" }
+          }
+        }
+      }
     } catch (e: Exception) {
       log.warn("Survival rate recalculation failed", e)
       redirectAttributes.failureMessage = "Failed to recalculate survival rates: ${e.message}"
+    }
+
+    return redirectToAdminHome()
+  }
+
+  private fun reportSiteRecalculation(
+      recalculated: Boolean,
+      target: String,
+      redirectAttributes: RedirectAttributes,
+  ) {
+    if (recalculated) {
+      redirectAttributes.successMessage = "Recalculated survival rates for $target."
+    } else {
+      redirectAttributes.failureMessage =
+          "Could not recalculate survival rates for $target now; another recalculation may be " +
+              "running or it failed. It will be retried by the scheduled recalculation job."
+    }
+  }
+
+  @PostMapping("/backfillObservationResults")
+  @RequireGlobalRole([GlobalRole.SuperAdmin])
+  fun backfillObservationResults(redirectAttributes: RedirectAttributes): String {
+    try {
+      val count = systemUser.run { observationService.backfillObservationResults() }
+      redirectAttributes.successMessage =
+          "Backfilled observation_*_results rows for $count completed observations."
+    } catch (e: Exception) {
+      log.error("Observation results backfill failed", e)
+      redirectAttributes.failureMessage = "Failed to backfill observation results: ${e.message}"
+    }
+
+    return redirectToAdminHome()
+  }
+
+  @PostMapping("/backfillAdHocPlotSubstrata")
+  @RequireGlobalRole([GlobalRole.SuperAdmin])
+  fun backfillAdHocPlotSubstrata(
+      @RequestParam(required = false) plantingSiteId: PlantingSiteId?,
+      redirectAttributes: RedirectAttributes,
+  ): String {
+    try {
+      if (plantingSiteId != null) {
+        val count = systemUser.run { plantingSiteStore.backfillAdHocPlotSubstrata(plantingSiteId) }
+        redirectAttributes.successMessage =
+            "Updated $count ad-hoc plot rows for planting site $plantingSiteId."
+      } else {
+        val failures = systemUser.run { plantingSiteStore.backfillAllAdHocPlotSubstrata() }
+        if (failures.isEmpty()) {
+          redirectAttributes.successMessage = "Backfilled ad-hoc plot substrata for all sites."
+        } else {
+          redirectAttributes.failureMessage =
+              "Failed to backfill ad-hoc plot substrata for some planting sites."
+          redirectAttributes.failureDetails = failures.map { (id, message) -> "$id: $message" }
+        }
+      }
+    } catch (e: Exception) {
+      log.error("Ad-hoc plot substratum backfill failed", e)
+      redirectAttributes.failureMessage = "Failed to backfill ad-hoc plot substrata: ${e.message}"
     }
 
     return redirectToAdminHome()
@@ -757,136 +785,81 @@ class AdminPlantingSitesController(
     return redirectToAdminHome()
   }
 
-  @PostMapping("/migrateSimplePlantingSites")
-  @RequireGlobalRole([GlobalRole.SuperAdmin])
-  fun migrateSimplePlantingSites(redirectAttributes: RedirectAttributes): String {
-    val successDetails = mutableListOf<String>()
-    val failureDetails = mutableListOf<String>()
-
-    try {
-      systemUser.run {
-        plantingSiteStore.migrateSimplePlantingSites(successDetails::add, failureDetails::add)
-        redirectAttributes.successMessage = "Successfully migrated planting sites"
-        redirectAttributes.successDetails = successDetails
-      }
-
-      if (failureDetails.isNotEmpty()) {
-        redirectAttributes.failureMessage = "Failed to migrate some planting sites"
-        redirectAttributes.failureDetails = failureDetails
-      }
-    } catch (e: Exception) {
-      log.error("Failed to migrate simple planting sites", e)
-      redirectAttributes.failureMessage = "Failed to migrate planting sites: ${e.message}"
-    }
-
-    return redirectToAdminHome()
-  }
-
   private fun describeSiteEdit(edit: PlantingSiteEdit): List<String> {
     log.info("Site edit ${objectMapper.writeValueAsString(edit)}")
-    val stratumChanges =
-        edit.stratumEdits.flatMap { stratumEdit -> describeStratumEdit(stratumEdit) }
 
-    val affectedObservationIds =
-        observationStore.fetchActiveObservationIds(
-            edit.existingModel.id,
-            edit.stratumEdits.mapNotNull { it.existingModel?.id },
-        )
-    val affectedObservationsMessage =
-        if (affectedObservationIds.isNotEmpty()) {
+    return plantingSiteMapEditService.summarizeEdit(edit, PlantingSiteDepth.Plot).map {
+      describeSummaryItem(it)
+    }
+  }
+
+  private fun describeSummaryItem(item: PlantingSiteEditSummaryItem): String {
+    return when (item) {
+      is PlantingSiteEditSummaryItem.ObservationsAbandoned ->
           "The following observations will be abandoned because they have incomplete " +
               "plots in edited strata: " +
-              affectedObservationIds.joinToString(", ")
-        } else {
-          null
-        }
-
-    return listOfNotNull(
-        affectedObservationsMessage,
-        "Total change in plantable area: ${edit.areaHaDifference.toPlainString()}ha",
-    ) + stratumChanges
-  }
-
-  private fun describeStratumEdit(stratumEdit: StratumEdit): List<String> {
-    val desiredModel = stratumEdit.desiredModel
-    val existingModel = stratumEdit.existingModel
-    val existingBoundary = existingModel?.boundary
-    val stratumName = existingModel?.name ?: desiredModel!!.name
-    val prefix = "Stratum $stratumName:"
-    val monitoringPlotCreations =
-        stratumEdit.monitoringPlotEdits.map { plotEdit ->
-          val existingOrNew =
-              if (existingBoundary != null && plotEdit.region.nearlyCoveredBy(existingBoundary)) {
-                "existing"
-              } else {
-                "new"
-              }
-          "$prefix Create permanent plot index ${plotEdit.permanentIndex} in $existingOrNew area"
-        }
-    val substratumEdits =
-        stratumEdit.substratumEdits.flatMap { describeSubstratumEdit(stratumEdit, it) }
-
-    return listOf(
-        if (existingModel != null) {
-          if (desiredModel != null) {
-            val overlapPercent = renderOverlapPercent(existingModel.boundary, desiredModel.boundary)
-            val areaDifference = stratumEdit.areaHaDifference.toPlainString()
-            "$prefix Change in plantable area: ${areaDifference}ha, overlap $overlapPercent%"
+              item.observationIds.joinToString(", ")
+      is PlantingSiteEditSummaryItem.ObservationPlotsReassigned ->
+          "The following observations will have their incomplete plots in edited strata " +
+              "replaced with newly-selected plots: " +
+              item.observationIds.joinToString(", ")
+      is PlantingSiteEditSummaryItem.SiteAreaChanged ->
+          "Total change in plantable area: ${item.areaHaDifference.toPlainString()}ha"
+      is PlantingSiteEditSummaryItem.StratumCreated ->
+          "Stratum ${item.stratumName}: Create (stable ID ${item.stableId}), " +
+              "${item.numPermanentPlots} permanent plots"
+      is PlantingSiteEditSummaryItem.StratumDeleted ->
+          "Stratum ${item.stratumName}: Delete (stable ID ${item.stableId})"
+      is PlantingSiteEditSummaryItem.StratumUpdated ->
+          "Stratum ${item.stratumName}: Change in plantable area: " +
+              "${item.areaHaDifference.toPlainString()}ha, " +
+              "overlap ${renderOverlapPercent(item.overlapPercent)}%, " +
+              "${item.numPermanentPlots} permanent plots"
+      is PlantingSiteEditSummaryItem.SubstratumCreated ->
+          "${substratumPrefix(item.stratumName, item.substratumName)} Create " +
+              "(stable ID ${item.stableId})"
+      is PlantingSiteEditSummaryItem.SubstratumDeleted ->
+          "${substratumPrefix(item.stratumName, item.substratumName)} Delete " +
+              "(stable ID ${item.stableId})"
+      is PlantingSiteEditSummaryItem.SubstratumUpdated ->
+          "${substratumPrefix(item.stratumName, item.substratumName)} Change in plantable area: " +
+              "${item.areaHaDifference.toPlainString()}ha, " +
+              "overlap ${renderOverlapPercent(item.overlapPercent)}%"
+      is PlantingSiteEditSummaryItem.PermanentPlotCreated ->
+          if (item.substratumName != null) {
+            "${substratumPrefix(item.stratumName, item.substratumName)} BUG! Create plot " +
+                "${item.permanentIndex} (should be at stratum level)"
           } else {
-            "$prefix Delete (stable ID ${existingModel.stableId})"
+            val existingOrNew = if (item.inExistingArea) "existing" else "new"
+            "Stratum ${item.stratumName}: Create permanent plot index ${item.permanentIndex} " +
+                "in $existingOrNew area"
           }
-        } else {
-          "$prefix Create (stable ID ${desiredModel?.stableId})"
-        }
-    ) + monitoringPlotCreations + substratumEdits
+      is PlantingSiteEditSummaryItem.PlotAdopted ->
+          "${substratumPrefix(item.stratumName, item.substratumName)} Adopt plot " +
+              "${item.plotNumber} (ID ${item.monitoringPlotId}) " +
+              if (item.permanentIndex != null) {
+                "as permanent index ${item.permanentIndex}"
+              } else {
+                "without permanent index"
+              }
+      is PlantingSiteEditSummaryItem.PlotEjected ->
+          "${substratumPrefix(item.stratumName, item.substratumName)} Eject plot " +
+              "${item.plotNumber} (ID ${item.monitoringPlotId})"
+      is PlantingSiteEditSummaryItem.PlotAccepted ->
+          "${substratumPrefix(item.stratumName, item.substratumName)} Accept plot " +
+              "${item.plotNumber} (ID ${item.monitoringPlotId}) " +
+              if (item.permanentIndex != null) {
+                "with permanent index ${item.permanentIndex}"
+              } else {
+                "without permanent index"
+              }
+    }
   }
 
-  private fun describeSubstratumEdit(
-      stratumEdit: StratumEdit,
-      substratumEdit: SubstratumEdit,
-  ): List<String> {
-    val stratumName = stratumEdit.existingModel?.name ?: stratumEdit.desiredModel!!.name
-    val substratumName = substratumEdit.existingModel?.name ?: substratumEdit.desiredModel!!.name
-    val prefix = "Stratum $stratumName substratum $substratumName:"
-    val substratumEditText =
-        when (substratumEdit) {
-          is SubstratumEdit.Create ->
-              "$prefix Create (stable ID ${substratumEdit.desiredModel.stableId})"
-          is SubstratumEdit.Delete ->
-              "$prefix Delete (stable ID ${substratumEdit.existingModel.stableId})"
-          is SubstratumEdit.Update -> {
-            val overlapPercent =
-                renderOverlapPercent(
-                    substratumEdit.existingModel.boundary,
-                    substratumEdit.desiredModel.boundary,
-                )
-            val areaDifference = substratumEdit.areaHaDifference.toPlainString()
-            "$prefix Change in plantable area: ${areaDifference}ha, overlap $overlapPercent%"
-          }
-        }
-    val monitoringPlotEdits =
-        substratumEdit.monitoringPlotEdits.map { plotEdit ->
-          val permanentIndex = plotEdit.permanentIndex
-          val plotId = plotEdit.monitoringPlotId
-          when (plotEdit) {
-            is MonitoringPlotEdit.Create ->
-                "$prefix BUG! Create plot $permanentIndex (should be at stratum level)"
-            is MonitoringPlotEdit.Adopt ->
-                if (permanentIndex != null) {
-                  "$prefix Adopt plot ID $plotId as permanent index $permanentIndex"
-                } else {
-                  "$prefix Adopt plot ID $plotId without permanent index"
-                }
-            is MonitoringPlotEdit.Eject -> "$prefix Eject plot ID $plotId"
-          }
-        }
+  private fun substratumPrefix(stratumName: String, substratumName: String) =
+      "Stratum $stratumName substratum $substratumName:"
 
-    return listOf(substratumEditText) + monitoringPlotEdits
-  }
-
-  private fun renderOverlapPercent(existing: Geometry, desired: Geometry): String {
-    return "%.2f".format(existing.intersection(desired).area / desired.area * 100.0)
-  }
+  private fun renderOverlapPercent(overlapPercent: Double): String = "%.2f".format(overlapPercent)
 
   private fun redirectToAdminHome() = "redirect:/admin/"
 

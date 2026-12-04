@@ -76,8 +76,17 @@ class LocalFileStore(
     return URI("file:///${relativePath.invariantSeparatorsPathString}")
   }
 
-  override fun newUrl(timestamp: Instant, category: String, contentType: String): URI {
-    return getUrl(pathGenerator.generatePath(timestamp, category, contentType))
+  override fun getPath(url: URI): Path {
+    return Path(url.path.trimStart('/'))
+  }
+
+  override fun newUrl(
+      timestamp: Instant,
+      category: String,
+      contentType: String,
+      filename: String?,
+  ): URI {
+    return getUrl(pathGenerator.generatePath(timestamp, category, contentType, filename))
   }
 
   private fun getFullPath(url: URI): Path {

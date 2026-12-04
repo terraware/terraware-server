@@ -14,7 +14,7 @@ import org.jooq.impl.DSL
 /** Case-insensitive search for fields whose values are always upper case. */
 class UpperCaseTextField(
     override val fieldName: String,
-    override val databaseField: Field<String?>,
+    override val getDatabaseField: DatabaseFieldSupplier<String>,
     override val table: SearchTable,
 ) : SingleColumnSearchField<String>() {
   override val localize: Boolean
@@ -29,10 +29,16 @@ class UpperCaseTextField(
       SearchFilterType.Exact -> {
         DSL.or(
             listOfNotNull(if (fieldNode.values.any { it == null }) databaseField.isNull else null)
+                .plus(nonNullValues.map { databaseField.eq(it) })
+        )
+      }
+      SearchFilterType.Partial -> {
+        DSL.or(
+            listOfNotNull(if (fieldNode.values.any { it == null }) databaseField.isNull else null)
                 .plus(nonNullValues.map { databaseField.contains(it) })
         )
       }
-      SearchFilterType.ExactOrFuzzy,
+      SearchFilterType.PartialOrFuzzy,
       SearchFilterType.Fuzzy ->
           DSL.or(
               fieldNode.values
@@ -48,7 +54,7 @@ class UpperCaseTextField(
       SearchFilterType.PhraseMatch -> {
         DSL.or(
             listOfNotNull(if (fieldNode.values.any { it == null }) databaseField.isNull else null)
-                .plus(phaseMatchCondition(nonNullValues))
+                .plus(phraseMatchCondition(nonNullValues, databaseField))
         )
       }
       SearchFilterType.Range ->
@@ -61,4 +67,8 @@ class UpperCaseTextField(
 
   // Text fields aren't localized.
   override fun raw(): SearchField? = null
+
+  override fun withTable(newTable: SearchTable): SearchField {
+    return UpperCaseTextField(fieldName, getDatabaseField, newTable)
+  }
 }

@@ -6,7 +6,6 @@ import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import jakarta.ws.rs.core.Response
 import java.util.concurrent.ConcurrentHashMap
-import org.springframework.http.HttpStatus
 import org.springframework.security.core.Authentication
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClient
 import org.springframework.security.oauth2.client.registration.ClientRegistration
@@ -15,6 +14,7 @@ import org.springframework.security.oauth2.client.web.OAuth2AuthorizedClientRepo
 import org.springframework.security.oauth2.client.web.reactive.function.client.ServletOAuth2AuthorizedClientExchangeFilterFunction
 import org.springframework.security.oauth2.core.AuthorizationGrantType
 import org.springframework.web.reactive.function.client.WebClient
+import org.springframework.web.reactive.function.client.WebClientResponseException
 import org.springframework.web.reactive.function.client.bodyToMono
 import org.springframework.web.util.UriComponentsBuilder
 import reactor.core.publisher.Mono
@@ -87,8 +87,8 @@ class KeycloakAdminClientImpl(
         .get()
         .uri("/users/{id}", keycloakId)
         .retrieve()
-        .onStatus({ it == HttpStatus.NOT_FOUND }) { Mono.empty() }
         .bodyToMono<UserRepresentation>()
+        .onErrorResume(WebClientResponseException.NotFound::class.java) { Mono.empty() }
         .block()
   }
 
@@ -136,15 +136,13 @@ class KeycloakAdminClientImpl(
   /** Sends a request and retrieves its response as a JAX-RS [Response] with a string entity. */
   private fun WebClient.RequestHeadersSpec<*>.retrieveStringResponse(): Response {
     return exchangeToMono { response ->
-          response
-              .bodyToMono<String>()
-              .flatMap { responseBody ->
-                Mono.just(
-                    Response.status(response.statusCode().value()).entity(responseBody).build()
-                )
-              }
-              .defaultIfEmpty(Response.status(response.statusCode().value()).build())
-        }
+      response
+          .bodyToMono<String>()
+          .flatMap { responseBody ->
+            Mono.just(Response.status(response.statusCode().value()).entity(responseBody).build())
+          }
+          .defaultIfEmpty(Response.status(response.statusCode().value()).build())
+    }
         .block()!!
   }
 
@@ -187,29 +185,29 @@ class KeycloakAdminClientImpl(
   private class InMemoryAuthorizedClientRepository : OAuth2AuthorizedClientRepository {
     private val clients = ConcurrentHashMap<String, OAuth2AuthorizedClient>()
 
-    override fun <T : OAuth2AuthorizedClient?> loadAuthorizedClient(
+    override fun <T : OAuth2AuthorizedClient> loadAuthorizedClient(
         clientRegistrationId: String,
-        principal: Authentication?,
-        request: HttpServletRequest?,
-    ): T {
+        principal: Authentication,
+        request: HttpServletRequest,
+    ): T? {
       @Suppress("UNCHECKED_CAST")
-      return clients[clientRegistrationId] as T
+      return clients[clientRegistrationId] as? T
     }
 
     override fun saveAuthorizedClient(
         authorizedClient: OAuth2AuthorizedClient,
-        principal: Authentication?,
-        request: HttpServletRequest?,
-        response: HttpServletResponse?,
+        principal: Authentication,
+        request: HttpServletRequest,
+        response: HttpServletResponse,
     ) {
       clients[authorizedClient.clientRegistration.registrationId] = authorizedClient
     }
 
     override fun removeAuthorizedClient(
         clientRegistrationId: String,
-        principal: Authentication?,
-        request: HttpServletRequest?,
-        response: HttpServletResponse?,
+        principal: Authentication,
+        request: HttpServletRequest,
+        response: HttpServletResponse,
     ) {
       clients.remove(clientRegistrationId)
     }

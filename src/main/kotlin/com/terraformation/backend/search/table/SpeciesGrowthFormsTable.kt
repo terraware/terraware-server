@@ -6,7 +6,6 @@ import com.terraformation.backend.search.SearchTable
 import com.terraformation.backend.search.SublistField
 import com.terraformation.backend.search.field.SearchField
 import org.jooq.Record
-import org.jooq.SelectJoinStep
 import org.jooq.TableField
 
 class SpeciesGrowthFormsTable(private val tables: SearchTables) : SearchTable() {
@@ -16,7 +15,7 @@ class SpeciesGrowthFormsTable(private val tables: SearchTables) : SearchTable() 
   override val sublists: List<SublistField> by lazy {
     with(tables) {
       listOf(
-          species.asSingleValueSublist("species", SPECIES_GROWTH_FORMS.SPECIES_ID.eq(SPECIES.ID)),
+          species.asSingleValueSublist("species", SPECIES_GROWTH_FORMS.SPECIES_ID, SPECIES.ID),
       )
     }
   }
@@ -26,10 +25,6 @@ class SpeciesGrowthFormsTable(private val tables: SearchTables) : SearchTable() 
           enumField("growthForm", SPECIES_GROWTH_FORMS.GROWTH_FORM_ID),
       )
 
-  override val inheritsVisibilityFrom: SearchTable
-    get() = tables.species
-
-  override fun <T : Record> joinForVisibility(query: SelectJoinStep<T>): SelectJoinStep<T> {
-    return query.join(SPECIES).on(SPECIES_GROWTH_FORMS.SPECIES_ID.eq(SPECIES.ID))
-  }
+  override val visibilitySublistName: String
+    get() = "species"
 }

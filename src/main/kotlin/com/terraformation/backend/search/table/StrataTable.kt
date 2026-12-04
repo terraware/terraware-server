@@ -10,7 +10,6 @@ import com.terraformation.backend.search.SearchTable
 import com.terraformation.backend.search.SublistField
 import com.terraformation.backend.search.field.SearchField
 import org.jooq.Record
-import org.jooq.SelectJoinStep
 import org.jooq.TableField
 
 class StrataTable(private val tables: SearchTables) : SearchTable() {
@@ -22,23 +21,28 @@ class StrataTable(private val tables: SearchTables) : SearchTable() {
       listOf(
           plantingSites.asSingleValueSublist(
               "plantingSite",
-              STRATA.PLANTING_SITE_ID.eq(PLANTING_SITE_SUMMARIES.ID),
+              STRATA.PLANTING_SITE_ID,
+              PLANTING_SITE_SUMMARIES.ID,
           ),
           substrata.asMultiValueSublist(
               "plantingSubzones",
-              STRATA.ID.eq(SUBSTRATA.STRATUM_ID),
+              STRATA.ID,
+              SUBSTRATA.STRATUM_ID,
           ),
           substrata.asMultiValueSublist(
               "substrata",
-              STRATA.ID.eq(SUBSTRATA.STRATUM_ID),
+              STRATA.ID,
+              SUBSTRATA.STRATUM_ID,
           ),
           stratumHistories.asMultiValueSublist(
               "histories",
-              STRATA.ID.eq(STRATUM_HISTORIES.STRATUM_ID),
+              STRATA.ID,
+              STRATUM_HISTORIES.STRATUM_ID,
           ),
           stratumPopulations.asMultiValueSublist(
               "populations",
-              STRATA.ID.eq(STRATUM_POPULATIONS.STRATUM_ID),
+              STRATA.ID,
+              STRATUM_POPULATIONS.STRATUM_ID,
           ),
       )
     }
@@ -54,12 +58,6 @@ class StrataTable(private val tables: SearchTables) : SearchTable() {
           textField("name", STRATA.NAME),
       )
 
-  override val inheritsVisibilityFrom: SearchTable
-    get() = tables.plantingSites
-
-  override fun <T : Record> joinForVisibility(query: SelectJoinStep<T>): SelectJoinStep<T> {
-    return query
-        .join(PLANTING_SITE_SUMMARIES)
-        .on(STRATA.PLANTING_SITE_ID.eq(PLANTING_SITE_SUMMARIES.ID))
-  }
+  override val visibilitySublistName: String
+    get() = "plantingSite"
 }

@@ -1,7 +1,6 @@
 package com.terraformation.backend.seedbank.search
 
 import com.terraformation.backend.RunsAsUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.customer.model.TerrawareUser
 import com.terraformation.backend.db.DatabaseTest
 import com.terraformation.backend.db.default_schema.ConservationCategory
@@ -15,7 +14,6 @@ import com.terraformation.backend.db.seedbank.AccessionState
 import com.terraformation.backend.db.seedbank.CollectionSource
 import com.terraformation.backend.db.seedbank.DataSource
 import com.terraformation.backend.db.seedbank.SeedQuantityUnits
-import com.terraformation.backend.db.seedbank.tables.pojos.AccessionCollectorsRow
 import com.terraformation.backend.db.seedbank.tables.pojos.AccessionsRow
 import com.terraformation.backend.mockUser
 import com.terraformation.backend.search.AndNode
@@ -32,6 +30,7 @@ import io.mockk.every
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneOffset
 import org.junit.jupiter.api.BeforeEach
 
 internal abstract class SearchServiceTest : DatabaseTest(), RunsAsUser {
@@ -45,8 +44,6 @@ internal abstract class SearchServiceTest : DatabaseTest(), RunsAsUser {
   protected val createdTime = Instant.parse(createdTimeString)
   protected val modifiedTimeString = "2021-07-16T23:56:55Z"
   protected val modifiedTime = Instant.parse(modifiedTimeString)
-
-  protected val clock = TestClock()
 
   protected val tables = SearchTables(clock)
   protected val accessionsTable = tables.accessions
@@ -137,6 +134,7 @@ internal abstract class SearchServiceTest : DatabaseTest(), RunsAsUser {
                 number = "XYZ",
                 stateId = AccessionState.InStorage,
                 collectedDate = LocalDate.of(2019, 3, 2),
+                collectedTime = LocalDate.of(2019, 3, 2).atStartOfDay(ZoneOffset.UTC).toInstant(),
                 collectionSiteCity = "city",
                 collectionSiteCountryCode = "UG",
                 collectionSiteCountrySubdivision = "subdivision",
@@ -154,6 +152,11 @@ internal abstract class SearchServiceTest : DatabaseTest(), RunsAsUser {
                 treesCollectedFrom = 1,
             )
         )
+
+    insertAccessionCollector(name = "collector 1")
+    insertAccessionCollector(name = "collector 2")
+    insertAccessionCollector(name = "collector 3")
+
     accessionId2 =
         insertAccession(
             AccessionsRow(
@@ -163,12 +166,6 @@ internal abstract class SearchServiceTest : DatabaseTest(), RunsAsUser {
                 treesCollectedFrom = 2,
             )
         )
-
-    accessionCollectorsDao.insert(
-        AccessionCollectorsRow(accessionId1, 0, "collector 1"),
-        AccessionCollectorsRow(accessionId1, 1, "collector 2"),
-        AccessionCollectorsRow(accessionId1, 2, "collector 3"),
-    )
   }
 
   protected fun searchAccessions(

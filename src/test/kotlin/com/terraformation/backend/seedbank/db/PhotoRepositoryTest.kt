@@ -1,13 +1,14 @@
 package com.terraformation.backend.seedbank.db
 
 import com.terraformation.backend.RunsAsUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.TestEventPublisher
 import com.terraformation.backend.assertIsEventListener
+import com.terraformation.backend.customer.db.ParentFetcher
 import com.terraformation.backend.customer.event.OrganizationDeletionStartedEvent
 import com.terraformation.backend.customer.model.TerrawareUser
 import com.terraformation.backend.db.AccessionNotFoundException
 import com.terraformation.backend.db.DatabaseTest
+import com.terraformation.backend.db.default_schema.FacilityId
 import com.terraformation.backend.db.default_schema.OrganizationId
 import com.terraformation.backend.db.default_schema.tables.pojos.FilesRow
 import com.terraformation.backend.db.seedbank.AccessionId
@@ -23,6 +24,10 @@ import com.terraformation.backend.file.event.FileReferenceDeletedEvent
 import com.terraformation.backend.file.model.FileMetadata
 import com.terraformation.backend.mockUser
 import com.terraformation.backend.onePixelPng
+import com.terraformation.backend.seedbank.event.AccessionPhotoAddedEvent
+import com.terraformation.backend.seedbank.event.AccessionPhotoDeletedEvent
+import com.terraformation.backend.seedbank.event.AccessionPhotoPersistentEvent
+import com.terraformation.backend.seedbank.event.AccessionPhotoReplacedEvent
 import io.mockk.Runs
 import io.mockk.every
 import io.mockk.just
@@ -63,13 +68,13 @@ class PhotoRepositoryTest : DatabaseTest(), RunsAsUser {
   private val filename = "test-photo.jpg"
   private val uploadedTime = ZonedDateTime.of(2021, 2, 3, 4, 5, 6, 0, ZoneOffset.UTC).toInstant()
   private val metadata = FileMetadata.of(contentType, filename, 1L)
-  private val clock = TestClock(uploadedTime)
 
   private val sixPixelPng: ByteArray by lazy {
     javaClass.getResourceAsStream("/file/sixPixels.png").use { it.readAllBytes() }
   }
 
   private lateinit var accessionId: AccessionId
+  private lateinit var facilityId: FacilityId
   private lateinit var organizationId: OrganizationId
   private lateinit var photoStorageUrl: URI
 
@@ -77,6 +82,7 @@ class PhotoRepositoryTest : DatabaseTest(), RunsAsUser {
   fun setUp() {
     accessionStore =
         AccessionStore(
+            mockk(),
             dslContext,
             mockk(),
             mockk(),
@@ -89,6 +95,8 @@ class PhotoRepositoryTest : DatabaseTest(), RunsAsUser {
             mockk(),
             mockk(),
         )
+
+    clock.instant = uploadedTime
 
     every { random.nextLong() } returns 0x0123456789abcdef
     pathGenerator = PathGenerator(random)
@@ -109,11 +117,12 @@ class PhotoRepositoryTest : DatabaseTest(), RunsAsUser {
             dslContext,
             eventPublisher,
             fileService,
+            ParentFetcher(dslContext),
             thumbnailService,
         )
 
     organizationId = insertOrganization()
-    insertFacility()
+    facilityId = insertFacility()
     accessionId = insertAccession(number = accessionNumber)
   }
 
@@ -231,14 +240,100 @@ class PhotoRepositoryTest : DatabaseTest(), RunsAsUser {
     val onePixelFileId = onePixelPhotoRow.id!!
     val sixPixelFileId = sixPixelPhotoRow.id!!
 
+    eventPublisher.clear()
+
     repository.deletePhoto(accessionId, "1.jpg")
 
-    eventPublisher.assertExactEventsPublished(setOf(FileReferenceDeletedEvent(onePixelFileId)))
+    eventPublisher.assertExactEventsPublished(
+        setOf(
+            FileReferenceDeletedEvent(onePixelFileId),
+            AccessionPhotoDeletedEvent(
+                filename = "1.jpg",
+                fileId = onePixelFileId,
+                accessionId = accessionId,
+                facilityId = facilityId,
+                organizationId = organizationId,
+            ),
+        )
+    )
     assertEquals(
         listOf(AccessionPhotosRow(accessionId, sixPixelFileId)),
         accessionPhotosDao.findAll(),
         "Accession photos after deletion",
     )
+  }
+
+  @Test
+  fun `storePhoto with a new filename publishes AccessionPhotoAddedEvent`() {
+    val fileId = repository.storePhoto(accessionId, onePixelPng.inputStream(), metadata)
+
+    eventPublisher.assertEventPublished(
+        AccessionPhotoAddedEvent(
+            filename = filename,
+            contentType = contentType,
+            fileId = fileId,
+            accessionId = accessionId,
+            facilityId = facilityId,
+            organizationId = organizationId,
+        )
+    )
+    eventPublisher.assertEventNotPublished<AccessionPhotoReplacedEvent>()
+  }
+
+  @Test
+  fun `storePhoto reusing an existing filename publishes AccessionPhotoReplacedEvent`() {
+    val oldFileId = repository.storePhoto(accessionId, onePixelPng.inputStream(), metadata)
+    eventPublisher.clear()
+
+    every { random.nextLong() } returns 1
+    val newFileId = repository.storePhoto(accessionId, sixPixelPng.inputStream(), metadata)
+
+    eventPublisher.assertEventPublished(
+        AccessionPhotoReplacedEvent(
+            filename = filename,
+            replacedFileId = oldFileId,
+            fileId = newFileId,
+            accessionId = accessionId,
+            facilityId = facilityId,
+            organizationId = organizationId,
+        )
+    )
+    eventPublisher.assertEventNotPublished<AccessionPhotoAddedEvent>()
+  }
+
+  @Test
+  fun `deletePhoto publishes AccessionPhotoDeletedEvent`() {
+    every { user.canUpdateAccession(any()) } returns true
+
+    val fileId = repository.storePhoto(accessionId, onePixelPng.inputStream(), metadata)
+    eventPublisher.clear()
+
+    repository.deletePhoto(accessionId, filename)
+
+    eventPublisher.assertEventPublished(
+        AccessionPhotoDeletedEvent(
+            filename = filename,
+            fileId = fileId,
+            accessionId = accessionId,
+            facilityId = facilityId,
+            organizationId = organizationId,
+        )
+    )
+  }
+
+  @Test
+  fun `deleteAllPhotos does not publish per-photo accession events`() {
+    every { user.canUpdateAccession(any()) } returns true
+
+    every { random.nextLong() } returns 1L
+    repository.storePhoto(accessionId, onePixelPng.inputStream(), metadata.copy(filename = "1.jpg"))
+    every { random.nextLong() } returns 2L
+    repository.storePhoto(accessionId, onePixelPng.inputStream(), metadata.copy(filename = "2.jpg"))
+    eventPublisher.clear()
+
+    repository.deleteAllPhotos(accessionId)
+
+    eventPublisher.assertEventNotPublished<AccessionPhotoPersistentEvent>()
   }
 
   @Test

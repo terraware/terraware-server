@@ -1,9 +1,7 @@
 package com.terraformation.backend.report.db
 
-import com.fasterxml.jackson.databind.ObjectMapper
-import com.fasterxml.jackson.module.kotlin.readValue
 import com.terraformation.backend.auth.currentUser
-import com.terraformation.backend.customer.db.ParentStore
+import com.terraformation.backend.customer.db.ParentFetcher
 import com.terraformation.backend.customer.model.InternalTagIds
 import com.terraformation.backend.customer.model.requirePermissions
 import com.terraformation.backend.db.FileNotFoundException
@@ -58,6 +56,8 @@ import org.jooq.DSLContext
 import org.jooq.JSONB
 import org.jooq.impl.DSL
 import org.springframework.context.ApplicationEventPublisher
+import tools.jackson.databind.ObjectMapper
+import tools.jackson.module.kotlin.readValue
 
 @Named
 class SeedFundReportStore(
@@ -66,7 +66,7 @@ class SeedFundReportStore(
     private val eventPublisher: ApplicationEventPublisher,
     private val facilitiesDao: FacilitiesDao,
     private val objectMapper: ObjectMapper,
-    private val parentStore: ParentStore,
+    private val parentFetcher: ParentFetcher,
     private val projectsDao: ProjectsDao,
     private val seedFundReportsDao: SeedFundReportsDao,
 ) {
@@ -95,7 +95,7 @@ class SeedFundReportStore(
 
   fun fetchMetadataByProject(projectId: ProjectId): List<SeedFundReportMetadata> {
     val organizationId =
-        parentStore.getOrganizationId(projectId) ?: throw ProjectNotFoundException(projectId)
+        parentFetcher.getOrganizationId(projectId) ?: throw ProjectNotFoundException(projectId)
 
     requirePermissions { listSeedFundReports(organizationId) }
 
@@ -146,13 +146,12 @@ class SeedFundReportStore(
             .orderBy(PROJECTS.ID)
             .fetch()
 
-    val projects =
-        projectSettings.map { record ->
-          val projectId = record[PROJECTS.ID.asNonNullable()]
-          val isEnabled = record[PROJECT_REPORT_SETTINGS.IS_ENABLED]
+    val projects = projectSettings.map { record ->
+      val projectId = record[PROJECTS.ID.asNonNullable()]
+      val isEnabled = record[PROJECT_REPORT_SETTINGS.IS_ENABLED]
 
-          SeedFundReportProjectSettingsModel(projectId, isEnabled != null, isEnabled ?: true)
-        }
+      SeedFundReportProjectSettingsModel(projectId, isEnabled != null, isEnabled ?: true)
+    }
 
     return SeedFundReportSettingsModel(
         isConfigured = organizationSettings != null,
@@ -276,8 +275,9 @@ class SeedFundReportStore(
       projectId: ProjectId? = null,
       body: SeedFundReportBodyModel,
   ): SeedFundReportMetadata {
-    val project =
-        projectId?.let { projectsDao.fetchOneById(it) ?: throw ProjectNotFoundException(it) }
+    val project = projectId?.let {
+      projectsDao.fetchOneById(it) ?: throw ProjectNotFoundException(it)
+    }
     if (project != null && project.organizationId != organizationId) {
       throw ProjectInDifferentOrganizationException()
     }
@@ -373,7 +373,7 @@ class SeedFundReportStore(
     model.projects.forEach { project ->
       requirePermissions { updateProject(project.projectId) }
 
-      val projectOrganizationId = parentStore.getOrganizationId(project.projectId)
+      val projectOrganizationId = parentFetcher.getOrganizationId(project.projectId)
       if (projectOrganizationId != model.organizationId) {
         throw ProjectInDifferentOrganizationException()
       }

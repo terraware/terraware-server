@@ -3,18 +3,21 @@ package com.terraformation.backend.tracking.db.plantingSiteStore
 import com.terraformation.backend.assertSetEquals
 import com.terraformation.backend.customer.event.PlantingSiteTimeZoneChangedEvent
 import com.terraformation.backend.db.ProjectInDifferentOrganizationException
+import com.terraformation.backend.db.tracking.PlotPrecisionLevel
 import com.terraformation.backend.db.tracking.tables.pojos.PlantingSiteHistoriesRow
 import com.terraformation.backend.db.tracking.tables.pojos.PlantingSitesRow
+import com.terraformation.backend.db.tracking.tables.records.PlantingSitesRecord
 import com.terraformation.backend.multiPolygon
 import com.terraformation.backend.point
-import com.terraformation.backend.tracking.event.RateLimitedT0DataAssignedEvent
+import com.terraformation.backend.tracking.event.SurvivalRateIncludesTempPlotsChangedEvent
+import com.terraformation.backend.tracking.event.SurvivalRateIncludesTempPlotsChangedEventValues
 import com.terraformation.backend.tracking.model.PlantingSiteDepth
 import com.terraformation.backend.tracking.model.PlantingSiteModel
 import com.terraformation.backend.util.Turtle
 import io.mockk.every
 import java.math.BigDecimal
 import java.time.ZoneId
-import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -23,6 +26,37 @@ import org.springframework.security.access.AccessDeniedException
 internal class PlantingSiteStoreUpdateSiteTest : BasePlantingSiteStoreTest() {
   @Nested
   inner class UpdatePlantingSite {
+    @Test
+    fun `updates default plot precision level without changing existing strata`() {
+      insertPlantingSite(x = null, defaultPlotPrecisionLevel = PlotPrecisionLevel.Medium)
+      insertStratum()
+      val initialStrata =
+          store.fetchSiteById(inserted.plantingSiteId, PlantingSiteDepth.Stratum).strata
+
+      store.updatePlantingSite(inserted.plantingSiteId) {
+        it.copy(defaultPlotPrecisionLevel = PlotPrecisionLevel.High)
+      }
+
+      assertTableEquals(
+          PlantingSitesRecord(
+              id = inserted.plantingSiteId,
+              organizationId = inserted.organizationId,
+              name = "Site 1",
+              createdBy = inserted.userId,
+              createdTime = clock.instant,
+              modifiedBy = inserted.userId,
+              modifiedTime = clock.instant,
+              survivalRateIncludesTempPlots = false,
+              defaultPlotPrecisionLevelId = PlotPrecisionLevel.High,
+          )
+      )
+      assertEquals(
+          initialStrata,
+          store.fetchSiteById(inserted.plantingSiteId, PlantingSiteDepth.Stratum).strata,
+          "Existing strata",
+      )
+    }
+
     @Test
     fun `updates values`() {
       val initialModel =
@@ -42,7 +76,7 @@ internal class PlantingSiteStoreUpdateSiteTest : BasePlantingSiteStoreTest() {
 
       val newBoundary = Turtle(point(1)).makeMultiPolygon { square(200) }
 
-      store.updatePlantingSite(initialModel.id, emptyList()) { model ->
+      store.updatePlantingSite(initialModel.id) { model ->
         model.copy(
             boundary = newBoundary,
             description = "new description",
@@ -55,7 +89,8 @@ internal class PlantingSiteStoreUpdateSiteTest : BasePlantingSiteStoreTest() {
       assertEquals(
           listOf(
               PlantingSitesRow(
-                  areaHa = BigDecimal("4.0"),
+                  defaultPlotPrecisionLevelId = initialModel.defaultPlotPrecisionLevel,
+                  areaHa = BigDecimal("4.000"),
                   boundary = newBoundary,
                   gridOrigin = initialModel.gridOrigin,
                   id = initialModel.id,
@@ -77,7 +112,7 @@ internal class PlantingSiteStoreUpdateSiteTest : BasePlantingSiteStoreTest() {
       assertSetEquals(
           setOf(
               PlantingSiteHistoriesRow(
-                  areaHa = BigDecimal("1.0"),
+                  areaHa = BigDecimal("1.000"),
                   boundary = initialModel.boundary,
                   createdBy = user.userId,
                   createdTime = createdTime,
@@ -85,7 +120,7 @@ internal class PlantingSiteStoreUpdateSiteTest : BasePlantingSiteStoreTest() {
                   plantingSiteId = initialModel.id,
               ),
               PlantingSiteHistoriesRow(
-                  areaHa = BigDecimal("4.0"),
+                  areaHa = BigDecimal("4.000"),
                   boundary = newBoundary,
                   createdBy = user.userId,
                   createdTime = clock.instant,
@@ -97,14 +132,30 @@ internal class PlantingSiteStoreUpdateSiteTest : BasePlantingSiteStoreTest() {
           "Planting site histories",
       )
 
-      rateLimitedEventPublisher.assertEventPublished(
-          RateLimitedT0DataAssignedEvent(
+      eventPublisher.assertEventPublished(
+          SurvivalRateIncludesTempPlotsChangedEvent(
+              changedFrom =
+                  SurvivalRateIncludesTempPlotsChangedEventValues(
+                      survivalRateIncludesTempPlots = false
+                  ),
+              changedTo =
+                  SurvivalRateIncludesTempPlotsChangedEventValues(
+                      survivalRateIncludesTempPlots = true
+                  ),
               organizationId = organizationId,
               plantingSiteId = initialModel.id,
-              previousSiteTempSetting = false,
-              newSiteTempSetting = true,
+              plantingSiteName = "new name",
           )
       )
+    }
+
+    @Test
+    fun `does not publish event if survival rate temp plots setting not updated`() {
+      val plantingSiteId = insertPlantingSite()
+
+      store.updatePlantingSite(plantingSiteId) { it.copy(description = "edited") }
+
+      eventPublisher.assertEventNotPublished<SurvivalRateIncludesTempPlotsChangedEvent>()
     }
 
     @Test
@@ -112,9 +163,7 @@ internal class PlantingSiteStoreUpdateSiteTest : BasePlantingSiteStoreTest() {
       val plantingSiteId = insertPlantingSite(boundary = multiPolygon(1))
       insertStratum()
 
-      store.updatePlantingSite(plantingSiteId, emptyList()) { model ->
-        model.copy(boundary = multiPolygon(2))
-      }
+      store.updatePlantingSite(plantingSiteId) { model -> model.copy(boundary = multiPolygon(2)) }
 
       assertEquals(multiPolygon(1), plantingSitesDao.findAll().first().boundary)
     }
@@ -125,7 +174,7 @@ internal class PlantingSiteStoreUpdateSiteTest : BasePlantingSiteStoreTest() {
       val initialModel = store.fetchSiteById(plantingSiteId, PlantingSiteDepth.Site)
       val newTimeZone = ZoneId.of("Europe/Paris")
 
-      store.updatePlantingSite(plantingSiteId, emptyList()) { it.copy(timeZone = newTimeZone) }
+      store.updatePlantingSite(plantingSiteId) { it.copy(timeZone = newTimeZone) }
 
       val expectedEvent =
           PlantingSiteTimeZoneChangedEvent(
@@ -141,7 +190,7 @@ internal class PlantingSiteStoreUpdateSiteTest : BasePlantingSiteStoreTest() {
     fun `does not publish event if time zone not updated`() {
       val plantingSiteId = insertPlantingSite(timeZone = timeZone)
 
-      store.updatePlantingSite(plantingSiteId, emptyList()) { it.copy(description = "edited") }
+      store.updatePlantingSite(plantingSiteId) { it.copy(description = "edited") }
 
       eventPublisher.assertEventNotPublished(PlantingSiteTimeZoneChangedEvent::class.java)
     }
@@ -152,9 +201,7 @@ internal class PlantingSiteStoreUpdateSiteTest : BasePlantingSiteStoreTest() {
 
       every { user.canUpdatePlantingSite(any()) } returns false
 
-      assertThrows<AccessDeniedException> {
-        store.updatePlantingSite(plantingSiteId, emptyList()) { it }
-      }
+      assertThrows<AccessDeniedException> { store.updatePlantingSite(plantingSiteId) { it } }
     }
 
     @Test
@@ -164,9 +211,7 @@ internal class PlantingSiteStoreUpdateSiteTest : BasePlantingSiteStoreTest() {
       val otherOrgProjectId = insertProject()
 
       assertThrows<ProjectInDifferentOrganizationException> {
-        store.updatePlantingSite(plantingSiteId, emptyList()) {
-          it.copy(projectId = otherOrgProjectId)
-        }
+        store.updatePlantingSite(plantingSiteId) { it.copy(projectId = otherOrgProjectId) }
       }
     }
   }

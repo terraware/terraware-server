@@ -8,7 +8,6 @@ import com.terraformation.backend.search.SearchTable
 import com.terraformation.backend.search.SublistField
 import com.terraformation.backend.search.field.SearchField
 import org.jooq.Record
-import org.jooq.SelectJoinStep
 import org.jooq.TableField
 
 class ViabilityTestsTable(private val tables: SearchTables) : SearchTable() {
@@ -20,11 +19,13 @@ class ViabilityTestsTable(private val tables: SearchTables) : SearchTable() {
       listOf(
           accessions.asSingleValueSublist(
               "accession",
-              VIABILITY_TESTS.ACCESSION_ID.eq(ACCESSIONS.ID),
+              VIABILITY_TESTS.ACCESSION_ID,
+              ACCESSIONS.ID,
           ),
           viabilityTestResults.asMultiValueSublist(
               "viabilityTestResults",
-              VIABILITY_TESTS.ID.eq(VIABILITY_TEST_RESULTS.TEST_ID),
+              VIABILITY_TESTS.ID,
+              VIABILITY_TEST_RESULTS.TEST_ID,
           ),
       )
     }
@@ -47,10 +48,6 @@ class ViabilityTestsTable(private val tables: SearchTables) : SearchTable() {
           integerField("viabilityPercent", VIABILITY_TESTS.TOTAL_PERCENT_GERMINATED),
       )
 
-  override val inheritsVisibilityFrom: SearchTable
-    get() = tables.accessions
-
-  override fun <T : Record> joinForVisibility(query: SelectJoinStep<T>): SelectJoinStep<T> {
-    return query.join(ACCESSIONS).on(VIABILITY_TESTS.ACCESSION_ID.eq(ACCESSIONS.ID))
-  }
+  override val visibilitySublistName: String
+    get() = "accession"
 }

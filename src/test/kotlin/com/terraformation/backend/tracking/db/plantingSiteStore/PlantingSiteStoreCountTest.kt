@@ -8,7 +8,8 @@ import com.terraformation.backend.tracking.model.PlantingSiteReportedPlantTotals
 import io.mockk.every
 import java.math.BigDecimal
 import kotlin.math.roundToInt
-import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -24,7 +25,6 @@ internal class PlantingSiteStoreCountTest : BasePlantingSiteStoreTest() {
           PlantingSiteReportedPlantTotals(
               id = plantingSiteId,
               strata = emptyList(),
-              plantsSinceLastObservation = 0,
               species = emptyList(),
               totalPlants = 0,
               totalSpecies = 0,
@@ -39,19 +39,18 @@ internal class PlantingSiteStoreCountTest : BasePlantingSiteStoreTest() {
     fun `returns site-level totals for sites without strata`() {
       val plantingSiteId = insertPlantingSite()
       val speciesId1 = insertSpecies()
-      insertPlantingSitePopulation(plantsSinceLastObservation = 1, totalPlants = 10)
+      insertPlantingSitePopulation(totalPlants = 10)
       val speciesId2 = insertSpecies()
-      insertPlantingSitePopulation(plantsSinceLastObservation = 2, totalPlants = 20)
+      insertPlantingSitePopulation(totalPlants = 20)
 
       val expected =
           PlantingSiteReportedPlantTotals(
               id = plantingSiteId,
               strata = emptyList(),
-              plantsSinceLastObservation = 3,
               species =
                   listOf(
-                      PlantingSiteReportedPlantTotals.Species(speciesId1, 1, 10),
-                      PlantingSiteReportedPlantTotals.Species(speciesId2, 2, 20),
+                      PlantingSiteReportedPlantTotals.Species(speciesId1, 10),
+                      PlantingSiteReportedPlantTotals.Species(speciesId2, 20),
                   ),
               totalPlants = 30,
               totalSpecies = 2,
@@ -67,31 +66,32 @@ internal class PlantingSiteStoreCountTest : BasePlantingSiteStoreTest() {
     fun `returns correct stratum-level and substratum-level totals`() {
       val plantingSiteId = insertPlantingSite()
 
-      val stratumId1 = insertStratum(areaHa = BigDecimal(10), targetPlantingDensity = BigDecimal(2))
+      val stratumId1 =
+          insertStratum(areaHa = BigDecimal(10), initialPlantingDensity = BigDecimal(2))
       val substratumId1a = insertSubstratum()
       val speciesId1 = insertSpecies()
-      insertSubstratumPopulation(plantsSinceLastObservation = 2, totalPlants = 5)
-      insertStratumPopulation(plantsSinceLastObservation = 3, totalPlants = 10)
-      insertPlantingSitePopulation(plantsSinceLastObservation = 3, totalPlants = 10)
+      insertSubstratumPopulation(totalPlants = 5)
+      insertStratumPopulation(totalPlants = 10)
+      insertPlantingSitePopulation(totalPlants = 10)
       val substratumId1b = insertSubstratum()
-      insertSubstratumPopulation(plantsSinceLastObservation = 1, totalPlants = 5)
+      insertSubstratumPopulation(totalPlants = 5)
       val speciesId2 = insertSpecies()
-      insertSubstratumPopulation(plantsSinceLastObservation = 2, totalPlants = 20)
-      insertStratumPopulation(plantsSinceLastObservation = 2, totalPlants = 20)
+      insertSubstratumPopulation(totalPlants = 20)
+      insertStratumPopulation(totalPlants = 20)
 
       val stratumId2 =
-          insertStratum(areaHa = BigDecimal(101), targetPlantingDensity = BigDecimal(4))
+          insertStratum(areaHa = BigDecimal(101), initialPlantingDensity = BigDecimal(4))
       val substratumId2 = insertSubstratum()
-      insertSubstratumPopulation(plantsSinceLastObservation = 4, totalPlants = 50)
-      insertStratumPopulation(plantsSinceLastObservation = 4, totalPlants = 40)
-      insertPlantingSitePopulation(plantsSinceLastObservation = 6, totalPlants = 60)
+      insertSubstratumPopulation(totalPlants = 50)
+      insertStratumPopulation(totalPlants = 40)
+      insertPlantingSitePopulation(totalPlants = 60)
       val speciesId3 = insertSpecies()
-      insertSubstratumPopulation(plantsSinceLastObservation = 8, totalPlants = 55)
-      insertStratumPopulation(plantsSinceLastObservation = 7, totalPlants = 70)
-      insertPlantingSitePopulation(plantsSinceLastObservation = 8, totalPlants = 80)
+      insertSubstratumPopulation(totalPlants = 55)
+      insertStratumPopulation(totalPlants = 70)
+      insertPlantingSitePopulation(totalPlants = 80)
 
       val emptyStratumId =
-          insertStratum(areaHa = BigDecimal(50), targetPlantingDensity = BigDecimal(5))
+          insertStratum(areaHa = BigDecimal(50), initialPlantingDensity = BigDecimal(5))
       val emptySubstratumId = insertSubstratum()
 
       // Note that the stratum/substratum/site totals don't all add up correctly here; that's
@@ -102,142 +102,129 @@ internal class PlantingSiteStoreCountTest : BasePlantingSiteStoreTest() {
               id = plantingSiteId,
               strata =
                   listOf(
-                      PlantingSiteReportedPlantTotals.Stratum(
-                          id = stratumId1,
-                          plantsSinceLastObservation = 5,
-                          species =
-                              listOf(
-                                  PlantingSiteReportedPlantTotals.Species(
-                                      id = speciesId1,
-                                      plantsSinceLastObservation = 3,
-                                      totalPlants = 10,
-                                  ),
-                                  PlantingSiteReportedPlantTotals.Species(
-                                      id = speciesId2,
-                                      plantsSinceLastObservation = 2,
-                                      totalPlants = 20,
-                                  ),
-                              ),
-                          targetPlants = 20,
-                          totalPlants = 30,
-                          totalSpecies = 2,
-                          substrata =
-                              listOf(
-                                  PlantingSiteReportedPlantTotals.Substratum(
-                                      id = substratumId1a,
-                                      plantsSinceLastObservation = 2,
-                                      species =
-                                          listOf(
-                                              PlantingSiteReportedPlantTotals.Species(
-                                                  id = speciesId1,
-                                                  plantsSinceLastObservation = 2,
-                                                  totalPlants = 5,
-                                              )
+                          PlantingSiteReportedPlantTotals.Stratum(
+                              id = stratumId1,
+                              species =
+                                  listOf(
+                                          PlantingSiteReportedPlantTotals.Species(
+                                              id = speciesId1,
+                                              totalPlants = 10,
                                           ),
-                                      totalPlants = 5,
-                                      totalSpecies = 1,
-                                  ),
-                                  PlantingSiteReportedPlantTotals.Substratum(
-                                      id = substratumId1b,
-                                      plantsSinceLastObservation = 3,
-                                      species =
-                                          listOf(
-                                              PlantingSiteReportedPlantTotals.Species(
-                                                  id = speciesId1,
-                                                  plantsSinceLastObservation = 1,
-                                                  totalPlants = 5,
-                                              ),
-                                              PlantingSiteReportedPlantTotals.Species(
-                                                  id = speciesId2,
-                                                  plantsSinceLastObservation = 2,
-                                                  totalPlants = 20,
-                                              ),
+                                          PlantingSiteReportedPlantTotals.Species(
+                                              id = speciesId2,
+                                              totalPlants = 20,
                                           ),
-                                      totalPlants = 25,
-                                      totalSpecies = 2,
-                                  ),
-                              ),
-                      ),
-                      PlantingSiteReportedPlantTotals.Stratum(
-                          id = stratumId2,
-                          plantsSinceLastObservation = 11,
-                          species =
-                              listOf(
-                                  PlantingSiteReportedPlantTotals.Species(
-                                      id = speciesId2,
-                                      plantsSinceLastObservation = 4,
-                                      totalPlants = 40,
-                                  ),
-                                  PlantingSiteReportedPlantTotals.Species(
-                                      id = speciesId3,
-                                      plantsSinceLastObservation = 7,
-                                      totalPlants = 70,
-                                  ),
-                              ),
-                          targetPlants = 404,
-                          totalPlants = 110,
-                          totalSpecies = 2,
-                          substrata =
-                              listOf(
-                                  PlantingSiteReportedPlantTotals.Substratum(
-                                      id = substratumId2,
-                                      plantsSinceLastObservation = 12,
-                                      species =
-                                          listOf(
-                                              PlantingSiteReportedPlantTotals.Species(
-                                                  id = speciesId2,
-                                                  plantsSinceLastObservation = 4,
-                                                  totalPlants = 50,
-                                              ),
-                                              PlantingSiteReportedPlantTotals.Species(
-                                                  id = speciesId3,
-                                                  plantsSinceLastObservation = 8,
-                                                  totalPlants = 55,
-                                              ),
+                                      )
+                                      .sortedBy { it.id },
+                              targetPlants = 20,
+                              totalPlants = 30,
+                              totalSpecies = 2,
+                              substrata =
+                                  listOf(
+                                          PlantingSiteReportedPlantTotals.Substratum(
+                                              id = substratumId1a,
+                                              species =
+                                                  listOf(
+                                                      PlantingSiteReportedPlantTotals.Species(
+                                                          id = speciesId1,
+                                                          totalPlants = 5,
+                                                      )
+                                                  ),
+                                              totalPlants = 5,
+                                              totalSpecies = 1,
                                           ),
-                                      totalPlants = 105,
-                                      totalSpecies = 2,
-                                  )
-                              ),
-                      ),
-                      PlantingSiteReportedPlantTotals.Stratum(
-                          id = emptyStratumId,
-                          plantsSinceLastObservation = 0,
-                          substrata =
-                              listOf(
-                                  PlantingSiteReportedPlantTotals.Substratum(
-                                      id = emptySubstratumId,
-                                      plantsSinceLastObservation = 0,
-                                      species = emptyList(),
-                                      totalSpecies = 0,
-                                      totalPlants = 0,
-                                  )
-                              ),
-                          species = emptyList(),
-                          targetPlants = 250,
-                          totalSpecies = 0,
-                          totalPlants = 0,
-                      ),
-                  ),
-              plantsSinceLastObservation = 17,
+                                          PlantingSiteReportedPlantTotals.Substratum(
+                                              id = substratumId1b,
+                                              species =
+                                                  listOf(
+                                                          PlantingSiteReportedPlantTotals.Species(
+                                                              id = speciesId1,
+                                                              totalPlants = 5,
+                                                          ),
+                                                          PlantingSiteReportedPlantTotals.Species(
+                                                              id = speciesId2,
+                                                              totalPlants = 20,
+                                                          ),
+                                                      )
+                                                      .sortedBy { it.id },
+                                              totalPlants = 25,
+                                              totalSpecies = 2,
+                                          ),
+                                      )
+                                      .sortedBy { it.id },
+                          ),
+                          PlantingSiteReportedPlantTotals.Stratum(
+                              id = stratumId2,
+                              species =
+                                  listOf(
+                                          PlantingSiteReportedPlantTotals.Species(
+                                              id = speciesId2,
+                                              totalPlants = 40,
+                                          ),
+                                          PlantingSiteReportedPlantTotals.Species(
+                                              id = speciesId3,
+                                              totalPlants = 70,
+                                          ),
+                                      )
+                                      .sortedBy { it.id },
+                              targetPlants = 404,
+                              totalPlants = 110,
+                              totalSpecies = 2,
+                              substrata =
+                                  listOf(
+                                      PlantingSiteReportedPlantTotals.Substratum(
+                                          id = substratumId2,
+                                          species =
+                                              listOf(
+                                                      PlantingSiteReportedPlantTotals.Species(
+                                                          id = speciesId2,
+                                                          totalPlants = 50,
+                                                      ),
+                                                      PlantingSiteReportedPlantTotals.Species(
+                                                          id = speciesId3,
+                                                          totalPlants = 55,
+                                                      ),
+                                                  )
+                                                  .sortedBy { it.id },
+                                          totalPlants = 105,
+                                          totalSpecies = 2,
+                                      )
+                                  ),
+                          ),
+                          PlantingSiteReportedPlantTotals.Stratum(
+                              id = emptyStratumId,
+                              substrata =
+                                  listOf(
+                                      PlantingSiteReportedPlantTotals.Substratum(
+                                          id = emptySubstratumId,
+                                          species = emptyList(),
+                                          totalSpecies = 0,
+                                          totalPlants = 0,
+                                      )
+                                  ),
+                              species = emptyList(),
+                              targetPlants = 250,
+                              totalSpecies = 0,
+                              totalPlants = 0,
+                          ),
+                      )
+                      .sortedBy { it.id },
               species =
                   listOf(
-                      PlantingSiteReportedPlantTotals.Species(
-                          id = speciesId1,
-                          plantsSinceLastObservation = 3,
-                          totalPlants = 10,
-                      ),
-                      PlantingSiteReportedPlantTotals.Species(
-                          id = speciesId2,
-                          plantsSinceLastObservation = 6,
-                          totalPlants = 60,
-                      ),
-                      PlantingSiteReportedPlantTotals.Species(
-                          id = speciesId3,
-                          plantsSinceLastObservation = 8,
-                          totalPlants = 80,
-                      ),
-                  ),
+                          PlantingSiteReportedPlantTotals.Species(
+                              id = speciesId1,
+                              totalPlants = 10,
+                          ),
+                          PlantingSiteReportedPlantTotals.Species(
+                              id = speciesId2,
+                              totalPlants = 60,
+                          ),
+                          PlantingSiteReportedPlantTotals.Species(
+                              id = speciesId3,
+                              totalPlants = 80,
+                          ),
+                      )
+                      .sortedBy { it.id },
               totalPlants = 150,
               totalSpecies = 3,
           )
@@ -274,31 +261,32 @@ internal class PlantingSiteStoreCountTest : BasePlantingSiteStoreTest() {
     fun `returns correct stratum-level and substratum-level totals`() {
       val plantingSiteId = insertPlantingSite()
 
-      val stratumId1 = insertStratum(areaHa = BigDecimal(10), targetPlantingDensity = BigDecimal(2))
+      val stratumId1 =
+          insertStratum(areaHa = BigDecimal(10), initialPlantingDensity = BigDecimal(2))
       val substratumId1a = insertSubstratum()
       val speciesId1 = insertSpecies()
-      insertSubstratumPopulation(plantsSinceLastObservation = 2, totalPlants = 5)
-      insertStratumPopulation(plantsSinceLastObservation = 3, totalPlants = 10)
-      insertPlantingSitePopulation(plantsSinceLastObservation = 3, totalPlants = 10)
+      insertSubstratumPopulation(totalPlants = 5)
+      insertStratumPopulation(totalPlants = 10)
+      insertPlantingSitePopulation(totalPlants = 10)
       val substratumId1b = insertSubstratum()
-      insertSubstratumPopulation(plantsSinceLastObservation = 1, totalPlants = 5)
+      insertSubstratumPopulation(totalPlants = 5)
       val speciesId2 = insertSpecies()
-      insertSubstratumPopulation(plantsSinceLastObservation = 2, totalPlants = 20)
-      insertStratumPopulation(plantsSinceLastObservation = 2, totalPlants = 20)
+      insertSubstratumPopulation(totalPlants = 20)
+      insertStratumPopulation(totalPlants = 20)
 
       val stratumId2 =
-          insertStratum(areaHa = BigDecimal(101), targetPlantingDensity = BigDecimal(4))
+          insertStratum(areaHa = BigDecimal(101), initialPlantingDensity = BigDecimal(4))
       val substratumId2 = insertSubstratum()
-      insertSubstratumPopulation(plantsSinceLastObservation = 4, totalPlants = 50)
-      insertStratumPopulation(plantsSinceLastObservation = 4, totalPlants = 40)
-      insertPlantingSitePopulation(plantsSinceLastObservation = 6, totalPlants = 60)
+      insertSubstratumPopulation(totalPlants = 50)
+      insertStratumPopulation(totalPlants = 40)
+      insertPlantingSitePopulation(totalPlants = 60)
       val speciesId3 = insertSpecies()
-      insertSubstratumPopulation(plantsSinceLastObservation = 8, totalPlants = 55)
-      insertStratumPopulation(plantsSinceLastObservation = 7, totalPlants = 70)
-      insertPlantingSitePopulation(plantsSinceLastObservation = 8, totalPlants = 80)
+      insertSubstratumPopulation(totalPlants = 55)
+      insertStratumPopulation(totalPlants = 70)
+      insertPlantingSitePopulation(totalPlants = 80)
 
       val emptyStratumId =
-          insertStratum(areaHa = BigDecimal(50), targetPlantingDensity = BigDecimal(5))
+          insertStratum(areaHa = BigDecimal(50), initialPlantingDensity = BigDecimal(5))
       val emptySubstratumId = insertSubstratum()
 
       // planting site in the same organization with no plantings
@@ -316,17 +304,14 @@ internal class PlantingSiteStoreCountTest : BasePlantingSiteStoreTest() {
                       listOf(
                           PlantingSiteReportedPlantTotals.Stratum(
                               id = stratumId1,
-                              plantsSinceLastObservation = 5,
                               species =
                                   listOf(
                                       PlantingSiteReportedPlantTotals.Species(
                                           id = speciesId1,
-                                          plantsSinceLastObservation = 3,
                                           totalPlants = 10,
                                       ),
                                       PlantingSiteReportedPlantTotals.Species(
                                           id = speciesId2,
-                                          plantsSinceLastObservation = 2,
                                           totalPlants = 20,
                                       ),
                                   ),
@@ -337,12 +322,10 @@ internal class PlantingSiteStoreCountTest : BasePlantingSiteStoreTest() {
                                   listOf(
                                       PlantingSiteReportedPlantTotals.Substratum(
                                           id = substratumId1a,
-                                          plantsSinceLastObservation = 2,
                                           species =
                                               listOf(
                                                   PlantingSiteReportedPlantTotals.Species(
                                                       id = speciesId1,
-                                                      plantsSinceLastObservation = 2,
                                                       totalPlants = 5,
                                                   )
                                               ),
@@ -351,17 +334,14 @@ internal class PlantingSiteStoreCountTest : BasePlantingSiteStoreTest() {
                                       ),
                                       PlantingSiteReportedPlantTotals.Substratum(
                                           id = substratumId1b,
-                                          plantsSinceLastObservation = 3,
                                           species =
                                               listOf(
                                                   PlantingSiteReportedPlantTotals.Species(
                                                       id = speciesId1,
-                                                      plantsSinceLastObservation = 1,
                                                       totalPlants = 5,
                                                   ),
                                                   PlantingSiteReportedPlantTotals.Species(
                                                       id = speciesId2,
-                                                      plantsSinceLastObservation = 2,
                                                       totalPlants = 20,
                                                   ),
                                               ),
@@ -372,17 +352,14 @@ internal class PlantingSiteStoreCountTest : BasePlantingSiteStoreTest() {
                           ),
                           PlantingSiteReportedPlantTotals.Stratum(
                               id = stratumId2,
-                              plantsSinceLastObservation = 11,
                               species =
                                   listOf(
                                       PlantingSiteReportedPlantTotals.Species(
                                           id = speciesId2,
-                                          plantsSinceLastObservation = 4,
                                           totalPlants = 40,
                                       ),
                                       PlantingSiteReportedPlantTotals.Species(
                                           id = speciesId3,
-                                          plantsSinceLastObservation = 7,
                                           totalPlants = 70,
                                       ),
                                   ),
@@ -393,17 +370,14 @@ internal class PlantingSiteStoreCountTest : BasePlantingSiteStoreTest() {
                                   listOf(
                                       PlantingSiteReportedPlantTotals.Substratum(
                                           id = substratumId2,
-                                          plantsSinceLastObservation = 12,
                                           species =
                                               listOf(
                                                   PlantingSiteReportedPlantTotals.Species(
                                                       id = speciesId2,
-                                                      plantsSinceLastObservation = 4,
                                                       totalPlants = 50,
                                                   ),
                                                   PlantingSiteReportedPlantTotals.Species(
                                                       id = speciesId3,
-                                                      plantsSinceLastObservation = 8,
                                                       totalPlants = 55,
                                                   ),
                                               ),
@@ -414,12 +388,10 @@ internal class PlantingSiteStoreCountTest : BasePlantingSiteStoreTest() {
                           ),
                           PlantingSiteReportedPlantTotals.Stratum(
                               id = emptyStratumId,
-                              plantsSinceLastObservation = 0,
                               substrata =
                                   listOf(
                                       PlantingSiteReportedPlantTotals.Substratum(
                                           id = emptySubstratumId,
-                                          plantsSinceLastObservation = 0,
                                           species = emptyList(),
                                           totalSpecies = 0,
                                           totalPlants = 0,
@@ -431,22 +403,18 @@ internal class PlantingSiteStoreCountTest : BasePlantingSiteStoreTest() {
                               totalPlants = 0,
                           ),
                       ),
-                  plantsSinceLastObservation = 17,
                   species =
                       listOf(
                           PlantingSiteReportedPlantTotals.Species(
                               id = speciesId1,
-                              plantsSinceLastObservation = 3,
                               totalPlants = 10,
                           ),
                           PlantingSiteReportedPlantTotals.Species(
                               id = speciesId2,
-                              plantsSinceLastObservation = 6,
                               totalPlants = 60,
                           ),
                           PlantingSiteReportedPlantTotals.Species(
                               id = speciesId3,
-                              plantsSinceLastObservation = 8,
                               totalPlants = 80,
                           ),
                       ),
@@ -456,7 +424,6 @@ internal class PlantingSiteStoreCountTest : BasePlantingSiteStoreTest() {
               PlantingSiteReportedPlantTotals(
                   id = otherPlantingSiteId,
                   strata = emptyList(),
-                  plantsSinceLastObservation = 0,
                   species = emptyList(),
                   totalPlants = 0,
                   totalSpecies = 0,
@@ -476,31 +443,32 @@ internal class PlantingSiteStoreCountTest : BasePlantingSiteStoreTest() {
       val projectId = insertProject()
       val plantingSiteId = insertPlantingSite(projectId = projectId)
 
-      val stratumId1 = insertStratum(areaHa = BigDecimal(10), targetPlantingDensity = BigDecimal(2))
+      val stratumId1 =
+          insertStratum(areaHa = BigDecimal(10), initialPlantingDensity = BigDecimal(2))
       val substratumId1a = insertSubstratum()
       val speciesId1 = insertSpecies()
-      insertSubstratumPopulation(plantsSinceLastObservation = 2, totalPlants = 5)
-      insertStratumPopulation(plantsSinceLastObservation = 3, totalPlants = 10)
-      insertPlantingSitePopulation(plantsSinceLastObservation = 3, totalPlants = 10)
+      insertSubstratumPopulation(totalPlants = 5)
+      insertStratumPopulation(totalPlants = 10)
+      insertPlantingSitePopulation(totalPlants = 10)
       val substratumId1b = insertSubstratum()
-      insertSubstratumPopulation(plantsSinceLastObservation = 1, totalPlants = 5)
+      insertSubstratumPopulation(totalPlants = 5)
       val speciesId2 = insertSpecies()
-      insertSubstratumPopulation(plantsSinceLastObservation = 2, totalPlants = 20)
-      insertStratumPopulation(plantsSinceLastObservation = 2, totalPlants = 20)
+      insertSubstratumPopulation(totalPlants = 20)
+      insertStratumPopulation(totalPlants = 20)
 
       val stratumId2 =
-          insertStratum(areaHa = BigDecimal(101), targetPlantingDensity = BigDecimal(4))
+          insertStratum(areaHa = BigDecimal(101), initialPlantingDensity = BigDecimal(4))
       val substratumId2 = insertSubstratum()
-      insertSubstratumPopulation(plantsSinceLastObservation = 4, totalPlants = 50)
-      insertStratumPopulation(plantsSinceLastObservation = 4, totalPlants = 40)
-      insertPlantingSitePopulation(plantsSinceLastObservation = 6, totalPlants = 60)
+      insertSubstratumPopulation(totalPlants = 50)
+      insertStratumPopulation(totalPlants = 40)
+      insertPlantingSitePopulation(totalPlants = 60)
       val speciesId3 = insertSpecies()
-      insertSubstratumPopulation(plantsSinceLastObservation = 8, totalPlants = 55)
-      insertStratumPopulation(plantsSinceLastObservation = 7, totalPlants = 70)
-      insertPlantingSitePopulation(plantsSinceLastObservation = 8, totalPlants = 80)
+      insertSubstratumPopulation(totalPlants = 55)
+      insertStratumPopulation(totalPlants = 70)
+      insertPlantingSitePopulation(totalPlants = 80)
 
       val emptyStratumId =
-          insertStratum(areaHa = BigDecimal(50), targetPlantingDensity = BigDecimal(5))
+          insertStratum(areaHa = BigDecimal(50), initialPlantingDensity = BigDecimal(5))
       val emptySubstratumId = insertSubstratum()
 
       // planting site in the same project with no plantings
@@ -518,17 +486,14 @@ internal class PlantingSiteStoreCountTest : BasePlantingSiteStoreTest() {
                       listOf(
                           PlantingSiteReportedPlantTotals.Stratum(
                               id = stratumId1,
-                              plantsSinceLastObservation = 5,
                               species =
                                   listOf(
                                       PlantingSiteReportedPlantTotals.Species(
                                           id = speciesId1,
-                                          plantsSinceLastObservation = 3,
                                           totalPlants = 10,
                                       ),
                                       PlantingSiteReportedPlantTotals.Species(
                                           id = speciesId2,
-                                          plantsSinceLastObservation = 2,
                                           totalPlants = 20,
                                       ),
                                   ),
@@ -539,12 +504,10 @@ internal class PlantingSiteStoreCountTest : BasePlantingSiteStoreTest() {
                                   listOf(
                                       PlantingSiteReportedPlantTotals.Substratum(
                                           id = substratumId1a,
-                                          plantsSinceLastObservation = 2,
                                           species =
                                               listOf(
                                                   PlantingSiteReportedPlantTotals.Species(
                                                       id = speciesId1,
-                                                      plantsSinceLastObservation = 2,
                                                       totalPlants = 5,
                                                   )
                                               ),
@@ -553,17 +516,14 @@ internal class PlantingSiteStoreCountTest : BasePlantingSiteStoreTest() {
                                       ),
                                       PlantingSiteReportedPlantTotals.Substratum(
                                           id = substratumId1b,
-                                          plantsSinceLastObservation = 3,
                                           species =
                                               listOf(
                                                   PlantingSiteReportedPlantTotals.Species(
                                                       id = speciesId1,
-                                                      plantsSinceLastObservation = 1,
                                                       totalPlants = 5,
                                                   ),
                                                   PlantingSiteReportedPlantTotals.Species(
                                                       id = speciesId2,
-                                                      plantsSinceLastObservation = 2,
                                                       totalPlants = 20,
                                                   ),
                                               ),
@@ -574,17 +534,14 @@ internal class PlantingSiteStoreCountTest : BasePlantingSiteStoreTest() {
                           ),
                           PlantingSiteReportedPlantTotals.Stratum(
                               id = stratumId2,
-                              plantsSinceLastObservation = 11,
                               species =
                                   listOf(
                                       PlantingSiteReportedPlantTotals.Species(
                                           id = speciesId2,
-                                          plantsSinceLastObservation = 4,
                                           totalPlants = 40,
                                       ),
                                       PlantingSiteReportedPlantTotals.Species(
                                           id = speciesId3,
-                                          plantsSinceLastObservation = 7,
                                           totalPlants = 70,
                                       ),
                                   ),
@@ -595,17 +552,14 @@ internal class PlantingSiteStoreCountTest : BasePlantingSiteStoreTest() {
                                   listOf(
                                       PlantingSiteReportedPlantTotals.Substratum(
                                           id = substratumId2,
-                                          plantsSinceLastObservation = 12,
                                           species =
                                               listOf(
                                                   PlantingSiteReportedPlantTotals.Species(
                                                       id = speciesId2,
-                                                      plantsSinceLastObservation = 4,
                                                       totalPlants = 50,
                                                   ),
                                                   PlantingSiteReportedPlantTotals.Species(
                                                       id = speciesId3,
-                                                      plantsSinceLastObservation = 8,
                                                       totalPlants = 55,
                                                   ),
                                               ),
@@ -616,12 +570,10 @@ internal class PlantingSiteStoreCountTest : BasePlantingSiteStoreTest() {
                           ),
                           PlantingSiteReportedPlantTotals.Stratum(
                               id = emptyStratumId,
-                              plantsSinceLastObservation = 0,
                               substrata =
                                   listOf(
                                       PlantingSiteReportedPlantTotals.Substratum(
                                           id = emptySubstratumId,
-                                          plantsSinceLastObservation = 0,
                                           species = emptyList(),
                                           totalSpecies = 0,
                                           totalPlants = 0,
@@ -633,22 +585,18 @@ internal class PlantingSiteStoreCountTest : BasePlantingSiteStoreTest() {
                               totalPlants = 0,
                           ),
                       ),
-                  plantsSinceLastObservation = 17,
                   species =
                       listOf(
                           PlantingSiteReportedPlantTotals.Species(
                               id = speciesId1,
-                              plantsSinceLastObservation = 3,
                               totalPlants = 10,
                           ),
                           PlantingSiteReportedPlantTotals.Species(
                               id = speciesId2,
-                              plantsSinceLastObservation = 6,
                               totalPlants = 60,
                           ),
                           PlantingSiteReportedPlantTotals.Species(
                               id = speciesId3,
-                              plantsSinceLastObservation = 8,
                               totalPlants = 80,
                           ),
                       ),
@@ -658,7 +606,6 @@ internal class PlantingSiteStoreCountTest : BasePlantingSiteStoreTest() {
               PlantingSiteReportedPlantTotals(
                   id = otherPlantingSiteId,
                   strata = emptyList(),
-                  plantsSinceLastObservation = 0,
                   species = emptyList(),
                   totalPlants = 0,
                   totalSpecies = 0,
@@ -715,6 +662,23 @@ internal class PlantingSiteStoreCountTest : BasePlantingSiteStoreTest() {
       assertEquals(
           mapOf(substratumId11 to 1L, substratumId21 to 6L),
           store.countReportedPlantsInSubstrata(plantingSiteId),
+      )
+    }
+  }
+
+  @Nested
+  inner class CountMonitoringPlots {
+    @Test
+    fun `does not count ad-hoc plots`() {
+      val plantingSiteId = insertPlantingSite()
+      val stratumId = insertStratum()
+      val substratumId = insertSubstratum()
+      insertMonitoringPlot()
+      insertMonitoringPlot(isAdHoc = true)
+
+      assertEquals(
+          mapOf(stratumId to mapOf(substratumId to 1)),
+          store.countMonitoringPlots(plantingSiteId),
       )
     }
   }

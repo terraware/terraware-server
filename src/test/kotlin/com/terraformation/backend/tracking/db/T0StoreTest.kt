@@ -1,7 +1,6 @@
 package com.terraformation.backend.tracking.db
 
 import com.terraformation.backend.RunsAsDatabaseUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.TestEventPublisher
 import com.terraformation.backend.assertSetEquals
 import com.terraformation.backend.customer.model.TerrawareUser
@@ -9,9 +8,12 @@ import com.terraformation.backend.db.DatabaseTest
 import com.terraformation.backend.db.asNonNullable
 import com.terraformation.backend.db.default_schema.Role
 import com.terraformation.backend.db.default_schema.SpeciesId
+import com.terraformation.backend.db.tracking.MonitoringPlotHistoryId
 import com.terraformation.backend.db.tracking.MonitoringPlotId
 import com.terraformation.backend.db.tracking.ObservationId
+import com.terraformation.backend.db.tracking.ObservationPlotStatus
 import com.terraformation.backend.db.tracking.ObservationState
+import com.terraformation.backend.db.tracking.ObservationType
 import com.terraformation.backend.db.tracking.PlantingSiteId
 import com.terraformation.backend.db.tracking.RecordedSpeciesCertainty
 import com.terraformation.backend.db.tracking.StratumId
@@ -24,12 +26,27 @@ import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_PLOT
 import com.terraformation.backend.db.tracking.tables.references.PLANTING_SITES
 import com.terraformation.backend.db.tracking.tables.references.PLOT_T0_DENSITIES
 import com.terraformation.backend.db.tracking.tables.references.PLOT_T0_OBSERVATIONS
+import com.terraformation.backend.db.tracking.tables.references.STRATUM_T0_TEMP_DENSITIES
+import com.terraformation.backend.eventlog.PersistentEvent
 import com.terraformation.backend.multiPolygon
 import com.terraformation.backend.point
 import com.terraformation.backend.toBigDecimal
+import com.terraformation.backend.tracking.event.MonitoringSpeciesTotalsEditedEvent
+import com.terraformation.backend.tracking.event.MonitoringSpeciesTotalsEditedEventValues
 import com.terraformation.backend.tracking.event.ObservationStateUpdatedEvent
+import com.terraformation.backend.tracking.event.PlotT0DensityCreatedEvent
+import com.terraformation.backend.tracking.event.PlotT0DensityPersistentEvent
+import com.terraformation.backend.tracking.event.PlotT0DensityUpdatedEvent
+import com.terraformation.backend.tracking.event.PlotT0DensityUpdatedEventValues
+import com.terraformation.backend.tracking.event.PlotT0ObservationUpdatedEvent
+import com.terraformation.backend.tracking.event.PlotT0ObservationUpdatedEventValues
+import com.terraformation.backend.tracking.event.StratumT0DensityCreatedEvent
+import com.terraformation.backend.tracking.event.StratumT0DensityPersistentEvent
+import com.terraformation.backend.tracking.event.StratumT0DensityUpdatedEvent
+import com.terraformation.backend.tracking.event.StratumT0DensityUpdatedEventValues
 import com.terraformation.backend.tracking.event.T0PlotDataAssignedEvent
 import com.terraformation.backend.tracking.event.T0StratumDataAssignedEvent
+import com.terraformation.backend.tracking.model.MonitoringPlotT0StatusModel
 import com.terraformation.backend.tracking.model.ObservationSpeciesDensityModel
 import com.terraformation.backend.tracking.model.OptionalSpeciesDensityModel
 import com.terraformation.backend.tracking.model.PlotObservationSpeciesDensityModel
@@ -45,8 +62,6 @@ import com.terraformation.backend.util.toPlantsPerHectare
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.ZoneOffset
-import kotlin.IllegalArgumentException
-import kotlin.lazy
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -60,7 +75,6 @@ import org.springframework.security.access.AccessDeniedException
 internal class T0StoreTest : DatabaseTest(), RunsAsDatabaseUser {
   override lateinit var user: TerrawareUser
 
-  private val clock = TestClock()
   private val eventPublisher = TestEventPublisher()
   private val store: T0Store by lazy { T0Store(clock, dslContext, eventPublisher) }
 
@@ -69,6 +83,7 @@ internal class T0StoreTest : DatabaseTest(), RunsAsDatabaseUser {
   private lateinit var substratumId: SubstratumId
   private lateinit var monitoringPlotId: MonitoringPlotId
   private lateinit var tempPlotId: MonitoringPlotId
+  private lateinit var tempPlotHistoryId: MonitoringPlotHistoryId
   private lateinit var observationId: ObservationId
   private lateinit var speciesId1: SpeciesId
   private lateinit var speciesId2: SpeciesId
@@ -92,6 +107,7 @@ internal class T0StoreTest : DatabaseTest(), RunsAsDatabaseUser {
         )
 
     tempPlotId = insertMonitoringPlot(plotNumber = 10)
+    tempPlotHistoryId = inserted.monitoringPlotHistoryId
     insertObservationPlot(
         claimedTime = observationTime,
         claimedBy = user.userId,
@@ -485,6 +501,7 @@ internal class T0StoreTest : DatabaseTest(), RunsAsDatabaseUser {
       insertObservedPlotSpeciesTotals(
           speciesId = speciesId1,
           monitoringPlotId = tempPlotId,
+          monitoringPlotHistoryId = tempPlotHistoryId,
           totalLive = 4,
       )
 
@@ -542,6 +559,44 @@ internal class T0StoreTest : DatabaseTest(), RunsAsDatabaseUser {
   @Nested
   inner class FetchSiteSpeciesByPlot {
     @Test
+    fun `excludes ad-hoc plots`() {
+      insertSubstratumPopulation(substratumId = substratumId, speciesId = speciesId2, 100)
+      val adHocPlotId = insertMonitoringPlot(isAdHoc = true, plotNumber = 20)
+      val adHocPlotHistoryId = inserted.monitoringPlotHistoryId
+      insertObservation(
+          isAdHoc = true,
+          startDate = observationStartDate,
+          completedTime = observationTime,
+      )
+      insertObservationPlot(
+          claimedTime = observationTime,
+          claimedBy = user.userId,
+          completedTime = observationTime,
+          completedBy = user.userId,
+      )
+      insertObservedPlotSpeciesTotals(
+          monitoringPlotId = adHocPlotId,
+          monitoringPlotHistoryId = adHocPlotHistoryId,
+          speciesId = speciesId1,
+          totalLive = 1,
+      )
+
+      val expected =
+          setOf(
+              PlotSpeciesModel(
+                  monitoringPlotId = monitoringPlotId,
+                  species = createSpeciesDensityList(speciesId2 to BigDecimal.valueOf(100.0)),
+              ),
+              PlotSpeciesModel(
+                  monitoringPlotId = tempPlotId,
+                  species = createSpeciesDensityList(speciesId2 to BigDecimal.valueOf(100.0)),
+              ),
+          )
+
+      assertSetEquals(expected, store.fetchSiteSpeciesByPlot(plantingSiteId).toSet())
+    }
+
+    @Test
     fun `throws exception when user lacks permission`() {
       deleteOrganizationUser()
 
@@ -556,9 +611,31 @@ internal class T0StoreTest : DatabaseTest(), RunsAsDatabaseUser {
       insertObservedPlotSpeciesTotals(speciesId = speciesId2, totalLive = 1)
       insertObservedPlotSpeciesTotals(
           monitoringPlotId = tempPlotId,
+          monitoringPlotHistoryId = tempPlotHistoryId,
           speciesId = speciesId1,
           totalLive = 1,
       )
+
+      // additional observations of the same plot should not cause the species to appear twice
+      insertObservation(
+          startDate = observationStartDate.plusDays(1),
+          completedTime = observationTime.plusSeconds(86400),
+      )
+      insertObservationPlot(
+          claimedTime = observationTime,
+          claimedBy = user.userId,
+          completedTime = observationTime,
+          completedBy = user.userId,
+          isPermanent = true,
+      )
+      insertObservedPlotSpeciesTotals(speciesId = speciesId1, totalLive = 2)
+
+      insertObservation(
+          completedTime = observationTime.plusSeconds(172800),
+          observationType = ObservationType.BiomassMeasurements,
+      )
+      insertObservationPlot(completedBy = user.userId, isPermanent = true)
+      insertObservedPlotSpeciesTotals(speciesId = insertSpecies(), totalLive = 1)
 
       val expected =
           setOf(
@@ -582,7 +659,9 @@ internal class T0StoreTest : DatabaseTest(), RunsAsDatabaseUser {
       insertStratum()
       val substratum1 = insertSubstratum(areaHa = BigDecimal.ONE)
       val plot1 = insertMonitoringPlot(plotNumber = 3)
+      val plotHistory1 = inserted.monitoringPlotHistoryId
       val plot2 = insertMonitoringPlot(plotNumber = 4)
+      val plotHistory2 = inserted.monitoringPlotHistoryId
       val substratum2 = insertSubstratum(areaHa = BigDecimal.TEN)
       val plot3 = insertMonitoringPlot(plotNumber = 5)
       val plot4 = insertMonitoringPlot(plotNumber = 6)
@@ -604,16 +683,19 @@ internal class T0StoreTest : DatabaseTest(), RunsAsDatabaseUser {
       // ignored because already in withdrawn
       insertObservedPlotSpeciesTotals(
           monitoringPlotId = plot1,
+          monitoringPlotHistoryId = plotHistory1,
           speciesId = speciesId1,
           totalLive = 1,
       )
       insertObservedPlotSpeciesTotals(
           monitoringPlotId = plot1,
+          monitoringPlotHistoryId = plotHistory1,
           speciesId = speciesId4,
           totalDead = 1,
       )
       insertObservedPlotSpeciesTotals(
           monitoringPlotId = plot2,
+          monitoringPlotHistoryId = plotHistory2,
           speciesId = speciesId4,
           totalDead = 1,
       )
@@ -672,6 +754,31 @@ internal class T0StoreTest : DatabaseTest(), RunsAsDatabaseUser {
 
   @Nested
   inner class AssignT0PlotObservation {
+    @Test
+    fun `throws exception for ad-hoc observation`() {
+      val adHocPlotId = insertMonitoringPlot(isAdHoc = true, plotNumber = 20)
+      val adHocObservationId =
+          insertObservation(
+              isAdHoc = true,
+              startDate = observationStartDate,
+              completedTime = observationTime,
+          )
+      insertObservationPlot(
+          claimedTime = observationTime,
+          claimedBy = user.userId,
+          completedTime = observationTime,
+          completedBy = user.userId,
+      )
+      insertObservedPlotSpeciesTotals(speciesId = speciesId1, totalLive = 1)
+
+      assertThrows<AdHocPlotNotAllowedException> {
+        store.assignT0PlotObservation(adHocPlotId, adHocObservationId)
+      }
+
+      assertTableEmpty(PLOT_T0_OBSERVATIONS)
+      assertTableEmpty(PLOT_T0_DENSITIES)
+    }
+
     @Test
     fun `throws exception when user lacks permission`() {
       deleteOrganizationUser()
@@ -754,6 +861,113 @@ internal class T0StoreTest : DatabaseTest(), RunsAsDatabaseUser {
               observationId = observationId,
           )
       )
+    }
+
+    @Test
+    fun `publishes observation updated event when T0 observation changes`() {
+      insertObservedPlotSpeciesTotals(speciesId = speciesId1, totalLive = 1)
+      store.assignT0PlotObservation(monitoringPlotId, observationId)
+      eventPublisher.clear()
+
+      val secondObservationStartDate = observationStartDate.plusDays(1)
+      val secondObservationId =
+          insertObservation(
+              startDate = secondObservationStartDate,
+              completedTime = observationTime,
+          )
+      insertObservationPlot(
+          claimedTime = observationTime,
+          claimedBy = user.userId,
+          completedTime = observationTime,
+          completedBy = user.userId,
+          isPermanent = true,
+          monitoringPlotId = monitoringPlotId,
+          observationId = secondObservationId,
+      )
+      insertObservedPlotSpeciesTotals(
+          observationId = secondObservationId,
+          monitoringPlotId = monitoringPlotId,
+          speciesId = speciesId1,
+          totalLive = 2,
+      )
+
+      store.assignT0PlotObservation(monitoringPlotId, secondObservationId)
+
+      eventPublisher.assertEventPublished(
+          PlotT0ObservationUpdatedEvent(
+              changedFrom =
+                  PlotT0ObservationUpdatedEventValues(
+                      observationId = observationId,
+                      observationStartDate = observationStartDate,
+                  ),
+              changedTo =
+                  PlotT0ObservationUpdatedEventValues(
+                      observationId = secondObservationId,
+                      observationStartDate = secondObservationStartDate,
+                  ),
+              monitoringPlotId = monitoringPlotId,
+              observationId = secondObservationId,
+              organizationId = inserted.organizationId,
+              plantingSiteId = plantingSiteId,
+              plotNumber = 2,
+          )
+      )
+    }
+
+    @Test
+    fun `does not publish persistent events when T0 observation species totals are edited`() {
+      insertObservedPlotSpeciesTotals(speciesId = speciesId1, totalLive = 1)
+      store.assignT0PlotObservation(monitoringPlotId, observationId)
+      eventPublisher.clear()
+
+      store.on(
+          MonitoringSpeciesTotalsEditedEvent(
+              certainty = RecordedSpeciesCertainty.Known,
+              changedFrom = MonitoringSpeciesTotalsEditedEventValues(totalLive = 1),
+              changedTo = MonitoringSpeciesTotalsEditedEventValues(totalLive = 2),
+              monitoringPlotId = monitoringPlotId,
+              observationId = observationId,
+              organizationId = inserted.organizationId,
+              plantingSiteId = plantingSiteId,
+              speciesId = speciesId1,
+              speciesName = null,
+          )
+      )
+
+      eventPublisher.assertEventNotPublished<PersistentEvent>()
+    }
+
+    @Test
+    fun `publishes observation updated event when switching from manual densities but not on reassignment`() {
+      store.assignT0PlotSpeciesDensities(
+          monitoringPlotId,
+          listOf(SpeciesDensityModel(speciesId1, BigDecimal.TEN)),
+      )
+      eventPublisher.clear()
+
+      store.assignT0PlotObservation(monitoringPlotId, observationId)
+
+      eventPublisher.assertEventPublished(
+          PlotT0ObservationUpdatedEvent(
+              changedFrom = PlotT0ObservationUpdatedEventValues(),
+              changedTo =
+                  PlotT0ObservationUpdatedEventValues(
+                      observationId = observationId,
+                      observationStartDate = observationStartDate,
+                  ),
+              monitoringPlotId = monitoringPlotId,
+              observationId = observationId,
+              organizationId = inserted.organizationId,
+              plantingSiteId = plantingSiteId,
+              plotNumber = 2,
+          )
+      )
+      eventPublisher.assertEventNotPublished<PlotT0DensityPersistentEvent>()
+
+      eventPublisher.clear()
+      store.assignT0PlotObservation(monitoringPlotId, observationId)
+
+      eventPublisher.assertEventNotPublished<PersistentEvent>()
     }
 
     @Test
@@ -1035,6 +1249,167 @@ internal class T0StoreTest : DatabaseTest(), RunsAsDatabaseUser {
   @Nested
   inner class AssignT0PlotSpeciesDensities {
     @Test
+    fun `publishes density events for created, changed, and removed species`() {
+      val initialDensity1 = BigDecimal("10.0")
+      val initialDensity2 = BigDecimal("20")
+      val initialDensity3 = BigDecimal("30")
+      val changedDensity1 = BigDecimal("12.5")
+      val createdDensity4 = BigDecimal("25")
+      val speciesId3 = insertSpecies()
+      val speciesId4 = insertSpecies()
+      insertPlotT0Density(speciesId = speciesId1, plotDensity = initialDensity1)
+      insertPlotT0Density(speciesId = speciesId2, plotDensity = initialDensity2)
+      insertPlotT0Density(speciesId = speciesId3, plotDensity = initialDensity3)
+
+      fun createdEvent(speciesId: SpeciesId, density: BigDecimal) =
+          PlotT0DensityCreatedEvent(
+              density = density,
+              monitoringPlotId = monitoringPlotId,
+              organizationId = inserted.organizationId,
+              plantingSiteId = plantingSiteId,
+              plotNumber = 2,
+              speciesId = speciesId,
+          )
+
+      fun updatedEvent(
+          speciesId: SpeciesId,
+          previousDensity: BigDecimal,
+          newDensity: BigDecimal?,
+      ) =
+          PlotT0DensityUpdatedEvent(
+              changedFrom = PlotT0DensityUpdatedEventValues(density = previousDensity),
+              changedTo =
+                  newDensity?.let { PlotT0DensityUpdatedEventValues(density = it) }
+                      ?: PlotT0DensityUpdatedEventValues(),
+              monitoringPlotId = monitoringPlotId,
+              organizationId = inserted.organizationId,
+              plantingSiteId = plantingSiteId,
+              plotNumber = 2,
+              speciesId = speciesId,
+          )
+
+      store.assignT0PlotSpeciesDensities(
+          monitoringPlotId,
+          listOf(
+              SpeciesDensityModel(speciesId1, changedDensity1),
+              SpeciesDensityModel(speciesId2, BigDecimal("20.00")),
+              SpeciesDensityModel(speciesId4, createdDensity4),
+          ),
+      )
+
+      val unchangedDensity =
+          dslContext
+              .select(PLOT_T0_DENSITIES.PLOT_DENSITY)
+              .from(PLOT_T0_DENSITIES)
+              .where(
+                  PLOT_T0_DENSITIES.MONITORING_PLOT_ID.eq(monitoringPlotId)
+                      .and(PLOT_T0_DENSITIES.SPECIES_ID.eq(speciesId2))
+              )
+              .fetchOne(PLOT_T0_DENSITIES.PLOT_DENSITY)!!
+
+      assertTableEquals(
+          listOf(
+              plotDensityRecord(monitoringPlotId, speciesId1, changedDensity1),
+              plotDensityRecord(monitoringPlotId, speciesId2, unchangedDensity),
+              plotDensityRecord(monitoringPlotId, speciesId4, createdDensity4),
+          ),
+          "Should store changed, unchanged, and newly assigned densities",
+      )
+      eventPublisher.assertExactEventsPublished(
+          setOf(
+              T0PlotDataAssignedEvent(monitoringPlotId = monitoringPlotId),
+              updatedEvent(speciesId1, initialDensity1, changedDensity1),
+              updatedEvent(speciesId3, initialDensity3, null),
+              createdEvent(speciesId4, createdDensity4),
+          )
+      )
+
+      eventPublisher.clear()
+      store.assignT0PlotSpeciesDensities(monitoringPlotId, emptyList())
+
+      assertTableEmpty(PLOT_T0_DENSITIES)
+      eventPublisher.assertExactEventsPublished(
+          setOf(
+              T0PlotDataAssignedEvent(monitoringPlotId = monitoringPlotId),
+              updatedEvent(speciesId1, changedDensity1, null),
+              updatedEvent(speciesId2, unchangedDensity, null),
+              updatedEvent(speciesId4, createdDensity4, null),
+          )
+      )
+    }
+
+    @Test
+    fun `publishes observation and density events when switching to manual densities`() {
+      val newSpeciesId = insertSpecies()
+      insertObservedPlotSpeciesTotals(speciesId = speciesId1, totalLive = 1)
+      insertObservedPlotSpeciesTotals(speciesId = speciesId2, totalLive = 2)
+      store.assignT0PlotObservation(monitoringPlotId, observationId)
+      eventPublisher.clear()
+
+      val density1 = BigDecimal("12.5")
+      val density2 = BigDecimal("25")
+      store.assignT0PlotSpeciesDensities(
+          monitoringPlotId,
+          listOf(
+              SpeciesDensityModel(speciesId1, density1),
+              SpeciesDensityModel(newSpeciesId, density2),
+          ),
+      )
+
+      assertTableEquals(
+          listOf(
+              plotDensityRecord(monitoringPlotId, speciesId1, density1),
+              plotDensityRecord(monitoringPlotId, newSpeciesId, density2),
+          ),
+          "Should store only the submitted manual densities",
+      )
+      eventPublisher.assertExactEventsPublished(
+          listOf(
+              T0PlotDataAssignedEvent(monitoringPlotId = monitoringPlotId),
+              PlotT0ObservationUpdatedEvent(
+                  changedFrom =
+                      PlotT0ObservationUpdatedEventValues(
+                          observationId = observationId,
+                          observationStartDate = observationStartDate,
+                      ),
+                  changedTo = PlotT0ObservationUpdatedEventValues(),
+                  monitoringPlotId = monitoringPlotId,
+                  observationId = null,
+                  organizationId = inserted.organizationId,
+                  plantingSiteId = plantingSiteId,
+                  plotNumber = 2,
+              ),
+              PlotT0DensityCreatedEvent(
+                  density = density1,
+                  monitoringPlotId = monitoringPlotId,
+                  organizationId = inserted.organizationId,
+                  plantingSiteId = plantingSiteId,
+                  plotNumber = 2,
+                  speciesId = speciesId1,
+              ),
+              PlotT0DensityCreatedEvent(
+                  density = density2,
+                  monitoringPlotId = monitoringPlotId,
+                  organizationId = inserted.organizationId,
+                  plantingSiteId = plantingSiteId,
+                  plotNumber = 2,
+                  speciesId = newSpeciesId,
+              ),
+          )
+      )
+    }
+
+    @Test
+    fun `does not publish observation updated event when plot already uses manual densities`() {
+      store.assignT0PlotSpeciesDensities(
+          monitoringPlotId,
+          listOf(SpeciesDensityModel(speciesId1, BigDecimal.TEN)),
+      )
+
+      eventPublisher.assertEventNotPublished<PlotT0ObservationUpdatedEvent>()
+    }
+
+    @Test
     fun `throws exception when user lacks permission`() {
       deleteOrganizationUser()
       insertOrganizationUser(role = Role.Contributor)
@@ -1275,11 +1650,106 @@ internal class T0StoreTest : DatabaseTest(), RunsAsDatabaseUser {
             listOf(SpeciesDensityModel(speciesId1, BigDecimal.valueOf(-1))),
         )
       }
+
+      eventPublisher.assertNoEventsPublished()
     }
   }
 
   @Nested
   inner class AssignT0TempStratumSpeciesDensities {
+    @Test
+    fun `publishes stratum density events for created, changed, and removed species`() {
+      val initialDensity1 = BigDecimal("10.0")
+      val initialDensity2 = BigDecimal("20")
+      val initialDensity3 = BigDecimal("30")
+      val changedDensity1 = BigDecimal("12.5")
+      val createdDensity4 = BigDecimal("25")
+      val speciesId3 = insertSpecies()
+      val speciesId4 = insertSpecies()
+      insertStratumT0TempDensity(speciesId = speciesId1, stratumDensity = initialDensity1)
+      insertStratumT0TempDensity(speciesId = speciesId2, stratumDensity = initialDensity2)
+      insertStratumT0TempDensity(speciesId = speciesId3, stratumDensity = initialDensity3)
+
+      fun createdEvent(speciesId: SpeciesId, density: BigDecimal) =
+          StratumT0DensityCreatedEvent(
+              density = density,
+              organizationId = inserted.organizationId,
+              plantingSiteId = plantingSiteId,
+              speciesId = speciesId,
+              stratumId = stratumId,
+              stratumName = "Stratum 2",
+          )
+
+      fun updatedEvent(
+          speciesId: SpeciesId,
+          previousDensity: BigDecimal,
+          newDensity: BigDecimal?,
+      ) =
+          StratumT0DensityUpdatedEvent(
+              changedFrom = StratumT0DensityUpdatedEventValues(density = previousDensity),
+              changedTo =
+                  newDensity?.let { StratumT0DensityUpdatedEventValues(density = it) }
+                      ?: StratumT0DensityUpdatedEventValues(),
+              organizationId = inserted.organizationId,
+              plantingSiteId = plantingSiteId,
+              speciesId = speciesId,
+              stratumId = stratumId,
+              stratumName = "Stratum 2",
+          )
+
+      store.assignT0TempStratumSpeciesDensities(
+          stratumId,
+          listOf(
+              SpeciesDensityModel(speciesId1, changedDensity1),
+              SpeciesDensityModel(speciesId2, BigDecimal("20.00")),
+              SpeciesDensityModel(speciesId4, createdDensity4),
+          ),
+      )
+
+      val unchangedDensity =
+          dslContext
+              .select(STRATUM_T0_TEMP_DENSITIES.STRATUM_DENSITY)
+              .from(STRATUM_T0_TEMP_DENSITIES)
+              .where(
+                  STRATUM_T0_TEMP_DENSITIES.STRATUM_ID.eq(stratumId)
+                      .and(STRATUM_T0_TEMP_DENSITIES.SPECIES_ID.eq(speciesId2))
+              )
+              .fetchOne(STRATUM_T0_TEMP_DENSITIES.STRATUM_DENSITY)!!
+
+      assertTableEquals(
+          listOf(
+              stratumDensityRecord(stratumId, speciesId1, changedDensity1),
+              stratumDensityRecord(stratumId, speciesId2, unchangedDensity),
+              stratumDensityRecord(stratumId, speciesId4, createdDensity4),
+          ),
+          "Should store changed, unchanged, and newly assigned densities",
+      )
+      eventPublisher.assertExactEventsPublished(
+          setOf(
+              T0StratumDataAssignedEvent(stratumId = stratumId),
+              updatedEvent(speciesId1, initialDensity1, changedDensity1),
+              updatedEvent(speciesId3, initialDensity3, null),
+              createdEvent(speciesId4, createdDensity4),
+          )
+      )
+
+      eventPublisher.clear()
+      store.assignT0TempStratumSpeciesDensities(stratumId, emptyList())
+
+      assertTableEmpty(
+          STRATUM_T0_TEMP_DENSITIES,
+          where = STRATUM_T0_TEMP_DENSITIES.STRATUM_ID.eq(stratumId),
+      )
+      eventPublisher.assertExactEventsPublished(
+          setOf(
+              T0StratumDataAssignedEvent(stratumId = stratumId),
+              updatedEvent(speciesId1, changedDensity1, null),
+              updatedEvent(speciesId2, unchangedDensity, null),
+              updatedEvent(speciesId4, createdDensity4, null),
+          )
+      )
+    }
+
     @Test
     fun `throws exception when user lacks permission`() {
       deleteOrganizationUser()
@@ -1453,11 +1923,37 @@ internal class T0StoreTest : DatabaseTest(), RunsAsDatabaseUser {
             listOf(SpeciesDensityModel(speciesId1, BigDecimal.valueOf(-1))),
         )
       }
+
+      eventPublisher.assertEventNotPublished<StratumT0DensityPersistentEvent>()
     }
   }
 
   @Nested
   inner class AssignNewObservationSpeciesZero {
+    @Test
+    fun `completing an ad-hoc or biomass observation does not add zero t0 densities`() {
+      insertPlotT0Observation(monitoringPlotId = monitoringPlotId, observationId = observationId)
+      val biomassObservationId =
+          insertObservation(observationType = ObservationType.BiomassMeasurements)
+      insertObservationPlot(isPermanent = true, monitoringPlotId = monitoringPlotId)
+      insertObservedPlotSpeciesTotals(
+          monitoringPlotId = monitoringPlotId,
+          speciesId = speciesId1,
+          totalLive = 1,
+      )
+
+      insertMonitoringPlot(isAdHoc = true, plotNumber = 20)
+      val adHocObservationId = insertObservation(isAdHoc = true)
+      insertObservationPlot()
+      insertPlotT0Observation()
+      insertObservedPlotSpeciesTotals(speciesId = speciesId1, totalLive = 1)
+
+      store.on(ObservationStateUpdatedEvent(adHocObservationId, ObservationState.Completed))
+      store.on(ObservationStateUpdatedEvent(biomassObservationId, ObservationState.Completed))
+
+      assertTableEmpty(PLOT_T0_DENSITIES)
+    }
+
     @Test
     fun `t0 densities are not changed when no new species in observation`() {
       val speciesId1 = insertSpecies()
@@ -1576,6 +2072,293 @@ internal class T0StoreTest : DatabaseTest(), RunsAsDatabaseUser {
           listOf(
               plotDensityRecord(monitoringPlotId, speciesId1, BigDecimal.TEN.toPlantsPerHectare())
           )
+      )
+    }
+  }
+
+  @Nested
+  inner class FetchMonitoringPlotsT0Status {
+    @Test
+    fun `throws exception when user lacks permission`() {
+      deleteOrganizationUser()
+
+      assertThrows<PlantingSiteNotFoundException> {
+        store.fetchMonitoringPlotsT0Status(plantingSiteId)
+      }
+    }
+
+    @Test
+    fun `only returns permanent non-ad-hoc plots`() {
+      insertMonitoringPlot(plotNumber = 99, permanentIndex = 99, isAdHoc = true)
+
+      assertEquals(
+          listOf(
+              MonitoringPlotT0StatusModel(
+                  monitoringPlotId,
+                  observed = true,
+                  substratumObserved = false,
+                  t0set = true,
+              )
+          ),
+          store.fetchMonitoringPlotsT0Status(plantingSiteId),
+      )
+    }
+
+    @Test
+    fun `observed is true when plot has a completed observation plot in a completed observation`() {
+      assertEquals(
+          MonitoringPlotT0StatusModel(
+              monitoringPlotId,
+              observed = true,
+              substratumObserved = false,
+              t0set = true,
+          ),
+          store.fetchMonitoringPlotsT0Status(plantingSiteId).single {
+            it.monitoringPlotId == monitoringPlotId
+          },
+      )
+    }
+
+    @Test
+    fun `observed is false when observation plot is not completed`() {
+      val newObservationId = insertObservation(startDate = observationStartDate.plusDays(1))
+      val newPlotId = insertMonitoringPlot(plotNumber = 50, permanentIndex = 50)
+      insertObservationPlot(
+          observationId = newObservationId,
+          monitoringPlotId = newPlotId,
+          claimedTime = observationTime,
+          claimedBy = user.userId,
+          statusId = ObservationPlotStatus.Claimed,
+      )
+
+      assertEquals(
+          MonitoringPlotT0StatusModel(
+              newPlotId,
+              observed = false,
+              substratumObserved = false,
+              t0set = true,
+          ),
+          store.fetchMonitoringPlotsT0Status(plantingSiteId).single {
+            it.monitoringPlotId == newPlotId
+          },
+      )
+    }
+
+    @Test
+    fun `observed is false when observation state is not completed or abandoned`() {
+      val inProgressObservationId =
+          insertObservation(
+              startDate = observationStartDate.plusDays(1),
+              state = ObservationState.InProgress,
+          )
+      val newPlotId = insertMonitoringPlot(plotNumber = 51, permanentIndex = 51)
+      insertObservationPlot(
+          observationId = inProgressObservationId,
+          monitoringPlotId = newPlotId,
+          completedTime = observationTime,
+          completedBy = user.userId,
+          isPermanent = true,
+      )
+
+      assertEquals(
+          MonitoringPlotT0StatusModel(
+              newPlotId,
+              observed = false,
+              substratumObserved = false,
+              t0set = true,
+          ),
+          store.fetchMonitoringPlotsT0Status(plantingSiteId).single {
+            it.monitoringPlotId == newPlotId
+          },
+      )
+    }
+
+    @Test
+    fun `t0set is true when no species are associated with the plot`() {
+      assertEquals(
+          MonitoringPlotT0StatusModel(
+              monitoringPlotId,
+              observed = true,
+              substratumObserved = false,
+              t0set = true,
+          ),
+          store.fetchMonitoringPlotsT0Status(plantingSiteId).single {
+            it.monitoringPlotId == monitoringPlotId
+          },
+      )
+    }
+
+    @Test
+    fun `t0set is false when some withdrawn species lack t0 density`() {
+      insertSubstratumPopulation(speciesId = speciesId1)
+      insertSubstratumPopulation(speciesId = speciesId2)
+      insertPlotT0Density(monitoringPlotId = monitoringPlotId, speciesId = speciesId1)
+
+      assertEquals(
+          MonitoringPlotT0StatusModel(
+              monitoringPlotId,
+              observed = true,
+              substratumObserved = false,
+              t0set = false,
+          ),
+          store.fetchMonitoringPlotsT0Status(plantingSiteId).single {
+            it.monitoringPlotId == monitoringPlotId
+          },
+      )
+    }
+
+    @Test
+    fun `t0set is true when all withdrawn species have t0 densities`() {
+      insertSubstratumPopulation(speciesId = speciesId1)
+      insertSubstratumPopulation(speciesId = speciesId2)
+      insertPlotT0Density(monitoringPlotId = monitoringPlotId, speciesId = speciesId1)
+      insertPlotT0Density(monitoringPlotId = monitoringPlotId, speciesId = speciesId2)
+
+      assertEquals(
+          MonitoringPlotT0StatusModel(
+              monitoringPlotId,
+              observed = true,
+              substratumObserved = false,
+              t0set = true,
+          ),
+          store.fetchMonitoringPlotsT0Status(plantingSiteId).single {
+            it.monitoringPlotId == monitoringPlotId
+          },
+      )
+    }
+
+    @Test
+    fun `t0set is false when observed species lacks t0 density`() {
+      insertObservedPlotSpeciesTotals(speciesId = speciesId1, totalLive = 1)
+
+      assertEquals(
+          MonitoringPlotT0StatusModel(
+              monitoringPlotId,
+              observed = true,
+              substratumObserved = false,
+              t0set = false,
+          ),
+          store.fetchMonitoringPlotsT0Status(plantingSiteId).single {
+            it.monitoringPlotId == monitoringPlotId
+          },
+      )
+    }
+
+    @Test
+    fun `t0set is true when t0 density of observed species is set to zero`() {
+      insertObservedPlotSpeciesTotals(speciesId = speciesId1, totalLive = 1)
+      insertPlotT0Density(
+          monitoringPlotId = monitoringPlotId,
+          speciesId = speciesId1,
+          plotDensity = BigDecimal.ZERO,
+      )
+
+      assertEquals(
+          MonitoringPlotT0StatusModel(
+              monitoringPlotId,
+              observed = true,
+              substratumObserved = false,
+              t0set = true,
+          ),
+          store.fetchMonitoringPlotsT0Status(plantingSiteId).single {
+            it.monitoringPlotId == monitoringPlotId
+          },
+      )
+    }
+
+    @Test
+    fun `does not return plots from other planting sites`() {
+      insertPlantingSite()
+      insertStratum()
+      insertSubstratum()
+      insertMonitoringPlot(plotNumber = 77, permanentIndex = 77)
+
+      assertEquals(
+          listOf(
+              MonitoringPlotT0StatusModel(
+                  monitoringPlotId,
+                  observed = true,
+                  substratumObserved = false,
+                  t0set = true,
+              )
+          ),
+          store.fetchMonitoringPlotsT0Status(plantingSiteId),
+      )
+    }
+
+    @Test
+    fun `substratumObserved is true when a completed observation requested the plot's substratum`() {
+      val completedObservationId =
+          insertObservation(
+              startDate = observationStartDate.plusDays(1),
+              completedTime = observationTime,
+          )
+      insertObservationRequestedSubstratum(
+          observationId = completedObservationId,
+          substratumId = substratumId,
+      )
+
+      assertEquals(
+          MonitoringPlotT0StatusModel(
+              monitoringPlotId,
+              observed = true,
+              substratumObserved = true,
+              t0set = true,
+          ),
+          store.fetchMonitoringPlotsT0Status(plantingSiteId).single {
+            it.monitoringPlotId == monitoringPlotId
+          },
+      )
+    }
+
+    @Test
+    fun `substratumObserved is false when no completed observation requested the plot's substratum`() {
+      val otherSubstratumId = insertSubstratum(x = 10)
+      val completedObservationId =
+          insertObservation(
+              startDate = observationStartDate.plusDays(1),
+              completedTime = observationTime,
+          )
+      insertObservationRequestedSubstratum(
+          observationId = completedObservationId,
+          substratumId = otherSubstratumId,
+      )
+
+      assertEquals(
+          MonitoringPlotT0StatusModel(
+              monitoringPlotId,
+              observed = true,
+              substratumObserved = false,
+              t0set = true,
+          ),
+          store.fetchMonitoringPlotsT0Status(plantingSiteId).single {
+            it.monitoringPlotId == monitoringPlotId
+          },
+      )
+    }
+
+    @Test
+    fun `substratumObserved is false when observation requesting the substratum is not completed`() {
+      val inProgressObservationId =
+          insertObservation(
+              startDate = observationStartDate.plusDays(1),
+              state = ObservationState.InProgress,
+          )
+      insertObservationRequestedSubstratum(
+          observationId = inProgressObservationId,
+          substratumId = substratumId,
+      )
+
+      assertEquals(
+          MonitoringPlotT0StatusModel(
+              monitoringPlotId,
+              observed = true,
+              substratumObserved = false,
+              t0set = true,
+          ),
+          store.fetchMonitoringPlotsT0Status(plantingSiteId).single {
+            it.monitoringPlotId == monitoringPlotId
+          },
       )
     }
   }

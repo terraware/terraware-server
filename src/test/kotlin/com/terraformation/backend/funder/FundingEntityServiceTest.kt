@@ -1,14 +1,13 @@
 package com.terraformation.backend.funder
 
 import com.terraformation.backend.RunsAsUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.TestEventPublisher
 import com.terraformation.backend.assertIsEventListener
 import com.terraformation.backend.auth.InMemoryKeycloakAdminClient
 import com.terraformation.backend.auth.currentUser
 import com.terraformation.backend.config.TerrawareServerConfig
 import com.terraformation.backend.customer.db.OrganizationStore
-import com.terraformation.backend.customer.db.ParentStore
+import com.terraformation.backend.customer.db.ParentFetcher
 import com.terraformation.backend.customer.db.PermissionStore
 import com.terraformation.backend.customer.db.UserStore
 import com.terraformation.backend.customer.event.UserDeletionStartedEvent
@@ -49,10 +48,9 @@ class FundingEntityServiceTest : DatabaseTest(), RunsAsUser {
   override val user: TerrawareUser = mockUser()
 
   @Autowired private lateinit var config: TerrawareServerConfig
-  private val clock = TestClock()
   private val fundingEntityStore by lazy { FundingEntityStore(dslContext) }
   private val fundingEntityUserStore by lazy { FundingEntityUserStore(dslContext) }
-  private val parentStore by lazy { ParentStore(dslContext) }
+  private val parentFetcher by lazy { ParentFetcher(dslContext) }
   private val organizationStore by lazy {
     OrganizationStore(clock, dslContext, organizationsDao, publisher)
   }
@@ -66,7 +64,7 @@ class FundingEntityServiceTest : DatabaseTest(), RunsAsUser {
         InMemoryKeycloakAdminClient(),
         dummyKeycloakInfo(),
         organizationStore,
-        parentStore,
+        parentFetcher,
         PermissionStore(dslContext),
         publisher,
         usersDao,

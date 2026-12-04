@@ -1,8 +1,6 @@
 package com.terraformation.backend.customer.api
 
 import com.fasterxml.jackson.annotation.JsonInclude
-import com.terraformation.backend.accelerator.db.ProjectCohortFetcher
-import com.terraformation.backend.accelerator.model.ProjectCohortData
 import com.terraformation.backend.api.CustomerEndpoint
 import com.terraformation.backend.api.SimpleSuccessResponsePayload
 import com.terraformation.backend.api.SuccessResponsePayload
@@ -13,8 +11,7 @@ import com.terraformation.backend.customer.model.ExistingProjectModel
 import com.terraformation.backend.customer.model.NewProjectModel
 import com.terraformation.backend.customer.model.ProjectInternalUserModel
 import com.terraformation.backend.customer.model.TerrawareUser
-import com.terraformation.backend.db.accelerator.CohortId
-import com.terraformation.backend.db.accelerator.CohortPhase
+import com.terraformation.backend.db.accelerator.AcceleratorPhase
 import com.terraformation.backend.db.default_schema.OrganizationId
 import com.terraformation.backend.db.default_schema.ProjectId
 import com.terraformation.backend.db.default_schema.ProjectInternalRole
@@ -23,9 +20,12 @@ import com.terraformation.backend.db.default_schema.tables.pojos.ProjectInternal
 import com.terraformation.backend.db.nursery.BatchId
 import com.terraformation.backend.db.seedbank.AccessionId
 import com.terraformation.backend.db.tracking.PlantingSiteId
+import com.terraformation.backend.util.patchNullable
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
+import io.swagger.v3.oas.annotations.media.Schema
 import java.time.Instant
+import java.util.Optional
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -40,7 +40,6 @@ import org.springframework.web.bind.annotation.RestController
 @RequestMapping("/api/v1/projects")
 @RestController
 class ProjectsController(
-    private val projectCohortFetcher: ProjectCohortFetcher,
     private val projectService: ProjectService,
     private val projectStore: ProjectStore,
     private val userStore: UserStore,
@@ -60,18 +59,15 @@ class ProjectsController(
         organizationId?.let { projectStore.fetchByOrganizationId(organizationId) }
             ?: projectStore.findAll()
 
-    return ListProjectsResponsePayload(
-        projects.map { ProjectPayload(it, projectCohortFetcher.fetchCohortData(it.id)) }
-    )
+    return ListProjectsResponsePayload(projects.map { ProjectPayload(it) })
   }
 
   @GetMapping("/{id}")
   @Operation(summary = "Gets information about a specific project.")
   fun getProject(@PathVariable id: ProjectId): GetProjectResponsePayload {
     val project = projectStore.fetchOneById(id)
-    val cohortData = projectCohortFetcher.fetchCohortData(id)
 
-    return GetProjectResponsePayload(ProjectPayload(project, cohortData))
+    return GetProjectResponsePayload(ProjectPayload(project))
   }
 
   @Operation(summary = "Creates a new project.")
@@ -82,6 +78,8 @@ class ProjectsController(
     val projectId =
         projectStore.create(
             NewProjectModel(
+                botanicalCountryCode = payload.botanicalCountryCode,
+                countryCode = payload.countryCode,
                 description = payload.description,
                 id = null,
                 name = payload.name,
@@ -102,6 +100,16 @@ class ProjectsController(
   fun deleteProject(@PathVariable id: ProjectId): SimpleSuccessResponsePayload {
     projectStore.delete(id)
 
+    return SimpleSuccessResponsePayload()
+  }
+
+  @Operation(summary = "Updates the location of an existing project.")
+  @PutMapping("/{id}/location")
+  fun updateProjectLocation(
+      @PathVariable id: ProjectId,
+      @RequestBody payload: UpdateProjectLocationRequestPayload,
+  ): SimpleSuccessResponsePayload {
+    projectStore.updateLocation(id, payload.countryCode, payload.botanicalCountryCode)
     return SimpleSuccessResponsePayload()
   }
 
@@ -161,8 +169,8 @@ class ProjectsController(
 
 @JsonInclude(JsonInclude.Include.NON_EMPTY)
 data class ProjectPayload(
-    val cohortId: CohortId?,
-    val cohortPhase: CohortPhase?,
+    val botanicalCountryCode: String?,
+    val countryCode: String?,
     val createdBy: UserId?,
     val createdTime: Instant?,
     val description: String?,
@@ -171,15 +179,13 @@ data class ProjectPayload(
     val modifiedTime: Instant?,
     val name: String,
     val organizationId: OrganizationId,
-    @Deprecated("If using this to check whether project is in cohort, use cohortPhase instead.")
-    val participantId: ProjectId?,
+    val phase: AcceleratorPhase?,
 ) {
   constructor(
-      model: ExistingProjectModel,
-      cohortData: ProjectCohortData? = null,
+      model: ExistingProjectModel
   ) : this(
-      cohortId = model.cohortId,
-      cohortPhase = cohortData?.cohortPhase,
+      botanicalCountryCode = model.botanicalCountryCode,
+      countryCode = model.countryCode,
       createdBy = model.createdBy,
       createdTime = model.createdTime,
       description = model.description,
@@ -188,7 +194,7 @@ data class ProjectPayload(
       modifiedTime = model.modifiedTime,
       name = model.name,
       organizationId = model.organizationId,
-      participantId = if (model.cohortId != null) model.id else null,
+      phase = model.phase,
   )
 }
 
@@ -209,6 +215,8 @@ data class InternalUserPayload(
 data class UpdateProjectInternalUserRequestPayload(val internalUsers: List<InternalUserPayload>)
 
 data class CreateProjectRequestPayload(
+    val botanicalCountryCode: String?,
+    val countryCode: String?,
     val description: String?,
     val name: String,
     val organizationId: OrganizationId,
@@ -217,10 +225,22 @@ data class CreateProjectRequestPayload(
 data class CreateProjectResponsePayload(val id: ProjectId) : SuccessResponsePayload
 
 data class UpdateProjectRequestPayload(
+    // TEMPORARY: Treat missing codes as "don't edit"; this can change to plain String? type once
+    // clients are updated to know about this field.
+    val botanicalCountryCode: Optional<String>?,
+    // TEMPORARY: Treat missing country codes as "don't edit"; this can change to plain String? type
+    // once clients are updated to know about this field.
+    val countryCode: Optional<String>?,
     val description: String?,
     val name: String,
 ) {
-  fun applyTo(model: ExistingProjectModel) = model.copy(description = description, name = name)
+  fun applyTo(model: ExistingProjectModel) =
+      model.copy(
+          botanicalCountryCode = botanicalCountryCode.patchNullable(model.botanicalCountryCode),
+          countryCode = countryCode.patchNullable(model.countryCode),
+          description = description,
+          name = name,
+      )
 }
 
 data class GetProjectResponsePayload(val project: ProjectPayload) : SuccessResponsePayload
@@ -255,3 +275,10 @@ data class ProjectInternalUserResponsePayload(
 data class ListProjectInternalUsersResponsePayload(
     val users: List<ProjectInternalUserResponsePayload>
 ) : SuccessResponsePayload
+
+data class UpdateProjectLocationRequestPayload(
+    @Schema(description = "ISO 3166 alpha-2 country code. Null clears the country.", example = "AU")
+    val countryCode: String?,
+    @Schema(description = "TDWG Level 3 botanical country code. Null clears the botanical country.")
+    val botanicalCountryCode: String?,
+)

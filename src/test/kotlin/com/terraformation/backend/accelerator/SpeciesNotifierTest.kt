@@ -1,7 +1,6 @@
 package com.terraformation.backend.accelerator
 
 import com.terraformation.backend.RunsAsUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.TestEventPublisher
 import com.terraformation.backend.accelerator.db.SubmissionStore
 import com.terraformation.backend.accelerator.event.ParticipantProjectSpeciesAddedEvent
@@ -12,6 +11,7 @@ import com.terraformation.backend.accelerator.model.ExistingParticipantProjectSp
 import com.terraformation.backend.assertIsEventListener
 import com.terraformation.backend.customer.model.TerrawareUser
 import com.terraformation.backend.db.DatabaseTest
+import com.terraformation.backend.db.accelerator.AcceleratorPhase
 import com.terraformation.backend.db.accelerator.DeliverableId
 import com.terraformation.backend.db.accelerator.DeliverableType
 import com.terraformation.backend.db.accelerator.ParticipantProjectSpeciesId
@@ -31,7 +31,7 @@ class SpeciesNotifierTest : DatabaseTest(), RunsAsUser {
   private val notifier: SpeciesNotifier by lazy {
     SpeciesNotifier(
         rateLimitedEventPublisher,
-        SubmissionStore(TestClock(), dslContext, TestEventPublisher()),
+        SubmissionStore(clock, dslContext, TestEventPublisher()),
     )
   }
 
@@ -42,10 +42,9 @@ class SpeciesNotifierTest : DatabaseTest(), RunsAsUser {
   fun setUp() {
     insertOrganization()
     insertModule()
-    insertCohort()
-    insertCohortModule()
 
-    projectId = insertProject(cohortId = inserted.cohortId)
+    projectId = insertProject(phase = AcceleratorPhase.Phase0DueDiligence)
+    insertProjectModule()
     deliverableId = insertDeliverable(deliverableTypeId = DeliverableType.Species)
 
     every { user.canReadProjectDeliverables(any()) } returns true

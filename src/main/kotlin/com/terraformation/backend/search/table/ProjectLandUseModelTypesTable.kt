@@ -6,7 +6,6 @@ import com.terraformation.backend.search.SearchTable
 import com.terraformation.backend.search.SublistField
 import com.terraformation.backend.search.field.SearchField
 import org.jooq.Record
-import org.jooq.SelectJoinStep
 import org.jooq.TableField
 
 class ProjectLandUseModelTypesTable(private val tables: SearchTables) : SearchTable() {
@@ -18,7 +17,8 @@ class ProjectLandUseModelTypesTable(private val tables: SearchTables) : SearchTa
       listOf(
           projects.asSingleValueSublist(
               "project",
-              PROJECT_LAND_USE_MODEL_TYPES.PROJECT_ID.eq(PROJECTS.ID),
+              PROJECT_LAND_USE_MODEL_TYPES.PROJECT_ID,
+              PROJECTS.ID,
           ),
       )
     }
@@ -29,10 +29,6 @@ class ProjectLandUseModelTypesTable(private val tables: SearchTables) : SearchTa
           enumField("landUseModelType", PROJECT_LAND_USE_MODEL_TYPES.LAND_USE_MODEL_TYPE_ID),
       )
 
-  override val inheritsVisibilityFrom: SearchTable
-    get() = tables.projects
-
-  override fun <T : Record> joinForVisibility(query: SelectJoinStep<T>): SelectJoinStep<T> {
-    return query.join(PROJECTS).on(PROJECT_LAND_USE_MODEL_TYPES.PROJECT_ID.eq(PROJECTS.ID))
-  }
+  override val visibilitySublistName: String
+    get() = "project"
 }

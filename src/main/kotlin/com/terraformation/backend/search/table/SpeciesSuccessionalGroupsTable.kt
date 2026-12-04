@@ -6,7 +6,6 @@ import com.terraformation.backend.search.SearchTable
 import com.terraformation.backend.search.SublistField
 import com.terraformation.backend.search.field.SearchField
 import org.jooq.Record
-import org.jooq.SelectJoinStep
 import org.jooq.TableField
 
 class SpeciesSuccessionalGroupsTable(private val tables: SearchTables) : SearchTable() {
@@ -18,7 +17,8 @@ class SpeciesSuccessionalGroupsTable(private val tables: SearchTables) : SearchT
       listOf(
           species.asSingleValueSublist(
               "species",
-              SPECIES_SUCCESSIONAL_GROUPS.SPECIES_ID.eq(SPECIES.ID),
+              SPECIES_SUCCESSIONAL_GROUPS.SPECIES_ID,
+              SPECIES.ID,
           ),
       )
     }
@@ -29,10 +29,6 @@ class SpeciesSuccessionalGroupsTable(private val tables: SearchTables) : SearchT
           enumField("successionalGroup", SPECIES_SUCCESSIONAL_GROUPS.SUCCESSIONAL_GROUP_ID),
       )
 
-  override val inheritsVisibilityFrom: SearchTable
-    get() = tables.species
-
-  override fun <T : Record> joinForVisibility(query: SelectJoinStep<T>): SelectJoinStep<T> {
-    return query.join(SPECIES).on(SPECIES_SUCCESSIONAL_GROUPS.SPECIES_ID.eq(SPECIES.ID))
-  }
+  override val visibilitySublistName: String
+    get() = "species"
 }

@@ -1,7 +1,6 @@
 package com.terraformation.backend.accelerator
 
 import com.terraformation.backend.RunsAsUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.TestEventPublisher
 import com.terraformation.backend.accelerator.db.ApplicationStore
 import com.terraformation.backend.accelerator.db.DeliverableStore
@@ -9,8 +8,8 @@ import com.terraformation.backend.accelerator.db.ModuleStore
 import com.terraformation.backend.accelerator.db.SubmissionStore
 import com.terraformation.backend.customer.model.SystemUser
 import com.terraformation.backend.db.DatabaseTest
+import com.terraformation.backend.db.accelerator.AcceleratorPhase
 import com.terraformation.backend.db.accelerator.ApplicationModuleStatus
-import com.terraformation.backend.db.accelerator.CohortPhase
 import com.terraformation.backend.db.accelerator.DeliverableId
 import com.terraformation.backend.db.accelerator.DeliverableType
 import com.terraformation.backend.db.accelerator.SubmissionStatus
@@ -28,7 +27,6 @@ import org.junit.jupiter.api.Test
 
 class DeliverableServiceTest : DatabaseTest(), RunsAsUser {
   override val user = mockUser()
-  private val clock = TestClock()
   private val eventPublisher = TestEventPublisher()
   private val messages = Messages()
 
@@ -58,7 +56,7 @@ class DeliverableServiceTest : DatabaseTest(), RunsAsUser {
     insertOrganization()
     insertProject()
     insertApplication()
-    insertModule(phase = CohortPhase.PreScreen)
+    insertModule(phase = AcceleratorPhase.PreScreen)
     insertApplicationModule(
         inserted.applicationId,
         inserted.moduleId,

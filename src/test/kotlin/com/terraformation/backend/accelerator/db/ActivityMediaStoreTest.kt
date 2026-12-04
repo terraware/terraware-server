@@ -1,56 +1,137 @@
 package com.terraformation.backend.accelerator.db
 
 import com.terraformation.backend.RunsAsDatabaseUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.TestEventPublisher
+import com.terraformation.backend.accelerator.event.ActivityMediaUpdatedEvent
+import com.terraformation.backend.accelerator.model.ActivityMediaModel
 import com.terraformation.backend.customer.model.TerrawareUser
 import com.terraformation.backend.db.DatabaseTest
 import com.terraformation.backend.db.accelerator.ActivityId
 import com.terraformation.backend.db.accelerator.ActivityMediaType
+import com.terraformation.backend.db.accelerator.ActivityType
 import com.terraformation.backend.db.accelerator.tables.references.ACTIVITIES
 import com.terraformation.backend.db.accelerator.tables.references.ACTIVITY_MEDIA_FILES
 import com.terraformation.backend.db.default_schema.FileId
 import com.terraformation.backend.db.default_schema.OrganizationId
 import com.terraformation.backend.db.default_schema.Role
-import com.terraformation.backend.db.default_schema.UserId
 import com.terraformation.backend.db.default_schema.tables.references.FILES
+import com.terraformation.backend.db.tracking.ObservationMediaType
+import com.terraformation.backend.db.tracking.ObservationPlotPosition
 import java.time.Instant
 import java.time.LocalDate
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertNull
 import org.junit.jupiter.api.assertThrows
 
 class ActivityMediaStoreTest : DatabaseTest(), RunsAsDatabaseUser {
   override lateinit var user: TerrawareUser
 
-  private val clock = TestClock()
   private val eventPublisher = TestEventPublisher()
   private val store: ActivityMediaStore by lazy {
     ActivityMediaStore(clock, dslContext, eventPublisher)
   }
 
   private lateinit var activityId: ActivityId
-  private lateinit var createdBy: UserId
   private lateinit var organizationId: OrganizationId
 
   @BeforeEach
   fun setUp() {
-    createdBy = insertUser()
     organizationId = insertOrganization()
     val projectId = insertProject(organizationId)
-    activityId = insertActivity(createdBy = createdBy, projectId = projectId)
+    activityId = insertActivity(projectId = projectId)
 
     insertOrganizationUser(role = Role.Admin)
+  }
+
+  @Nested
+  inner class FetchByActivityId {
+    @Test
+    fun `does not return observation metadata for non-observation media files`() {
+      insertFileForActivity()
+      insertActivityMediaFile()
+
+      val files = store.fetchByActivityId(activityId)
+      assertNull(files.single().observation)
+    }
+
+    @Test
+    fun `returns observation metadata for observation media files`() {
+      insertPlantingSite()
+      insertStratum()
+      insertSubstratum()
+      insertMonitoringPlot(plotNumber = 123)
+      insertObservation(completedTime = Instant.EPOCH)
+      insertObservationPlot(completedBy = user.userId, completedTime = Instant.EPOCH)
+      insertFileForActivity()
+      insertObservationMediaFile(
+          position = ObservationPlotPosition.SoutheastCorner,
+          type = ObservationMediaType.Plot,
+      )
+
+      activitiesDao.update(
+          activitiesDao.fetchOneById(activityId)!!.copy(activityTypeId = ActivityType.Monitoring)
+      )
+      insertActivityMediaFile()
+
+      val files = store.fetchByActivityId(activityId)
+      assertEquals(
+          listOf(
+              ActivityMediaModel.Observation(
+                  observationId = inserted.observationId,
+                  monitoringPlotNumber = 123,
+                  position = ObservationPlotPosition.SoutheastCorner,
+                  type = ObservationMediaType.Plot,
+              )
+          ),
+          files.map { it.observation },
+      )
+
+      val plotCenter =
+          monitoringPlotsDao.fetchOneById(inserted.monitoringPlotId)!!.boundary!!.centroid
+
+      assertEquals(
+          listOf(plotCenter),
+          files.map { it.geolocation },
+          "Geolocation should use plot center as a fallback",
+      )
+    }
+
+    @Test
+    fun `returns files without captured times`() {
+      insertFile(storageUrl = "s3://x/y/activity-media-store-no-captured-time.jpg")
+      insertActivityMediaFile()
+
+      val files = store.fetchByActivityId(activityId)
+      assertEquals(
+          listOf(
+              ActivityMediaModel(
+                  activityId = activityId,
+                  caption = null,
+                  capturedLocalTime = null,
+                  createdBy = user.userId,
+                  createdTime = Instant.EPOCH,
+                  fileId = inserted.fileId,
+                  fileName = "activity-media-store-no-captured-time.jpg",
+                  geolocation = null,
+                  isCoverPhoto = false,
+                  isHiddenOnMap = false,
+                  listPosition = 1,
+                  type = ActivityMediaType.Photo,
+              )
+          ),
+          files,
+      )
+    }
   }
 
   @Nested
   inner class UpdateMedia {
     @Test
     fun `updates writable fields`() {
-      val fileId =
-          insertFile(capturedLocalTime = LocalDate.EPOCH.atStartOfDay(), createdBy = createdBy)
+      val fileId = insertFile(capturedLocalTime = LocalDate.EPOCH.atStartOfDay())
       insertActivityMediaFile()
 
       val activitiesBefore = dslContext.fetchSingle(ACTIVITIES)
@@ -60,7 +141,7 @@ class ActivityMediaStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       val now = Instant.ofEpochSecond(30)
       clock.instant = now
 
-      store.updateMedia(activityId, fileId) {
+      store.updateMedia(activityId, fileId, "trigger") {
         it.copy(caption = "New caption", isCoverPhoto = true)
       }
 
@@ -82,10 +163,20 @@ class ActivityMediaStoreTest : DatabaseTest(), RunsAsDatabaseUser {
             record.modifiedTime = now
           }
       )
+
+      eventPublisher.assertEventPublished(
+          ActivityMediaUpdatedEvent(
+              activityId,
+              ActivityType.Planting,
+              "New caption",
+              fileId,
+              "trigger",
+          )
+      )
     }
 
     @Test
-    fun `moves file earlier in list if requested`() {
+    fun `reorders files in list`() {
       val fileId1 = insertFileForActivity()
       insertActivityMediaFile(listPosition = 1)
       val fileId2 = insertFileForActivity()
@@ -95,43 +186,25 @@ class ActivityMediaStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       val fileId4 = insertFileForActivity()
       insertActivityMediaFile(listPosition = 4)
 
-      store.updateMedia(activityId, fileId3) { it.copy(listPosition = 2) }
-
-      assertListPositions(listOf(fileId1, fileId3, fileId2, fileId4))
-    }
-
-    @Test
-    fun `maintains existing list position if requested`() {
-      val fileId1 = insertFileForActivity()
-      insertActivityMediaFile(listPosition = 1)
-      val fileId2 = insertFileForActivity()
-      insertActivityMediaFile(listPosition = 2)
-      val fileId3 = insertFileForActivity()
-      insertActivityMediaFile(listPosition = 3)
-
+      // Maintains existing position if no list position update requested
       store.updateMedia(activityId, fileId2) { it.copy(caption = "New caption") }
 
-      assertListPositions(listOf(fileId1, fileId2, fileId3))
-    }
+      assertListPositions(listOf(fileId1, fileId2, fileId3, fileId4), "No position change")
 
-    @Test
-    fun `moves file later in list if requested`() {
-      val fileId1 = insertFileForActivity()
-      insertActivityMediaFile(listPosition = 1)
-      val fileId2 = insertFileForActivity()
-      insertActivityMediaFile(listPosition = 2)
-      val fileId3 = insertFileForActivity()
-      insertActivityMediaFile(listPosition = 3)
-      val fileId4 = insertFileForActivity()
-      insertActivityMediaFile(listPosition = 4)
+      // Moves file earlier in list
+      store.updateMedia(activityId, fileId3) { it.copy(listPosition = 2) }
 
-      store.updateMedia(activityId, fileId2) { it.copy(listPosition = 3) }
+      assertListPositions(listOf(fileId1, fileId3, fileId2, fileId4), "Moved earlier in list")
 
-      assertListPositions(listOf(fileId1, fileId3, fileId2, fileId4), "Moved to middle of list")
+      // Moves file later in list to a middle position
+      store.updateMedia(activityId, fileId1) { it.copy(listPosition = 3) }
 
+      assertListPositions(listOf(fileId3, fileId2, fileId1, fileId4), "Moved later to middle")
+
+      // Moves file later in list to the end
       store.updateMedia(activityId, fileId3) { it.copy(listPosition = 4) }
 
-      assertListPositions(listOf(fileId1, fileId2, fileId4, fileId3), "Moved to end of list")
+      assertListPositions(listOf(fileId2, fileId1, fileId4, fileId3), "Moved to end of list")
     }
 
     @Test

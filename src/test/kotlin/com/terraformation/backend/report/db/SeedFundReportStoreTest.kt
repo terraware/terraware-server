@@ -1,12 +1,9 @@
 package com.terraformation.backend.report.db
 
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
-import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.terraformation.backend.RunsAsUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.TestEventPublisher
 import com.terraformation.backend.auth.currentUser
-import com.terraformation.backend.customer.db.ParentStore
+import com.terraformation.backend.customer.db.ParentFetcher
 import com.terraformation.backend.customer.model.InternalTagIds
 import com.terraformation.backend.db.DatabaseTest
 import com.terraformation.backend.db.OrganizationNotFoundException
@@ -42,14 +39,14 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.security.access.AccessDeniedException
+import tools.jackson.module.kotlin.jacksonObjectMapper
 
 class SeedFundReportStoreTest : DatabaseTest(), RunsAsUser {
   override val user = mockUser()
 
   private val defaultTime = ZonedDateTime.of(2023, 7, 3, 2, 1, 0, 0, ZoneOffset.UTC)
 
-  private val clock = TestClock(defaultTime.toInstant())
-  private val objectMapper = jacksonObjectMapper().registerModule(JavaTimeModule())
+  private val objectMapper = jacksonObjectMapper()
   private val publisher = TestEventPublisher()
   private val store by lazy {
     SeedFundReportStore(
@@ -58,7 +55,7 @@ class SeedFundReportStoreTest : DatabaseTest(), RunsAsUser {
         publisher,
         facilitiesDao,
         objectMapper,
-        ParentStore(dslContext),
+        ParentFetcher(dslContext),
         projectsDao,
         seedFundReportsDao,
     )
@@ -68,6 +65,8 @@ class SeedFundReportStoreTest : DatabaseTest(), RunsAsUser {
 
   @BeforeEach
   fun setUp() {
+    clock.instant = defaultTime.toInstant()
+
     organizationId = insertOrganization()
     insertFacility()
 
@@ -417,7 +416,7 @@ class SeedFundReportStoreTest : DatabaseTest(), RunsAsUser {
               SeedFundReportMetadata(
                   id = reportId,
                   lockedBy = currentUser().userId,
-                  lockedTime = Instant.EPOCH,
+                  lockedTime = clock.instant,
                   modifiedBy = currentUser().userId,
                   modifiedTime = clock.instant,
                   organizationId = organizationId,

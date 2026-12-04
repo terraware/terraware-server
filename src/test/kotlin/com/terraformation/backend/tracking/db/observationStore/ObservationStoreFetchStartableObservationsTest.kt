@@ -2,6 +2,7 @@ package com.terraformation.backend.tracking.db.observationStore
 
 import com.terraformation.backend.db.default_schema.FacilityType
 import com.terraformation.backend.db.tracking.ObservationState
+import com.terraformation.backend.db.tracking.ObservationType
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -11,6 +12,26 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
 class ObservationStoreFetchStartableObservationsTest : BaseObservationStoreTest() {
+  @Test
+  fun `includes simultaneous baseline observations without plantings`() {
+    insertPlantingSite()
+    insertStratum()
+    insertSubstratum()
+    val expected =
+        List(2) {
+          insertObservation(
+                  observationType = ObservationType.BaselineSurvey,
+                  startDate = LocalDate.EPOCH,
+                  state = ObservationState.Upcoming,
+              )
+              .also { insertObservationRequestedSubstratum(observationId = it) }
+        }
+
+    val actual = store.fetchStartableObservations().map { it.id }.toSet()
+
+    assertEquals(expected.toSet(), actual, "Startable baseline observations")
+  }
+
   @BeforeEach
   fun insertFacilityAndSpecies() {
     insertFacility(type = FacilityType.Nursery)
@@ -18,7 +39,7 @@ class ObservationStoreFetchStartableObservationsTest : BaseObservationStoreTest(
   }
 
   @Test
-  fun `only returns observations with requested substrata`() {
+  fun `includes observations whose requested substrata have all been deleted`() {
     val timeZone = ZoneId.of("America/Denver")
     val startDate = LocalDate.of(2023, 4, 1)
     val endDate = LocalDate.of(2023, 4, 30)
@@ -27,7 +48,7 @@ class ObservationStoreFetchStartableObservationsTest : BaseObservationStoreTest(
     clock.instant = now
 
     helper.insertPlantedSite(timeZone = timeZone)
-    val startableObservationId =
+    val observationWithSubstratumId =
         insertObservation(
             endDate = endDate,
             startDate = startDate,
@@ -39,12 +60,17 @@ class ObservationStoreFetchStartableObservationsTest : BaseObservationStoreTest(
     insertPlantingSite(timeZone = timeZone)
     insertStratum()
     insertSubstratum()
-    insertObservation(endDate = endDate, startDate = startDate, state = ObservationState.Upcoming)
+    val observationWithoutSubstratumId =
+        insertObservation(
+            endDate = endDate,
+            startDate = startDate,
+            state = ObservationState.Upcoming,
+        )
 
-    val expected = setOf(startableObservationId)
+    val expected = setOf(observationWithSubstratumId, observationWithoutSubstratumId)
     val actual = store.fetchStartableObservations().map { it.id }.toSet()
 
-    assertEquals(expected, actual)
+    assertEquals(expected, actual, "Startable observation IDs")
   }
 
   @Test

@@ -6,7 +6,6 @@ import com.terraformation.backend.search.SearchTable
 import com.terraformation.backend.search.SublistField
 import com.terraformation.backend.search.field.SearchField
 import org.jooq.Record
-import org.jooq.SelectJoinStep
 import org.jooq.TableField
 
 class SpeciesEcosystemTypesTable(private val tables: SearchTables) : SearchTable() {
@@ -18,7 +17,8 @@ class SpeciesEcosystemTypesTable(private val tables: SearchTables) : SearchTable
       listOf(
           species.asSingleValueSublist(
               "species",
-              SPECIES_ECOSYSTEM_TYPES.SPECIES_ID.eq(SPECIES.ID),
+              SPECIES_ECOSYSTEM_TYPES.SPECIES_ID,
+              SPECIES.ID,
           ),
       )
     }
@@ -29,10 +29,6 @@ class SpeciesEcosystemTypesTable(private val tables: SearchTables) : SearchTable
           enumField("ecosystemType", SPECIES_ECOSYSTEM_TYPES.ECOSYSTEM_TYPE_ID),
       )
 
-  override val inheritsVisibilityFrom: SearchTable
-    get() = tables.species
-
-  override fun <T : Record> joinForVisibility(query: SelectJoinStep<T>): SelectJoinStep<T> {
-    return query.join(SPECIES).on(SPECIES_ECOSYSTEM_TYPES.SPECIES_ID.eq(SPECIES.ID))
-  }
+  override val visibilitySublistName: String
+    get() = "species"
 }

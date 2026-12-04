@@ -1,5 +1,6 @@
 package com.terraformation.backend.tracking.edit
 
+import com.fasterxml.jackson.annotation.JsonIgnore
 import com.terraformation.backend.tracking.model.AnySubstratumModel
 import com.terraformation.backend.tracking.model.ExistingSubstratumModel
 import com.terraformation.backend.util.equalsIgnoreScale
@@ -46,6 +47,31 @@ sealed interface SubstratumEdit {
    * covered by the existing site's exclusion areas.
    */
   val removedRegion: MultiPolygon?
+
+  /**
+   * Returns true if this edit only reports unchanged monitoring plots. Assumes the substratum stays
+   * in the same stratum.
+   */
+  @JsonIgnore
+  fun isNoOp(): Boolean =
+      !affectsPlots() &&
+          this is Update &&
+          existingModel.name == desiredModel.name &&
+          existingModel.fullName == desiredModel.fullName
+
+  /**
+   * Returns true if this edit changes the substratum's boundary or monitoring plots. Changes that
+   * only affect metadata such as the substratum's name don't count. Assumes the substratum stays in
+   * the same stratum.
+   */
+  fun affectsPlots(): Boolean =
+      this !is Update ||
+          !areaHaDifference.equalsIgnoreScale(BigDecimal.ZERO) ||
+          !addedRegion.isEmpty ||
+          !removedRegion.isEmpty ||
+          !existingModel.boundary.equalsOrBothNull(desiredModel.boundary) ||
+          !existingModel.areaHa.equalsIgnoreScale(desiredModel.areaHa) ||
+          monitoringPlotEdits.any { it !is MonitoringPlotEdit.Accept }
 
   fun equalsExact(other: SubstratumEdit, tolerance: Double = 0.0000001): Boolean =
       javaClass == other.javaClass &&

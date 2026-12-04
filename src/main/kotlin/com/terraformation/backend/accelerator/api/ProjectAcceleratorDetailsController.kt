@@ -2,7 +2,7 @@ package com.terraformation.backend.accelerator.api
 
 import com.terraformation.backend.accelerator.ProjectAcceleratorDetailsService
 import com.terraformation.backend.accelerator.model.CarbonCertification
-import com.terraformation.backend.accelerator.model.MetricProgressModel
+import com.terraformation.backend.accelerator.model.IndicatorProgressModel
 import com.terraformation.backend.accelerator.model.ProjectAcceleratorDetailsModel
 import com.terraformation.backend.accelerator.model.SustainableDevelopmentGoal
 import com.terraformation.backend.api.AcceleratorEndpoint
@@ -12,11 +12,10 @@ import com.terraformation.backend.api.ApiResponse404
 import com.terraformation.backend.api.ApiResponseSimpleSuccess
 import com.terraformation.backend.api.SimpleSuccessResponsePayload
 import com.terraformation.backend.api.SuccessResponsePayload
-import com.terraformation.backend.db.accelerator.CohortId
-import com.terraformation.backend.db.accelerator.CohortPhase
+import com.terraformation.backend.db.accelerator.AcceleratorPhase
+import com.terraformation.backend.db.accelerator.AutoCalculatedIndicator
 import com.terraformation.backend.db.accelerator.DealStage
 import com.terraformation.backend.db.accelerator.Pipeline
-import com.terraformation.backend.db.accelerator.SystemMetric
 import com.terraformation.backend.db.default_schema.LandUseModelType
 import com.terraformation.backend.db.default_schema.ProjectId
 import com.terraformation.backend.db.default_schema.Region
@@ -86,9 +85,6 @@ data class ProjectAcceleratorDetailsPayload(
     val carbonCapacity: BigDecimal?,
     val carbonCertifications: Set<CarbonCertification>?,
     val clickUpLink: URI?,
-    val cohortId: CohortId?,
-    val cohortName: String?,
-    val cohortPhase: CohortPhase?,
     val confirmedReforestableLand: BigDecimal?,
     val countryAlpha3: String?,
     val countryCode: String?,
@@ -102,16 +98,17 @@ data class ProjectAcceleratorDetailsPayload(
     val googleFolderUrl: URI?,
     val hubSpotUrl: URI?,
     val investmentThesis: String?,
+    val indicatorProgress: List<IndicatorProgressPayload>,
     val landUseModelTypes: Set<LandUseModelType>,
     val landUseModelHectares: Map<LandUseModelType, BigDecimal>?,
     val maxCarbonAccumulation: BigDecimal?,
     val methodologyNumber: String?,
-    val metricProgress: List<MetricProgressPayload>,
     val minCarbonAccumulation: BigDecimal?,
     val minProjectArea: BigDecimal?,
     val numCommunities: Int?,
     val numNativeSpecies: Int?,
     val perHectareBudget: BigDecimal?,
+    val phase: AcceleratorPhase?,
     val pipeline: Pipeline?,
     val plantingSitesCql: String?,
     val projectArea: BigDecimal?,
@@ -139,9 +136,6 @@ data class ProjectAcceleratorDetailsPayload(
       carbonCapacity = model.carbonCapacity,
       carbonCertifications = model.carbonCertifications,
       clickUpLink = model.clickUpLink,
-      cohortId = model.cohortId,
-      cohortName = model.cohortName,
-      cohortPhase = model.cohortPhase,
       confirmedReforestableLand = model.confirmedReforestableLand,
       countryAlpha3 = model.countryAlpha3,
       countryCode = model.countryCode,
@@ -155,16 +149,17 @@ data class ProjectAcceleratorDetailsPayload(
       googleFolderUrl = model.googleFolderUrl,
       hubSpotUrl = model.hubSpotUrl,
       investmentThesis = model.investmentThesis,
+      indicatorProgress = model.indicatorProgress.map { IndicatorProgressPayload(it) },
       landUseModelTypes = model.landUseModelTypes,
       landUseModelHectares = model.landUseModelHectares,
       maxCarbonAccumulation = model.maxCarbonAccumulation,
       methodologyNumber = model.methodologyNumber,
-      metricProgress = model.metricProgress.map { MetricProgressPayload(it) },
       minCarbonAccumulation = model.minCarbonAccumulation,
       minProjectArea = model.minProjectArea,
       numCommunities = model.numCommunities,
       numNativeSpecies = model.numNativeSpecies,
       perHectareBudget = model.perHectareBudget,
+      phase = model.phase,
       pipeline = model.pipeline,
       plantingSitesCql = model.plantingSitesCql,
       projectArea = model.projectArea,
@@ -185,14 +180,14 @@ data class ProjectAcceleratorDetailsPayload(
   )
 }
 
-data class MetricProgressPayload(
-    val metric: SystemMetric,
-    val progress: Int,
+data class IndicatorProgressPayload(
+    val indicator: AutoCalculatedIndicator,
+    val progress: BigDecimal,
 ) {
   constructor(
-      model: MetricProgressModel
+      model: IndicatorProgressModel
   ) : this(
-      metric = model.metric,
+      indicator = model.indicator,
       progress = model.progress,
   )
 }
@@ -243,6 +238,7 @@ data class UpdateProjectAcceleratorDetailsRequestPayload(
     val numCommunities: Int?,
     val numNativeSpecies: Int?,
     val perHectareBudget: BigDecimal?,
+    val phase: AcceleratorPhase?,
     val pipeline: Pipeline?,
     val projectArea: BigDecimal? = null,
     val riskTrackerLink: URI? = null,
@@ -285,6 +281,7 @@ data class UpdateProjectAcceleratorDetailsRequestPayload(
           numNativeSpecies = numNativeSpecies,
           perHectareBudget = perHectareBudget,
           pipeline = pipeline,
+          phase = phase,
           projectArea = projectArea,
           riskTrackerLink = riskTrackerLink,
           sdgList = sdgList.orEmpty(),

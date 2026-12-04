@@ -2,15 +2,12 @@ package com.terraformation.backend.accelerator
 
 import com.terraformation.backend.RunsAsDatabaseUser
 import com.terraformation.backend.accelerator.model.AcceleratorProjectModel
-import com.terraformation.backend.customer.model.InternalTagIds
 import com.terraformation.backend.customer.model.TerrawareUser
-import com.terraformation.backend.db.AcceleratorProjectNotFoundException
 import com.terraformation.backend.db.DatabaseTest
 import com.terraformation.backend.db.ProjectNotFoundException
-import com.terraformation.backend.db.accelerator.CohortPhase
+import com.terraformation.backend.db.accelerator.AcceleratorPhase
 import com.terraformation.backend.db.accelerator.VoteOption
 import com.terraformation.backend.db.default_schema.GlobalRole
-import com.terraformation.backend.db.default_schema.Role
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -25,22 +22,23 @@ class AcceleratorProjectServiceTest : DatabaseTest(), RunsAsDatabaseUser {
   @BeforeEach
   fun setUp() {
     insertOrganization()
-    insertOrganizationInternalTag(tagId = InternalTagIds.Accelerator)
-    insertCohort(phase = CohortPhase.Phase1FeasibilityStudy)
-    insertProject(cohortId = inserted.cohortId, countryCode = "KE")
+    insertProject(
+        countryCode = "KE",
+        phase = AcceleratorPhase.Phase1FeasibilityStudy,
+    )
     insertVoteDecision(
         projectId = inserted.projectId,
-        phase = CohortPhase.Phase0DueDiligence,
+        phase = AcceleratorPhase.Phase0DueDiligence,
         voteOption = VoteOption.Yes,
     )
     insertVoteDecision(
         projectId = inserted.projectId,
-        phase = CohortPhase.Phase1FeasibilityStudy,
+        phase = AcceleratorPhase.Phase1FeasibilityStudy,
         voteOption = VoteOption.No,
     )
     insertVoteDecision(
         projectId = inserted.projectId,
-        phase = CohortPhase.Phase2PlanAndScale,
+        phase = AcceleratorPhase.Phase2PlanAndScale,
         voteOption = null,
     )
 
@@ -48,43 +46,40 @@ class AcceleratorProjectServiceTest : DatabaseTest(), RunsAsDatabaseUser {
   }
 
   @Test
-  fun `fetches one by Id, or throws not found exception`() {
-    val phase = cohortsDao.fetchOneById(inserted.cohortId)!!.phaseId!!
+  fun `fetchByIds only returns accelerator projects`() {
+    val acceleratorProjectId = inserted.projectId
+    val nonAcceleratorProjectId = insertProject()
+
     assertEquals(
-        AcceleratorProjectModel(
-            cohortId = inserted.cohortId,
-            cohortName = cohortsDao.fetchOneById(inserted.cohortId)!!.name!!,
-            phase = phase,
-            projectId = inserted.projectId,
-            projectName = projectsDao.fetchOneById(inserted.projectId)!!.name!!,
-            voteDecisions =
-                mapOf(
-                    CohortPhase.Phase0DueDiligence to VoteOption.Yes,
-                    CohortPhase.Phase1FeasibilityStudy to VoteOption.No,
+        mapOf(
+            acceleratorProjectId to
+                AcceleratorProjectModel(
+                    phase = AcceleratorPhase.Phase1FeasibilityStudy,
+                    projectId = acceleratorProjectId,
+                    projectName = "Project 1",
+                    voteDecisions =
+                        mapOf(
+                            AcceleratorPhase.Phase0DueDiligence to VoteOption.Yes,
+                            AcceleratorPhase.Phase1FeasibilityStudy to VoteOption.No,
+                        ),
                 ),
         ),
-        service.fetchOneById(inserted.projectId),
+        service.fetchByIds(listOf(acceleratorProjectId, nonAcceleratorProjectId)),
     )
-
-    val otherProjectId = insertProject()
-    assertThrows<AcceleratorProjectNotFoundException> { service.fetchOneById(otherProjectId) }
   }
 
   @Test
   fun `returns accelerator projects`() {
-    val phase = cohortsDao.fetchOneById(inserted.cohortId)!!.phaseId!!
     assertEquals(
         listOf(
             AcceleratorProjectModel(
-                cohortId = inserted.cohortId,
-                cohortName = cohortsDao.fetchOneById(inserted.cohortId)!!.name!!,
-                phase = phase,
+                phase = AcceleratorPhase.Phase1FeasibilityStudy,
                 projectId = inserted.projectId,
                 projectName = projectsDao.fetchOneById(inserted.projectId)!!.name!!,
                 voteDecisions =
                     mapOf(
-                        CohortPhase.Phase0DueDiligence to VoteOption.Yes,
-                        CohortPhase.Phase1FeasibilityStudy to VoteOption.No,
+                        AcceleratorPhase.Phase0DueDiligence to VoteOption.Yes,
+                        AcceleratorPhase.Phase1FeasibilityStudy to VoteOption.No,
                     ),
             )
         ),
@@ -93,14 +88,10 @@ class AcceleratorProjectServiceTest : DatabaseTest(), RunsAsDatabaseUser {
   }
 
   @Test
-  fun `throws exception if no permission to read one or list accelerator projects`() {
+  fun `throws exception if no permission to read accelerator projects`() {
     deleteUserGlobalRole(role = GlobalRole.ReadOnly)
     assertThrows<AccessDeniedException> { service.listAcceleratorProjects() }
 
-    insertOrganizationUser(role = Role.Manager)
-    assertThrows<AccessDeniedException> { service.fetchOneById(inserted.projectId) }
-
-    deleteOrganizationUser()
-    assertThrows<ProjectNotFoundException> { service.fetchOneById(inserted.projectId) }
+    assertThrows<ProjectNotFoundException> { service.fetchByIds(listOf(inserted.projectId)) }
   }
 }

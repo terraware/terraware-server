@@ -1,6 +1,7 @@
 package com.terraformation.backend.accelerator.api
 
 import com.terraformation.backend.accelerator.db.ActivityStore
+import com.terraformation.backend.accelerator.model.ActivityMediaDepth
 import com.terraformation.backend.accelerator.model.ActivityMediaModel
 import com.terraformation.backend.accelerator.model.ExistingActivityModel
 import com.terraformation.backend.accelerator.model.NewActivityModel
@@ -16,9 +17,14 @@ import com.terraformation.backend.db.default_schema.FileId
 import com.terraformation.backend.db.default_schema.GlobalRole
 import com.terraformation.backend.db.default_schema.ProjectId
 import com.terraformation.backend.db.default_schema.UserId
+import com.terraformation.backend.db.tracking.ObservationId
+import com.terraformation.backend.db.tracking.ObservationMediaType
+import com.terraformation.backend.db.tracking.ObservationPlotPosition
+import com.terraformation.backend.db.tracking.ObservationType
 import com.terraformation.backend.funder.db.PublishedActivityStore
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
+import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.ws.rs.QueryParam
 import java.time.Instant
 import java.time.LocalDate
@@ -47,10 +53,10 @@ class ActivitiesAdminController(
   fun adminListActivities(
       @QueryParam("projectId") projectId: ProjectId,
       @Parameter(description = "If true, include a list of media files for each activity.")
-      @RequestParam(defaultValue = "true")
-      includeMedia: Boolean = true,
+      @RequestParam(defaultValue = "All")
+      depth: ActivityMediaDepth = ActivityMediaDepth.All,
   ): AdminListActivitiesResponsePayload {
-    val activities = activityStore.fetchByProjectId(projectId, includeMedia)
+    val activities = activityStore.fetchByProjectId(projectId, depth)
 
     return AdminListActivitiesResponsePayload(activities.map { AdminActivityPayload(it) })
   }
@@ -62,8 +68,8 @@ class ActivitiesAdminController(
   @RequireGlobalRole(
       [GlobalRole.ReadOnly, GlobalRole.TFExpert, GlobalRole.AcceleratorAdmin, GlobalRole.SuperAdmin]
   )
-  fun adminGetActivity(@PathVariable("id") id: ActivityId): AdminGetActivityResponsePayload {
-    val activity = activityStore.fetchOneById(id, includeMedia = true)
+  fun adminGetActivity(@PathVariable id: ActivityId): AdminGetActivityResponsePayload {
+    val activity = activityStore.fetchOneById(id, ActivityMediaDepth.All)
 
     return AdminGetActivityResponsePayload(AdminActivityPayload(activity))
   }
@@ -83,7 +89,7 @@ class ActivitiesAdminController(
   @PutMapping("/{id}")
   @RequireGlobalRole([GlobalRole.TFExpert, GlobalRole.AcceleratorAdmin, GlobalRole.SuperAdmin])
   fun adminUpdateActivity(
-      @PathVariable("id") id: ActivityId,
+      @PathVariable id: ActivityId,
       @RequestBody payload: AdminUpdateActivityRequestPayload,
   ): SimpleSuccessResponsePayload {
     activityStore.updateForAdmin(id, payload::applyTo)
@@ -104,9 +110,23 @@ class ActivitiesAdminController(
   }
 }
 
+data class AdminActivityObservationMediaFilePayload(
+    val monitoringPlotNumber: Long,
+    val position: ObservationPlotPosition?,
+    val type: ObservationMediaType,
+) {
+  constructor(
+      observation: ActivityMediaModel.Observation
+  ) : this(
+      monitoringPlotNumber = observation.monitoringPlotNumber,
+      position = observation.position,
+      type = observation.type,
+  )
+}
+
 data class AdminActivityMediaFilePayload(
     val caption: String?,
-    val capturedDate: LocalDate,
+    val capturedDate: LocalDate?,
     val createdBy: UserId,
     val createdTime: Instant,
     val fileId: FileId,
@@ -115,6 +135,7 @@ data class AdminActivityMediaFilePayload(
     val isCoverPhoto: Boolean,
     val isHiddenOnMap: Boolean,
     val listPosition: Int,
+    val observation: AdminActivityObservationMediaFilePayload?,
     val type: ActivityMediaType,
 ) {
   constructor(
@@ -130,7 +151,24 @@ data class AdminActivityMediaFilePayload(
       isCoverPhoto = model.isCoverPhoto,
       isHiddenOnMap = model.isHiddenOnMap,
       listPosition = model.listPosition,
+      observation = model.observation?.let { AdminActivityObservationMediaFilePayload(it) },
       type = model.type,
+  )
+}
+
+data class AdminActivityObservationPayload(
+    val isAdHoc: Boolean,
+    val monitoringPlotNumber: Long?,
+    val observationId: ObservationId,
+    val observationType: ObservationType,
+) {
+  constructor(
+      model: ExistingActivityModel.Observation
+  ) : this(
+      isAdHoc = model.isAdHoc,
+      monitoringPlotNumber = model.monitoringPlotNumber,
+      observationId = model.observationId,
+      observationType = model.observationType,
   )
 }
 
@@ -144,6 +182,7 @@ data class AdminActivityPayload(
     val media: List<AdminActivityMediaFilePayload>,
     val modifiedBy: UserId,
     val modifiedTime: Instant,
+    val observation: AdminActivityObservationPayload?,
     val publishedBy: UserId?,
     val publishedTime: Instant?,
     val status: ActivityStatus,
@@ -163,6 +202,7 @@ data class AdminActivityPayload(
       media = model.media.map { AdminActivityMediaFilePayload(it) },
       modifiedBy = model.modifiedBy,
       modifiedTime = model.modifiedTime,
+      observation = model.observation?.let { AdminActivityObservationPayload(it) },
       publishedBy = model.publishedBy,
       publishedTime = model.publishedTime,
       status = model.activityStatus,
@@ -194,7 +234,10 @@ data class AdminCreateActivityRequestPayload(
 
 data class AdminUpdateActivityRequestPayload(
     val date: LocalDate,
-    val description: String,
+    @Schema(
+        description = "Required for user-created activities; optional for system-generated ones."
+    )
+    val description: String?,
     val isHighlight: Boolean,
     val status: ActivityStatus,
     val type: ActivityType,

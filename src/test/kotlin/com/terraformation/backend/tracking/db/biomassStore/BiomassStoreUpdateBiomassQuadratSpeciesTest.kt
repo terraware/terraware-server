@@ -21,11 +21,11 @@ class BiomassStoreUpdateBiomassQuadratSpeciesTest : BaseBiomassStoreTest() {
     insertObservation(isAdHoc = true, observationType = ObservationType.BiomassMeasurements)
     insertObservationPlot(completedBy = user.userId)
     insertObservationBiomassDetails()
-    insertSpecies()
+    insertSpecies(scientificName = "Species name")
     insertObservationBiomassSpecies(speciesId = inserted.speciesId)
     insertObservationBiomassQuadratDetails(position = ObservationPlotPosition.SouthwestCorner)
     insertObservationBiomassQuadratSpecies(
-        abundancePercent = 1,
+        abundanceCount = 1,
         position = ObservationPlotPosition.SouthwestCorner,
     )
   }
@@ -44,7 +44,7 @@ class BiomassStoreUpdateBiomassQuadratSpeciesTest : BaseBiomassStoreTest() {
       it.copy(abundance = 2)
     }
 
-    val expected = before.copy().apply { abundancePercent = 2 }
+    val expected = before.copy().apply { abundanceCount = 2 }
 
     assertTableEquals(expected)
 
@@ -58,6 +58,8 @@ class BiomassStoreUpdateBiomassQuadratSpeciesTest : BaseBiomassStoreTest() {
             organizationId = inserted.organizationId,
             plantingSiteId = inserted.plantingSiteId,
             position = ObservationPlotPosition.SouthwestCorner,
+            speciesId = inserted.speciesId,
+            speciesName = "Species name",
         )
     )
   }

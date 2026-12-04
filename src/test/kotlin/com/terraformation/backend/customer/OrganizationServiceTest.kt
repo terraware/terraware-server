@@ -1,14 +1,13 @@
 package com.terraformation.backend.customer
 
 import com.terraformation.backend.RunsAsUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.TestEventPublisher
 import com.terraformation.backend.assertIsEventListener
 import com.terraformation.backend.assertSetEquals
 import com.terraformation.backend.auth.InMemoryKeycloakAdminClient
 import com.terraformation.backend.config.TerrawareServerConfig
 import com.terraformation.backend.customer.db.OrganizationStore
-import com.terraformation.backend.customer.db.ParentStore
+import com.terraformation.backend.customer.db.ParentFetcher
 import com.terraformation.backend.customer.db.PermissionStore
 import com.terraformation.backend.customer.db.UserStore
 import com.terraformation.backend.customer.event.OrganizationAbandonedEvent
@@ -56,9 +55,8 @@ internal class OrganizationServiceTest : DatabaseTest(), RunsAsUser {
 
   @Autowired private lateinit var config: TerrawareServerConfig
 
-  private val clock = TestClock()
   private lateinit var organizationStore: OrganizationStore
-  private lateinit var parentStore: ParentStore
+  private lateinit var parentFetcher: ParentFetcher
   private val publisher = TestEventPublisher()
   private val scheduler: JobScheduler = mockk()
   private lateinit var userStore: UserStore
@@ -67,7 +65,7 @@ internal class OrganizationServiceTest : DatabaseTest(), RunsAsUser {
 
   @BeforeEach
   fun setUp() {
-    parentStore = ParentStore(dslContext)
+    parentFetcher = ParentFetcher(dslContext)
     organizationStore = OrganizationStore(clock, dslContext, organizationsDao, publisher)
     userStore =
         UserStore(
@@ -78,7 +76,7 @@ internal class OrganizationServiceTest : DatabaseTest(), RunsAsUser {
             InMemoryKeycloakAdminClient(),
             dummyKeycloakInfo(),
             organizationStore,
-            parentStore,
+            parentFetcher,
             PermissionStore(dslContext),
             publisher,
             usersDao,
@@ -139,7 +137,7 @@ internal class OrganizationServiceTest : DatabaseTest(), RunsAsUser {
   fun `deleteOrganization removes Terraformation Contact user from organization`() {
     val tfContactUserId = insertUser(email = "tfcontact@terraformation.com")
     val organizationId = insertOrganization()
-    insertOrganizationUser(role = Role.Owner)
+    insertOrganizationUser(userId = user.userId, role = Role.Owner)
     insertOrganizationUser(userId = tfContactUserId, role = Role.TerraformationContact)
 
     service.deleteOrganization(organizationId)
@@ -184,8 +182,8 @@ internal class OrganizationServiceTest : DatabaseTest(), RunsAsUser {
                 Role.Contributor,
                 Instant.EPOCH,
                 Instant.EPOCH,
-                user.userId,
-                user.userId,
+                otherUserId,
+                otherUserId,
             ),
             OrganizationUsersRow(
                 otherUserId,
@@ -193,8 +191,8 @@ internal class OrganizationServiceTest : DatabaseTest(), RunsAsUser {
                 Role.Owner,
                 Instant.EPOCH,
                 Instant.EPOCH,
-                user.userId,
-                user.userId,
+                otherUserId,
+                otherUserId,
             ),
         )
 

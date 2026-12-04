@@ -39,9 +39,9 @@ class InternalTagsControllerTest : ControllerIntegrationTest() {
                       "name": "Testing"
                     },
                     {
-                      "id": ${InternalTagIds.Accelerator},
+                      "id": ${InternalTagIds.VirtualWalkthrough},
                       "isSystem": true,
-                      "name": "Accelerator"
+                      "name": "Virtual Walkthrough"
                     },
                     {
                       "id": $newTagId,
@@ -68,7 +68,7 @@ class InternalTagsControllerTest : ControllerIntegrationTest() {
     fun `returns internal tag IDs for requested organization`() {
       insertUserGlobalRole(role = GlobalRole.SuperAdmin)
       val organizationId = insertOrganization()
-      insertOrganizationInternalTag(tagId = InternalTagIds.Accelerator)
+      insertOrganizationInternalTag(tagId = InternalTagIds.Internal)
       val newTagId = insertInternalTag()
       insertOrganizationInternalTag()
 
@@ -81,7 +81,7 @@ class InternalTagsControllerTest : ControllerIntegrationTest() {
               """
                 {
                   "tagIds": [
-                    ${InternalTagIds.Accelerator},
+                    ${InternalTagIds.Internal},
                     $newTagId
                   ],
                   "status": "ok"

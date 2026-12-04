@@ -20,12 +20,12 @@ val ENUM_TABLES =
     mapOf(
         "accelerator" to
             listOf(
+                EnumTable("accelerator_phases", listOf(".*\\.phase_id")),
                 EnumTable("activity_statuses"),
                 EnumTable("activity_types"),
                 EnumTable("activity_media_types", isLocalizable = false),
                 EnumTable("application_module_statuses"),
                 EnumTable("application_statuses"),
-                EnumTable("cohort_phases", listOf(".*\\.phase_id")),
                 EnumTable("deal_stages", isLocalizable = false),
                 EnumTable(
                     "deliverable_categories",
@@ -43,19 +43,32 @@ val ENUM_TABLES =
                 EnumTable("event_statuses"),
                 EnumTable("event_types"),
                 EnumTable("internal_interests"),
-                EnumTable("metric_components", listOf("[a-z_]+_metrics\\.component_id")),
-                EnumTable("metric_types", listOf("[a-z_]+_metrics\\.type_id")),
-                EnumTable("pipelines", isLocalizable = false),
-                EnumTable("report_frequencies"),
                 EnumTable(
-                    "report_metric_statuses",
+                    "indicator_categories",
+                    listOf("[a-z_]+_indicators\\.category_id"),
+                ),
+                EnumTable(
+                    "indicator_classes",
+                    listOf("[a-z_]+_indicators\\.class_id"),
+                ),
+                EnumTable(
+                    "indicator_frequencies",
+                    listOf("[a-z_]+_indicators\\.frequency_id"),
+                ),
+                EnumTable(
+                    "indicator_levels",
+                    listOf("[a-z_]+_indicators\\.level_id"),
+                ),
+                EnumTable("pipelines", isLocalizable = false),
+                EnumTable(
+                    "report_indicator_statuses",
                     listOf(
-                        "report_project_metrics\\.status_id",
-                        "report_standard_metrics\\.status_id",
-                        "report_system_metrics\\.status_id",
-                        "funder\\.published_report_project_metrics\\.status_id",
-                        "funder\\.published_report_standard_metrics\\.status_id",
-                        "funder\\.published_report_system_metrics\\.status_id",
+                        "report_project_indicators\\.status_id",
+                        "report_common_indicators\\.status_id",
+                        "report_auto_calculated_indicators\\.status_id",
+                        "funder\\.published_report_project_indicators\\.status_id",
+                        "funder\\.published_report_common_indicators\\.status_id",
+                        "funder\\.published_report_auto_calculated_indicators\\.status_id",
                     ),
                 ),
                 EnumTable("report_quarters"),
@@ -63,18 +76,22 @@ val ENUM_TABLES =
                 EnumTable("score_categories", isLocalizable = false),
                 EnumTable("submission_statuses"),
                 EnumTable(
-                    "system_metrics",
-                    listOf("system_metrics\\.id", ".*\\.system_metric_id"),
+                    "auto_calculated_indicators",
+                    listOf("auto_calculated_indicators\\.id", ".*\\.auto_calculated_indicator_id"),
                     additionalColumns =
                         listOf(
                             EnumTableColumnInfo(
-                                "type_id",
-                                "MetricType",
+                                "active",
+                                "Boolean",
+                            ),
+                            EnumTableColumnInfo(
+                                "category_id",
+                                "IndicatorCategory",
                                 true,
                             ),
                             EnumTableColumnInfo(
-                                "component_id",
-                                "MetricComponent",
+                                "class_id",
+                                "IndicatorClass",
                                 true,
                             ),
                             EnumTableColumnInfo(
@@ -82,12 +99,42 @@ val ENUM_TABLES =
                                 "String",
                             ),
                             EnumTableColumnInfo(
-                                "reference",
-                                "String",
+                                "frequency_id",
+                                "IndicatorFrequency?",
+                                true,
                             ),
                             EnumTableColumnInfo(
                                 "is_publishable",
                                 "Boolean",
+                            ),
+                            EnumTableColumnInfo(
+                                "level_id",
+                                "IndicatorLevel",
+                                true,
+                            ),
+                            EnumTableColumnInfo(
+                                "notes",
+                                "String?",
+                            ),
+                            EnumTableColumnInfo(
+                                "precision",
+                                "Int",
+                            ),
+                            EnumTableColumnInfo(
+                                "primary_data_source",
+                                "String?",
+                            ),
+                            EnumTableColumnInfo(
+                                "ref_id",
+                                "String",
+                            ),
+                            EnumTableColumnInfo(
+                                "tf_owner",
+                                "String?",
+                            ),
+                            EnumTableColumnInfo(
+                                "unit",
+                                "String",
                             ),
                         ),
                     isLocalizable = false,
@@ -112,6 +159,10 @@ val ENUM_TABLES =
                     listOf("batch_quantity_history\\.history_type_id"),
                     isLocalizable = false,
                 ),
+                EnumTable(
+                    "batch_stages",
+                    listOf("batch_stage_details\\.stage_id"),
+                ),
                 EnumTable("batch_substrates", listOf("nursery\\..*\\.substrate_id")),
                 EnumTable(
                     "withdrawal_purposes",
@@ -123,11 +174,7 @@ val ENUM_TABLES =
             ),
         "public" to
             listOf(
-                EnumTable(
-                    "chat_memory_message_types",
-                    listOf("chat_memory_messages\\.message_type_id"),
-                    isLocalizable = false,
-                ),
+                EnumTable("asset_statuses", isLocalizable = false),
                 EnumTable("conservation_categories", useIdAsJsonValue = true),
                 EnumTable(
                     "device_template_categories",
@@ -135,13 +182,32 @@ val ENUM_TABLES =
                     isLocalizable = false,
                 ),
                 EnumTable("ecosystem_types"),
+                EnumTable("email_notification_categories"),
+                EnumTable(
+                    "external_dataset_types",
+                    listOf(
+                        "external_dataset_types\\.id",
+                        ".*\\.external_dataset_type_id",
+                        "project_species\\..*_dataset_type_id",
+                        "species\\..*_dataset_type_id",
+                    ),
+                ),
                 EnumTable("facility_connection_states", listOf("facilities\\.connection_state_id")),
                 EnumTable("facility_types", listOf("facilities\\.type_id")),
+                EnumTable(
+                    "file_batch_statuses",
+                    listOf("file_batches\\.batch_status_id"),
+                    isLocalizable = false,
+                ),
+                EnumTable(
+                    "file_batch_types",
+                    listOf("file_batches\\.batch_type_id"),
+                    isLocalizable = false,
+                ),
                 EnumTable("global_roles", isLocalizable = false),
                 EnumTable("growth_forms"),
                 EnumTable("land_use_model_types"),
                 EnumTable("managed_location_types", isLocalizable = false),
-                EnumTable("mux_asset_statuses", isLocalizable = false),
                 EnumTable(
                     "notification_criticalities",
                     listOf(".*\\.notification_criticality_id"),
@@ -174,6 +240,14 @@ val ENUM_TABLES =
                 EnumTable("seed_treatments", listOf(".*\\.treatment_id")),
                 EnumTable("species_problem_fields", listOf("species_problems\\.field_id")),
                 EnumTable("species_native_categories"),
+                EnumTable(
+                    "species_nativities",
+                    listOf(
+                        "species_nativities\\.id",
+                        ".*\\..*nativity_id",
+                    ),
+                    enumName = "SpeciesNativity",
+                ),
                 EnumTable("species_problem_types", listOf("species_problems\\.type_id")),
                 EnumTable("successional_groups"),
                 EnumTable(
@@ -199,6 +273,11 @@ val ENUM_TABLES =
                     isLocalizable = false,
                 ),
                 EnumTable("user_types", isLocalizable = false),
+                EnumTable(
+                    "withdrawal_custom_purpose_types",
+                    listOf("withdrawal_custom_purposes\\.type_id"),
+                    isLocalizable = false,
+                ),
                 EnumTable("wood_density_levels"),
             ),
         "seedbank" to
@@ -231,6 +310,11 @@ val ENUM_TABLES =
                     "biomass_forest_types",
                     listOf("observation_biomass_details\\.forest_type_id"),
                 ),
+                EnumTable(
+                    "draft_planting_site_types",
+                    listOf("draft_planting_sites\\.site_type_id"),
+                    isLocalizable = false,
+                ),
                 EnumTable("mangrove_tides", listOf("observation_biomass_details\\.tide_id")),
                 EnumTable(
                     "observable_conditions",
@@ -238,10 +322,19 @@ val ENUM_TABLES =
                 ),
                 EnumTable(
                     "observation_media_types",
-                    listOf("observation_media_files\\.type_id"),
+                    listOf(
+                        "observation_media_files\\.type_id",
+                        "funder\\.published_activity_observation_media_files\\.type_id",
+                    ),
                     isLocalizable = false,
                 ),
-                EnumTable("observation_plot_positions", listOf("tracking\\..*\\.position_id")),
+                EnumTable(
+                    "observation_plot_positions",
+                    listOf(
+                        "tracking\\..*\\.position_id",
+                        "funder\\.published_activity_observation_media_files\\.position_id",
+                    ),
+                ),
                 EnumTable(
                     "observation_plot_statuses",
                     listOf("observation_plots\\.status_id"),
@@ -252,8 +345,35 @@ val ENUM_TABLES =
                     listOf("observations\\.state_id"),
                     isLocalizable = false,
                 ),
-                EnumTable("observation_types", listOf("observations\\.observation_type_id")),
+                EnumTable(
+                    "observation_types",
+                    listOf(".*\\.observation_type_id"),
+                ),
+                EnumTable(
+                    "planting_date_request_statuses",
+                    listOf("planting_date_requests\\.status_id"),
+                ),
+                EnumTable(
+                    "planting_season_notification_pages",
+                    listOf("planting_season_notifications\\.page_id"),
+                    isLocalizable = false,
+                ),
+                EnumTable("planting_season_statuses", listOf("planting_seasons\\.status_id")),
                 EnumTable("planting_types"),
+                EnumTable(
+                    "plot_count_recommendation_resolutions",
+                    listOf("observation_stratum_variability\\.recommendation_resolution_id"),
+                    isLocalizable = false,
+                ),
+                EnumTable(
+                    "plot_precision_levels",
+                    listOf(".*\\.plot_precision_level_id", ".*\\.default_plot_precision_level_id"),
+                    additionalColumns =
+                        listOf(
+                            EnumTableColumnInfo("target_margin_of_error", "java.math.BigDecimal")
+                        ),
+                ),
+                EnumTable("plot_selection_modes"),
                 EnumTable(
                     "recorded_plant_statuses",
                     listOf("recorded_plants\\.status_id"),
@@ -265,6 +385,7 @@ val ENUM_TABLES =
                     "RecordedSpeciesCertainty",
                     isLocalizable = false,
                 ),
+                EnumTable("soil_types", listOf("observation_biomass_details\\.soil_type_id")),
                 EnumTable("tree_growth_forms", listOf("recorded_trees\\.tree_growth_form_id")),
             ),
     )
@@ -276,8 +397,6 @@ val ID_WRAPPERS =
                 IdWrapper("ActivityId", listOf("activities\\.id", ".*\\.activity_id")),
                 IdWrapper("ApplicationHistoryId", listOf("application_histories\\.id")),
                 IdWrapper("ApplicationId", listOf("applications\\.id", ".*\\.application_id")),
-                IdWrapper("CohortId", listOf("cohorts\\.id", ".*\\.cohort_id")),
-                IdWrapper("CohortModuleId", listOf("cohort_modules\\.id")),
                 IdWrapper("DeliverableId", listOf("deliverables\\.id", ".*\\.deliverable_id")),
                 IdWrapper("EventId", listOf("events\\.id", ".*\\.event_id")),
                 IdWrapper("ModuleId", listOf("modules\\.id", ".*\\.module_id")),
@@ -286,8 +405,8 @@ val ID_WRAPPERS =
                     listOf("participant_project_species\\.id"),
                 ),
                 IdWrapper(
-                    "ProjectMetricId",
-                    listOf("project_metrics\\.id", ".*\\.project_metric_id"),
+                    "ProjectIndicatorId",
+                    listOf("project_indicators\\.id", ".*\\.project_indicator_id"),
                 ),
                 IdWrapper(
                     "ProjectReportConfigId",
@@ -302,8 +421,8 @@ val ID_WRAPPERS =
                     ),
                 ),
                 IdWrapper(
-                    "StandardMetricId",
-                    listOf("standard_metrics\\.id", ".*\\.standard_metric_id"),
+                    "CommonIndicatorId",
+                    listOf("common_indicators\\.id", ".*\\.common_indicator_id"),
                 ),
                 IdWrapper("SubmissionDocumentId", listOf("submission_documents\\.id")),
                 IdWrapper("SubmissionId", listOf("submissions\\.id", ".*\\.submission_id")),
@@ -384,7 +503,6 @@ val ID_WRAPPERS =
             listOf(
                 IdWrapper("AutomationId", listOf("automations\\.id")),
                 IdWrapper("BalenaDeviceId", listOf("device_managers\\.balena_id")),
-                IdWrapper("ChatMemoryMessageId", listOf("chat_memory_messages\\.id")),
                 IdWrapper(
                     "DeviceId",
                     listOf("devices\\.id", "devices\\.parent_id", ".*\\.device_id"),
@@ -392,27 +510,44 @@ val ID_WRAPPERS =
                 IdWrapper("DeviceManagerId", listOf("device_managers\\.id")),
                 IdWrapper("DeviceTemplateId", listOf("device_templates\\.id")),
                 IdWrapper("DisclaimerId", listOf("disclaimers\\.id", ".*\\.disclaimer_id")),
-                IdWrapper("EventLogId", listOf("event_log\\.id")),
+                IdWrapper(
+                    "EventLogId",
+                    listOf(
+                        "event_log\\.id",
+                        "planting_season_notifications\\.last_dismissed_event_log_id",
+                    ),
+                ),
                 IdWrapper(
                     "FacilityId",
                     listOf("facilities\\.id", ".*\\.destination_facility_id", ".*\\.facility_id"),
                 ),
-                IdWrapper("FileId", listOf("files\\.id", ".*\\.file_id")),
+                IdWrapper("FileBatchId", listOf("file_batches\\.id", ".*\\.file_batch_id")),
+                IdWrapper("FileId", listOf("files\\.id", ".*\\.file_id", ".*\\.splat_file_id")),
                 IdWrapper("GbifNameId", listOf("gbif_names\\.id", ".*\\.gbif_name_id")),
                 IdWrapper(
                     "GbifTaxonId",
                     listOf("gbif_taxa\\.id", "gbif_.*\\.taxon_id", "gbif_.*\\..*_usage_id"),
                 ),
+                IdWrapper(
+                    "GriisResourceId",
+                    listOf("griis_resources\\.id", ".*\\.griis_resource_id"),
+                ),
                 IdWrapper("InternalTagId", listOf("internal_tags\\.id", ".*\\.internal_tag_id")),
                 IdWrapper("NotificationId", listOf("notifications\\.id", ".*\\.notification_id")),
                 IdWrapper("OrganizationId", listOf("organizations\\.id", ".*\\.organization_id")),
                 IdWrapper("ProjectId", listOf("projects\\.id", ".*\\.project_id")),
+                IdWrapper("RestoreCredentialId", listOf("restore_credentials\\.id")),
+                IdWrapper("SavedTableViewId", listOf("saved_table_views\\.id")),
                 IdWrapper(
                     "SeedFundReportId",
                     listOf("public\\.seed_fund_reports\\.id", "public\\..*\\.report_id"),
                 ),
                 IdWrapper("SpeciesId", listOf("species\\.id", ".*\\.species_id")),
                 IdWrapper("SpeciesProblemId", listOf("species_problems\\.id")),
+                IdWrapper(
+                    "SplatAnnotationId",
+                    listOf("splat_annotations\\.id", ".*\\.splat_annotation_id"),
+                ),
                 IdWrapper("SubLocationId", listOf("sub_locations\\.id", ".*\\.sub_location_id")),
                 IdWrapper("ThumbnailId", listOf("thumbnails\\.id")),
                 IdWrapper("TimeseriesId", listOf("timeseries\\.id", ".*\\.timeseries_id")),
@@ -425,6 +560,11 @@ val ID_WRAPPERS =
                         ".*\\.user_id",
                         ".*\\.[a-z_]+_by",
                     ),
+                ),
+                IdWrapper("WcvpTaxonId", listOf("wcvp_.*\\.taxon_id", "wcvp_.*\\..*_usage_id")),
+                IdWrapper(
+                    "WithdrawalCustomPurposeId",
+                    listOf("withdrawal_custom_purposes\\.id", ".*\\.custom_purpose_id"),
                 ),
             ),
         "seedbank" to
@@ -456,21 +596,43 @@ val ID_WRAPPERS =
                     "BiomassSpeciesId",
                     listOf("observation_biomass_species\\.id", ".*\\.biomass_species_id"),
                 ),
-                IdWrapper("DeliveryId", listOf("deliveries\\.id", ".*\\.delivery_id")),
-                IdWrapper("DraftPlantingSiteId", listOf("draft_planting_sites\\.id")),
+                IdWrapper(
+                    "DeliveryId",
+                    listOf(
+                        "deliveries\\.id",
+                        ".*\\.delivery_id",
+                        ".*\\.reassigned_from_delivery_id",
+                    ),
+                ),
+                IdWrapper(
+                    "DraftPlantingSiteId",
+                    listOf("draft_planting_sites\\.id", ".*\\.draft_planting_site_id"),
+                ),
+                IdWrapper("DraftStratumId", listOf("draft_strata\\.id", ".*\\.draft_stratum_id")),
+                IdWrapper("DraftSubstratumId", listOf("draft_substrata\\.id")),
                 IdWrapper(
                     "MonitoringPlotHistoryId",
                     listOf("monitoring_plot_histories\\.id", ".*\\.monitoring_plot_history_id"),
                 ),
                 IdWrapper("MonitoringPlotId", listOf("monitoring_plots\\.id", ".*\\..*_plot_id")),
-                IdWrapper("ObservationId", listOf("observations\\.id", ".*\\.observation_id")),
+                IdWrapper(
+                    "ObservationId",
+                    listOf(
+                        "observations\\.id",
+                        ".*\\.observation_id",
+                        ".*\\.depends_on_observation_id",
+                    ),
+                ),
                 IdWrapper(
                     "ObservationTypeId",
                     listOf("observation_types\\.id", ".*\\.observation_type_id"),
                 ),
                 IdWrapper("ObservedPlotCoordinatesId", listOf("observed_plot_coordinates\\.id")),
                 IdWrapper("PlantingId", listOf("plantings\\.id")),
-                IdWrapper("PlantingSeasonId", listOf("planting_seasons\\.id")),
+                IdWrapper(
+                    "PlantingSeasonId",
+                    listOf("planting_seasons\\.id", ".*\\.planting_season_id"),
+                ),
                 IdWrapper(
                     "PlantingSiteHistoryId",
                     listOf("planting_site_histories\\.id", ".*\\.planting_site_history_id"),
@@ -487,10 +649,19 @@ val ID_WRAPPERS =
                 IdWrapper("RecordedPlantId", listOf("recorded_plants\\.id")),
                 IdWrapper("RecordedTreeId", listOf("recorded_trees\\.id")),
                 IdWrapper(
+                    "ScheduledPlantingDateId",
+                    listOf(
+                        "scheduled_planting_dates\\.id",
+                        ".*\\.scheduled_planting_date_id",
+                        "nursery\\.withdrawal.*\\.scheduled_planting_date_request_id",
+                    ),
+                ),
+                IdWrapper(
                     "SubstratumHistoryId",
                     listOf(
                         "substratum_histories\\.id",
                         ".*\\.substratum_history_id",
+                        ".*\\.depends_on_substratum_history_id",
                     ),
                 ),
                 IdWrapper(
@@ -521,17 +692,37 @@ val EMBEDDABLES =
             .withTables("seedbank.accession_collectors")
             .withColumns("accession_id", "position"),
         EmbeddableDefinitionType()
+            .withName("auto_calculated_indicator_target_id")
+            .withTables("accelerator.auto_calculated_indicator_targets")
+            .withColumns("project_id", "auto_calculated_indicator_id"),
+        EmbeddableDefinitionType()
+            .withName("published_auto_calculated_indicator_baseline_id")
+            .withTables("funder.published_auto_calculated_indicator_baselines")
+            .withColumns("project_id", "auto_calculated_indicator_id"),
+        EmbeddableDefinitionType()
+            .withName("batch_stage_detail_id")
+            .withTables("nursery.batch_stage_details")
+            .withColumns("batch_id", "stage_id"),
+        EmbeddableDefinitionType()
             .withName("batch_sub_location_id")
             .withTables("nursery.batch_sub_locations")
             .withColumns("batch_id", "sub_location_id"),
+        EmbeddableDefinitionType()
+            .withName("common_indicator_target_id")
+            .withTables("accelerator.common_indicator_targets")
+            .withColumns("project_id", "common_indicator_id"),
+        EmbeddableDefinitionType()
+            .withName("published_common_indicator_baseline_id")
+            .withTables("funder.published_common_indicator_baselines")
+            .withColumns("project_id", "common_indicator_id"),
         EmbeddableDefinitionType()
             .withName("batch_withdrawal_id")
             .withTables("nursery.batch_withdrawals")
             .withColumns("batch_id", "withdrawal_id"),
         EmbeddableDefinitionType()
-            .withName("cohort_module_id")
-            .withTables("accelerator.cohort_modules")
-            .withColumns("cohort_id", "module_id"),
+            .withName("country_botanical_country_code")
+            .withTables("country_botanical_countries")
+            .withColumns("country_code", "botanical_country_code"),
         EmbeddableDefinitionType()
             .withName("facility_inventory_id")
             .withTables("nursery.facility_inventories")
@@ -540,6 +731,10 @@ val EMBEDDABLES =
             .withName("nursery_species_project_id")
             .withTables("nursery.species_projects")
             .withColumns("species_id", "project_id"),
+        EmbeddableDefinitionType()
+            .withName("observation_biomass_additional_species_id")
+            .withTables("tracking.observation_biomass_additional_species")
+            .withColumns("observation_id", "monitoring_plot_id", "biomass_species_id"),
         EmbeddableDefinitionType()
             .withName("observation_biomass_quadrat_species_id")
             .withTables("tracking.observation_biomass_quadrat_species")
@@ -550,13 +745,17 @@ val EMBEDDABLES =
                 "biomass_species_id",
             ),
         EmbeddableDefinitionType()
+            .withName("observation_plot_history_id")
+            .withTables("tracking.observation_plot_results")
+            .withColumns("observation_id", "monitoring_plot_history_id"),
+        EmbeddableDefinitionType()
             .withName("observation_plot_id")
             .withTables(
                 listOf(
+                        "observation_biomass_additional_species",
                         "observation_biomass_details",
                         "observation_biomass_quadrat_details",
                         "observation_biomass_quadrat_species",
-                        "observation_biomass_species",
                         "observation_plot_conditions",
                         "observation_plots",
                         "recorded_trees",
@@ -564,6 +763,21 @@ val EMBEDDABLES =
                     .joinToString("|", prefix = "tracking.")
             )
             .withColumns("observation_id", "monitoring_plot_id"),
+        EmbeddableDefinitionType()
+            .withName("observation_site_history_id")
+            .withTables("tracking.observation_site_results")
+            .withColumns("observation_id", "planting_site_history_id"),
+        EmbeddableDefinitionType()
+            .withName("observation_stratum_history_id")
+            .withTables(
+                listOf("observation_stratum_results", "observation_stratum_variability")
+                    .joinToString("|") { "tracking.$it" }
+            )
+            .withColumns("observation_id", "stratum_history_id"),
+        EmbeddableDefinitionType()
+            .withName("observation_substratum_history_id")
+            .withTables("tracking.observation_substratum_results")
+            .withColumns("observation_id", "substratum_history_id"),
         EmbeddableDefinitionType()
             .withName("organization_internal_tag_id")
             .withTables("public.organization_internal_tags")
@@ -573,13 +787,37 @@ val EMBEDDABLES =
             .withTables("public.organization_users")
             .withColumns("organization_id", "user_id"),
         EmbeddableDefinitionType()
+            .withName("planting_date_request_species_id")
+            .withTables("tracking.planting_date_request_species")
+            .withColumns("scheduled_planting_date_id", "substratum_id", "species_id"),
+        EmbeddableDefinitionType()
+            .withName("planting_season_allocated_species_id")
+            .withTables("tracking.planting_season_allocated_species")
+            .withColumns("planting_season_id", "species_id"),
+        EmbeddableDefinitionType()
+            .withName("planting_season_species_targets_id")
+            .withTables("tracking.planting_season_species_targets")
+            .withColumns("planting_season_id", "species_id", "substratum_id"),
+        EmbeddableDefinitionType()
             .withName("planting_site_population_id")
             .withTables("tracking.planting_site_populations")
+            .withColumns("planting_site_id", "species_id"),
+        EmbeddableDefinitionType()
+            .withName("planting_site_species_target_id")
+            .withTables("tracking.planting_site_species_targets")
             .withColumns("planting_site_id", "species_id"),
         EmbeddableDefinitionType()
             .withName("substratum_population_id")
             .withTables("tracking.substratum_populations")
             .withColumns("substratum_id", "species_id"),
+        EmbeddableDefinitionType()
+            .withName("project_auto_calculated_indicator_id")
+            .withTables("accelerator.project_auto_calculated_indicators")
+            .withColumns("project_id", "auto_calculated_indicator_id"),
+        EmbeddableDefinitionType()
+            .withName("project_common_indicator_id")
+            .withTables("accelerator.project_common_indicators")
+            .withColumns("project_id", "common_indicator_id"),
         EmbeddableDefinitionType()
             .withName("project_deliverable_id")
             .withTables("project_deliverables")
@@ -593,9 +831,41 @@ val EMBEDDABLES =
             .withTables("project_land_use_model_types")
             .withColumns("project_id", "land_use_model_type_id"),
         EmbeddableDefinitionType()
+            .withName("project_indicator_target_id")
+            .withTables("accelerator.project_indicator_targets")
+            .withColumns("project_id", "project_indicator_id"),
+        EmbeddableDefinitionType()
+            .withName("published_project_indicator_baseline_id")
+            .withTables("funder.published_project_indicator_baselines")
+            .withColumns("project_id", "project_indicator_id"),
+        EmbeddableDefinitionType()
+            .withName("project_module_id")
+            .withTables("accelerator.project_modules")
+            .withColumns("project_id", "module_id"),
+        EmbeddableDefinitionType()
+            .withName("project_species_key")
+            .withTables("project_species")
+            .withColumns("organization_id", "project_id", "species_id"),
+        EmbeddableDefinitionType()
             .withName("project_variable_id")
             .withTables("project_variables")
             .withColumns("project_id", "stable_id"),
+        EmbeddableDefinitionType()
+            .withName("report_auto_calculated_indicator_id")
+            .withTables("accelerator.report_auto_calculated_indicators")
+            .withColumns("report_id", "auto_calculated_indicator_id"),
+        EmbeddableDefinitionType()
+            .withName("report_common_indicator_id")
+            .withTables("accelerator.report_common_indicators")
+            .withColumns("report_id", "common_indicator_id"),
+        EmbeddableDefinitionType()
+            .withName("report_project_indicator_id")
+            .withTables("accelerator.report_project_indicators")
+            .withColumns("report_id", "project_indicator_id"),
+        EmbeddableDefinitionType()
+            .withName("scheduled_planting_date_species_id")
+            .withTables("tracking.scheduled_planting_date_species")
+            .withColumns("scheduled_planting_date_id", "species_id", "substratum_id"),
         EmbeddableDefinitionType()
             .withName("species_ecosystem_id")
             .withTables("public.species_ecosystem_types")
@@ -612,6 +882,18 @@ val EMBEDDABLES =
             .withName("species_plant_material_sourcing_method_id")
             .withTables("public.species_plant_material_sourcing_methods")
             .withColumns("species_id", "plant_material_sourcing_method_id"),
+        EmbeddableDefinitionType()
+            .withName("stratum_plot_selection_parameter_id")
+            .withTables("tracking.stratum_plot_selection_parameters")
+            .withColumns("stratum_id", "observation_type_id"),
+        EmbeddableDefinitionType()
+            .withName("stratum_species_target_id")
+            .withTables("tracking.stratum_species_targets")
+            .withColumns("stratum_id", "species_id"),
+        EmbeddableDefinitionType()
+            .withName("user_email_notification_category_id")
+            .withTables("user_email_notification_categories")
+            .withColumns("user_id", "email_notification_category_id"),
         EmbeddableDefinitionType()
             .withName("variable_manifest_entry_id")
             .withTables("variable_manifest_entries")

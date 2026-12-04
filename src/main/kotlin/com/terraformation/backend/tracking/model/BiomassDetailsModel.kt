@@ -7,6 +7,7 @@ import com.terraformation.backend.db.tracking.MonitoringPlotId
 import com.terraformation.backend.db.tracking.ObservationId
 import com.terraformation.backend.db.tracking.ObservationPlotPosition
 import com.terraformation.backend.db.tracking.RecordedTreeId
+import com.terraformation.backend.db.tracking.SoilType
 import com.terraformation.backend.db.tracking.TreeGrowthForm
 import com.terraformation.backend.db.tracking.tables.references.RECORDED_TREES
 import com.terraformation.backend.tracking.event.RecordedTreeUpdatedEventValues
@@ -29,10 +30,16 @@ data class BiomassSpeciesModel(
     val isThreatened: Boolean,
     val speciesId: SpeciesId? = null,
     val scientificName: String? = null,
-)
+) {
+  init {
+    require((speciesId == null) xor (scientificName == null)) {
+      "One of species ID or scientific name must be specified"
+    }
+  }
+}
 
 data class BiomassQuadratSpeciesModel(
-    val abundancePercent: Int,
+    val abundanceCount: Int,
     val speciesId: SpeciesId? = null,
     val speciesName: String? = null,
 )
@@ -44,6 +51,7 @@ data class BiomassQuadratModel(
 
 data class RecordedTreeModel<TreeId : RecordedTreeId?>(
     val id: TreeId,
+    val boleHeightM: BigDecimal? = null,
     val description: String? = null,
     val diameterAtBreastHeightCm: BigDecimal? = null,
     val gpsCoordinates: Point?,
@@ -53,12 +61,14 @@ data class RecordedTreeModel<TreeId : RecordedTreeId?>(
     val shrubDiameterCm: Int? = null,
     val speciesId: SpeciesId? = null,
     val speciesName: String? = null,
+    val treeCrownDiameterCm: Int? = null,
     val treeGrowthForm: TreeGrowthForm,
     val treeNumber: Int,
     val trunkNumber: Int,
 ) {
   fun toEventValues(other: RecordedTreeModel<*>) =
       RecordedTreeUpdatedEventValues(
+          boleHeightM = boleHeightM.nullIfEquals(other.boleHeightM),
           description = description.nullIfEquals(other.description),
           diameterAtBreastHeightCm =
               diameterAtBreastHeightCm.nullIfEquals(other.diameterAtBreastHeightCm),
@@ -66,41 +76,88 @@ data class RecordedTreeModel<TreeId : RecordedTreeId?>(
           isDead = isDead.nullIfEquals(other.isDead),
           pointOfMeasurementM = pointOfMeasurementM.nullIfEquals(other.pointOfMeasurementM),
           shrubDiameterCm = shrubDiameterCm.nullIfEquals(other.shrubDiameterCm),
+          treeCrownDiameterCm = treeCrownDiameterCm.nullIfEquals(other.treeCrownDiameterCm),
       )
 
   fun validate() {
     if (speciesId == null && speciesName == null) {
-      throw IllegalStateException("Tree $treeNumber: speciesId or speciesName missing")
+      throw IllegalArgumentException("Tree $treeNumber: speciesId or speciesName missing")
+    }
+    if (boleHeightM?.signum() == -1) {
+      throw IllegalArgumentException("Tree $treeNumber: boleHeight may not be negative")
+    }
+    if (diameterAtBreastHeightCm?.signum() == -1) {
+      throw IllegalArgumentException("Tree $treeNumber: diameterAtBreastHeight may not be negative")
+    }
+    if (heightM?.signum() == -1) {
+      throw IllegalArgumentException("Tree $treeNumber: height may not be negative")
+    }
+    if (pointOfMeasurementM?.signum() == -1) {
+      throw IllegalArgumentException("Tree $treeNumber: pointOfMeasurement may not be negative")
+    }
+    if (shrubDiameterCm != null && shrubDiameterCm < 0) {
+      throw IllegalArgumentException("Tree $treeNumber: shrubDiameter may not be negative")
+    }
+    if (treeCrownDiameterCm != null && treeCrownDiameterCm < 0) {
+      throw IllegalArgumentException("Tree $treeNumber: treeCrownDiameter may not be negative")
     }
     when (treeGrowthForm) {
       TreeGrowthForm.Shrub -> {
+        if (boleHeightM != null) {
+          throw IllegalArgumentException("Tree $treeNumber: boleHeight not allowed for Shrub")
+        }
+        if (diameterAtBreastHeightCm != null) {
+          throw IllegalArgumentException(
+              "Tree $treeNumber: diameterAtBreastHeight not allowed for Shrub"
+          )
+        }
+        if (heightM != null) {
+          throw IllegalArgumentException("Tree $treeNumber: height not allowed for Shrub")
+        }
+        if (pointOfMeasurementM != null) {
+          throw IllegalArgumentException(
+              "Tree $treeNumber: pointOfMeasurement not allowed for Shrub"
+          )
+        }
         if (shrubDiameterCm == null) {
-          throw IllegalStateException("Tree $treeNumber: shrubDiameter missing for Shrub")
+          throw IllegalArgumentException("Tree $treeNumber: shrubDiameter missing for Shrub")
+        }
+        if (treeCrownDiameterCm != null) {
+          throw IllegalArgumentException(
+              "Tree $treeNumber: treeCrownDiameter not allowed for Shrub"
+          )
         }
         if (trunkNumber != 1) {
-          throw IllegalStateException("Tree $treeNumber: Trunk number must be 1 for Shrub")
+          throw IllegalArgumentException("Tree $treeNumber: Trunk number must be 1 for Shrub")
         }
       }
       TreeGrowthForm.Tree -> {
         if (diameterAtBreastHeightCm == null) {
-          throw IllegalStateException("Tree $treeNumber: diameterAtBreastHeight missing for Tree")
+          throw IllegalArgumentException(
+              "Tree $treeNumber: diameterAtBreastHeight missing for Tree"
+          )
         }
         if (pointOfMeasurementM == null) {
-          throw IllegalStateException("Tree $treeNumber: pointOfMeasurement missing for Tree")
+          throw IllegalArgumentException("Tree $treeNumber: pointOfMeasurement missing for Tree")
         }
         if (heightM == null) {
-          throw IllegalStateException("Tree $treeNumber: height missing for Tree")
+          throw IllegalArgumentException("Tree $treeNumber: height missing for Tree")
+        }
+        if (shrubDiameterCm != null) {
+          throw IllegalArgumentException("Tree $treeNumber: shrubDiameter not allowed for Tree")
         }
         if (trunkNumber != 1) {
-          throw IllegalStateException("Tree $treeNumber: Trunk number must be 1 for Tree")
+          throw IllegalArgumentException("Tree $treeNumber: Trunk number must be 1 for Tree")
         }
       }
       TreeGrowthForm.Trunk -> {
         if (diameterAtBreastHeightCm == null) {
-          throw IllegalStateException("Tree $treeNumber: diameterAtBreastHeight missing for Trunk")
+          throw IllegalArgumentException(
+              "Tree $treeNumber: diameterAtBreastHeight missing for Trunk"
+          )
         }
         if (pointOfMeasurementM == null) {
-          throw IllegalStateException("Tree $treeNumber: pointOfMeasurement missing for Trunk")
+          throw IllegalArgumentException("Tree $treeNumber: pointOfMeasurement missing for Trunk")
         }
       }
     }
@@ -113,6 +170,7 @@ data class RecordedTreeModel<TreeId : RecordedTreeId?>(
     ): ExistingRecordedTreeModel {
       return with(RECORDED_TREES) {
         ExistingRecordedTreeModel(
+            boleHeightM = record[BOLE_HEIGHT_M],
             description = record[DESCRIPTION],
             diameterAtBreastHeightCm = record[DIAMETER_AT_BREAST_HEIGHT_CM],
             gpsCoordinates = record[gpsCoordinatesField] as? Point,
@@ -123,6 +181,7 @@ data class RecordedTreeModel<TreeId : RecordedTreeId?>(
             shrubDiameterCm = record[SHRUB_DIAMETER_CM],
             speciesId = record[recordedTreesBiomassSpeciesIdFkey.SPECIES_ID],
             speciesName = record[recordedTreesBiomassSpeciesIdFkey.SCIENTIFIC_NAME],
+            treeCrownDiameterCm = record[TREE_CROWN_DIAMETER_CM],
             treeGrowthForm = record[TREE_GROWTH_FORM_ID]!!,
             treeNumber = record[TREE_NUMBER]!!,
             trunkNumber = record[TRUNK_NUMBER]!!,
@@ -141,6 +200,12 @@ data class BiomassDetailsModel<
     PlotId : MonitoringPlotId?,
     TreeId : RecordedTreeId?,
 >(
+    /**
+     * Species that were seen in the plot but have no tree or quadrat measurements there. Each of
+     * these is also included in [species]. Ignored when inserting new biomass details; additional
+     * species are inferred from the entries in [species] that have no measurements.
+     */
+    val additionalSpecies: Set<BiomassSpeciesModel> = emptySet(),
     val description: String? = null,
     val forestType: BiomassForestType,
     val herbaceousCoverPercent: Int,
@@ -150,6 +215,7 @@ data class BiomassDetailsModel<
     val salinityPpt: BigDecimal? = null,
     val smallTreeCountRange: Pair<Int, Int>,
     val soilAssessment: String,
+    val soilType: SoilType? = null,
     val species: Set<BiomassSpeciesModel> = emptySet(),
     val plotId: PlotId,
     val tide: MangroveTide? = null,
@@ -158,21 +224,20 @@ data class BiomassDetailsModel<
     val waterDepthCm: Int? = null,
 ) {
   fun validate() {
-    if (forestType == BiomassForestType.Mangrove) {
-      if (ph == null) {
-        throw IllegalStateException("ph required for Mangrove")
-      }
-      if (salinityPpt == null) {
-        throw IllegalStateException("salinityPpt required for Mangrove")
-      }
-      if (tide == null) {
-        throw IllegalStateException("tide required for Mangrove")
-      }
-      if (tideTime == null) {
-        throw IllegalStateException("tideTime required for Mangrove")
-      }
-      if (waterDepthCm == null) {
-        throw IllegalStateException("waterDepth required for Mangrove")
+    val nonNullWaterValues = listOfNotNull(ph, salinityPpt, tide, tideTime, waterDepthCm)
+
+    if (nonNullWaterValues.isNotEmpty()) {
+      when (forestType) {
+        BiomassForestType.Mangrove -> {
+          if (nonNullWaterValues.size != 5) {
+            throw IllegalStateException(
+                "Water measurements must either all be set or all be absent"
+            )
+          }
+        }
+        BiomassForestType.Terrestrial -> {
+          throw IllegalStateException("Water measurements not allowed for Terrestrial forest type")
+        }
       }
     }
 

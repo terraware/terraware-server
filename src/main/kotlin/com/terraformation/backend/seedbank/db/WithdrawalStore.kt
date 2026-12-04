@@ -1,45 +1,66 @@
 package com.terraformation.backend.seedbank.db
 
 import com.terraformation.backend.auth.currentUser
-import com.terraformation.backend.customer.db.ParentStore
+import com.terraformation.backend.customer.db.ParentFetcher
+import com.terraformation.backend.customer.db.WithdrawalCustomPurposeHelper
 import com.terraformation.backend.customer.model.TerrawareUser
 import com.terraformation.backend.customer.model.requirePermissions
 import com.terraformation.backend.db.AccessionNotFoundException
 import com.terraformation.backend.db.WithdrawalNotFoundException
+import com.terraformation.backend.db.default_schema.OrganizationId
+import com.terraformation.backend.db.default_schema.WithdrawalCustomPurposeId
+import com.terraformation.backend.db.default_schema.WithdrawalCustomPurposeType
 import com.terraformation.backend.db.default_schema.tables.references.USERS
+import com.terraformation.backend.db.default_schema.tables.references.WITHDRAWAL_CUSTOM_PURPOSES
 import com.terraformation.backend.db.seedbank.AccessionId
+import com.terraformation.backend.db.seedbank.SeedQuantityUnits
 import com.terraformation.backend.db.seedbank.WithdrawalId
 import com.terraformation.backend.db.seedbank.WithdrawalPurpose
 import com.terraformation.backend.db.seedbank.tables.references.ACCESSIONS
 import com.terraformation.backend.db.seedbank.tables.references.WITHDRAWALS
 import com.terraformation.backend.i18n.Messages
 import com.terraformation.backend.log.perClassLogger
+import com.terraformation.backend.seedbank.event.WithdrawalCreatedEvent
+import com.terraformation.backend.seedbank.event.WithdrawalDeletedEvent
+import com.terraformation.backend.seedbank.event.WithdrawalUpdatedEvent
+import com.terraformation.backend.seedbank.event.WithdrawalUpdatedEventValues
 import com.terraformation.backend.seedbank.model.AccessionHistoryModel
 import com.terraformation.backend.seedbank.model.AccessionHistoryType
 import com.terraformation.backend.seedbank.model.SeedQuantityModel
 import com.terraformation.backend.seedbank.model.WithdrawalModel
+import com.terraformation.backend.util.nullIfEquals
 import jakarta.inject.Named
 import java.time.Clock
 import org.jooq.DSLContext
 import org.jooq.Field
 import org.jooq.impl.DSL
+import org.springframework.context.ApplicationEventPublisher
 
 @Named
 class WithdrawalStore(
     private val dslContext: DSLContext,
     private val clock: Clock,
     private val messages: Messages,
-    private val parentStore: ParentStore,
+    private val parentFetcher: ParentFetcher,
+    private val eventPublisher: ApplicationEventPublisher,
+    private val withdrawalCustomPurposeHelper: WithdrawalCustomPurposeHelper,
 ) {
   private val log = perClassLogger()
 
   fun fetchOneById(withdrawalId: WithdrawalId): WithdrawalModel {
     val record =
         dslContext
-            .select(WITHDRAWALS.asterisk(), USERS.FIRST_NAME, USERS.LAST_NAME)
+            .select(
+                WITHDRAWALS.asterisk(),
+                USERS.FIRST_NAME,
+                USERS.LAST_NAME,
+                WITHDRAWAL_CUSTOM_PURPOSES.NAME,
+            )
             .from(WITHDRAWALS)
             .leftJoin(USERS)
             .on(WITHDRAWALS.WITHDRAWN_BY.eq(USERS.ID))
+            .leftJoin(WITHDRAWAL_CUSTOM_PURPOSES)
+            .on(WITHDRAWAL_CUSTOM_PURPOSES.ID.eq(WITHDRAWALS.CUSTOM_PURPOSE_ID))
             .where(WITHDRAWALS.ID.eq(withdrawalId))
             .fetchOne() ?: throw WithdrawalNotFoundException(withdrawalId)
 
@@ -55,10 +76,17 @@ class WithdrawalStore(
     requirePermissions { readAccession(accessionId) }
 
     return dslContext
-        .select(WITHDRAWALS.asterisk(), USERS.FIRST_NAME, USERS.LAST_NAME)
+        .select(
+            WITHDRAWALS.asterisk(),
+            USERS.FIRST_NAME,
+            USERS.LAST_NAME,
+            WITHDRAWAL_CUSTOM_PURPOSES.NAME,
+        )
         .from(WITHDRAWALS)
         .leftJoin(USERS)
         .on(WITHDRAWALS.WITHDRAWN_BY.eq(USERS.ID))
+        .leftJoin(WITHDRAWAL_CUSTOM_PURPOSES)
+        .on(WITHDRAWAL_CUSTOM_PURPOSES.ID.eq(WITHDRAWALS.CUSTOM_PURPOSE_ID))
         .where(WITHDRAWALS.ACCESSION_ID.eq(accessionId))
         .orderBy(WITHDRAWALS.DATE.desc(), WITHDRAWALS.CREATED_TIME.desc())
         .fetch()
@@ -85,16 +113,25 @@ class WithdrawalStore(
               WITHDRAWN_UNITS_ID,
               USERS.FIRST_NAME,
               USERS.LAST_NAME,
+              WITHDRAWAL_CUSTOM_PURPOSES.NAME,
           )
           .from(WITHDRAWALS)
           .leftJoin(USERS)
           .on(WITHDRAWALS.WITHDRAWN_BY.eq(USERS.ID))
+          .leftJoin(WITHDRAWAL_CUSTOM_PURPOSES)
+          .on(WITHDRAWAL_CUSTOM_PURPOSES.ID.eq(WITHDRAWALS.CUSTOM_PURPOSE_ID))
           .where(ACCESSION_ID.eq(accessionId))
+          .orderBy(DATE, CREATED_TIME, ID)
           .fetch { record ->
             val quantity =
                 SeedQuantityModel.of(record[WITHDRAWN_QUANTITY], record[WITHDRAWN_UNITS_ID])
             val purpose = record[PURPOSE_ID]
-            val description = messages.historyAccessionWithdrawal(quantity, purpose)
+            val description =
+                messages.historyAccessionWithdrawal(
+                    quantity,
+                    purpose,
+                    record[WITHDRAWAL_CUSTOM_PURPOSES.NAME],
+                )
             val type =
                 if (purpose == WithdrawalPurpose.ViabilityTesting) {
                   AccessionHistoryType.ViabilityTesting
@@ -122,10 +159,17 @@ class WithdrawalStore(
       idField: Field<AccessionId?> = ACCESSIONS.ID
   ): Field<List<WithdrawalModel>> {
     return DSL.multiset(
-            DSL.select(WITHDRAWALS.asterisk(), USERS.FIRST_NAME, USERS.LAST_NAME)
+            DSL.select(
+                    WITHDRAWALS.asterisk(),
+                    USERS.FIRST_NAME,
+                    USERS.LAST_NAME,
+                    WITHDRAWAL_CUSTOM_PURPOSES.NAME,
+                )
                 .from(WITHDRAWALS)
                 .leftJoin(USERS)
                 .on(WITHDRAWALS.WITHDRAWN_BY.eq(USERS.ID))
+                .leftJoin(WITHDRAWAL_CUSTOM_PURPOSES)
+                .on(WITHDRAWAL_CUSTOM_PURPOSES.ID.eq(WITHDRAWALS.CUSTOM_PURPOSE_ID))
                 .where(WITHDRAWALS.ACCESSION_ID.eq(idField))
                 .orderBy(WITHDRAWALS.DATE.desc(), WITHDRAWALS.CREATED_TIME.desc())
         )
@@ -154,7 +198,10 @@ class WithdrawalStore(
     val idsToUpdate = existingById.keys.intersect(desiredById.keys)
 
     val organizationId =
-        parentStore.getOrganizationId(accessionId) ?: throw AccessionNotFoundException(accessionId)
+        parentFetcher.getOrganizationId(accessionId)
+            ?: throw AccessionNotFoundException(accessionId)
+    val facilityId =
+        parentFetcher.getFacilityId(accessionId) ?: throw AccessionNotFoundException(accessionId)
 
     // For any withdrawals where withdrawnByUserId is being changed, the current user must have
     // permission to read the user in question in the organization.
@@ -212,6 +259,9 @@ class WithdrawalStore(
               currentUser().userId
             }
 
+        val customPurposeId =
+            withdrawal.customPurpose?.let { findOrCreateCustomPurpose(organizationId, it) }
+
         val newId =
             dslContext
                 .insertInto(WITHDRAWALS)
@@ -219,6 +269,7 @@ class WithdrawalStore(
                 .set(BATCH_ID, withdrawal.batchId)
                 .set(CREATED_BY, currentUser().userId)
                 .set(CREATED_TIME, clock.instant())
+                .set(CUSTOM_PURPOSE_ID, customPurposeId)
                 .set(DATE, withdrawal.date)
                 .set(DESTINATION, withdrawal.destination)
                 .set(ESTIMATED_COUNT, withdrawal.estimatedCount)
@@ -241,6 +292,43 @@ class WithdrawalStore(
             "Inserted withdrawal $newId for accession $accessionId with computed seed " +
                 "count ${withdrawal.withdrawn}"
         )
+
+        if (newId != null) {
+          eventPublisher.publishEvent(
+              WithdrawalCreatedEvent(
+                  estimatedCount =
+                      if (
+                          withdrawal.withdrawn != null &&
+                              withdrawal.withdrawn.units != SeedQuantityUnits.Seeds
+                      ) {
+                        withdrawal.estimatedCount
+                      } else {
+                        null
+                      },
+                  estimatedWeight =
+                      if (withdrawal.withdrawn?.units == SeedQuantityUnits.Seeds) {
+                        withdrawal.estimatedWeight
+                      } else {
+                        null
+                      },
+                  purpose = withdrawal.purpose,
+                  customPurpose =
+                      customPurposeId?.let { withdrawalCustomPurposeHelper.fetchNameById(it) },
+                  date = withdrawal.date,
+                  withdrawnQuantity = withdrawal.withdrawn,
+                  batchId = withdrawal.batchId,
+                  notes = withdrawal.notes,
+                  staffResponsible = withdrawal.staffResponsible,
+                  destination = withdrawal.destination,
+                  viabilityTestId = withdrawal.viabilityTestId,
+                  withdrawnByUserId = withdrawnByUserId,
+                  withdrawalId = newId,
+                  accessionId = accessionId,
+                  facilityId = facilityId,
+                  organizationId = organizationId,
+              )
+          )
+        }
       }
 
       if (idsToDelete.isNotEmpty()) {
@@ -250,9 +338,20 @@ class WithdrawalStore(
             .where(ID.`in`(idsToDelete))
             .and(ACCESSION_ID.eq(accessionId))
             .execute()
+
+        idsToDelete.filterNotNull().forEach { withdrawalId ->
+          eventPublisher.publishEvent(
+              WithdrawalDeletedEvent(
+                  withdrawalId = withdrawalId,
+                  accessionId = accessionId,
+                  facilityId = facilityId,
+                  organizationId = organizationId,
+              )
+          )
+        }
       }
 
-      idsToUpdate.forEach { withdrawalId ->
+      idsToUpdate.filterNotNull().forEach { withdrawalId ->
         val existing = existingById[withdrawalId]!!
         val desired = desiredById[withdrawalId]!!
 
@@ -266,9 +365,28 @@ class WithdrawalStore(
                 existing.withdrawnByUserId
               }
 
+          val customPurposeChanged = desired.customPurpose != existing.customPurpose
+          val newCustomPurposeId =
+              if (customPurposeChanged) {
+                desired.customPurpose?.let { findOrCreateCustomPurpose(organizationId, it) }
+              } else {
+                null
+              }
+          val newCustomPurposeName =
+              if (customPurposeChanged) {
+                newCustomPurposeId?.let { withdrawalCustomPurposeHelper.fetchNameById(it) }
+              } else {
+                existing.customPurpose
+              }
+
           dslContext
               .update(WITHDRAWALS)
               .set(DATE, desired.date)
+              .apply {
+                if (customPurposeChanged) {
+                  set(CUSTOM_PURPOSE_ID, newCustomPurposeId)
+                }
+              }
               .set(DESTINATION, desired.destination)
               .set(ESTIMATED_COUNT, desired.estimatedCount)
               .set(ESTIMATED_WEIGHT_QUANTITY, desired.estimatedWeight?.quantity)
@@ -284,8 +402,62 @@ class WithdrawalStore(
               .where(ID.eq(withdrawalId))
               .and(ACCESSION_ID.eq(accessionId))
               .execute()
+
+          val changedFrom =
+              WithdrawalUpdatedEventValues(
+                  customPurpose = existing.customPurpose.nullIfEquals(newCustomPurposeName),
+                  date = existing.date.nullIfEquals(desired.date),
+                  withdrawnQuantity = existing.withdrawn.nullIfEquals(desired.withdrawn),
+                  purpose = existing.purpose.nullIfEquals(desired.purpose),
+                  destination = existing.destination.nullIfEquals(desired.destination),
+                  notes = existing.notes.nullIfEquals(desired.notes),
+                  staffResponsible =
+                      existing.staffResponsible.nullIfEquals(desired.staffResponsible),
+                  withdrawnByUserId = existing.withdrawnByUserId.nullIfEquals(withdrawnByUserId),
+              )
+          val changedTo =
+              WithdrawalUpdatedEventValues(
+                  customPurpose = newCustomPurposeName.nullIfEquals(existing.customPurpose),
+                  date = desired.date.nullIfEquals(existing.date),
+                  withdrawnQuantity = desired.withdrawn.nullIfEquals(existing.withdrawn),
+                  purpose = desired.purpose.nullIfEquals(existing.purpose),
+                  destination = desired.destination.nullIfEquals(existing.destination),
+                  notes = desired.notes.nullIfEquals(existing.notes),
+                  staffResponsible =
+                      desired.staffResponsible.nullIfEquals(existing.staffResponsible),
+                  withdrawnByUserId = withdrawnByUserId.nullIfEquals(existing.withdrawnByUserId),
+              )
+
+          // The update path is also triggered by derived fields such as estimated
+          // count/weight that aren't represented in the event, so only publish when a
+          // user-meaningful field actually changed.
+          if (
+              changedFrom != WithdrawalUpdatedEventValues() ||
+                  changedTo != WithdrawalUpdatedEventValues()
+          ) {
+            eventPublisher.publishEvent(
+                WithdrawalUpdatedEvent(
+                    changedFrom = changedFrom,
+                    changedTo = changedTo,
+                    withdrawalId = withdrawalId,
+                    accessionId = accessionId,
+                    facilityId = facilityId,
+                    organizationId = organizationId,
+                )
+            )
+          }
         }
       }
     }
   }
+
+  private fun findOrCreateCustomPurpose(
+      organizationId: OrganizationId,
+      name: String,
+  ): WithdrawalCustomPurposeId =
+      withdrawalCustomPurposeHelper.findOrCreate(
+          organizationId,
+          WithdrawalCustomPurposeType.SeedBank,
+          name,
+      )
 }

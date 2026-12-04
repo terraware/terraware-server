@@ -12,7 +12,6 @@ import com.terraformation.backend.api.RequireGlobalRole
 import com.terraformation.backend.api.SimpleSuccessResponsePayload
 import com.terraformation.backend.api.SuccessResponsePayload
 import com.terraformation.backend.auth.currentUser
-import com.terraformation.backend.db.accelerator.CohortId
 import com.terraformation.backend.db.accelerator.EventId
 import com.terraformation.backend.db.accelerator.EventStatus
 import com.terraformation.backend.db.accelerator.EventType
@@ -50,12 +49,18 @@ class EventsController(
       @RequestParam moduleId: ModuleId?,
   ): ListEventsResponsePayload {
     val models = eventStore.fetchById(projectId = projectId, moduleId = moduleId)
+    val projectsById =
+        if (currentUser().canReadModuleEventParticipants()) {
+          acceleratorProjectService.fetchByIds(models.flatMap { model -> model.projects })
+        } else {
+          emptyMap()
+        }
     return ListEventsResponsePayload(
         models.map { model ->
           val projects =
               if (currentUser().canReadModuleEventParticipants()) {
-                model.projects.map {
-                  ModuleEventProject(acceleratorProjectService.fetchOneById(it))
+                model.projects.mapNotNull { projectId ->
+                  projectsById[projectId]?.let { ModuleEventProject(it) }
                 }
               } else {
                 null
@@ -77,7 +82,10 @@ class EventsController(
 
     val projects =
         if (currentUser().canReadModuleEventParticipants()) {
-          model.projects.map { ModuleEventProject(acceleratorProjectService.fetchOneById(it)) }
+          val projectsById = acceleratorProjectService.fetchByIds(model.projects)
+          model.projects.mapNotNull { projectId ->
+            projectsById[projectId]?.let { ModuleEventProject(it) }
+          }
         } else {
           null
         }
@@ -168,16 +176,12 @@ class EventsController(
 data class ModuleEventProject(
     val projectId: ProjectId,
     val projectName: String,
-    val cohortId: CohortId,
-    val cohortName: String,
 ) {
   constructor(
       model: AcceleratorProjectModel
   ) : this(
       model.projectId,
       model.projectName,
-      model.cohortId,
-      model.cohortName,
   )
 }
 

@@ -7,10 +7,11 @@ import com.terraformation.backend.db.default_schema.SpeciesId
 import com.terraformation.backend.db.nursery.WithdrawalId
 import com.terraformation.backend.db.tracking.DeliveryId
 import com.terraformation.backend.db.tracking.DraftPlantingSiteId
+import com.terraformation.backend.db.tracking.DraftStratumId
+import com.terraformation.backend.db.tracking.DraftSubstratumId
 import com.terraformation.backend.db.tracking.MonitoringPlotId
 import com.terraformation.backend.db.tracking.ObservationId
 import com.terraformation.backend.db.tracking.PlantingId
-import com.terraformation.backend.db.tracking.PlantingSeasonId
 import com.terraformation.backend.db.tracking.PlantingSiteHistoryId
 import com.terraformation.backend.db.tracking.PlantingSiteId
 import com.terraformation.backend.db.tracking.RecordedTreeId
@@ -18,6 +19,10 @@ import com.terraformation.backend.db.tracking.StratumId
 import com.terraformation.backend.db.tracking.SubstratumId
 import com.terraformation.backend.tracking.model.PlantingSiteValidationFailure
 import java.time.LocalDate
+
+class AdHocPlotNotAllowedException(
+    message: String = "Ad-hoc plots are not allowed for this operation"
+) : MismatchedStateException(message)
 
 class BiomassSpeciesNotFoundException(val speciesId: SpeciesId?, val speciesName: String?) :
     EntityNotFoundException("Species ${speciesId ?: speciesName} not found in observation")
@@ -41,6 +46,15 @@ class CrossOrganizationDeliveryNotAllowedException(
             "are in different organizations"
     )
 
+class CrossOrganizationReassignmentNotAllowedException(
+    val plantingId: PlantingId,
+    val substratumId: SubstratumId,
+) :
+    MismatchedStateException(
+        "Cannot reassign planting $plantingId to substratum $substratumId because they are in " +
+            "different organizations"
+    )
+
 class DeliveryMissingSubstratumException(val plantingSiteId: PlantingSiteId) :
     MismatchedStateException(
         "Deliveries to planting site $plantingSiteId must include substratum IDs"
@@ -51,6 +65,12 @@ class DeliveryNotFoundException(val deliveryId: DeliveryId) :
 
 class DraftPlantingSiteNotFoundException(val draftSiteId: DraftPlantingSiteId) :
     EntityNotFoundException("Draft planting site $draftSiteId not found")
+
+class DraftStratumNotFoundException(val draftStratumId: DraftStratumId) :
+    IllegalArgumentException("Draft stratum $draftStratumId not found")
+
+class DraftSubstratumNotFoundException(val draftSubstratumId: DraftSubstratumId) :
+    IllegalArgumentException("Draft substratum $draftSubstratumId not found")
 
 class InvalidObservationStartDateException(val startDate: LocalDate) :
     IllegalArgumentException("Observation start date $startDate should be within a year from today")
@@ -66,31 +86,43 @@ class ObservationAlreadyEndedException(val observationId: ObservationId) :
 class ObservationAlreadyStartedException(val observationId: ObservationId) :
     MismatchedStateException("Observation $observationId is already started")
 
-class ObservationHasNoSubstrataException(val observationId: ObservationId) :
-    MismatchedStateException("No substrata were requested for observation $observationId")
-
 class ObservationNotFoundException(val observationId: ObservationId) :
     EntityNotFoundException("Observation $observationId not found")
+
+class ObservationNotStartedException(val observationId: ObservationId) :
+    MismatchedStateException("Observation $observationId has not started yet")
 
 class ObservationPlotNotFoundException(
     val observationId: ObservationId,
     val plotId: MonitoringPlotId,
 ) : EntityNotFoundException("Observation $observationId plot $plotId not found")
 
+class ObservationPlotsUnavailableException(val plantingSiteId: PlantingSiteId) :
+    MismatchedStateException("No room for monitoring plots in planting site $plantingSiteId")
+
+class ObservationRescheduleStateException(val observationId: ObservationId) :
+    MismatchedStateException("Observation $observationId cannot be rescheduled")
+
 class PlantingNotFoundException(val plantingId: PlantingId) :
     EntityNotFoundException("Planting $plantingId not found")
 
-class PlantingSeasonNotFoundException(val plantingSeasonId: PlantingSeasonId) :
-    EntityNotFoundException("Planting season $plantingSeasonId not found")
+class PlantingSiteHistoryIncompleteException(message: String) : MismatchedStateException(message)
 
 class PlantingSiteHistoryNotFoundException(val plantingSiteHistoryId: PlantingSiteHistoryId) :
     EntityNotFoundException("Planting site history $plantingSiteHistoryId not found")
+
+class PlantingSiteMapIncompleteException(message: String) : MismatchedStateException(message)
 
 class PlantingSiteNotDetailedException(val plantingSiteId: PlantingSiteId) :
     MismatchedStateException("Planting site $plantingSiteId is not a detailed planting site")
 
 class PlantingSiteNotFoundException(val plantingSiteId: PlantingSiteId) :
     EntityNotFoundException("Planting site $plantingSiteId not found")
+
+class AcceleratorPlotSettingsNotEditableException(val plantingSiteId: PlantingSiteId) :
+    MismatchedStateException(
+        "Plot settings for accelerator planting site $plantingSiteId cannot be edited"
+    )
 
 class PlantingSiteMapInvalidException(val problems: List<PlantingSiteValidationFailure>) :
     RuntimeException("Found problems in planting site edit")
@@ -157,9 +189,6 @@ class ReassignmentToSamePlotNotAllowedException(val plantingId: PlantingId) :
 class RecordedTreeNotFoundException(val recordedTreeId: RecordedTreeId) :
     EntityNotFoundException("Recorded tree $recordedTreeId not found")
 
-class ObservationRescheduleStateException(val observationId: ObservationId) :
-    MismatchedStateException("Observation $observationId cannot be rescheduled")
-
 class ScheduleObservationWithoutPlantsException(val plantingSiteId: PlantingSiteId) :
     IllegalArgumentException(
         "Cannot schedule observation in planting site $plantingSiteId which has no reported plants in substrata"
@@ -173,11 +202,16 @@ class ShapefilesInvalidException(val problems: List<String>) :
 class SpeciesInWrongOrganizationException(val speciesId: SpeciesId) :
     MismatchedStateException("Species $speciesId is in the wrong organization")
 
-class SpeciesNotInObservationException(val speciesId: SpeciesId?, val speciesName: String?) :
-    EntityNotFoundException("Species ${speciesId ?: speciesName} not found in observation")
-
 class StratumNotFoundException(val stratumId: StratumId) :
     EntityNotFoundException("Stratum $stratumId not found")
+
+class PlotCountRecommendationNotAvailableException(
+    val stratumId: StratumId,
+    val observationId: ObservationId,
+) :
+    MismatchedStateException(
+        "No unresolved current plot count recommendation for stratum $stratumId and observation $observationId"
+    )
 
 class SubstratumNotFoundException(val substratumId: SubstratumId) :
     EntityNotFoundException("Substratum $substratumId not found")

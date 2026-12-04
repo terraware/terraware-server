@@ -3,11 +3,16 @@ package com.terraformation.backend.eventlog
 import com.terraformation.backend.customer.db.SimpleUserStore
 import com.terraformation.backend.customer.event.OrganizationPersistentEvent
 import com.terraformation.backend.customer.event.ProjectPersistentEvent
+import com.terraformation.backend.eventlog.api.AccessionPhotoSubjectPayload
+import com.terraformation.backend.eventlog.api.AccessionSubjectPayload
+import com.terraformation.backend.eventlog.api.BiomassAdditionalSpeciesSubjectPayload
 import com.terraformation.backend.eventlog.api.BiomassDetailsSubjectPayload
 import com.terraformation.backend.eventlog.api.BiomassQuadratSpeciesSubjectPayload
 import com.terraformation.backend.eventlog.api.BiomassQuadratSubjectPayload
 import com.terraformation.backend.eventlog.api.BiomassSpeciesSubjectPayload
+import com.terraformation.backend.eventlog.api.CalculatedValuePayload
 import com.terraformation.backend.eventlog.api.CreatedActionPayload
+import com.terraformation.backend.eventlog.api.CreatedFieldPayload
 import com.terraformation.backend.eventlog.api.DeletedActionPayload
 import com.terraformation.backend.eventlog.api.EventActionPayload
 import com.terraformation.backend.eventlog.api.EventLogEntryPayload
@@ -15,23 +20,59 @@ import com.terraformation.backend.eventlog.api.EventSubjectName
 import com.terraformation.backend.eventlog.api.EventSubjectPayload
 import com.terraformation.backend.eventlog.api.FieldUpdatedActionPayload
 import com.terraformation.backend.eventlog.api.MonitoringSpeciesSubjectPayload
+import com.terraformation.backend.eventlog.api.ObservationPlotCoordinatesSubjectPayload
 import com.terraformation.backend.eventlog.api.ObservationPlotMediaSubjectPayload
 import com.terraformation.backend.eventlog.api.ObservationPlotSubjectPayload
 import com.terraformation.backend.eventlog.api.OrganizationSubjectPayload
+import com.terraformation.backend.eventlog.api.PlantingDateRequestSpeciesSubjectPayload
+import com.terraformation.backend.eventlog.api.PlantingDateRequestSubjectPayload
+import com.terraformation.backend.eventlog.api.PlantingSeasonAllocatedSpeciesSubjectPayload
+import com.terraformation.backend.eventlog.api.PlantingSeasonScheduledDateSpeciesSubjectPayload
+import com.terraformation.backend.eventlog.api.PlantingSeasonScheduledDateSubjectPayload
+import com.terraformation.backend.eventlog.api.PlantingSeasonSpeciesTargetSubjectPayload
+import com.terraformation.backend.eventlog.api.PlantingSeasonSubjectPayload
+import com.terraformation.backend.eventlog.api.PlantingSeasonWithdrawalSubjectPayload
+import com.terraformation.backend.eventlog.api.PlantingSiteSubjectPayload
+import com.terraformation.backend.eventlog.api.PlotT0DensitySubjectPayload
+import com.terraformation.backend.eventlog.api.PlotT0ObservationSubjectPayload
 import com.terraformation.backend.eventlog.api.ProjectSubjectPayload
 import com.terraformation.backend.eventlog.api.RecordedTreeSubjectPayload
+import com.terraformation.backend.eventlog.api.StratumPlotSelectionSettingsSubjectPayload
+import com.terraformation.backend.eventlog.api.StratumT0DensitySubjectPayload
+import com.terraformation.backend.eventlog.api.ViabilityTestSubjectPayload
+import com.terraformation.backend.eventlog.api.WithdrawalSubjectPayload
 import com.terraformation.backend.eventlog.db.EventLogStore
 import com.terraformation.backend.eventlog.model.EventLogEntry
 import com.terraformation.backend.i18n.Messages
 import com.terraformation.backend.log.perClassLogger
+import com.terraformation.backend.plantingmanagement.event.PlantingDateRequestPersistentEvent
+import com.terraformation.backend.plantingmanagement.event.PlantingDateRequestSpeciesPersistentEvent
+import com.terraformation.backend.plantingmanagement.event.PlantingSeasonAllocatedSpeciesPersistentEvent
+import com.terraformation.backend.plantingmanagement.event.PlantingSeasonPersistentEvent
+import com.terraformation.backend.plantingmanagement.event.PlantingSeasonScheduledDatePersistentEvent
+import com.terraformation.backend.plantingmanagement.event.PlantingSeasonScheduledDateSpeciesPersistentEvent
+import com.terraformation.backend.plantingmanagement.event.PlantingSeasonSpeciesTargetPersistentEvent
+import com.terraformation.backend.plantingmanagement.event.PlantingSeasonWithdrawalCreatedEvent
+import com.terraformation.backend.seedbank.event.AccessionPersistentEvent
+import com.terraformation.backend.seedbank.event.AccessionPhotoPersistentEvent
+import com.terraformation.backend.seedbank.event.AccessionPhotoReplacedEvent
+import com.terraformation.backend.seedbank.event.ViabilityTestPersistentEvent
+import com.terraformation.backend.seedbank.event.WithdrawalPersistentEvent
+import com.terraformation.backend.tracking.event.BiomassAdditionalSpeciesPersistentEvent
 import com.terraformation.backend.tracking.event.BiomassDetailsPersistentEvent
 import com.terraformation.backend.tracking.event.BiomassQuadratPersistentEvent
 import com.terraformation.backend.tracking.event.BiomassQuadratSpeciesPersistentEvent
 import com.terraformation.backend.tracking.event.BiomassSpeciesPersistentEvent
 import com.terraformation.backend.tracking.event.MonitoringSpeciesPersistentEvent
 import com.terraformation.backend.tracking.event.ObservationMediaFilePersistentEvent
+import com.terraformation.backend.tracking.event.ObservationPlotCoordinatesPersistentEvent
 import com.terraformation.backend.tracking.event.ObservationPlotPersistentEvent
+import com.terraformation.backend.tracking.event.PlantingSitePersistentEvent
+import com.terraformation.backend.tracking.event.PlotT0DensityPersistentEvent
+import com.terraformation.backend.tracking.event.PlotT0ObservationPersistentEvent
 import com.terraformation.backend.tracking.event.RecordedTreePersistentEvent
+import com.terraformation.backend.tracking.event.StratumPlotSelectionSettingsChangedEvent
+import com.terraformation.backend.tracking.event.StratumT0DensityPersistentEvent
 import jakarta.inject.Named
 import org.jooq.DSLContext
 
@@ -62,13 +103,13 @@ class EventLogPayloadTransformer(
     val users = simpleUserStore.fetchSimpleUsersById(entries.map { it.createdBy }.distinct())
 
     return entries.flatMap { entry ->
-      val actions = getActions(entry.event, context)
       val subject = getSubject(entry.event, context)
 
-      if (actions.isNotEmpty() && subject != null) {
-        actions.map { action ->
+      if (subject != null) {
+        getActions(entry.event, subject).map { action ->
           EventLogEntryPayload(
-              action = localizeFieldName(subject, action),
+              action = action,
+              eventId = entry.id,
               subject = subject,
               timestamp = entry.createdTime,
               userId = entry.createdBy,
@@ -86,6 +127,10 @@ class EventLogPayloadTransformer(
       context: EventLogPayloadContext,
   ): EventSubjectPayload? {
     return when (event) {
+      is AccessionPersistentEvent -> AccessionSubjectPayload.forEvent(event, context)
+      is AccessionPhotoPersistentEvent -> AccessionPhotoSubjectPayload.forEvent(event, context)
+      is BiomassAdditionalSpeciesPersistentEvent ->
+          BiomassAdditionalSpeciesSubjectPayload.forEvent(event, context)
       is BiomassDetailsPersistentEvent -> BiomassDetailsSubjectPayload.forEvent(event, context)
       is BiomassQuadratPersistentEvent -> BiomassQuadratSubjectPayload.forEvent(event, context)
       is BiomassQuadratSpeciesPersistentEvent ->
@@ -95,10 +140,36 @@ class EventLogPayloadTransformer(
           MonitoringSpeciesSubjectPayload.forEvent(event, context)
       is ObservationMediaFilePersistentEvent ->
           ObservationPlotMediaSubjectPayload.forEvent(event, context)
+      is ObservationPlotCoordinatesPersistentEvent ->
+          ObservationPlotCoordinatesSubjectPayload.forEvent(event, context)
       is ObservationPlotPersistentEvent -> ObservationPlotSubjectPayload.forEvent(event, context)
       is OrganizationPersistentEvent -> OrganizationSubjectPayload.forEvent(event, context)
+      is PlantingDateRequestPersistentEvent ->
+          PlantingDateRequestSubjectPayload.forEvent(event, context)
+      is PlantingDateRequestSpeciesPersistentEvent ->
+          PlantingDateRequestSpeciesSubjectPayload.forEvent(event, context)
+      is PlantingSeasonPersistentEvent -> PlantingSeasonSubjectPayload.forEvent(event, context)
+      is PlantingSeasonAllocatedSpeciesPersistentEvent ->
+          PlantingSeasonAllocatedSpeciesSubjectPayload.forEvent(event, context)
+      is PlantingSeasonScheduledDatePersistentEvent ->
+          PlantingSeasonScheduledDateSubjectPayload.forEvent(event, context)
+      is PlantingSeasonScheduledDateSpeciesPersistentEvent ->
+          PlantingSeasonScheduledDateSpeciesSubjectPayload.forEvent(event, context)
+      is PlantingSeasonSpeciesTargetPersistentEvent ->
+          PlantingSeasonSpeciesTargetSubjectPayload.forEvent(event, context)
+      is PlantingSeasonWithdrawalCreatedEvent ->
+          PlantingSeasonWithdrawalSubjectPayload.forEvent(event, context)
+      is PlantingSitePersistentEvent -> PlantingSiteSubjectPayload.forEvent(event, context)
+      is PlotT0DensityPersistentEvent -> PlotT0DensitySubjectPayload.forEvent(event, context)
+      is PlotT0ObservationPersistentEvent ->
+          PlotT0ObservationSubjectPayload.forEvent(event, context)
       is ProjectPersistentEvent -> ProjectSubjectPayload.forEvent(event, context)
       is RecordedTreePersistentEvent -> RecordedTreeSubjectPayload.forEvent(event, context)
+      is StratumT0DensityPersistentEvent -> StratumT0DensitySubjectPayload.forEvent(event, context)
+      is StratumPlotSelectionSettingsChangedEvent ->
+          StratumPlotSelectionSettingsSubjectPayload.forEvent(event, context)
+      is ViabilityTestPersistentEvent -> ViabilityTestSubjectPayload.forEvent(event, context)
+      is WithdrawalPersistentEvent -> WithdrawalSubjectPayload.forEvent(event, context)
       else -> {
         log.error("Cannot construct subject for event ${event.javaClass.name}")
         null
@@ -108,22 +179,42 @@ class EventLogPayloadTransformer(
 
   private fun getActions(
       event: PersistentEvent,
-      context: EventLogPayloadContext,
+      subject: EventSubjectPayload,
   ): List<EventActionPayload> {
     return when (event) {
       // Any fields-updated events that don't implement FieldsUpdatedPersistentEvent should be
       // handled here.
-
-      // (Currently there aren't any.)
+      // Replacing a photo creates a new file and deletes the one it replaced, so we render it as an
+      // update of the photo from the old file to the new one.
+      is AccessionPhotoReplacedEvent ->
+          listOf(
+              toFieldUpdatedAction(
+                  subject,
+                  FieldsUpdatedPersistentEvent.UpdatedField(
+                      "photo",
+                      listOf(event.replacedFileId.toString()),
+                      listOf(event.fileId.toString()),
+                  ),
+              )
+          )
 
       // Events that can self-describe which fields were updated can be transformed generically.
       is FieldsUpdatedPersistentEvent ->
           event.listUpdatedFields(messages).map {
-            FieldUpdatedActionPayload(it.fieldName, it.changedFrom, it.changedTo)
+            toFieldUpdatedAction(subject, it)
           }
 
       // Create and delete actions don't need any event-type-specific arguments because the details
-      // are already in the subject.
+      // are already in the subject. Events that implement FieldsCreatedPersistentEvent also include
+      // initial field values in the payload.
+      is FieldsCreatedPersistentEvent ->
+          listOf(
+              CreatedActionPayload(
+                  event.listInitialFields(messages).map {
+                    CreatedFieldPayload(it.fieldName, it.value)
+                  }
+              )
+          )
       is EntityCreatedPersistentEvent -> listOf(CreatedActionPayload())
       is EntityDeletedPersistentEvent -> listOf(DeletedActionPayload())
 
@@ -134,13 +225,24 @@ class EventLogPayloadTransformer(
     }
   }
 
-  private fun localizeFieldName(
+  internal fun toFieldUpdatedAction(
       subject: EventSubjectPayload,
-      action: EventActionPayload,
-  ): EventActionPayload =
-      if (action is FieldUpdatedActionPayload) {
-        action.copy(fieldName = messages.eventSubjectFieldName(subject::class, action.fieldName))
-      } else {
-        action
-      }
+      field: FieldsUpdatedPersistentEvent.UpdatedField,
+  ): FieldUpdatedActionPayload =
+      FieldUpdatedActionPayload(
+          fieldKey = field.fieldName,
+          fieldName = messages.eventSubjectFieldName(subject::class, field.fieldName),
+          changedFrom = field.changedFrom,
+          changedTo = field.changedTo,
+          calculatedValues =
+              field.calculatedValues
+                  .takeIf { it.isNotEmpty() }
+                  ?.map {
+                    CalculatedValuePayload(
+                        fieldKey = it.fieldName,
+                        fieldName = messages.eventSubjectFieldName(subject::class, it.fieldName),
+                        value = it.value,
+                    )
+                  },
+      )
 }

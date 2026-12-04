@@ -1,12 +1,10 @@
 package com.terraformation.backend.accelerator.model
 
+import com.terraformation.backend.db.accelerator.AcceleratorPhase
 import com.terraformation.backend.db.accelerator.ApplicationId
 import com.terraformation.backend.db.accelerator.ApplicationStatus
-import com.terraformation.backend.db.accelerator.CohortId
-import com.terraformation.backend.db.accelerator.CohortPhase
 import com.terraformation.backend.db.accelerator.DealStage
 import com.terraformation.backend.db.accelerator.Pipeline
-import com.terraformation.backend.db.accelerator.tables.references.COHORTS
 import com.terraformation.backend.db.accelerator.tables.references.PROJECT_ACCELERATOR_DETAILS
 import com.terraformation.backend.db.default_schema.LandUseModelType
 import com.terraformation.backend.db.default_schema.ProjectId
@@ -27,9 +25,6 @@ data class ProjectAcceleratorDetailsModel(
     val carbonCapacity: BigDecimal? = null,
     val carbonCertifications: Set<CarbonCertification> = emptySet(),
     val clickUpLink: URI? = null,
-    val cohortId: CohortId? = null,
-    val cohortName: String? = null,
-    val cohortPhase: CohortPhase? = null,
     val confirmedReforestableLand: BigDecimal? = null,
     val countryAlpha3: String? = null,
     val countryCode: String? = null,
@@ -42,17 +37,18 @@ data class ProjectAcceleratorDetailsModel(
     val fileNaming: String? = null,
     val googleFolderUrl: URI? = null,
     val hubSpotUrl: URI? = null,
+    val indicatorProgress: List<IndicatorProgressModel> = emptyList(),
     val investmentThesis: String? = null,
     val landUseModelTypes: Set<LandUseModelType> = emptySet(),
     val landUseModelHectares: Map<LandUseModelType, BigDecimal> = emptyMap(),
     val maxCarbonAccumulation: BigDecimal? = null,
     val methodologyNumber: String? = null,
-    val metricProgress: List<MetricProgressModel> = emptyList(),
     val minCarbonAccumulation: BigDecimal? = null,
     val minProjectArea: BigDecimal? = null,
     val numCommunities: Int? = null,
     val numNativeSpecies: Int? = null,
     val perHectareBudget: BigDecimal? = null,
+    val phase: AcceleratorPhase? = null,
     val pipeline: Pipeline? = null,
     val plantingSitesCql: String? = null,
     val projectArea: BigDecimal? = null,
@@ -75,7 +71,7 @@ data class ProjectAcceleratorDetailsModel(
     /** Combining variables and table values. Unused columns will be deprecated going forward. */
     fun of(
         record: Record,
-        metricProgressField: Field<List<MetricProgressModel>>,
+        indicatorProgressField: Field<List<IndicatorProgressModel>>,
         variableValues: ProjectAcceleratorVariableValuesModel,
     ): ProjectAcceleratorDetailsModel {
       return with(PROJECT_ACCELERATOR_DETAILS) {
@@ -86,9 +82,6 @@ data class ProjectAcceleratorDetailsModel(
             carbonCapacity = variableValues.carbonCapacity,
             carbonCertifications = variableValues.carbonCertifications,
             clickUpLink = variableValues.clickUpLink,
-            cohortId = record[COHORTS.ID],
-            cohortName = record[COHORTS.NAME],
-            cohortPhase = record[COHORTS.PHASE_ID],
             confirmedReforestableLand = variableValues.confirmedReforestableLand,
             countryAlpha3 = variableValues.countryAlpha3,
             countryCode = variableValues.countryCode,
@@ -101,17 +94,18 @@ data class ProjectAcceleratorDetailsModel(
             gisReportsLink = variableValues.gisReportsLink,
             googleFolderUrl = record[GOOGLE_FOLDER_URL],
             hubSpotUrl = record[HUBSPOT_URL],
+            indicatorProgress = record[indicatorProgressField],
             investmentThesis = variableValues.investmentThesis,
             landUseModelTypes = variableValues.landUseModelTypes,
             landUseModelHectares = variableValues.landUseModelHectares,
             maxCarbonAccumulation = variableValues.maxCarbonAccumulation,
             methodologyNumber = variableValues.methodologyNumber,
-            metricProgress = record[metricProgressField],
             minCarbonAccumulation = variableValues.minCarbonAccumulation,
             minProjectArea = variableValues.minProjectArea,
             numCommunities = record[NUM_COMMUNITIES],
             numNativeSpecies = variableValues.numNativeSpecies,
             perHectareBudget = variableValues.perHectareBudget,
+            phase = record[PROJECTS.PHASE_ID],
             pipeline = record[PIPELINE_ID],
             plantingSitesCql = record[PLANTING_SITES_CQL],
             projectArea = variableValues.projectArea,

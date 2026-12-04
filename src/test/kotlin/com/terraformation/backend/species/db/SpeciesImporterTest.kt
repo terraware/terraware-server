@@ -1,7 +1,7 @@
 package com.terraformation.backend.species.db
 
 import com.terraformation.backend.RunsAsUser
-import com.terraformation.backend.TestClock
+import com.terraformation.backend.TestEventPublisher
 import com.terraformation.backend.customer.db.UserStore
 import com.terraformation.backend.db.DatabaseTest
 import com.terraformation.backend.db.UploadNotAwaitingActionException
@@ -11,6 +11,7 @@ import com.terraformation.backend.db.default_schema.GrowthForm
 import com.terraformation.backend.db.default_schema.OrganizationId
 import com.terraformation.backend.db.default_schema.PlantMaterialSourcingMethod
 import com.terraformation.backend.db.default_schema.SeedStorageBehavior
+import com.terraformation.backend.db.default_schema.SpeciesProblemType
 import com.terraformation.backend.db.default_schema.SuccessionalGroup
 import com.terraformation.backend.db.default_schema.UploadId
 import com.terraformation.backend.db.default_schema.UploadProblemType
@@ -26,6 +27,7 @@ import com.terraformation.backend.db.default_schema.tables.records.SpeciesSucces
 import com.terraformation.backend.db.default_schema.tables.references.SPECIES
 import com.terraformation.backend.db.default_schema.tables.references.SPECIES_ECOSYSTEM_TYPES
 import com.terraformation.backend.db.default_schema.tables.references.SPECIES_GROWTH_FORMS
+import com.terraformation.backend.db.default_schema.tables.references.SPECIES_PROBLEMS
 import com.terraformation.backend.db.default_schema.tables.references.UPLOADS
 import com.terraformation.backend.db.default_schema.tables.references.UPLOAD_PROBLEMS
 import com.terraformation.backend.file.FileStore
@@ -37,6 +39,7 @@ import com.terraformation.backend.i18n.Messages
 import com.terraformation.backend.i18n.toGibberish
 import com.terraformation.backend.i18n.use
 import com.terraformation.backend.mockUser
+import com.terraformation.backend.species.event.SpeciesImportedEvent
 import io.mockk.Runs
 import io.mockk.every
 import io.mockk.just
@@ -60,7 +63,7 @@ import org.junit.jupiter.params.provider.MethodSource
 internal class SpeciesImporterTest : DatabaseTest(), RunsAsUser {
   override val user = mockUser()
 
-  private val clock = TestClock()
+  private val eventPublisher = TestEventPublisher()
   private val fileStore: FileStore = mockk()
   private val messages = Messages()
   private val scheduler: JobScheduler = mockk()
@@ -69,6 +72,7 @@ internal class SpeciesImporterTest : DatabaseTest(), RunsAsUser {
     SpeciesStore(
         clock,
         dslContext,
+        eventPublisher,
         speciesDao,
         speciesEcosystemTypesDao,
         speciesGrowthFormsDao,
@@ -347,6 +351,10 @@ internal class SpeciesImporterTest : DatabaseTest(), RunsAsUser {
 
     val newSpeciesId = speciesDao.findAll().map { it.id!! }.maxOf { it }
 
+    eventPublisher.assertExactEventsPublished(
+        listOf(SpeciesImportedEvent(alreadyExisted = false, speciesId = newSpeciesId))
+    )
+
     assertTableEquals(
         listOf(
             SpeciesRecord(
@@ -594,12 +602,14 @@ internal class SpeciesImporterTest : DatabaseTest(), RunsAsUser {
             status = UploadStatus.AwaitingProcessing,
             storageUrl = storageUrl,
         )
-    insertSpecies(
-        scientificName = "Existing name",
-        growthForms = setOf(GrowthForm.Shrub),
-        ecosystemTypes = setOf(EcosystemType.Mangroves),
-    )
-    insertSpecies(scientificName = "New name", initialScientificName = "Initial name")
+    val existingSpeciesId =
+        insertSpecies(
+            scientificName = "Existing name",
+            growthForms = setOf(GrowthForm.Shrub),
+            ecosystemTypes = setOf(EcosystemType.Mangroves),
+        )
+    val renamedSpeciesId =
+        insertSpecies(scientificName = "New name", initialScientificName = "Initial name")
 
     clock.instant = Instant.EPOCH + Duration.ofDays(1)
 
@@ -614,6 +624,13 @@ internal class SpeciesImporterTest : DatabaseTest(), RunsAsUser {
     assertTableEquals(expectedGrowthForms)
 
     assertStatus(UploadStatus.Completed)
+
+    eventPublisher.assertEventsPublished(
+        setOf(
+            SpeciesImportedEvent(alreadyExisted = true, speciesId = existingSpeciesId),
+            SpeciesImportedEvent(alreadyExisted = true, speciesId = renamedSpeciesId),
+        )
+    )
   }
 
   @Test
@@ -663,6 +680,10 @@ internal class SpeciesImporterTest : DatabaseTest(), RunsAsUser {
     assertTableEquals(SpeciesGrowthFormsRecord(speciesId1, GrowthForm.Shrub))
 
     assertStatus(UploadStatus.Completed)
+
+    eventPublisher.assertEventPublished(
+        SpeciesImportedEvent(alreadyExisted = false, speciesId = speciesId1)
+    )
   }
 
   @Test
@@ -718,6 +739,30 @@ internal class SpeciesImporterTest : DatabaseTest(), RunsAsUser {
     )
 
     assertStatus(UploadStatus.Completed)
+  }
+
+  @Test
+  fun `importCsv removes suggested renames that would collide with newly-imported names`() {
+    insertSpecies(scientificName = "Noncolliding species")
+    insertSpeciesProblem()
+    val expectedProblems = dslContext.fetch(SPECIES_PROBLEMS)
+
+    insertGbifTaxon(scientificName = "Correct name")
+    insertSpecies(scientificName = "Correct nam")
+    insertSpeciesProblem(type = SpeciesProblemType.NameMisspelled, suggestedValue = "Correct name")
+
+    every { fileStore.read(storageUrl) } returns
+        sizedInputStream("$header\nCorrect name,Common,Family,,true,Shrub,Recalcitrant,,,,,,,")
+    val uploadId =
+        insertUpload(
+            organizationId = organizationId,
+            status = UploadStatus.AwaitingProcessing,
+            storageUrl = storageUrl,
+        )
+
+    importer.importCsv(uploadId, false)
+
+    assertTableEquals(expectedProblems)
   }
 
   @Test

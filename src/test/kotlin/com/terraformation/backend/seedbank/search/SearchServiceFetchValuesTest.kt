@@ -3,14 +3,124 @@ package com.terraformation.backend.seedbank.search
 import com.terraformation.backend.db.default_schema.Role
 import com.terraformation.backend.db.seedbank.AccessionState
 import com.terraformation.backend.db.seedbank.tables.pojos.AccessionsRow
+import com.terraformation.backend.i18n.Locales
+import com.terraformation.backend.i18n.use
 import com.terraformation.backend.search.FieldNode
 import com.terraformation.backend.search.NoConditionNode
 import com.terraformation.backend.search.SearchFilterType
+import com.terraformation.backend.search.SearchSortField
+import com.terraformation.backend.search.SearchValuesResult
 import io.mockk.every
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
 internal class SearchServiceFetchValuesTest : SearchServiceTest() {
+  @Test
+  fun `localizes sort field values when needed`() {
+    Locales.GIBBERISH.use {
+      val sortOrderFields =
+          listOf(
+                  "ageMonths",
+                  "ageMonths(raw)",
+                  "totalWithdrawnWeightKilograms",
+                  "totalWithdrawnWeightPounds",
+                  "totalWithdrawnWeightPounds(raw)",
+                  "collectionSiteCountry_name",
+                  "state",
+                  "active",
+                  "collectedTime",
+                  "species.scientificName",
+              )
+              .map { SearchSortField(rootPrefix.resolve(it)) }
+
+      val expected =
+          listOf(
+              SearchValuesResult(
+                  "XYZ",
+                  listOf(
+                      "15",
+                      "15",
+                      "5",
+                      "11,0231",
+                      "11.0231",
+                      "VWdhbmRh",
+                      "U3RvcmFnZQ SW4",
+                      "QWN0aXZl",
+                      "2019-03-02T00:00:00Z",
+                      "Kousa Dogwood",
+                  ),
+              ),
+              SearchValuesResult(
+                  "ABCDEFG",
+                  listOf(
+                      null,
+                      null,
+                      null,
+                      null,
+                      null,
+                      null,
+                      "UHJvY2Vzc2luZw",
+                      "QWN0aXZl",
+                      null,
+                      "Other Dogwood",
+                  ),
+              ),
+          )
+
+      assertEquals(
+          expected,
+          searchService.fetchValues(
+              rootPrefix,
+              accessionNumberField,
+              emptyMap(),
+              sortOrder = sortOrderFields,
+          ),
+      )
+    }
+  }
+
+  @Test
+  fun `enum sort fields sort on localized display names`() {
+    accessionsDao.update(
+        accessionsDao.fetchOneById(accessionId1)!!.copy(stateId = AccessionState.AwaitingProcessing)
+    )
+    accessionsDao.update(
+        accessionsDao.fetchOneById(accessionId2)!!.copy(stateId = AccessionState.Drying)
+    )
+    val sortOrder = listOf(SearchSortField(stateField))
+    val englishValues =
+        listOf(
+            SearchValuesResult("Kousa Dogwood", listOf("Awaiting Processing")),
+            SearchValuesResult("Other Dogwood", listOf("Drying")),
+        )
+
+    assertEquals(
+        englishValues,
+        searchService.fetchValues(rootPrefix, speciesNameField, emptyMap(), sortOrder = sortOrder),
+    )
+    assertEquals(
+        listOf(
+            SearchValuesResult("Other Dogwood", listOf("RHJ5aW5n")),
+            SearchValuesResult("Kousa Dogwood", listOf("UHJvY2Vzc2luZw QXdhaXRpbmc")),
+        ),
+        Locales.GIBBERISH.use {
+          searchService.fetchValues(rootPrefix, speciesNameField, emptyMap(), sortOrder = sortOrder)
+        },
+    )
+    assertEquals(
+        englishValues,
+        Locales.GIBBERISH.use {
+          searchService.fetchValues(
+              rootPrefix,
+              speciesNameField,
+              emptyMap(),
+              sortOrder = listOf(SearchSortField(rootPrefix.resolve("state(raw)"))),
+          )
+        },
+        "Uses non-localized enum values if sort field is raw",
+    )
+  }
+
   @Test
   fun `no criteria for simple column value`() {
     val values =
@@ -19,7 +129,10 @@ internal class SearchServiceFetchValuesTest : SearchServiceTest() {
             speciesNameField,
             mapOf(rootPrefix to NoConditionNode()),
         )
-    assertEquals(listOf("Kousa Dogwood", "Other Dogwood"), values)
+    assertEquals(
+        listOf(SearchValuesResult("Kousa Dogwood"), SearchValuesResult("Other Dogwood")),
+        values,
+    )
   }
 
   @Test
@@ -31,7 +144,7 @@ internal class SearchServiceFetchValuesTest : SearchServiceTest() {
             speciesNameField,
             mapOf(rootPrefix to NoConditionNode()),
         )
-    assertEquals(listOf("Other Dogwood", null), values)
+    assertEquals(listOf(SearchValuesResult("Other Dogwood"), SearchValuesResult(null)), values)
   }
 
   @Test
@@ -45,7 +158,7 @@ internal class SearchServiceFetchValuesTest : SearchServiceTest() {
                     FieldNode(accessionNumberField, listOf("xyzz"), SearchFilterType.Fuzzy)
             ),
         )
-    assertEquals(listOf("Kousa Dogwood"), values)
+    assertEquals(listOf(SearchValuesResult("Kousa Dogwood")), values)
   }
 
   @Test
@@ -56,10 +169,10 @@ internal class SearchServiceFetchValuesTest : SearchServiceTest() {
             speciesNameField,
             mapOf(
                 rootPrefix to
-                    FieldNode(accessionNumberField, listOf("xyzz"), SearchFilterType.ExactOrFuzzy)
+                    FieldNode(accessionNumberField, listOf("xyzz"), SearchFilterType.PartialOrFuzzy)
             ),
         )
-    assertEquals(listOf("Kousa Dogwood"), values)
+    assertEquals(listOf(SearchValuesResult("Kousa Dogwood")), values)
   }
 
   @Test
@@ -80,10 +193,10 @@ internal class SearchServiceFetchValuesTest : SearchServiceTest() {
             accessionNumberField,
             mapOf(
                 rootPrefix to
-                    FieldNode(accessionNumberField, listOf("abcd"), SearchFilterType.ExactOrFuzzy)
+                    FieldNode(accessionNumberField, listOf("abcd"), SearchFilterType.PartialOrFuzzy)
             ),
         )
-    assertEquals(listOf("ABCD", "ZABCDY"), values)
+    assertEquals(listOf(SearchValuesResult("ABCD"), SearchValuesResult("ZABCDY")), values)
   }
 
   @Test
@@ -112,11 +225,14 @@ internal class SearchServiceFetchValuesTest : SearchServiceTest() {
                     FieldNode(
                         collectionSiteNameField,
                         listOf("location 1"),
-                        SearchFilterType.ExactOrFuzzy,
+                        SearchFilterType.PartialOrFuzzy,
                     )
             ),
         )
-    assertEquals(listOf("Location 10", "Location 11"), values)
+    assertEquals(
+        listOf(SearchValuesResult("Location 10"), SearchValuesResult("Location 11")),
+        values,
+    )
   }
 
   @Test
@@ -129,7 +245,7 @@ internal class SearchServiceFetchValuesTest : SearchServiceTest() {
                 rootPrefix to FieldNode(accessionNumberField, listOf("a"), SearchFilterType.Fuzzy)
             ),
         )
-    assertEquals(listOf("Other Dogwood"), values)
+    assertEquals(listOf(SearchValuesResult("Other Dogwood")), values)
   }
 
   @Test
@@ -142,7 +258,10 @@ internal class SearchServiceFetchValuesTest : SearchServiceTest() {
                 rootPrefix to FieldNode(speciesNameField, listOf("dogwod"), SearchFilterType.Fuzzy)
             ),
         )
-    assertEquals(listOf("Kousa Dogwood", "Other Dogwood"), values)
+    assertEquals(
+        listOf(SearchValuesResult("Kousa Dogwood"), SearchValuesResult("Other Dogwood")),
+        values,
+    )
   }
 
   @Test
@@ -155,7 +274,7 @@ internal class SearchServiceFetchValuesTest : SearchServiceTest() {
                 rootPrefix to FieldNode(speciesNameField, listOf("dogwod"), SearchFilterType.Fuzzy)
             ),
         )
-    assertEquals(listOf("In Storage", "Processing"), values)
+    assertEquals(listOf(SearchValuesResult("In Storage"), SearchValuesResult("Processing")), values)
   }
 
   @Test
@@ -167,14 +286,14 @@ internal class SearchServiceFetchValuesTest : SearchServiceTest() {
             mapOf(rootPrefix to FieldNode(plantsCollectedFromField, listOf("1"))),
         )
 
-    assertEquals(listOf("1"), values)
+    assertEquals(listOf(SearchValuesResult("1")), values)
   }
 
   @Test
   fun `no criteria for computed column value`() {
     val values =
         searchService.fetchValues(rootPrefix, activeField, mapOf(rootPrefix to NoConditionNode()))
-    assertEquals(listOf("Active"), values)
+    assertEquals(listOf(SearchValuesResult("Active")), values)
   }
 
   @Test
@@ -188,7 +307,7 @@ internal class SearchServiceFetchValuesTest : SearchServiceTest() {
             activeField,
             mapOf(rootPrefix to FieldNode(activeField, listOf("Inactive"))),
         )
-    assertEquals(listOf("Inactive"), values)
+    assertEquals(listOf(SearchValuesResult("Inactive")), values)
   }
 
   @Test
@@ -197,7 +316,7 @@ internal class SearchServiceFetchValuesTest : SearchServiceTest() {
 
     insertAccession(facilityId = otherFacilityId, treesCollectedFrom = 3)
 
-    val expected = listOf("1", "2")
+    val expected = listOf(SearchValuesResult("1"), SearchValuesResult("2"))
 
     val actual =
         searchService.fetchValues(
@@ -218,7 +337,7 @@ internal class SearchServiceFetchValuesTest : SearchServiceTest() {
 
     insertAccession(facilityId = otherFacilityId, treesCollectedFrom = 3)
 
-    val expected = listOf("1", "2", "3")
+    val expected = listOf(SearchValuesResult("1"), SearchValuesResult("2"), SearchValuesResult("3"))
 
     val actual =
         searchService.fetchValues(

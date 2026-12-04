@@ -9,9 +9,11 @@ import com.terraformation.backend.db.nursery.tables.references.FACILITY_INVENTOR
 import com.terraformation.backend.search.SearchTable
 import com.terraformation.backend.search.SublistField
 import com.terraformation.backend.search.field.SearchField
+import com.terraformation.backend.search.field.column
 import org.jooq.Condition
 import org.jooq.OrderField
 import org.jooq.Record
+import org.jooq.Table
 import org.jooq.TableField
 
 class FacilityInventoriesTable(private val tables: SearchTables) : SearchTable() {
@@ -29,19 +31,26 @@ class FacilityInventoriesTable(private val tables: SearchTables) : SearchTable()
   override val sublists: List<SublistField> by lazy {
     with(tables) {
       listOf(
-          batches.asMultiValueSublist(
-              "batches",
-              FACILITY_INVENTORIES.FACILITY_ID.eq(BATCHES.FACILITY_ID)
-                  .and(FACILITY_INVENTORIES.SPECIES_ID.eq(BATCHES.SPECIES_ID)),
-          ),
+          batches.asMultiValueSublist("batches") { thisTable, otherTable ->
+            thisTable
+                .column(FACILITY_INVENTORIES.FACILITY_ID)
+                .eq(otherTable.column(BATCHES.FACILITY_ID))
+                .and(
+                    thisTable
+                        .column(FACILITY_INVENTORIES.SPECIES_ID)
+                        .eq(otherTable.column(BATCHES.SPECIES_ID))
+                )
+          },
           facilities.asSingleValueSublist(
               "facility",
-              FACILITY_INVENTORIES.FACILITY_ID.eq(FACILITIES.ID),
+              FACILITY_INVENTORIES.FACILITY_ID,
+              FACILITIES.ID,
           ),
-          species.asSingleValueSublist("species", FACILITY_INVENTORIES.SPECIES_ID.eq(SPECIES.ID)),
+          species.asSingleValueSublist("species", FACILITY_INVENTORIES.SPECIES_ID, SPECIES.ID),
           organizations.asSingleValueSublist(
               "organization",
-              FACILITY_INVENTORIES.ORGANIZATION_ID.eq(ORGANIZATIONS.ID),
+              FACILITY_INVENTORIES.ORGANIZATION_ID,
+              ORGANIZATIONS.ID,
           ),
       )
     }
@@ -73,7 +82,9 @@ class FacilityInventoriesTable(private val tables: SearchTables) : SearchTable()
           longField("totalQuantity", FACILITY_INVENTORIES.TOTAL_QUANTITY, nullable = false),
       )
 
-  override fun conditionForVisibility(): Condition {
-    return FACILITY_INVENTORIES.ORGANIZATION_ID.`in`(currentUser().organizationRoles.keys)
+  override fun conditionForVisibility(table: Table<*>): Condition {
+    return table
+        .column(FACILITY_INVENTORIES.ORGANIZATION_ID)
+        .`in`(currentUser().organizationRoles.keys)
   }
 }

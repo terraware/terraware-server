@@ -75,11 +75,22 @@ interface FileStore {
   /** Returns the URL of a file with a given relative path on this file store. */
   fun getUrl(path: Path): URI
 
+  /** Returns the relative path of a file on this file store with a given URL. */
+  fun getPath(url: URI): Path
+
   /**
    * Creates a new URL for a file of a particular category with a particular content type.
    *
    * This will typically delegate the construction of the relative path to
    * [PathGenerator.generatePath].
+   *
+   * @param filename The name of the file as supplied by the client, if any. Used to determine the
+   *   file extension for content types that don't have standard extensions.
    */
-  fun newUrl(timestamp: Instant, category: String, contentType: String): URI
+  fun newUrl(
+      timestamp: Instant,
+      category: String,
+      contentType: String,
+      filename: String? = null,
+  ): URI
 }

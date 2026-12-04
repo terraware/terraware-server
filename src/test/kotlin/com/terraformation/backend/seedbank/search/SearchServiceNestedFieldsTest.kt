@@ -1,11 +1,13 @@
 package com.terraformation.backend.seedbank.search
 
 import com.terraformation.backend.assertJsonEquals
+import com.terraformation.backend.db.default_schema.AssetStatus
 import com.terraformation.backend.db.seedbank.ViabilityTestId
 import com.terraformation.backend.db.seedbank.ViabilityTestType
 import com.terraformation.backend.db.seedbank.tables.pojos.BagsRow
 import com.terraformation.backend.db.seedbank.tables.pojos.ViabilityTestResultsRow
 import com.terraformation.backend.db.seedbank.tables.pojos.ViabilityTestsRow
+import com.terraformation.backend.point
 import com.terraformation.backend.search.AndNode
 import com.terraformation.backend.search.FieldNode
 import com.terraformation.backend.search.NoConditionNode
@@ -14,12 +16,14 @@ import com.terraformation.backend.search.SearchFieldPrefix
 import com.terraformation.backend.search.SearchFilterType
 import com.terraformation.backend.search.SearchResults
 import com.terraformation.backend.search.SearchSortField
+import com.terraformation.backend.search.field.AliasField
 import java.time.LocalDate
 import java.time.ZoneId
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertAll
 import org.junit.jupiter.api.assertDoesNotThrow
 import org.junit.jupiter.api.assertThrows
 
@@ -202,7 +206,11 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
             )
         )
 
-    assertEquals(expected, result)
+    assertEquals(
+        expected,
+        result,
+        "can sort by aliases for flattened sublist fields from within nested sublists",
+    )
   }
 
   @Test
@@ -309,18 +317,8 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
   }
 
   @Test
-  fun `can sort ascending on nested field`() {
-    val fields = listOf(bagsNumberField)
-
-    val result =
-        searchAccessions(
-            facilityId,
-            fields,
-            criteria = NoConditionNode(),
-            sortOrder = listOf(SearchSortField(bagsNumberField)),
-        )
-
-    val expected =
+  fun `sorts nested and flattened bag numbers with and without selecting them`() {
+    val ascendingExpected =
         SearchResults(
             listOf(
                 mapOf(
@@ -336,118 +334,7 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
             )
         )
 
-    assertEquals(expected, result)
-  }
-
-  @Test
-  fun `can sort on grandchild field`() {
-    val fields = listOf(seedsGerminatedField)
-
-    val result =
-        searchAccessions(
-            facilityId,
-            fields,
-            FieldNode(seedsGerminatedField, listOf("1", "100"), SearchFilterType.Range),
-            listOf(SearchSortField(seedsGerminatedField, SearchDirection.Descending)),
-        )
-
-    val expected =
-        SearchResults(
-            listOf(
-                mapOf(
-                    "id" to "$accessionId1",
-                    "accessionNumber" to "XYZ",
-                    "viabilityTests" to
-                        listOf(
-                            mapOf(
-                                "viabilityTestResults" to
-                                    listOf(
-                                        mapOf("seedsGerminated" to "10"),
-                                        mapOf("seedsGerminated" to "5"),
-                                    )
-                            )
-                        ),
-                )
-            )
-        )
-
-    assertEquals(expected, result)
-  }
-
-  @Test
-  fun `can sort on grandchild field that is not in list of query fields`() {
-    val fields = listOf(accessionNumberField)
-
-    val result =
-        searchAccessions(
-            facilityId,
-            fields,
-            NoConditionNode(),
-            listOf(SearchSortField(seedsGerminatedField, SearchDirection.Descending)),
-        )
-
-    val expected =
-        SearchResults(
-            listOf(
-                mapOf("id" to "$accessionId1", "accessionNumber" to "XYZ"),
-                mapOf("id" to "$accessionId2", "accessionNumber" to "ABCDEFG"),
-            )
-        )
-
-    assertEquals(expected, result)
-  }
-
-  @Test
-  fun `can specify duplicate sort fields`() {
-    val fields = listOf(seedsGerminatedField)
-
-    val result =
-        searchAccessions(
-            facilityId,
-            fields,
-            FieldNode(seedsGerminatedField, listOf("1", "100"), SearchFilterType.Range),
-            listOf(
-                SearchSortField(seedsGerminatedField, SearchDirection.Descending),
-                SearchSortField(seedsGerminatedField, SearchDirection.Ascending),
-            ),
-        )
-
-    val expected =
-        SearchResults(
-            listOf(
-                mapOf(
-                    "id" to "$accessionId1",
-                    "accessionNumber" to "XYZ",
-                    "viabilityTests" to
-                        listOf(
-                            mapOf(
-                                "viabilityTestResults" to
-                                    listOf(
-                                        mapOf("seedsGerminated" to "10"),
-                                        mapOf("seedsGerminated" to "5"),
-                                    )
-                            )
-                        ),
-                )
-            )
-        )
-
-    assertEquals(expected, result)
-  }
-
-  @Test
-  fun `can sort descending on nested field`() {
-    val fields = listOf(bagsNumberField)
-
-    val result =
-        searchAccessions(
-            facilityId,
-            fields,
-            criteria = NoConditionNode(),
-            sortOrder = listOf(SearchSortField(bagsNumberField, SearchDirection.Descending)),
-        )
-
-    val expected =
+    val descendingExpected =
         SearchResults(
             listOf(
                 mapOf(
@@ -463,7 +350,151 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
             )
         )
 
-    assertEquals(expected, result)
+    val unselectedNestedExpected =
+        SearchResults(
+            listOf(
+                mapOf("id" to "$accessionId2", "accessionNumber" to "ABCDEFG"),
+                mapOf("id" to "$accessionId1", "accessionNumber" to "XYZ"),
+            )
+        )
+
+    val unselectedFlattenedExpected =
+        SearchResults(
+            listOf(
+                // Bag 6
+                mapOf("id" to "$accessionId2", "accessionNumber" to "ABCDEFG"),
+                // Bag 5
+                mapOf("id" to "$accessionId1", "accessionNumber" to "XYZ"),
+                // Bag 2
+                mapOf("id" to "$accessionId2", "accessionNumber" to "ABCDEFG"),
+                // Bag 1
+                mapOf("id" to "$accessionId1", "accessionNumber" to "XYZ"),
+            )
+        )
+
+    assertAll(
+        {
+          assertEquals(
+              ascendingExpected,
+              searchAccessions(
+                  facilityId,
+                  listOf(bagsNumberField),
+                  criteria = NoConditionNode(),
+                  sortOrder = listOf(SearchSortField(bagsNumberField)),
+              ),
+              "can sort ascending on nested field",
+          )
+        },
+        {
+          assertEquals(
+              descendingExpected,
+              searchAccessions(
+                  facilityId,
+                  listOf(bagsNumberField),
+                  criteria = NoConditionNode(),
+                  sortOrder = listOf(SearchSortField(bagsNumberField, SearchDirection.Descending)),
+              ),
+              "can sort descending on nested field",
+          )
+        },
+        {
+          assertEquals(
+              unselectedNestedExpected,
+              searchAccessions(
+                  facilityId,
+                  emptyList(),
+                  NoConditionNode(),
+                  listOf(SearchSortField(bagsNumberField, SearchDirection.Descending)),
+              ),
+              "can sort on nested field that is not in list of query fields",
+          )
+        },
+        {
+          assertEquals(
+              unselectedFlattenedExpected,
+              searchAccessions(
+                  facilityId,
+                  emptyList(),
+                  NoConditionNode(),
+                  listOf(SearchSortField(bagNumberFlattenedField, SearchDirection.Descending)),
+              ),
+              "can sort on flattened field that is not in list of query fields",
+          )
+        },
+    )
+  }
+
+  @Test
+  fun `sorts grandchild fields with duplicate sort keys and without selecting them`() {
+    val grandchildExpected =
+        SearchResults(
+            listOf(
+                mapOf(
+                    "id" to "$accessionId1",
+                    "accessionNumber" to "XYZ",
+                    "viabilityTests" to
+                        listOf(
+                            mapOf(
+                                "viabilityTestResults" to
+                                    listOf(
+                                        mapOf("seedsGerminated" to "10"),
+                                        mapOf("seedsGerminated" to "5"),
+                                    )
+                            )
+                        ),
+                )
+            )
+        )
+
+    val unselectedGrandchildExpected =
+        SearchResults(
+            listOf(
+                mapOf("id" to "$accessionId1", "accessionNumber" to "XYZ"),
+                mapOf("id" to "$accessionId2", "accessionNumber" to "ABCDEFG"),
+            )
+        )
+
+    assertAll(
+        {
+          assertEquals(
+              grandchildExpected,
+              searchAccessions(
+                  facilityId,
+                  listOf(seedsGerminatedField),
+                  FieldNode(seedsGerminatedField, listOf("1", "100"), SearchFilterType.Range),
+                  listOf(SearchSortField(seedsGerminatedField, SearchDirection.Descending)),
+              ),
+              "can sort on grandchild field",
+          )
+        },
+        {
+          assertEquals(
+              grandchildExpected,
+              searchAccessions(
+                  facilityId,
+                  listOf(seedsGerminatedField),
+                  FieldNode(seedsGerminatedField, listOf("1", "100"), SearchFilterType.Range),
+                  listOf(
+                      SearchSortField(seedsGerminatedField, SearchDirection.Descending),
+                      SearchSortField(seedsGerminatedField, SearchDirection.Ascending),
+                  ),
+              ),
+              "can specify duplicate sort fields",
+          )
+        },
+        {
+          assertEquals(
+              unselectedGrandchildExpected,
+              searchAccessions(
+                  facilityId,
+                  listOf(accessionNumberField),
+                  NoConditionNode(),
+                  listOf(SearchSortField(seedsGerminatedField, SearchDirection.Descending)),
+              ),
+              "can sort on grandchild field that is not in list of query fields",
+          )
+        },
+    )
   }
 
   @Test
@@ -505,7 +536,7 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
             )
         )
 
-    assertEquals(expected, result)
+    assertEquals(expected, result, "can sort on nested enum field")
   }
 
   @Test
@@ -618,23 +649,6 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
   }
 
   @Test
-  fun `can sort on nested field that is not in list of query fields`() {
-    val sortOrder = listOf(SearchSortField(bagsNumberField, SearchDirection.Descending))
-
-    val result = searchAccessions(facilityId, emptyList(), NoConditionNode(), sortOrder)
-
-    val expected =
-        SearchResults(
-            listOf(
-                mapOf("id" to "$accessionId2", "accessionNumber" to "ABCDEFG"),
-                mapOf("id" to "$accessionId1", "accessionNumber" to "XYZ"),
-            )
-        )
-
-    assertEquals(expected, result)
-  }
-
-  @Test
   fun `can sort on scalar field that is after nested field in field list`() {
     // We want the surrounding fields to sort in the opposite order of the nested field so we
     // can detect if the ORDER BY clause is using the wrong field.
@@ -689,30 +703,11 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
             )
         )
 
-    assertEquals(expected, result)
-  }
-
-  @Test
-  fun `can sort on flattened field that is not in list of query fields`() {
-    val sortOrder = listOf(SearchSortField(bagNumberFlattenedField, SearchDirection.Descending))
-
-    val result = searchAccessions(facilityId, emptyList(), NoConditionNode(), sortOrder)
-
-    val expected =
-        SearchResults(
-            listOf(
-                // Bag 6
-                mapOf("id" to "$accessionId2", "accessionNumber" to "ABCDEFG"),
-                // Bag 5
-                mapOf("id" to "$accessionId1", "accessionNumber" to "XYZ"),
-                // Bag 2
-                mapOf("id" to "$accessionId2", "accessionNumber" to "ABCDEFG"),
-                // Bag 1
-                mapOf("id" to "$accessionId1", "accessionNumber" to "XYZ"),
-            )
-        )
-
-    assertEquals(expected, result)
+    assertEquals(
+        expected,
+        result,
+        "can sort on scalar field that is after nested field in field list",
+    )
   }
 
   @Test
@@ -960,6 +955,13 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
         )
     viabilityTestsDao.insert(cutTestRow)
 
+    val fileId =
+        insertOrganizationMediaFile(
+            fileId = insertFile(contentType = "video/mp4", geolocation = point(12, 34))
+        )
+    insertBirdnetResult(assetStatus = AssetStatus.Preparing)
+    insertSplat(assetStatus = AssetStatus.Ready)
+
     val email = usersDao.fetchOneById(user.userId)!!.email!!
 
     val expectedAccessions =
@@ -968,6 +970,7 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
                     "accessionNumber" to "ABCDEFG",
                     "active" to "Active",
                     "bags" to listOf(mapOf("number" to "2"), mapOf("number" to "6")),
+                    "createdTime" to "2020-06-15T00:00:00Z",
                     "id" to "$accessionId2",
                     "plantsCollectedFrom" to "2",
                     "source" to "Web",
@@ -979,7 +982,9 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
                     "active" to "Active",
                     "ageMonths" to "15",
                     "ageYears" to "1",
+                    "bags" to listOf(mapOf("number" to "1"), mapOf("number" to "5")),
                     "collectedDate" to "2019-03-02",
+                    "collectedTime" to "2019-03-02T00:00:00Z",
                     "collectionSiteCity" to "city",
                     "collectionSiteCountryCode" to "UG",
                     "collectionSiteCountrySubdivision" to "subdivision",
@@ -993,7 +998,7 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
                             mapOf("name" to "collector 2", "position" to "1"),
                             mapOf("name" to "collector 3", "position" to "2"),
                         ),
-                    "bags" to listOf(mapOf("number" to "1"), mapOf("number" to "5")),
+                    "createdTime" to "2020-06-15T00:00:00Z",
                     "id" to "$accessionId1",
                     "plantId" to "plantId",
                     "plantsCollectedFrom" to "1",
@@ -1084,6 +1089,21 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
             )
         )
 
+    val expectedMediaFiles =
+        listOf(
+            mapOf(
+                "birdnetStatus" to "Preparing",
+                "contentType" to "video/mp4",
+                "createdTime" to "2020-06-15T00:00:00Z",
+                "fileId" to "$fileId",
+                "gpsCoordinates" to """{"type":"Point","coordinates":[12,34]}""",
+                "latitude" to "34",
+                "longitude" to "12",
+                "needsAttention" to "false",
+                "splatStatus" to "Ready",
+            )
+        )
+
     val expectedUser =
         mapOf(
             "createdTime" to "1970-01-01T00:00:00Z",
@@ -1094,7 +1114,7 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
             "organizationMemberships" to
                 listOf(
                     mapOf(
-                        "createdTime" to "1970-01-01T00:00:00Z",
+                        "createdTime" to "2020-06-15T00:00:00Z",
                         "roleName" to "Manager",
                     )
                 ),
@@ -1104,7 +1124,7 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
     val expectedOrganizationUsers =
         listOf(
             mapOf(
-                "createdTime" to "1970-01-01T00:00:00Z",
+                "createdTime" to "2020-06-15T00:00:00Z",
                 "roleName" to "Manager",
                 "user" to expectedUser,
             )
@@ -1117,6 +1137,7 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
                 "facilities" to expectedFacilities,
                 "id" to "$organizationId",
                 "name" to "Organization 1",
+                "mediaFiles" to expectedMediaFiles,
                 "members" to expectedOrganizationUsers,
                 "species" to expectedSpecies,
                 "timeZone" to orgTimeZone,
@@ -1161,23 +1182,37 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
 
   @Test
   fun `all fields are valid sort keys`() {
-    val prefix = SearchFieldPrefix(tables.organizations)
+    val rootPrefix = SearchFieldPrefix(tables.organizations)
 
-    val expected = listOf(mapOf("id" to "$organizationId"))
-    val searchFields = listOf(prefix.resolve("id"))
+    tables.organizations.getAllFieldNames().forEach { fieldName ->
+      val fullyQualifiedField = rootPrefix.resolve(fieldName)
 
-    prefix.searchTable.getAllFieldNames().forEach { fieldName ->
-      val field = prefix.resolve(fieldName)
-      val sortFields = listOf(SearchSortField(field))
       assertDoesNotThrow("Sort by $fieldName") {
-        val result =
-            searchService.search(
-                prefix,
-                searchFields,
-                mapOf(prefix to NoConditionNode()),
-                sortFields,
-            )
-        assertEquals(expected, result.results, "Sort by $fieldName")
+        if (fullyQualifiedField.searchField is AliasField) {
+          // An alias points to its target's search table, which doesn't know how to resolve the
+          // alias's name if (as is usually true) its name differs from the name of the target
+          // field.
+          val sortFields = listOf(SearchSortField(fullyQualifiedField))
+          searchService.search(
+              rootPrefix,
+              listOf(fullyQualifiedField),
+              mapOf(rootPrefix to NoConditionNode()),
+              sortFields,
+          )
+        } else {
+          // Query and sort by the field directly on its search table rather than in the form of
+          // nested sublists from the root prefix; sublists cause the search code to generate
+          // SQL with lots of nested subqueries, which slows the test down.
+          val prefix = SearchFieldPrefix(fullyQualifiedField.searchTable)
+          val field = prefix.resolve(fieldName.substringAfterLast('.'))
+          val sortFields = listOf(SearchSortField(field))
+          searchService.search(
+              prefix,
+              listOf(field),
+              mapOf(rootPrefix to NoConditionNode()),
+              sortFields,
+          )
+        }
       }
     }
   }

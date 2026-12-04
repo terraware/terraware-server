@@ -1,7 +1,6 @@
 package com.terraformation.backend.device.balena
 
 import com.terraformation.backend.RunsAsUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.customer.model.SystemUser
 import com.terraformation.backend.customer.model.TerrawareUser
 import com.terraformation.backend.db.DatabaseTest
@@ -13,7 +12,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import java.time.Instant
-import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
@@ -21,7 +20,6 @@ internal class BalenaPollerTest : DatabaseTest(), RunsAsUser {
   override val user: TerrawareUser = mockUser()
 
   private val balenaClient: BalenaClient = mockk()
-  private val clock = TestClock()
 
   private val poller: BalenaPoller by lazy {
     BalenaPoller(
@@ -144,7 +142,7 @@ internal class BalenaPollerTest : DatabaseTest(), RunsAsUser {
   }
 
   private fun balenaDevice(
-      id: BalenaDeviceId = BalenaDeviceId(nextBalenaId.getAndIncrement()),
+      id: BalenaDeviceId = BalenaDeviceId(nextIdSuffix.getAndIncrement()),
       deviceName: String = "Device $id",
       isActive: Boolean = false,
       isOnline: Boolean = false,

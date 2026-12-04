@@ -1,10 +1,9 @@
 package com.terraformation.backend.search.table
 
 import com.terraformation.backend.RunsAsUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.assertJsonEquals
-import com.terraformation.backend.customer.model.InternalTagIds
 import com.terraformation.backend.db.DatabaseTest
+import com.terraformation.backend.db.accelerator.AcceleratorPhase
 import com.terraformation.backend.db.default_schema.Role
 import com.terraformation.backend.db.docprod.VariableType
 import com.terraformation.backend.mockUser
@@ -19,7 +18,6 @@ import org.junit.jupiter.api.Test
 class VariableSelectOptionsTableTest : DatabaseTest(), RunsAsUser {
   override val user = mockUser()
 
-  private val clock = TestClock()
   private val searchService: SearchService by lazy { SearchService(dslContext) }
   private val searchTables = SearchTables(clock)
 
@@ -31,7 +29,7 @@ class VariableSelectOptionsTableTest : DatabaseTest(), RunsAsUser {
         organizationId = inserted.organizationId,
         role = Role.Admin,
     )
-    insertOrganizationInternalTag(tagId = InternalTagIds.Accelerator)
+    insertProject(phase = AcceleratorPhase.Phase1FeasibilityStudy)
 
     every { user.canReadAllAcceleratorDetails() } returns true
     every { user.organizationRoles } returns mapOf(inserted.organizationId to Role.Admin)
@@ -39,7 +37,6 @@ class VariableSelectOptionsTableTest : DatabaseTest(), RunsAsUser {
 
   @Test
   fun `returns variable value options, ignoring old versions`() {
-    insertProject()
     val singleStableId = "123"
     val multiStableId = "456"
     val oldSingleVariableId = insertVariable(stableId = singleStableId, type = VariableType.Select)
@@ -142,7 +139,6 @@ class VariableSelectOptionsTableTest : DatabaseTest(), RunsAsUser {
   @Test
   fun `does not return if user can't read variables`() {
     every { user.canReadAllAcceleratorDetails() } returns false
-    insertProject()
     val variableId = insertVariable(type = VariableType.Select)
     insertSelectVariable(variableId, isMultiple = false)
     val optionId = insertSelectOption(variableId = variableId, name = "An option")

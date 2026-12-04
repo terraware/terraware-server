@@ -1,9 +1,10 @@
 package com.terraformation.backend.tracking.db
 
 import com.terraformation.backend.auth.currentUser
-import com.terraformation.backend.customer.db.ParentStore
+import com.terraformation.backend.customer.db.ParentFetcher
 import com.terraformation.backend.customer.model.requirePermissions
 import com.terraformation.backend.db.default_schema.SpeciesId
+import com.terraformation.backend.db.default_schema.UserId
 import com.terraformation.backend.db.nursery.WithdrawalId
 import com.terraformation.backend.db.nursery.WithdrawalPurpose
 import com.terraformation.backend.db.nursery.tables.references.WITHDRAWALS
@@ -17,7 +18,6 @@ import com.terraformation.backend.db.tracking.tables.daos.PlantingsDao
 import com.terraformation.backend.db.tracking.tables.pojos.DeliveriesRow
 import com.terraformation.backend.db.tracking.tables.pojos.PlantingsRow
 import com.terraformation.backend.db.tracking.tables.references.DELIVERIES
-import com.terraformation.backend.db.tracking.tables.references.OBSERVATIONS
 import com.terraformation.backend.db.tracking.tables.references.PLANTINGS
 import com.terraformation.backend.db.tracking.tables.references.PLANTING_SITE_POPULATIONS
 import com.terraformation.backend.db.tracking.tables.references.STRATA
@@ -42,7 +42,7 @@ class DeliveryStore(
     private val clock: InstantSource,
     private val deliveriesDao: DeliveriesDao,
     private val dslContext: DSLContext,
-    private val parentStore: ParentStore,
+    private val parentFetcher: ParentFetcher,
     private val plantingsDao: PlantingsDao,
 ) {
   private val log = perClassLogger()
@@ -56,24 +56,37 @@ class DeliveryStore(
           )
           .convertFrom { result -> result.map { PlantingModel(it) } }
 
+  private val reassignmentDeliveries = DELIVERIES.`as`("reassignment_deliveries")
+
+  private val reassignmentDeliveryIdsMultiset =
+      DSL.multiset(
+              DSL.select(reassignmentDeliveries.ID)
+                  .from(reassignmentDeliveries)
+                  .where(reassignmentDeliveries.REASSIGNED_FROM_DELIVERY_ID.eq(DELIVERIES.ID))
+                  .orderBy(reassignmentDeliveries.ID)
+          )
+          .convertFrom { result -> result.map { it[reassignmentDeliveries.ID]!! } }
+
   fun fetchOneById(deliveryId: DeliveryId): DeliveryModel {
     requirePermissions { readDelivery(deliveryId) }
 
     return dslContext
-        .select(DELIVERIES.asterisk(), plantingsMultiset)
+        .select(DELIVERIES.asterisk(), plantingsMultiset, reassignmentDeliveryIdsMultiset)
         .from(DELIVERIES)
         .where(DELIVERIES.ID.eq(deliveryId))
-        .fetchOne { DeliveryModel(it, plantingsMultiset) }
+        .fetchOne { DeliveryModel(it, plantingsMultiset, reassignmentDeliveryIdsMultiset) }
         ?: throw DeliveryNotFoundException(deliveryId)
   }
 
   fun fetchOneByWithdrawalId(withdrawalId: WithdrawalId): DeliveryModel? {
     val model =
         dslContext
-            .select(DELIVERIES.asterisk(), plantingsMultiset)
+            .select(DELIVERIES.asterisk(), plantingsMultiset, reassignmentDeliveryIdsMultiset)
             .from(DELIVERIES)
             .where(DELIVERIES.WITHDRAWAL_ID.eq(withdrawalId))
-            .fetchOne { DeliveryModel(it, plantingsMultiset) }
+            .orderBy(DELIVERIES.ID)
+            .limit(1)
+            .fetchOne { DeliveryModel(it, plantingsMultiset, reassignmentDeliveryIdsMultiset) }
 
     return if (model?.id != null && currentUser().canReadDelivery(model.id)) model else null
   }
@@ -94,9 +107,9 @@ class DeliveryStore(
     }
 
     val nurseryFacilityId =
-        parentStore.getFacilityId(withdrawalId) ?: throw WithdrawalNotFoundException(withdrawalId)
-    val nurseryOrganizationId = parentStore.getOrganizationId(nurseryFacilityId)
-    val plantingSiteOrganizationId = parentStore.getOrganizationId(plantingSiteId)
+        parentFetcher.getFacilityId(withdrawalId) ?: throw WithdrawalNotFoundException(withdrawalId)
+    val nurseryOrganizationId = parentFetcher.getOrganizationId(nurseryFacilityId)
+    val plantingSiteOrganizationId = parentFetcher.getOrganizationId(plantingSiteId)
 
     if (nurseryOrganizationId != plantingSiteOrganizationId) {
       throw CrossOrganizationDeliveryNotAllowedException(nurseryFacilityId, plantingSiteId)
@@ -116,26 +129,25 @@ class DeliveryStore(
       deliveriesDao.insert(deliveriesRow)
       val deliveryId = deliveriesRow.id!!
 
-      val plantingIds =
-          quantities.map { (speciesId, numPlants) ->
-            val plantingsRow =
-                PlantingsRow(
-                    createdBy = userId,
-                    createdTime = now,
-                    deliveryId = deliveryId,
-                    numPlants = numPlants,
-                    plantingSiteId = plantingSiteId,
-                    plantingTypeId = PlantingType.Delivery,
-                    substratumId = substratumId,
-                    speciesId = speciesId,
-                )
+      val plantingIds = quantities.map { (speciesId, numPlants) ->
+        val plantingsRow =
+            PlantingsRow(
+                createdBy = userId,
+                createdTime = now,
+                deliveryId = deliveryId,
+                numPlants = numPlants,
+                plantingSiteId = plantingSiteId,
+                plantingTypeId = PlantingType.Delivery,
+                substratumId = substratumId,
+                speciesId = speciesId,
+            )
 
-            plantingsDao.insert(plantingsRow)
+        plantingsDao.insert(plantingsRow)
 
-            addToPopulations(plantingSiteId, substratumId, speciesId, numPlants)
+        addToPopulations(plantingSiteId, substratumId, speciesId, numPlants)
 
-            plantingsRow.id!!
-          }
+        plantingsRow.id!!
+      }
 
       log.info(
           "Created delivery $deliveryId to planting site $plantingSiteId plot $substratumId with " +
@@ -152,7 +164,12 @@ class DeliveryStore(
     val now = clock.instant()
     val userId = currentUser().userId
 
-    val plantingSiteId = getPlantingSiteId(deliveryId)
+    val delivery =
+        deliveriesDao.fetchOneById(deliveryId) ?: throw DeliveryNotFoundException(deliveryId)
+    val plantingSiteId = delivery.plantingSiteId!!
+    val withdrawalId = delivery.withdrawalId!!
+    val organizationId = parentFetcher.getOrganizationId(plantingSiteId)
+
     val originalPlantingIds = reassignments.map { it.fromPlantingId }
     val originalPlantings =
         plantingsDao.fetchById(*originalPlantingIds.toTypedArray()).associateBy { it.id!! }
@@ -166,71 +183,111 @@ class DeliveryStore(
       throw ReassignmentOfUndoneWithdrawalNotAllowedException(deliveryId)
     }
 
-    val newPlantings =
-        reassignments.flatMap { reassignment ->
-          val fromPlantingId = reassignment.fromPlantingId
+    dslContext.transaction { _ ->
+      val destinationDeliveryIds = mutableMapOf<PlantingSiteId, DeliveryId>()
 
-          requirePermissions { readPlanting(fromPlantingId) }
+      val newPlantings = reassignments.flatMap { reassignment ->
+        val fromPlantingId = reassignment.fromPlantingId
 
-          val originalPlanting =
-              originalPlantings[fromPlantingId] ?: throw PlantingNotFoundException(fromPlantingId)
-          val speciesId = originalPlanting.speciesId!!
+        requirePermissions { readPlanting(fromPlantingId) }
 
-          if (originalPlanting.deliveryId != deliveryId) {
-            throw CrossDeliveryReassignmentNotAllowedException(
-                fromPlantingId,
-                originalPlanting.deliveryId!!,
-                deliveryId,
-            )
-          }
+        val originalPlanting =
+            originalPlantings[fromPlantingId] ?: throw PlantingNotFoundException(fromPlantingId)
+        val speciesId = originalPlanting.speciesId!!
 
-          if (originalPlanting.plantingTypeId != PlantingType.Delivery) {
-            throw ReassignmentOfReassignmentNotAllowedException(fromPlantingId)
-          }
-
-          // A unique constraint prevents us from having more than one ReassignmentFrom planting
-          // of a particular species on a delivery, so there's no need to scan for other
-          // reassignments to see if they add up to more than the original planting.
-          if (reassignment.numPlants > originalPlanting.numPlants!!) {
-            throw ReassignmentTooLargeException(fromPlantingId)
-          }
-
-          if (reassignment.toSubstratumId == originalPlanting.substratumId) {
-            throw ReassignmentToSamePlotNotAllowedException(fromPlantingId)
-          }
-
-          // Unique constraint will catch duplicate reassignments, but we can throw a more precise
-          // exception by checking for them explicitly.
-          if (deliveryPlantings.any { it.speciesId == speciesId && it.id != fromPlantingId }) {
-            throw ReassignmentExistsException(fromPlantingId)
-          }
-
-          val skeletonRow =
-              PlantingsRow(
-                  createdBy = userId,
-                  createdTime = now,
-                  deliveryId = deliveryId,
-                  plantingSiteId = plantingSiteId,
-                  speciesId = speciesId,
-              )
-
-          listOf(
-              skeletonRow.copy(
-                  numPlants = -reassignment.numPlants,
-                  plantingTypeId = PlantingType.ReassignmentFrom,
-                  substratumId = originalPlanting.substratumId,
-              ),
-              skeletonRow.copy(
-                  notes = reassignment.notes,
-                  numPlants = reassignment.numPlants,
-                  plantingTypeId = PlantingType.ReassignmentTo,
-                  substratumId = reassignment.toSubstratumId,
-              ),
+        if (originalPlanting.deliveryId != deliveryId) {
+          throw CrossDeliveryReassignmentNotAllowedException(
+              fromPlantingId,
+              originalPlanting.deliveryId!!,
+              deliveryId,
           )
         }
 
-    dslContext.transaction { _ ->
-      plantingsDao.insert(newPlantings)
+        if (originalPlanting.plantingTypeId != PlantingType.Delivery) {
+          throw ReassignmentOfReassignmentNotAllowedException(fromPlantingId)
+        }
+
+        // A unique constraint prevents us from having more than one ReassignmentFrom planting
+        // of a particular species on a delivery, so there's no need to scan for other
+        // reassignments to see if they add up to more than the original planting.
+        if (reassignment.numPlants > originalPlanting.numPlants!!) {
+          throw ReassignmentTooLargeException(fromPlantingId)
+        }
+
+        if (reassignment.toSubstratumId == originalPlanting.substratumId) {
+          throw ReassignmentToSamePlotNotAllowedException(fromPlantingId)
+        }
+
+        // Unique constraint will catch duplicate reassignments, but we can throw a more precise
+        // exception by checking for them explicitly.
+        if (deliveryPlantings.any { it.speciesId == speciesId && it.id != fromPlantingId }) {
+          throw ReassignmentExistsException(fromPlantingId)
+        }
+
+        val destinationSiteId =
+            parentFetcher.getPlantingSiteId(reassignment.toSubstratumId)
+                ?: throw SubstratumNotFoundException(reassignment.toSubstratumId)
+        val crossSite = destinationSiteId != plantingSiteId
+
+        if (crossSite) {
+          requirePermissions { createDelivery(destinationSiteId) }
+
+          if (parentFetcher.getOrganizationId(destinationSiteId) != organizationId) {
+            throw CrossOrganizationReassignmentNotAllowedException(
+                fromPlantingId,
+                reassignment.toSubstratumId,
+            )
+          }
+        }
+
+        val destinationDeliveryId =
+            if (crossSite) {
+              destinationDeliveryIds.getOrPut(destinationSiteId) {
+                getOrCreateReassignmentDelivery(
+                    deliveryId,
+                    withdrawalId,
+                    destinationSiteId,
+                    userId,
+                    now,
+                )
+              }
+            } else {
+              deliveryId
+            }
+
+        val skeletonRow =
+            PlantingsRow(
+                createdBy = userId,
+                createdTime = now,
+                speciesId = speciesId,
+            )
+
+        listOf(
+            ReassignmentPlanting(
+                skeletonRow.copy(
+                    deliveryId = deliveryId,
+                    numPlants = -reassignment.numPlants,
+                    plantingSiteId = plantingSiteId,
+                    plantingTypeId = PlantingType.ReassignmentFrom,
+                    substratumId = originalPlanting.substratumId,
+                ),
+                crossSite,
+            ),
+            ReassignmentPlanting(
+                skeletonRow.copy(
+                    deliveryId = destinationDeliveryId,
+                    notes = reassignment.notes,
+                    numPlants = reassignment.numPlants,
+                    plantingSiteId = destinationSiteId,
+                    plantingTypeId = PlantingType.ReassignmentTo,
+                    substratumId = reassignment.toSubstratumId,
+                ),
+                crossSite,
+            ),
+        )
+      }
+
+      plantingsDao.insert(newPlantings.map { it.row })
 
       dslContext
           .update(DELIVERIES)
@@ -239,14 +296,68 @@ class DeliveryStore(
           .where(DELIVERIES.ID.eq(deliveryId))
           .execute()
 
-      newPlantings.forEach { planting ->
-        addToSubstratumPopulations(
-            planting.substratumId!!,
-            planting.speciesId!!,
-            planting.numPlants!!,
-        )
+      newPlantings.forEach { (planting, crossSite) ->
+        if (crossSite) {
+          val numPlants = planting.numPlants!!
+          val rowPlantingSiteId = planting.plantingSiteId!!
+
+          addToPopulations(
+              rowPlantingSiteId,
+              planting.substratumId,
+              planting.speciesId!!,
+              numPlants,
+          )
+        } else {
+          addToSubstratumPopulations(
+              planting.substratumId!!,
+              planting.speciesId!!,
+              planting.numPlants!!,
+              deleteZeroedRows = false,
+          )
+        }
       }
+
+      val sameSitePlantings = newPlantings.filterNot { it.crossSite }
+      deleteEmptySubstratumPopulations(
+          sameSitePlantings.map { it.row.substratumId!! }.toSet(),
+          sameSitePlantings.map { it.row.speciesId!! }.toSet(),
+      )
     }
+  }
+
+  private fun getOrCreateReassignmentDelivery(
+      originalDeliveryId: DeliveryId,
+      withdrawalId: WithdrawalId,
+      destinationSiteId: PlantingSiteId,
+      userId: UserId,
+      now: Instant,
+  ): DeliveryId {
+    val existingId =
+        dslContext
+            .select(DELIVERIES.ID)
+            .from(DELIVERIES)
+            .where(DELIVERIES.WITHDRAWAL_ID.eq(withdrawalId))
+            .and(DELIVERIES.PLANTING_SITE_ID.eq(destinationSiteId))
+            .fetchOne(DELIVERIES.ID)
+
+    if (existingId != null) {
+      return existingId
+    }
+
+    val deliveriesRow =
+        DeliveriesRow(
+            createdBy = userId,
+            createdTime = now,
+            modifiedBy = userId,
+            modifiedTime = now,
+            plantingSiteId = destinationSiteId,
+            reassignedFromDeliveryId = originalDeliveryId,
+            withdrawalId = withdrawalId,
+        )
+
+    deliveriesDao.insert(deliveriesRow)
+
+    return deliveriesRow.id!!
   }
 
   fun undoDelivery(deliveryId: DeliveryId, undoWithdrawalId: WithdrawalId): DeliveryId {
@@ -265,61 +376,78 @@ class DeliveryStore(
       throw WithdrawalNotUndoException(undoWithdrawalId)
     }
 
-    // If the last observation of the planting site happened after the delivery, we don't want
-    // to update the site's "plants since last observation" totals.
-    val lastObservationTime = getLastObservationTime(originalDelivery.plantingSiteId)
-    val deliveryNewerThanLastObservation =
-        lastObservationTime == null || lastObservationTime < originalDelivery.createdTime
+    val reassignmentDeliveries = originalDelivery.reassignmentDeliveryIds.map { fetchOneById(it) }
 
     return dslContext.transactionResult { _ ->
-      val deliveriesRow =
-          DeliveriesRow(
-              createdBy = userId,
-              createdTime = now,
-              modifiedBy = userId,
-              modifiedTime = now,
-              plantingSiteId = originalDelivery.plantingSiteId,
-              withdrawalId = undoWithdrawalId,
-          )
+      val undoDeliveryId = undoOneDelivery(originalDelivery, undoWithdrawalId, null, userId, now)
 
-      deliveriesDao.insert(deliveriesRow)
-      val undoDeliveryId = deliveriesRow.id!!
-
-      originalDelivery.plantings.forEach { originalPlanting ->
-        val plantingType =
-            when (originalPlanting.type) {
-              PlantingType.Delivery -> PlantingType.Undo
-              PlantingType.ReassignmentFrom -> PlantingType.ReassignmentTo
-              PlantingType.ReassignmentTo -> PlantingType.ReassignmentFrom
-              PlantingType.Undo ->
-                  throw UndoOfUndoNotAllowedException(originalDelivery.withdrawalId)
-            }
-
-        val newPlantingsRow =
-            PlantingsRow(
-                createdBy = userId,
-                createdTime = now,
-                deliveryId = undoDeliveryId,
-                numPlants = -originalPlanting.numPlants,
-                plantingSiteId = originalDelivery.plantingSiteId,
-                substratumId = originalPlanting.substratumId,
-                plantingTypeId = plantingType,
-                speciesId = originalPlanting.speciesId,
-            )
-
-        plantingsDao.insert(newPlantingsRow)
-
-        addToPopulations(
-            originalDelivery.plantingSiteId,
-            originalPlanting.substratumId,
-            originalPlanting.speciesId,
-            -originalPlanting.numPlants,
-            if (deliveryNewerThanLastObservation) -originalPlanting.numPlants else 0,
-        )
+      reassignmentDeliveries.forEach { reassignmentDelivery ->
+        undoOneDelivery(reassignmentDelivery, undoWithdrawalId, undoDeliveryId, userId, now)
       }
 
       undoDeliveryId
     }
+  }
+
+  private fun undoOneDelivery(
+      delivery: DeliveryModel,
+      undoWithdrawalId: WithdrawalId,
+      reassignedFromDeliveryId: DeliveryId?,
+      userId: UserId,
+      now: Instant,
+  ): DeliveryId {
+    val deliveriesRow =
+        DeliveriesRow(
+            createdBy = userId,
+            createdTime = now,
+            modifiedBy = userId,
+            modifiedTime = now,
+            plantingSiteId = delivery.plantingSiteId,
+            reassignedFromDeliveryId = reassignedFromDeliveryId,
+            withdrawalId = undoWithdrawalId,
+        )
+
+    deliveriesDao.insert(deliveriesRow)
+    val undoDeliveryId = deliveriesRow.id!!
+
+    delivery.plantings.forEach { originalPlanting ->
+      val plantingType =
+          when (originalPlanting.type) {
+            PlantingType.Delivery -> PlantingType.Undo
+            PlantingType.ReassignmentFrom -> PlantingType.ReassignmentTo
+            PlantingType.ReassignmentTo -> PlantingType.ReassignmentFrom
+            PlantingType.Undo -> throw UndoOfUndoNotAllowedException(delivery.withdrawalId)
+          }
+
+      plantingsDao.insert(
+          PlantingsRow(
+              createdBy = userId,
+              createdTime = now,
+              deliveryId = undoDeliveryId,
+              numPlants = -originalPlanting.numPlants,
+              plantingSiteId = delivery.plantingSiteId,
+              substratumId = originalPlanting.substratumId,
+              plantingTypeId = plantingType,
+              speciesId = originalPlanting.speciesId,
+          )
+      )
+
+      addToPopulations(
+          delivery.plantingSiteId,
+          originalPlanting.substratumId,
+          originalPlanting.speciesId,
+          -originalPlanting.numPlants,
+          deleteZeroedRows = false,
+      )
+    }
+
+    val speciesIds = delivery.plantings.map { it.speciesId }.toSet()
+    val substratumIds = delivery.plantings.mapNotNull { it.substratumId }.toSet()
+
+    deleteEmptySitePopulations(delivery.plantingSiteId, speciesIds)
+    deleteEmptySubstratumPopulations(substratumIds, speciesIds)
+
+    return undoDeliveryId
   }
 
   /**
@@ -347,7 +475,6 @@ class DeliveryStore(
                 STRATUM_ID,
                 SPECIES_ID,
                 TOTAL_PLANTS,
-                PLANTS_SINCE_LAST_OBSERVATION,
             )
             .select(
                 with(SUBSTRATUM_POPULATIONS) {
@@ -355,7 +482,6 @@ class DeliveryStore(
                           SUBSTRATA.STRATUM_ID,
                           SPECIES_ID,
                           DSL.sum(TOTAL_PLANTS).cast(SQLDataType.INTEGER),
-                          DSL.sum(PLANTS_SINCE_LAST_OBSERVATION).cast(SQLDataType.INTEGER),
                       )
                       .from(SUBSTRATUM_POPULATIONS)
                       .join(SUBSTRATA)
@@ -388,7 +514,6 @@ class DeliveryStore(
                 PLANTING_SITE_ID,
                 SPECIES_ID,
                 TOTAL_PLANTS,
-                PLANTS_SINCE_LAST_OBSERVATION,
             )
             .select(
                 with(STRATUM_POPULATIONS) {
@@ -396,7 +521,6 @@ class DeliveryStore(
                           DSL.value(plantingSiteId, PLANTING_SITE_ID),
                           SPECIES_ID,
                           DSL.sum(TOTAL_PLANTS).cast(SQLDataType.INTEGER),
-                          DSL.sum(PLANTS_SINCE_LAST_OBSERVATION).cast(SQLDataType.INTEGER),
                       )
                       .from(STRATUM_POPULATIONS)
                       .join(STRATA)
@@ -450,14 +574,12 @@ class DeliveryStore(
               SUBSTRATUM_POPULATIONS.SUBSTRATUM_ID,
               SUBSTRATUM_POPULATIONS.SPECIES_ID,
               SUBSTRATUM_POPULATIONS.TOTAL_PLANTS,
-              SUBSTRATUM_POPULATIONS.PLANTS_SINCE_LAST_OBSERVATION,
           )
           .select(
               DSL.select(
                       PLANTINGS.SUBSTRATUM_ID,
                       PLANTINGS.SPECIES_ID,
                       sumField,
-                      DSL.value(0),
                   )
                   .from(PLANTINGS)
                   .join(SUBSTRATA)
@@ -483,7 +605,7 @@ class DeliveryStore(
       substratumId: SubstratumId?,
       speciesId: SpeciesId,
       numPlants: Int,
-      plantsSinceLastObservation: Int = numPlants,
+      deleteZeroedRows: Boolean = true,
   ) {
     with(PLANTING_SITE_POPULATIONS) {
       dslContext
@@ -491,19 +613,14 @@ class DeliveryStore(
           .set(PLANTING_SITE_ID, plantingSiteId)
           .set(SPECIES_ID, speciesId)
           .set(TOTAL_PLANTS, numPlants)
-          .set(PLANTS_SINCE_LAST_OBSERVATION, plantsSinceLastObservation)
           .onDuplicateKeyUpdate()
           .set(TOTAL_PLANTS, TOTAL_PLANTS.plus(numPlants))
-          .set(
-              PLANTS_SINCE_LAST_OBSERVATION,
-              PLANTS_SINCE_LAST_OBSERVATION.plus(plantsSinceLastObservation),
-          )
           .execute()
 
-      if (numPlants < 0) {
+      if (numPlants < 0 && deleteZeroedRows) {
         dslContext
             .deleteFrom(PLANTING_SITE_POPULATIONS)
-            .where(PLANTING_SITE_ID.eq(PLANTING_SITE_ID))
+            .where(PLANTING_SITE_ID.eq(plantingSiteId))
             .and(SPECIES_ID.eq(speciesId))
             .and(TOTAL_PLANTS.le(0))
             .execute()
@@ -511,7 +628,12 @@ class DeliveryStore(
     }
 
     if (substratumId != null) {
-      addToSubstratumPopulations(substratumId, speciesId, numPlants)
+      addToSubstratumPopulations(
+          substratumId,
+          speciesId,
+          numPlants,
+          deleteZeroedRows,
+      )
     }
   }
 
@@ -519,7 +641,7 @@ class DeliveryStore(
       substratumId: SubstratumId,
       speciesId: SpeciesId,
       numPlants: Int,
-      plantsSinceLastObservation: Int = numPlants,
+      deleteZeroedRows: Boolean = true,
   ) {
     val stratumId =
         dslContext
@@ -534,16 +656,11 @@ class DeliveryStore(
           .set(SUBSTRATUM_ID, substratumId)
           .set(SPECIES_ID, speciesId)
           .set(TOTAL_PLANTS, numPlants)
-          .set(PLANTS_SINCE_LAST_OBSERVATION, plantsSinceLastObservation)
           .onDuplicateKeyUpdate()
           .set(TOTAL_PLANTS, TOTAL_PLANTS.plus(numPlants))
-          .set(
-              PLANTS_SINCE_LAST_OBSERVATION,
-              PLANTS_SINCE_LAST_OBSERVATION.plus(plantsSinceLastObservation),
-          )
           .execute()
 
-      if (numPlants < 0) {
+      if (numPlants < 0 && deleteZeroedRows) {
         dslContext
             .deleteFrom(SUBSTRATUM_POPULATIONS)
             .where(SUBSTRATUM_ID.eq(substratumId))
@@ -559,16 +676,11 @@ class DeliveryStore(
           .set(STRATUM_ID, stratumId)
           .set(SPECIES_ID, speciesId)
           .set(TOTAL_PLANTS, numPlants)
-          .set(PLANTS_SINCE_LAST_OBSERVATION, plantsSinceLastObservation)
           .onDuplicateKeyUpdate()
           .set(TOTAL_PLANTS, TOTAL_PLANTS.plus(numPlants))
-          .set(
-              PLANTS_SINCE_LAST_OBSERVATION,
-              PLANTS_SINCE_LAST_OBSERVATION.plus(plantsSinceLastObservation),
-          )
           .execute()
 
-      if (numPlants < 0) {
+      if (numPlants < 0 && deleteZeroedRows) {
         dslContext
             .deleteFrom(STRATUM_POPULATIONS)
             .where(STRATUM_ID.eq(stratumId))
@@ -579,13 +691,52 @@ class DeliveryStore(
     }
   }
 
-  private fun getPlantingSiteId(deliveryId: DeliveryId): PlantingSiteId {
-    return with(DELIVERIES) {
+  /**
+   * Deletes a planting site's site-level population rows for species whose total plants are zero or
+   * negative.
+   */
+  private fun deleteEmptySitePopulations(
+      plantingSiteId: PlantingSiteId,
+      speciesIds: Set<SpeciesId>,
+  ) {
+    if (speciesIds.isNotEmpty()) {
       dslContext
-          .select(PLANTING_SITE_ID)
-          .from(DELIVERIES)
-          .where(ID.eq(deliveryId))
-          .fetchOne(PLANTING_SITE_ID) ?: throw DeliveryNotFoundException(deliveryId)
+          .deleteFrom(PLANTING_SITE_POPULATIONS)
+          .where(PLANTING_SITE_POPULATIONS.PLANTING_SITE_ID.eq(plantingSiteId))
+          .and(PLANTING_SITE_POPULATIONS.SPECIES_ID.`in`(speciesIds))
+          .and(PLANTING_SITE_POPULATIONS.TOTAL_PLANTS.le(0))
+          .execute()
+    }
+  }
+
+  /**
+   * Deletes substratum- and stratum-level population rows for species whose total plants are zero
+   * or negative.
+   */
+  private fun deleteEmptySubstratumPopulations(
+      substratumIds: Set<SubstratumId>,
+      speciesIds: Set<SpeciesId>,
+  ) {
+    if (substratumIds.isNotEmpty() && speciesIds.isNotEmpty()) {
+      dslContext
+          .deleteFrom(SUBSTRATUM_POPULATIONS)
+          .where(SUBSTRATUM_POPULATIONS.SUBSTRATUM_ID.`in`(substratumIds))
+          .and(SUBSTRATUM_POPULATIONS.SPECIES_ID.`in`(speciesIds))
+          .and(SUBSTRATUM_POPULATIONS.TOTAL_PLANTS.le(0))
+          .execute()
+
+      dslContext
+          .deleteFrom(STRATUM_POPULATIONS)
+          .where(
+              STRATUM_POPULATIONS.STRATUM_ID.`in`(
+                  DSL.select(SUBSTRATA.STRATUM_ID)
+                      .from(SUBSTRATA)
+                      .where(SUBSTRATA.ID.`in`(substratumIds))
+              )
+          )
+          .and(STRATUM_POPULATIONS.SPECIES_ID.`in`(speciesIds))
+          .and(STRATUM_POPULATIONS.TOTAL_PLANTS.le(0))
+          .execute()
     }
   }
 
@@ -623,13 +774,7 @@ class DeliveryStore(
         .fetchOne(WITHDRAWALS.PURPOSE_ID) ?: throw WithdrawalNotFoundException(withdrawalId)
   }
 
-  private fun getLastObservationTime(plantingSiteId: PlantingSiteId): Instant? {
-    return dslContext
-        .select(DSL.max(OBSERVATIONS.COMPLETED_TIME))
-        .from(OBSERVATIONS)
-        .where(OBSERVATIONS.PLANTING_SITE_ID.eq(plantingSiteId))
-        .fetchOne(DSL.max(OBSERVATIONS.COMPLETED_TIME))
-  }
+  private data class ReassignmentPlanting(val row: PlantingsRow, val crossSite: Boolean)
 
   data class Reassignment(
       val fromPlantingId: PlantingId,

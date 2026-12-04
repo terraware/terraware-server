@@ -84,7 +84,7 @@ abstract class GeoJsonOpenApiSchema {
           Schema(
               name = "Position",
               description =
-                  "A single position consisting of X and Y values in the coordinate system " +
+                  "A single position consisting of X, Y, and optional Z values in the coordinate system " +
                       "specified by the crs field.",
               example = "[120,-9.53]",
           ),
@@ -166,7 +166,10 @@ abstract class GeoJsonOpenApiSchema {
       externalDocs =
           ExternalDocumentation(url = "https://datatracker.ietf.org/doc/html/rfc7946#section-3.1.8")
   )
-  internal abstract class GeometryCollection(val geometries: List<Geometry>) : Geometry {
+  internal abstract class GeometryCollection(
+      @get:ArraySchema(schema = Schema(ref = "#/components/schemas/Geometry"))
+      val geometries: List<Geometry>
+  ) : Geometry {
     @get:Schema(allowableValues = ["GeometryCollection"], type = "string")
     override val type: GeoJsonGeometryType
       get() = GeoJsonGeometryType.GeometryCollection
@@ -192,7 +195,7 @@ abstract class GeoJsonOpenApiSchema {
           description =
               "Name of the coordinate reference system. This must be in the form EPSG:nnnn where " +
                   "nnnn is the numeric identifier of a coordinate system in the EPSG dataset. " +
-                  "The default is Longitude/Latitude EPSG:4326, which is the coordinate system +" +
+                  "The default is Longitude/Latitude EPSG:4326, which is the coordinate system " +
                   "for GeoJSON.",
           example = "EPSG:4326",
           externalDocs =

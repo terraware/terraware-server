@@ -1,0 +1,96 @@
+<!DOCTYPE HTML>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{/admin/header :: head}"/>
+<style>
+    table td, table th {
+        padding: 0.1em 1.2em;
+    }
+</style>
+<body>
+
+<span th:replace="~{/admin/header :: top}"/>
+
+<a href="/admin/">Home</a>
+-
+<a href="/admin/simplifyPlantingSites">Manage Planting Sites Simplification</a>
+
+<h2>Simplify Planting Sites</h2>
+
+<p>
+    Regenerate simplified geometry for planting sites. Simplified geometry is used by the API to
+    reduce data transfer sizes. An optional tolerance (in meters) controls how aggressively the
+    geometry is simplified; leave blank to use the default.
+</p>
+
+<h3>Planting Sites</h3>
+
+<p th:if="${plantingSites.isEmpty()}">No planting sites found for this organization.</p>
+
+<div th:if="${!plantingSites.isEmpty()}">
+    <label for="sharedTolerance">Tolerance (meters)</label>
+    <input type="number" id="sharedTolerance" step="any" min="0" value="0.5"
+           oninput="document.querySelectorAll('.siteToleranceInput').forEach(i => i.value = this.value)"/>
+
+    <form method="POST" style="display: inline-block; margin-left: 1em;"
+          action="/admin/simplifyPlantingSites"
+          onsubmit="return confirm('Simplify all planting sites in this organization?');">
+        <input type="hidden" name="organizationId" th:value="${organizationId}"/>
+        <input type="hidden" name="tolerance" class="siteToleranceInput" value="0.5"/>
+        <label>
+            <input type="checkbox" name="unsimplifiedOnly" value="true"/>
+            Unsimplified only
+        </label>
+        <input type="submit" value="Simplify All Sites"/>
+    </form>
+
+    <form method="POST" style="display: inline-block; margin-left: 0.5em;"
+          action="/admin/simplifyPlantingSites/histories"
+          onsubmit="return confirm('Simplify all histories for every planting site in this organization?');">
+        <input type="hidden" name="organizationId" th:value="${organizationId}"/>
+        <input type="hidden" name="tolerance" class="siteToleranceInput" value="0.5"/>
+        <label>
+            <input type="checkbox" name="unsimplifiedOnly" value="true"/>
+            Unsimplified only
+        </label>
+        <input type="submit" value="Simplify All Site Histories"/>
+    </form>
+
+    <table>
+        <thead>
+        <tr>
+            <th>ID</th>
+            <th>Name</th>
+            <th>Original Vertices</th>
+            <th>Simplified Vertices</th>
+            <th>Reduction Ratio</th>
+            <th>Jaccard Similarity</th>
+            <th>Action</th>
+            <th></th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="site : ${plantingSites}" class="striped">
+            <td th:text="${site.id}">1</td>
+            <td th:text="${site.name}">Site Name</td>
+            <td th:text="${site.numVerticesOriginal} ?: '-'">-</td>
+            <td th:text="${site.numVerticesSimplified} ?: '-'">-</td>
+            <td th:text="${site.reductionRatio != null} ? ${#numbers.formatDecimal(site.reductionRatio, 1, 4)} : '-'">-</td>
+            <td th:text="${site.jaccardSimilarity != null} ? ${#numbers.formatDecimal(site.jaccardSimilarity, 1, 4)} : '-'">-</td>
+            <td style="display: flex; align-items: center; gap: 0.5em;">
+                <form method="POST" action="/admin/simplifyPlantingSites">
+                    <input type="hidden" name="organizationId" th:value="${organizationId}"/>
+                    <input type="hidden" name="plantingSiteId" th:value="${site.id}"/>
+                    <input type="hidden" name="tolerance" class="siteToleranceInput" value="0.5"/>
+                    <input type="submit" value="Simplify"/>
+                </form>
+            </td>
+            <td>
+                <a th:href="|/admin/simplifyPlantingSites/${organizationId}/${site.id}/histories|">Site Histories</a>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+</div>
+
+</body>
+</html>

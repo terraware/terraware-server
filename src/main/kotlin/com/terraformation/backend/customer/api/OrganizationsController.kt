@@ -15,6 +15,7 @@ import com.terraformation.backend.customer.db.OrganizationStore
 import com.terraformation.backend.customer.model.IndividualUser
 import com.terraformation.backend.customer.model.InternalTagIds
 import com.terraformation.backend.customer.model.OrganizationFeature
+import com.terraformation.backend.customer.model.OrganizationFeatureModel
 import com.terraformation.backend.customer.model.OrganizationModel
 import com.terraformation.backend.customer.model.OrganizationUserModel
 import com.terraformation.backend.db.CannotRemoveLastOwnerException
@@ -27,6 +28,7 @@ import com.terraformation.backend.db.default_schema.ProjectId
 import com.terraformation.backend.db.default_schema.Role
 import com.terraformation.backend.db.default_schema.UserId
 import com.terraformation.backend.db.default_schema.tables.pojos.OrganizationsRow
+import com.terraformation.backend.util.patchNullable
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.media.ArraySchema
 import io.swagger.v3.oas.annotations.media.Schema
@@ -40,6 +42,7 @@ import jakarta.ws.rs.core.Response
 import java.time.Instant
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
+import java.util.Optional
 import org.apache.commons.validator.routines.EmailValidator
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
@@ -81,7 +84,7 @@ class OrganizationsController(
   @GetMapping("/{organizationId}")
   @Operation(summary = "Gets information about an organization.")
   fun getOrganization(
-      @PathVariable("organizationId")
+      @PathVariable
       @Schema(description = "ID of organization to get. User must be a member of the organization.")
       organizationId: OrganizationId,
       @RequestParam("depth", defaultValue = "Organization")
@@ -105,13 +108,27 @@ class OrganizationsController(
     return GetOrganizationResponsePayload(OrganizationPayload(model, Role.Owner))
   }
 
+  @Operation(summary = "Updates the location of an existing organization.")
+  @PutMapping("/{organizationId}/location")
+  fun updateOrganizationLocation(
+      @PathVariable organizationId: OrganizationId,
+      @RequestBody payload: UpdateOrganizationLocationRequestPayload,
+  ): SimpleSuccessResponsePayload {
+    organizationStore.updateLocation(
+        organizationId,
+        payload.countryCode,
+        payload.botanicalCountryCode,
+    )
+    return SimpleSuccessResponsePayload()
+  }
+
   @Operation(summary = "Updates an existing organization.")
   @PutMapping("/{organizationId}")
   fun updateOrganization(
-      @PathVariable("organizationId") organizationId: OrganizationId,
+      @PathVariable organizationId: OrganizationId,
       @RequestBody @Valid payload: UpdateOrganizationRequestPayload,
   ): SimpleSuccessResponsePayload {
-    organizationStore.update(payload.toRow().copy(id = organizationId))
+    organizationStore.update(organizationId, payload::applyTo)
     return SimpleSuccessResponsePayload()
   }
 
@@ -124,7 +141,7 @@ class OrganizationsController(
   )
   @DeleteMapping("/{organizationId}")
   fun deleteOrganization(
-      @PathVariable("organizationId") organizationId: OrganizationId
+      @PathVariable organizationId: OrganizationId
   ): SimpleSuccessResponsePayload {
     try {
       organizationService.deleteOrganization(organizationId)
@@ -137,7 +154,7 @@ class OrganizationsController(
   @Operation(summary = "Lists the features available to an organization.")
   @GetMapping("/{organizationId}/features")
   fun listOrganizationFeatures(
-      @PathVariable("organizationId") organizationId: OrganizationId
+      @PathVariable organizationId: OrganizationId
   ): ListOrganizationFeaturesResponsePayload {
     val features = organizationFeatureStore.listOrganizationFeatureProjects(organizationId)
     return ListOrganizationFeaturesResponsePayload(features)
@@ -146,7 +163,7 @@ class OrganizationsController(
   @Operation(summary = "Lists the roles in an organization.")
   @GetMapping("/{organizationId}/roles")
   fun listOrganizationRoles(
-      @PathVariable("organizationId") organizationId: OrganizationId
+      @PathVariable organizationId: OrganizationId
   ): ListOrganizationRolesResponsePayload {
     val roleCounts = organizationStore.countRoleUsers(organizationId)
     return ListOrganizationRolesResponsePayload(
@@ -157,7 +174,7 @@ class OrganizationsController(
   @GetMapping("/{organizationId}/users")
   @Operation(summary = "Lists the users in an organization.")
   fun listOrganizationUsers(
-      @PathVariable("organizationId") organizationId: OrganizationId,
+      @PathVariable organizationId: OrganizationId,
   ): ListOrganizationUsersResponsePayload {
     val users = organizationStore.fetchUsers(organizationId)
     return ListOrganizationUsersResponsePayload(users.map { OrganizationUserPayload(it) })
@@ -166,7 +183,7 @@ class OrganizationsController(
   @PostMapping("/{organizationId}/users")
   @Operation(summary = "Adds a user to an organization.")
   fun addOrganizationUser(
-      @PathVariable("organizationId") organizationId: OrganizationId,
+      @PathVariable organizationId: OrganizationId,
       @RequestBody payload: AddOrganizationUserRequestPayload,
   ): CreateOrganizationUserResponsePayload {
     if (!emailValidator.isValid(payload.email)) {
@@ -180,8 +197,8 @@ class OrganizationsController(
   @GetMapping("/{organizationId}/users/{userId}")
   @Operation(summary = "Gets information about a user's membership in an organization.")
   fun getOrganizationUser(
-      @PathVariable("organizationId") organizationId: OrganizationId,
-      @PathVariable("userId") userId: UserId,
+      @PathVariable organizationId: OrganizationId,
+      @PathVariable userId: UserId,
   ): GetOrganizationUserResponsePayload {
     val model =
         try {
@@ -206,8 +223,8 @@ class OrganizationsController(
       description = "Does not remove any data created by the user.",
   )
   fun deleteOrganizationUser(
-      @PathVariable("organizationId") organizationId: OrganizationId,
-      @PathVariable("userId") userId: UserId,
+      @PathVariable organizationId: OrganizationId,
+      @PathVariable userId: UserId,
   ): SimpleSuccessResponsePayload {
     try {
       organizationStore.removeUser(organizationId, userId)
@@ -232,8 +249,8 @@ class OrganizationsController(
               "administrators.",
   )
   fun updateOrganizationUser(
-      @PathVariable("organizationId") organizationId: OrganizationId,
-      @PathVariable("userId") userId: UserId,
+      @PathVariable organizationId: OrganizationId,
+      @PathVariable userId: UserId,
       @RequestBody payload: UpdateOrganizationUserRequestPayload,
   ): SimpleSuccessResponsePayload {
     // Currently, the only setting is the user's role.
@@ -264,6 +281,8 @@ data class UpdateOrganizationUserRequestPayload(
 )
 
 data class CreateOrganizationRequestPayload(
+    @Schema(description = "TDWG Level 3 region code of organization's botanical country.")
+    val botanicalCountryCode: String?,
     @Schema(description = "ISO 3166 alpha-2 code of organization's country.", example = "AU")
     @field:Size(min = 2, max = 2)
     val countryCode: String?,
@@ -291,6 +310,7 @@ data class CreateOrganizationRequestPayload(
 ) {
   fun toRow(): OrganizationsRow {
     return OrganizationsRow(
+        botanicalCountryCode = botanicalCountryCode,
         countryCode = countryCode,
         countrySubdivisionCode = countrySubdivisionCode,
         description = description,
@@ -304,6 +324,10 @@ data class CreateOrganizationRequestPayload(
 }
 
 data class UpdateOrganizationRequestPayload(
+    // TEMPORARY: Treat missing codes as "don't edit"; this can change to plain String? type once
+    // clients are updated to know about this field.
+    @Schema(description = "TDWG Level 3 region code of organization's botanical country.")
+    val botanicalCountryCode: Optional<String>?,
     @Schema(description = "ISO 3166 alpha-2 code of organization's country.", example = "AU")
     @field:Size(min = 2, max = 2)
     val countryCode: String?,
@@ -325,22 +349,24 @@ data class UpdateOrganizationRequestPayload(
     val timeZone: ZoneId?,
     val website: String?,
 ) {
-  fun toRow(): OrganizationsRow {
-    return OrganizationsRow(
-        countryCode = countryCode,
-        countrySubdivisionCode = countrySubdivisionCode,
-        description = description,
-        name = name,
-        organizationTypeId = organizationType,
-        organizationTypeDetails = organizationTypeDetails,
-        timeZone = timeZone,
-        website = website,
-    )
-  }
+  fun applyTo(row: OrganizationsRow) =
+      row.copy(
+          botanicalCountryCode = botanicalCountryCode.patchNullable(row.botanicalCountryCode),
+          countryCode = countryCode,
+          countrySubdivisionCode = countrySubdivisionCode,
+          description = description,
+          name = name,
+          organizationTypeId = organizationType,
+          organizationTypeDetails = organizationTypeDetails,
+          timeZone = timeZone,
+          website = website,
+      )
 }
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class OrganizationPayload(
+    @Schema(description = "TDWG Level 3 region code of organization's botanical country.")
+    val botanicalCountryCode: String?,
     @Schema(description = "Whether this organization can submit reports to Terraformation.")
     val canSubmitReports: Boolean,
     @Schema(description = "ISO 3166 alpha-2 code of organization's country.", example = "AU")
@@ -388,21 +414,22 @@ data class OrganizationPayload(
       role: Role?,
       tfContactUser: IndividualUser? = null,
   ) : this(
+      botanicalCountryCode = model.botanicalCountryCode,
       canSubmitReports = InternalTagIds.Reporter in model.internalTags,
-      model.countryCode,
-      model.countrySubdivisionCode,
-      model.createdTime.truncatedTo(ChronoUnit.SECONDS),
-      model.description,
-      model.facilities?.map { FacilityPayload(it) },
-      model.id,
-      model.name,
-      model.organizationType,
-      model.organizationTypeDetails,
-      role,
+      countryCode = model.countryCode,
+      countrySubdivisionCode = model.countrySubdivisionCode,
+      createdTime = model.createdTime.truncatedTo(ChronoUnit.SECONDS),
+      description = model.description,
+      facilities = model.facilities?.map { FacilityPayload(it) },
+      id = model.id,
+      name = model.name,
+      organizationType = model.organizationType,
+      organizationTypeDetails = model.organizationTypeDetails,
+      role = role,
       tfContactUser = tfContactUser?.let { TerraformationContactUserPayload(it) },
-      model.timeZone,
-      model.totalUsers,
-      model.website,
+      timeZone = model.timeZone,
+      totalUsers = model.totalUsers,
+      website = model.website,
   )
 }
 
@@ -411,10 +438,10 @@ data class OrganizationFeaturePayload(
     val projectIds: List<ProjectId>,
 ) {
   constructor(
-      projectIds: Set<ProjectId>
+      model: OrganizationFeatureModel?,
   ) : this(
-      enabled = projectIds.isNotEmpty(),
-      projectIds = projectIds.toList(),
+      enabled = model?.enabled ?: false,
+      projectIds = model?.projectIds?.toList() ?: emptyList(),
   )
 }
 
@@ -468,18 +495,18 @@ data class ListOrganizationFeaturesResponsePayload(
     val modules: OrganizationFeaturePayload,
     val reports: OrganizationFeaturePayload,
     val seedFundReports: OrganizationFeaturePayload,
+    val virtualWalkthrough: OrganizationFeaturePayload,
 ) : SuccessResponsePayload {
   constructor(
-      features: Map<OrganizationFeature, Set<ProjectId>>
+      features: Map<OrganizationFeature, OrganizationFeatureModel>
   ) : this(
-      applications =
-          OrganizationFeaturePayload(features[OrganizationFeature.Applications] ?: emptySet()),
-      deliverables =
-          OrganizationFeaturePayload(features[OrganizationFeature.Deliverables] ?: emptySet()),
-      modules = OrganizationFeaturePayload(features[OrganizationFeature.Modules] ?: emptySet()),
-      reports = OrganizationFeaturePayload(features[OrganizationFeature.Reports] ?: emptySet()),
-      seedFundReports =
-          OrganizationFeaturePayload(features[OrganizationFeature.SeedFundReports] ?: emptySet()),
+      applications = OrganizationFeaturePayload(features[OrganizationFeature.Applications]),
+      deliverables = OrganizationFeaturePayload(features[OrganizationFeature.Deliverables]),
+      modules = OrganizationFeaturePayload(features[OrganizationFeature.Modules]),
+      reports = OrganizationFeaturePayload(features[OrganizationFeature.Reports]),
+      seedFundReports = OrganizationFeaturePayload(features[OrganizationFeature.SeedFundReports]),
+      virtualWalkthrough =
+          OrganizationFeaturePayload(features[OrganizationFeature.VirtualWalkthrough]),
   )
 }
 
@@ -498,3 +525,10 @@ data class CreateOrganizationUserResponsePayload(
 
 data class ListOrganizationsResponsePayload(val organizations: List<OrganizationPayload>) :
     SuccessResponsePayload
+
+data class UpdateOrganizationLocationRequestPayload(
+    @Schema(description = "ISO 3166 alpha-2 country code. Null clears the country.", example = "AU")
+    val countryCode: String?,
+    @Schema(description = "TDWG Level 3 botanical country code. Null clears the botanical country.")
+    val botanicalCountryCode: String?,
+)

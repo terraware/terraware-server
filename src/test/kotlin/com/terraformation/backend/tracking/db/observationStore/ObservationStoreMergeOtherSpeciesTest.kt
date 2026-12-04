@@ -12,6 +12,7 @@ import com.terraformation.backend.db.tracking.tables.records.ObservedSiteSpecies
 import com.terraformation.backend.db.tracking.tables.records.ObservedStratumSpeciesTotalsRecord
 import com.terraformation.backend.db.tracking.tables.records.ObservedSubstratumSpeciesTotalsRecord
 import com.terraformation.backend.db.tracking.tables.records.RecordedPlantsRecord
+import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_SITE_RESULTS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVED_SITE_SPECIES_TOTALS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVED_STRATUM_SPECIES_TOTALS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVED_SUBSTRATUM_SPECIES_TOTALS
@@ -21,6 +22,7 @@ import io.mockk.every
 import java.math.BigDecimal
 import java.time.Instant
 import kotlin.math.roundToInt
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
@@ -57,10 +59,11 @@ class ObservationStoreMergeOtherSpeciesTest : BaseObservationStoreTest() {
     store.mergeOtherSpeciesForMonitoring(
         observationId1,
         plantingSiteId,
-        false,
         "Species to merge",
         speciesId,
     )
+
+    recalculator.recalculateAllSites()
 
     assertTableEquals(
         listOf(
@@ -129,6 +132,7 @@ class ObservationStoreMergeOtherSpeciesTest : BaseObservationStoreTest() {
             ),
         ),
     )
+    recalculator.recalculateAllSites()
 
     clock.instant = Instant.ofEpochSecond(1)
 
@@ -163,12 +167,15 @@ class ObservationStoreMergeOtherSpeciesTest : BaseObservationStoreTest() {
             ),
         ),
     )
+    recalculator.recalculateAllSites()
 
+    val monitoringPlotHistoryId = inserted.monitoringPlotHistoryId
     val expectedPlotsBeforeMerge =
         listOf(
             ObservedPlotSpeciesTotalsRecord(
                 observationId = observationId1,
                 monitoringPlotId = monitoringPlotId,
+                monitoringPlotHistoryId = monitoringPlotHistoryId,
                 speciesId = speciesId,
                 speciesName = null,
                 certaintyId = RecordedSpeciesCertainty.Known,
@@ -181,6 +188,7 @@ class ObservationStoreMergeOtherSpeciesTest : BaseObservationStoreTest() {
             ObservedPlotSpeciesTotalsRecord(
                 observationId = observationId1,
                 monitoringPlotId = monitoringPlotId,
+                monitoringPlotHistoryId = monitoringPlotHistoryId,
                 speciesId = null,
                 speciesName = "Merge",
                 certaintyId = RecordedSpeciesCertainty.Other,
@@ -192,6 +200,7 @@ class ObservationStoreMergeOtherSpeciesTest : BaseObservationStoreTest() {
             ObservedPlotSpeciesTotalsRecord(
                 observationId = observationId2,
                 monitoringPlotId = monitoringPlotId,
+                monitoringPlotHistoryId = monitoringPlotHistoryId,
                 speciesId = speciesId,
                 speciesName = null,
                 certaintyId = RecordedSpeciesCertainty.Known,
@@ -204,6 +213,7 @@ class ObservationStoreMergeOtherSpeciesTest : BaseObservationStoreTest() {
             ObservedPlotSpeciesTotalsRecord(
                 observationId = observationId2,
                 monitoringPlotId = monitoringPlotId,
+                monitoringPlotHistoryId = monitoringPlotHistoryId,
                 speciesId = null,
                 speciesName = "Merge",
                 certaintyId = RecordedSpeciesCertainty.Other,
@@ -219,7 +229,24 @@ class ObservationStoreMergeOtherSpeciesTest : BaseObservationStoreTest() {
     assertTableEquals(expectedPlotsBeforeMerge.map { it.toStratum() }, "Before merge")
     assertTableEquals(expectedPlotsBeforeMerge.map { it.toSite() }, "Before merge")
 
-    store.mergeOtherSpeciesForMonitoring(observationId1, plantingSiteId, false, "Merge", speciesId)
+    store.mergeOtherSpeciesForMonitoring(observationId1, plantingSiteId, "Merge", speciesId)
+
+    assertEquals(
+        mapOf(observationId1 to true, observationId2 to false),
+        dslContext
+            .select(
+                OBSERVATION_SITE_RESULTS.OBSERVATION_ID,
+                OBSERVATION_SITE_RESULTS.NEEDS_RECALCULATION,
+            )
+            .from(OBSERVATION_SITE_RESULTS)
+            .fetchMap(
+                OBSERVATION_SITE_RESULTS.OBSERVATION_ID,
+                OBSERVATION_SITE_RESULTS.NEEDS_RECALCULATION,
+            ),
+        "Site results flagged for recalculation after merge",
+    )
+
+    recalculator.recalculateAllSites()
 
     val expectedPlotsAfterMerge =
         listOf(
@@ -277,6 +304,7 @@ class ObservationStoreMergeOtherSpeciesTest : BaseObservationStoreTest() {
             ),
         ),
     )
+    recalculator.recalculateAllSites()
 
     clock.instant = Instant.ofEpochSecond(1)
 
@@ -285,6 +313,7 @@ class ObservationStoreMergeOtherSpeciesTest : BaseObservationStoreTest() {
             ObservedPlotSpeciesTotalsRecord(
                 observationId = observationId1,
                 monitoringPlotId = monitoringPlotId,
+                monitoringPlotHistoryId = inserted.monitoringPlotHistoryId,
                 speciesId = speciesId,
                 speciesName = null,
                 certaintyId = RecordedSpeciesCertainty.Known,
@@ -296,6 +325,7 @@ class ObservationStoreMergeOtherSpeciesTest : BaseObservationStoreTest() {
             ObservedPlotSpeciesTotalsRecord(
                 observationId = observationId1,
                 monitoringPlotId = monitoringPlotId,
+                monitoringPlotHistoryId = inserted.monitoringPlotHistoryId,
                 speciesId = null,
                 speciesName = "Merge",
                 certaintyId = RecordedSpeciesCertainty.Other,
@@ -311,7 +341,9 @@ class ObservationStoreMergeOtherSpeciesTest : BaseObservationStoreTest() {
     assertTableEmpty(OBSERVED_STRATUM_SPECIES_TOTALS)
     assertTableEmpty(OBSERVED_SITE_SPECIES_TOTALS)
 
-    store.mergeOtherSpeciesForMonitoring(observationId1, plantingSiteId, true, "Merge", speciesId)
+    store.mergeOtherSpeciesForMonitoring(observationId1, plantingSiteId, "Merge", speciesId)
+
+    recalculator.recalculateAllSites()
 
     val expectedPlotsAfterMerge =
         listOf(
@@ -334,6 +366,7 @@ class ObservationStoreMergeOtherSpeciesTest : BaseObservationStoreTest() {
       ObservedSubstratumSpeciesTotalsRecord(
           observationId = observationId,
           substratumId = substratumId,
+          substratumHistoryId = inserted.substratumHistoryId,
           speciesId = speciesId,
           speciesName = speciesName,
           certaintyId = certaintyId,
@@ -348,6 +381,7 @@ class ObservationStoreMergeOtherSpeciesTest : BaseObservationStoreTest() {
       ObservedStratumSpeciesTotalsRecord(
           observationId = observationId,
           stratumId = stratumId,
+          stratumHistoryId = inserted.stratumHistoryId,
           speciesId = speciesId,
           speciesName = speciesName,
           certaintyId = certaintyId,
@@ -364,6 +398,7 @@ class ObservationStoreMergeOtherSpeciesTest : BaseObservationStoreTest() {
       ObservedSiteSpeciesTotalsRecord(
           observationId = observationId,
           plantingSiteId = plantingSiteId,
+          plantingSiteHistoryId = inserted.plantingSiteHistoryId,
           speciesId = speciesId,
           speciesName = speciesName,
           certaintyId = certaintyId,

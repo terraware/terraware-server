@@ -5,24 +5,24 @@ import com.terraformation.backend.search.SearchTable
 import java.math.BigDecimal
 import java.text.DecimalFormat
 import java.text.NumberFormat
-import org.jooq.Field
 
 /** Search field for columns with decimal values. */
 class BigDecimalField(
     fieldName: String,
-    databaseField: Field<BigDecimal?>,
+    getDatabaseField: DatabaseFieldSupplier<BigDecimal>,
     table: SearchTable,
     localize: Boolean = true,
     exportable: Boolean = true,
 ) :
     NumericSearchField<BigDecimal>(
         fieldName,
-        databaseField,
+        getDatabaseField,
         table,
         localize = localize,
         exportable = exportable,
     ) {
-  override fun fromString(value: String) = numberFormat.parseObject(value) as BigDecimal
+  override fun fromString(value: String) =
+      if (localize) numberFormat.parseObject(value) as BigDecimal else BigDecimal(value)
 
   override fun makeNumberFormat(): NumberFormat {
     return (NumberFormat.getNumberInstance(currentLocale()) as DecimalFormat).apply {
@@ -33,9 +33,13 @@ class BigDecimalField(
 
   override fun raw(): SearchField? {
     return if (localize) {
-      BigDecimalField(rawFieldName(), databaseField, table, false, false)
+      BigDecimalField(rawFieldName(), getDatabaseField, table, false, false)
     } else {
       null
     }
+  }
+
+  override fun withTable(newTable: SearchTable): SearchField {
+    return BigDecimalField(fieldName, getDatabaseField, newTable, localize, exportable)
   }
 }

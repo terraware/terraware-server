@@ -104,12 +104,12 @@ class PlantingSiteEditCalculator(
               if (
                   substratumEdits.isEmpty() &&
                       createMonitoringPlotEdits.isEmpty() &&
-                      existingStratum.errorMargin == desiredStratum.errorMargin &&
                       existingStratum.name == desiredStratum.name &&
-                      existingStratum.studentsT == desiredStratum.studentsT &&
-                      existingStratum.targetPlantingDensity ==
-                          desiredStratum.targetPlantingDensity &&
-                      existingStratum.variance == desiredStratum.variance &&
+                      existingStratum.baselinePlotCounts == desiredStratum.baselinePlotCounts &&
+                      existingStratum.biomassPlotCounts == desiredStratum.biomassPlotCounts &&
+                      existingStratum.plantPlotCounts == desiredStratum.plantPlotCounts &&
+                      existingStratum.initialPlantingDensity ==
+                          desiredStratum.initialPlantingDensity &&
                       existingUsableBoundary.equalsExact(desiredUsableBoundary, 0.00001)
               ) {
                 null
@@ -161,8 +161,9 @@ class PlantingSiteEditCalculator(
     val fractionOfDesiredAreaOverlappingWithExisting =
         min(1.0, overlappingBoundary.area / desiredUsableBoundary.area)
 
-    val existingPlotsInDesiredStratum =
-        existingMonitoringPlots.filter { it.boundary.nearlyCoveredBy(desiredUsableBoundary) }
+    val existingPlotsInDesiredStratum = existingMonitoringPlots.filter {
+      it.boundary.nearlyCoveredBy(desiredUsableBoundary)
+    }
     val (candidatePlots, disqualifiedPlots) =
         existingPlotsInDesiredStratum.partition {
           it.isAvailable && !it.isAdHoc && it.sizeMeters == MONITORING_PLOT_SIZE_INT
@@ -192,7 +193,7 @@ class PlantingSiteEditCalculator(
 
     val desiredPermanentPlotEdits =
         (zipProportionally(
-            desiredStratum.numPermanentPlots,
+            desiredStratum.maxPermanentPlots,
             fractionOfDesiredAreaOverlappingWithExisting,
             nextPlotForArea(existingPlotsInOverlappingArea, overlappingBoundary),
             nextPlotForArea(existingPlotsInNewArea, nonOverlappingBoundary),
@@ -228,11 +229,10 @@ class PlantingSiteEditCalculator(
             .filterValues { it == null }
             .keys
             .map { newSubstratum ->
-              val adoptEdits =
-                  monitoringPlotEdits.filter {
-                    it is MonitoringPlotEdit.Adopt &&
-                        desiredSubstrataByMonitoringPlotId[it.monitoringPlotId] == newSubstratum
-                  }
+              val adoptEdits = monitoringPlotEdits.filter {
+                it is MonitoringPlotEdit.Adopt &&
+                    desiredSubstrataByMonitoringPlotId[it.monitoringPlotId] == newSubstratum
+              }
               SubstratumEdit.Create(newSubstratum, adoptEdits)
             }
 
@@ -262,14 +262,20 @@ class PlantingSiteEditCalculator(
                         desiredSubstrataByMonitoringPlotId[plotEdit.monitoringPlotId] ==
                             desiredSubstratum
                       }
-                      .filter { plotEdit ->
+                      .map { plotEdit ->
                         // If the plot is already in the right substratum with the right permanent
                         // index, no need to adopt it.
                         val monitoringPlotId = plotEdit.monitoringPlotId
                         val existingMonitoringPlot = existingMonitoringPlotsById[monitoringPlotId]
-                        existingSubstrataByMonitoringPlotId[monitoringPlotId] !=
-                            existingSubstratum ||
-                            existingMonitoringPlot?.permanentIndex != plotEdit.permanentIndex
+                        if (
+                            existingSubstrataByMonitoringPlotId[monitoringPlotId] !=
+                                existingSubstratum ||
+                                existingMonitoringPlot?.permanentIndex != plotEdit.permanentIndex
+                        ) {
+                          plotEdit
+                        } else {
+                          MonitoringPlotEdit.Accept(monitoringPlotId, plotEdit.permanentIndex)
+                        }
                       }
               val ejectEdits =
                   existingSubstratum.monitoringPlots

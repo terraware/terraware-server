@@ -7,7 +7,6 @@ import java.time.Duration
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
-import org.springframework.boot.autoconfigure.mail.MailProperties
 import org.springframework.boot.context.properties.ConfigurationProperties
 import org.springframework.boot.context.properties.bind.DefaultValue
 import org.springframework.format.annotation.DateTimeFormat
@@ -44,6 +43,12 @@ class TerrawareServerConfig(
     val s3BucketName: String? = null,
 
     /**
+     * Prefix to use for S3 keys. This can be used when multiple environments are sharing a single
+     * S3 bucket and want to avoid name collisions.
+     */
+    val s3KeyPrefix: String? = null,
+
+    /**
      * Directory to use for local photo storage. If not specified, photos won't be stored on the
      * local filesystem. The server will attempt to create this directory if it doesn't exist.
      */
@@ -73,8 +78,8 @@ class TerrawareServerConfig(
 
     /**
      * Configures the server's email-sending behavior. This is just the application-level
-     * configuration. To configure the mail server, use the Spring [MailProperties] config options
-     * under `spring.mail`.
+     * configuration. To configure the mail server, use the Spring config options under
+     * `spring.mail`.
      */
     @NotNull val email: EmailConfig = EmailConfig(),
 
@@ -102,6 +107,9 @@ class TerrawareServerConfig(
     /** Configures how terraware-server interacts with GeoServer. */
     val geoServer: GeoServerConfig = GeoServerConfig(),
 
+    /** Configures how the server interacts with Google Drive. */
+    val googleDrive: GoogleDriveConfig = GoogleDriveConfig(),
+
     /** Configures how the server interacts with HubSpot. */
     val hubSpot: HubSpotConfig = HubSpotConfig(),
 
@@ -118,12 +126,27 @@ class TerrawareServerConfig(
     val requestLog: RequestLogConfig = RequestLogConfig(),
     val report: ReportConfig = ReportConfig(),
 
+    /** Configures the 3D Gaussian splatting service. */
+    val splatter: SplatterConfig = SplatterConfig(),
+
     /** Terraware support email config */
     val support: SupportConfig = SupportConfig(),
+
+    /** Configures Android zero-tap sign-in using restore credentials. */
+    val zeroTap: ZeroTapConfig = ZeroTapConfig(),
 ) {
   class AcceleratorConfig(
       /** File ID of parent folder to use when creating new folders for application documents. */
       val applicationGoogleFolderId: String? = null,
+  )
+
+  class GoogleDriveConfig(
+      /**
+       * If true, store deliverable documents that would normally go to Google Drive in the local
+       * [FileStore] instead of talking to Google Drive. Intended for test and development
+       * environments.
+       */
+      @DefaultValue("false") val useLocalStore: Boolean = false,
   )
 
   class AtlassianConfig(
@@ -318,6 +341,11 @@ class TerrawareServerConfig(
       @DefaultValue("terraware-server") val clientId: String? = "terraware-server",
       @DefaultValue("false") val enabled: Boolean = false,
       val refreshToken: String? = null,
+      /**
+       * If true, store deliverable documents that would normally go to Dropbox in the local
+       * [FileStore] instead of talking to Dropbox. Intended for test and development environments.
+       */
+      @DefaultValue("false") val useLocalStore: Boolean = false,
   ) {
     init {
       if (enabled) {
@@ -393,6 +421,56 @@ class TerrawareServerConfig(
     }
   }
 
+  class SplatterConfig(
+      val enabled: Boolean = false,
+      /**
+       * URL of SQS queue to send outgoing requests to. This should be the queue that the splatter
+       * service is listening to.
+       */
+      val requestQueueUrl: URI? = null,
+      /**
+       * URL of SQS queue where we will receive responses from the splatter service. This queue
+       * should not be shared across environments; each environment should have its own queue.
+       */
+      val responseQueueUrl: URI? = null,
+  ) {
+    init {
+      if (enabled && (requestQueueUrl == null || responseQueueUrl == null)) {
+        throw IllegalArgumentException("Request and response queue URLs are required for Splatter")
+      }
+    }
+  }
+
+  class ZeroTapConfig(
+      @DefaultValue("false") val enabled: Boolean = false,
+      /** Keycloak client ID that exchanges zero-tap tickets for tokens. */
+      @DefaultValue("terraformation-mobile-app-v2")
+      val audience: String = "terraformation-mobile-app-v2",
+      /** How long a client has to use a WebAuthn challenge. */
+      @DefaultValue("PT5M") val challengeLifetime: Duration = Duration.ofMinutes(5),
+      /**
+       * WebAuthn relying party ID: the domain name the Android app is associated with. Defaults to
+       * the host name of [webAppUrl].
+       */
+      val rpId: String? = null,
+      /**
+       * EC P-256 private key for signing zero-tap tickets: the base64-encoded PKCS#8 body of a PEM
+       * file, without the BEGIN/END lines.
+       */
+      val signingKeyPrivate: String? = null,
+      /** How long a ticket is valid. Keycloak rejects tickets valid for more than 120 seconds. */
+      @DefaultValue("60") val ticketLifetimeSeconds: Long = 60,
+  ) {
+    init {
+      if (enabled && signingKeyPrivate == null) {
+        throw IllegalArgumentException("Signing key is required for zero-tap sign-in")
+      }
+      if (ticketLifetimeSeconds !in 1..120) {
+        throw IllegalArgumentException("Zero-tap ticket lifetime must be 1 to 120 seconds")
+      }
+    }
+  }
+
   class SupportConfig(
       /** Support email address to use */
       val email: String? = null,
@@ -443,5 +521,6 @@ class TerrawareServerConfig(
     const val BALENA_ENABLED_PROPERTY = "terraware.balena.enabled"
     const val DAILY_TASKS_ENABLED_PROPERTY = "terraware.daily-tasks.enabled"
     const val NOTIFICATIONS_CLEANUP_ENABLED_PROPERTY = "terraware.notifications.cleanup-enabled"
+    const val ZERO_TAP_ENABLED_PROPERTY = "terraware.zero-tap.enabled"
   }
 }

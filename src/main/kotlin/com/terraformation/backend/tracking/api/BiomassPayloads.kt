@@ -8,6 +8,7 @@ import com.terraformation.backend.db.tracking.BiomassForestType
 import com.terraformation.backend.db.tracking.MangroveTide
 import com.terraformation.backend.db.tracking.ObservationPlotPosition
 import com.terraformation.backend.db.tracking.RecordedTreeId
+import com.terraformation.backend.db.tracking.SoilType
 import com.terraformation.backend.db.tracking.TreeGrowthForm
 import com.terraformation.backend.tracking.model.BiomassQuadratModel
 import com.terraformation.backend.tracking.model.BiomassQuadratSpeciesModel
@@ -17,7 +18,11 @@ import com.terraformation.backend.tracking.model.ExistingBiomassDetailsModel
 import com.terraformation.backend.tracking.model.ExistingRecordedTreeModel
 import com.terraformation.backend.tracking.model.NewBiomassDetailsModel
 import com.terraformation.backend.tracking.model.NewRecordedTreeModel
+import io.swagger.v3.oas.annotations.media.ArraySchema
 import io.swagger.v3.oas.annotations.media.Schema
+import jakarta.validation.constraints.Max
+import jakarta.validation.constraints.Min
+import jakarta.ws.rs.BadRequestException
 import java.math.BigDecimal
 import java.time.Instant
 import org.locationtech.jts.geom.Point
@@ -67,7 +72,7 @@ data class ExistingBiomassQuadratPayload(
 }
 
 data class ExistingBiomassQuadratSpeciesPayload(
-    val abundancePercent: Int,
+    val abundanceCount: Int,
     val isInvasive: Boolean,
     val isThreatened: Boolean,
     val speciesId: SpeciesId?,
@@ -77,12 +82,16 @@ data class ExistingBiomassQuadratSpeciesPayload(
       model: BiomassQuadratSpeciesModel,
       species: Map<BiomassSpeciesKey, BiomassSpeciesModel>,
   ) : this(
-      abundancePercent = model.abundancePercent,
+      abundanceCount = model.abundanceCount,
       isInvasive = species[BiomassSpeciesKey(model.speciesId, model.speciesName)]!!.isInvasive,
       isThreatened = species[BiomassSpeciesKey(model.speciesId, model.speciesName)]!!.isThreatened,
       speciesId = model.speciesId,
       speciesName = model.speciesName,
   )
+
+  @get:Schema(description = "Use abundanceCount instead.", deprecated = true)
+  val abundancePercent: Int
+    get() = abundanceCount
 }
 
 data class NewBiomassQuadratPayload(
@@ -99,14 +108,22 @@ data class NewBiomassQuadratPayload(
 }
 
 data class NewBiomassQuadratSpeciesPayload(
-    @Schema(minimum = "0", maximum = "100") //
-    val abundancePercent: Int,
+    @Min(0)
+    @Max(25) //
+    val abundanceCount: Int?,
+    @Min(0)
+    @Max(25)
+    @Schema(description = "Use abundanceCount instead.", deprecated = true) //
+    val abundancePercent: Int?,
     val speciesId: SpeciesId?,
     val speciesName: String?,
 ) {
   fun toModel(): BiomassQuadratSpeciesModel {
     return BiomassQuadratSpeciesModel(
-        abundancePercent = abundancePercent,
+        abundanceCount =
+            abundanceCount
+                ?: abundancePercent
+                ?: throw BadRequestException("Abundance count must be between 0 and 25"),
         speciesId = speciesId,
         speciesName = speciesName,
     )
@@ -114,6 +131,8 @@ data class NewBiomassQuadratSpeciesPayload(
 }
 
 data class ExistingTreePayload(
+    @Schema(description = "Measured in meters.") //
+    val boleHeight: BigDecimal?,
     val description: String?,
     @Schema(description = "Measured in centimeters.") //
     val diameterAtBreastHeight: BigDecimal?,
@@ -126,9 +145,12 @@ data class ExistingTreePayload(
     val isThreatened: Boolean,
     @Schema(description = "Measured in meters.") //
     val pointOfMeasurement: BigDecimal?,
+    @Schema(description = "Measured in centimeters.") //
     val shrubDiameter: Int?,
     val speciesId: SpeciesId?,
     val speciesName: String?,
+    @Schema(description = "Measured in centimeters.") //
+    val treeCrownDiameter: Int?,
     val treeGrowthForm: TreeGrowthForm,
     val treeNumber: Int,
     val trunkNumber: Int,
@@ -137,6 +159,7 @@ data class ExistingTreePayload(
       model: ExistingRecordedTreeModel,
       species: Map<BiomassSpeciesKey, BiomassSpeciesModel>,
   ) : this(
+      boleHeight = model.boleHeightM,
       description = model.description,
       diameterAtBreastHeight = model.diameterAtBreastHeightCm,
       gpsCoordinates = model.gpsCoordinates,
@@ -149,6 +172,7 @@ data class ExistingTreePayload(
       shrubDiameter = model.shrubDiameterCm,
       speciesId = model.speciesId,
       speciesName = model.speciesName,
+      treeCrownDiameter = model.treeCrownDiameterCm,
       treeGrowthForm = model.treeGrowthForm,
       treeNumber = model.treeNumber,
       trunkNumber = model.trunkNumber,
@@ -180,7 +204,8 @@ data class NewShrubPayload(
     val isDead: Boolean,
     override val speciesId: SpeciesId?,
     override val speciesName: String?,
-    @Schema(description = "Measured in centimeters.") val shrubDiameter: Int,
+    @Schema(description = "Measured in centimeters.") //
+    val shrubDiameter: Int,
 ) : NewTreePayload {
   override fun toTreeModels(treeNumber: Int): List<NewRecordedTreeModel> {
     return listOf(
@@ -204,6 +229,9 @@ data class NewShrubPayload(
 }
 
 data class NewTrunkPayload(
+    @Min(0)
+    @Schema(description = "Measured in meters.") //
+    val boleHeight: BigDecimal?,
     @Schema(description = "Measured in centimeters.") //
     val diameterAtBreastHeight: BigDecimal,
     @Schema(description = "Measured in meters.") //
@@ -212,6 +240,8 @@ data class NewTrunkPayload(
     val pointOfMeasurement: BigDecimal,
     val description: String?,
     val isDead: Boolean,
+    @Schema(description = "Measured in centimeters.") //
+    val treeCrownDiameter: Int?,
 ) {
   fun toTreeModel(
       gpsCoordinates: Point?,
@@ -223,6 +253,7 @@ data class NewTrunkPayload(
   ): NewRecordedTreeModel {
     return NewRecordedTreeModel(
         id = null,
+        boleHeightM = boleHeight,
         description = description,
         diameterAtBreastHeightCm = diameterAtBreastHeight,
         gpsCoordinates = gpsCoordinates,
@@ -232,6 +263,7 @@ data class NewTrunkPayload(
         shrubDiameterCm = null,
         speciesId = speciesId,
         speciesName = speciesName,
+        treeCrownDiameterCm = treeCrownDiameter,
         treeGrowthForm = growthForm,
         treeNumber = treeNumber,
         trunkNumber = trunkNumber,
@@ -264,49 +296,117 @@ data class NewTreeWithTrunksPayload(
   }
 }
 
+data class BiomassTreeSpeciesResultsPayload(
+    val speciesId: SpeciesId?,
+    @Schema(
+        description =
+            "Scientific name of the species. Only set for species that were recorded by name " +
+                "rather than by species ID."
+    )
+    val speciesName: String?,
+    @Schema(
+        description =
+            "Number of live recorded trees and shrubs of this species. A multi-trunk tree " +
+                "counts as one tree if any of its trunks is live."
+    )
+    val totalLive: Int,
+    @Schema(
+        description =
+            "Number of dead recorded trees and shrubs of this species. A multi-trunk tree " +
+                "counts as one dead tree only if all of its trunks are dead."
+    )
+    val totalDead: Int,
+)
+
 data class ExistingBiomassMeasurementPayload(
     val additionalSpecies: List<BiomassSpeciesPayload>,
     val description: String?,
     val forestType: BiomassForestType,
     val herbaceousCoverPercent: Int,
+    @Schema(
+        description =
+            "Only valid for Mangrove forests. A null value indicates that there was no water."
+    )
     val ph: BigDecimal?,
     val quadrats: List<ExistingBiomassQuadratPayload>,
-    @Schema(description = "Measured in ppt") //
+    @Schema(
+        description =
+            "Measured in ppt. Only valid for Mangrove forests. A null value indicates that there " +
+                "was no water."
+    )
     val salinity: BigDecimal?,
     val smallTreeCountLow: Int,
     val smallTreeCountHigh: Int,
     val soilAssessment: String,
-    @Schema(description = "Low or high tide.") //
+    val soilType: SoilType?,
+    @Schema(
+        description =
+            "Low or high tide. Only valid for Mangrove forests. A null value indicates that " +
+                "there was no water."
+    )
     val tide: MangroveTide?,
-    @Schema(description = "Time when ide is observed.") //
+    @Schema(
+        description =
+            "Time when tide is observed. Only valid for Mangrove forests. A null value indicates " +
+                "that there was no water."
+    )
     val tideTime: Instant?,
+    @Schema(
+        description =
+            "Number of dead recorded trees and shrubs across all species. A multi-trunk tree " +
+                "counts as one dead tree only if all of its trunks are dead."
+    )
+    val totalDead: Int,
+    @Schema(
+        description =
+            "Number of live recorded trees and shrubs across all species. A multi-trunk tree " +
+                "counts as one tree if any of its trunks is live."
+    )
+    val totalLive: Int,
+    @ArraySchema(
+        arraySchema = Schema(description = "Live and dead plant counts per recorded species.")
+    )
+    val treeSpecies: List<BiomassTreeSpeciesResultsPayload>,
     val treeSpeciesCount: Int,
     val trees: List<ExistingTreePayload>,
-    @Schema(description = "Measured in centimeters.") //
+    @Schema(
+        description =
+            "Measured in centimeters. Only valid for Mangrove forests. A null value indicates " +
+                "that there was no water."
+    )
     val waterDepth: Int?,
 ) {
   companion object {
     fun of(model: ExistingBiomassDetailsModel): ExistingBiomassMeasurementPayload {
       val species = model.species.associateBy { BiomassSpeciesKey(it.speciesId, it.scientificName) }
 
-      val treeSpecies =
-          species.filterKeys { key ->
-            model.trees.any { BiomassSpeciesKey(it.speciesId, it.speciesName) == key }
-          }
+      val treeSpecies = species.filterKeys { key ->
+        model.trees.any { BiomassSpeciesKey(it.speciesId, it.speciesName) == key }
+      }
 
-      val quadratSpecies =
-          species.filterKeys { key ->
-            model.quadrats
-                .flatMap { it.value.species }
-                .any { BiomassSpeciesKey(it.speciesId, it.speciesName) == key }
-          }
+      val treeSpeciesResults =
+          model.trees
+              .groupBy { tree ->
+                if (tree.speciesId != null) {
+                  BiomassSpeciesKey(speciesId = tree.speciesId)
+                } else {
+                  BiomassSpeciesKey(scientificName = tree.speciesName)
+                }
+              }
+              .map { (key, trees) ->
+                val (totalLive, totalDead) = liveAndDeadTreeCounts(trees)
+                BiomassTreeSpeciesResultsPayload(
+                    speciesId = key.speciesId,
+                    speciesName = key.scientificName,
+                    totalLive = totalLive,
+                    totalDead = totalDead,
+                )
+              }
 
-      // Find species that are not part of a tree or a quadrat
-      val additionalSpecies =
-          species.filterKeys { treeSpecies[it] == null && quadratSpecies[it] == null }
+      val (totalLive, totalDead) = liveAndDeadTreeCounts(model.trees)
 
       return ExistingBiomassMeasurementPayload(
-          additionalSpecies = additionalSpecies.map { BiomassSpeciesPayload(it.value) },
+          additionalSpecies = model.additionalSpecies.map { BiomassSpeciesPayload(it) },
           description = model.description,
           forestType = model.forestType,
           herbaceousCoverPercent = model.herbaceousCoverPercent,
@@ -319,34 +419,72 @@ data class ExistingBiomassMeasurementPayload(
           smallTreeCountLow = model.smallTreeCountRange.first,
           smallTreeCountHigh = model.smallTreeCountRange.second,
           soilAssessment = model.soilAssessment,
+          soilType = model.soilType,
           tide = model.tide,
           tideTime = model.tideTime,
+          totalDead = totalDead,
+          totalLive = totalLive,
+          treeSpecies = treeSpeciesResults,
           treeSpeciesCount = treeSpecies.size,
           trees = model.trees.map { ExistingTreePayload(it, species) },
           waterDepth = model.waterDepthCm,
       )
     }
+
+    /**
+     * Returns the number of live and dead trees. A tree is live if at least one of its trunks is
+     * live, and dead only if all of its trunks are dead.
+     */
+    private fun liveAndDeadTreeCounts(trees: List<ExistingRecordedTreeModel>): Pair<Int, Int> {
+      val treeGroups = trees.groupBy { it.treeNumber }.values
+      return treeGroups.count { tree -> tree.any { !it.isDead } } to
+          treeGroups.count { tree -> tree.all { it.isDead } }
+    }
   }
 }
 
+@Schema(
+    description =
+        "Measurements for terrestrial and mangrove biomass observations. Water measurements must " +
+            "either all be present or all be absent if forestType is Mangrove."
+)
 data class NewBiomassMeasurementPayload(
     val description: String?,
     val forestType: BiomassForestType,
     @Schema(minimum = "0", maximum = "100") //
     val herbaceousCoverPercent: Int,
-    @Schema(description = "Required for Mangrove forest.", minimum = "0", maximum = "14")
+    @Schema(
+        description =
+            "Only valid for Mangrove forests. A null value indicates that there was no water.",
+        minimum = "0",
+        maximum = "14",
+    )
     val ph: BigDecimal?,
     val quadrats: List<NewBiomassQuadratPayload>,
-    @Schema(description = "Measured in ppt. Required for Mangrove forest.", minimum = "0")
+    @Schema(
+        description =
+            "Measured in ppt. Only valid for Mangrove forests. A null value indicates that " +
+                "there was no water.",
+        minimum = "0",
+    )
     val salinity: BigDecimal?,
     @Schema(minimum = "0") //
     val smallTreeCountLow: Int,
     @Schema(minimum = "smallTreeCountLow") //
     val smallTreeCountHigh: Int,
     val soilAssessment: String,
-    @Schema(description = "Low or high tide. Required for Mangrove forest.")
+    val soilType: SoilType?,
+    @Schema(
+        description =
+            "Low or high tide. Only valid for Mangrove forests. A null value indicates that " +
+                "there was no water."
+    )
     val tide: MangroveTide?,
-    @Schema(description = "Time when ide is observed. Required for Mangrove forest.")
+    @Schema(
+        description =
+            "Time when tide is observed. Only valid for Mangrove forests. A null value " +
+                "indicates that there was no water."
+    )
     val tideTime: Instant?,
     val trees: List<NewTreePayload>,
     @Schema(
@@ -356,7 +494,11 @@ data class NewBiomassMeasurementPayload(
                 "recorded trees will be saved as an additional herbaceous species."
     )
     val species: List<BiomassSpeciesPayload>,
-    @Schema(description = "Measured in centimeters. Required for Mangrove forest.")
+    @Schema(
+        description =
+            "Measured in centimeters. Only valid for Mangrove forests. A null value indicates " +
+                "that there was no water."
+    )
     val waterDepth: Int?,
 ) {
   fun toModel(): NewBiomassDetailsModel {
@@ -370,6 +512,7 @@ data class NewBiomassMeasurementPayload(
         salinityPpt = salinity,
         smallTreeCountRange = smallTreeCountLow to smallTreeCountHigh,
         soilAssessment = soilAssessment,
+        soilType = soilType,
         species = species.map { it.toModel() }.toSet(),
         plotId = null,
         tide = tide,

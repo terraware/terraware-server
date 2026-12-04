@@ -1,7 +1,6 @@
 package com.terraformation.backend.accelerator.db
 
 import com.terraformation.backend.RunsAsUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.TestEventPublisher
 import com.terraformation.backend.accelerator.MODULE_EVENT_NOTIFICATION_LEAD_TIME
 import com.terraformation.backend.accelerator.event.ModuleEventScheduledEvent
@@ -9,7 +8,7 @@ import com.terraformation.backend.accelerator.model.EventModel
 import com.terraformation.backend.assertSetEquals
 import com.terraformation.backend.db.DatabaseTest
 import com.terraformation.backend.db.EventNotFoundException
-import com.terraformation.backend.db.accelerator.CohortId
+import com.terraformation.backend.db.accelerator.AcceleratorPhase
 import com.terraformation.backend.db.accelerator.EventId
 import com.terraformation.backend.db.accelerator.EventStatus
 import com.terraformation.backend.db.accelerator.EventType
@@ -17,12 +16,15 @@ import com.terraformation.backend.db.accelerator.ModuleId
 import com.terraformation.backend.db.accelerator.tables.pojos.EventProjectsRow
 import com.terraformation.backend.db.accelerator.tables.pojos.EventsRow
 import com.terraformation.backend.db.accelerator.tables.references.EVENTS
+import com.terraformation.backend.db.default_schema.ProjectId
 import com.terraformation.backend.mockUser
 import io.mockk.every
 import java.net.URI
 import java.time.Duration
 import java.time.Instant
-import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
@@ -32,25 +34,24 @@ import org.springframework.security.access.AccessDeniedException
 class ModuleEventStoreTest : DatabaseTest(), RunsAsUser {
   override val user = mockUser()
 
-  private val clock = TestClock()
   private val eventPublisher = TestEventPublisher()
 
   private val store: ModuleEventStore by lazy {
     ModuleEventStore(clock, dslContext, eventPublisher, eventsDao)
   }
-  private lateinit var cohortId: CohortId
   private lateinit var moduleId: ModuleId
+  private lateinit var projectId: ProjectId
 
   @BeforeEach
   fun setUp() {
     insertOrganization()
-    cohortId = insertCohort()
+    projectId = insertProject(phase = AcceleratorPhase.Phase0DueDiligence)
     moduleId =
         insertModule(
             liveSessionDescription = "Live session description",
             workshopDescription = "Workshop description",
         )
-    insertCohortModule(cohortId, moduleId)
+    insertProjectModule()
 
     every { user.canManageModules() } returns true
     every { user.canManageModuleEvents() } returns true
@@ -70,7 +71,6 @@ class ModuleEventStoreTest : DatabaseTest(), RunsAsUser {
     @Test
     fun `throws exception no permission to view event`() {
       every { user.canReadModuleEvent(any()) } returns false
-      insertProject(cohortId = inserted.cohortId)
       val eventId = insertEvent()
       assertThrows<EventNotFoundException> { store.fetchOneById(eventId) }
     }
@@ -80,9 +80,9 @@ class ModuleEventStoreTest : DatabaseTest(), RunsAsUser {
       clock.instant = Instant.EPOCH.plusSeconds(500)
       val startTime = clock.instant.plusSeconds(3600)
       val endTime = startTime.plusSeconds(3600)
-      val project1 = insertProject(cohortId = inserted.cohortId)
-      val project2 = insertProject(cohortId = inserted.cohortId)
-      val invisibleProject = insertProject(cohortId = inserted.cohortId)
+      val project1 = projectId
+      val project2 = insertProject(phase = AcceleratorPhase.Phase0DueDiligence)
+      val invisibleProject = insertProject(phase = AcceleratorPhase.Phase0DueDiligence)
 
       val workshop =
           insertEvent(
@@ -131,12 +131,13 @@ class ModuleEventStoreTest : DatabaseTest(), RunsAsUser {
       val time3 = time2.plusSeconds(3600)
       val time4 = time3.plusSeconds(3600)
 
-      val project1 = insertProject(cohortId = inserted.cohortId)
-      val project2 = insertProject(cohortId = inserted.cohortId)
-      val invisibleProject = insertProject(cohortId = inserted.cohortId)
+      val project1 = projectId
+      val project2 = insertProject(phase = AcceleratorPhase.Phase0DueDiligence)
+      val invisibleProject = insertProject(phase = AcceleratorPhase.Phase0DueDiligence)
 
       val otherModule = insertModule(oneOnOneSessionDescription = "1:1 description")
-      insertCohortModule(cohortId, otherModule)
+      insertProjectModule(projectId = project1)
+      insertProjectModule(projectId = project2)
 
       every { user.canReadProject(invisibleProject) } returns false
 
@@ -360,8 +361,8 @@ class ModuleEventStoreTest : DatabaseTest(), RunsAsUser {
     fun `creates event project rows when projects are provided`() {
       clock.instant = Instant.EPOCH.plusSeconds(500)
       val startTime = clock.instant.plusSeconds(3600)
-      val project1 = insertProject(cohortId = inserted.cohortId)
-      val project2 = insertProject(cohortId = inserted.cohortId)
+      val project1 = projectId
+      val project2 = insertProject(phase = AcceleratorPhase.Phase0DueDiligence)
       val model =
           store.create(
               moduleId,
@@ -436,9 +437,9 @@ class ModuleEventStoreTest : DatabaseTest(), RunsAsUser {
               startTime = startTime,
               endTime = endTime,
               createdBy = user.userId,
-              createdTime = Instant.EPOCH,
+              createdTime = clock.instant,
               modifiedBy = user.userId,
-              modifiedTime = Instant.EPOCH,
+              modifiedTime = clock.instant,
           ),
           eventsDao.findById(workshop),
       )
@@ -458,7 +459,7 @@ class ModuleEventStoreTest : DatabaseTest(), RunsAsUser {
               startTime = startTime,
               endTime = endTime,
               createdBy = user.userId,
-              createdTime = Instant.EPOCH,
+              createdTime = clock.instant,
               modifiedBy = user.userId,
               modifiedTime = clock.instant,
           ),

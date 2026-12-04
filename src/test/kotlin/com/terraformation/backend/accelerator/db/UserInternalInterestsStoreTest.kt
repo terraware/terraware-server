@@ -1,7 +1,6 @@
 package com.terraformation.backend.accelerator.db
 
 import com.terraformation.backend.RunsAsUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.assertSetEquals
 import com.terraformation.backend.customer.db.UserInternalInterestsStore
 import com.terraformation.backend.customer.model.TerrawareUser
@@ -10,15 +9,12 @@ import com.terraformation.backend.db.UserNotFoundException
 import com.terraformation.backend.db.accelerator.InternalInterest
 import com.terraformation.backend.mockUser
 import io.mockk.every
-import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 
 class UserInternalInterestsStoreTest : DatabaseTest(), RunsAsUser {
   override val user: TerrawareUser = mockUser()
-
-  private val clock = TestClock()
 
   private val store: UserInternalInterestsStore by lazy {
     UserInternalInterestsStore(clock, dslContext)

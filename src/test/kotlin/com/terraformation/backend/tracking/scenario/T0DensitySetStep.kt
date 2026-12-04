@@ -3,6 +3,8 @@ package com.terraformation.backend.tracking.scenario
 import com.terraformation.backend.db.DatabaseBackedTest
 import com.terraformation.backend.db.tracking.tables.references.PLOT_T0_DENSITIES
 import com.terraformation.backend.db.tracking.tables.references.STRATUM_T0_TEMP_DENSITIES
+import com.terraformation.backend.tracking.event.T0PlotDataAssignedEvent
+import com.terraformation.backend.tracking.event.T0StratumDataAssignedEvent
 import com.terraformation.backend.util.toPlantsPerHectare
 
 class T0DensitySetStep(val scenario: ObservationScenario) :
@@ -24,7 +26,8 @@ class T0DensitySetStep(val scenario: ObservationScenario) :
         initChild(Species(speciesId, density), init)
 
     override fun finish() {
-      scenario.observationStore.recalculateSurvivalRates(stratumId)
+      scenario.eventPublisher.publishEvent(T0StratumDataAssignedEvent(stratumId))
+      scenario.observationResultsRecalculator.recalculateAllSites()
     }
 
     inner class Species(val number: Int, val density: Int?) : ScenarioNode {
@@ -63,7 +66,8 @@ class T0DensitySetStep(val scenario: ObservationScenario) :
         initChild(Species(speciesId, density), init)
 
     override fun finish() {
-      scenario.observationStore.recalculateSurvivalRates(monitoringPlotId)
+      scenario.eventPublisher.publishEvent(T0PlotDataAssignedEvent(monitoringPlotId))
+      scenario.observationResultsRecalculator.recalculateAllSites()
     }
 
     inner class Species(val number: Int, val density: Int?) : ScenarioNode {

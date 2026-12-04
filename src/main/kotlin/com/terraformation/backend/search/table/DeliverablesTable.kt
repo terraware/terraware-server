@@ -8,7 +8,6 @@ import com.terraformation.backend.search.SearchTable
 import com.terraformation.backend.search.SublistField
 import com.terraformation.backend.search.field.SearchField
 import org.jooq.Record
-import org.jooq.SelectJoinStep
 import org.jooq.TableField
 
 class DeliverablesTable(private val tables: SearchTables) : SearchTable() {
@@ -20,9 +19,10 @@ class DeliverablesTable(private val tables: SearchTables) : SearchTable() {
       listOf(
           projectDeliverables.asMultiValueSublist(
               "projectDeliverables",
-              PROJECT_DELIVERABLES.DELIVERABLE_ID.eq(DELIVERABLES.ID),
+              DELIVERABLES.ID,
+              PROJECT_DELIVERABLES.DELIVERABLE_ID,
           ),
-          modules.asSingleValueSublist("module", MODULES.ID.eq(DELIVERABLES.MODULE_ID)),
+          modules.asSingleValueSublist("module", DELIVERABLES.MODULE_ID, MODULES.ID),
       )
     }
   }
@@ -41,10 +41,6 @@ class DeliverablesTable(private val tables: SearchTables) : SearchTable() {
 
   override val defaultOrderFields = listOf(DELIVERABLES.ID)
 
-  override val inheritsVisibilityFrom: SearchTable
-    get() = tables.modules
-
-  override fun <T : Record> joinForVisibility(query: SelectJoinStep<T>): SelectJoinStep<T> {
-    return query.join(MODULES).on(DELIVERABLES.MODULE_ID.eq(MODULES.ID))
-  }
+  override val visibilitySublistName: String
+    get() = "module"
 }

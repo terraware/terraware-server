@@ -8,7 +8,7 @@ import com.terraformation.backend.api.ApiResponse200
 import com.terraformation.backend.api.ApiResponse404
 import com.terraformation.backend.api.SimpleSuccessResponsePayload
 import com.terraformation.backend.api.SuccessResponsePayload
-import com.terraformation.backend.db.accelerator.CohortPhase
+import com.terraformation.backend.db.accelerator.AcceleratorPhase
 import com.terraformation.backend.db.accelerator.ScoreCategory
 import com.terraformation.backend.db.default_schema.ProjectId
 import io.swagger.v3.oas.annotations.Operation
@@ -36,18 +36,17 @@ class ProjectScoresController(
   @GetMapping
   @Operation(summary = "Gets score selections for a single project.")
   fun getProjectScores(
-      @PathVariable("projectId") projectId: ProjectId,
+      @PathVariable projectId: ProjectId,
   ): GetProjectScoresResponsePayload {
     val scoresByPhase = projectScoreStore.fetchScores(projectId)
 
-    val phaseScores =
-        scoresByPhase.map { (phase, scoreModels) ->
-          PhaseScores(
-              phase,
-              scoreModels.map { Score(it.category, it.modifiedTime, it.qualitative, it.score) },
-              ProjectScoreModel.totalScore(phase, scoreModels),
-          )
-        }
+    val phaseScores = scoresByPhase.map { (phase, scoreModels) ->
+      PhaseScores(
+          phase,
+          scoreModels.map { Score(it.category, it.modifiedTime, it.qualitative, it.score) },
+          ProjectScoreModel.totalScore(phase, scoreModels),
+      )
+    }
 
     return GetProjectScoresResponsePayload(phaseScores)
   }
@@ -62,7 +61,7 @@ class ProjectScoresController(
               "exist, a new entry is created. Setting a `score` to `null` removes the score.",
   )
   fun upsertProjectScores(
-      @PathVariable("projectId") projectId: ProjectId,
+      @PathVariable projectId: ProjectId,
       @RequestBody @Valid payload: UpsertProjectScoresRequestPayload,
   ): SimpleSuccessResponsePayload {
     projectScoreStore.updateScores(projectId, payload.phase, payload.scores.map { it.toModel() })
@@ -99,13 +98,13 @@ data class UpsertScore(
 }
 
 data class PhaseScores(
-    val phase: CohortPhase,
+    val phase: AcceleratorPhase,
     val scores: List<Score>,
     val totalScore: BigDecimal? = null,
 )
 
 data class UpsertProjectScoresRequestPayload(
-    val phase: CohortPhase,
+    val phase: AcceleratorPhase,
     @field:Valid val scores: List<UpsertScore>,
 )
 

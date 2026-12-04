@@ -5,12 +5,15 @@ import com.terraformation.backend.db.tracking.PlantingSiteHistoryId
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATIONS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_BIOMASS_DETAILS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_PLOTS
+import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_PLOT_RESULTS
+import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_SITE_RESULTS
+import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_STRATUM_RESULTS
+import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_SUBSTRATUM_RESULTS
 import com.terraformation.backend.db.tracking.tables.references.PLANTING_SITE_SUMMARIES
 import com.terraformation.backend.search.SearchTable
 import com.terraformation.backend.search.SublistField
 import com.terraformation.backend.search.field.SearchField
 import org.jooq.Record
-import org.jooq.SelectJoinStep
 import org.jooq.TableField
 
 class ObservationsTable(private val tables: SearchTables) : SearchTable() {
@@ -22,15 +25,38 @@ class ObservationsTable(private val tables: SearchTables) : SearchTable() {
       listOf(
           observationBiomassDetails.asMultiValueSublist(
               "biomassDetails",
-              OBSERVATIONS.ID.eq(OBSERVATION_BIOMASS_DETAILS.OBSERVATION_ID),
+              OBSERVATIONS.ID,
+              OBSERVATION_BIOMASS_DETAILS.OBSERVATION_ID,
+          ),
+          observationPlotResult.asMultiValueSublist(
+              "plotResults",
+              OBSERVATIONS.ID,
+              OBSERVATION_PLOT_RESULTS.OBSERVATION_ID,
           ),
           observationPlots.asMultiValueSublist(
               "observationPlots",
-              OBSERVATIONS.ID.eq(OBSERVATION_PLOTS.OBSERVATION_ID),
+              OBSERVATIONS.ID,
+              OBSERVATION_PLOTS.OBSERVATION_ID,
+          ),
+          observationSiteResult.asSingleValueSublist(
+              "siteResult",
+              OBSERVATIONS.ID,
+              OBSERVATION_SITE_RESULTS.OBSERVATION_ID,
+          ),
+          observationStratumResult.asMultiValueSublist(
+              "stratumResults",
+              OBSERVATIONS.ID,
+              OBSERVATION_STRATUM_RESULTS.OBSERVATION_ID,
+          ),
+          observationSubstratumResult.asMultiValueSublist(
+              "substratumResults",
+              OBSERVATIONS.ID,
+              OBSERVATION_SUBSTRATUM_RESULTS.OBSERVATION_ID,
           ),
           plantingSites.asSingleValueSublist(
               "plantingSite",
-              OBSERVATIONS.PLANTING_SITE_ID.eq(PLANTING_SITE_SUMMARIES.ID),
+              OBSERVATIONS.PLANTING_SITE_ID,
+              PLANTING_SITE_SUMMARIES.ID,
           ),
       )
     }
@@ -51,12 +77,6 @@ class ObservationsTable(private val tables: SearchTables) : SearchTable() {
           enumField("type", OBSERVATIONS.OBSERVATION_TYPE_ID),
       )
 
-  override val inheritsVisibilityFrom: SearchTable
-    get() = tables.plantingSites
-
-  override fun <T : Record> joinForVisibility(query: SelectJoinStep<T>): SelectJoinStep<T> {
-    return query
-        .join(PLANTING_SITE_SUMMARIES)
-        .on(OBSERVATIONS.PLANTING_SITE_ID.eq(PLANTING_SITE_SUMMARIES.ID))
-  }
+  override val visibilitySublistName: String
+    get() = "plantingSite"
 }

@@ -2,7 +2,6 @@ package com.terraformation.backend.file
 
 import com.drew.imaging.FileType
 import com.terraformation.backend.RunsAsUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.TestEventPublisher
 import com.terraformation.backend.assertGeometryEquals
 import com.terraformation.backend.assertIsEventListener
@@ -12,14 +11,20 @@ import com.terraformation.backend.config.TerrawareServerConfig
 import com.terraformation.backend.customer.model.TerrawareUser
 import com.terraformation.backend.daily.DailyTaskTimeArrivedEvent
 import com.terraformation.backend.db.DatabaseTest
+import com.terraformation.backend.db.FileBatchNotFoundException
 import com.terraformation.backend.db.FileNotFoundException
 import com.terraformation.backend.db.TokenNotFoundException
+import com.terraformation.backend.db.default_schema.FileBatchId
+import com.terraformation.backend.db.default_schema.FileBatchStatus
+import com.terraformation.backend.db.default_schema.FileBatchType
 import com.terraformation.backend.db.default_schema.FileId
 import com.terraformation.backend.db.default_schema.tables.pojos.FilesRow
 import com.terraformation.backend.db.default_schema.tables.records.FileAccessTokensRecord
+import com.terraformation.backend.db.default_schema.tables.records.FileBatchesRecord
 import com.terraformation.backend.db.default_schema.tables.records.FilesRecord
 import com.terraformation.backend.db.default_schema.tables.references.FILES
 import com.terraformation.backend.db.default_schema.tables.references.FILE_ACCESS_TOKENS
+import com.terraformation.backend.file.event.FileBatchFinishedUploadingEvent
 import com.terraformation.backend.file.event.FileDeletionStartedEvent
 import com.terraformation.backend.file.event.FileReferenceDeletedEvent
 import com.terraformation.backend.file.event.VideoFileUploadedEvent
@@ -58,7 +63,6 @@ import org.springframework.dao.DuplicateKeyException
 import org.springframework.http.MediaType
 
 class FileServiceTest : DatabaseTest(), RunsAsUser {
-  private val clock = TestClock()
   private val config: TerrawareServerConfig = mockk()
   private val eventPublisher = TestEventPublisher()
   private lateinit var fileStore: FileStore
@@ -136,6 +140,23 @@ class FileServiceTest : DatabaseTest(), RunsAsUser {
       assertEquals(expectedPhoto, actualPhoto)
 
       eventPublisher.assertEventNotPublished<VideoFileUploadedEvent>()
+    }
+
+    @Test
+    fun `uses filename extension in storage URL if content type has no standard extension`() {
+      val data = Random.nextBytes(10)
+
+      val fileId =
+          fileService.storeFile(
+              "category",
+              data.inputStream(),
+              FileMetadata.of("application/json+frames", "frames.jsonl", data.size.toLong()),
+          ) {}
+
+      assertEquals(
+          URI("file:///2021/02/03/category/040506-0123456789ABCDEF.jsonl"),
+          filesDao.fetchOneById(fileId)!!.storageUrl,
+      )
     }
 
     @Test
@@ -331,6 +352,34 @@ class FileServiceTest : DatabaseTest(), RunsAsUser {
         fileService.storeFile("category", ByteArray(0).inputStream(), metadata) {}
       }
     }
+
+    @Test
+    fun `stores file batch ID when provided`() {
+      val fileBatchId = insertFileBatch()
+      val data = Random.nextBytes(10)
+
+      val fileId =
+          fileService.storeFile(
+              "category",
+              data.inputStream(),
+              metadata.copy(size = data.size.toLong()),
+              fileBatchId = fileBatchId,
+          ) {}
+
+      assertEquals(fileBatchId, filesDao.fetchOneById(fileId)!!.fileBatchId, "File Batch ID")
+    }
+
+    @Test
+    fun `throws exception if file batch ID is invalid`() {
+      assertThrows<FileBatchNotFoundException> {
+        fileService.storeFile(
+            "category",
+            Random.nextBytes(10).inputStream(),
+            metadata,
+            fileBatchId = FileBatchId(-1),
+        ) {}
+      }
+    }
   }
 
   @Test
@@ -436,6 +485,66 @@ class FileServiceTest : DatabaseTest(), RunsAsUser {
     @Test
     fun `listens for event`() {
       assertIsEventListener<FileReferenceDeletedEvent>(fileService)
+    }
+  }
+
+  @Nested
+  inner class CreateFileBatch {
+    @Test
+    fun `inserts row and returns new ID`() {
+      clock.instant = Instant.ofEpochSecond(100000)
+
+      val fileBatchId = fileService.createFileBatch(FileBatchType.Splat)
+
+      assertTableEquals(
+          FileBatchesRecord(
+              id = fileBatchId,
+              batchStatusId = FileBatchStatus.Uploading,
+              batchTypeId = FileBatchType.Splat,
+              createdBy = currentUser().userId,
+              createdTime = clock.instant,
+          )
+      )
+    }
+  }
+
+  @Nested
+  inner class FinishUploadingFileBatch {
+    @Test
+    fun `sets batch status to Upload Complete and publishes event`() {
+      val fileBatchId = insertFileBatch()
+      every { user.canFinishUploadingFileBatch(fileBatchId) } returns true
+
+      fileService.finishUploadingFileBatch(fileBatchId)
+
+      assertEquals(
+          FileBatchStatus.UploadComplete,
+          fileBatchesDao.fetchOneById(fileBatchId)!!.batchStatusId,
+          "Batch status should complete",
+      )
+      eventPublisher.assertEventPublished(FileBatchFinishedUploadingEvent(fileBatchId))
+    }
+
+    @Test
+    fun `throws exception if no permission to finish uploading file batch`() {
+      val fileBatchId = insertFileBatch()
+      every { user.canFinishUploadingFileBatch(fileBatchId) } returns false
+
+      assertThrows<FileBatchNotFoundException> { fileService.finishUploadingFileBatch(fileBatchId) }
+
+      assertEquals(
+          FileBatchStatus.Uploading,
+          fileBatchesDao.fetchOneById(fileBatchId)!!.batchStatusId,
+          "Batch status should stay uploading",
+      )
+      eventPublisher.assertEventNotPublished<FileBatchFinishedUploadingEvent>()
+    }
+
+    @Test
+    fun `throws exception if file batch does not exist`() {
+      assertThrows<FileBatchNotFoundException> {
+        fileService.finishUploadingFileBatch(FileBatchId(-1))
+      }
     }
   }
 

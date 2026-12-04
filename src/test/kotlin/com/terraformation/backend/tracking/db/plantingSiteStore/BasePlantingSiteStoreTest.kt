@@ -1,38 +1,42 @@
 package com.terraformation.backend.tracking.db.plantingSiteStore
 
 import com.terraformation.backend.RunsAsUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.TestEventPublisher
 import com.terraformation.backend.TestSingletons
-import com.terraformation.backend.customer.db.ParentStore
+import com.terraformation.backend.customer.db.ParentFetcher
 import com.terraformation.backend.db.DatabaseTest
+import com.terraformation.backend.db.EntityLocker
 import com.terraformation.backend.db.IdentifierGenerator
 import com.terraformation.backend.db.default_schema.OrganizationId
 import com.terraformation.backend.mockUser
 import com.terraformation.backend.tracking.db.PlantingSiteStore
+import com.terraformation.backend.util.GeometrySimplifier
 import io.mockk.every
+import io.mockk.mockk
 import java.time.ZoneId
 import org.junit.jupiter.api.BeforeEach
 
 internal abstract class BasePlantingSiteStoreTest : DatabaseTest(), RunsAsUser {
   override val user = mockUser()
 
-  protected val clock = TestClock()
   protected val eventPublisher = TestEventPublisher()
   protected val identifierGenerator: IdentifierGenerator by lazy {
     IdentifierGenerator(clock, dslContext)
   }
   protected val rateLimitedEventPublisher = TestEventPublisher()
+  protected val mockGeometrySimplifier = mockk<GeometrySimplifier>()
+
   protected val store: PlantingSiteStore by lazy {
     PlantingSiteStore(
         clock,
         TestSingletons.countryDetector,
         dslContext,
+        EntityLocker(dslContext),
         eventPublisher,
+        mockGeometrySimplifier,
         identifierGenerator,
         monitoringPlotsDao,
-        ParentStore(dslContext),
-        plantingSeasonsDao,
+        ParentFetcher(dslContext),
         plantingSitesDao,
         rateLimitedEventPublisher,
         strataDao,

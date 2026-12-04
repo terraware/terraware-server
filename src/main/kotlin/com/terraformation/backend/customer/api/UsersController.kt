@@ -53,8 +53,6 @@ class UsersController(private val clock: InstantSource, private val userStore: U
       val model =
           user.copy(
               countryCode = payload.countryCode,
-              emailNotificationsEnabled =
-                  payload.emailNotificationsEnabled ?: user.emailNotificationsEnabled,
               firstName = payload.firstName,
               lastName = payload.lastName,
               locale = payload.locale?.let { Locale.forLanguageTag(it) },
@@ -66,8 +64,6 @@ class UsersController(private val clock: InstantSource, private val userStore: U
       val model =
           user.copy(
               countryCode = payload.countryCode,
-              emailNotificationsEnabled =
-                  payload.emailNotificationsEnabled ?: user.emailNotificationsEnabled,
               firstName = payload.firstName,
               lastName = payload.lastName,
               locale = payload.locale?.let { Locale.forLanguageTag(it) },
@@ -166,7 +162,7 @@ class UsersController(private val clock: InstantSource, private val userStore: U
   @GetMapping("/{userId}")
   @Operation(summary = "Get a user by ID, if they exist.")
   fun getUser(
-      @PathVariable("userId") userId: UserId,
+      @PathVariable userId: UserId,
   ): GetUserResponsePayload {
     val user = userStore.fetchOneByIdAccelerator(userId)
     return GetUserResponsePayload(UserProfilePayload(user))
@@ -195,13 +191,6 @@ data class UserProfilePayload(
     )
     val id: UserId,
     val email: String,
-    @Schema(
-        description =
-            "If true, the user wants to receive all the notifications for their organizations " +
-                "via email. This does not apply to certain kinds of notifications such as " +
-                "\"You've been added to a new organization.\""
-    )
-    val emailNotificationsEnabled: Boolean,
     val firstName: String?,
     val globalRoles: Set<GlobalRole>,
     val lastName: String?,
@@ -219,7 +208,6 @@ data class UserProfilePayload(
       user.countryCode,
       user.userId,
       user.email,
-      user.emailNotificationsEnabled,
       user.firstName,
       user.globalRoles,
       user.lastName,
@@ -234,14 +222,6 @@ data class GetUserResponsePayload(val user: UserProfilePayload) : SuccessRespons
 data class UpdateUserRequestPayload(
     @Schema(description = "Two-letter code of the user's country.", example = "US")
     val countryCode: String?,
-    @Schema(
-        description =
-            "If true, the user wants to receive all the notifications for their organizations " +
-                "via email. This does not apply to certain kinds of notifications such as " +
-                "\"You've been added to a new organization.\" If null, leave the existing value " +
-                "as-is."
-    )
-    val emailNotificationsEnabled: Boolean? = null,
     val firstName: String,
     val lastName: String,
     @Schema(description = "IETF locale code containing user's preferred language.", example = "en")

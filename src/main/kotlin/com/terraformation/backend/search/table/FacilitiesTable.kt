@@ -11,9 +11,14 @@ import com.terraformation.backend.db.nursery.tables.references.WITHDRAWAL_SUMMAR
 import com.terraformation.backend.db.seedbank.tables.references.ACCESSIONS
 import com.terraformation.backend.search.SearchTable
 import com.terraformation.backend.search.SublistField
+import com.terraformation.backend.search.field.CoordinateField.Companion.LATITUDE
+import com.terraformation.backend.search.field.CoordinateField.Companion.LONGITUDE
+import com.terraformation.backend.search.field.CoordinateField.Companion.POINT
 import com.terraformation.backend.search.field.SearchField
+import com.terraformation.backend.search.field.column
 import org.jooq.Condition
 import org.jooq.Record
+import org.jooq.Table
 import org.jooq.TableField
 
 class FacilitiesTable(tables: SearchTables) : SearchTable() {
@@ -23,23 +28,27 @@ class FacilitiesTable(tables: SearchTables) : SearchTable() {
   override val sublists: List<SublistField> by lazy {
     with(tables) {
       listOf(
-          accessions.asMultiValueSublist("accessions", FACILITIES.ID.eq(ACCESSIONS.FACILITY_ID)),
-          batches.asMultiValueSublist("batches", FACILITIES.ID.eq(BATCHES.FACILITY_ID)),
+          accessions.asMultiValueSublist("accessions", FACILITIES.ID, ACCESSIONS.FACILITY_ID),
+          batches.asMultiValueSublist("batches", FACILITIES.ID, BATCHES.FACILITY_ID),
           facilityInventoryTotals.asMultiValueSublist(
               "facilityInventoryTotals",
-              FACILITIES.ID.eq(FACILITY_INVENTORY_TOTALS.FACILITY_ID),
+              FACILITIES.ID,
+              FACILITY_INVENTORY_TOTALS.FACILITY_ID,
           ),
           nurseryWithdrawals.asMultiValueSublist(
               "nurseryWithdrawals",
-              FACILITIES.ID.eq(WITHDRAWAL_SUMMARIES.FACILITY_ID),
+              FACILITIES.ID,
+              WITHDRAWAL_SUMMARIES.FACILITY_ID,
           ),
           organizations.asSingleValueSublist(
               "organization",
-              FACILITIES.ORGANIZATION_ID.eq(ORGANIZATIONS.ID),
+              FACILITIES.ORGANIZATION_ID,
+              ORGANIZATIONS.ID,
           ),
           subLocations.asMultiValueSublist(
               "subLocations",
-              FACILITIES.ID.eq(SUB_LOCATIONS.FACILITY_ID),
+              FACILITIES.ID,
+              SUB_LOCATIONS.FACILITY_ID,
           ),
       )
     }
@@ -54,6 +63,9 @@ class FacilitiesTable(tables: SearchTables) : SearchTable() {
           timestampField("createdTime", FACILITIES.CREATED_TIME),
           textField("description", FACILITIES.DESCRIPTION),
           integerField("facilityNumber", FACILITIES.FACILITY_NUMBER),
+          coordinateField("latitude", FACILITIES.LOCATION, POINT, LATITUDE),
+          coordinateField("longitude", FACILITIES.LOCATION, POINT, LONGITUDE),
+          geometryField("location", FACILITIES.LOCATION),
           idWrapperField("id", FACILITIES.ID) { FacilityId(it) },
           textField("name", FACILITIES.NAME),
           dateField("operationStartedDate", FACILITIES.OPERATION_STARTED_DATE),
@@ -61,7 +73,7 @@ class FacilitiesTable(tables: SearchTables) : SearchTable() {
           enumField("type", FACILITIES.TYPE_ID),
       )
 
-  override fun conditionForVisibility(): Condition {
-    return FACILITIES.ID.`in`(currentUser().facilityRoles.keys)
+  override fun conditionForVisibility(table: Table<*>): Condition {
+    return table.column(FACILITIES.ID).`in`(currentUser().facilityRoles.keys)
   }
 }

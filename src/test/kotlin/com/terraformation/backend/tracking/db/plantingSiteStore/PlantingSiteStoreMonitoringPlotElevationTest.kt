@@ -1,13 +1,13 @@
 package com.terraformation.backend.tracking.db.plantingSiteStore
 
 import com.terraformation.backend.RunsAsDatabaseUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.TestEventPublisher
 import com.terraformation.backend.TestSingletons
-import com.terraformation.backend.customer.db.ParentStore
+import com.terraformation.backend.customer.db.ParentFetcher
 import com.terraformation.backend.customer.model.SystemUser
 import com.terraformation.backend.customer.model.TerrawareUser
 import com.terraformation.backend.db.DatabaseTest
+import com.terraformation.backend.db.EntityLocker
 import com.terraformation.backend.db.IdentifierGenerator
 import com.terraformation.backend.db.default_schema.OrganizationId
 import com.terraformation.backend.db.default_schema.Role
@@ -16,8 +16,11 @@ import com.terraformation.backend.multiPolygon
 import com.terraformation.backend.polygon
 import com.terraformation.backend.tracking.db.PlantingSiteStore
 import com.terraformation.backend.tracking.model.MonitoringPlotModel
+import com.terraformation.backend.util.GeometrySimplifier
+import io.mockk.every
+import io.mockk.mockk
 import java.math.BigDecimal
-import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
@@ -25,18 +28,19 @@ import org.junit.jupiter.api.Test
 class PlantingSiteStoreMonitoringPlotElevationTest : DatabaseTest(), RunsAsDatabaseUser {
   override lateinit var user: TerrawareUser
 
-  protected val clock = TestClock()
   protected val eventPublisher = TestEventPublisher()
+  protected val mockGeometrySimplifier = mockk<GeometrySimplifier>()
   protected val store: PlantingSiteStore by lazy {
     PlantingSiteStore(
         clock,
         TestSingletons.countryDetector,
         dslContext,
+        EntityLocker(dslContext),
         eventPublisher,
+        mockGeometrySimplifier,
         IdentifierGenerator(clock, dslContext),
         monitoringPlotsDao,
-        ParentStore(dslContext),
-        plantingSeasonsDao,
+        ParentFetcher(dslContext),
         plantingSitesDao,
         eventPublisher,
         strataDao,
@@ -48,6 +52,8 @@ class PlantingSiteStoreMonitoringPlotElevationTest : DatabaseTest(), RunsAsDatab
 
   @BeforeEach
   fun setUp() {
+    every { mockGeometrySimplifier.simplify(any(), any()) } answers { firstArg() }
+
     organizationId = insertOrganization()
     insertOrganizationUser(user.userId, organizationId, Role.Admin)
   }
@@ -239,15 +245,14 @@ class PlantingSiteStoreMonitoringPlotElevationTest : DatabaseTest(), RunsAsDatab
               )
           )
 
-      val updatedRecords =
-          existingRows.map { row ->
-            when (row.id) {
-              org1Site1PlotId1 -> MonitoringPlotsRecord(row.copy(elevationMeters = BigDecimal.TEN))
-              org1Site1PlotId2 -> MonitoringPlotsRecord(row.copy(elevationMeters = BigDecimal.TWO))
-              org1Site2PlotId -> MonitoringPlotsRecord(row.copy(elevationMeters = BigDecimal.ONE))
-              else -> MonitoringPlotsRecord(row)
-            }
-          }
+      val updatedRecords = existingRows.map { row ->
+        when (row.id) {
+          org1Site1PlotId1 -> MonitoringPlotsRecord(row.copy(elevationMeters = BigDecimal.TEN))
+          org1Site1PlotId2 -> MonitoringPlotsRecord(row.copy(elevationMeters = BigDecimal.TWO))
+          org1Site2PlotId -> MonitoringPlotsRecord(row.copy(elevationMeters = BigDecimal.ONE))
+          else -> MonitoringPlotsRecord(row)
+        }
+      }
 
       assertTableEquals(updatedRecords, "Monitoring plots table")
       assertEquals(3, rowsUpdated, "Rows updated")
@@ -309,30 +314,28 @@ class PlantingSiteStoreMonitoringPlotElevationTest : DatabaseTest(), RunsAsDatab
       val existingRows = monitoringPlotsDao.findAll()
 
       val systemUser = SystemUser(usersDao)
-      val rowsUpdated =
-          systemUser.run {
-            store.updateMonitoringPlotElevation(
-                mapOf(
-                    org1Site1PlotId1 to BigDecimal.TEN,
-                    org1Site1PlotId2 to BigDecimal.TWO,
-                    org1Site2PlotId to BigDecimal.ONE,
-                    org2PlotId to BigDecimal.TEN,
-                    otherOrgPlotId to BigDecimal.TEN,
-                )
+      val rowsUpdated = systemUser.run {
+        store.updateMonitoringPlotElevation(
+            mapOf(
+                org1Site1PlotId1 to BigDecimal.TEN,
+                org1Site1PlotId2 to BigDecimal.TWO,
+                org1Site2PlotId to BigDecimal.ONE,
+                org2PlotId to BigDecimal.TEN,
+                otherOrgPlotId to BigDecimal.TEN,
             )
-          }
+        )
+      }
 
-      val updatedRecords =
-          existingRows.map { row ->
-            when (row.id) {
-              org1Site1PlotId1 -> MonitoringPlotsRecord(row.copy(elevationMeters = BigDecimal.TEN))
-              org1Site1PlotId2 -> MonitoringPlotsRecord(row.copy(elevationMeters = BigDecimal.TWO))
-              org1Site2PlotId -> MonitoringPlotsRecord(row.copy(elevationMeters = BigDecimal.ONE))
-              org2PlotId -> MonitoringPlotsRecord(row.copy(elevationMeters = BigDecimal.TEN))
-              otherOrgPlotId -> MonitoringPlotsRecord(row.copy(elevationMeters = BigDecimal.TEN))
-              else -> MonitoringPlotsRecord(row)
-            }
-          }
+      val updatedRecords = existingRows.map { row ->
+        when (row.id) {
+          org1Site1PlotId1 -> MonitoringPlotsRecord(row.copy(elevationMeters = BigDecimal.TEN))
+          org1Site1PlotId2 -> MonitoringPlotsRecord(row.copy(elevationMeters = BigDecimal.TWO))
+          org1Site2PlotId -> MonitoringPlotsRecord(row.copy(elevationMeters = BigDecimal.ONE))
+          org2PlotId -> MonitoringPlotsRecord(row.copy(elevationMeters = BigDecimal.TEN))
+          otherOrgPlotId -> MonitoringPlotsRecord(row.copy(elevationMeters = BigDecimal.TEN))
+          else -> MonitoringPlotsRecord(row)
+        }
+      }
 
       assertTableEquals(updatedRecords, "Monitoring plots table")
       assertEquals(5, rowsUpdated, "Rows updated")

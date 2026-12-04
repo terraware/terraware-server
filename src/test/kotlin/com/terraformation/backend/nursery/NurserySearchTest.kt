@@ -1,7 +1,6 @@
 package com.terraformation.backend.nursery
 
 import com.terraformation.backend.RunsAsUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.assertJsonEquals
 import com.terraformation.backend.db.DatabaseTest
 import com.terraformation.backend.db.default_schema.FacilityId
@@ -11,14 +10,18 @@ import com.terraformation.backend.db.default_schema.Role
 import com.terraformation.backend.db.default_schema.SpeciesId
 import com.terraformation.backend.db.default_schema.SubLocationId
 import com.terraformation.backend.db.nursery.BatchId
+import com.terraformation.backend.db.nursery.BatchStage
+import com.terraformation.backend.db.nursery.WithdrawalId
 import com.terraformation.backend.db.nursery.WithdrawalPurpose
-import com.terraformation.backend.db.nursery.tables.pojos.BatchesRow
 import com.terraformation.backend.db.tracking.PlantingType
 import com.terraformation.backend.mockUser
+import com.terraformation.backend.point
 import com.terraformation.backend.search.AndNode
 import com.terraformation.backend.search.FieldNode
 import com.terraformation.backend.search.NoConditionNode
+import com.terraformation.backend.search.OrNode
 import com.terraformation.backend.search.SearchFieldPrefix
+import com.terraformation.backend.search.SearchFilterType
 import com.terraformation.backend.search.SearchResults
 import com.terraformation.backend.search.SearchService
 import com.terraformation.backend.search.SearchSortField
@@ -26,16 +29,18 @@ import com.terraformation.backend.search.table.SearchTables
 import io.mockk.every
 import java.text.NumberFormat
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.util.Locale
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertAll
+import org.junit.jupiter.api.assertThrows
 
 internal class NurserySearchTest : DatabaseTest(), RunsAsUser {
   override val user = mockUser()
 
-  private val clock = TestClock()
   private val searchService: SearchService by lazy { SearchService(dslContext) }
   private val searchTables: SearchTables by lazy { SearchTables(clock) }
   private val numberFormat = NumberFormat.getIntegerInstance()
@@ -90,15 +95,52 @@ internal class NurserySearchTest : DatabaseTest(), RunsAsUser {
 
       batchId1 =
           insertBatch(
+              activeGrowthQuantity = 2,
               addedDate = LocalDate.of(2021, 3, 4),
-              organizationId = organizationId,
               facilityId = facilityId,
               germinatingQuantity = 1,
-              activeGrowthQuantity = 2,
-              readyQuantity = 4,
               hardeningOffQuantity = 8,
+              insertStageDetails = false,
+              organizationId = organizationId,
+              readyQuantity = 4,
               speciesId = speciesId1,
           )
+      insertBatchStageDetails(
+          batchId = batchId1,
+          countedQuantity = 4,
+          countedSeedlingDays = 6.0,
+          quantity = 1,
+          stage = BatchStage.Germinating,
+          timeInStageAsOf = clock.instant().minusSeconds(86_400),
+          timeInStageCleared = false,
+      )
+      insertBatchStageDetails(
+          batchId = batchId1,
+          countedQuantity = 3,
+          countedSeedlingDays = 1.5,
+          quantity = 2,
+          stage = BatchStage.ActiveGrowth,
+          timeInStageAsOf = clock.instant(),
+          timeInStageCleared = false,
+      )
+      insertBatchStageDetails(
+          batchId = batchId1,
+          countedQuantity = 1,
+          countedSeedlingDays = 0.0,
+          quantity = 8,
+          stage = BatchStage.HardeningOff,
+          timeInStageAsOf = clock.instant(),
+          timeInStageCleared = true,
+      )
+      insertBatchStageDetails(
+          batchId = batchId1,
+          countedQuantity = 2,
+          countedSeedlingDays = 5.0,
+          quantity = 4,
+          stage = BatchStage.Ready,
+          timeInStageAsOf = clock.instant(),
+          timeInStageCleared = false,
+      )
       insertBatchSubLocation()
       batchId2 =
           insertBatch(
@@ -114,11 +156,9 @@ internal class NurserySearchTest : DatabaseTest(), RunsAsUser {
           )
       batchId3 =
           insertBatch(
-              BatchesRow(
-                  germinationStartedDate = LocalDate.of(2022, 9, 15),
-                  readyByDate = LocalDate.of(2022, 10, 2),
-                  seedsSownDate = LocalDate.of(2022, 9, 10),
-              ),
+              germinationStartedDate = LocalDate.of(2022, 9, 15),
+              readyByDate = LocalDate.of(2022, 10, 2),
+              seedsSownDate = LocalDate.of(2022, 9, 10),
               addedDate = LocalDate.of(2022, 9, 3),
               organizationId = organizationId,
               facilityId = facilityId2,
@@ -242,8 +282,8 @@ internal class NurserySearchTest : DatabaseTest(), RunsAsUser {
 
     @Test
     fun `facility inventory totals table returns correct totals`() {
-      // Empty batch shouldn't count toward total species.
-      insertBatch(facilityId = facilityId2, speciesId = speciesId2)
+      // Empty batch should be included in total species.
+      insertBatch(organizationId = organizationId, facilityId = facilityId2, speciesId = speciesId2)
 
       val prefix = SearchFieldPrefix(root = searchTables.facilityInventoryTotals)
       val results =
@@ -306,7 +346,7 @@ internal class NurserySearchTest : DatabaseTest(), RunsAsUser {
                               ),
                           ),
                       "totalQuantity" to number(128 + 256 + 512),
-                      "totalSpecies" to number(1),
+                      "totalSpecies" to number(2),
                   ),
               )
           ),
@@ -398,6 +438,10 @@ internal class NurserySearchTest : DatabaseTest(), RunsAsUser {
                   prefix.resolve("hardeningOffQuantity"),
                   prefix.resolve("activeGrowthQuantity"),
                   prefix.resolve("readyQuantity"),
+                  prefix.resolve("stageDetails.stage"),
+                  prefix.resolve("stageDetails.days"),
+                  prefix.resolve("stageDetails.cleared"),
+                  prefix.resolve("stageDetails.quantity"),
                   prefix.resolve("totalQuantity"),
                   prefix.resolve("totalQuantityWithdrawn"),
                   prefix.resolve("facility_name"),
@@ -421,6 +465,32 @@ internal class NurserySearchTest : DatabaseTest(), RunsAsUser {
                       "hardeningOffQuantity" to number(8),
                       "activeGrowthQuantity" to number(2),
                       "readyQuantity" to number(4),
+                      "stageDetails" to
+                          listOf(
+                              mapOf(
+                                  "stage" to "Germinating",
+                                  "days" to number(2),
+                                  "cleared" to "false",
+                                  "quantity" to number(1),
+                              ),
+                              mapOf(
+                                  "stage" to "Active Growth",
+                                  "days" to number(0),
+                                  "cleared" to "false",
+                                  "quantity" to number(2),
+                              ),
+                              mapOf(
+                                  "stage" to "Hardening Off",
+                                  "cleared" to "true",
+                                  "quantity" to number(8),
+                              ),
+                              mapOf(
+                                  "stage" to "Ready",
+                                  "days" to number(3),
+                                  "cleared" to "false",
+                                  "quantity" to number(4),
+                              ),
+                          ),
                       "totalQuantity" to number(2 + 4 + 8),
                       "totalQuantityWithdrawn" to number(1024 + 2048 + 4096),
                       "facility_name" to "Nursery",
@@ -440,6 +510,25 @@ internal class NurserySearchTest : DatabaseTest(), RunsAsUser {
                       "hardeningOffQuantity" to number(64),
                       "activeGrowthQuantity" to number(16),
                       "readyQuantity" to number(32),
+                      "stageDetails" to
+                          listOf(
+                              mapOf(
+                                  "stage" to "Germinating",
+                                  "quantity" to number(8),
+                              ),
+                              mapOf(
+                                  "stage" to "Active Growth",
+                                  "quantity" to number(16),
+                              ),
+                              mapOf(
+                                  "stage" to "Hardening Off",
+                                  "quantity" to number(64),
+                              ),
+                              mapOf(
+                                  "stage" to "Ready",
+                                  "quantity" to number(32),
+                              ),
+                          ),
                       "totalQuantity" to number(16 + 32 + 64),
                       "totalQuantityWithdrawn" to
                           number(8192 + 16384 + 32768 + 65536 + 131072 + 262144),
@@ -454,6 +543,25 @@ internal class NurserySearchTest : DatabaseTest(), RunsAsUser {
                       "hardeningOffQuantity" to number(512),
                       "activeGrowthQuantity" to number(128),
                       "readyQuantity" to number(256),
+                      "stageDetails" to
+                          listOf(
+                              mapOf(
+                                  "stage" to "Germinating",
+                                  "quantity" to number(64),
+                              ),
+                              mapOf(
+                                  "stage" to "Active Growth",
+                                  "quantity" to number(128),
+                              ),
+                              mapOf(
+                                  "stage" to "Hardening Off",
+                                  "quantity" to number(512),
+                              ),
+                              mapOf(
+                                  "stage" to "Ready",
+                                  "quantity" to number(256),
+                              ),
+                          ),
                       "totalQuantity" to number(128 + 256 + 512),
                       "totalQuantityWithdrawn" to number(0),
                       "facility_name" to "Other Nursery",
@@ -510,6 +618,132 @@ internal class NurserySearchTest : DatabaseTest(), RunsAsUser {
     }
 
     @Test
+    fun `can search for both source and destination batch projects`() {
+      val projectId1 = insertProject(name = "Project 1")
+      val projectId2 = insertProject(name = "Project 2")
+      val projectId3 = insertProject(name = "Project 3")
+      val project1Batch =
+          insertBatch(
+              facilityId = facilityId,
+              germinatingQuantity = 1,
+              speciesId = speciesId1,
+              projectId = projectId1,
+          )
+      val project2Batch =
+          insertBatch(
+              facilityId = facilityId2,
+              germinatingQuantity = 1,
+              speciesId = speciesId1,
+              projectId = projectId2,
+          )
+      insertBatch(
+          facilityId = facilityId,
+          germinatingQuantity = 1,
+          speciesId = speciesId1,
+          projectId = projectId3,
+      )
+      val withdrawalId =
+          insertNurseryWithdrawal(
+              facilityId = facilityId,
+              purpose = WithdrawalPurpose.NurseryTransfer,
+              destinationFacilityId = facilityId2,
+              withdrawnDate = LocalDate.of(2021, 1, 1),
+          )
+      insertBatchWithdrawal(
+          batchId = project1Batch,
+          destinationBatchId = project2Batch,
+          germinatingQuantityWithdrawn = 1,
+      )
+
+      val prefix = SearchFieldPrefix(root = searchTables.nurseryWithdrawals)
+      val fields =
+          listOf(
+                  "id",
+                  "batchWithdrawals.batch.project_name",
+                  "batchWithdrawals.destinationBatch.project_name",
+              )
+              .map { prefix.resolve(it) }
+      val filter =
+          OrNode(
+              listOf(
+                  FieldNode(
+                      prefix.resolve("batchWithdrawals.batch.project_name"),
+                      listOf("Project 2"),
+                  ),
+                  FieldNode(
+                      prefix.resolve("batchWithdrawals.destinationBatch.project_name"),
+                      listOf("Project 2"),
+                  ),
+              )
+          )
+      val orderBy = listOf(SearchSortField(prefix.resolve("id")))
+
+      val expected =
+          SearchResults(
+              listOf(
+                  mapOf(
+                      "id" to "$withdrawalId",
+                      "batchWithdrawals" to
+                          listOf(
+                              mapOf(
+                                  "batch" to mapOf("project_name" to "Project 1"),
+                                  "destinationBatch" to mapOf("project_name" to "Project 2"),
+                              ),
+                          ),
+                  ),
+              )
+          )
+
+      val actual = searchService.search(prefix, fields, mapOf(prefix to filter), orderBy)
+
+      assertJsonEquals(expected, actual)
+    }
+
+    @Test
+    fun `withdrawals expose custom purposes`() {
+      val salePurposeId =
+          insertWithdrawalCustomPurpose(name = "Sále", organizationId = organizationId)
+      val giftPurposeId =
+          insertWithdrawalCustomPurpose(name = "Gift", organizationId = organizationId)
+      val saleWithdrawalId =
+          insertNurseryWithdrawal(customPurposeId = salePurposeId, facilityId = facilityId)
+      insertBatchWithdrawal(batchId = batchId1, germinatingQuantityWithdrawn = 1)
+      insertNurseryWithdrawal(customPurposeId = giftPurposeId, facilityId = facilityId)
+      insertNurseryWithdrawal(facilityId = facilityId, purpose = WithdrawalPurpose.Dead)
+
+      val prefix = SearchFieldPrefix(root = searchTables.nurseryWithdrawals)
+      val fields = listOf("id", "customPurpose").map { prefix.resolve(it) }
+      val saleResult =
+          SearchResults(listOf(mapOf("id" to "$saleWithdrawalId", "customPurpose" to "Sále")))
+
+      assertAll(
+          *listOf(
+                  FieldNode(
+                      prefix.resolve("customPurpose"),
+                      listOf("SALE"),
+                      SearchFilterType.Exact,
+                  ),
+                  FieldNode(
+                      prefix.resolve("customPurpose"),
+                      listOf("sale"),
+                      SearchFilterType.Fuzzy,
+                  ),
+                  FieldNode(prefix.resolve("customPurpose"), listOf("S"), SearchFilterType.Fuzzy),
+              )
+              .map { filter ->
+                {
+                  assertEquals(
+                      saleResult,
+                      searchService.search(prefix, fields, mapOf(prefix to filter)),
+                      "Custom purpose filter $filter",
+                  )
+                }
+              }
+              .toTypedArray(),
+      )
+    }
+
+    @Test
     fun `withdrawals include correct calculated values`() {
       insertPlantingSite()
       insertStratum()
@@ -552,11 +786,16 @@ internal class NurserySearchTest : DatabaseTest(), RunsAsUser {
           readyQuantityWithdrawn = 4,
       )
 
+      val plantingSeasonId1 = insertPlantingSeason()
+      val scheduledPlantingDateId = insertPlantingSeasonScheduledDate()
+      insertPlantingDateRequest(notes = "some notes")
       val outplantWithdrawalId =
           insertNurseryWithdrawal(
               facilityId = facilityId,
               purpose = WithdrawalPurpose.OutPlant,
               withdrawnDate = LocalDate.of(2023, 3, 3),
+              plantingSeasonId = plantingSeasonId1,
+              scheduledPlantingDateRequestId = scheduledPlantingDateId,
           )
 
       insertBatchWithdrawal(
@@ -590,6 +829,7 @@ internal class NurserySearchTest : DatabaseTest(), RunsAsUser {
           speciesId = speciesId1,
       )
 
+      insertStratum()
       insertSubstratum()
       insertPlanting(
           numPlants = 3,
@@ -606,13 +846,17 @@ internal class NurserySearchTest : DatabaseTest(), RunsAsUser {
       val fields =
           listOf(
                   "batchWithdrawals.batch_species_scientificName",
-                  "delivery_id",
+                  "deliveries.id",
                   "destinationFacilityId",
                   "destinationName",
                   "facility_name",
                   "hasReassignments",
                   "id",
-                  "plantingSubzoneNames",
+                  "stratumNames",
+                  "substratumShortNames",
+                  "substratumNames",
+                  "plantingSeason_name",
+                  "plantingDateRequest_notes",
                   "purpose",
                   "totalWithdrawn",
                   "withdrawnDate",
@@ -670,14 +914,151 @@ internal class NurserySearchTest : DatabaseTest(), RunsAsUser {
                                   "batch_species_scientificName" to "Species 2",
                               ),
                           ),
+                      "deliveries" to
+                          listOf(
+                              mapOf("id" to "$deliveryId"),
+                          ),
+                      "destinationName" to "Site 1",
+                      "facility_name" to "Nursery",
+                      "hasReassignments" to "true",
+                      "id" to "$outplantWithdrawalId",
+                      "stratumNames" to "S1 (S1, S2)",
+                      "substratumNames" to "S1-1 (S1-2, S2-3)",
+                      "substratumShortNames" to "1 (2, 3)",
+                      "plantingSeason_name" to "Season 1",
+                      "plantingDateRequest_notes" to "some notes",
+                      "purpose" to WithdrawalPurpose.OutPlant.getDisplayName(Locale.ENGLISH),
+                      "totalWithdrawn" to number(24),
+                      "withdrawnDate" to "2023-03-03",
+                  ),
+              )
+          )
+
+      val actual = searchService.search(prefix, fields, mapOf(prefix to NoConditionNode()), orderBy)
+
+      assertJsonEquals(expected, actual)
+    }
+
+    @Test
+    fun `withdrawals show only the first stratum name when reassignments were in the same stratum`() {
+      insertPlantingSite()
+      insertStratum()
+      val facility1Species1BatchId = batchId1
+
+      val nurseryTransferWithdrawalId =
+          insertNurseryWithdrawal(
+              facilityId = facilityId,
+              purpose = WithdrawalPurpose.NurseryTransfer,
+              destinationFacilityId = facilityId2,
+              withdrawnDate = LocalDate.of(2021, 1, 1),
+          )
+
+      insertBatchWithdrawal(
+          batchId = facility1Species1BatchId,
+          destinationBatchId = batchId3,
+          readyQuantityWithdrawn = 1,
+          hardeningOffQuantityWithdrawn = 3,
+      )
+
+      //      insertBatchWithdrawal(
+      //          batchId = facility1Species1BatchId,
+      //          readyQuantityWithdrawn = 4,
+      //      )
+
+      val outplantWithdrawalId =
+          insertNurseryWithdrawal(
+              facilityId = facilityId,
+              purpose = WithdrawalPurpose.OutPlant,
+              withdrawnDate = LocalDate.of(2023, 3, 3),
+          )
+
+      insertBatchWithdrawal(
+          batchId = facility1Species1BatchId,
+          readyQuantityWithdrawn = 8,
+      )
+
+      val deliveryId = insertDelivery()
+      insertSubstratum()
+      insertPlanting(numPlants = 8, speciesId = speciesId1)
+      insertPlanting(numPlants = 16, speciesId = speciesId2)
+      insertPlanting(
+          numPlants = -1,
+          plantingTypeId = PlantingType.ReassignmentFrom,
+          speciesId = speciesId1,
+      )
+      insertPlanting(
+          numPlants = -3,
+          plantingTypeId = PlantingType.ReassignmentFrom,
+          speciesId = speciesId2,
+      )
+
+      insertSubstratum()
+      insertPlanting(
+          numPlants = 1,
+          plantingTypeId = PlantingType.ReassignmentTo,
+          speciesId = speciesId1,
+      )
+
+      val prefix = SearchFieldPrefix(root = searchTables.nurseryWithdrawals)
+      val fields =
+          listOf(
+                  "batchWithdrawals.batch_species_scientificName",
+                  "delivery_id",
+                  "destinationFacilityId",
+                  "destinationName",
+                  "facility_name",
+                  "hasReassignments",
+                  "id",
+                  "stratumNames",
+                  "substratumShortNames",
+                  "substratumNames",
+                  "purpose",
+                  "totalWithdrawn",
+                  "withdrawnDate",
+              )
+              .map { prefix.resolve(it) }
+      val orderBy =
+          listOf(
+              SearchSortField(prefix.resolve("id")),
+              SearchSortField(prefix.resolve("batchWithdrawals.batch_species_scientificName")),
+          )
+
+      val expected =
+          SearchResults(
+              listOf(
+                  mapOf(
+                      "batchWithdrawals" to
+                          listOf(
+                              mapOf(
+                                  "batch_species_scientificName" to "Species 1",
+                              ),
+                          ),
+                      "destinationFacilityId" to "$facilityId2",
+                      "destinationName" to "Other Nursery",
+                      "facility_name" to "Nursery",
+                      "hasReassignments" to "false",
+                      "id" to "$nurseryTransferWithdrawalId",
+                      "purpose" to WithdrawalPurpose.NurseryTransfer.getDisplayName(Locale.ENGLISH),
+                      "totalWithdrawn" to number(4),
+                      "withdrawnDate" to "2021-01-01",
+                  ),
+                  mapOf(
+                      "batchWithdrawals" to
+                          listOf(
+                              mapOf(
+                                  "batch_species_scientificName" to "Species 1",
+                              ),
+                          ),
                       "delivery_id" to "$deliveryId",
                       "destinationName" to "Site 1",
                       "facility_name" to "Nursery",
                       "hasReassignments" to "true",
                       "id" to "$outplantWithdrawalId",
-                      "plantingSubzoneNames" to "S1-1 (S1-2, S1-3)",
+                      "stratumNames" to "S1",
+                      "substratumNames" to "S1-1 (S1-2)",
+                      "substratumShortNames" to "1 (2)",
                       "purpose" to WithdrawalPurpose.OutPlant.getDisplayName(Locale.ENGLISH),
-                      "totalWithdrawn" to number(24),
+                      "totalWithdrawn" to number(8),
                       "withdrawnDate" to "2023-03-03",
                   ),
               )
@@ -737,6 +1118,35 @@ internal class NurserySearchTest : DatabaseTest(), RunsAsUser {
                   ),
               )
           )
+
+      val actual = searchService.search(prefix, fields, mapOf(prefix to NoConditionNode()), orderBy)
+
+      assertJsonEquals(expected, actual)
+    }
+
+    @Test
+    fun `withdrawal delivery resolves the original delivery when a withdrawal spans two sites`() {
+      insertBatch()
+      val withdrawalId =
+          insertNurseryWithdrawal(
+              facilityId = facilityId,
+              purpose = WithdrawalPurpose.OutPlant,
+              withdrawnDate = LocalDate.of(2024, 1, 15),
+          )
+      insertBatchWithdrawal(readyQuantityWithdrawn = 1)
+
+      val originPlantingSiteId = insertPlantingSite()
+      val deliveryId =
+          insertDelivery(plantingSiteId = originPlantingSiteId, withdrawalId = withdrawalId)
+      insertPlantingSite()
+      insertDelivery(reassignedFromDeliveryId = deliveryId)
+
+      val prefix = SearchFieldPrefix(searchTables.nurseryWithdrawals)
+      val fields = listOf("id", "delivery_id").map { prefix.resolve(it) }
+      val orderBy = listOf(SearchSortField(prefix.resolve("id")))
+
+      val expected =
+          SearchResults(listOf(mapOf("id" to "$withdrawalId", "delivery_id" to "$deliveryId")))
 
       val actual = searchService.search(prefix, fields, mapOf(prefix to NoConditionNode()), orderBy)
 
@@ -814,6 +1224,194 @@ internal class NurserySearchTest : DatabaseTest(), RunsAsUser {
           )
 
       assertJsonEquals(expected, actual)
+    }
+  }
+
+  @Nested
+  inner class WithdrawalPhotos {
+    private val capturedTime1 = LocalDateTime.of(2024, 1, 15, 10, 30, 45)
+    private val capturedTime2 = LocalDateTime.of(2024, 6, 1, 14, 0, 0)
+    private val capturedTime3 = LocalDateTime.of(2024, 11, 20, 8, 15, 30)
+
+    private lateinit var withdrawalId: WithdrawalId
+
+    @BeforeEach
+    fun setUpPhotos() {
+      every { user.organizationRoles } returns mapOf(organizationId to Role.Manager)
+
+      insertSpecies()
+      insertBatch()
+      withdrawalId =
+          insertNurseryWithdrawal(
+              facilityId = facilityId,
+              purpose = WithdrawalPurpose.OutPlant,
+              withdrawnDate = LocalDate.of(2024, 1, 1),
+          )
+    }
+
+    @Test
+    fun `can query photo fields including columns reached via the files implicit join`() {
+      val fileId = insertFile(capturedLocalTime = capturedTime1, geolocation = point(12, 34))
+      insertNurseryWithdrawalPhoto()
+
+      val prefix = SearchFieldPrefix(root = searchTables.nurseryWithdrawalPhotos)
+      val fields =
+          listOf(
+                  "fileId",
+                  "capturedLocalTime",
+                  "gpsCoordinate",
+                  "withdrawal.id",
+                  "withdrawal.purpose",
+              )
+              .map { prefix.resolve(it) }
+
+      val expected =
+          SearchResults(
+              listOf(
+                  mapOf(
+                      "fileId" to "$fileId",
+                      "capturedLocalTime" to "2024-01-15T10:30:45",
+                      "gpsCoordinate" to """{"type":"Point","coordinates":[12,34]}""",
+                      "withdrawal" to
+                          mapOf(
+                              "id" to "$withdrawalId",
+                              "purpose" to
+                                  WithdrawalPurpose.OutPlant.getDisplayName(Locale.ENGLISH),
+                          ),
+                  )
+              )
+          )
+
+      val actual = searchService.search(prefix, fields, mapOf(prefix to NoConditionNode()))
+
+      assertJsonEquals(expected, actual)
+    }
+
+    @Test
+    fun `can query photos as a sublist of withdrawals`() {
+      val fileId1 = insertFile(capturedLocalTime = capturedTime1)
+      insertNurseryWithdrawalPhoto()
+      val fileId2 = insertFile(capturedLocalTime = capturedTime2)
+      insertNurseryWithdrawalPhoto()
+
+      val prefix = SearchFieldPrefix(root = searchTables.nurseryWithdrawals)
+      val fields =
+          listOf("id", "photos.fileId", "photos.capturedLocalTime").map { prefix.resolve(it) }
+      val orderBy =
+          listOf(
+              SearchSortField(prefix.resolve("id")),
+              SearchSortField(prefix.resolve("photos.fileId")),
+          )
+
+      val expected =
+          SearchResults(
+              listOf(
+                  mapOf(
+                      "id" to "$withdrawalId",
+                      "photos" to
+                          listOf(
+                              mapOf(
+                                  "fileId" to "$fileId1",
+                                  "capturedLocalTime" to "2024-01-15T10:30:45",
+                              ),
+                              mapOf(
+                                  "fileId" to "$fileId2",
+                                  "capturedLocalTime" to "2024-06-01T14:00:00",
+                              ),
+                          ),
+                  )
+              )
+          )
+
+      val actual = searchService.search(prefix, fields, mapOf(prefix to NoConditionNode()), orderBy)
+
+      assertJsonEquals(expected, actual)
+    }
+
+    @Test
+    fun `can filter photos by exact capturedLocalTime`() {
+      insertFile(capturedLocalTime = capturedTime1)
+      insertNurseryWithdrawalPhoto()
+      val matchingFileId = insertFile(capturedLocalTime = capturedTime2)
+      insertNurseryWithdrawalPhoto()
+      insertFile(capturedLocalTime = capturedTime3)
+      insertNurseryWithdrawalPhoto()
+
+      val prefix = SearchFieldPrefix(root = searchTables.nurseryWithdrawalPhotos)
+      val fields = listOf(prefix.resolve("fileId"))
+      val filter = FieldNode(prefix.resolve("capturedLocalTime"), listOf(capturedTime2.toString()))
+
+      val actual = searchService.search(prefix, fields, mapOf(prefix to filter))
+
+      assertJsonEquals(SearchResults(listOf(mapOf("fileId" to "$matchingFileId"))), actual)
+    }
+
+    @Test
+    fun `can filter photos by capturedLocalTime range`() {
+      insertFile(capturedLocalTime = capturedTime1)
+      insertNurseryWithdrawalPhoto()
+      val middleFileId = insertFile(capturedLocalTime = capturedTime2)
+      insertNurseryWithdrawalPhoto()
+      insertFile(capturedLocalTime = capturedTime3)
+      insertNurseryWithdrawalPhoto()
+
+      val prefix = SearchFieldPrefix(root = searchTables.nurseryWithdrawalPhotos)
+      val fields = listOf(prefix.resolve("fileId"))
+      val filter =
+          FieldNode(
+              prefix.resolve("capturedLocalTime"),
+              listOf("2024-03-01T00:00:00", "2024-09-01T00:00:00"),
+              SearchFilterType.Range,
+          )
+
+      val actual = searchService.search(prefix, fields, mapOf(prefix to filter))
+
+      assertJsonEquals(SearchResults(listOf(mapOf("fileId" to "$middleFileId"))), actual)
+    }
+
+    @Test
+    fun `rejects unsupported filter types on capturedLocalTime`() {
+      insertFile(capturedLocalTime = capturedTime1)
+      insertNurseryWithdrawalPhoto()
+
+      val prefix = SearchFieldPrefix(root = searchTables.nurseryWithdrawalPhotos)
+      val fields = listOf(prefix.resolve("fileId"))
+      val fuzzyFilter =
+          FieldNode(
+              prefix.resolve("capturedLocalTime"),
+              listOf(capturedTime1.toString()),
+              SearchFilterType.Fuzzy,
+          )
+
+      assertThrows<IllegalArgumentException> {
+        searchService.search(prefix, fields, mapOf(prefix to fuzzyFilter))
+      }
+    }
+
+    @Test
+    fun `photos from other organizations are not visible`() {
+      val ownFileId = insertFile(capturedLocalTime = capturedTime1)
+      insertNurseryWithdrawalPhoto()
+
+      insertOrganization()
+      insertFacility(type = FacilityType.Nursery)
+      insertSpecies()
+      insertBatch()
+      insertNurseryWithdrawal(purpose = WithdrawalPurpose.OutPlant)
+      insertFile(capturedLocalTime = capturedTime2)
+      insertNurseryWithdrawalPhoto()
+
+      val prefix = SearchFieldPrefix(root = searchTables.nurseryWithdrawalPhotos)
+      val fields = listOf(prefix.resolve("fileId"))
+
+      val actual = searchService.search(prefix, fields, mapOf(prefix to NoConditionNode()))
+
+      assertJsonEquals(SearchResults(listOf(mapOf("fileId" to "$ownFileId"))), actual)
+      assertEquals(
+          2,
+          withdrawalPhotosDao.findAll().size,
+          "Both photos should be persisted; visibility filters at query time, not insert time",
+      )
     }
   }
 

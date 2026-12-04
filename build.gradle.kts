@@ -3,8 +3,8 @@ import com.github.jk1.license.render.InventoryHtmlReportRenderer
 import com.terraformation.gradle.PostgresDockerConfigTask
 import com.terraformation.gradle.VersionFileTask
 import com.terraformation.gradle.computeGitVersion
+import org.apache.tools.ant.filters.FixCrLfFilter
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
-import org.gradle.internal.deprecation.DeprecatableConfiguration
 import org.jetbrains.kotlin.gradle.dsl.JvmDefaultMode
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.internal.KaptGenerateStubsTask
@@ -22,23 +22,23 @@ plugins {
   // Uncomment the kapt line in the dependencies block if you enable this.
   // kotlin("kapt")
 
-  id("dev.monosoul.jooq-docker") version "8.0.10"
-  id("com.diffplug.spotless") version "8.1.0"
-  id("org.springframework.boot") version "3.5.9"
+  id("dev.monosoul.jooq-docker") version "9.0.13"
+  id("com.diffplug.spotless") version "8.12.0"
+  id("org.springframework.boot") version "4.2.0"
   id("io.spring.dependency-management") version "1.1.7"
 
   // Add the build target to generate Swagger docs
   id("com.github.johnrengelman.processes") version "0.5.0"
-  id("org.springdoc.openapi-gradle-plugin") version "1.9.0"
+  id("org.springdoc.openapi-gradle-plugin") version "2.1.0"
 
-  id("com.github.jk1.dependency-license-report") version "3.0.1"
+  id("com.github.jk1.dependency-license-report") version "3.1.5"
 
   id("terraware-jooq")
 }
 
 buildscript {
   // Force the jOOQ codegen plugin to use the same jOOQ version we use in the application code.
-  val jooqVersion: String by project
+  val jooqVersion = providers.gradleProperty("jooqVersion").get()
   configurations.classpath {
     resolutionStrategy {
       setForcedModules(
@@ -56,88 +56,89 @@ group = "com.terraformation"
 
 version = computeGitVersion("0.1")
 
+// Required by ktor 3.5.0; overrides version from Spring Boot 3.5.14
+extra["kotlin-coroutines.version"] = "1.11.0"
+
 repositories {
-  maven("https://repo.osgeo.org/repository/geotools-releases/")
   mavenCentral()
+
+  maven("https://repo.osgeo.org/repository/geotools-releases/") {
+    content {
+      includeGroup("it.geosolutions.jgridshift")
+      includeGroup("org.apache.xml")
+      includeGroupAndSubgroups("org.geotools")
+    }
+  }
 }
 
 dependencies {
-  val awsSdkVersion: String by project
-  val flywayVersion: String by project
-  val geoToolsVersion: String by project
-  val jjwtVersion: String by project
-  val jooqVersion: String by project
-  val jtsVersion: String by project
-  val ktorVersion: String by project
-  val postgresJdbcVersion: String by project
-  val springDocVersion: String by project
+  val awsSdkVersion = providers.gradleProperty("awsSdkVersion").get()
+  val flywayVersion = providers.gradleProperty("flywayVersion").get()
+  val geoToolsVersion = providers.gradleProperty("geoToolsVersion").get()
+  val jooqVersion = providers.gradleProperty("jooqVersion").get()
+  val jtsVersion = providers.gradleProperty("jtsVersion").get()
+  val ktorVersion = providers.gradleProperty("ktorVersion").get()
+  val postgresJdbcVersion = providers.gradleProperty("postgresJdbcVersion").get()
+  val springDocVersion = providers.gradleProperty("springDocVersion").get()
 
   jooqCodegen("org.postgresql:postgresql:$postgresJdbcVersion")
 
-  // Build autocomplete metadata for our config settings in application.yaml. This
-  // requires kapt which slows the build down significantly, so is commented out.
-  // Uncomment the kotlin("kapt") line above if you enable this.
-  // kapt("org.springframework.boot:spring-boot-configuration-processor")
-
-  implementation("org.springframework.boot:spring-boot-starter-web")
   implementation("org.springframework.boot:spring-boot-starter-actuator")
-  implementation("org.springframework.boot:spring-boot-starter-jersey")
+  implementation("org.springframework.boot:spring-boot-starter-flyway")
+  implementation("org.springframework.boot:spring-boot-starter-freemarker")
   implementation("org.springframework.boot:spring-boot-starter-jooq")
   implementation("org.springframework.boot:spring-boot-starter-mail")
-  implementation("org.springframework.boot:spring-boot-starter-oauth2-client")
-  implementation("org.springframework.boot:spring-boot-starter-oauth2-resource-server")
+  implementation("org.springframework.boot:spring-boot-starter-security-oauth2-client")
+  implementation("org.springframework.boot:spring-boot-starter-security-oauth2-resource-server")
   implementation("org.springframework.boot:spring-boot-starter-security")
+  implementation("org.springframework.boot:spring-boot-starter-session-jdbc")
   implementation("org.springframework.boot:spring-boot-starter-thymeleaf")
   implementation("org.springframework.boot:spring-boot-starter-validation")
   implementation("org.springframework.boot:spring-boot-starter-webflux")
-  implementation("org.springframework.session:spring-session-jdbc")
+  implementation("org.springframework.boot:spring-boot-starter-webmvc")
 
-  implementation(platform("org.springframework.ai:spring-ai-bom:1.1.2"))
-  implementation("org.springframework.ai:spring-ai-starter-model-openai")
-  implementation("org.springframework.ai:spring-ai-starter-vector-store-pgvector")
-  implementation("org.springframework.ai:spring-ai-advisors-vector-store")
-  implementation("org.springframework.ai:spring-ai-rag")
-  implementation("org.springframework.ai:spring-ai-tika-document-reader")
+  implementation(platform("io.awspring.cloud:spring-cloud-aws-dependencies:4.2.2"))
+  implementation("io.awspring.cloud:spring-cloud-aws-starter-sqs")
 
-  implementation("ch.qos.logback.access:logback-access-tomcat:2.0.7")
-  implementation("com.drewnoakes:metadata-extractor:2.19.0")
-  implementation("com.dropbox.core:dropbox-core-sdk:7.0.0")
-  implementation("com.fasterxml.jackson.dataformat:jackson-dataformat-xml")
-  implementation("com.google.api-client:google-api-client:2.8.1")
-  implementation("com.google.auth:google-auth-library-oauth2-http:1.41.0")
-  implementation("com.google.apis:google-api-services-drive:v3-rev20251210-2.0.0")
+  implementation("ch.qos.logback.access:logback-access-tomcat:2.0.16")
+  implementation("com.drewnoakes:metadata-extractor:2.22.0")
+  implementation("com.dropbox.core:dropbox-core-sdk:8.0.2")
+  implementation("com.google.api-client:google-api-client:2.9.2")
+  implementation("com.google.auth:google-auth-library-oauth2-http:1.58.0")
+  implementation("com.google.apis:google-api-services-drive:v3-rev20261106-2.9.2")
   implementation("com.opencsv:opencsv:5.12.0")
-  implementation("com.pgvector:pgvector:0.1.6")
-  implementation("com.squarespace.cldr-engine:cldr-engine:1.12.0")
-  implementation("commons-codec:commons-codec:1.20.0")
-  implementation("commons-validator:commons-validator:1.10.1")
-  implementation("dev.akkinoc.spring.boot:logback-access-spring-boot-starter:4.7.0")
-  implementation("io.jsonwebtoken:jjwt-api:$jjwtVersion")
+  implementation("com.squarespace.cldr-engine:cldr-engine:1.16.0")
+  implementation("commons-codec:commons-codec:1.23.0")
+  implementation("com.webauthn4j:webauthn4j-core:0.32.0.RELEASE")
+  implementation("commons-validator:commons-validator:1.11.0")
+  implementation("dev.akkinoc.spring.boot:logback-access-spring-boot-starter:5.2.0")
   implementation("io.ktor:ktor-client-auth:$ktorVersion")
   implementation("io.ktor:ktor-client-content-negotiation:$ktorVersion")
   implementation("io.ktor:ktor-client-java:$ktorVersion")
-  implementation("io.ktor:ktor-serialization-jackson:$ktorVersion")
-  implementation("io.swagger.core.v3:swagger-annotations:2.2.41")
+  implementation("io.ktor:ktor-serialization-jackson3:$ktorVersion")
+  implementation("io.swagger.core.v3:swagger-annotations:3.0.0")
   implementation("jakarta.inject:jakarta.inject-api:2.0.1")
   implementation("jakarta.ws.rs:jakarta.ws.rs-api:4.0.0")
   implementation("net.coobird:thumbnailator:0.4.21")
-  implementation("org.apache.tika:tika-core:3.2.3")
-  implementation("org.bouncycastle:bcpkix-jdk18on:1.83")
-  implementation("org.commonmark:commonmark:0.27.0")
+  implementation("net.sf.geographiclib:GeographicLib-Java:2.1")
+  implementation("org.apache.commons:commons-statistics-distribution:1.3")
+  implementation("org.apache.tika:tika-core:3.4.0")
+  implementation("org.apache.tika:tika-parser-audiovideo-module:3.4.0")
+  implementation("org.bouncycastle:bcpkix-jdk18on:1.87")
   implementation("org.flywaydb:flyway-core:$flywayVersion")
   implementation("org.flywaydb:flyway-database-postgresql:$flywayVersion")
-  implementation("org.freemarker:freemarker:2.3.34")
   implementation("org.geotools:gt-epsg-hsql:$geoToolsVersion")
   implementation("org.geotools:gt-geojson:$geoToolsVersion")
   implementation("org.geotools:gt-shapefile:$geoToolsVersion")
   implementation("org.geotools:gt-xml:$geoToolsVersion")
   implementation("org.geotools.xsd:gt-xsd-core:$geoToolsVersion")
   implementation("org.geotools.xsd:gt-xsd-kml:$geoToolsVersion")
-  implementation("org.jobrunr:jobrunr-spring-boot-3-starter:8.3.1")
+  implementation("org.glassfish.jersey.core:jersey-common:4.0.3")
+  implementation("org.jobrunr:jobrunr-spring-boot-4-starter:9.0.5")
   implementation("org.jooq:jooq:$jooqVersion")
   implementation("org.locationtech.jts:jts-core:$jtsVersion")
   implementation("org.locationtech.jts.io:jts-io-common:$jtsVersion")
-  implementation("net.logstash.logback:logstash-logback-encoder:8.1")
+  implementation("net.logstash.logback:logstash-logback-encoder:9.0")
   implementation(kotlin("reflect"))
   implementation("org.postgresql:postgresql:$postgresJdbcVersion")
   implementation(platform("software.amazon.awssdk:bom:$awsSdkVersion"))
@@ -145,67 +146,76 @@ dependencies {
   implementation("software.amazon.awssdk:rds")
   implementation("software.amazon.awssdk:s3")
   implementation("software.amazon.awssdk:sts")
-  implementation("software.amazon.jdbc:aws-advanced-jdbc-wrapper:3.0.0")
+  implementation("software.amazon.jdbc:aws-advanced-jdbc-wrapper:4.7.0")
+  implementation("tools.jackson.dataformat:jackson-dataformat-xml")
 
   implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:$springDocVersion")
 
-  runtimeOnly("io.jsonwebtoken:jjwt-impl:$jjwtVersion")
-  runtimeOnly("io.jsonwebtoken:jjwt-jackson:$jjwtVersion")
-
+  testImplementation("com.webauthn4j:webauthn4j-test:0.32.0.RELEASE")
   testImplementation("io.ktor:ktor-client-mock:$ktorVersion")
-  testImplementation("io.mockk:mockk:1.14.7")
+  testImplementation("io.mockk:mockk:1.14.12")
   testImplementation("org.geotools:gt-epsg-hsql:$geoToolsVersion")
   testImplementation("org.hsqldb:hsqldb:2.7.4")
   testImplementation("org.junit.platform:junit-platform-launcher")
+  testImplementation("org.springframework.boot:spring-boot-starter-jooq-test")
+  testImplementation("org.springframework.boot:spring-boot-starter-security-test")
   testImplementation("org.springframework.boot:spring-boot-starter-test")
+  testImplementation("org.springframework.boot:spring-boot-starter-validation-test")
+  testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
   testImplementation("org.springframework.security:spring-security-test")
-  testImplementation(platform("org.testcontainers:testcontainers-bom:2.0.3"))
-  testImplementation("org.testcontainers:junit-jupiter")
-  testImplementation("org.testcontainers:postgresql")
+  testImplementation(platform("org.testcontainers:testcontainers-bom:2.0.5"))
+  testImplementation("org.testcontainers:testcontainers-junit-jupiter")
+  testImplementation("org.testcontainers:testcontainers-postgresql")
 
   developmentOnly("org.springframework.boot:spring-boot-devtools")
   developmentOnly("com.h2database:h2")
 }
 
-configurations.configureEach {
-  // Spring includes its own Commons Logging implementation which can conflict with the official one
-  exclude("commons-logging")
-}
-
 tasks.register("downloadDependencies") {
-  fun ConfigurationContainer.resolveAll() =
-      this.filter {
-            it.isCanBeResolved && it !is DeprecatableConfiguration && !it.name.contains("Metadata")
-          }
-          .forEach { it.resolve() }
-
-  doLast {
-    configurations.resolveAll()
-    buildscript.configurations.resolveAll()
+  fun ConfigurationContainer.resolvableFiles() = filter {
+    it.isCanBeResolved && !it.name.contains("Metadata")
   }
+      .map { it.incoming.files }
+
+  val dependencyFiles =
+      files(configurations.resolvableFiles(), buildscript.configurations.resolvableFiles())
+  inputs.files(dependencyFiles).withPropertyName("dependencyFiles")
+  doLast {}
 }
 
 testing {
   suites {
-    val test by
-        getting(JvmTestSuite::class) {
-          useJUnitJupiter()
+    getByName<JvmTestSuite>("test") {
+      useJUnitJupiter()
 
-          targets {
-            all {
-              testTask.configure {
-                jvmArgs(
-                    "-Dfile.encoding=UTF-8",
-                    "-Djava.awt.headless=true",
-                    "-Duser.country=US",
-                    "-Xmx5120m",
-                )
-                systemProperty("java.locale.providers", "SPI,CLDR")
-                testLogging { exceptionFormat = TestExceptionFormat.FULL }
-              }
+      targets {
+        all {
+          testTask.configure {
+            jvmArgs(
+                "-Dfile.encoding=UTF-8",
+                "-Djava.awt.headless=true",
+                "-Duser.country=US",
+                "-Xmx5120m",
+                // For MockK, which needs to stub out final fields.
+                "--enable-final-field-mutation=ALL-UNNAMED",
+                // Suppress log spew on SQL exceptions with AWS driver wrapper
+                "-Daws.jdbc.config.exception.context.enabled=false",
+            )
+            systemProperty("java.locale.providers", "SPI,CLDR")
+            testLogging { exceptionFormat = TestExceptionFormat.FULL }
+
+            // Reuse the test database container across local test runs unless the developer has
+            // explicitly configured reuse. CI builds always use a new container.
+            if (
+                !providers.environmentVariable("CI").isPresent &&
+                    !providers.environmentVariable("TESTCONTAINERS_REUSE_ENABLE").isPresent
+            ) {
+              environment("TESTCONTAINERS_REUSE_ENABLE", "true")
             }
           }
         }
+      }
+    }
   }
 }
 
@@ -223,6 +233,18 @@ tasks {
     dependsOn(renderGibberishTask)
     dependsOn(renderMjmlTask)
     exclude("**/*.mjml")
+
+    // We want the CSV files we serve to users to have DOS-style line endings. The copySpec
+    // structure here is to work around IDEA-296490.
+    duplicatesStrategy = DuplicatesStrategy.INCLUDE
+    with(
+        copySpec {
+          from("src/main/resources") {
+            include("csv/*.csv")
+            filter<FixCrLfFilter>("eol" to FixCrLfFilter.CrLf.newInstance("crlf"))
+          }
+        }
+    )
   }
 
   generateJooqClasses {
@@ -244,7 +266,7 @@ tasks {
         withForcedTypes(generator.forcedTypes(basePackageName.get()))
         withEmbeddables(generator.embeddables())
         // Fix compiler warnings for PostGIS functions; see https://github.com/jOOQ/jOOQ/issues/8587
-        withTableValuedFunctions(false)
+        withTableValuedFunctionsAsTables(false)
       }
 
       generate.apply {
@@ -268,8 +290,8 @@ tasks {
 jooq {
   withContainer {
     image {
-      val postgresDockerRepository: String by project
-      val postgresDockerTag: String by project
+      val postgresDockerRepository = providers.gradleProperty("postgresDockerRepository").get()
+      val postgresDockerTag = providers.gradleProperty("postgresDockerTag").get()
 
       name = "$postgresDockerRepository:$postgresDockerTag"
     }
@@ -281,16 +303,20 @@ sourceSets.main { java.srcDir("build/generated/kotlin") }
 sourceSets.test { java.srcDir("build/generated-test/kotlin") }
 
 java {
-  toolchain { languageVersion = JavaLanguageVersion.of(25) }
-  targetCompatibility = JavaVersion.VERSION_25
+  toolchain { languageVersion = JavaLanguageVersion.of(27) }
+  targetCompatibility = JavaVersion.VERSION_26
 }
 
-node { yarnVersion = "1.22.17" }
+node {
+  download = true
+  version = file(".nvmrc").readText().trim()
+  yarnVersion = "1.22.22"
+}
 
 tasks.withType<KotlinCompile> {
   compilerOptions {
     // Kotlin and Java target compatibility must be the same.
-    jvmTarget = JvmTarget.JVM_25
+    jvmTarget = JvmTarget.JVM_26
     allWarningsAsErrors = true
     extraWarnings = true
 
@@ -300,9 +326,6 @@ tasks.withType<KotlinCompile> {
     // jOOQ generated code has redundant modifiers
     freeCompilerArgs.add("-Xwarning-level=REDUNDANT_MODALITY_MODIFIER:disabled")
     freeCompilerArgs.add("-Xwarning-level=REDUNDANT_VISIBILITY_MODIFIER:disabled")
-
-    // Opt into future behavior of annotations on properties
-    freeCompilerArgs.add("-Xannotation-default-target=param-property")
   }
 
   dependsOn(generateVersionFile)
@@ -320,7 +343,7 @@ tasks.getByName<BootJar>("bootJar") {
 }
 
 spotless {
-  val ktfmtVersion: String by project
+  val ktfmtVersion = providers.gradleProperty("ktfmtVersion").get()
   kotlin {
     ktfmt(ktfmtVersion)
     target("src/**/*.kt", "buildSrc/**/*.kt", "jooq/**/*.kt")
@@ -333,12 +356,12 @@ spotless {
     target("*.md", "buildSrc/*.md", "docs/*.md", "src/**/*.md")
     flexmark()
   }
-  format("sql") {
-    // Only apply to newly-added SQL files since editing existing ones will cause the checksums
-    // to change which Flyway will detect as invalid edits of already-applied migrations.
-    ratchetFrom("origin/main")
 
+  format("sql") {
     target("src/**/*.sql")
+    // Skip historical SQL files since some of them don't match Spotless formatting rules,
+    // but we can't edit them because it would cause their checksums to change.
+    targetExclude("src/main/resources/db/migration/numbered/**/*.sql")
     endWithNewline()
     trimTrailingWhitespace()
   }
@@ -366,6 +389,14 @@ openApi {
   outputDir = projectDir
   outputFileName = "openapi.yaml"
 }
+
+// The springdoc plugin's tasks hold references to other tasks, which the configuration cache
+// can't serialize.
+tasks
+    .matching {
+      it.name in setOf("generateOpenApiDocs", "forkedSpringBootRun", "forkedSpringBootStop")
+    }
+    .configureEach { notCompatibleWithConfigurationCache("springdoc OpenAPI plugin") }
 
 tasks.register<JavaExec>("generateFrontEndTestSession") {
   group = "Execution"

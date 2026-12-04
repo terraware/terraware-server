@@ -172,8 +172,9 @@ class SearchController(
                       mapOf(rootPrefix to payload.toSearchNode(rootPrefix)),
                       payload.cursor,
                       count,
+                      payload.getSearchSortFields(rootPrefix),
                   )
-              FieldValuesPayload(fetchResult, fetchResult.size > count)
+              FieldValuesPayload(fetchResult.size > count, fetchResult)
             },
         )
     )

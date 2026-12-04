@@ -1,8 +1,6 @@
 package com.terraformation.backend.customer.db
 
-import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.terraformation.backend.RunsAsUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.TestEventPublisher
 import com.terraformation.backend.assertSetEquals
 import com.terraformation.backend.auth.CredentialRepresentation
@@ -10,6 +8,7 @@ import com.terraformation.backend.auth.InMemoryKeycloakAdminClient
 import com.terraformation.backend.auth.UserRepresentation
 import com.terraformation.backend.config.TerrawareServerConfig
 import com.terraformation.backend.customer.event.UserDeletionStartedEvent
+import com.terraformation.backend.customer.event.UserRegisteredEvent
 import com.terraformation.backend.customer.model.DeviceManagerUser
 import com.terraformation.backend.customer.model.FunderUser
 import com.terraformation.backend.customer.model.IndividualUser
@@ -19,6 +18,7 @@ import com.terraformation.backend.db.DatabaseTest
 import com.terraformation.backend.db.KeycloakRequestFailedException
 import com.terraformation.backend.db.KeycloakUserNotFoundException
 import com.terraformation.backend.db.OrganizationNotFoundException
+import com.terraformation.backend.db.UserNotFoundException
 import com.terraformation.backend.db.default_schema.GlobalRole
 import com.terraformation.backend.db.default_schema.OrganizationId
 import com.terraformation.backend.db.default_schema.Role
@@ -55,13 +55,13 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
-import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.http.MediaType
 import org.springframework.security.access.AccessDeniedException
+import tools.jackson.module.kotlin.jacksonObjectMapper
 
 /**
  * Tests for the user store.
@@ -70,7 +70,6 @@ import org.springframework.security.access.AccessDeniedException
  * [InMemoryKeycloakAdminClient].
  */
 internal class UserStoreTest : DatabaseTest(), RunsAsUser {
-  private val clock = TestClock()
   private val config: TerrawareServerConfig = mockk()
   private val objectMapper = jacksonObjectMapper()
   private val publisher = TestEventPublisher()
@@ -79,7 +78,7 @@ internal class UserStoreTest : DatabaseTest(), RunsAsUser {
 
   private lateinit var httpClient: HttpClient
   private lateinit var organizationStore: OrganizationStore
-  private lateinit var parentStore: ParentStore
+  private lateinit var parentFetcher: ParentFetcher
   private lateinit var permissionStore: PermissionStore
   private lateinit var userStore: UserStore
 
@@ -132,7 +131,7 @@ internal class UserStoreTest : DatabaseTest(), RunsAsUser {
     keycloakAdminClient.create(userRepresentation)
 
     organizationStore = OrganizationStore(clock, dslContext, organizationsDao, publisher)
-    parentStore = ParentStore(dslContext)
+    parentFetcher = ParentFetcher(dslContext)
     permissionStore = PermissionStore(dslContext)
 
     userStore =
@@ -144,7 +143,7 @@ internal class UserStoreTest : DatabaseTest(), RunsAsUser {
             keycloakAdminClient,
             dummyKeycloakInfo(),
             organizationStore,
-            parentStore,
+            parentFetcher,
             permissionStore,
             publisher,
             usersDao,
@@ -171,6 +170,8 @@ internal class UserStoreTest : DatabaseTest(), RunsAsUser {
     assertEquals("f", actual.firstName, "First name")
     assertEquals("l", actual.lastName, "Last name")
     assertEquals(timeZone, actual.timeZone, "Time zone")
+
+    publisher.assertEventNotPublished<UserRegisteredEvent>()
   }
 
   @Test
@@ -179,6 +180,8 @@ internal class UserStoreTest : DatabaseTest(), RunsAsUser {
 
     assertEquals(userRepresentation.email, user.email, "Email")
     assertEquals(Locales.GIBBERISH, user.locale, "Locale")
+
+    publisher.assertEventPublished(UserRegisteredEvent(user.userId))
   }
 
   @Test
@@ -194,6 +197,8 @@ internal class UserStoreTest : DatabaseTest(), RunsAsUser {
     assertEquals(userRepresentation.firstName, updatedRow.firstName, "First name")
     assertEquals(userRepresentation.lastName, updatedRow.lastName, "Last name")
     assertEquals(authId, updatedRow.authId, "Auth ID")
+
+    publisher.assertEventPublished(UserRegisteredEvent(userId))
   }
 
   @Test
@@ -503,7 +508,6 @@ internal class UserStoreTest : DatabaseTest(), RunsAsUser {
             email = "newemail@x.com",
             firstName = newFirstName,
             lastName = newLastName,
-            emailNotificationsEnabled = true,
             locale = newLanguage,
             timeZone = newTimeZone,
         )
@@ -523,7 +527,6 @@ internal class UserStoreTest : DatabaseTest(), RunsAsUser {
     assertEquals(newLastName, updatedModel.lastName, "Last name (DB)")
     assertEquals(newLocale, updatedModel.locale, "Locale (DB)")
     assertEquals(newTimeZone, updatedModel.timeZone, "Time zone (DB)")
-    assertTrue(updatedModel.emailNotificationsEnabled, "Email notifications enabled (DB)")
 
     val updatedRepresentation = keycloakAdminClient.get(model.authId!!)
     assertEquals(oldEmail, updatedRepresentation?.email, "Email (Keycloak)")
@@ -709,7 +712,7 @@ internal class UserStoreTest : DatabaseTest(), RunsAsUser {
 
     @Test
     fun `device manager user cannot delete itself`() {
-      DeviceManagerUser(user.userId, authId, parentStore, permissionStore).run {
+      DeviceManagerUser(user.userId, authId, parentFetcher, permissionStore).run {
         assertThrows<AccessDeniedException> { userStore.deleteSelf() }
       }
     }
@@ -886,15 +889,28 @@ internal class UserStoreTest : DatabaseTest(), RunsAsUser {
 
     @Test
     fun `throws exception if no permission to delete funders`() {
+      every { user.canReadUser(inserted.userId) } returns true
       every { user.canDeleteFunder(inserted.userId) } returns false
 
       assertThrows<AccessDeniedException> { userStore.deleteFunderById(inserted.userId) }
     }
 
     @Test
+    fun `throws not-found exception if funder is not readable`() {
+      every { user.canReadUser(inserted.userId) } returns false
+      every { user.canDeleteFunder(inserted.userId) } returns false
+
+      assertThrows<UserNotFoundException> { userStore.deleteFunderById(inserted.userId) }
+    }
+
+    @Test
     fun `throws exception if attempting to delete non-funder users`() {
       val deviceManagerUser = insertUser(type = UserType.DeviceManager)
       val systemUser = insertUser(type = UserType.System)
+
+      every { user.canReadUser(any()) } returns true
+      every { user.canDeleteFunder(deviceManagerUser) } returns true
+      every { user.canDeleteFunder(systemUser) } returns true
 
       assertThrows<AccessDeniedException> { userStore.deleteFunderById(deviceManagerUser) }
       assertThrows<AccessDeniedException> { userStore.deleteFunderById(systemUser) }
@@ -1081,7 +1097,7 @@ internal class UserStoreTest : DatabaseTest(), RunsAsUser {
               funderUser.userId,
               null,
               email.lowercase(),
-              parentStore = parentStore,
+              parentFetcher = parentFetcher,
               permissionStore = permissionStore,
           ),
           funderUser,

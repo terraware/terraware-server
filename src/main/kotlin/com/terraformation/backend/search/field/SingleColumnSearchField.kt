@@ -1,14 +1,19 @@
 package com.terraformation.backend.search.field
 
+import com.terraformation.backend.db.unaccent
 import com.terraformation.backend.search.FieldNode
 import org.jooq.Condition
 import org.jooq.Field
 import org.jooq.Record
 import org.jooq.impl.DSL
 
-/** Base class for fields that map to a single database column. */
+/** Base class for fields that map to a single database column or expression. */
 abstract class SingleColumnSearchField<T : Any> : SearchField {
-  abstract val databaseField: Field<T?>
+  /** Returns the column or expression for a particular instance of this field's [table]. */
+  abstract val getDatabaseField: DatabaseFieldSupplier<T>
+
+  /** The column or expression on the instance of [table] that this field is bound to. */
+  val databaseField: Field<T?> by lazy { getDatabaseField(table.fromTable) }
 
   abstract fun getCondition(fieldNode: FieldNode): Condition?
 
@@ -35,17 +40,24 @@ abstract class SingleColumnSearchField<T : Any> : SearchField {
         other.table == table
   }
 
-  protected fun phaseMatchCondition(values: List<String>): Condition =
-      DSL.or(
-          values.flatMap {
-            listOf(
-                databaseField.likeIgnoreCase(it), // Exact match with phrase
-                databaseField.likeIgnoreCase("% $it %"), // phrase in the middle
-                databaseField.likeIgnoreCase("$it %"), // phrase as a prefix
-                databaseField.likeIgnoreCase("% $it"), // phrase as a suffix
-            )
-          }
-      )
+  protected fun phraseMatchCondition(values: List<String>, rawField: Field<String?>): Condition {
+    val field = DSL.lower(rawField).unaccent()
+    val prefix = DSL.value("% ")
+    val suffix = DSL.value(" %")
+
+    return DSL.or(
+        values
+            .map { DSL.lower(it).unaccent() }
+            .flatMap { value ->
+              listOf(
+                  field.likeIgnoreCase(value), // Exact match with phrase
+                  field.likeIgnoreCase(DSL.concat(prefix, value, suffix)), // phrase in the middle
+                  field.likeIgnoreCase(DSL.concat(value, suffix)), // phrase as a prefix
+                  field.likeIgnoreCase(DSL.concat(prefix, value)), // phrase as a suffix
+              )
+            }
+    )
+  }
 
   /**
    * Returns a Condition for a range query on a field with a data type that is compatible with the

@@ -223,7 +223,8 @@ data class GetParticipantProjectSpeciesResponsePayload(
 data class ParticipantProjectForSpeciesPayload(
     @Schema(
         description =
-            "This deliverable ID is associated to the active or most recent cohort module, if available."
+            "This deliverable ID is associated with the project's active or most recent module, " +
+                "if any."
     )
     val deliverableId: DeliverableId?,
     val participantProjectSpeciesId: ParticipantProjectSpeciesId,
@@ -260,7 +261,7 @@ data class SpeciesForParticipantProjectPayload(
   ) : this(
       participantProjectSpecies = ParticipantProjectSpeciesPayload(model.participantProjectSpecies),
       project = ProjectPayload(model.project),
-      species = SpeciesResponseElement(model.species, null),
+      species = SpeciesResponseElement(model.species, null, emptyMap()),
   )
 }
 

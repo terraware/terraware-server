@@ -30,7 +30,10 @@ import com.terraformation.backend.db.nursery.tables.pojos.BatchDetailsHistorySub
 import com.terraformation.backend.db.nursery.tables.pojos.BatchQuantityHistoryRow
 import com.terraformation.backend.db.nursery.tables.pojos.BatchWithdrawalsRow
 import com.terraformation.backend.db.nursery.tables.pojos.WithdrawalsRow
+import com.terraformation.backend.db.seedbank.AccessionId
 import com.terraformation.backend.log.perClassLogger
+import com.terraformation.backend.nursery.db.BatchStore
+import com.terraformation.backend.seedbank.db.AccessionStore
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.media.Schema
 import java.time.Instant
@@ -44,11 +47,13 @@ import org.springframework.web.bind.annotation.RestController
 @RestController
 @RequestMapping("/api/v1/nursery/batches/{batchId}/history")
 class BatchesHistoryController(
+    private val accessionStore: AccessionStore,
     private val batchDetailsHistoryDao: BatchDetailsHistoryDao,
     private val batchDetailsHistorySubLocationsDao: BatchDetailsHistorySubLocationsDao,
     private val batchPhotosDao: BatchPhotosDao,
     private val batchQuantityHistoryDao: BatchQuantityHistoryDao,
     private val batchWithdrawalsDao: BatchWithdrawalsDao,
+    private val batchStore: BatchStore,
     private val withdrawalsDao: WithdrawalsDao,
 ) {
   private val log = perClassLogger()
@@ -72,13 +77,12 @@ class BatchesHistoryController(
         batchDetailsHistorySubLocationsDao
             .fetchByBatchDetailsHistoryId(*detailsHistoryRows.map { it.id!! }.toTypedArray())
             .groupBy { it.batchDetailsHistoryId!! }
-    val detailsPayloads =
-        detailsHistoryRows.map { detailsHistoryRow ->
-          BatchHistoryDetailsEditedPayload(
-              detailsHistoryRow,
-              detailsSubLocations[detailsHistoryRow.id],
-          )
-        }
+    val detailsPayloads = detailsHistoryRows.map { detailsHistoryRow ->
+      BatchHistoryDetailsEditedPayload(
+          detailsHistoryRow,
+          detailsSubLocations[detailsHistoryRow.id],
+      )
+    }
 
     val incomingBatchWithdrawals =
         batchWithdrawalsDao.fetchByDestinationBatchId(batchId).associateBy { it.withdrawalId!! }
@@ -89,54 +93,81 @@ class BatchesHistoryController(
     val outgoingBatchWithdrawals =
         batchWithdrawalsDao.fetchByBatchId(batchId).associateBy { it.withdrawalId!! }
     val outgoingWithdrawals =
-        withdrawalsDao.fetchById(*outgoingBatchWithdrawals.keys.toTypedArray()).associateBy {
-          it.id!!
-        }
+        batchStore
+            .fetchWithdrawalsWithCustomPurposes(batchId, outgoingBatchWithdrawals.keys)
+            .associateBy {
+              it.withdrawal.id!!
+            }
 
     val quantityHistory = batchQuantityHistoryDao.fetchByBatchId(batchId)
-    val quantityPayloads =
-        quantityHistory.map { quantityHistoryRow ->
-          val withdrawalId = quantityHistoryRow.withdrawalId
-          val incomingBatchWithdrawal = incomingBatchWithdrawals[withdrawalId]
-          val incomingWithdrawal =
-              incomingBatchWithdrawal?.withdrawalId?.let { incomingWithdrawals[it] }
-          val outgoingBatchWithdrawal = outgoingBatchWithdrawals[withdrawalId]
-          val outgoingWithdrawal =
-              outgoingBatchWithdrawal?.withdrawalId?.let { outgoingWithdrawals[it] }
+    val accessionNumbers =
+        accessionStore.fetchAccessionNumbers(quantityHistory.mapNotNull { it.accessionId })
 
-          when {
-            incomingBatchWithdrawal != null && incomingWithdrawal != null -> {
-              BatchHistoryIncomingWithdrawalPayload(
-                  quantityHistoryRow,
-                  incomingBatchWithdrawal,
-                  incomingWithdrawal,
-              )
-            }
-            outgoingBatchWithdrawal != null && outgoingWithdrawal != null -> {
-              BatchHistoryOutgoingWithdrawalPayload(
-                  quantityHistoryRow,
-                  outgoingBatchWithdrawal,
-                  outgoingWithdrawal,
-              )
-            }
-            quantityHistoryRow.historyTypeId == BatchQuantityHistoryType.StatusChanged -> {
-              BatchHistoryStatusChangedPayload(quantityHistoryRow)
-            }
-            else -> {
-              BatchHistoryQuantityEditedPayload(quantityHistoryRow)
-            }
-          }
-        }
+    val quantityPayloads = quantityHistory.map { quantityHistoryRow ->
+      val withdrawalId = quantityHistoryRow.withdrawalId
+      val incomingBatchWithdrawal = incomingBatchWithdrawals[withdrawalId]
+      val incomingWithdrawal =
+          incomingBatchWithdrawal?.withdrawalId?.let { incomingWithdrawals[it] }
+      val outgoingBatchWithdrawal = outgoingBatchWithdrawals[withdrawalId]
+      val outgoingWithdrawal =
+          outgoingBatchWithdrawal?.withdrawalId?.let { outgoingWithdrawals[it] }
 
-    val batchPhotos = batchPhotosDao.fetchByBatchId(batchId)
-    val photoCreatedPayloads =
-        batchPhotos.map { batchPhotosRow ->
-          BatchHistoryPhotoCreatedPayload(
-              batchPhotosRow.createdBy!!,
-              batchPhotosRow.createdTime!!,
-              batchPhotosRow.fileId,
+      when {
+        quantityHistoryRow.historyTypeId == BatchQuantityHistoryType.Computed &&
+            quantityHistoryRow.accessionId != null -> {
+          BatchHistoryAddedFromAccessionPayload(
+              quantityHistoryRow,
+              accessionNumbers.getValue(quantityHistoryRow.accessionId!!),
           )
         }
+
+        incomingBatchWithdrawal != null && incomingWithdrawal != null -> {
+          BatchHistoryIncomingWithdrawalPayload(
+              quantityHistoryRow,
+              incomingBatchWithdrawal,
+              incomingWithdrawal,
+          )
+        }
+        outgoingBatchWithdrawal != null && outgoingWithdrawal != null -> {
+          BatchHistoryOutgoingWithdrawalPayload(
+              quantityHistoryRow,
+              outgoingBatchWithdrawal,
+              outgoingWithdrawal.withdrawal,
+              outgoingWithdrawal.customPurpose,
+          )
+        }
+        quantityHistoryRow.historyTypeId == BatchQuantityHistoryType.StatusChanged -> {
+          BatchHistoryStatusChangedPayload(quantityHistoryRow)
+        }
+        else -> {
+          BatchHistoryQuantityEditedPayload(quantityHistoryRow)
+        }
+      }
+    }
+
+    val quantityHistoryWithdrawalIds = quantityHistory.mapNotNull { it.withdrawalId }.toSet()
+
+    val backdatedWithdrawalPayloads =
+        outgoingWithdrawals
+            .filterKeys { it !in quantityHistoryWithdrawalIds }
+            .values
+            .map { outgoingWithdrawal ->
+              BatchHistoryOutgoingWithdrawalPayload(
+                  null,
+                  outgoingBatchWithdrawals.getValue(outgoingWithdrawal.withdrawal.id!!),
+                  outgoingWithdrawal.withdrawal,
+                  outgoingWithdrawal.customPurpose,
+              )
+            }
+
+    val batchPhotos = batchPhotosDao.fetchByBatchId(batchId)
+    val photoCreatedPayloads = batchPhotos.map { batchPhotosRow ->
+      BatchHistoryPhotoCreatedPayload(
+          batchPhotosRow.createdBy!!,
+          batchPhotosRow.createdTime!!,
+          batchPhotosRow.fileId,
+      )
+    }
     val photoDeletedPayloads =
         batchPhotos
             .filter { it.deletedTime != null }
@@ -148,7 +179,14 @@ class BatchesHistoryController(
             }
 
     val historyPayloads =
-        (detailsPayloads + quantityPayloads + photoCreatedPayloads + photoDeletedPayloads)
+        listOf(
+                detailsPayloads,
+                quantityPayloads,
+                photoCreatedPayloads,
+                photoDeletedPayloads,
+                backdatedWithdrawalPayloads,
+            )
+            .flatten()
             .sortedWith { a, b ->
               if (a.version != null && b.version != null) {
                 a.version!! - b.version!!
@@ -176,6 +214,7 @@ sealed interface BatchHistoryPayloadCommonProps {
     allOf = [BatchHistoryPayloadCommonProps::class],
     oneOf =
         [
+            BatchHistoryAddedFromAccessionPayload::class,
             BatchHistoryDetailsEditedPayload::class,
             BatchHistoryIncomingWithdrawalPayload::class,
             BatchHistoryOutgoingWithdrawalPayload::class,
@@ -273,6 +312,7 @@ data class BatchHistoryQuantityEditedPayload(
     override val createdTime: Instant,
     val germinatingQuantity: Int,
     val hardeningOffQuantity: Int,
+    val notes: String?,
     val readyQuantity: Int,
     override val version: Int,
 ) : BatchHistoryPayload, BatchHistoryPayloadCommonProps {
@@ -284,6 +324,7 @@ data class BatchHistoryQuantityEditedPayload(
       createdTime = row.createdTime!!,
       germinatingQuantity = row.germinatingQuantity!!,
       hardeningOffQuantity = row.hardeningOffQuantity!!,
+      notes = row.notes,
       readyQuantity = row.readyQuantity!!,
       version = row.version!!,
   )
@@ -331,6 +372,35 @@ data class BatchHistoryStatusChangedPayload(
     @Schema(allowableValues = ["StatusChanged"]) get() = "StatusChanged"
 }
 
+@JsonTypeName("AddedFromAccession")
+@Schema(
+    allOf = [BatchHistoryPayloadCommonProps::class],
+    description = "A transfer from a seed bank that added germinating seedlings to this batch.",
+)
+data class BatchHistoryAddedFromAccessionPayload(
+    val accessionId: AccessionId,
+    val accessionNumber: String,
+    override val createdBy: UserId,
+    override val createdTime: Instant,
+    val germinatingQuantity: Int,
+    override val version: Int,
+) : BatchHistoryPayload, BatchHistoryPayloadCommonProps {
+  constructor(
+      historyRow: BatchQuantityHistoryRow,
+      accessionNumber: String,
+  ) : this(
+      accessionId = historyRow.accessionId!!,
+      accessionNumber = accessionNumber,
+      createdBy = historyRow.createdBy!!,
+      createdTime = historyRow.createdTime!!,
+      germinatingQuantity = historyRow.germinatingQuantity!!,
+      version = historyRow.version!!,
+  )
+
+  val type
+    @Schema(allowableValues = ["AddedFromAccession"]) get() = "AddedFromAccession"
+}
+
 @JsonTypeName("IncomingWithdrawal")
 @Schema(
     allOf = [BatchHistoryPayloadCommonProps::class],
@@ -345,24 +415,24 @@ data class BatchHistoryIncomingWithdrawalPayload(
     val germinatingQuantityAdded: Int,
     val hardeningOffQuantityAdded: Int = 0,
     val readyQuantityAdded: Int,
-    override val version: Int,
+    override val version: Int?,
     val withdrawalId: WithdrawalId,
     val withdrawnDate: LocalDate,
 ) : BatchHistoryPayload, BatchHistoryPayloadCommonProps {
   constructor(
-      historyRow: BatchQuantityHistoryRow,
+      historyRow: BatchQuantityHistoryRow?,
       batchWithdrawalsRow: BatchWithdrawalsRow,
       withdrawalsRow: WithdrawalsRow,
   ) : this(
       activeGrowthQuantityAdded = batchWithdrawalsRow.activeGrowthQuantityWithdrawn!!,
-      createdBy = historyRow.createdBy!!,
-      createdTime = historyRow.createdTime!!,
+      createdBy = historyRow?.createdBy ?: withdrawalsRow.createdBy!!,
+      createdTime = historyRow?.createdTime ?: withdrawalsRow.createdTime!!,
       fromBatchId = batchWithdrawalsRow.batchId!!,
       germinatingQuantityAdded = batchWithdrawalsRow.germinatingQuantityWithdrawn!!,
       hardeningOffQuantityAdded = batchWithdrawalsRow.hardeningOffQuantityWithdrawn!!,
       readyQuantityAdded = batchWithdrawalsRow.readyQuantityWithdrawn!!,
-      version = historyRow.version!!,
-      withdrawalId = historyRow.withdrawalId!!,
+      version = historyRow?.version,
+      withdrawalId = batchWithdrawalsRow.withdrawalId!!,
       withdrawnDate = withdrawalsRow.withdrawnDate!!,
   )
 
@@ -384,27 +454,31 @@ data class BatchHistoryOutgoingWithdrawalPayload(
     val activeGrowthQuantityWithdrawn: Int,
     override val createdBy: UserId,
     override val createdTime: Instant,
+    @Schema(description = "If purpose is Other, an optional custom purpose.")
+    val customPurpose: String?,
     val germinatingQuantityWithdrawn: Int,
     val hardeningOffQuantity: Int = 0,
     val purpose: WithdrawalPurpose,
     val readyQuantityWithdrawn: Int,
-    override val version: Int,
+    override val version: Int?,
     val withdrawalId: WithdrawalId,
     val withdrawnDate: LocalDate,
 ) : BatchHistoryPayload, BatchHistoryPayloadCommonProps {
   constructor(
-      historyRow: BatchQuantityHistoryRow,
+      historyRow: BatchQuantityHistoryRow?,
       batchWithdrawalsRow: BatchWithdrawalsRow,
       withdrawalsRow: WithdrawalsRow,
+      customPurpose: String?,
   ) : this(
       activeGrowthQuantityWithdrawn = batchWithdrawalsRow.activeGrowthQuantityWithdrawn!!,
-      createdBy = historyRow.createdBy!!,
-      createdTime = historyRow.createdTime!!,
+      createdBy = historyRow?.createdBy ?: withdrawalsRow.createdBy!!,
+      createdTime = historyRow?.createdTime ?: withdrawalsRow.createdTime!!,
+      customPurpose = customPurpose,
       germinatingQuantityWithdrawn = batchWithdrawalsRow.germinatingQuantityWithdrawn!!,
       hardeningOffQuantity = batchWithdrawalsRow.hardeningOffQuantityWithdrawn!!,
       purpose = withdrawalsRow.purposeId!!,
       readyQuantityWithdrawn = batchWithdrawalsRow.readyQuantityWithdrawn!!,
-      version = historyRow.version!!,
+      version = historyRow?.version,
       withdrawalId = batchWithdrawalsRow.withdrawalId!!,
       withdrawnDate = withdrawalsRow.withdrawnDate!!,
   )

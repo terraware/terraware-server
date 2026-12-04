@@ -20,6 +20,8 @@ import com.terraformation.backend.search.SearchTable
 import com.terraformation.backend.search.SublistField
 import com.terraformation.backend.search.field.AgeField
 import com.terraformation.backend.search.field.SearchField
+import com.terraformation.backend.search.field.column
+import com.terraformation.backend.search.field.columnSupplier
 import com.terraformation.backend.seedbank.model.AccessionActive
 import com.terraformation.backend.seedbank.model.toActiveEnum
 import java.time.Clock
@@ -30,6 +32,7 @@ import org.jooq.Condition
 import org.jooq.Field
 import org.jooq.OrderField
 import org.jooq.Record
+import org.jooq.Table
 import org.jooq.TableField
 import org.jooq.impl.DSL
 
@@ -42,41 +45,37 @@ class AccessionsTable(private val tables: SearchTables, private val clock: Clock
       listOf(
           countries.asSingleValueSublist(
               "collectionSiteCountry",
-              ACCESSIONS.COLLECTION_SITE_COUNTRY_CODE.eq(COUNTRIES.CODE),
-              isRequired = false,
+              ACCESSIONS.COLLECTION_SITE_COUNTRY_CODE,
+              COUNTRIES.CODE,
           ),
           accessionCollectors.asMultiValueSublist(
               "collectors",
-              ACCESSIONS.ID.eq(ACCESSION_COLLECTORS.ACCESSION_ID),
+              ACCESSIONS.ID,
+              ACCESSION_COLLECTORS.ACCESSION_ID,
           ),
-          bags.asMultiValueSublist("bags", ACCESSIONS.ID.eq(BAGS.ACCESSION_ID)),
-          facilities.asSingleValueSublist("facility", ACCESSIONS.FACILITY_ID.eq(FACILITIES.ID)),
+          bags.asMultiValueSublist("bags", ACCESSIONS.ID, BAGS.ACCESSION_ID),
+          facilities.asSingleValueSublist("facility", ACCESSIONS.FACILITY_ID, FACILITIES.ID),
           geolocations.asMultiValueSublist(
               "geolocations",
-              ACCESSIONS.ID.eq(GEOLOCATIONS.ACCESSION_ID),
+              ACCESSIONS.ID,
+              GEOLOCATIONS.ACCESSION_ID,
           ),
-          projects.asSingleValueSublist(
-              "project",
-              ACCESSIONS.PROJECT_ID.eq(PROJECTS.ID),
-              isRequired = false,
-          ),
-          species.asSingleValueSublist(
-              "species",
-              ACCESSIONS.SPECIES_ID.eq(SPECIES.ID),
-              isRequired = false,
-          ),
+          projects.asSingleValueSublist("project", ACCESSIONS.PROJECT_ID, PROJECTS.ID),
+          species.asSingleValueSublist("species", ACCESSIONS.SPECIES_ID, SPECIES.ID),
           subLocations.asSingleValueSublist(
               "subLocation",
-              ACCESSIONS.SUB_LOCATION_ID.eq(SUB_LOCATIONS.ID),
-              isRequired = false,
+              ACCESSIONS.SUB_LOCATION_ID,
+              SUB_LOCATIONS.ID,
           ),
           viabilityTests.asMultiValueSublist(
               "viabilityTests",
-              ACCESSIONS.ID.eq(VIABILITY_TESTS.ACCESSION_ID),
+              ACCESSIONS.ID,
+              VIABILITY_TESTS.ACCESSION_ID,
           ),
           withdrawals.asMultiValueSublist(
               "withdrawals",
-              ACCESSIONS.ID.eq(WITHDRAWALS.ACCESSION_ID),
+              ACCESSIONS.ID,
+              WITHDRAWALS.ACCESSION_ID,
           ),
       )
     }
@@ -86,11 +85,12 @@ class AccessionsTable(private val tables: SearchTables, private val clock: Clock
   override val fields: List<SearchField> by lazy {
     listOf(
         upperCaseTextField("accessionNumber", ACCESSIONS.NUMBER),
-        ActiveField("active"),
+        ActiveField("active", this),
         ageField("ageMonths", ACCESSIONS.COLLECTED_DATE, AgeField.MonthGranularity, clock),
         ageField("ageYears", ACCESSIONS.COLLECTED_DATE, AgeField.YearGranularity, clock),
         aliasField("bagNumber", "bags_number"),
         dateField("collectedDate", ACCESSIONS.COLLECTED_DATE),
+        timestampField("collectedTime", ACCESSIONS.COLLECTED_TIME),
         textField("collectionSiteCity", ACCESSIONS.COLLECTION_SITE_CITY),
         textField("collectionSiteCountryCode", ACCESSIONS.COLLECTION_SITE_COUNTRY_CODE),
         textField(
@@ -98,11 +98,16 @@ class AccessionsTable(private val tables: SearchTables, private val clock: Clock
             ACCESSIONS.COLLECTION_SITE_COUNTRY_SUBDIVISION,
         ),
         textField("collectionSiteLandowner", ACCESSIONS.COLLECTION_SITE_LANDOWNER),
-        textField("collectionSiteName", ACCESSIONS.COLLECTION_SITE_NAME),
+        textField(
+            "collectionSiteName",
+            ACCESSIONS.COLLECTION_SITE_NAME,
+            collation = "en-x-icu",
+        ),
         textField("collectionSiteNotes", ACCESSIONS.COLLECTION_SITE_NOTES),
         enumField("collectionSource", ACCESSIONS.COLLECTION_SOURCE_ID),
+        timestampField("createdTime", ACCESSIONS.CREATED_TIME),
         dateField("dryingEndDate", ACCESSIONS.DRYING_END_DATE),
-        integerField("estimatedCount", ACCESSIONS.EST_SEED_COUNT),
+        longField("estimatedCount", ACCESSIONS.EST_SEED_COUNT),
         *weightFields(
             "estimatedWeight",
             ACCESSIONS.EST_WEIGHT_QUANTITY,
@@ -124,7 +129,7 @@ class AccessionsTable(private val tables: SearchTables, private val clock: Clock
         aliasField("speciesName", "species_scientificName"),
         enumField("state", ACCESSIONS.STATE_ID),
         integerField("totalViabilityPercent", ACCESSIONS.TOTAL_VIABILITY_PERCENT),
-        integerField("totalWithdrawnCount", ACCESSIONS.TOTAL_WITHDRAWN_COUNT),
+        longField("totalWithdrawnCount", ACCESSIONS.TOTAL_WITHDRAWN_COUNT),
         *weightFields(
             "totalWithdrawnWeight",
             ACCESSIONS.TOTAL_WITHDRAWN_WEIGHT_QUANTITY,
@@ -141,8 +146,8 @@ class AccessionsTable(private val tables: SearchTables, private val clock: Clock
     )
   }
 
-  override fun conditionForVisibility(): Condition {
-    return ACCESSIONS.FACILITY_ID.`in`(currentUser().facilityRoles.keys)
+  override fun conditionForVisibility(table: Table<*>): Condition {
+    return table.column(ACCESSIONS.FACILITY_ID).`in`(currentUser().facilityRoles.keys)
   }
 
   override val defaultOrderFields: List<OrderField<*>>
@@ -152,16 +157,20 @@ class AccessionsTable(private val tables: SearchTables, private val clock: Clock
    * Implements the `active` field. This field doesn't actually exist in the database; it is derived
    * from the `state` field.
    */
-  inner class ActiveField(override val fieldName: String, override val localize: Boolean = true) :
-      SearchField {
+  class ActiveField(
+      override val fieldName: String,
+      override val table: SearchTable,
+      override val localize: Boolean = true,
+  ) : SearchField {
     private val activeStrings = ConcurrentHashMap<Locale, String>()
     private val inactiveStrings = ConcurrentHashMap<Locale, String>()
 
-    override val table: SearchTable
-      get() = this@AccessionsTable
+    private val stateIdField: Field<AccessionState?> by lazy {
+      columnSupplier(ACCESSIONS.STATE_ID)(table.fromTable)
+    }
 
     override val selectFields
-      get() = listOf(ACCESSIONS.STATE_ID)
+      get() = listOf(stateIdField)
 
     override val possibleValues = AccessionActive::class.java.enumConstants!!.map { "$it" }
 
@@ -184,25 +193,29 @@ class AccessionsTable(private val tables: SearchTables, private val clock: Clock
       } else {
         // Filter for all the states that map to a requested active value.
         val states = AccessionState.entries.filter { it.toActiveEnum() in values }
-        listOf(ACCESSIONS.STATE_ID.`in`(states))
+        listOf(stateIdField.`in`(states))
       }
     }
 
     override fun computeValue(record: Record): String? {
-      return record[ACCESSIONS.STATE_ID]?.toActiveEnum()?.render()
+      return record[stateIdField]?.toActiveEnum()?.render()
     }
 
     override val orderByField: Field<*>
       get() =
-          DSL.case_(ACCESSIONS.STATE_ID)
+          DSL.case_(stateIdField)
               .mapValues(AccessionState.entries.associateWith { it?.toActiveEnum()?.render() })
 
     override fun raw(): SearchField? {
       return if (localize) {
-        ActiveField(rawFieldName(), false)
+        ActiveField(rawFieldName(), table, false)
       } else {
         null
       }
+    }
+
+    override fun withTable(newTable: SearchTable): SearchField {
+      return ActiveField(fieldName, newTable, localize)
     }
 
     override fun toString() = fieldName

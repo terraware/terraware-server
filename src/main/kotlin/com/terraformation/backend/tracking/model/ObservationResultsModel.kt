@@ -19,16 +19,43 @@ import com.terraformation.backend.db.tracking.RecordedPlantStatus
 import com.terraformation.backend.db.tracking.RecordedSpeciesCertainty
 import com.terraformation.backend.db.tracking.StratumId
 import com.terraformation.backend.db.tracking.SubstratumId
-import com.terraformation.backend.util.HECTARES_PER_PLOT
 import java.math.BigDecimal
-import java.math.RoundingMode
 import java.time.Instant
 import java.time.LocalDate
-import kotlin.math.max
-import kotlin.math.roundToInt
-import kotlin.math.sqrt
 import org.locationtech.jts.geom.Point
 import org.locationtech.jts.geom.Polygon
+
+/**
+ * Biomass statistics for a completed monitoring plot, or for a stratum in a non-ad-hoc observation,
+ * in a biomass measurements or baseline survey observation. Only live trees and shrubs are counted;
+ * a multi-trunk tree counts as one tree in [numTrees] and [treesPerHectare], and as one large tree
+ * in [numLargeTrees] if any of its live trunks has diameter at breast height of at least 70 cm.
+ * Height and diameter measurements use one value per live trunk.
+ *
+ * Stratum values are aggregated from the stratum's completed observation plots and are null until
+ * the observation is completed or ended. A plot's values are the same as aggregating that single
+ * plot, so [numPlotsObserved] is 1 for a completed plot.
+ */
+data class BiomassStatsModel(
+    val maxTreeDbhCm: BigDecimal?,
+    val maxTreeHeightM: BigDecimal?,
+    val meanHerbaceousCoverPercent: BigDecimal?,
+    /** For strata, the mean of the plots' mean DBHs, not a pooled mean across trees. */
+    val meanTreeDbhCm: BigDecimal?,
+    /** For strata, the mean of the plots' mean heights, not a pooled mean across trees. */
+    val meanTreeHeightM: BigDecimal?,
+    val minTreeDbhCm: BigDecimal?,
+    val minTreeHeightM: BigDecimal?,
+    val numLargeTrees: Int?,
+    /** Number of completed plots the values were computed from. */
+    val numPlotsObserved: Int?,
+    val numShrubSpecies: Int?,
+    val numShrubs: Int?,
+    val numTreeSpecies: Int?,
+    val numTrees: Int?,
+    val shrubsPerHectare: BigDecimal?,
+    val treesPerHectare: BigDecimal?,
+)
 
 data class ObservationMonitoringPlotMediaModel(
     val caption: String?,
@@ -51,13 +78,13 @@ data class ObservationSpeciesResultsModel(
     /**
      * Number of live plants observed in monitoring plots in the latest observations. If this is for
      * a stratum or site, it may also include past observations (excluding ad-hoc) if the latest
-     * observation doesn't include all subareas.
+     * observation doesn't include all subareas. For scheduled biomass, only this observation's live
+     * plants are included.
      */
     val latestLive: Int,
     /**
      * Number of live plants observed in permanent plots in this observation, not including existing
-     * plants. 0 if this is a plot-level result for a temporary monitoring plot. Used in the
-     * survival rate calculation.
+     * plants. 0 if this is a plot-level result for a temporary monitoring plot.
      */
     val permanentLive: Int,
     /** Species ID if certainty is Known. */
@@ -65,11 +92,12 @@ data class ObservationSpeciesResultsModel(
     /** User-supplied species name if certainty is Other. */
     val speciesName: String?,
     /**
-     * Percentage of plants in permanent monitoring plots that are still alive since the t0 point.
-     * If there are no permanent monitoring plots (or if this is a plot-level result for a temporary
-     * monitoring plot) this will be null. The survival rate is calculated using [permanentLive] and
-     * [t0Density]. Existing plants are not included in the survival rate because the intent is to
-     * track the health of plants that were introduced to the site.
+     * Percentage of plants that are still alive since the t0 point, as a fraction of [t0Density].
+     * Only live plants in monitoring plots that have t0 data for this species are counted; a plot
+     * without t0 data contributes to neither the numerator nor the denominator. Temporary plots
+     * count only if the planting site includes them in survival rates. Null if no plot has t0 data
+     * for this species. Existing plants are not included in the survival rate because the intent is
+     * to track the health of plants that were introduced to the site.
      */
     val survivalRate: Int? = null,
     /** Plant Density for this species at the t0 point. */
@@ -77,7 +105,7 @@ data class ObservationSpeciesResultsModel(
     val totalDead: Int,
     val totalExisting: Int,
     val totalLive: Int,
-    /** Total number of live and existing plants of this species. */
+    /** Total number of live, dead, and existing plants of this species. */
     val totalPlants: Int,
 )
 
@@ -90,7 +118,7 @@ interface BaseMonitoringResult {
    * Estimated planting density for the region based on the observed planting densities of
    * monitoring plots.
    */
-  val plantingDensity: Int
+  val plantingDensity: Int?
 
   /** List of species result used for this rollup */
   val species: List<ObservationSpeciesResultsModel>
@@ -107,22 +135,27 @@ interface BaseMonitoringResult {
    * Total number of plants recorded. Includes all plants, regardless of live/dead status or
    * species.
    */
-  val totalPlants: Int
+  val totalPlants: Int?
   /**
-   * Total number of species observed, not counting dead plants. Includes plants with Known and
-   * Other certainties. In the case of Other, each distinct user-supplied species name is counted as
-   * a separate species for purposes of this total.
+   * Total number of species observed. Plant monitoring excludes dead-only species; scheduled
+   * biomass includes them. Includes Known and Other certainties, with each distinct user-supplied
+   * Other species name counted separately.
    */
-  val totalSpecies: Int
+  val totalSpecies: Int?
 }
 
 data class ObservationMonitoringPlotResultsModel(
+    val biomassDetails: ExistingBiomassDetailsModel?,
+    /** Biomass statistics for this plot. Null for plant monitoring observations. */
+    val biomassStats: BiomassStatsModel?,
     val boundary: Polygon,
     val claimedByName: String?,
     val claimedByUserId: UserId?,
     val completedTime: Instant?,
     val conditions: Set<ObservableCondition>,
     val coordinates: List<ObservedPlotCoordinatesModel>,
+    val currentStratumId: StratumId?,
+    val currentSubstratumId: SubstratumId?,
     val elevationMeters: BigDecimal?,
     val isAdHoc: Boolean,
     val isPermanent: Boolean,
@@ -140,11 +173,21 @@ data class ObservationMonitoringPlotResultsModel(
      * because the intent is to track how many of the plants that were introduced to the site are
      * still alive.
      */
-    override val plantingDensity: Int,
+    /** True if these results are stale and waiting to be recalculated. */
+    val pending: Boolean,
+    override val plantingDensity: Int?,
     val plants: List<RecordedPlantModel>?,
     val sizeMeters: Int,
     override val species: List<ObservationSpeciesResultsModel>,
     val status: ObservationPlotStatus,
+    /** Stratum the plot was in at the time of the observation, if it still exists. */
+    val stratumId: StratumId?,
+    /** Name of the stratum the plot was in at the time of the observation, if any. */
+    val stratumName: String?,
+    /** Substratum the plot was in at the time of the observation, if it still exists. */
+    val substratumId: SubstratumId?,
+    /** Name of the substratum the plot was in at the time of the observation, if any. */
+    val substratumName: String?,
     /**
      * If this is a permanent monitoring plot in this observation, percentage of plants of all
      * species that have survived since the t0 point. Existing plants are not counted because the
@@ -155,13 +198,13 @@ data class ObservationMonitoringPlotResultsModel(
      * Total number of plants recorded. Includes all plants, regardless of live/dead status or
      * species.
      */
-    override val totalPlants: Int,
+    override val totalPlants: Int?,
     /**
      * Total number of species observed, not counting dead plants. Includes plants with Known and
      * Other certainties. In the case of Other, each distinct user-supplied species name is counted
      * as a separate species for purposes of this total.
      */
-    override val totalSpecies: Int,
+    override val totalSpecies: Int?,
 ) : BaseMonitoringResult
 
 /**
@@ -169,6 +212,9 @@ data class ObservationMonitoringPlotResultsModel(
  * strata, planting sites).
  */
 interface BaseAggregatedMonitoringResult : BaseMonitoringResult {
+  /** True if at least one monitoring plot in the aggregated area has completed its observation. */
+  val anyPlotsCompleted: Boolean
+
   /**
    * Estimated number of plants in the region based on estimated planting density and area. Only
    * present if all observed substrata in the region have completed planting.
@@ -189,51 +235,77 @@ interface BaseAggregatedMonitoringResult : BaseMonitoringResult {
 }
 
 data class ObservationSubstratumResultsModel(
+    override val anyPlotsCompleted: Boolean,
     val areaHa: BigDecimal,
     val completedTime: Instant?,
     override val estimatedPlants: Int?,
     val monitoringPlots: List<ObservationMonitoringPlotResultsModel>,
     val name: String,
     override val plantingCompleted: Boolean,
-    override val plantingDensity: Int,
+    /** True if these results are stale and waiting to be recalculated. */
+    val pending: Boolean,
+    override val plantingDensity: Int?,
     override val plantingDensityStdDev: Int?,
     override val species: List<ObservationSpeciesResultsModel>,
     val substratumId: SubstratumId?,
     override val survivalRate: Int?,
     override val survivalRateStdDev: Int?,
     val survivalRateIncludesTempPlots: Boolean,
-    override val totalPlants: Int,
-    override val totalSpecies: Int,
+    override val totalPlants: Int?,
+    override val totalSpecies: Int?,
 ) : BaseAggregatedMonitoringResult
 
 data class ObservationStratumResultsModel(
+    override val anyPlotsCompleted: Boolean,
     val areaHa: BigDecimal,
+    /**
+     * Biomass statistics for this stratum. Null for plant monitoring and ad hoc observations; field
+     * values are null until the observation is completed or ended.
+     */
+    val biomassStats: BiomassStatsModel?,
     val completedTime: Instant?,
     override val estimatedPlants: Int?,
     val name: String,
+    /**
+     * Plant density based only on the plots observed in this observation, without carrying forward
+     * last-observed data for substrata that weren't observed. In contrast to [plantingDensity],
+     * which uses each substratum's most recent observation.
+     */
+    val observedDensity: Int? = null,
     override val plantingCompleted: Boolean,
-    override val plantingDensity: Int,
+    /** True if these results are stale and waiting to be recalculated. */
+    val pending: Boolean,
+    override val plantingDensity: Int?,
     override val plantingDensityStdDev: Int?,
     override val species: List<ObservationSpeciesResultsModel>,
     val stratumId: StratumId?,
     val substrata: List<ObservationSubstratumResultsModel>,
     override val survivalRate: Int?,
     override val survivalRateStdDev: Int?,
-    override val totalPlants: Int,
-    override val totalSpecies: Int,
+    override val totalPlants: Int?,
+    override val totalSpecies: Int?,
+    val variability: ObservationStratumVariabilityModel? = null,
 ) : BaseAggregatedMonitoringResult
 
 data class ObservationResultsModel(
     val adHocPlot: ObservationMonitoringPlotResultsModel?,
+    override val anyPlotsCompleted: Boolean,
     val areaHa: BigDecimal?,
-    val biomassDetails: ExistingBiomassDetailsModel?,
     val completedTime: Instant?,
     override val estimatedPlants: Int?,
     val isAdHoc: Boolean,
     val observationId: ObservationId,
     val observationType: ObservationType,
+    /**
+     * Plant density based only on the plots observed in this observation, without carrying forward
+     * last-observed data for substrata that weren't observed. In contrast to [plantingDensity],
+     * which uses each substratum's most recent observation.
+     */
+    val observedDensity: Int? = null,
     override val plantingCompleted: Boolean,
-    override val plantingDensity: Int,
+    /** True if these results are stale and waiting to be recalculated. */
+    val pending: Boolean,
+    override val plantingDensity: Int?,
     override val plantingDensityStdDev: Int?,
     val plantingSiteHistoryId: PlantingSiteHistoryId?,
     val plantingSiteId: PlantingSiteId,
@@ -244,223 +316,9 @@ data class ObservationResultsModel(
     override val survivalRate: Int?,
     val survivalRateIncludesTempPlots: Boolean,
     override val survivalRateStdDev: Int?,
-    override val totalPlants: Int,
-    override val totalSpecies: Int,
+    override val totalPlants: Int?,
+    override val totalSpecies: Int?,
 ) : BaseAggregatedMonitoringResult
-
-data class ObservationStratumRollupResultsModel(
-    val areaHa: BigDecimal,
-    /** Time when the earliest observation in this rollup was completed. */
-    val earliestCompletedTime: Instant,
-    override val estimatedPlants: Int?,
-    /** Time when the latest observation in this rollup was completed. */
-    val latestCompletedTime: Instant,
-    override val plantingCompleted: Boolean,
-    override val plantingDensity: Int,
-    override val plantingDensityStdDev: Int?,
-    override val species: List<ObservationSpeciesResultsModel>,
-    val stratumId: StratumId,
-    /** List of substratum observation results used for this rollup */
-    val substrata: List<ObservationSubstratumResultsModel>,
-    override val survivalRate: Int?,
-    override val survivalRateStdDev: Int?,
-    val survivalRateIncludesTempPlots: Boolean,
-    override val totalPlants: Int,
-    override val totalSpecies: Int,
-) : BaseAggregatedMonitoringResult {
-  companion object {
-    fun of(
-        areaHa: BigDecimal,
-        stratumId: StratumId,
-        /** Must include every substratum in the stratum */
-        substratumResults: Map<SubstratumId, ObservationSubstratumResultsModel?>,
-    ): ObservationStratumRollupResultsModel? {
-      val nonNullSubstratumResults = substratumResults.values.filterNotNull()
-      if (nonNullSubstratumResults.isEmpty()) {
-        return null
-      }
-      val survivalRateIncludesTempPlots =
-          nonNullSubstratumResults.first().survivalRateIncludesTempPlots
-
-      val plantingCompleted = substratumResults.values.none { it == null || !it.plantingCompleted }
-
-      val completedMonitoringPlots =
-          nonNullSubstratumResults
-              .flatMap { it.monitoringPlots }
-              .filter { it.status == ObservationPlotStatus.Completed }
-      val species =
-          nonNullSubstratumResults
-              .map { it.species }
-              .reduce { acc, species -> acc.unionSpecies(species, survivalRateIncludesTempPlots) }
-
-      val totalLiveSpeciesExceptUnknown =
-          species.count {
-            it.certainty != RecordedSpeciesCertainty.Unknown &&
-                (it.totalLive + it.totalExisting) > 0
-          }
-
-      val completedPlotsPlantingDensities = completedMonitoringPlots.map { it.plantingDensity }
-      val plantingDensity =
-          if (completedPlotsPlantingDensities.isNotEmpty()) {
-            completedPlotsPlantingDensities.average().roundToInt()
-          } else {
-            0
-          }
-      val plantingDensityStdDev = completedPlotsPlantingDensities.calculateStandardDeviation()
-
-      val estimatedPlants =
-          if (plantingCompleted) {
-            areaHa.toDouble() * plantingDensity
-          } else {
-            null
-          }
-
-      val survivalRateSubstrata =
-          nonNullSubstratumResults.filter { substratum ->
-            substratum.monitoringPlots.any { survivalRateIncludesTempPlots || it.isPermanent }
-          }
-      val survivalRate =
-          if (
-              survivalRateSubstrata.isNotEmpty() &&
-                  survivalRateSubstrata.all { it.survivalRate != null }
-          )
-              species.calculateSurvivalRate(survivalRateIncludesTempPlots)
-          else null
-      val survivalRateStdDev =
-          if (survivalRate != null)
-              completedMonitoringPlots
-                  .mapNotNull { plot ->
-                    plot.survivalRate?.let { survivalRate ->
-                      val sumDensity = plot.species.mapNotNull { it.t0Density }.sumOf { it }
-                      survivalRate to sumDensity.toDouble()
-                    }
-                  }
-                  .calculateWeightedStandardDeviation()
-          else null
-
-      return ObservationStratumRollupResultsModel(
-          areaHa = areaHa,
-          earliestCompletedTime = completedMonitoringPlots.minOf { it.completedTime!! },
-          estimatedPlants = estimatedPlants?.roundToInt(),
-          latestCompletedTime = completedMonitoringPlots.maxOf { it.completedTime!! },
-          plantingCompleted = plantingCompleted,
-          plantingDensity = plantingDensity,
-          plantingDensityStdDev = plantingDensityStdDev,
-          species = species,
-          stratumId = stratumId,
-          substrata = nonNullSubstratumResults,
-          survivalRate = survivalRate,
-          survivalRateStdDev = survivalRateStdDev,
-          survivalRateIncludesTempPlots = survivalRateIncludesTempPlots,
-          totalPlants = species.sumOf { it.totalLive + it.totalDead },
-          totalSpecies = totalLiveSpeciesExceptUnknown,
-      )
-    }
-  }
-}
-
-data class ObservationRollupResultsModel(
-    /** Time when the earliest observation in this rollup was completed. */
-    val earliestCompletedTime: Instant,
-    override val estimatedPlants: Int?,
-    /** Time when the latest observation in this rollup was completed. */
-    val latestCompletedTime: Instant,
-    override val plantingCompleted: Boolean,
-    override val plantingDensity: Int,
-    override val plantingDensityStdDev: Int?,
-    val plantingSiteId: PlantingSiteId,
-    /** List of species result used for this rollup */
-    override val species: List<ObservationSpeciesResultsModel>,
-    /** List of substratum observation results used for this rollup */
-    val strata: List<ObservationStratumRollupResultsModel>,
-    override val survivalRate: Int?,
-    override val survivalRateStdDev: Int?,
-    override val totalPlants: Int,
-    override val totalSpecies: Int,
-) : BaseAggregatedMonitoringResult {
-  companion object {
-    fun of(
-        plantingSiteId: PlantingSiteId,
-        /** Must include every stratum in the planting site */
-        stratumResults: Map<StratumId, ObservationStratumRollupResultsModel?>,
-    ): ObservationRollupResultsModel? {
-      val nonNullStratumResults = stratumResults.values.filterNotNull()
-      if (nonNullStratumResults.isEmpty()) {
-        return null
-      }
-      val survivalRateIncludesTempPlots =
-          nonNullStratumResults.first().survivalRateIncludesTempPlots
-
-      val plantingCompleted = stratumResults.values.none { it == null || !it.plantingCompleted }
-
-      val monitoringPlots =
-          nonNullStratumResults.flatMap { stratum ->
-            stratum.substrata.flatMap { it.monitoringPlots }
-          }
-      val species =
-          nonNullStratumResults
-              .map { it.species }
-              .reduce { acc, species -> acc.unionSpecies(species, survivalRateIncludesTempPlots) }
-
-      val totalLiveSpeciesExceptUnknown =
-          species.count {
-            it.certainty != RecordedSpeciesCertainty.Unknown &&
-                (it.totalLive + it.totalExisting) > 0
-          }
-
-      val completedPlotsPlantingDensities =
-          monitoringPlots
-              .filter { it.status == ObservationPlotStatus.Completed }
-              .map { it.plantingDensity }
-      val plantingDensity =
-          if (completedPlotsPlantingDensities.isNotEmpty()) {
-            completedPlotsPlantingDensities.average().roundToInt()
-          } else {
-            0
-          }
-      val plantingDensityStdDev = completedPlotsPlantingDensities.calculateStandardDeviation()
-
-      val estimatedPlants =
-          if (plantingCompleted) {
-            nonNullStratumResults.sumOf { it.estimatedPlants ?: 0 }
-          } else {
-            null
-          }
-
-      val survivalRate =
-          if (nonNullStratumResults.all { it.survivalRate != null })
-              species.calculateSurvivalRate(survivalRateIncludesTempPlots)
-          else null
-      val survivalRateStdDev =
-          if (survivalRate != null)
-              monitoringPlots
-                  .mapNotNull { plot ->
-                    plot.survivalRate?.let { survivalRate ->
-                      val sumDensity = plot.species.mapNotNull { it.t0Density }.sumOf { it }
-                      survivalRate to sumDensity.toDouble()
-                    }
-                  }
-                  .calculateWeightedStandardDeviation()
-          else null
-
-      return ObservationRollupResultsModel(
-          earliestCompletedTime = nonNullStratumResults.minOf { it.earliestCompletedTime },
-          estimatedPlants = estimatedPlants,
-          latestCompletedTime = nonNullStratumResults.maxOf { it.latestCompletedTime },
-          plantingCompleted = plantingCompleted,
-          plantingDensity = plantingDensity,
-          plantingDensityStdDev = plantingDensityStdDev,
-          plantingSiteId = plantingSiteId,
-          species = species,
-          strata = nonNullStratumResults,
-          survivalRate = survivalRate,
-          survivalRateStdDev = survivalRateStdDev,
-          totalPlants = species.sumOf { it.totalLive + it.totalDead },
-          totalSpecies = totalLiveSpeciesExceptUnknown,
-      )
-    }
-  }
-}
 
 data class RecordedPlantModel(
     val certainty: RecordedSpeciesCertainty,
@@ -471,112 +329,25 @@ data class RecordedPlantModel(
     val status: RecordedPlantStatus,
 )
 
-fun List<ObservationSpeciesResultsModel>.calculateSurvivalRate(
-    includeTempPlots: Boolean = false
-): Int? {
-  val sumDensity = this.mapNotNull { it.t0Density }.takeIf { it.isNotEmpty() }?.sumOf { it }
-  val numKnownLive =
-      if (includeTempPlots) this.sumOf { it.latestLive } else this.sumOf { it.permanentLive }
-
-  return calculateSurvivalRate(numKnownLive, sumDensity)
-}
-
-fun calculateSurvivalRate(numKnownLive: Int, sumDensity: BigDecimal?): Int? {
-  val numerator = (numKnownLive * 100.0).toBigDecimal()
-
-  return if (sumDensity != null && sumDensity > BigDecimal.ZERO) {
-    val denominator = sumDensity.times(HECTARES_PER_PLOT.toBigDecimal())
-    val scale = max(numerator.scale(), denominator.scale())
-    numerator
-        .setScale(scale)
-        .div(denominator.setScale(scale))
-        .setScale(0, RoundingMode.HALF_UP)
-        .toInt()
-  } else {
-    null
-  }
-}
-
 /**
- * Combining observation species results by summing up numbers for results with matching (certainty,
- * speciesId, speciesName) triple. This is used to build per species data starting from permanent
- * monitoring plots data.
+ * A completed monitoring plot observation whose data is included in an observation's rolled-up
+ * results. For substrata the observation did not cover, this is a plot observation from the
+ * substratum's latest earlier observation.
  */
-fun List<ObservationSpeciesResultsModel>.unionSpecies(
-    other: List<ObservationSpeciesResultsModel>,
-    includeTempPlots: Boolean,
-): List<ObservationSpeciesResultsModel> {
-  val combined = this + other
-  return combined
-      .groupBy { Triple(it.certainty, it.speciesId, it.speciesName) }
-      .map { (key, groupedSpecies) ->
-        val permanentLive = groupedSpecies.sumOf { it.permanentLive }
-        val totalLive = groupedSpecies.sumOf { it.totalLive }
-        val t0Density = groupedSpecies.sumOf { it.t0Density ?: BigDecimal.ZERO }
-
-        val survivalRateNumerator = if (includeTempPlots) totalLive else permanentLive
-        val survivalRate =
-            if (t0Density > BigDecimal.ZERO) {
-              ((survivalRateNumerator * 100.0).toBigDecimal() /
-                      (t0Density.times(HECTARES_PER_PLOT.toBigDecimal())))
-                  .setScale(0, RoundingMode.HALF_UP)
-                  .toInt()
-            } else {
-              null
-            }
-
-        ObservationSpeciesResultsModel(
-            certainty = key.first,
-            latestLive = groupedSpecies.sumOf { it.latestLive },
-            permanentLive = permanentLive,
-            speciesId = key.second,
-            speciesName = key.third,
-            survivalRate = survivalRate,
-            t0Density = t0Density,
-            totalDead = groupedSpecies.sumOf { it.totalDead },
-            totalExisting = groupedSpecies.sumOf { it.totalExisting },
-            totalLive = groupedSpecies.sumOf { it.totalLive },
-            totalPlants = groupedSpecies.sumOf { it.totalPlants },
-        )
-      }
-}
-
-/** Calculate standard deviation */
-fun Collection<Int>.calculateStandardDeviation(): Int? {
-  if (this.size <= 1) {
-    return null
-  }
-
-  val numSamples = this.size.toDouble()
-  val samples = this.map { it.toDouble() }
-  val mean = samples.average()
-  val sumSquaredDifferences = samples.sumOf { (it - mean) * (it - mean) }
-  val variance = sumSquaredDifferences / (numSamples - 1)
-
-  return sqrt(variance).roundToInt()
-}
-
-/**
- * Calculate standard deviation from a collection of pairs of (data, weight). Weight must be the
- * number of samples, so we can correctly apply the (n-1) Bessel's correction.
- */
-fun Collection<Pair<Int, Double>>.calculateWeightedStandardDeviation(): Int? {
-  if (this.size == 1) {
-    // If there's only one sample, then by definition there's no variance.
-    return 0
-  }
-
-  val totalWeights = this.sumOf { it.second }
-
-  if (totalWeights <= 0) {
-    return null
-  }
-
-  val weightedMean = this.sumOf { it.first * it.second } / totalWeights
-
-  val weightedSumSquaredDifferences =
-      this.sumOf { (it.first - weightedMean) * (it.first - weightedMean) * it.second }
-  val variance = weightedSumSquaredDifferences / (totalWeights - 1)
-
-  return sqrt(variance).roundToInt()
-}
+data class ObservationIncludedPlotModel(
+    val completedTime: Instant?,
+    /**
+     * Whether the plot has t0 density for at least one species. Zero-density rows don't count, to
+     * match the survival rate null rule.
+     */
+    val hasT0Density: Boolean,
+    val isPermanent: Boolean,
+    val isRolledForwardFromDeletedSubstratum: Boolean,
+    val monitoringPlotId: MonitoringPlotId,
+    val monitoringPlotNumber: Long,
+    val observationId: ObservationId,
+    val stratumId: StratumId?,
+    val substratumId: SubstratumId?,
+    val survivalRate: Int?,
+    val totalLive: Int?,
+)

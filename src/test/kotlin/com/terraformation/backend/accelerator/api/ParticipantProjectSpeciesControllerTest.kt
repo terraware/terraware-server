@@ -1,8 +1,7 @@
 package com.terraformation.backend.accelerator.api
 
 import com.terraformation.backend.api.ControllerIntegrationTest
-import com.terraformation.backend.customer.model.InternalTagIds
-import com.terraformation.backend.db.accelerator.CohortPhase
+import com.terraformation.backend.db.accelerator.AcceleratorPhase
 import com.terraformation.backend.db.accelerator.DeliverableCategory
 import com.terraformation.backend.db.accelerator.DeliverableType
 import com.terraformation.backend.db.accelerator.SubmissionStatus
@@ -18,14 +17,12 @@ class ParticipantProjectSpeciesControllerTest : ControllerIntegrationTest() {
   inner class CreateParticipantProjectSpecies {
     @Test
     fun `can add species to approved species list`() {
-      insertModule(phase = CohortPhase.Phase1FeasibilityStudy)
-      val cohortId = insertCohort()
+      insertModule(phase = AcceleratorPhase.Phase1FeasibilityStudy)
       insertOrganization()
-      insertOrganizationInternalTag(tagId = InternalTagIds.Accelerator)
       insertOrganizationUser(role = Role.Owner)
-      val projectId = insertProject(cohortId = cohortId)
+      val projectId = insertProject(phase = AcceleratorPhase.Phase0DueDiligence)
       val speciesId = insertSpecies()
-      insertCohortModule()
+      insertProjectModule()
       insertDeliverable(
           deliverableTypeId = DeliverableType.Species,
           deliverableCategoryId = DeliverableCategory.CarbonEligibility,

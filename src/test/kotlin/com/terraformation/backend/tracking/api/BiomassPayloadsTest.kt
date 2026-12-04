@@ -6,6 +6,7 @@ import com.terraformation.backend.db.tracking.MonitoringPlotId
 import com.terraformation.backend.db.tracking.ObservationId
 import com.terraformation.backend.db.tracking.ObservationPlotPosition
 import com.terraformation.backend.db.tracking.RecordedTreeId
+import com.terraformation.backend.db.tracking.SoilType
 import com.terraformation.backend.db.tracking.TreeGrowthForm
 import com.terraformation.backend.point
 import com.terraformation.backend.tracking.model.BiomassQuadratModel
@@ -26,7 +27,7 @@ class BiomassPayloadsTest {
     @Test
     fun `converts to NewRecordedTreeModels and assign tree and trunk numbers correctly`() {
       val treeList =
-          listOf<NewTreePayload>(
+          listOf(
               NewShrubPayload(
                   description = "Live shrub description",
                   gpsCoordinates = point(1),
@@ -49,11 +50,13 @@ class BiomassPayloadsTest {
                   trunks =
                       listOf(
                           NewTrunkPayload(
+                              boleHeight = null,
                               description = "Single trunk description",
                               diameterAtBreastHeight = BigDecimal(7),
                               height = BigDecimal(16),
                               isDead = false,
                               pointOfMeasurement = BigDecimal(1.3),
+                              treeCrownDiameter = 30,
                           ),
                       ),
               ),
@@ -64,18 +67,22 @@ class BiomassPayloadsTest {
                   trunks =
                       listOf(
                           NewTrunkPayload(
+                              boleHeight = BigDecimal(3),
                               description = "Multi-trunk description 1",
                               diameterAtBreastHeight = BigDecimal(4),
                               height = BigDecimal(4),
                               isDead = false,
                               pointOfMeasurement = BigDecimal(1.3),
+                              treeCrownDiameter = null,
                           ),
                           NewTrunkPayload(
+                              boleHeight = null,
                               description = "Multi-trunk description 2",
                               diameterAtBreastHeight = BigDecimal(8),
                               height = BigDecimal(9),
                               isDead = false,
                               pointOfMeasurement = BigDecimal(1.3),
+                              treeCrownDiameter = 15,
                           ),
                       ),
               ),
@@ -118,12 +125,14 @@ class BiomassPayloadsTest {
                   pointOfMeasurementM = BigDecimal(1.3),
                   speciesId = null,
                   speciesName = "Other tree",
+                  treeCrownDiameterCm = 30,
                   treeGrowthForm = TreeGrowthForm.Tree,
                   treeNumber = 3,
                   trunkNumber = 1,
               ),
               NewRecordedTreeModel(
                   id = null,
+                  boleHeightM = BigDecimal(3),
                   description = "Multi-trunk description 1",
                   diameterAtBreastHeightCm = BigDecimal(4),
                   gpsCoordinates = point(3),
@@ -146,6 +155,7 @@ class BiomassPayloadsTest {
                   pointOfMeasurementM = BigDecimal(1.3),
                   speciesId = SpeciesId(5),
                   speciesName = null,
+                  treeCrownDiameterCm = 15,
                   treeGrowthForm = TreeGrowthForm.Trunk,
                   treeNumber = 4,
                   trunkNumber = 2,
@@ -162,6 +172,20 @@ class BiomassPayloadsTest {
     fun `converts model to payload`() {
       val model =
           ExistingBiomassDetailsModel(
+              additionalSpecies =
+                  setOf(
+                      BiomassSpeciesModel(
+                          speciesId = SpeciesId(3),
+                          isInvasive = false,
+                          isThreatened = true,
+                      ),
+                      BiomassSpeciesModel(
+                          scientificName = "Additional species",
+                          commonName = "additional herb",
+                          isInvasive = true,
+                          isThreatened = false,
+                      ),
+                  ),
               description = "description",
               forestType = BiomassForestType.Terrestrial,
               herbaceousCoverPercent = 10,
@@ -174,7 +198,7 @@ class BiomassPayloadsTest {
                               species =
                                   setOf(
                                       BiomassQuadratSpeciesModel(
-                                          abundancePercent = 40,
+                                          abundanceCount = 10,
                                           speciesId = SpeciesId(1),
                                       )
                                   ),
@@ -185,11 +209,11 @@ class BiomassPayloadsTest {
                               species =
                                   setOf(
                                       BiomassQuadratSpeciesModel(
-                                          abundancePercent = 60,
+                                          abundanceCount = 15,
                                           speciesId = SpeciesId(2),
                                       ),
                                       BiomassQuadratSpeciesModel(
-                                          abundancePercent = 5,
+                                          abundanceCount = 1,
                                           speciesName = "Herbaceous species",
                                       ),
                                   ),
@@ -200,7 +224,7 @@ class BiomassPayloadsTest {
                               species =
                                   setOf(
                                       BiomassQuadratSpeciesModel(
-                                          abundancePercent = 90,
+                                          abundanceCount = 23,
                                           speciesId = SpeciesId(1),
                                       )
                                   ),
@@ -213,6 +237,7 @@ class BiomassPayloadsTest {
                   ),
               smallTreeCountRange = 0 to 10,
               soilAssessment = "soil",
+              soilType = SoilType.Loam,
               species =
                   setOf(
                       BiomassSpeciesModel(
@@ -280,12 +305,14 @@ class BiomassPayloadsTest {
                           heightM = BigDecimal.TEN,
                           isDead = true,
                           speciesName = "Tree species",
+                          treeCrownDiameterCm = 22,
                           treeGrowthForm = TreeGrowthForm.Tree,
                           treeNumber = 2,
                           trunkNumber = 1,
                       ),
                       ExistingRecordedTreeModel(
                           id = RecordedTreeId(3),
+                          boleHeightM = BigDecimal(8),
                           description = "Multi-trunk description 1",
                           diameterAtBreastHeightCm = BigDecimal.TEN,
                           gpsCoordinates = point(2),
@@ -306,6 +333,53 @@ class BiomassPayloadsTest {
                           speciesId = SpeciesId(12),
                           treeGrowthForm = TreeGrowthForm.Trunk,
                           treeNumber = 3,
+                          trunkNumber = 2,
+                      ),
+                      // Tree 4 counts as live because it has a live trunk, even though it also
+                      // has a dead one.
+                      ExistingRecordedTreeModel(
+                          id = RecordedTreeId(5),
+                          diameterAtBreastHeightCm = BigDecimal.TEN,
+                          gpsCoordinates = point(3),
+                          pointOfMeasurementM = BigDecimal.valueOf(1.3),
+                          isDead = false,
+                          speciesId = SpeciesId(12),
+                          treeGrowthForm = TreeGrowthForm.Trunk,
+                          treeNumber = 4,
+                          trunkNumber = 1,
+                      ),
+                      ExistingRecordedTreeModel(
+                          id = RecordedTreeId(6),
+                          diameterAtBreastHeightCm = BigDecimal.TEN,
+                          gpsCoordinates = point(3),
+                          pointOfMeasurementM = BigDecimal.valueOf(1.3),
+                          isDead = true,
+                          speciesId = SpeciesId(12),
+                          treeGrowthForm = TreeGrowthForm.Trunk,
+                          treeNumber = 4,
+                          trunkNumber = 2,
+                      ),
+                      // Tree 5 counts as dead because all of its trunks are dead.
+                      ExistingRecordedTreeModel(
+                          id = RecordedTreeId(7),
+                          diameterAtBreastHeightCm = BigDecimal.TEN,
+                          gpsCoordinates = point(4),
+                          pointOfMeasurementM = BigDecimal.valueOf(1.3),
+                          isDead = true,
+                          speciesId = SpeciesId(12),
+                          treeGrowthForm = TreeGrowthForm.Trunk,
+                          treeNumber = 5,
+                          trunkNumber = 1,
+                      ),
+                      ExistingRecordedTreeModel(
+                          id = RecordedTreeId(8),
+                          diameterAtBreastHeightCm = BigDecimal.TEN,
+                          gpsCoordinates = point(4),
+                          pointOfMeasurementM = BigDecimal.valueOf(1.3),
+                          isDead = true,
+                          speciesId = SpeciesId(12),
+                          treeGrowthForm = TreeGrowthForm.Trunk,
+                          treeNumber = 5,
                           trunkNumber = 2,
                       ),
                   ),
@@ -347,7 +421,7 @@ class BiomassPayloadsTest {
                           species =
                               listOf(
                                   ExistingBiomassQuadratSpeciesPayload(
-                                      abundancePercent = 90,
+                                      abundanceCount = 23,
                                       isInvasive = true,
                                       isThreatened = false,
                                       speciesId = SpeciesId(1),
@@ -361,7 +435,7 @@ class BiomassPayloadsTest {
                           species =
                               listOf(
                                   ExistingBiomassQuadratSpeciesPayload(
-                                      abundancePercent = 40,
+                                      abundanceCount = 10,
                                       isInvasive = true,
                                       isThreatened = false,
                                       speciesId = SpeciesId(1),
@@ -375,14 +449,14 @@ class BiomassPayloadsTest {
                           species =
                               listOf(
                                   ExistingBiomassQuadratSpeciesPayload(
-                                      abundancePercent = 60,
+                                      abundanceCount = 15,
                                       isInvasive = false,
                                       isThreatened = false,
                                       speciesId = SpeciesId(2),
                                       speciesName = null,
                                   ),
                                   ExistingBiomassQuadratSpeciesPayload(
-                                      abundancePercent = 5,
+                                      abundanceCount = 1,
                                       isInvasive = false,
                                       isThreatened = true,
                                       speciesId = null,
@@ -395,12 +469,37 @@ class BiomassPayloadsTest {
               smallTreeCountLow = 0,
               smallTreeCountHigh = 10,
               soilAssessment = "soil",
+              soilType = SoilType.Loam,
               tide = null,
               tideTime = null,
+              totalDead = 2,
+              totalLive = 3,
+              treeSpecies =
+                  listOf(
+                      BiomassTreeSpeciesResultsPayload(
+                          speciesId = SpeciesId(11),
+                          speciesName = null,
+                          totalLive = 1,
+                          totalDead = 0,
+                      ),
+                      BiomassTreeSpeciesResultsPayload(
+                          speciesId = null,
+                          speciesName = "Tree species",
+                          totalLive = 0,
+                          totalDead = 1,
+                      ),
+                      BiomassTreeSpeciesResultsPayload(
+                          speciesId = SpeciesId(12),
+                          speciesName = null,
+                          totalLive = 2,
+                          totalDead = 1,
+                      ),
+                  ),
               treeSpeciesCount = 3,
               trees =
                   listOf(
                       ExistingTreePayload(
+                          boleHeight = null,
                           description = null,
                           diameterAtBreastHeight = null,
                           gpsCoordinates = point(1),
@@ -413,11 +512,13 @@ class BiomassPayloadsTest {
                           shrubDiameter = 25,
                           speciesId = SpeciesId(11),
                           speciesName = null,
+                          treeCrownDiameter = null,
                           treeGrowthForm = TreeGrowthForm.Shrub,
                           treeNumber = 1,
                           trunkNumber = 1,
                       ),
                       ExistingTreePayload(
+                          boleHeight = null,
                           description = null,
                           diameterAtBreastHeight = BigDecimal.TWO,
                           gpsCoordinates = null,
@@ -430,11 +531,13 @@ class BiomassPayloadsTest {
                           shrubDiameter = null,
                           speciesId = null,
                           speciesName = "Tree species",
+                          treeCrownDiameter = 22,
                           treeGrowthForm = TreeGrowthForm.Tree,
                           treeNumber = 2,
                           trunkNumber = 1,
                       ),
                       ExistingTreePayload(
+                          boleHeight = BigDecimal(8),
                           description = "Multi-trunk description 1",
                           diameterAtBreastHeight = BigDecimal.TEN,
                           gpsCoordinates = point(2),
@@ -447,11 +550,13 @@ class BiomassPayloadsTest {
                           shrubDiameter = null,
                           speciesId = SpeciesId(12),
                           speciesName = null,
+                          treeCrownDiameter = null,
                           treeGrowthForm = TreeGrowthForm.Trunk,
                           treeNumber = 3,
                           trunkNumber = 1,
                       ),
                       ExistingTreePayload(
+                          boleHeight = null,
                           description = "Multi-trunk description 2",
                           diameterAtBreastHeight = BigDecimal.TWO,
                           gpsCoordinates = point(2),
@@ -464,8 +569,85 @@ class BiomassPayloadsTest {
                           shrubDiameter = null,
                           speciesId = SpeciesId(12),
                           speciesName = null,
+                          treeCrownDiameter = null,
                           treeGrowthForm = TreeGrowthForm.Trunk,
                           treeNumber = 3,
+                          trunkNumber = 2,
+                      ),
+                      ExistingTreePayload(
+                          boleHeight = null,
+                          description = null,
+                          diameterAtBreastHeight = BigDecimal.TEN,
+                          gpsCoordinates = point(3),
+                          height = null,
+                          id = RecordedTreeId(5),
+                          isDead = false,
+                          isInvasive = true,
+                          isThreatened = false,
+                          pointOfMeasurement = BigDecimal.valueOf(1.3),
+                          shrubDiameter = null,
+                          speciesId = SpeciesId(12),
+                          speciesName = null,
+                          treeCrownDiameter = null,
+                          treeGrowthForm = TreeGrowthForm.Trunk,
+                          treeNumber = 4,
+                          trunkNumber = 1,
+                      ),
+                      ExistingTreePayload(
+                          boleHeight = null,
+                          description = null,
+                          diameterAtBreastHeight = BigDecimal.TEN,
+                          gpsCoordinates = point(3),
+                          height = null,
+                          id = RecordedTreeId(6),
+                          isDead = true,
+                          isInvasive = true,
+                          isThreatened = false,
+                          pointOfMeasurement = BigDecimal.valueOf(1.3),
+                          shrubDiameter = null,
+                          speciesId = SpeciesId(12),
+                          speciesName = null,
+                          treeCrownDiameter = null,
+                          treeGrowthForm = TreeGrowthForm.Trunk,
+                          treeNumber = 4,
+                          trunkNumber = 2,
+                      ),
+                      ExistingTreePayload(
+                          boleHeight = null,
+                          description = null,
+                          diameterAtBreastHeight = BigDecimal.TEN,
+                          gpsCoordinates = point(4),
+                          height = null,
+                          id = RecordedTreeId(7),
+                          isDead = true,
+                          isInvasive = true,
+                          isThreatened = false,
+                          pointOfMeasurement = BigDecimal.valueOf(1.3),
+                          shrubDiameter = null,
+                          speciesId = SpeciesId(12),
+                          speciesName = null,
+                          treeCrownDiameter = null,
+                          treeGrowthForm = TreeGrowthForm.Trunk,
+                          treeNumber = 5,
+                          trunkNumber = 1,
+                      ),
+                      ExistingTreePayload(
+                          boleHeight = null,
+                          description = null,
+                          diameterAtBreastHeight = BigDecimal.TEN,
+                          gpsCoordinates = point(4),
+                          height = null,
+                          id = RecordedTreeId(8),
+                          isDead = true,
+                          isInvasive = true,
+                          isThreatened = false,
+                          pointOfMeasurement = BigDecimal.valueOf(1.3),
+                          shrubDiameter = null,
+                          speciesId = SpeciesId(12),
+                          speciesName = null,
+                          treeCrownDiameter = null,
+                          treeGrowthForm = TreeGrowthForm.Trunk,
+                          treeNumber = 5,
                           trunkNumber = 2,
                       ),
                   ),

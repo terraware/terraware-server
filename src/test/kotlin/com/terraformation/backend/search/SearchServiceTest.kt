@@ -1,7 +1,6 @@
 package com.terraformation.backend.search
 
 import com.terraformation.backend.RunsAsUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.assertJsonEquals
 import com.terraformation.backend.auth.currentUser
 import com.terraformation.backend.db.DatabaseTest
@@ -12,11 +11,11 @@ import io.mockk.every
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertAll
 
 class SearchServiceTest : DatabaseTest(), RunsAsUser {
   override val user = mockUser()
 
-  private val clock = TestClock()
   private val searchService: SearchService by lazy { SearchService(dslContext) }
   private val searchTables = SearchTables(clock)
 
@@ -33,8 +32,8 @@ class SearchServiceTest : DatabaseTest(), RunsAsUser {
     @Test
     fun `Exact search returns every result that contains the string`() {
       val speciesKoa = insertSpecies(scientificName = "Koa")
-      val speciesKoaia = insertSpecies(scientificName = "Koaia")
-      val speciesKoaAcacia = insertSpecies(scientificName = "Koa Acacia")
+      insertSpecies(scientificName = "Koaia")
+      insertSpecies(scientificName = "Koa Acacia")
       insertSpecies(scientificName = "Monstera Deliciosa")
 
       val prefix = SearchFieldPrefix(searchTables.species)
@@ -48,14 +47,6 @@ class SearchServiceTest : DatabaseTest(), RunsAsUser {
                       "id" to "$speciesKoa",
                       "scientificName" to "Koa",
                   ),
-                  mapOf(
-                      "id" to "$speciesKoaia",
-                      "scientificName" to "Koaia",
-                  ),
-                  mapOf(
-                      "id" to "$speciesKoaAcacia",
-                      "scientificName" to "Koa Acacia",
-                  ),
               )
           )
 
@@ -66,7 +57,7 @@ class SearchServiceTest : DatabaseTest(), RunsAsUser {
     }
 
     @Test
-    fun `Fuzzy search returns every result that is similar the string`() {
+    fun `Partial and fuzzy search returns every result that contains or is similar to the string`() {
       val speciesKoa = insertSpecies(scientificName = "Koa")
       val speciesKoaia = insertSpecies(scientificName = "Koaia")
       val speciesKoaAcacia = insertSpecies(scientificName = "Koa Acacia")
@@ -94,10 +85,34 @@ class SearchServiceTest : DatabaseTest(), RunsAsUser {
               )
           )
 
-      val conditions =
-          FieldNode(prefix.resolve("scientificName"), listOf("Koaa"), SearchFilterType.Fuzzy)
-
-      assertJsonEquals(expected, searchService.search(prefix, fields, mapOf(prefix to conditions)))
+      assertAll(
+          {
+            val conditions =
+                FieldNode(
+                    prefix.resolve("scientificName"),
+                    listOf("Koa"),
+                    SearchFilterType.Partial,
+                )
+            assertJsonEquals(
+                expected,
+                searchService.search(prefix, fields, mapOf(prefix to conditions)),
+                "Partial",
+            )
+          },
+          {
+            val conditions =
+                FieldNode(
+                    prefix.resolve("scientificName"),
+                    listOf("Koaa"),
+                    SearchFilterType.Fuzzy,
+                )
+            assertJsonEquals(
+                expected,
+                searchService.search(prefix, fields, mapOf(prefix to conditions)),
+                "Fuzzy",
+            )
+          },
+      )
     }
 
     @Test

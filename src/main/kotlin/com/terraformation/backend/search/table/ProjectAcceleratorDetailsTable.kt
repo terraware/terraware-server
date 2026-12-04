@@ -6,8 +6,10 @@ import com.terraformation.backend.db.default_schema.tables.references.PROJECTS
 import com.terraformation.backend.search.SearchTable
 import com.terraformation.backend.search.SublistField
 import com.terraformation.backend.search.field.SearchField
+import com.terraformation.backend.search.field.column
 import org.jooq.Condition
 import org.jooq.Record
+import org.jooq.Table
 import org.jooq.TableField
 import org.jooq.impl.DSL
 
@@ -20,7 +22,8 @@ class ProjectAcceleratorDetailsTable(tables: SearchTables) : SearchTable() {
       listOf(
           projects.asSingleValueSublist(
               "project",
-              PROJECT_ACCELERATOR_DETAILS.PROJECT_ID.eq(PROJECTS.ID),
+              PROJECT_ACCELERATOR_DETAILS.PROJECT_ID,
+              PROJECTS.ID,
           ),
       )
     }
@@ -34,11 +37,14 @@ class ProjectAcceleratorDetailsTable(tables: SearchTables) : SearchTable() {
             bigDecimalField("carbonCapacity", CARBON_CAPACITY),
             bigDecimalField("confirmedReforestableLand", CONFIRMED_REFORESTABLE_LAND),
             textField("dealDescription", DEAL_DESCRIPTION),
+            textField("dealName", DEAL_NAME),
             nonLocalizableEnumField("dealStage", DEAL_STAGE_ID),
             textField("dropboxFolderPath", DROPBOX_FOLDER_PATH),
             textField("failureRisk", FAILURE_RISK),
             textField("fileNaming", FILE_NAMING),
-            textField("googleFolderUrl", GOOGLE_FOLDER_URL.cast(String::class.java)),
+            textField("googleFolderUrl") { table ->
+              table.column(GOOGLE_FOLDER_URL).cast(String::class.java)
+            },
             textField("investmentThesis", INVESTMENT_THESIS),
             bigDecimalField("maxCarbonAccumulation", MAX_CARBON_ACCUMULATION),
             bigDecimalField("minCarbonAccumulation", MIN_CARBON_ACCUMULATION),
@@ -54,7 +60,7 @@ class ProjectAcceleratorDetailsTable(tables: SearchTables) : SearchTable() {
         )
       }
 
-  override fun conditionForVisibility(): Condition {
+  override fun conditionForVisibility(table: Table<*>): Condition {
     return if (currentUser().canReadAllAcceleratorDetails()) {
       DSL.trueCondition()
     } else {

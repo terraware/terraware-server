@@ -28,6 +28,7 @@ import com.terraformation.backend.db.default_schema.SpeciesId
 import com.terraformation.backend.db.default_schema.SubLocationId
 import com.terraformation.backend.db.nursery.BatchId
 import com.terraformation.backend.db.nursery.BatchQuantityHistoryType
+import com.terraformation.backend.db.nursery.BatchStage
 import com.terraformation.backend.db.nursery.BatchSubstrate
 import com.terraformation.backend.db.seedbank.AccessionId
 import com.terraformation.backend.file.SUPPORTED_PHOTO_TYPES
@@ -37,12 +38,14 @@ import com.terraformation.backend.nursery.db.BatchStore
 import com.terraformation.backend.nursery.model.ExistingBatchModel
 import com.terraformation.backend.nursery.model.NewBatchModel
 import com.terraformation.backend.nursery.model.NurseryBatchPhase
+import com.terraformation.backend.nursery.model.StageTimeStats
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import jakarta.validation.constraints.Min
 import jakarta.ws.rs.QueryParam
 import java.time.Instant
+import java.time.InstantSource
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import org.springframework.core.io.InputStreamResource
@@ -64,6 +67,7 @@ import org.springframework.web.multipart.MultipartFile
 @RestController
 @RequestMapping("/api/v1/nursery/batches")
 class BatchesController(
+    private val clock: InstantSource,
     private val batchPhotoService: BatchPhotoService,
     private val batchStore: BatchStore,
 ) {
@@ -71,9 +75,9 @@ class BatchesController(
   @ApiResponse404
   @GetMapping("/{id}")
   @Operation(summary = "Gets information about a single seedling batch.")
-  fun getBatch(@PathVariable("id") id: BatchId): BatchResponsePayload {
+  fun getBatch(@PathVariable id: BatchId): BatchResponsePayload {
     val row = batchStore.fetchOneById(id)
-    return BatchResponsePayload(BatchPayload(row))
+    return BatchResponsePayload(BatchPayload(row, clock.instant()))
   }
 
   @ApiResponse(
@@ -86,13 +90,13 @@ class BatchesController(
   @PostMapping
   fun createBatch(@RequestBody payload: CreateBatchRequestPayload): BatchResponsePayload {
     val insertedModel = batchStore.create(payload.toModel())
-    return BatchResponsePayload(BatchPayload(insertedModel))
+    return BatchResponsePayload(BatchPayload(insertedModel, clock.instant()))
   }
 
   @ApiResponseSimpleSuccess
   @DeleteMapping("/{id}")
   @Operation(summary = "Deletes an existing seedling batch from a nursery.")
-  fun deleteBatch(@PathVariable("id") id: BatchId): SimpleSuccessResponsePayload {
+  fun deleteBatch(@PathVariable id: BatchId): SimpleSuccessResponsePayload {
     batchStore.delete(id)
     return SimpleSuccessResponsePayload()
   }
@@ -108,7 +112,7 @@ class BatchesController(
   @Operation(summary = "Updates non-quantity-related details about a batch.")
   @PutMapping("/{id}")
   fun updateBatch(
-      @PathVariable("id") id: BatchId,
+      @PathVariable id: BatchId,
       @RequestBody payload: UpdateBatchRequestPayload,
   ): BatchResponsePayload {
     batchStore.updateDetails(id, payload.version, payload::applyChanges)
@@ -126,17 +130,18 @@ class BatchesController(
   )
   @PutMapping("/{id}/quantities")
   fun updateBatchQuantities(
-      @PathVariable("id") id: BatchId,
+      @PathVariable id: BatchId,
       @RequestBody payload: UpdateBatchQuantitiesRequestPayload,
   ): BatchResponsePayload {
     batchStore.updateQuantities(
-        batchId = id,
-        version = payload.version,
-        germinating = payload.germinatingQuantity,
         activeGrowth = payload.activeGrowthQuantity,
+        batchId = id,
+        germinating = payload.germinatingQuantity,
         hardeningOff = payload.hardeningOffQuantity ?: 0,
-        ready = payload.readyQuantity,
         historyType = BatchQuantityHistoryType.Observed,
+        notes = payload.notes,
+        ready = payload.readyQuantity,
+        version = payload.version,
     )
 
     return getBatch(id)
@@ -151,7 +156,7 @@ class BatchesController(
   )
   @PostMapping("/{id}/changeStatuses")
   fun changeBatchStatuses(
-      @PathVariable("id") id: BatchId,
+      @PathVariable id: BatchId,
       @RequestBody payload: ChangeBatchStatusRequestPayload,
   ): BatchResponsePayload {
     batchStore.changeStatuses(id, payload.initialPhase, payload.finalPhase, payload.quantity)
@@ -229,20 +234,88 @@ class BatchesController(
   }
 }
 
+data class BatchAccessionPayload(
+    val accessionId: AccessionId?,
+    val accessionNumber: String?,
+)
+
+data class BatchStageTimePayload(
+    @Schema(
+        description =
+            "True if a manual quantity edit changed this stage's quantity, so its time in stage " +
+                "can't be calculated."
+    )
+    val cleared: Boolean,
+    @Schema(description = "Number of seedlings that contributed to the calculation of \"days\".")
+    val countedQuantity: Int,
+    @Schema(
+        description =
+            "Average number of days seedlings have spent in this stage, rounded to the nearest " +
+                "day. 0 means less than one day. Null if no seedlings have been in this stage or " +
+                "if a manual quantity edit made the time unknown."
+    )
+    val days: Int?,
+    @Schema(
+        description =
+            "True if seedlings are currently in this stage, so the average will keep increasing."
+    )
+    val inProgress: Boolean,
+) {
+  constructor(
+      now: Instant,
+      stats: StageTimeStats,
+  ) : this(
+      cleared = stats.cleared,
+      countedQuantity = stats.countedQuantity,
+      days = stats.roundedDays(now),
+      inProgress = stats.inProgress,
+  )
+}
+
+data class BatchTimeInStagePayload(
+    val germinating: BatchStageTimePayload,
+    val activeGrowth: BatchStageTimePayload,
+    val hardeningOff: BatchStageTimePayload,
+    val ready: BatchStageTimePayload,
+) {
+  companion object {
+    fun of(stats: Map<BatchStage, StageTimeStats>, now: Instant): BatchTimeInStagePayload? {
+      if (stats.isEmpty()) return null
+
+      fun payload(stage: BatchStage) =
+          BatchStageTimePayload(now = now, stats = stats.getValue(stage))
+
+      return BatchTimeInStagePayload(
+          activeGrowth = payload(BatchStage.ActiveGrowth),
+          germinating = payload(BatchStage.Germinating),
+          hardeningOff = payload(BatchStage.HardeningOff),
+          ready = payload(BatchStage.Ready),
+      )
+    }
+  }
+}
+
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class BatchPayload(
     @Schema(
+        deprecated = true,
         description =
             "If this batch was created via a seed withdrawal, the ID of the seed accession it " +
-                "came from."
+                "came from. Use \"accessions\" instead of this.",
     )
     val accessionId: AccessionId?,
     @Schema(
+        deprecated = true,
         description =
             "If this batch was created via a seed withdrawal, the accession number associated to " +
-                "the seed accession it came from."
+                "the seed accession it came from. Use \"accessions\" instead of this.",
     )
     val accessionNumber: String?,
+    @Schema(
+        description =
+            "If this batch was created via a seed withdrawal, the list of accessions it came from."
+    )
+    val accessions: List<BatchAccessionPayload>,
     val activeGrowthQuantity: Int,
     val addedDate: LocalDate,
     val batchNumber: String,
@@ -269,6 +342,12 @@ data class BatchPayload(
     val subLocationIds: Set<SubLocationId>,
     val substrate: BatchSubstrate?,
     val substrateNotes: String?,
+    @Schema(
+        description =
+            "How long seedlings have spent in each stage. Absent if the batch's history predates " +
+                "time-in-stage tracking."
+    )
+    val timeInStage: BatchTimeInStagePayload?,
     val totalWithdrawn: Int,
     val treatment: SeedTreatment?,
     val treatmentNotes: String?,
@@ -281,10 +360,12 @@ data class BatchPayload(
     val version: Int,
 ) {
   constructor(
-      model: ExistingBatchModel
+      model: ExistingBatchModel,
+      now: Instant,
   ) : this(
-      accessionId = model.accessionId,
-      accessionNumber = model.accessionNumber,
+      accessionId = model.accessionNumbers.keys.firstOrNull(),
+      accessionNumber = model.accessionNumbers.values.firstOrNull(),
+      accessions = model.accessionNumbers.map { BatchAccessionPayload(it.key, it.value) },
       activeGrowthQuantity = model.activeGrowthQuantity,
       addedDate = model.addedDate,
       batchNumber = model.batchNumber,
@@ -306,6 +387,7 @@ data class BatchPayload(
       subLocationIds = model.subLocationIds,
       substrate = model.substrate,
       substrateNotes = model.substrateNotes,
+      timeInStage = BatchTimeInStagePayload.of(model.timeInStage, now),
       totalWithdrawn = model.totalWithdrawn,
       treatment = model.treatment,
       treatmentNotes = model.treatmentNotes,
@@ -390,14 +472,22 @@ data class UpdateBatchRequestPayload(
 }
 
 data class UpdateBatchQuantitiesRequestPayload(
-    @JsonSetter(nulls = Nulls.FAIL) @Min(0) val germinatingQuantity: Int,
-    @Min(0) val hardeningOffQuantity: Int? = 0,
     @JsonSetter(nulls = Nulls.FAIL)
     @Min(0)
     @JsonAlias("notReadyQuantity")
     val activeGrowthQuantity: Int,
-    @JsonSetter(nulls = Nulls.FAIL) @Min(0) val readyQuantity: Int,
-    @JsonSetter(nulls = Nulls.FAIL) val version: Int,
+    @JsonSetter(nulls = Nulls.FAIL)
+    @Min(0) //
+    val germinatingQuantity: Int,
+    @Min(0) //
+    val hardeningOffQuantity: Int? = 0,
+    // This can become mandatory once clients are updated to require it in the UI.
+    val notes: String?,
+    @JsonSetter(nulls = Nulls.FAIL)
+    @Min(0) //
+    val readyQuantity: Int,
+    @JsonSetter(nulls = Nulls.FAIL) //
+    val version: Int,
 )
 
 enum class ChangeBatchStatusOperation(

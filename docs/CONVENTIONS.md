@@ -4,7 +4,7 @@ Code should be written in idiomatic Kotlin and should generally follow the guide
 
 It runs on the JVM, and thus makes extensive use of Java libraries. There are no plans to support multiplatform builds. If you find a Java library that does just what you need, use it rather than reinventing the wheel!
 
-Currently, the build targets the Java 25 JVM. We use the Amazon Corretto JVM and will generally target the most recent Corretto release.
+We use the Amazon Corretto JVM and will generally target the most recent Corretto release. See [SETUP.md](SETUP.md#prerequisites) for the currently required Java version.
 
 ## Formatting
 
@@ -33,6 +33,14 @@ Use nullability instead of Optional. In general, Kotlin’s ?. and ?: operators 
 Prefer throwing exceptions over returning explicit error results that the caller has to explicitly check for.
 
 Prefer immutable objects in your public methods. That is, a class with val fields is usually preferable to var. Use mutability when it’s truly the best solution, but it shouldn’t be your default choice.
+
+When a lambda spans more than one line, name its parameter instead of using `it`. Single-line lambdas can keep `it`.
+
+### Named arguments
+
+List named arguments in alphabetical order. If one argument is especially important compared to the others, such as the value a test is checking, it can come first.
+
+Omit arguments whose values are the same as the parameter's default, unless passing it explicitly makes the code clearer.
 
 ## Git
 
@@ -68,6 +76,10 @@ We use a schema-first, code-generation approach, as opposed to a code-first appr
 We use the [jOOQ](https://jooq.org) library to generate code that provides a fluent, type-safe SQL query building API as well as some basic ORM features.
 
 To make changes to the data model, add migration scripts. See the "Database migrations" section below for more details.
+
+Use `DSL.value()` rather than its alias `DSL.val()`.
+
+Wrap multi-statement writes in `dslContext.transaction { }`, or `dslContext.transactionResult { }` when the block returns a value, like the rest of the code base. Use Spring's `PlatformTransactionManager` only when you need finer control over transactions than jOOQ supports, such as setting the isolation level.
 
 ### Rows vs. models
 
@@ -166,6 +178,8 @@ In fact, if you look at the implementation, the generated properties are actuall
 
 A `Record` is attached to a database context and knows how to persist itself. To update the database with changes to a `Row` object, you call `xyzDao.update(xyzRow)` but to update the database with changes to a `Record` object that you’ve gotten from a previous database query, you call `xyzRecord.store()`.
 
+To use a jOOQ `Record` you created yourself with a `DSLContext` (for example to call `store()`), use the `attach(dslContext)` extension in `db/Extensions.kt`.
+
 The `Record` classes are more flexible and powerful, and we do use them in places, but we generally prefer the `Row` classes for their lower memory footprint, faster field access, and the convenience of the DAO classes.
 
 ### Database migrations: where to put the “create table” commands
@@ -190,19 +204,21 @@ Whenever possible, use constructor injection, that is, declaring your dependenci
 
 Prefer JSR-299 (CDI) annotations such as `@Named` and `@Inject` over Spring-specific annotations like `@Service` and `@Autowired`. But not all Spring annotations have JSR-299 equivalents, so use the Spring ones as needed.
 
+Follow the patterns the surrounding code already uses. Don't introduce a new Spring stereotype or framework mechanism without asking first.
+
 ## Testability and tests
 
 Automated tests are important tools to allow the code to evolve safely, and they serve as documentation of the code's intended behavior. The project does not have a specific coverage target (since that often leads to low-quality, thoughtless tests) but in general, any nontrivial business logic should be well covered by tests, including failure cases.
 
-Stub out dependencies when possible. The project uses the [MockK](https://mockk.io/) library which provides a convenient stubbing API. It also supports verifying method calls on mocks; try to only use verification when an interaction with another object is part of a function's documented behavior rather than an implementation detail. As a rule of thumb, verify write operations and callbacks but not read operations.
+Use real instances of in-process dependencies such as stores, DAOs, and `dslContext`, backed by the test database; don't mock them. Only replace out-of-process or expensive collaborators such as HTTP clients, file storage, and email or SMS senders. If the test code already has an in-memory fake for one, such as `InMemoryFileStore`, use it; otherwise, mock it. The project uses the [MockK](https://mockk.io/) library which provides a convenient mocking API. It also supports verifying method calls on mocks; try to only use verification when an interaction with another object is part of a function's documented behavior rather than an implementation detail. As a rule of thumb, verify write operations and callbacks but not read operations.
 
 Use coverage analysis tools such as IntelliJ's built-in coverage analyzer to help find code paths your tests didn't exercise.
 
 Assume libraries and frameworks work properly. Don't write tests to check whether, e.g., the `@Secured` annotation on a controller actually rejects unauthenticated users, or that jOOQ is generating valid SQL. The exception is if you've run into a library bug that requires a workaround; in that case it's appropriate to add a test case to verify that the bug is present, so that when the bug is fixed the test will fail and tell us we can remove the workaround.
 
-Never perform database queries inline in the application code; add separate data-access classes. For simple CRUD operations, the autogenerated jOOQ DAO classes may suffice. This keeps business-logic tests fast because the data access can be stubbed out cleanly.
+Never perform database queries inline in the application code; add separate data-access classes. For simple CRUD operations, the autogenerated jOOQ DAO classes may suffice. This keeps business logic separate from the details of data access.
 
-Keep data-access classes focused on data access. Don't be afraid to use SQL to do what it's good at, rather than treating the database as a dumb key/value store. For example, use a join rather than fetching a list of IDs and then separately fetching the records those IDs refer to. But avoid embedding actual business logic in SQL queries unless there's a clear benefit in performance or safety or clarity, because then you'll be forced to write database-backed tests for the logic and those tests are slower and more brittle. If you do write nontrivial SQL queries, cover them with tests.
+Keep data-access classes focused on data access. Don't be afraid to use SQL to do what it's good at, rather than treating the database as a dumb key/value store. For example, use a join rather than fetching a list of IDs and then separately fetching the records those IDs refer to. But avoid embedding actual business logic in SQL queries unless there's a clear benefit in performance or safety or clarity, because it's generally easier to understand and maintain application code. If you do write nontrivial SQL queries, cover them with tests.
 
 ## Payload classes
 
@@ -213,5 +229,14 @@ The exception is enums; it's fine to expose those directly in payload classes ra
 Use data classes to represent API request and response payloads whenever possible, rather than using generic `Map` objects. This will allow the build process to generate more useful API documentation.
 
 We use annotations to produce an OpenAPI (Swagger) schema for client-side code generation and to document the API. Make sure to include `@Schema` annotations to describe your payloads and their fields, especially any constraints that aren't obvious from the data types, e.g., if a payload has two fields only one of which is allowed to be non-null, that should be documented. But don't write docs that just restate what's already in the field's name.
+
+Put `@Schema` annotations on their own line, separate from the `val` they apply to. ktfmt will join a short annotation and its property onto a single line; when that happens, add an empty `//` comment after the annotation to force the `val` onto the next line:
+
+```kotlin
+data class ExamplePayload(
+    @Schema(description = "Date and time the seeds were collected.") //
+    val collectedTime: Instant?,
+)
+```
 
 Generally, these payload classes should live in the same file as the controller classes that implement the API endpoints. If a particular payload class is used by 3 or more controllers, though, it should be moved to a separate file (which may contain multiple such payload classes if they are related to each other).

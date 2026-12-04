@@ -8,14 +8,18 @@ import com.terraformation.backend.db.default_schema.FacilityType
 import com.terraformation.backend.db.default_schema.SeedTreatment
 import com.terraformation.backend.db.default_schema.SubLocationId
 import com.terraformation.backend.db.nursery.BatchQuantityHistoryType
+import com.terraformation.backend.db.nursery.BatchStage
 import com.terraformation.backend.db.nursery.BatchSubstrate
 import com.terraformation.backend.db.nursery.tables.pojos.BatchDetailsHistoryRow
 import com.terraformation.backend.db.nursery.tables.pojos.BatchDetailsHistorySubLocationsRow
 import com.terraformation.backend.db.nursery.tables.pojos.BatchQuantityHistoryRow
 import com.terraformation.backend.db.nursery.tables.pojos.BatchSubLocationsRow
 import com.terraformation.backend.db.nursery.tables.pojos.BatchesRow
+import com.terraformation.backend.db.nursery.tables.records.BatchStageDetailsRecord
 import com.terraformation.backend.nursery.api.CreateBatchRequestPayload
+import com.terraformation.backend.nursery.model.BatchStageDetailsModel
 import com.terraformation.backend.nursery.model.ExistingBatchModel
+import com.terraformation.backend.nursery.model.StageTimeStats
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -37,7 +41,7 @@ internal class BatchStoreCreateBatchTest : BatchStoreTest() {
         CreateBatchRequestPayload(
                 addedDate = addedDate,
                 facilityId = facilityId,
-                germinatingQuantity = 0,
+                germinatingQuantity = 8,
                 germinationStartedDate = LocalDate.of(2022, 2, 20),
                 hardeningOffQuantity = 4,
                 notes = "notes",
@@ -55,30 +59,24 @@ internal class BatchStoreCreateBatchTest : BatchStoreTest() {
 
     val returnedModel = store.create(inputModel)
 
+    val startOfAddedDate = addedDate.atStartOfDay(ZoneOffset.UTC).toInstant()
+
     val expectedRow =
         BatchesRow(
             addedDate = addedDate,
-            activeGrowthQuantity = 1,
             batchNumber = "22-2-1-001",
             createdBy = user.userId,
             createdTime = clock.instant(),
             facilityId = facilityId,
-            germinatingQuantity = 0,
             germinationStartedDate = LocalDate.of(2022, 2, 20),
-            hardeningOffQuantity = 4,
             id = returnedModel.id,
-            latestObservedActiveGrowthQuantity = 1,
-            latestObservedGerminatingQuantity = 0,
-            latestObservedReadyQuantity = 2,
-            latestObservedHardeningOffQuantity = 4,
-            latestObservedTime = addedDate.atStartOfDay(ZoneOffset.UTC).toInstant(),
+            latestObservedTime = startOfAddedDate,
             lossRate = 0,
             modifiedBy = user.userId,
             modifiedTime = clock.instant(),
             notes = "notes",
             organizationId = organizationId,
             readyByDate = LocalDate.of(2022, 3, 4),
-            readyQuantity = 2,
             seedsSownDate = LocalDate.of(2022, 2, 12),
             speciesId = speciesId,
             substrateId = BatchSubstrate.Other,
@@ -86,7 +84,46 @@ internal class BatchStoreCreateBatchTest : BatchStoreTest() {
             treatmentId = SeedTreatment.Chemical,
             version = 1,
         )
-    val expectedModel = ExistingBatchModel(expectedRow, setOf(subLocationId1, subLocationId2), 0)
+
+    fun expectedStageDetails(
+        stage: BatchStage,
+        quantity: Int,
+        countedQuantity: Int = quantity,
+        countedDays: Double = 0.0,
+    ) =
+        BatchStageDetailsModel(
+            batchId = returnedModel.id,
+            latestObservedQuantity = quantity,
+            quantity = quantity,
+            stage = stage,
+            timeInStage =
+                StageTimeStats(
+                    asOfTime = startOfAddedDate,
+                    cleared = false,
+                    countedDays = countedDays,
+                    countedQuantity = countedQuantity,
+                    inStage = quantity,
+                    openDays = countedDays,
+                    stage = stage,
+                ),
+        )
+
+    val expectedQuantities =
+        listOf(
+            // The seed dates are after the recorded time, so germinating time is counted from
+            // the recorded time, which is a week after the added date.
+            expectedStageDetails(BatchStage.Germinating, 8, countedDays = -56.0),
+            expectedStageDetails(BatchStage.ActiveGrowth, 1, countedQuantity = 0),
+            expectedStageDetails(BatchStage.HardeningOff, 4),
+            expectedStageDetails(BatchStage.Ready, 2),
+        )
+    val expectedModel =
+        ExistingBatchModel(
+            expectedRow,
+            setOf(subLocationId1, subLocationId2),
+            0,
+            quantities = expectedQuantities.associateBy { it.stage },
+        )
 
     val expectedQuantityHistory =
         listOf(
@@ -96,10 +133,11 @@ internal class BatchStoreCreateBatchTest : BatchStoreTest() {
                 createdBy = user.userId,
                 createdTime = clock.instant(),
                 historyTypeId = BatchQuantityHistoryType.Observed,
-                germinatingQuantity = 0,
+                germinatingQuantity = 8,
                 readyQuantity = 2,
                 hardeningOffQuantity = 4,
                 version = 1,
+                effectiveTime = startOfAddedDate,
             ),
         )
 
@@ -144,6 +182,24 @@ internal class BatchStoreCreateBatchTest : BatchStoreTest() {
             ),
         )
 
+    assertTableEquals(
+        expectedQuantities.map {
+          BatchStageDetailsRecord(
+              batchId = it.batchId,
+              countedQuantity = it.timeInStage?.countedQuantity ?: it.quantity,
+              countedSeedlingDays = it.timeInStage?.countedDays ?: 0.0,
+              finishedQuantity = 0.0,
+              finishedSeedlingDays = 0.0,
+              latestObservedQuantity = it.latestObservedQuantity,
+              openSeedlingDays = it.timeInStage?.openDays ?: 0.0,
+              quantity = it.quantity,
+              stageId = it.stage,
+              timeInStageAsOf = startOfAddedDate,
+              timeInStageCleared = false,
+          )
+        },
+        message = "Stage quantities",
+    )
     val writtenBatch = batchesDao.fetchOneById(returnedModel.id)
     val writtenDetailsHistory = batchDetailsHistoryDao.findAll().map { it.copy(id = null) }
     val writtenDetailsHistorySubLocations =
@@ -164,6 +220,19 @@ internal class BatchStoreCreateBatchTest : BatchStoreTest() {
     )
     assertEquals(expectedQuantityHistory, writtenQuantityHistory, "Inserted quantity history row")
     assertEquals(expectedSubLocations, writtenSubLocations, "Inserted sub-locations")
+  }
+
+  @Test
+  fun `records accession ID in initial quantity history row`() {
+    val seedBankFacilityId = insertFacility(type = FacilityType.SeedBank)
+    val accessionId = insertAccession(facilityId = seedBankFacilityId)
+
+    val batchId = store.create(makeNewBatchModel().copy(accessionId = accessionId)).id
+
+    assertEquals(
+        listOf(accessionId),
+        batchQuantityHistoryDao.fetchByBatchId(batchId).map { it.accessionId },
+    )
   }
 
   @Test
@@ -191,7 +260,7 @@ internal class BatchStoreCreateBatchTest : BatchStoreTest() {
   }
 
   @Test
-  fun `uses added date midnight at facility as latest observed time if it is in the past`() {
+  fun `uses added date midnight at facility as latest observed time and initial effective time if it is in the past`() {
     val timeZone = ZoneId.of("America/New_York")
     val newYorkFacilityId = insertFacility(type = FacilityType.Nursery, timeZone = timeZone)
     val addedDate = LocalDate.of(2022, 1, 2)
@@ -215,10 +284,15 @@ internal class BatchStoreCreateBatchTest : BatchStoreTest() {
     val batch = store.create(inputModel)
 
     assertEquals(startOfAddedDate, batch.latestObservedTime)
+    assertEquals(
+        startOfAddedDate,
+        batchQuantityHistoryDao.fetchByBatchId(batch.id).single().effectiveTime,
+        "Quantity history effective time",
+    )
   }
 
   @Test
-  fun `uses current time as latest observed time if added date is today at facility`() {
+  fun `uses current time as latest observed time and initial effective time if added date is today at facility`() {
     val timeZone = ZoneId.of("America/New_York")
     val newYorkFacilityId = insertFacility(type = FacilityType.Nursery, timeZone = timeZone)
     val addedDate = LocalDate.of(2022, 1, 2)
@@ -241,6 +315,11 @@ internal class BatchStoreCreateBatchTest : BatchStoreTest() {
     val batch = store.create(inputModel)
 
     assertEquals(now, batch.latestObservedTime)
+    assertEquals(
+        now,
+        batchQuantityHistoryDao.fetchByBatchId(batch.id).single().effectiveTime,
+        "Quantity history effective time",
+    )
   }
 
   @Test

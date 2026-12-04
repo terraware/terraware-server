@@ -2,48 +2,86 @@ package com.terraformation.backend.tracking.db
 
 import com.terraformation.backend.db.tracking.MonitoringPlotId
 import com.terraformation.backend.db.tracking.ObservationId
+import com.terraformation.backend.db.tracking.ObservationType
+import com.terraformation.backend.db.tracking.StratumHistoryId
+import com.terraformation.backend.db.tracking.StratumId
 import com.terraformation.backend.db.tracking.SubstratumId
 import com.terraformation.backend.db.tracking.tables.references.MONITORING_PLOT_HISTORIES
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATIONS
+import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_DEPENDENT_SUBSTRATA
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_PLOTS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_REQUESTED_SUBSTRATA
-import com.terraformation.backend.db.tracking.tables.references.OBSERVED_SUBSTRATUM_SPECIES_TOTALS
+import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_STRATUM_RESULTS
 import com.terraformation.backend.db.tracking.tables.references.STRATUM_HISTORIES
 import com.terraformation.backend.db.tracking.tables.references.SUBSTRATUM_HISTORIES
+import org.jooq.Condition
 import org.jooq.Field
+import org.jooq.Record1
+import org.jooq.Select
 import org.jooq.impl.DSL
 
 /**
- * Retrieves the most recent observationId for a substratum, with a completed time less than or
- * equal to the given observationId's completed time.
+ * Retrieves the most recent observationId for a substratum, or null if the substratum was not
+ * observed in or before the requested observation
  *
  * The substratum in question is assumed to be OBSERVED_SUBSTRATUM_SPECIES_TOTALS.SUBSTRATUM_ID.
  */
-fun latestObservationForSubstratumField(observationIdField: Field<ObservationId?>) =
-    with(OBSERVED_SUBSTRATUM_SPECIES_TOTALS) {
-      DSL.select(OBSERVATIONS.ID)
-          .from(OBSERVATIONS)
-          .join(OBSERVATION_REQUESTED_SUBSTRATA)
-          .on(OBSERVATIONS.ID.eq(OBSERVATION_REQUESTED_SUBSTRATA.OBSERVATION_ID))
-          .where(OBSERVATION_REQUESTED_SUBSTRATA.SUBSTRATUM_ID.eq(SUBSTRATUM_ID))
-          .and(
-              OBSERVATIONS.COMPLETED_TIME.le(
-                  DSL.select(OBSERVATIONS.COMPLETED_TIME)
-                      .from(OBSERVATIONS)
-                      .where(OBSERVATIONS.ID.eq(observationIdField))
+fun latestObservationForSubstratumField(
+    observationIdField: Field<ObservationId?>,
+    substratumIdField: Field<SubstratumId?>,
+): Select<Record1<ObservationId?>> {
+  val dependentSsh = SUBSTRATUM_HISTORIES.`as`("dependent_obs_ssh")
+  return DSL.select(OBSERVATION_DEPENDENT_SUBSTRATA.DEPENDS_ON_OBSERVATION_ID)
+      .from(OBSERVATION_DEPENDENT_SUBSTRATA)
+      .join(dependentSsh)
+      .on(dependentSsh.ID.eq(OBSERVATION_DEPENDENT_SUBSTRATA.SUBSTRATUM_HISTORY_ID))
+      .where(OBSERVATION_DEPENDENT_SUBSTRATA.OBSERVATION_ID.eq(observationIdField))
+      .and(dependentSsh.SUBSTRATUM_ID.eq(substratumIdField))
+      .limit(1)
+}
+
+/**
+ * Retrieves the most recent observationId whose stratum results should be rolled forward for a
+ * stratum, or null if none of the stratum's substrata were observed in or before the requested
+ * observation.
+ */
+fun latestObservationForStratumField(
+    observationIdField: Field<ObservationId?>,
+    stratumHistoryIdField: Field<StratumHistoryId?>,
+    stratumIdField: Field<StratumId?>,
+): Select<Record1<ObservationId?>> {
+  val dependentSsh = SUBSTRATUM_HISTORIES.`as`("dependent_stratum_ssh")
+  val dependsOnObs = OBSERVATIONS.`as`("dependent_stratum_obs")
+  val dependsOnResults = OBSERVATION_STRATUM_RESULTS.`as`("dependent_stratum_results")
+  return DSL.select(OBSERVATION_DEPENDENT_SUBSTRATA.DEPENDS_ON_OBSERVATION_ID)
+      .from(OBSERVATION_DEPENDENT_SUBSTRATA)
+      .join(dependentSsh)
+      .on(dependentSsh.ID.eq(OBSERVATION_DEPENDENT_SUBSTRATA.SUBSTRATUM_HISTORY_ID))
+      .join(dependsOnObs)
+      .on(dependsOnObs.ID.eq(OBSERVATION_DEPENDENT_SUBSTRATA.DEPENDS_ON_OBSERVATION_ID))
+      .where(OBSERVATION_DEPENDENT_SUBSTRATA.OBSERVATION_ID.eq(observationIdField))
+      .and(dependentSsh.STRATUM_HISTORY_ID.eq(stratumHistoryIdField))
+      // A substratum that has moved between strata can point at an observation that recorded it
+      // under its previous stratum and so has no results for this one.
+      .andExists(
+          DSL.selectOne()
+              .from(dependsOnResults)
+              .where(
+                  dependsOnResults.OBSERVATION_ID.eq(
+                      OBSERVATION_DEPENDENT_SUBSTRATA.DEPENDS_ON_OBSERVATION_ID
+                  )
               )
-          )
-          .and(OBSERVATIONS.IS_AD_HOC.isFalse)
-          .orderBy(
-              // Prefer results from the same observation as the `observationId` if it exists.
-              // True is considered greater than false, so sorting by an "=" expression in
-              // descending order means the matches come first.
-              OBSERVATIONS.ID.eq(observationIdField).desc(),
-              // Otherwise take the results from the next latest observation for that area.
-              OBSERVATIONS.COMPLETED_TIME.desc(),
-          )
-          .limit(1)
-    }
+              .and(dependsOnResults.STRATUM_ID.eq(stratumIdField))
+      )
+      .orderBy(
+          // Prefer results from the requested observation if it observed the stratum.
+          OBSERVATION_DEPENDENT_SUBSTRATA.DEPENDS_ON_OBSERVATION_ID.eq(observationIdField).desc(),
+          // Otherwise take the results from the next latest observation of the stratum.
+          dependsOnObs.COMPLETED_TIME.desc(),
+          dependsOnObs.ID.desc(),
+      )
+      .limit(1)
+}
 
 /**
  * Returns an observationId if the given monitoring plot is used in the observation results from
@@ -107,6 +145,7 @@ fun observationIdForPlot(
                     .and(SUBSTRATUM_ID.`in`(substrataInSite))
                     .and(SUBSTRATUM_ID.notIn(substrataInCurrentObservation))
                     .and(remainingObservations.COMPLETED_TIME.le(observationCompletedTime))
+                    .and(remainingObservations.OBSERVATION_TYPE_ID.eq(ObservationType.Monitoring))
             )
             .where(DSL.field(DSL.name("rn")).eq(1))
       }
@@ -140,3 +179,15 @@ fun observationIdForPlot(
           .limit(1)
   )
 }
+
+fun substratumObservedAtOrBefore(
+    substratumIdField: Field<SubstratumId?>,
+    observationIdField: Field<ObservationId?>,
+): Condition =
+    DSL.exists(
+        DSL.selectOne()
+            .from(
+                latestObservationForSubstratumField(observationIdField, substratumIdField)
+                    .asTable("latest_obs")
+            )
+    )

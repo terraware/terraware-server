@@ -9,9 +9,10 @@ import com.terraformation.backend.db.tracking.tables.references.RECORDED_TREES
 import com.terraformation.backend.search.SearchTable
 import com.terraformation.backend.search.SublistField
 import com.terraformation.backend.search.field.SearchField
+import com.terraformation.backend.search.field.columnsEqual
 import org.jooq.OrderField
 import org.jooq.Record
-import org.jooq.SelectJoinStep
+import org.jooq.Table
 import org.jooq.TableField
 import org.jooq.impl.DSL
 
@@ -24,23 +25,23 @@ class ObservationBiomassDetailsTable(private val tables: SearchTables) : SearchT
       listOf(
           monitoringPlots.asSingleValueSublist(
               "monitoringPlot",
-              OBSERVATION_BIOMASS_DETAILS.MONITORING_PLOT_ID.eq(MONITORING_PLOTS.ID),
+              OBSERVATION_BIOMASS_DETAILS.MONITORING_PLOT_ID,
+              MONITORING_PLOTS.ID,
           ),
           observationPlots.asSingleValueSublist(
               "observationPlot",
-              OBSERVATION_BIOMASS_DETAILS.OBSERVATION_PLOT_ID.eq(
-                  OBSERVATION_PLOTS.OBSERVATION_PLOT_ID
-              ),
+              OBSERVATION_BIOMASS_DETAILS.OBSERVATION_PLOT_ID,
+              OBSERVATION_PLOTS.OBSERVATION_PLOT_ID,
           ),
           observations.asSingleValueSublist(
               "observation",
-              OBSERVATION_BIOMASS_DETAILS.OBSERVATION_ID.eq(OBSERVATIONS.ID),
+              OBSERVATION_BIOMASS_DETAILS.OBSERVATION_ID,
+              OBSERVATIONS.ID,
           ),
           observationBiomassSpecies.asMultiValueSublist(
               "species",
-              OBSERVATION_BIOMASS_DETAILS.OBSERVATION_PLOT_ID.eq(
-                  OBSERVATION_BIOMASS_SPECIES.OBSERVATION_PLOT_ID
-              ),
+              OBSERVATION_BIOMASS_DETAILS.OBSERVATION_ID,
+              OBSERVATION_BIOMASS_SPECIES.OBSERVATION_ID,
           ),
       )
     }
@@ -54,38 +55,29 @@ class ObservationBiomassDetailsTable(private val tables: SearchTables) : SearchT
               "herbaceousCoverPercent",
               OBSERVATION_BIOMASS_DETAILS.HERBACEOUS_COVER_PERCENT,
           ),
-          integerField(
-              "numPlants",
-              DSL.field(
-                  DSL.selectCount()
-                      .from(RECORDED_TREES)
-                      .where(
-                          RECORDED_TREES.OBSERVATION_PLOT_ID.eq(
-                              OBSERVATION_BIOMASS_DETAILS.OBSERVATION_PLOT_ID
-                          )
-                      )
-              ),
-          ),
-          integerField(
-              "numSpecies",
-              DSL.field(
-                  DSL.select(DSL.countDistinct(RECORDED_TREES.BIOMASS_SPECIES_ID))
-                      .from(RECORDED_TREES)
-                      .where(
-                          RECORDED_TREES.OBSERVATION_PLOT_ID.eq(
-                              OBSERVATION_BIOMASS_DETAILS.OBSERVATION_PLOT_ID
-                          )
-                      )
-              ),
-          ),
-          bigDecimalField("ph", OBSERVATION_BIOMASS_DETAILS.PH),
+          integerField("numPlants") { table ->
+            DSL.field(
+                DSL.select(DSL.countDistinct(RECORDED_TREES.TREE_NUMBER))
+                    .from(RECORDED_TREES)
+                    .where(sameObservationPlot(table))
+            )
+          },
+          integerField("numSpecies") { table ->
+            DSL.field(
+                DSL.select(DSL.countDistinct(RECORDED_TREES.BIOMASS_SPECIES_ID))
+                    .from(RECORDED_TREES)
+                    .where(sameObservationPlot(table))
+            )
+          },
+          noWater(bigDecimalField("ph", OBSERVATION_BIOMASS_DETAILS.PH)),
           integerField("smallTreesCountHigh", OBSERVATION_BIOMASS_DETAILS.SMALL_TREES_COUNT_HIGH),
           integerField("smallTreesCountLow", OBSERVATION_BIOMASS_DETAILS.SMALL_TREES_COUNT_LOW),
-          bigDecimalField("salinity", OBSERVATION_BIOMASS_DETAILS.SALINITY_PPT),
+          noWater(bigDecimalField("salinity", OBSERVATION_BIOMASS_DETAILS.SALINITY_PPT)),
           textField("soilAssessment", OBSERVATION_BIOMASS_DETAILS.SOIL_ASSESSMENT),
-          enumField("tide", OBSERVATION_BIOMASS_DETAILS.TIDE_ID),
-          timestampField("tideTime", OBSERVATION_BIOMASS_DETAILS.TIDE_TIME),
-          integerField("waterDepth", OBSERVATION_BIOMASS_DETAILS.WATER_DEPTH_CM),
+          enumField("soilType", OBSERVATION_BIOMASS_DETAILS.SOIL_TYPE_ID),
+          noWater(enumField("tide", OBSERVATION_BIOMASS_DETAILS.TIDE_ID)),
+          noWater(timestampField("tideTime", OBSERVATION_BIOMASS_DETAILS.TIDE_TIME)),
+          noWater(integerField("waterDepth", OBSERVATION_BIOMASS_DETAILS.WATER_DEPTH_CM)),
       )
 
   override val defaultOrderFields: List<OrderField<*>>
@@ -95,12 +87,18 @@ class ObservationBiomassDetailsTable(private val tables: SearchTables) : SearchT
             OBSERVATION_BIOMASS_DETAILS.MONITORING_PLOT_ID,
         )
 
-  override val inheritsVisibilityFrom: SearchTable
-    get() = tables.observations
+  override val visibilitySublistName: String
+    get() = "observation"
 
-  override fun <T : Record> joinForVisibility(query: SelectJoinStep<T>): SelectJoinStep<T> {
-    return query
-        .join(OBSERVATIONS)
-        .on(OBSERVATION_BIOMASS_DETAILS.OBSERVATION_ID.eq(OBSERVATIONS.ID))
-  }
+  private fun noWater(original: SearchField) =
+      nullMessageField(original, "search.observationBiomassDetails.noWater")
+
+  /** Correlates a subquery on recorded trees with a row of this table. */
+  private fun sameObservationPlot(table: Table<*>) =
+      columnsEqual(
+          RECORDED_TREES,
+          RECORDED_TREES.OBSERVATION_PLOT_ID,
+          table,
+          OBSERVATION_BIOMASS_DETAILS.OBSERVATION_PLOT_ID,
+      )
 }

@@ -10,14 +10,14 @@ internal class SearchServiceFuzzySearchTest : SearchServiceTest() {
   @Test
   fun `fuzzy search on text fields is case- and accent-insensitive`() {
     accessionsDao.update(
-        accessionsDao.fetchOneById(accessionId2)!!.copy(processingNotes = "Some Mátching Notes")
+        accessionsDao.fetchOneById(accessionId2)!!.copy(processingNotes = "Some ʻMátching Notes")
     )
     accessionsDao.update(
         accessionsDao.fetchOneById(accessionId1)!!.copy(processingNotes = "Not It")
     )
 
     val fields = listOf(accessionNumberField)
-    val searchNode = FieldNode(processingNotesField, listOf("mãtç"), SearchFilterType.Fuzzy)
+    val searchNode = FieldNode(processingNotesField, listOf("'mãtç"), SearchFilterType.Fuzzy)
 
     val result = searchAccessions(facilityId, fields, searchNode)
 
@@ -54,7 +54,7 @@ internal class SearchServiceFuzzySearchTest : SearchServiceTest() {
 
     val fields = listOf(accessionNumberField)
     val searchNode =
-        FieldNode(accessionNumberField, listOf("22-1-100"), SearchFilterType.ExactOrFuzzy)
+        FieldNode(accessionNumberField, listOf("22-1-100"), SearchFilterType.PartialOrFuzzy)
 
     assertEquals(
         SearchResults(listOf(mapOf("id" to "$accessionId1", "accessionNumber" to "22-1-100"))),
@@ -101,7 +101,7 @@ internal class SearchServiceFuzzySearchTest : SearchServiceTest() {
 
     val fields = listOf(processingNotesField)
     val searchNode =
-        FieldNode(processingNotesField, listOf("Notes", null), SearchFilterType.ExactOrFuzzy)
+        FieldNode(processingNotesField, listOf("Notes", null), SearchFilterType.PartialOrFuzzy)
 
     assertEquals(
         SearchResults(

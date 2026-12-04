@@ -5,6 +5,7 @@ import com.terraformation.backend.customer.event.OrganizationAbandonedEvent
 import com.terraformation.backend.customer.event.OrganizationCreatedEvent
 import com.terraformation.backend.customer.event.OrganizationDeletedEvent
 import com.terraformation.backend.customer.event.OrganizationDeletionStartedEvent
+import com.terraformation.backend.customer.event.OrganizationLocationUpdatedEvent
 import com.terraformation.backend.customer.event.OrganizationRenamedEvent
 import com.terraformation.backend.customer.event.OrganizationRenamedEventValues
 import com.terraformation.backend.customer.event.OrganizationTimeZoneChangedEvent
@@ -27,6 +28,7 @@ import com.terraformation.backend.db.default_schema.UserId
 import com.terraformation.backend.db.default_schema.UserType
 import com.terraformation.backend.db.default_schema.tables.daos.OrganizationsDao
 import com.terraformation.backend.db.default_schema.tables.pojos.OrganizationsRow
+import com.terraformation.backend.db.default_schema.tables.references.BOTANICAL_COUNTRIES
 import com.terraformation.backend.db.default_schema.tables.references.COUNTRIES
 import com.terraformation.backend.db.default_schema.tables.references.COUNTRY_SUBDIVISIONS
 import com.terraformation.backend.db.default_schema.tables.references.FACILITIES
@@ -36,6 +38,7 @@ import com.terraformation.backend.db.default_schema.tables.references.ORGANIZATI
 import com.terraformation.backend.db.default_schema.tables.references.ORGANIZATION_USERS
 import com.terraformation.backend.db.default_schema.tables.references.USERS
 import com.terraformation.backend.db.default_schema.tables.references.USER_PREFERENCES
+import com.terraformation.backend.db.forMultiset
 import com.terraformation.backend.log.perClassLogger
 import jakarta.inject.Named
 import java.time.Clock
@@ -52,6 +55,7 @@ class OrganizationStore(
     private val organizationsDao: OrganizationsDao,
     private val publisher: ApplicationEventPublisher,
 ) {
+  private val facilitiesLocationField = FACILITIES.LOCATION.forMultiset()
   private val log = perClassLogger()
 
   /** Returns all the organizations the user is a member of. */
@@ -73,6 +77,25 @@ class OrganizationStore(
 
     return selectForDepth(depth, ORGANIZATIONS.ID.eq(organizationId)).firstOrNull()
         ?: throw OrganizationNotFoundException(organizationId)
+  }
+
+  fun fetchWithMissingTerraformationContact(
+      organizationId: OrganizationId? = null
+  ): List<OrganizationModel> {
+    val user = currentUser()
+    val condition =
+        DSL.exists(acceleratorOrApplicationProjects(ORGANIZATIONS.ID))
+            .andNotExists(
+                DSL.selectOne()
+                    .from(ORGANIZATION_USERS)
+                    .where(ORGANIZATION_USERS.ORGANIZATION_ID.eq(ORGANIZATIONS.ID))
+                    .and(ORGANIZATION_USERS.ROLE_ID.eq(Role.TerraformationContact))
+            )
+            .and(organizationId?.let { ORGANIZATIONS.ID.eq(it) } ?: DSL.noCondition())
+
+    return selectForDepth(FetchDepth.Organization, condition).filter {
+      user.canListOrganizationUsers(it.id)
+    }
   }
 
   private fun selectForDepth(depth: FetchDepth, condition: Condition): List<OrganizationModel> {
@@ -100,13 +123,36 @@ class OrganizationStore(
                 DSL.falseCondition()
               }
 
-          DSL.multiset(
-                  DSL.selectFrom(FACILITIES)
-                      .where(FACILITIES.ORGANIZATION_ID.eq(ORGANIZATIONS.ID))
-                      .and(facilitiesCondition)
-                      .orderBy(FACILITIES.ID)
-              )
-              .convertFrom { result -> result.map { FacilityModel(it) } }
+          with(FACILITIES) {
+            DSL.multiset(
+                    DSL.select(
+                            BUILD_COMPLETED_DATE,
+                            BUILD_STARTED_DATE,
+                            CAPACITY,
+                            CONNECTION_STATE_ID,
+                            CREATED_TIME,
+                            DESCRIPTION,
+                            facilitiesLocationField,
+                            FACILITY_NUMBER,
+                            ID,
+                            LAST_NOTIFICATION_DATE,
+                            LAST_TIMESERIES_TIME,
+                            MAX_IDLE_MINUTES,
+                            MODIFIED_TIME,
+                            NAME,
+                            NEXT_NOTIFICATION_TIME,
+                            OPERATION_STARTED_DATE,
+                            ORGANIZATION_ID,
+                            TIME_ZONE,
+                            TYPE_ID,
+                        )
+                        .from(FACILITIES)
+                        .where(ORGANIZATION_ID.eq(ORGANIZATIONS.ID))
+                        .and(facilitiesCondition)
+                        .orderBy(ID),
+                )
+                .convertFrom { result -> result.map { FacilityModel(it, facilitiesLocationField) } }
+          }
         } else {
           DSL.value(null as List<FacilityModel>?)
         }
@@ -141,11 +187,13 @@ class OrganizationStore(
   ): OrganizationModel {
     requirePermissions { createEntityWithOwner(ownerUserId) }
 
+    validateBotanicalCountryCode(row.botanicalCountryCode)
     validateCountryCode(row.countryCode, row.countrySubdivisionCode)
     validateOrganizationType(row.organizationTypeId, row.organizationTypeDetails)
 
     val fullRow =
         OrganizationsRow(
+            botanicalCountryCode = row.botanicalCountryCode,
             countryCode = row.countryCode?.uppercase(),
             countrySubdivisionCode = row.countrySubdivisionCode?.uppercase(),
             createdBy = currentUser().userId,
@@ -196,21 +244,51 @@ class OrganizationStore(
     }
   }
 
-  fun update(row: OrganizationsRow) {
-    val organizationId = row.id ?: throw IllegalArgumentException("Organization ID must be set")
-
+  fun update(organizationId: OrganizationId, updateFunc: (OrganizationsRow) -> OrganizationsRow) {
     requirePermissions { updateOrganization(organizationId) }
 
-    validateCountryCode(row.countryCode, row.countrySubdivisionCode)
-    validateOrganizationType(row.organizationTypeId, row.organizationTypeDetails)
+    updateWithoutPermissionCheck(organizationId, updateFunc)
+  }
 
+  fun updateLocation(
+      organizationId: OrganizationId,
+      countryCode: String?,
+      botanicalCountryCode: String?,
+  ) {
+    requirePermissions { updateOrganizationLocation(organizationId) }
+
+    val normalizedCountryCode = countryCode?.uppercase()
+
+    updateWithoutPermissionCheck(organizationId) {
+      it.copy(
+          botanicalCountryCode = botanicalCountryCode,
+          countryCode = normalizedCountryCode,
+          countrySubdivisionCode =
+              it.countrySubdivisionCode?.takeIf { subdivision ->
+                normalizedCountryCode != null &&
+                    subdivision.startsWith("$normalizedCountryCode-", ignoreCase = true)
+              },
+      )
+    }
+  }
+
+  private fun updateWithoutPermissionCheck(
+      organizationId: OrganizationId,
+      updateFunc: (OrganizationsRow) -> OrganizationsRow,
+  ) {
     val existingRow =
         organizationsDao.fetchOneById(organizationId)
             ?: throw OrganizationNotFoundException(organizationId)
+    val row = updateFunc(existingRow)
+
+    validateBotanicalCountryCode(row.botanicalCountryCode)
+    validateCountryCode(row.countryCode, row.countrySubdivisionCode)
+    validateOrganizationType(row.organizationTypeId, row.organizationTypeDetails)
 
     with(ORGANIZATIONS) {
       dslContext
           .update(ORGANIZATIONS)
+          .set(BOTANICAL_COUNTRY_CODE, row.botanicalCountryCode)
           .set(COUNTRY_CODE, row.countryCode)
           .set(COUNTRY_SUBDIVISION_CODE, row.countrySubdivisionCode)
           .set(DESCRIPTION, row.description)
@@ -236,6 +314,19 @@ class OrganizationStore(
           OrganizationRenamedEvent(
               changedFrom = OrganizationRenamedEventValues(name = existingRow.name),
               changedTo = OrganizationRenamedEventValues(name = row.name),
+              organizationId = organizationId,
+          )
+      )
+    }
+
+    if (
+        existingRow.botanicalCountryCode != row.botanicalCountryCode ||
+            existingRow.countryCode != row.countryCode
+    ) {
+      publisher.publishEvent(
+          OrganizationLocationUpdatedEvent(
+              botanicalCountryCode = row.botanicalCountryCode,
+              countryCode = row.countryCode,
               organizationId = organizationId,
           )
       )
@@ -616,7 +707,18 @@ class OrganizationStore(
     }
   }
 
-  /** Throws [IllegalArgumentException] if country and/or subdivision codes are invalid. */
+  private fun validateBotanicalCountryCode(botanicalCountryCode: String?) {
+    if (
+        botanicalCountryCode != null &&
+            !dslContext.fetchExists(
+                BOTANICAL_COUNTRIES,
+                BOTANICAL_COUNTRIES.LEVEL3_CODE.eq(botanicalCountryCode),
+            )
+    ) {
+      throw IllegalArgumentException("Botanical country code not recognized")
+    }
+  }
+
   private fun validateCountryCode(countryCode: String?, countrySubdivisionCode: String?) {
     if (countryCode != null) {
       if (countryCode.length != 2) {

@@ -1,16 +1,17 @@
 package com.terraformation.backend.i18n
 
-import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
-import com.fasterxml.jackson.module.kotlin.readValue
 import com.terraformation.backend.assertSetEquals
 import java.time.ZoneId
 import java.util.Locale
 import java.util.stream.Stream
-import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.MethodSource
 import org.springframework.util.StringUtils
+import tools.jackson.module.kotlin.jacksonObjectMapper
+import tools.jackson.module.kotlin.readValue
 
 internal class TimeZonesTest {
   private val objectMapper = jacksonObjectMapper()
@@ -89,8 +90,8 @@ internal class TimeZonesTest {
   fun `includes city name if there are multiple cities in the same zone`() {
     val names = timeZones.getTimeZoneNames(Locale.ENGLISH)
 
-    assertEquals("Pacific Time - Los Angeles", names[ZoneId.of("America/Los_Angeles")])
-    assertEquals("Pacific Time - Vancouver", names[ZoneId.of("America/Vancouver")])
+    assertEquals("Central European Time - Paris", names[ZoneId.of("Europe/Paris")])
+    assertEquals("Central European Time - Berlin", names[ZoneId.of("Europe/Berlin")])
   }
 
   @Test

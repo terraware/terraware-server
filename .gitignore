@@ -9,14 +9,22 @@ node_modules
 out
 .idea
 openapi.yaml
+.passed-tree.json
 .env
 .DS_Store
 .run
 docker/volumes
 
-# Share Claude Code skills, but not local configuration
+# Share Claude Code skills and agents, but not local configuration
 .claude/*
 !.claude/skills
+!.claude/agents
+
+# Claude Superpowers Plugin
+docs/superpowers
+
+# Codegraph AI tool
+.codegraph
 
 # Kotlin compiler temporary files
 .kotlin

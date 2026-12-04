@@ -1,12 +1,12 @@
 package com.terraformation.backend.api
 
-import io.ktor.utils.io.charsets.name
+import com.terraformation.backend.util.element
+import com.terraformation.backend.util.textElement
+import com.terraformation.backend.util.writeXmlDocument
 import java.io.ByteArrayOutputStream
 import java.io.OutputStream
 import java.math.BigDecimal
 import java.math.RoundingMode
-import java.nio.charset.StandardCharsets
-import javax.xml.stream.XMLOutputFactory
 import javax.xml.stream.XMLStreamWriter
 import org.springframework.http.ContentDisposition
 import org.springframework.http.HttpHeaders
@@ -58,53 +58,32 @@ data class GpxWaypoint(
   ) : this(BigDecimal(latitude), BigDecimal(longitude), name, description, type)
 }
 
-class GpxWriter(output: OutputStream, private val waypoints: List<GpxWaypoint>) {
-  private val writer: XMLStreamWriter =
-      XMLOutputFactory.newInstance().createXMLStreamWriter(output, StandardCharsets.UTF_8.name)
-
+class GpxWriter(private val output: OutputStream, private val waypoints: List<GpxWaypoint>) {
   private val MAX_DECIMAL_PLACE = 8 // precision to about 1mm for latitude longitude
 
-  private fun writeWaypoint(waypoint: GpxWaypoint) {
-    writer.writeStartElement("wpt")
-
+  private fun XMLStreamWriter.writeWaypoint(waypoint: GpxWaypoint) {
     val roundedLatitude = waypoint.latitude.setScale(MAX_DECIMAL_PLACE, RoundingMode.HALF_UP)
     val roundedLongitude = waypoint.longitude.setScale(MAX_DECIMAL_PLACE, RoundingMode.HALF_UP)
 
-    writer.writeAttribute("lat", roundedLatitude.toPlainString())
-    writer.writeAttribute("lon", roundedLongitude.toPlainString())
-
-    writer.writeStartElement("name")
-    writer.writeCharacters(waypoint.name)
-    writer.writeEndElement()
-
-    if (waypoint.description != null) {
-      writer.writeStartElement("desc")
-      writer.writeCharacters(waypoint.description)
-      writer.writeEndElement()
+    element("wpt") {
+      writeAttribute("lat", roundedLatitude.toPlainString())
+      writeAttribute("lon", roundedLongitude.toPlainString())
+      element("name") { writeCharacters(waypoint.name) }
+      waypoint.description?.let { textElement("desc", it) }
+      waypoint.type?.let { textElement("type", it) }
     }
-
-    if (waypoint.type != null) {
-      writer.writeStartElement("type")
-      writer.writeCharacters(waypoint.type)
-      writer.writeEndElement()
-    }
-
-    writer.writeEndElement()
   }
 
   fun write() {
-    writer.writeStartDocument("utf-8", "1.0")
-    writer.writeStartElement("gpx")
-    writer.writeAttribute("creator", "Terraformation")
-    writer.writeAttribute("xmlns", "http://www.topografix.com/GPX/1/1")
-    writer.writeAttribute("version", "1.1")
-    waypoints.forEach { writeWaypoint(it) }
+    writeXmlDocument(output, declarationEncoding = "utf-8") {
+      element("gpx") {
+        writeAttribute("creator", "Terraformation")
+        writeAttribute("xmlns", "http://www.topografix.com/GPX/1/1")
+        writeAttribute("version", "1.1")
+        waypoints.forEach { writeWaypoint(it) }
 
-    // TODO: Write track, or routes if applicable
-
-    writer.writeEndElement()
-    writer.writeEndDocument()
-
-    writer.close()
+        // TODO: Write track, or routes if applicable
+      }
+    }
   }
 }

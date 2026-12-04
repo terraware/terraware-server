@@ -2,7 +2,7 @@ package com.terraformation.backend.seedbank.db
 
 import com.opencsv.CSVReader
 import com.terraformation.backend.customer.db.FacilityStore
-import com.terraformation.backend.customer.db.ParentStore
+import com.terraformation.backend.customer.db.ParentFetcher
 import com.terraformation.backend.customer.db.UserStore
 import com.terraformation.backend.customer.model.requirePermissions
 import com.terraformation.backend.db.asNonNullable
@@ -45,11 +45,12 @@ import org.springframework.context.annotation.Lazy
 @Named
 class AccessionImporter(
     private val accessionStore: AccessionStore,
+    private val accessionHelper: AccessionHelper,
     dslContext: DSLContext,
     private val facilityStore: FacilityStore,
     fileStore: FileStore,
     private val messages: Messages,
-    private val parentStore: ParentStore,
+    private val parentFetcher: ParentFetcher,
     @Lazy private val scheduler: JobScheduler,
     private val speciesStore: SpeciesStore,
     uploadProblemsDao: UploadProblemsDao,
@@ -79,7 +80,7 @@ class AccessionImporter(
         inputStream,
         fileName,
         UploadType.AccessionCSV,
-        parentStore.getOrganizationId(facilityId),
+        parentFetcher.getOrganizationId(facilityId),
         facilityId,
     )
   }
@@ -171,8 +172,9 @@ class AccessionImporter(
     val numberOfPlants =
         values[15]?.let { NumberFormat.getIntegerInstance(locale).parse(it).toInt() }
     val plantId = values[16]
-    val latitude = values[17]?.toBigDecimal(locale)
-    val longitude = values[18]?.toBigDecimal(locale)
+    val plantNotes = values[17]
+    val latitude = values[18]?.toBigDecimal(locale)
+    val longitude = values[19]?.toBigDecimal(locale)
 
     val geolocations =
         if (latitude != null && longitude != null) {
@@ -204,6 +206,10 @@ class AccessionImporter(
               collectionSiteCountrySubdivision = collectionCountrySubdivision,
               collectionSiteLandowner = collectionLandowner,
               collectedDate = collectionDate,
+              collectedTime =
+                  collectionDate
+                      .atStartOfDay(accessionHelper.collectionTimeZone(facilityId))
+                      .toInstant(),
               collectionSiteName = collectionSiteName,
               collectionSiteNotes = collectionSiteDescription,
               collectors = collectorName?.let { listOf(it) } ?: emptyList(),
@@ -211,6 +217,7 @@ class AccessionImporter(
               founderId = plantId,
               geolocations = geolocations,
               numberOfTrees = numberOfPlants,
+              processingNotes = plantNotes,
               remaining = SeedQuantityModel.of(quantity, units),
               speciesId = speciesId,
               state = status,
@@ -222,6 +229,10 @@ class AccessionImporter(
               accessionNumber = accessionNumber,
               clock = clock,
               collectedDate = collectionDate,
+              collectedTime =
+                  collectionDate
+                      .atStartOfDay(accessionHelper.collectionTimeZone(facilityId))
+                      .toInstant(),
               collectionSiteCity = collectionCity,
               collectionSiteCountryCode = collectionCountryCode,
               collectionSiteCountrySubdivision = collectionCountrySubdivision,
@@ -234,6 +245,7 @@ class AccessionImporter(
               founderId = plantId,
               geolocations = geolocations,
               numberOfTrees = numberOfPlants,
+              processingNotes = plantNotes,
               remaining = SeedQuantityModel.of(quantity, units),
               source = DataSource.FileImport,
               speciesId = speciesId,

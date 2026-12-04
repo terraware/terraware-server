@@ -1,11 +1,10 @@
 package com.terraformation.backend.accelerator.db
 
 import com.terraformation.backend.RunsAsUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.accelerator.model.VoteDecisionModel
 import com.terraformation.backend.accelerator.model.VoteModel
 import com.terraformation.backend.db.DatabaseTest
-import com.terraformation.backend.db.accelerator.CohortPhase
+import com.terraformation.backend.db.accelerator.AcceleratorPhase
 import com.terraformation.backend.db.accelerator.VoteOption
 import com.terraformation.backend.db.accelerator.tables.records.ProjectVoteDecisionsRecord
 import com.terraformation.backend.db.accelerator.tables.records.ProjectVotesRecord
@@ -25,17 +24,15 @@ import org.springframework.security.access.AccessDeniedException
 class VoteStoreTest : DatabaseTest(), RunsAsUser {
   override val user = mockUser()
 
-  private val clock = TestClock()
   private val store: VoteStore by lazy {
-    VoteStore(clock, dslContext, ProjectCohortFetcher(dslContext))
+    VoteStore(clock, dslContext, ProjectPhaseFetcher(dslContext))
   }
 
-  data class VoteKey(val userId: UserId, val projectId: ProjectId, val phase: CohortPhase)
+  data class VoteKey(val userId: UserId, val projectId: ProjectId, val phase: AcceleratorPhase)
 
   @BeforeEach
   fun setUp() {
     insertOrganization()
-    insertCohort(phase = CohortPhase.Phase1FeasibilityStudy)
 
     every { user.canReadProject(any()) } returns true
     every { user.canReadProjectVotes(any()) } returns true
@@ -46,7 +43,7 @@ class VoteStoreTest : DatabaseTest(), RunsAsUser {
   inner class FetchAllVotes {
     @Test
     fun `fetches with no vote`() {
-      val projectId = insertProject(cohortId = inserted.cohortId)
+      val projectId = insertProject(phase = AcceleratorPhase.Phase0DueDiligence)
       clock.instant = Instant.EPOCH.plusSeconds(500)
 
       assertEquals(emptyList<VoteModel>(), store.fetchAllVotes(projectId))
@@ -54,8 +51,8 @@ class VoteStoreTest : DatabaseTest(), RunsAsUser {
 
     @Test
     fun `fetches all votes`() {
-      val projectId = insertProject(cohortId = inserted.cohortId)
-      val phase: CohortPhase = CohortPhase.Phase1FeasibilityStudy
+      val projectId = insertProject(phase = AcceleratorPhase.Phase0DueDiligence)
+      val phase: AcceleratorPhase = AcceleratorPhase.Phase1FeasibilityStudy
       clock.instant = Instant.EPOCH.plusSeconds(500)
 
       val email1 = "batman@terraformation.com"
@@ -118,9 +115,9 @@ class VoteStoreTest : DatabaseTest(), RunsAsUser {
 
     @Test
     fun `fetches votes by phase`() {
-      val projectId = insertProject(cohortId = inserted.cohortId)
-      val phase0: CohortPhase = CohortPhase.Phase0DueDiligence
-      val phase1: CohortPhase = CohortPhase.Phase1FeasibilityStudy
+      val projectId = insertProject(phase = AcceleratorPhase.Phase0DueDiligence)
+      val phase0: AcceleratorPhase = AcceleratorPhase.Phase0DueDiligence
+      val phase1: AcceleratorPhase = AcceleratorPhase.Phase1FeasibilityStudy
       clock.instant = Instant.EPOCH.plusSeconds(500)
 
       val email1 = "batman@terraformation.com"
@@ -175,7 +172,7 @@ class VoteStoreTest : DatabaseTest(), RunsAsUser {
 
     @Test
     fun `throws exception on fetch if no permission to read votes `() {
-      val projectId = insertProject(cohortId = inserted.cohortId)
+      val projectId = insertProject(phase = AcceleratorPhase.Phase0DueDiligence)
 
       every { user.canReadProjectVotes(projectId) } returns false
 
@@ -187,7 +184,7 @@ class VoteStoreTest : DatabaseTest(), RunsAsUser {
   inner class FetchAllVoteDecisions {
     @Test
     fun `fetches with no vote`() {
-      val projectId = insertProject(cohortId = inserted.cohortId)
+      val projectId = insertProject(phase = AcceleratorPhase.Phase0DueDiligence)
       clock.instant = Instant.EPOCH.plusSeconds(500)
 
       assertEquals(emptyList<VoteDecisionModel>(), store.fetchAllVoteDecisions(projectId))
@@ -195,8 +192,8 @@ class VoteStoreTest : DatabaseTest(), RunsAsUser {
 
     @Test
     fun `fetches all vote decisions`() {
-      val projectId = insertProject(cohortId = inserted.cohortId)
-      val phase: CohortPhase = CohortPhase.Phase1FeasibilityStudy
+      val projectId = insertProject(phase = AcceleratorPhase.Phase0DueDiligence)
+      val phase: AcceleratorPhase = AcceleratorPhase.Phase1FeasibilityStudy
 
       insertVoteDecision(projectId, phase, VoteOption.Yes, clock.instant)
 
@@ -210,9 +207,9 @@ class VoteStoreTest : DatabaseTest(), RunsAsUser {
 
     @Test
     fun `fetches vote decisions by phase`() {
-      val projectId = insertProject(cohortId = inserted.cohortId)
-      val phase0: CohortPhase = CohortPhase.Phase0DueDiligence
-      val phase1: CohortPhase = CohortPhase.Phase1FeasibilityStudy
+      val phase0: AcceleratorPhase = AcceleratorPhase.Phase0DueDiligence
+      val phase1: AcceleratorPhase = AcceleratorPhase.Phase1FeasibilityStudy
+      val projectId = insertProject(phase = phase1)
 
       insertVoteDecision(projectId, phase0, VoteOption.Yes, clock.instant)
       insertVoteDecision(projectId, phase1, VoteOption.No, clock.instant)
@@ -230,8 +227,8 @@ class VoteStoreTest : DatabaseTest(), RunsAsUser {
   inner class Delete {
     @Test
     fun `delete only vote`() {
-      val projectId = insertProject(cohortId = inserted.cohortId)
-      val phase: CohortPhase = CohortPhase.Phase1FeasibilityStudy
+      val phase: AcceleratorPhase = AcceleratorPhase.Phase1FeasibilityStudy
+      val projectId = insertProject(phase = phase)
 
       val newUser = insertUser()
       val vote = VoteOption.No
@@ -245,8 +242,8 @@ class VoteStoreTest : DatabaseTest(), RunsAsUser {
 
     @Test
     fun `delete one vote from multiple voters`() {
-      val projectId = insertProject(cohortId = inserted.cohortId)
-      val phase: CohortPhase = CohortPhase.Phase1FeasibilityStudy
+      val phase: AcceleratorPhase = AcceleratorPhase.Phase1FeasibilityStudy
+      val projectId = insertProject(phase = phase)
       clock.instant = Instant.EPOCH.plusSeconds(500)
 
       val user1 = insertUser()
@@ -271,9 +268,9 @@ class VoteStoreTest : DatabaseTest(), RunsAsUser {
                   userId = user1,
                   voteOptionId = vote1,
                   conditionalInfo = null,
-                  createdBy = user.userId,
+                  createdBy = user3,
                   createdTime = clock.instant,
-                  modifiedBy = user.userId,
+                  modifiedBy = user3,
                   modifiedTime = clock.instant,
               ),
               ProjectVotesRecord(
@@ -282,9 +279,9 @@ class VoteStoreTest : DatabaseTest(), RunsAsUser {
                   userId = user3,
                   voteOptionId = vote3,
                   conditionalInfo = condition3,
-                  createdBy = user.userId,
+                  createdBy = user3,
                   createdTime = clock.instant,
-                  modifiedBy = user.userId,
+                  modifiedBy = user3,
                   modifiedTime = clock.instant,
               ),
           )
@@ -293,9 +290,9 @@ class VoteStoreTest : DatabaseTest(), RunsAsUser {
 
     @Test
     fun `delete one phase of votes from multiple phases`() {
-      val projectId = insertProject(cohortId = inserted.cohortId)
-      val phase0: CohortPhase = CohortPhase.Phase0DueDiligence
-      val phase1: CohortPhase = CohortPhase.Phase1FeasibilityStudy
+      val phase0: AcceleratorPhase = AcceleratorPhase.Phase0DueDiligence
+      val phase1: AcceleratorPhase = AcceleratorPhase.Phase1FeasibilityStudy
+      val projectId = insertProject(phase = phase1)
       clock.instant = Instant.EPOCH.plusSeconds(500)
 
       val user1 = insertUser()
@@ -348,9 +345,9 @@ class VoteStoreTest : DatabaseTest(), RunsAsUser {
                   userId = user1,
                   voteOptionId = votes[VoteKey(user1, projectId, phase0)],
                   conditionalInfo = null,
-                  createdBy = user.userId,
+                  createdBy = user2,
                   createdTime = clock.instant,
-                  modifiedBy = user.userId,
+                  modifiedBy = user2,
                   modifiedTime = clock.instant,
               ),
               ProjectVotesRecord(
@@ -359,9 +356,9 @@ class VoteStoreTest : DatabaseTest(), RunsAsUser {
                   userId = user2,
                   voteOptionId = votes[VoteKey(user2, projectId, phase0)],
                   conditionalInfo = null,
-                  createdBy = user.userId,
+                  createdBy = user2,
                   createdTime = clock.instant,
-                  modifiedBy = user.userId,
+                  modifiedBy = user2,
                   modifiedTime = clock.instant,
               ),
           )
@@ -369,9 +366,9 @@ class VoteStoreTest : DatabaseTest(), RunsAsUser {
     }
 
     @Test
-    fun `throws exception on delete if no permission to update votes `() {
-      val projectId = insertProject(cohortId = inserted.cohortId)
-      val phase: CohortPhase = CohortPhase.Phase1FeasibilityStudy
+    fun `throws exception on delete if no permission to update votes`() {
+      val phase: AcceleratorPhase = AcceleratorPhase.Phase1FeasibilityStudy
+      val projectId = insertProject(phase = phase)
       val newUser = insertUser()
       val vote = VoteOption.No
       insertVote(projectId, phase, newUser, vote)
@@ -382,31 +379,35 @@ class VoteStoreTest : DatabaseTest(), RunsAsUser {
     }
 
     @Test
-    fun `throws exception on delete if project not in cohort `() {
+    fun `throws exception on delete if project not in phase`() {
       val projectId = insertProject()
-      val phase: CohortPhase = CohortPhase.Phase1FeasibilityStudy
+      val phase: AcceleratorPhase = AcceleratorPhase.Phase1FeasibilityStudy
       val newUser = insertUser()
       val vote = VoteOption.No
       insertVote(projectId, phase, newUser, vote)
 
-      assertThrows<ProjectNotInCohortException> { store.delete(projectId, phase, newUser) }
+      assertThrows<ProjectNotInAcceleratorPhaseException> {
+        store.delete(projectId, phase, newUser)
+      }
     }
 
     @Test
-    fun `throws exception on delete for wrong phase `() {
-      val projectId = insertProject(cohortId = inserted.cohortId)
-      val phase: CohortPhase = CohortPhase.Phase0DueDiligence
+    fun `throws exception on delete for wrong phase`() {
+      val phase: AcceleratorPhase = AcceleratorPhase.Phase0DueDiligence
+      val projectId = insertProject(phase = AcceleratorPhase.Phase1FeasibilityStudy)
       val newUser = insertUser()
       val vote = VoteOption.No
       insertVote(projectId, phase, newUser, vote)
 
-      assertThrows<ProjectNotInCohortPhaseException> { store.delete(projectId, phase, newUser) }
+      assertThrows<ProjectNotInAcceleratorPhaseException> {
+        store.delete(projectId, phase, newUser)
+      }
     }
 
     @Test
     fun `computes vote decision on deleting one vote from many`() {
-      val projectId = insertProject(cohortId = inserted.cohortId)
-      val phase: CohortPhase = CohortPhase.Phase1FeasibilityStudy
+      val phase: AcceleratorPhase = AcceleratorPhase.Phase1FeasibilityStudy
+      val projectId = insertProject(phase = phase)
 
       val user1 = insertUser()
       val user2 = insertUser()
@@ -426,8 +427,8 @@ class VoteStoreTest : DatabaseTest(), RunsAsUser {
 
     @Test
     fun `computes vote decision on deleting only vote`() {
-      val projectId = insertProject(cohortId = inserted.cohortId)
-      val phase: CohortPhase = CohortPhase.Phase1FeasibilityStudy
+      val phase: AcceleratorPhase = AcceleratorPhase.Phase1FeasibilityStudy
+      val projectId = insertProject(phase = phase)
 
       val newUser = insertUser()
       val vote = VoteOption.No
@@ -447,10 +448,10 @@ class VoteStoreTest : DatabaseTest(), RunsAsUser {
   inner class Upsert {
     @Test
     fun `creates blank vote for self`() {
-      val projectId = insertProject(cohortId = inserted.cohortId)
+      val phase: AcceleratorPhase = AcceleratorPhase.Phase1FeasibilityStudy
+      val projectId = insertProject(phase = phase)
 
       clock.instant = Instant.EPOCH.plusSeconds(500)
-      val phase: CohortPhase = CohortPhase.Phase1FeasibilityStudy
       store.upsert(projectId, phase, user.userId, null, null)
 
       assertTableEquals(
@@ -470,11 +471,11 @@ class VoteStoreTest : DatabaseTest(), RunsAsUser {
 
     @Test
     fun `creates blank vote for other user`() {
-      val projectId = insertProject(cohortId = inserted.cohortId)
+      val phase: AcceleratorPhase = AcceleratorPhase.Phase1FeasibilityStudy
+      val projectId = insertProject(phase = phase)
       val otherUser = insertUser()
 
       clock.instant = Instant.EPOCH.plusSeconds(500)
-      val phase: CohortPhase = CohortPhase.Phase1FeasibilityStudy
       store.upsert(projectId, phase, otherUser, null, null)
 
       assertTableEquals(
@@ -494,11 +495,11 @@ class VoteStoreTest : DatabaseTest(), RunsAsUser {
 
     @Test
     fun `creates conditional vote for other user`() {
-      val projectId = insertProject(cohortId = inserted.cohortId)
+      val phase: AcceleratorPhase = AcceleratorPhase.Phase1FeasibilityStudy
+      val projectId = insertProject(phase = phase)
       val otherUser = insertUser()
 
       clock.instant = Instant.EPOCH.plusSeconds(500)
-      val phase: CohortPhase = CohortPhase.Phase1FeasibilityStudy
       val voteOption: VoteOption = VoteOption.Conditional
       val conditionalInfo = "Reason why the vote is a maybe"
       store.upsert(projectId, phase, otherUser, voteOption, conditionalInfo)
@@ -520,8 +521,8 @@ class VoteStoreTest : DatabaseTest(), RunsAsUser {
 
     @Test
     fun `update only voter selection`() {
-      val projectId = insertProject(cohortId = inserted.cohortId)
-      val phase: CohortPhase = CohortPhase.Phase1FeasibilityStudy
+      val phase: AcceleratorPhase = AcceleratorPhase.Phase1FeasibilityStudy
+      val projectId = insertProject(phase = phase)
 
       val newUser = insertUser()
       val vote = VoteOption.No
@@ -542,7 +543,7 @@ class VoteStoreTest : DatabaseTest(), RunsAsUser {
               userId = newUser,
               voteOptionId = newVote,
               conditionalInfo = newCondition,
-              createdBy = user.userId,
+              createdBy = newUser,
               createdTime = createdTime,
               modifiedBy = user.userId,
               modifiedTime = clock.instant,
@@ -552,8 +553,8 @@ class VoteStoreTest : DatabaseTest(), RunsAsUser {
 
     @Test
     fun `update voter selection with multiple voters`() {
-      val projectId = insertProject(cohortId = inserted.cohortId)
-      val phase: CohortPhase = CohortPhase.Phase1FeasibilityStudy
+      val phase: AcceleratorPhase = AcceleratorPhase.Phase1FeasibilityStudy
+      val projectId = insertProject(phase = phase)
 
       val createdTime = Instant.EPOCH.plusSeconds(500)
 
@@ -584,9 +585,9 @@ class VoteStoreTest : DatabaseTest(), RunsAsUser {
                   userId = user1,
                   voteOptionId = vote1,
                   conditionalInfo = null,
-                  createdBy = user.userId,
+                  createdBy = user3,
                   createdTime = createdTime,
-                  modifiedBy = user.userId,
+                  modifiedBy = user3,
                   modifiedTime = createdTime,
               ),
               ProjectVotesRecord(
@@ -595,9 +596,9 @@ class VoteStoreTest : DatabaseTest(), RunsAsUser {
                   userId = user2,
                   voteOptionId = vote2,
                   conditionalInfo = null,
-                  createdBy = user.userId,
+                  createdBy = user3,
                   createdTime = createdTime,
-                  modifiedBy = user.userId,
+                  modifiedBy = user3,
                   modifiedTime = createdTime,
               ),
               ProjectVotesRecord(
@@ -606,7 +607,7 @@ class VoteStoreTest : DatabaseTest(), RunsAsUser {
                   userId = user3,
                   voteOptionId = newVote,
                   conditionalInfo = newCondition,
-                  createdBy = user.userId,
+                  createdBy = user3,
                   createdTime = createdTime,
                   modifiedBy = user.userId,
                   modifiedTime = clock.instant,
@@ -617,9 +618,9 @@ class VoteStoreTest : DatabaseTest(), RunsAsUser {
 
     @Test
     fun `update voter selection for multiple phases`() {
-      val projectId = insertProject(cohortId = inserted.cohortId)
-      val phase0: CohortPhase = CohortPhase.Phase0DueDiligence
-      val phase1: CohortPhase = CohortPhase.Phase1FeasibilityStudy
+      val phase0: AcceleratorPhase = AcceleratorPhase.Phase0DueDiligence
+      val phase1: AcceleratorPhase = AcceleratorPhase.Phase1FeasibilityStudy
+      val projectId = insertProject(phase = phase1)
 
       val createdTime = Instant.EPOCH.plusSeconds(500)
 
@@ -666,9 +667,9 @@ class VoteStoreTest : DatabaseTest(), RunsAsUser {
 
     @Test
     fun `update voter selection for multiple projects`() {
-      val project1 = insertProject(cohortId = inserted.cohortId)
-      val project2 = insertProject(cohortId = inserted.cohortId)
-      val phase: CohortPhase = CohortPhase.Phase1FeasibilityStudy
+      val phase: AcceleratorPhase = AcceleratorPhase.Phase1FeasibilityStudy
+      val project1 = insertProject(phase = phase)
+      val project2 = insertProject(phase = phase)
 
       val createdTime = Instant.EPOCH.plusSeconds(500)
 
@@ -715,8 +716,8 @@ class VoteStoreTest : DatabaseTest(), RunsAsUser {
 
     @Test
     fun `throws exception on upsert if no permission to update votes`() {
-      val projectId = insertProject(cohortId = inserted.cohortId)
-      val phase: CohortPhase = CohortPhase.Phase1FeasibilityStudy
+      val phase: AcceleratorPhase = AcceleratorPhase.Phase1FeasibilityStudy
+      val projectId = insertProject(phase = phase)
       val newUser = insertUser()
       val vote = VoteOption.No
       insertVote(projectId, phase, newUser, vote)
@@ -727,35 +728,35 @@ class VoteStoreTest : DatabaseTest(), RunsAsUser {
     }
 
     @Test
-    fun `throws exception on upsert if project not in cohort`() {
+    fun `throws exception on upsert if project not in phase`() {
       val projectId = insertProject()
-      val phase: CohortPhase = CohortPhase.Phase1FeasibilityStudy
+      val phase: AcceleratorPhase = AcceleratorPhase.Phase1FeasibilityStudy
       val newUser = insertUser()
       val vote = VoteOption.No
       insertVote(projectId, phase, newUser, vote)
 
-      assertThrows<ProjectNotInCohortException> {
+      assertThrows<ProjectNotInAcceleratorPhaseException> {
         store.upsert(projectId, phase, newUser, null, null)
       }
     }
 
     @Test
     fun `throws exception on upsert if project in wrong phase`() {
-      val projectId = insertProject(cohortId = inserted.cohortId)
-      val phase: CohortPhase = CohortPhase.Phase0DueDiligence
+      val projectId = insertProject(phase = AcceleratorPhase.Phase1FeasibilityStudy)
+      val phase: AcceleratorPhase = AcceleratorPhase.Phase0DueDiligence
       val newUser = insertUser()
       val vote = VoteOption.No
       insertVote(projectId, phase, newUser, vote)
 
-      assertThrows<ProjectNotInCohortPhaseException> {
+      assertThrows<ProjectNotInAcceleratorPhaseException> {
         store.upsert(projectId, phase, newUser, null, null)
       }
     }
 
     @Test
     fun `computes vote decision on creating one vote`() {
-      val projectId = insertProject(cohortId = inserted.cohortId)
-      val phase: CohortPhase = CohortPhase.Phase1FeasibilityStudy
+      val phase: AcceleratorPhase = AcceleratorPhase.Phase1FeasibilityStudy
+      val projectId = insertProject(phase = phase)
       clock.instant = Instant.EPOCH.plusSeconds(500)
 
       val newUser = insertUser()
@@ -768,8 +769,8 @@ class VoteStoreTest : DatabaseTest(), RunsAsUser {
 
     @Test
     fun `computes vote decision on creating one null vote`() {
-      val projectId = insertProject(cohortId = inserted.cohortId)
-      val phase: CohortPhase = CohortPhase.Phase1FeasibilityStudy
+      val phase: AcceleratorPhase = AcceleratorPhase.Phase1FeasibilityStudy
+      val projectId = insertProject(phase = phase)
       clock.instant = Instant.EPOCH.plusSeconds(500)
 
       val newUser = insertUser()
@@ -781,8 +782,8 @@ class VoteStoreTest : DatabaseTest(), RunsAsUser {
 
     @Test
     fun `computes vote decision on updating one vote`() {
-      val projectId = insertProject(cohortId = inserted.cohortId)
-      val phase: CohortPhase = CohortPhase.Phase1FeasibilityStudy
+      val phase: AcceleratorPhase = AcceleratorPhase.Phase1FeasibilityStudy
+      val projectId = insertProject(phase = phase)
       clock.instant = Instant.EPOCH.plusSeconds(500)
 
       val newUser = insertUser()
@@ -799,8 +800,8 @@ class VoteStoreTest : DatabaseTest(), RunsAsUser {
 
     @Test
     fun `computes vote decision on upserting to a tie`() {
-      val projectId = insertProject(cohortId = inserted.cohortId)
-      val phase: CohortPhase = CohortPhase.Phase1FeasibilityStudy
+      val phase: AcceleratorPhase = AcceleratorPhase.Phase1FeasibilityStudy
+      val projectId = insertProject(phase = phase)
       clock.instant = Instant.EPOCH.plusSeconds(500)
 
       val user1 = insertUser()
@@ -819,8 +820,8 @@ class VoteStoreTest : DatabaseTest(), RunsAsUser {
 
     @Test
     fun `computes vote decision on updating to no vote`() {
-      val projectId = insertProject(cohortId = inserted.cohortId)
-      val phase: CohortPhase = CohortPhase.Phase1FeasibilityStudy
+      val phase: AcceleratorPhase = AcceleratorPhase.Phase1FeasibilityStudy
+      val projectId = insertProject(phase = phase)
       clock.instant = Instant.EPOCH.plusSeconds(500)
 
       val user1 = insertUser()

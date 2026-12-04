@@ -8,6 +8,7 @@ import com.terraformation.backend.db.accelerator.EventType
 import com.terraformation.backend.db.default_schema.ConservationCategory
 import com.terraformation.backend.db.default_schema.EcosystemType
 import com.terraformation.backend.db.default_schema.GrowthForm
+import com.terraformation.backend.db.default_schema.OrganizationId
 import com.terraformation.backend.db.default_schema.PlantMaterialSourcingMethod
 import com.terraformation.backend.db.default_schema.SeedStorageBehavior
 import com.terraformation.backend.db.default_schema.SuccessionalGroup
@@ -16,6 +17,7 @@ import com.terraformation.backend.db.seedbank.AccessionState
 import com.terraformation.backend.db.seedbank.CollectionSource
 import com.terraformation.backend.db.seedbank.SeedQuantityUnits
 import com.terraformation.backend.db.seedbank.WithdrawalPurpose
+import com.terraformation.backend.db.tracking.ObservationType
 import com.terraformation.backend.seedbank.model.SeedQuantityModel
 import com.terraformation.backend.seedbank.model.isV2Compatible
 import com.terraformation.backend.support.atlassian.model.SupportRequestType
@@ -31,8 +33,10 @@ import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.reflect.KClass
 import kotlin.reflect.full.findAnnotation
+import org.locationtech.jts.geom.Point
 import org.springframework.context.support.ResourceBundleMessageSource
 
 /** Helper class to encapsulate notification message semantics */
@@ -45,18 +49,9 @@ data class NotificationMessage(val title: String, val body: String)
  */
 @Named
 class Messages {
-  private val messageSource =
-      ResourceBundleMessageSource().apply {
-        // Make the handling of single quote characters consistent regardless of whether or not
-        // strings contain placeholders.
-        setAlwaysUseMessageFormat(true)
-        setBasename("i18n.Messages")
-        setDefaultEncoding("UTF-8")
-      }
+  private val messageSources = ConcurrentHashMap<String, ResourceBundleMessageSource>()
 
-  private fun getMessage(code: String, vararg args: Any): String {
-    return messageSource.getMessage(code, args, currentLocale())
-  }
+  private val messageSource = getMessageSource("i18n.Messages")
 
   fun applicationPreScreenFailureBadSize(
       country: String,
@@ -111,9 +106,22 @@ class Messages {
 
   fun booleanOrNull(value: Boolean?): String? = value?.let { getMessage("boolean.$it") }
 
+  fun botanicalCountryName(value: String?): String? = value?.let {
+    getMessageSource("i18n.BotanicalCountries").getMessage(it)
+  }
+
+  fun coordinates(point: Point): String =
+      getMessage(
+          "coordinatesFormat",
+          "%.6f".format(point.coordinates[0].y),
+          "%.6f".format(point.coordinates[0].x),
+      )
+
   fun csvBadHeader() = getMessage("csvBadHeader")
 
   fun csvRequiredFieldMissing() = getMessage("csvRequiredFieldMissing")
+
+  fun csvDateAddedInFuture() = getMessage("csvDateAddedInFuture")
 
   fun csvDateMalformed() = getMessage("csvDateMalformed")
 
@@ -262,15 +270,27 @@ class Messages {
 
   fun monitoringPlotDescription(
       plotType: String,
-      stratumName: String,
-      substratumName: String,
-  ) = getMessage("monitoringPlotDescription", plotType, stratumName, substratumName)
+      stratumName: String?,
+      substratumName: String?,
+  ) =
+      if (stratumName != null && substratumName != null) {
+        getMessage("monitoringPlotDescription", plotType, stratumName, substratumName)
+      } else {
+        getMessage("monitoringPlotDescriptionNoStratum", plotType)
+      }
 
   fun monitoringPlotTypePermanent() = getMessage("monitoringPlotTypePermanent")
 
   fun monitoringPlotTypeTemporary() = getMessage("monitoringPlotTypeTemporary")
 
   fun numericValueOrNull(value: BigDecimal?) = value?.let { decimalFormat().format(it) }
+
+  /** Formats a number using the current locale without rounding away any significant digits. */
+  fun exactNumericValueOrNull(value: BigDecimal?) = value?.let {
+    decimalFormat()
+        .apply { maximumFractionDigits = it.stripTrailingZeros().scale().coerceAtLeast(0) }
+        .format(it)
+  }
 
   fun numericValueOrNull(value: Int?) = value?.let { decimalFormat().format(it) }
 
@@ -307,13 +327,13 @@ class Messages {
   fun searchFieldDisplayName(tableName: String, fieldName: String) =
       getMessage("search.$tableName.$fieldName")
 
-  fun timestampOrNull(value: ZonedDateTime?) =
-      value?.let {
-        DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(currentLocale()).format(it)
-      }
+  fun timestampOrNull(value: ZonedDateTime?) = value?.let {
+    DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(currentLocale()).format(it)
+  }
 
-  fun timestampOrNull(value: Instant?, timeZone: ZoneId?) =
-      value?.let { timestampOrNull(it.atZone(timeZone ?: ZoneOffset.UTC)) }
+  fun timestampOrNull(value: Instant?, timeZone: ZoneId?) = value?.let {
+    timestampOrNull(it.atZone(timeZone ?: ZoneOffset.UTC))
+  }
 
   fun userAddedToOrganizationNotification(orgName: String): NotificationMessage =
       NotificationMessage(
@@ -379,23 +399,37 @@ class Messages {
           body = getMessage("notification.observation.schedule.app.body"),
       )
 
-  fun observationStarted(): NotificationMessage {
+  fun observationStarted(
+      observationType: ObservationType,
+      plantingSiteName: String,
+  ): NotificationMessage {
+    val prefix =
+        if (observationType == ObservationType.BaselineSurvey) {
+          "notification.observation.started.baseline"
+        } else {
+          "notification.observation.started"
+        }
     return NotificationMessage(
-        title = getMessage("notification.observation.started.app.title"),
-        body = getMessage("notification.observation.started.app.body"),
+        title = getMessage("$prefix.app.title"),
+        body = getMessage("$prefix.app.body", plantingSiteName),
     )
   }
 
-  fun observationUpcoming(plantingSiteName: String, startDate: LocalDate): NotificationMessage {
+  fun observationUpcoming(
+      observationType: ObservationType,
+      plantingSiteName: String,
+      startDate: LocalDate,
+  ): NotificationMessage {
     val startDateString =
         DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG)
             .withLocale(currentLocale())
             .format(startDate)
+    val prefix = observationStringsPrefix("notification.observation.upcoming", observationType)
     return NotificationMessage(
-        title = getMessage("notification.observation.upcoming.app.title"),
+        title = getMessage("$prefix.app.title"),
         body =
             getMessage(
-                "notification.observation.upcoming.app.body",
+                "$prefix.app.body",
                 plantingSiteName,
                 startDateString,
             ),
@@ -536,6 +570,35 @@ class Messages {
               ),
       )
 
+  fun splatGenerationCompleted(): NotificationMessage =
+      NotificationMessage(
+          title = getMessage("notification.splat.generationCompleted.app.title"),
+          body = getMessage("notification.splat.generationCompleted.app.body"),
+      )
+
+  fun splatGenerationFailed(uploadDateString: String): NotificationMessage =
+      NotificationMessage(
+          title = getMessage("notification.splat.generationFailed.app.title"),
+          body = getMessage("notification.splat.generationFailed.app.body", uploadDateString),
+      )
+
+  fun splatMarkedNeedsAttention(
+      uploadDateString: String,
+      markedByEmail: String,
+  ): NotificationMessage =
+      NotificationMessage(
+          title = getMessage("notification.splat.markedNeedsAttention.app.title"),
+          body =
+              getMessage(
+                  "notification.splat.markedNeedsAttention.app.body",
+                  uploadDateString,
+                  markedByEmail,
+              ),
+      )
+
+  fun historyAccessionCheckedIn(newState: AccessionState) =
+      getMessage("historyAccessionCheckedIn", newState.getDisplayName(currentLocale()))
+
   fun historyAccessionCreated() = getMessage("historyAccessionCreated")
 
   fun historyAccessionQuantityUpdated(newQuantity: SeedQuantityModel) =
@@ -547,14 +610,23 @@ class Messages {
   fun historyAccessionWithdrawal(
       quantity: SeedQuantityModel?,
       purpose: WithdrawalPurpose?,
+      customPurpose: String? = null,
   ): String {
     val quantityText = quantity?.let { seedQuantity(it) }
 
     // Use static message IDs so IDE can detect missing/misspelled ones
     return when {
+      quantityText != null && customPurpose != null ->
+          getMessage(
+              "historyAccessionQuantityWithdrawnForCustomPurpose",
+              quantityText,
+              customPurpose,
+          )
       quantityText != null && purpose != null ->
           getMessage("historyAccessionQuantityWithdrawnFor$purpose", quantityText)
       quantityText != null -> getMessage("historyAccessionQuantityWithdrawn", quantityText)
+      customPurpose != null ->
+          getMessage("historyAccessionWithdrawnForCustomPurpose", customPurpose)
       purpose != null -> getMessage("historyAccessionWithdrawnFor$purpose")
       else -> getMessage("historyAccessionWithdrawn")
     }
@@ -573,11 +645,21 @@ class Messages {
 
   fun refrigeratorName(number: Int) = getMessage("seedBankRefrigeratorName", number)
 
+  fun missingContact(
+      organizationName: String,
+      organizationId: OrganizationId,
+  ): NotificationMessage =
+      NotificationMessage(
+          title = getMessage("support.missingContact.title", organizationName),
+          body = getMessage("support.missingContact.body", organizationName, organizationId),
+      )
+
   fun supportRequestTypeName(type: SupportRequestType) =
       when (type) {
         SupportRequestType.BugReport -> getMessage("support.requestType.bugReport")
         SupportRequestType.ContactUs -> getMessage("support.requestType.contactUs")
         SupportRequestType.FeatureRequest -> getMessage("support.requestType.featureRequest")
+        SupportRequestType.MissingContact -> type.jsonValue
       }
 
   fun <T : LocalizableEnum<*>> sortedEnumList(values: Collection<T>): String {
@@ -597,10 +679,10 @@ class Messages {
         else -> ", "
       }
 
-  private fun seedQuantity(quantity: SeedQuantityModel): String {
+  fun seedQuantity(quantity: SeedQuantityModel): String {
     val formattedNumber =
         NumberFormat.getInstance(currentLocale())
-            .apply { maximumFractionDigits = 5 }
+            .apply { maximumFractionDigits = 6 }
             .format(quantity.quantity)
 
     // This will need to be revisited if/when we support languages with different pluralization
@@ -612,6 +694,8 @@ class Messages {
 
     return getMessage(messageName, formattedNumber)
   }
+
+  fun seedQuantityOrNull(quantity: SeedQuantityModel?) = quantity?.let { seedQuantity(it) }
 
   private fun <T : LocalizableEnum<*>> getEnumValuesList(values: List<T>): String {
     val locale = currentLocale()
@@ -686,6 +770,26 @@ class Messages {
 
   fun variablesCsvWrongDataTypeForChild() = getMessage("variablesCsvWrongDataTypeForChild")
 
+  private fun getMessage(code: String, vararg args: Any): String {
+    return messageSource.getMessage(code, args, currentLocale())
+  }
+
+  private fun ResourceBundleMessageSource.getMessage(code: String, vararg args: Any): String {
+    return getMessage(code, args, currentLocale())
+  }
+
+  private fun getMessageSource(name: String): ResourceBundleMessageSource {
+    return messageSources.computeIfAbsent(name) {
+      ResourceBundleMessageSource().apply {
+        // Make the handling of single quote characters consistent regardless of whether or not
+        // strings contain placeholders.
+        setAlwaysUseMessageFormat(true)
+        setBasename(name)
+        setDefaultEncoding("UTF-8")
+      }
+    }
+  }
+
   private fun eventSubjectPrefix(kClass: KClass<*>) =
       "eventSubject.${kClass.findAnnotation<JsonTypeName>()!!.value}"
 
@@ -719,3 +823,15 @@ class Messages {
   private val validSuccessionalGroups
     get() = getEnumValuesList(SuccessionalGroup.entries)
 }
+
+/**
+ * Returns the prefix of the localizable string keys for a notification about an observation of a
+ * particular type. Each type has its own complete set of strings, rather than inserting the type
+ * name into shared strings, so translations can be grammatically correct.
+ */
+internal fun observationStringsPrefix(basePrefix: String, observationType: ObservationType) =
+    when (observationType) {
+      ObservationType.BaselineSurvey -> "$basePrefix.baseline"
+      ObservationType.BiomassMeasurements -> "$basePrefix.biomass"
+      ObservationType.Monitoring -> basePrefix
+    }

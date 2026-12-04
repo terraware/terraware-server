@@ -4,6 +4,7 @@ import com.terraformation.backend.db.FacilityNotFoundException
 import com.terraformation.backend.db.FacilityTypeMismatchException
 import com.terraformation.backend.db.ProjectInDifferentOrganizationException
 import com.terraformation.backend.db.default_schema.FacilityType
+import com.terraformation.backend.db.default_schema.Role
 import com.terraformation.backend.db.default_schema.tables.references.IDENTIFIER_SEQUENCES
 import com.terraformation.backend.db.seedbank.AccessionQuantityHistoryType
 import com.terraformation.backend.db.seedbank.AccessionState
@@ -22,6 +23,8 @@ import com.terraformation.backend.seedbank.seeds
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZoneOffset
 import kotlin.reflect.full.declaredMemberProperties
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
@@ -162,6 +165,10 @@ internal class AccessionStoreCreateTest : AccessionStoreTest() {
 
   @Test
   fun `create writes all API payload fields to database`() {
+    // Should pick up capitalization from existing collector and site names.
+    insertAccession(AccessionsRow(collectionSiteName = "Site Name"))
+    insertAccessionCollector(name = "Primary Collector")
+
     val speciesId = insertSpecies()
     insertProject()
     insertSubLocation(facilityId = facilityId, name = "Location 1")
@@ -171,6 +178,7 @@ internal class AccessionStoreCreateTest : AccessionStoreTest() {
         CreateAccessionRequestPayloadV2(
             bagNumbers = setOf("abc"),
             collectedDate = today,
+            collectedTime = today.atStartOfDay(ZoneOffset.UTC).toInstant(),
             collectionSiteCity = "city",
             collectionSiteCoordinates =
                 setOf(
@@ -183,10 +191,10 @@ internal class AccessionStoreCreateTest : AccessionStoreTest() {
             collectionSiteCountryCode = "UG",
             collectionSiteCountrySubdivision = "subdivision",
             collectionSiteLandowner = "landowner",
-            collectionSiteName = "siteName",
+            collectionSiteName = " site   name ",
             collectionSiteNotes = "siteNotes",
             collectionSource = CollectionSource.Other,
-            collectors = listOf("primaryCollector", "second1", "second2"),
+            collectors = listOf("primary  collector", "second1", " second2", "   "),
             facilityId = facilityId,
             notes = "notes",
             plantId = "plantId",
@@ -226,13 +234,15 @@ internal class AccessionStoreCreateTest : AccessionStoreTest() {
     // Check fields that have different names in the create payload and the model.
     assertEquals(DataSource.FileImport, stored.source, "Data source")
 
+    assertEquals("Site Name", stored.collectionSiteName, "Collection site name")
+
     assertEquals(
         listOf(
-            AccessionCollectorsRow(stored.id, 0, "primaryCollector"),
-            AccessionCollectorsRow(stored.id, 1, "second1"),
-            AccessionCollectorsRow(stored.id, 2, "second2"),
+            AccessionCollectorsRow(stored.id, 0, "Primary Collector", organizationId),
+            AccessionCollectorsRow(stored.id, 1, "second1", organizationId),
+            AccessionCollectorsRow(stored.id, 2, "second2", organizationId),
         ),
-        accessionCollectorsDao.findAll().sortedBy { it.position },
+        accessionCollectorsDao.fetchByAccessionId(stored.id!!).sortedBy { it.position },
         "Collectors are stored",
     )
   }
@@ -253,5 +263,21 @@ internal class AccessionStoreCreateTest : AccessionStoreTest() {
     assertThrows<ProjectInDifferentOrganizationException> {
       store.create(accessionModel(projectId = projectId))
     }
+  }
+
+  @Test
+  fun `create uses configured timezone when deriving collectedDate from collectedTime`() {
+    // Jan 15 at 10pm in America/New_York (UTC-5)
+    val collectedTime = Instant.parse("2024-01-16T03:00:00Z")
+    val userId = insertUser(timeZone = ZoneId.of("America/New_York"))
+    insertOrganizationUser(userId = userId, role = Role.Admin)
+    switchToUser(userId)
+
+    val accessionId = store.create(accessionModel().copy(collectedTime = collectedTime)).id!!
+
+    assertEquals(
+        LocalDate.of(2024, 1, 15),
+        accessionsDao.fetchOneById(accessionId)?.collectedDate,
+    )
   }
 }

@@ -7,6 +7,7 @@ import com.terraformation.backend.auth.UserRepresentation
 import com.terraformation.backend.auth.currentUser
 import com.terraformation.backend.config.TerrawareServerConfig
 import com.terraformation.backend.customer.event.UserDeletionStartedEvent
+import com.terraformation.backend.customer.event.UserRegisteredEvent
 import com.terraformation.backend.customer.model.DeviceManagerUser
 import com.terraformation.backend.customer.model.FunderUser
 import com.terraformation.backend.customer.model.IndividualUser
@@ -83,7 +84,7 @@ class UserStore(
     private val keycloakAdminClient: KeycloakAdminClient,
     private val keycloakInfo: KeycloakInfo,
     private val organizationStore: OrganizationStore,
-    private val parentStore: ParentStore,
+    private val parentFetcher: ParentFetcher,
     private val permissionStore: PermissionStore,
     private val publisher: ApplicationEventPublisher,
     private val usersDao: UsersDao,
@@ -379,7 +380,6 @@ class UserStore(
               cookiesConsented = newCookiesConsented,
               cookiesConsentedTime = newCookiesConsentedTime,
               countryCode = model.countryCode,
-              emailNotificationsEnabled = model.emailNotificationsEnabled,
               firstName = model.firstName,
               lastName = model.lastName,
               locale = newLocale,
@@ -470,10 +470,9 @@ class UserStore(
           .execute()
 
       if (roles.isNotEmpty()) {
-        val records =
-            userIds.flatMap { userId ->
-              roles.map { UserGlobalRolesRecord(userId = userId, globalRoleId = it) }
-            }
+        val records = userIds.flatMap { userId ->
+          roles.map { UserGlobalRolesRecord(userId = userId, globalRoleId = it) }
+        }
 
         dslContext.insertInto(USER_GLOBAL_ROLES).set(records).execute()
       }
@@ -617,14 +616,13 @@ class UserStore(
               .build(mapOf("realm" to keycloakInfo.realm))
               .toString()
 
-      val formParameters =
-          Parameters.build {
-            append("client_id", config.keycloak.apiClientId)
-            append("scope", "offline_access")
-            append("grant_type", "password")
-            append("username", user.username)
-            append("password", randomPassword)
-          }
+      val formParameters = Parameters.build {
+        append("client_id", config.keycloak.apiClientId)
+        append("scope", "offline_access")
+        append("grant_type", "password")
+        append("username", user.username)
+        append("password", randomPassword)
+      }
 
       return runBlocking {
         try {
@@ -762,8 +760,6 @@ class UserStore(
         usersRow.id ?: throw IllegalArgumentException("User ID should never be null"),
         usersRow.authId,
         usersRow.email ?: throw IllegalArgumentException("Email should never be null"),
-        usersRow.emailNotificationsEnabled
-            ?: throw IllegalArgumentException("Email notifications enabled should never be null"),
         usersRow.firstName,
         usersRow.lastName,
         usersRow.countryCode,
@@ -772,7 +768,7 @@ class UserStore(
         usersRow.locale,
         usersRow.timeZone,
         usersRow.userTypeId ?: throw IllegalArgumentException("User type should never be null"),
-        parentStore,
+        parentFetcher,
         permissionStore,
     )
   }
@@ -781,7 +777,7 @@ class UserStore(
     return DeviceManagerUser(
         usersRow.id ?: throw IllegalArgumentException("User ID should never be null"),
         usersRow.authId ?: throw IllegalArgumentException("Auth ID should never be null"),
-        parentStore,
+        parentFetcher,
         permissionStore,
     )
   }
@@ -805,7 +801,6 @@ class UserStore(
         usersRow.id ?: throw java.lang.IllegalArgumentException("User ID should never be null"),
         usersRow.authId,
         usersRow.email ?: throw IllegalArgumentException("Email should never be null"),
-        usersRow.emailNotificationsEnabled ?: true,
         usersRow.firstName,
         usersRow.lastName,
         usersRow.countryCode,
@@ -813,7 +808,7 @@ class UserStore(
         usersRow.cookiesConsentedTime,
         usersRow.locale,
         usersRow.timeZone,
-        parentStore,
+        parentFetcher,
         permissionStore,
     )
   }
@@ -835,7 +830,25 @@ class UserStore(
               modifiedTime = clock.instant(),
           )
 
-      usersDao.update(updatedRow)
+      // If there are multiple requests being handled for this user, we only want to publish a
+      // single "user registered" event.
+      val rowsUpdated =
+          with(USERS) {
+            dslContext
+                .update(USERS)
+                .set(AUTH_ID, updatedRow.authId)
+                .set(FIRST_NAME, updatedRow.firstName)
+                .set(LAST_NAME, updatedRow.lastName)
+                .set(MODIFIED_TIME, updatedRow.modifiedTime)
+                .where(ID.eq(updatedRow.id))
+                .and(AUTH_ID.isNull)
+                .execute()
+          }
+
+      if (rowsUpdated == 1) {
+        publisher.publishEvent(UserRegisteredEvent(existingUser.id!!))
+      }
+
       updatedRow
     } else {
       val localeAttribute =
@@ -856,6 +869,8 @@ class UserStore(
       usersDao.insert(usersRow)
 
       log.info("New user ${usersRow.id} has registered with auth ID ${keycloakUser.id}")
+
+      publisher.publishEvent(UserRegisteredEvent(usersRow.id!!))
 
       usersRow
     }

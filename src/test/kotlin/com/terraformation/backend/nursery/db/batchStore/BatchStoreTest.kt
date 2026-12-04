@@ -1,9 +1,9 @@
 package com.terraformation.backend.nursery.db.batchStore
 
 import com.terraformation.backend.RunsAsUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.TestEventPublisher
-import com.terraformation.backend.customer.db.ParentStore
+import com.terraformation.backend.customer.db.ParentFetcher
+import com.terraformation.backend.customer.db.WithdrawalCustomPurposeHelper
 import com.terraformation.backend.db.DatabaseTest
 import com.terraformation.backend.db.IdentifierGenerator
 import com.terraformation.backend.db.default_schema.FacilityId
@@ -13,6 +13,7 @@ import com.terraformation.backend.db.default_schema.SpeciesId
 import com.terraformation.backend.mockUser
 import com.terraformation.backend.nursery.db.BatchStore
 import com.terraformation.backend.nursery.model.NewBatchModel
+import com.terraformation.backend.plantingmanagement.db.SeasonHelper
 import io.mockk.every
 import java.time.LocalDate
 import org.junit.jupiter.api.BeforeEach
@@ -20,7 +21,6 @@ import org.junit.jupiter.api.BeforeEach
 internal abstract class BatchStoreTest : DatabaseTest(), RunsAsUser {
   override val user = mockUser()
 
-  protected val clock = TestClock()
   protected val eventPublisher = TestEventPublisher()
   protected val store: BatchStore by lazy {
     BatchStore(
@@ -34,9 +34,11 @@ internal abstract class BatchStoreTest : DatabaseTest(), RunsAsUser {
         eventPublisher,
         facilitiesDao,
         IdentifierGenerator(clock, dslContext),
-        ParentStore(dslContext),
+        ParentFetcher(dslContext),
         projectsDao,
+        SeasonHelper(dslContext),
         subLocationsDao,
+        WithdrawalCustomPurposeHelper(clock, dslContext, ParentFetcher(dslContext)),
         nurseryWithdrawalsDao,
     )
   }
@@ -56,6 +58,7 @@ internal abstract class BatchStoreTest : DatabaseTest(), RunsAsUser {
     every { user.canReadProject(any()) } returns true
     every { user.canReadSpecies(any()) } returns true
     every { user.canUpdateBatch(any()) } returns true
+    every { user.canCreateWithdrawalCustomPurpose(any()) } returns true
   }
 
   protected fun makeNewBatchModel() =

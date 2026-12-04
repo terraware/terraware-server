@@ -1,7 +1,6 @@
 package com.terraformation.backend.funder.db
 
 import com.terraformation.backend.RunsAsDatabaseUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.TestEventPublisher
 import com.terraformation.backend.accelerator.db.ActivityNotFoundException
 import com.terraformation.backend.customer.model.TerrawareUser
@@ -21,7 +20,13 @@ import com.terraformation.backend.db.default_schema.tables.references.FILES
 import com.terraformation.backend.db.default_schema.tables.references.USERS
 import com.terraformation.backend.db.funder.tables.records.PublishedActivitiesRecord
 import com.terraformation.backend.db.funder.tables.records.PublishedActivityMediaFilesRecord
+import com.terraformation.backend.db.funder.tables.records.PublishedActivityObservationMediaFilesRecord
+import com.terraformation.backend.db.funder.tables.records.PublishedActivityObservationsRecord
 import com.terraformation.backend.db.funder.tables.references.FUNDING_ENTITY_PROJECTS
+import com.terraformation.backend.db.funder.tables.references.PUBLISHED_ACTIVITIES
+import com.terraformation.backend.db.tracking.ObservationMediaType
+import com.terraformation.backend.db.tracking.ObservationPlotPosition
+import com.terraformation.backend.db.tracking.ObservationType
 import com.terraformation.backend.file.event.FileReferenceDeletedEvent
 import com.terraformation.backend.funder.model.PublishedActivityMediaModel
 import com.terraformation.backend.funder.model.PublishedActivityModel
@@ -37,7 +42,6 @@ import org.junit.jupiter.api.assertThrows
 class PublishedActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
   override lateinit var user: TerrawareUser
 
-  private val clock = TestClock()
   private val eventPublisher = TestEventPublisher()
   private val store: PublishedActivityStore by lazy {
     PublishedActivityStore(clock, dslContext, eventPublisher)
@@ -80,22 +84,39 @@ class PublishedActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
           insertFile(
               capturedLocalTime = LocalDate.EPOCH.atStartOfDay(),
               geolocation = point(0),
-              storageUrl = "s3://x/y/my-file.jpg",
+              storageUrl = "s3://x/y/published-activity-store-list-1.jpg",
           )
       insertActivityMediaFile()
       insertPublishedActivityMediaFile()
-      val activity1FileId2 = insertFile(capturedLocalTime = LocalDate.EPOCH.atStartOfDay())
+      val activity1FileId2 =
+          insertFile(
+              capturedLocalTime = LocalDate.EPOCH.atStartOfDay(),
+              storageUrl = "s3://x/y/published-activity-store-list-2.jpg",
+          )
       insertActivityMediaFile()
       insertPublishedActivityMediaFile()
-      val activityId2 = insertActivity(verifiedBy = user.userId)
+
+      insertPlantingSite()
+      insertStratum()
+      insertSubstratum()
+      insertMonitoringPlot(plotNumber = 123, isAdHoc = true)
+      val completedTime = Instant.ofEpochSecond(12345)
+      val observationId = insertObservation(completedTime = completedTime, isAdHoc = true)
+      insertObservationPlot(completedBy = user.userId)
+
+      val activityId2 =
+          insertActivity(activityType = ActivityType.Monitoring, verifiedBy = user.userId)
+      insertActivityObservation()
       insertPublishedActivity(
           activityDate = LocalDate.of(2025, 1, 2),
           activityType = ActivityType.Monitoring,
           description = "Activity 2",
       )
-      val activity2FileId = insertFile(capturedLocalTime = LocalDate.EPOCH.atStartOfDay())
+      insertPublishedActivityObservation()
+      val activity2FileId = insertFile(storageUrl = "s3://x/y/published-activity-store-list-3.jpg")
       insertActivityMediaFile()
       insertPublishedActivityMediaFile()
+      insertPublishedActivityObservationMediaFile()
 
       // Activities from other projects shouldn't be included.
       insertProject()
@@ -118,7 +139,7 @@ class PublishedActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                               caption = null,
                               capturedLocalTime = LocalDate.EPOCH.atStartOfDay(),
                               fileId = activity1FileId1,
-                              fileName = "my-file.jpg",
+                              fileName = "published-activity-store-list-1.jpg",
                               geolocation = point(0),
                               isCoverPhoto = false,
                               isHiddenOnMap = false,
@@ -130,7 +151,7 @@ class PublishedActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                               caption = null,
                               capturedLocalTime = LocalDate.EPOCH.atStartOfDay(),
                               fileId = activity1FileId2,
-                              fileName = "1",
+                              fileName = "published-activity-store-list-2.jpg",
                               geolocation = null,
                               isCoverPhoto = false,
                               isHiddenOnMap = false,
@@ -153,15 +174,32 @@ class PublishedActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                           PublishedActivityMediaModel(
                               activityId = activityId2,
                               caption = null,
-                              capturedLocalTime = LocalDate.EPOCH.atStartOfDay(),
+                              capturedLocalTime = null,
                               fileId = activity2FileId,
-                              fileName = "2",
+                              fileName = "published-activity-store-list-3.jpg",
                               geolocation = null,
                               isCoverPhoto = false,
                               isHiddenOnMap = false,
                               listPosition = 1,
+                              observation =
+                                  PublishedActivityMediaModel.Observation(
+                                      monitoringPlotNumber = 123,
+                                      position = ObservationPlotPosition.SouthwestCorner,
+                                      type = ObservationMediaType.Plot,
+                                  ),
                               type = ActivityMediaType.Photo,
                           ),
+                      ),
+                  observation =
+                      PublishedActivityModel.Observation(
+                          isAdHoc = true,
+                          livePlants = 100,
+                          completedTime = completedTime,
+                          monitoringPlotNumber = 123,
+                          observationId = observationId,
+                          observationType = ObservationType.Monitoring,
+                          plantDensity = 20,
+                          survivalRate = 90,
                       ),
                   projectId = projectId,
                   publishedBy = user.userId,
@@ -277,6 +315,95 @@ class PublishedActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               ),
           )
       )
+    }
+
+    @Test
+    fun `publishes observation-specific details for observation`() {
+      insertUserGlobalRole(role = GlobalRole.TFExpert)
+
+      activitiesDao.update(
+          activitiesDao.fetchOneById(activityId)!!.copy(activityTypeId = ActivityType.Monitoring)
+      )
+      insertPlantingSite()
+      insertStratum()
+      insertSubstratum()
+      val monitoringPlotId = insertMonitoringPlot()
+      val observationId = insertObservation()
+      insertObservationPlot(completedBy = user.userId)
+      insertObservationSiteResult(totalLive = 123, plantDensity = 4, survivalRate = 56)
+      insertActivityObservation()
+
+      val fileId1 = insertFile(capturedLocalTime = LocalDate.of(2024, 1, 10).atStartOfDay())
+      insertObservationMediaFile(position = ObservationPlotPosition.NorthwestCorner)
+      insertActivityMediaFile(caption = "Photo caption", isCoverPhoto = true)
+
+      store.publish(activityId)
+
+      assertTableEquals(
+          PublishedActivitiesRecord(
+              activityDate = LocalDate.of(2024, 1, 15),
+              activityId = activityId,
+              activityTypeId = ActivityType.Monitoring,
+              description = "Test activity",
+              isHighlight = true,
+              projectId = projectId,
+              publishedBy = user.userId,
+              publishedTime = Instant.EPOCH,
+          )
+      )
+
+      assertTableEquals(
+          PublishedActivityObservationsRecord(
+              activityId = activityId,
+              observationId = observationId,
+              livePlants = 123,
+              plantDensity = 4,
+              survivalRate = 56,
+          )
+      )
+
+      assertTableEquals(
+          PublishedActivityMediaFilesRecord(
+              activityId = activityId,
+              activityMediaTypeId = ActivityMediaType.Photo,
+              caption = "Photo caption",
+              fileId = fileId1,
+              isCoverPhoto = true,
+              isHiddenOnMap = false,
+              listPosition = 1,
+          )
+      )
+
+      assertTableEquals(
+          PublishedActivityObservationMediaFilesRecord(
+              activityId = activityId,
+              fileId = fileId1,
+              monitoringPlotId = monitoringPlotId,
+              positionId = ObservationPlotPosition.NorthwestCorner,
+              typeId = ObservationMediaType.Plot,
+          )
+      )
+    }
+
+    @Test
+    fun `throws exception if observation results are pending recalculation`() {
+      insertUserGlobalRole(role = GlobalRole.TFExpert)
+
+      activitiesDao.update(
+          activitiesDao.fetchOneById(activityId)!!.copy(activityTypeId = ActivityType.Monitoring)
+      )
+      insertPlantingSite()
+      insertStratum()
+      insertSubstratum()
+      insertMonitoringPlot()
+      insertObservation()
+      insertObservationPlot(completedBy = user.userId)
+      insertObservationSiteResult(needsRecalculation = true)
+      insertActivityObservation()
+
+      assertThrows<ObservationResultsPendingException> { store.publish(activityId) }
+
+      assertTableEmpty(PUBLISHED_ACTIVITIES)
     }
 
     @Test

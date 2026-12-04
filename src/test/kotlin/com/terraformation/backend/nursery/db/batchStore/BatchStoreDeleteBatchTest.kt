@@ -2,12 +2,15 @@ package com.terraformation.backend.nursery.db.batchStore
 
 import com.terraformation.backend.db.default_schema.tables.pojos.FacilitiesRow
 import com.terraformation.backend.db.nursery.BatchQuantityHistoryType
+import com.terraformation.backend.db.nursery.BatchStage
 import com.terraformation.backend.db.nursery.WithdrawalPurpose
 import com.terraformation.backend.db.nursery.tables.pojos.BatchQuantityHistoryRow
+import com.terraformation.backend.db.nursery.tables.records.BatchStageDetailsRecord
 import com.terraformation.backend.db.nursery.tables.records.BatchesRecord
 import com.terraformation.backend.db.nursery.tables.references.BATCHES
 import com.terraformation.backend.db.nursery.tables.references.BATCH_QUANTITY_HISTORY
 import com.terraformation.backend.nursery.event.BatchDeletionStartedEvent
+import com.terraformation.backend.nursery.model.SpeciesStageTimeModel
 import com.terraformation.backend.nursery.model.SpeciesSummary
 import io.mockk.every
 import java.time.Instant
@@ -73,20 +76,42 @@ internal class BatchStoreDeleteBatchTest : BatchStoreTest() {
             speciesId = speciesId,
             batchNumber = "1",
             addedDate = LocalDate.EPOCH,
-            germinatingQuantity = 0,
-            activeGrowthQuantity = 0,
-            hardeningOffQuantity = 0,
-            readyQuantity = 0,
-            latestObservedGerminatingQuantity = 0,
-            latestObservedActiveGrowthQuantity = 0,
-            latestObservedHardeningOffQuantity = 0,
-            latestObservedReadyQuantity = 0,
             latestObservedTime = Instant.EPOCH,
             createdBy = user.userId,
             createdTime = Instant.EPOCH,
             modifiedBy = user.userId,
             modifiedTime = Instant.EPOCH,
         )
+    )
+
+    assertTableEquals(
+        listOf(
+            BatchStageDetailsRecord(
+                batchId = batchId,
+                stageId = BatchStage.Germinating,
+                quantity = 0,
+                latestObservedQuantity = 0,
+            ),
+            BatchStageDetailsRecord(
+                batchId = batchId,
+                stageId = BatchStage.ActiveGrowth,
+                quantity = 0,
+                latestObservedQuantity = 0,
+            ),
+            BatchStageDetailsRecord(
+                batchId = batchId,
+                stageId = BatchStage.HardeningOff,
+                quantity = 0,
+                latestObservedQuantity = 0,
+            ),
+            BatchStageDetailsRecord(
+                batchId = batchId,
+                stageId = BatchStage.Ready,
+                quantity = 0,
+                latestObservedQuantity = 0,
+            ),
+        ),
+        message = "Stage quantities",
     )
 
     eventPublisher.assertEventNotPublished<BatchDeletionStartedEvent>()
@@ -150,6 +175,7 @@ internal class BatchStoreDeleteBatchTest : BatchStoreTest() {
 
     val summaryBeforeDelete =
         SpeciesSummary(
+            averageTimeInStage = BatchStage.entries.associateWith { SpeciesStageTimeModel.of() },
             germinatingQuantity = 101,
             germinationRate = 58,
             hardeningOffQuantity = 404,
@@ -173,6 +199,7 @@ internal class BatchStoreDeleteBatchTest : BatchStoreTest() {
     // Total dead and total withdrawn are unaffected because they are part of the withdrawal history
     assertEquals(
         SpeciesSummary(
+            averageTimeInStage = BatchStage.entries.associateWith { SpeciesStageTimeModel.of() },
             germinatingQuantity = 100,
             germinationRate = 50,
             hardeningOffQuantity = 400,

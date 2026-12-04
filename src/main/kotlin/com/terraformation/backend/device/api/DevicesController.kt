@@ -15,8 +15,6 @@ import com.terraformation.backend.device.db.DeviceStore
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
-import java.time.Duration
-import java.time.Instant
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
@@ -34,7 +32,7 @@ class DevicesController(
   @ApiResponse404(
       description = "The facility does not exist or is not accessible by the current user."
   )
-  @GetMapping("/api/v1/facility/{facilityId}/devices", "/api/v1/facilities/{facilityId}/devices")
+  @GetMapping("/api/v1/facilities/{facilityId}/devices")
   @Operation(summary = "Lists the configurations of all the devices at a facility.")
   fun listFacilityDevices(@PathVariable facilityId: FacilityId): ListDeviceConfigsResponse {
     val devices = deviceStore.fetchByFacilityId(facilityId)
@@ -50,15 +48,6 @@ class DevicesController(
     return CreateDeviceResponsePayload(deviceId)
   }
 
-  @ApiResponse(responseCode = "200", description = "Device configuration retrieved.")
-  @ApiResponse404
-  @GetMapping("/api/v1/devices/{id}")
-  @Operation(summary = "Gets the configuration of a single device.")
-  fun getDevice(@PathVariable("id") deviceId: DeviceId): GetDeviceResponsePayload {
-    val devicesRow = deviceStore.fetchOneById(deviceId)
-    return GetDeviceResponsePayload(DeviceConfig(devicesRow))
-  }
-
   @ApiResponse(responseCode = "200", description = "Device configuration updated.")
   @ApiResponse404
   @Operation(summary = "Updates the configuration of an existing device.")
@@ -69,25 +58,6 @@ class DevicesController(
   ): SimpleSuccessResponsePayload {
     val devicesRow = payload.toRow(deviceId)
     deviceService.update(devicesRow)
-    return SimpleSuccessResponsePayload()
-  }
-
-  @ApiResponseSimpleSuccess
-  @ApiResponse404
-  @Operation(
-      summary = "Marks a device as unresponsive.",
-      description = "Notifies the appropriate users so they can troubleshoot the problem.",
-  )
-  @PostMapping("/api/v1/devices/{id}/unresponsive")
-  fun deviceUnresponsive(
-      @PathVariable("id") deviceId: DeviceId,
-      @RequestBody payload: DeviceUnresponsiveRequestPayload,
-  ): SimpleSuccessResponsePayload {
-    deviceService.markUnresponsive(
-        deviceId,
-        payload.lastRespondedTime,
-        payload.expectedIntervalSecs?.let { Duration.ofSeconds(it.toLong()) },
-    )
     return SimpleSuccessResponsePayload()
   }
 }
@@ -282,23 +252,6 @@ data class UpdateDeviceRequestPayload(
     )
   }
 }
-
-data class DeviceUnresponsiveRequestPayload(
-    @Schema(
-        description =
-            "When the device most recently responded. Null or absent if the device has never " +
-                "responded."
-    )
-    val lastRespondedTime: Instant?,
-    @Schema(
-        description =
-            "The expected amount of time between updates from the device. Null or absent if " +
-                "there is no fixed update interval."
-    )
-    val expectedIntervalSecs: Int?,
-)
-
-data class GetDeviceResponsePayload(val device: DeviceConfig) : SuccessResponsePayload
 
 data class ListDeviceConfigsResponse(val devices: List<DeviceConfig>) : SuccessResponsePayload
 

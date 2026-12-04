@@ -1,7 +1,8 @@
 package com.terraformation.backend.nursery.db
 
 import com.terraformation.backend.auth.currentUser
-import com.terraformation.backend.customer.db.ParentStore
+import com.terraformation.backend.customer.db.ParentFetcher
+import com.terraformation.backend.customer.db.WithdrawalCustomPurposeHelper
 import com.terraformation.backend.customer.model.requirePermissions
 import com.terraformation.backend.db.FacilityNotFoundException
 import com.terraformation.backend.db.FacilityTypeMismatchException
@@ -19,6 +20,7 @@ import com.terraformation.backend.db.default_schema.OrganizationId
 import com.terraformation.backend.db.default_schema.ProjectId
 import com.terraformation.backend.db.default_schema.SpeciesId
 import com.terraformation.backend.db.default_schema.SubLocationId
+import com.terraformation.backend.db.default_schema.WithdrawalCustomPurposeType
 import com.terraformation.backend.db.default_schema.tables.daos.FacilitiesDao
 import com.terraformation.backend.db.default_schema.tables.daos.ProjectsDao
 import com.terraformation.backend.db.default_schema.tables.daos.SubLocationsDao
@@ -26,8 +28,10 @@ import com.terraformation.backend.db.default_schema.tables.pojos.FacilitiesRow
 import com.terraformation.backend.db.default_schema.tables.pojos.SpeciesRow
 import com.terraformation.backend.db.default_schema.tables.references.FACILITIES
 import com.terraformation.backend.db.default_schema.tables.references.SPECIES
+import com.terraformation.backend.db.default_schema.tables.references.WITHDRAWAL_CUSTOM_PURPOSES
 import com.terraformation.backend.db.nursery.BatchId
 import com.terraformation.backend.db.nursery.BatchQuantityHistoryType
+import com.terraformation.backend.db.nursery.BatchStage
 import com.terraformation.backend.db.nursery.WithdrawalId
 import com.terraformation.backend.db.nursery.WithdrawalPurpose
 import com.terraformation.backend.db.nursery.tables.Batches
@@ -40,6 +44,7 @@ import com.terraformation.backend.db.nursery.tables.daos.WithdrawalsDao
 import com.terraformation.backend.db.nursery.tables.pojos.BatchDetailsHistoryRow
 import com.terraformation.backend.db.nursery.tables.pojos.BatchDetailsHistorySubLocationsRow
 import com.terraformation.backend.db.nursery.tables.pojos.BatchQuantityHistoryRow
+import com.terraformation.backend.db.nursery.tables.pojos.BatchStageDetailsRow
 import com.terraformation.backend.db.nursery.tables.pojos.BatchWithdrawalsRow
 import com.terraformation.backend.db.nursery.tables.pojos.BatchesRow
 import com.terraformation.backend.db.nursery.tables.pojos.InventoriesRow
@@ -47,15 +52,23 @@ import com.terraformation.backend.db.nursery.tables.pojos.WithdrawalsRow
 import com.terraformation.backend.db.nursery.tables.records.BatchesRecord
 import com.terraformation.backend.db.nursery.tables.references.BATCHES
 import com.terraformation.backend.db.nursery.tables.references.BATCH_QUANTITY_HISTORY
+import com.terraformation.backend.db.nursery.tables.references.BATCH_STAGE_DETAILS
 import com.terraformation.backend.db.nursery.tables.references.BATCH_SUB_LOCATIONS
 import com.terraformation.backend.db.nursery.tables.references.BATCH_WITHDRAWALS
 import com.terraformation.backend.db.nursery.tables.references.INVENTORIES
 import com.terraformation.backend.db.nursery.tables.references.WITHDRAWALS
 import com.terraformation.backend.db.seedbank.AccessionId
+import com.terraformation.backend.db.seedbank.WithdrawalPurpose as SeedbankWithdrawalPurpose
 import com.terraformation.backend.db.seedbank.tables.references.ACCESSIONS
+import com.terraformation.backend.db.seedbank.tables.references.WITHDRAWALS as SEEDBANK_WITHDRAWALS
+import com.terraformation.backend.db.tracking.PlantingDateRequestStatus
+import com.terraformation.backend.db.tracking.tables.references.PLANTING_DATE_REQUESTS
+import com.terraformation.backend.db.tracking.tables.references.SCHEDULED_PLANTING_DATES
 import com.terraformation.backend.log.perClassLogger
 import com.terraformation.backend.nursery.event.BatchDeletionStartedEvent
 import com.terraformation.backend.nursery.event.NurserySeedlingBatchReadyEvent
+import com.terraformation.backend.nursery.event.WithdrawalAssociatedWithPlantingDateRequestEvent
+import com.terraformation.backend.nursery.model.BatchStageDetailsModel
 import com.terraformation.backend.nursery.model.BatchWithdrawalModel
 import com.terraformation.backend.nursery.model.ExistingBatchModel
 import com.terraformation.backend.nursery.model.ExistingWithdrawalModel
@@ -63,20 +76,32 @@ import com.terraformation.backend.nursery.model.NewBatchModel
 import com.terraformation.backend.nursery.model.NewWithdrawalModel
 import com.terraformation.backend.nursery.model.NurseryBatchPhase
 import com.terraformation.backend.nursery.model.NurseryStats
+import com.terraformation.backend.nursery.model.SpeciesStageTimeModel
 import com.terraformation.backend.nursery.model.SpeciesSummary
+import com.terraformation.backend.nursery.model.StageTimeCalculator
+import com.terraformation.backend.nursery.model.StageTimeEvent
+import com.terraformation.backend.nursery.model.StageTimeEventType
+import com.terraformation.backend.nursery.model.StageTimeStats
 import com.terraformation.backend.nursery.model.WithdrawalModel
 import com.terraformation.backend.nursery.model.toModel
+import com.terraformation.backend.plantingmanagement.db.PlantingSeasonDateRequestFulfilledException
+import com.terraformation.backend.plantingmanagement.db.PlantingSeasonDateRequestNotFoundException
+import com.terraformation.backend.plantingmanagement.db.PlantingSeasonScheduledDateNotFoundException
+import com.terraformation.backend.plantingmanagement.db.SeasonHelper
+import com.terraformation.backend.plantingmanagement.event.PlantingSeasonWithdrawalCreatedEvent
 import com.terraformation.backend.seedbank.event.AccessionSpeciesChangedEvent
 import jakarta.inject.Named
 import java.time.Clock
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.ZonedDateTime
 import kotlin.math.roundToInt
 import org.jooq.DSLContext
 import org.jooq.Field
-import org.jooq.UpdateSetFirstStep
 import org.jooq.UpdateSetMoreStep
 import org.jooq.impl.DSL
+import org.jooq.impl.SQLDataType
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.context.event.EventListener
 
@@ -92,12 +117,20 @@ class BatchStore(
     private val eventPublisher: ApplicationEventPublisher,
     private val facilitiesDao: FacilitiesDao,
     private val identifierGenerator: IdentifierGenerator,
-    private val parentStore: ParentStore,
+    private val parentFetcher: ParentFetcher,
     private val projectsDao: ProjectsDao,
+    private val seasonHelper: SeasonHelper,
     private val subLocationsDao: SubLocationsDao,
+    private val withdrawalCustomPurposeHelper: WithdrawalCustomPurposeHelper,
     private val withdrawalsDao: WithdrawalsDao,
 ) {
   companion object {
+    /**
+     * When Hardening Off was released to production. Active Growth times of batches created before
+     * then include time that would now count as Hardening Off, so they aren't reported.
+     */
+    private val HARDENING_OFF_RELEASE_TIME = Instant.parse("2025-08-28T12:56:00-07:00")
+
     /**
      * Number of times we will retry withdrawing from a batch if its version number is stale. This
      * should only happen if another client is withdrawing from the same batch at the same time,
@@ -122,16 +155,54 @@ class BatchStore(
           .div(DSL.sum(BATCHES.TOTAL_LOSS_CANDIDATES))
           .cast(Double::class.java)
 
+  private fun fetchQuantities(batchId: BatchId): Map<BatchStage, BatchStageDetailsModel> =
+      dslContext
+          .selectFrom(BATCH_STAGE_DETAILS)
+          .where(BATCH_STAGE_DETAILS.BATCH_ID.eq(batchId))
+          .fetch { it.into(BatchStageDetailsRow::class.java).toModel() }
+          .associateBy { it.stage }
+
   fun fetchOneById(batchId: BatchId): ExistingBatchModel {
     requirePermissions { readBatch(batchId) }
 
     val batchesRow = batchesDao.fetchOneById(batchId) ?: throw BatchNotFoundException(batchId)
+    val quantities = fetchQuantities(batchId)
+    val accessionNumbers = fetchAccessionNumbers(batchId)
     val subLocationIds = fetchSubLocationIds(batchId)
     val totalWithdrawn = getTotalWithdrawn(batchId)
 
-    val accessionNumber = batchesRow.accessionId?.let { fetchAccessionNumber(it) }
+    return ExistingBatchModel(
+        batchesRow,
+        subLocationIds,
+        totalWithdrawn,
+        accessionNumbers,
+        quantities,
+    )
+  }
 
-    return ExistingBatchModel(batchesRow, subLocationIds, totalWithdrawn, accessionNumber)
+  data class OutgoingWithdrawal(
+      val customPurpose: String?,
+      val withdrawal: WithdrawalsRow,
+  )
+
+  fun fetchWithdrawalsWithCustomPurposes(
+      batchId: BatchId,
+      withdrawalIds: Collection<WithdrawalId>,
+  ): List<OutgoingWithdrawal> {
+    requirePermissions { readBatch(batchId) }
+
+    return dslContext
+        .select(WITHDRAWALS.asterisk(), WITHDRAWAL_CUSTOM_PURPOSES.NAME)
+        .from(WITHDRAWALS)
+        .leftJoin(WITHDRAWAL_CUSTOM_PURPOSES)
+        .on(WITHDRAWAL_CUSTOM_PURPOSES.ID.eq(WITHDRAWALS.CUSTOM_PURPOSE_ID))
+        .where(WITHDRAWALS.ID.`in`(withdrawalIds))
+        .fetch {
+          OutgoingWithdrawal(
+              customPurpose = it[WITHDRAWAL_CUSTOM_PURPOSES.NAME],
+              withdrawal = it.into(WITHDRAWALS).into(WithdrawalsRow::class.java),
+          )
+        }
   }
 
   fun fetchWithdrawalById(withdrawalId: WithdrawalId): ExistingWithdrawalModel {
@@ -147,7 +218,11 @@ class BatchStore(
             .where(WITHDRAWALS.UNDOES_WITHDRAWAL_ID.eq(withdrawalId))
             .fetchOne(WITHDRAWALS.ID)
 
-    return withdrawalsRow.toModel(batchWithdrawalsRows, undoneByWithdrawalId)
+    return withdrawalsRow.toModel(
+        batchWithdrawalsRows,
+        undoneByWithdrawalId,
+        withdrawalsRow.customPurposeId?.let { withdrawalCustomPurposeHelper.fetchNameById(it) },
+    )
   }
 
   /**
@@ -169,7 +244,7 @@ class BatchStore(
         newModel.projectId?.let { projectId ->
           projectsDao.fetchOneById(projectId) ?: throw ProjectNotFoundException(projectId)
         }
-    val facilityTimeZone = parentStore.getEffectiveTimeZone(newModel.facilityId)
+    val facilityTimeZone = parentFetcher.getEffectiveTimeZone(newModel.facilityId)
     val now = clock.instant()
     val userId = currentUser().userId
 
@@ -182,7 +257,7 @@ class BatchStore(
       throw FacilityTypeMismatchException(newModel.facilityId, FacilityType.Nursery)
     }
 
-    if (organizationId != parentStore.getOrganizationId(speciesId)) {
+    if (organizationId != parentFetcher.getOrganizationId(speciesId)) {
       throw SpeciesNotFoundException(speciesId)
     }
 
@@ -247,17 +322,28 @@ class BatchStore(
 
     dslContext.transaction { _ ->
       batchesDao.insert(rowWithDefaults)
+      writeStageQuantities(
+          rowWithDefaults.id!!,
+          newModel.germinatingQuantity,
+          newModel.activeGrowthQuantity,
+          newModel.hardeningOffQuantity,
+          newModel.readyQuantity,
+          observed = true,
+      )
 
       insertQuantityHistoryRow(
-          activeGrowthQuantity = rowWithDefaults.activeGrowthQuantity!!,
+          accessionId = newModel.accessionId,
+          activeGrowthQuantity = newModel.activeGrowthQuantity,
           batchId = rowWithDefaults.id!!,
-          germinatingQuantity = rowWithDefaults.germinatingQuantity!!,
-          hardeningOffQuantity = rowWithDefaults.hardeningOffQuantity!!,
+          germinatingQuantity = newModel.germinatingQuantity,
+          hardeningOffQuantity = newModel.hardeningOffQuantity,
           historyType = BatchQuantityHistoryType.Observed,
-          readyQuantity = rowWithDefaults.readyQuantity!!,
+          readyQuantity = newModel.readyQuantity,
+          userSuppliedDate = newModel.addedDate,
           version = 1,
           withdrawalId = withdrawalId,
       )
+      updateTimeInStage(rowWithDefaults.id!!)
 
       updateSubLocations(
           rowWithDefaults.id!!,
@@ -294,7 +380,13 @@ class BatchStore(
       batchDetailsHistorySubLocationsDao.insert(detailsHistorySubLocationsRows)
     }
 
-    return ExistingBatchModel(rowWithDefaults, newModel.subLocationIds, 0)
+    return ExistingBatchModel(
+        row = rowWithDefaults,
+        quantities = fetchQuantities(rowWithDefaults.id!!),
+        subLocationIds = newModel.subLocationIds,
+        totalWithdrawn = 0,
+        accessionNumbers = fetchAccessionNumbers(rowWithDefaults.id!!),
+    )
   }
 
   fun getSpeciesSummary(speciesId: SpeciesId): SpeciesSummary {
@@ -350,8 +442,48 @@ class BatchStore(
             .orderBy(FACILITIES.NAME)
             .fetchInto(FacilitiesRow::class.java)
 
+    val stageTimes =
+        with(BATCH_STAGE_DETAILS) {
+          val qualifiesForRange =
+              FINISHED_QUANTITY.ge(SpeciesStageTimeModel.MIN_TYPICAL_RANGE_FINISHED_QUANTITY)
+          val batchAverage = FINISHED_SEEDLING_DAYS.div(FINISHED_QUANTITY)
+          dslContext
+              .select(
+                  STAGE_ID,
+                  DSL.sum(FINISHED_SEEDLING_DAYS).div(DSL.sum(FINISHED_QUANTITY)),
+                  DSL.count(),
+                  DSL.percentileCont(0.25)
+                      .withinGroupOrderBy(batchAverage)
+                      .filterWhere(qualifiesForRange),
+                  DSL.percentileCont(0.75)
+                      .withinGroupOrderBy(batchAverage)
+                      .filterWhere(qualifiesForRange),
+                  DSL.count().filterWhere(qualifiesForRange),
+              )
+              .from(BATCH_STAGE_DETAILS)
+              .join(BATCHES)
+              .on(BATCHES.ID.eq(BATCH_ID))
+              .where(BATCHES.SPECIES_ID.eq(speciesId))
+              .and(FINISHED_QUANTITY.gt(0.0))
+              .and(TIME_IN_STAGE_CLEARED.isDistinctFrom(true))
+              .groupBy(STAGE_ID)
+              .fetch()
+              .associate { row ->
+                row.value1()!! to
+                    SpeciesStageTimeModel.of(
+                        averageDays = row.value2()?.toDouble(),
+                        batchCount = row.value3(),
+                        typicalMaxDays = row.value5()?.toDouble(),
+                        typicalMinDays = row.value4()?.toDouble(),
+                        typicalRangeBatchCount = row.value6(),
+                    )
+              }
+        }
+
     return SpeciesSummary(
         activeGrowthQuantity = inventory?.activeGrowthQuantity ?: 0,
+        averageTimeInStage =
+            BatchStage.entries.associateWith { stageTimes[it] ?: SpeciesStageTimeModel.of() },
         germinatingQuantity = inventory?.germinatingQuantity ?: 0,
         germinationRate = germinationRate?.roundToInt(),
         hardeningOffQuantity = inventory?.hardeningOffQuantity ?: 0,
@@ -382,7 +514,7 @@ class BatchStore(
           projectsDao.fetchOneById(projectId) ?: throw ProjectNotFoundException(projectId)
         }
 
-    if (project != null && parentStore.getOrganizationId(batchId) != project.organizationId) {
+    if (project != null && parentFetcher.getOrganizationId(batchId) != project.organizationId) {
       throw ProjectInDifferentOrganizationException()
     }
 
@@ -437,6 +569,13 @@ class BatchStore(
             }
         batchDetailsHistorySubLocationsDao.insert(detailsHistorySubLocationsRows)
       }
+
+      if (
+          existingBatch.seedsSownDate != updatedBatch.seedsSownDate ||
+              existingBatch.germinationStartedDate != updatedBatch.germinationStartedDate
+      ) {
+        updateTimeInStage(batchId)
+      }
     }
 
     updateVersionedBatch(batchId, version, successFunc) {
@@ -461,6 +600,9 @@ class BatchStore(
       ready: Int,
       historyType: BatchQuantityHistoryType,
       withdrawalId: WithdrawalId? = null,
+      notes: String? = null,
+      accessionId: AccessionId? = null,
+      userSuppliedDate: LocalDate? = null,
   ) {
     if (germinating < 0 || activeGrowth < 0 || hardeningOff < 0 || ready < 0) {
       throw IllegalArgumentException("Quantities may not be negative")
@@ -480,6 +622,14 @@ class BatchStore(
 
     dslContext.transaction { _ ->
       val successFunc = { newVersion: Int ->
+        writeStageQuantities(
+            batchId,
+            germinating,
+            activeGrowth,
+            hardeningOff,
+            ready,
+            observed = historyType == BatchQuantityHistoryType.Observed,
+        )
         insertQuantityHistoryRow(
             batchId,
             germinating,
@@ -489,28 +639,50 @@ class BatchStore(
             historyType,
             newVersion,
             withdrawalId,
+            notes,
+            accessionId,
+            userSuppliedDate,
         )
         updateRates(batchId)
+        updateTimeInStage(batchId)
       }
 
       updateVersionedBatch(batchId, version, successFunc) { update ->
-        update
-            .set(GERMINATING_QUANTITY, germinating)
-            .set(ACTIVE_GROWTH_QUANTITY, activeGrowth)
-            .set(HARDENING_OFF_QUANTITY, hardeningOff)
-            .set(READY_QUANTITY, ready)
-            .let {
-              if (historyType == BatchQuantityHistoryType.Observed) {
-                it.set(LATEST_OBSERVED_GERMINATING_QUANTITY, germinating)
-                    .set(LATEST_OBSERVED_ACTIVE_GROWTH_QUANTITY, activeGrowth)
-                    .set(LATEST_OBSERVED_HARDENING_OFF_QUANTITY, hardeningOff)
-                    .set(LATEST_OBSERVED_READY_QUANTITY, ready)
-                    .set(LATEST_OBSERVED_TIME, clock.instant())
-              } else {
-                it
-              }
-            }
+        if (historyType == BatchQuantityHistoryType.Observed) {
+          update.set(LATEST_OBSERVED_TIME, clock.instant())
+        }
       }
+    }
+  }
+
+  fun addToExistingBatch(
+      accessionId: AccessionId,
+      addedDate: LocalDate,
+      batchId: BatchId,
+      germinatingQuantity: Int,
+  ): ExistingBatchModel {
+    requirePermissions { updateBatch(batchId) }
+
+    if (germinatingQuantity < 0) {
+      throw IllegalArgumentException("Quantities may not be negative")
+    }
+
+    return dslContext.transactionResult { _ ->
+      retryVersionedBatchUpdate(batchId) { batch ->
+        updateQuantities(
+            accessionId = accessionId,
+            activeGrowth = batch.activeGrowthQuantity,
+            batchId = batchId,
+            germinating = batch.germinatingQuantity + germinatingQuantity,
+            hardeningOff = batch.hardeningOffQuantity,
+            historyType = BatchQuantityHistoryType.Computed,
+            ready = batch.readyQuantity,
+            userSuppliedDate = addedDate,
+            version = batch.version,
+        )
+      }
+
+      fetchOneById(batchId)
     }
   }
 
@@ -609,7 +781,7 @@ class BatchStore(
     }
 
     val projectOrganizationId =
-        parentStore.getOrganizationId(projectId) ?: throw ProjectNotFoundException(projectId)
+        parentFetcher.getOrganizationId(projectId) ?: throw ProjectNotFoundException(projectId)
     val hasOtherOrganizationIds =
         dslContext
             .selectOne()
@@ -656,7 +828,7 @@ class BatchStore(
     withdrawal.batchWithdrawals.forEach { batchWithdrawal ->
       requirePermissions { updateBatch(batchWithdrawal.batchId) }
 
-      if (withdrawal.facilityId != parentStore.getFacilityId(batchWithdrawal.batchId)) {
+      if (withdrawal.facilityId != parentFetcher.getFacilityId(batchWithdrawal.batchId)) {
         throw IllegalArgumentException("All batches in a withdrawal must be from the same facility")
       }
     }
@@ -674,12 +846,15 @@ class BatchStore(
       if (withdrawal.destinationFacilityId == null) {
         throw IllegalArgumentException("Nursery transfer must include destination facility ID")
       }
+      if (withdrawal.facilityId == withdrawal.destinationFacilityId) {
+        throw IllegalArgumentException("Cannot transfer from a nursery to itself")
+      }
 
       requirePermissions { createBatch(withdrawal.destinationFacilityId) }
 
       if (
-          parentStore.getOrganizationId(withdrawal.facilityId) !=
-              parentStore.getOrganizationId(withdrawal.destinationFacilityId)
+          parentFetcher.getOrganizationId(withdrawal.facilityId) !=
+              parentFetcher.getOrganizationId(withdrawal.destinationFacilityId)
       ) {
         throw CrossOrganizationNurseryTransferNotAllowedException(
             withdrawal.facilityId,
@@ -689,18 +864,57 @@ class BatchStore(
     } else if (withdrawal.destinationFacilityId != null) {
       throw IllegalArgumentException("Only nursery transfers may include destination facility ID")
     }
-
     return dslContext.transactionResult { _ ->
+      if (withdrawal.scheduledPlantingDateRequestId != null) {
+        val scheduledPlantingDateRequestId = withdrawal.scheduledPlantingDateRequestId
+        dslContext
+            .selectOne()
+            .from(SCHEDULED_PLANTING_DATES)
+            .where(SCHEDULED_PLANTING_DATES.ID.eq(scheduledPlantingDateRequestId))
+            .forUpdate()
+            .fetchOne()
+            ?: throw PlantingSeasonScheduledDateNotFoundException(scheduledPlantingDateRequestId)
+
+        val requestStatus =
+            dslContext
+                .select(PLANTING_DATE_REQUESTS.STATUS_ID)
+                .from(PLANTING_DATE_REQUESTS)
+                .where(
+                    PLANTING_DATE_REQUESTS.SCHEDULED_PLANTING_DATE_ID.eq(
+                        scheduledPlantingDateRequestId
+                    )
+                )
+                .fetchOne(PLANTING_DATE_REQUESTS.STATUS_ID)
+                ?: throw PlantingSeasonDateRequestNotFoundException(scheduledPlantingDateRequestId)
+
+        if (
+            requestStatus == PlantingDateRequestStatus.Fulfilled &&
+                withdrawal.purpose != WithdrawalPurpose.Undo
+        ) {
+          throw PlantingSeasonDateRequestFulfilledException(scheduledPlantingDateRequestId)
+        }
+      }
+
       val withdrawalsRow =
           WithdrawalsRow(
               createdBy = currentUser().userId,
               createdTime = clock.instant(),
+              customPurposeId =
+                  withdrawal.customPurpose?.let {
+                    withdrawalCustomPurposeHelper.findOrCreate(
+                        parentFetcher.getOrganizationId(withdrawal.facilityId)!!,
+                        WithdrawalCustomPurposeType.Nursery,
+                        it,
+                    )
+                  },
               destinationFacilityId = withdrawal.destinationFacilityId,
               facilityId = withdrawal.facilityId,
               modifiedBy = currentUser().userId,
               modifiedTime = clock.instant(),
               notes = withdrawal.notes,
+              plantingSeasonId = withdrawal.plantingSeasonId,
               purposeId = withdrawal.purpose,
+              scheduledPlantingDateRequestId = withdrawal.scheduledPlantingDateRequestId,
               withdrawnDate = withdrawal.withdrawnDate,
               undoesWithdrawalId = withdrawal.undoesWithdrawalId,
           )
@@ -730,7 +944,7 @@ class BatchStore(
                             batchWithdrawal.activeGrowthQuantityWithdrawn,
                         readyQuantityWithdrawn = batchWithdrawal.readyQuantityWithdrawn,
                     )
-                val nurseryTimeZone = parentStore.getEffectiveTimeZone(batchId)
+                val nurseryTimeZone = parentFetcher.getEffectiveTimeZone(batchId)
 
                 batchWithdrawalsDao.insert(batchWithdrawalsRow)
 
@@ -781,20 +995,48 @@ class BatchStore(
                         newReadyQuantity,
                         BatchQuantityHistoryType.Computed,
                         withdrawalId,
+                        userSuppliedDate = withdrawal.withdrawnDate,
                     )
                   } else {
-                    updateVersionedBatch(batchId, batch.version) {
-                      // Just update the version and modified user/timestamp (need a set() call
-                      // here so the query object is of the correct jOOQ type)
-                      it.set(emptyMap<Any, Any>())
-                    }
+                    updateVersionedBatch(batchId, batch.version) {}
                   }
                 }
 
                 batchWithdrawalsRow
               }
 
-      withdrawalsRow.toModel(batchWithdrawalsRows)
+      if (withdrawal.scheduledPlantingDateRequestId != null) {
+        eventPublisher.publishEvent(
+            WithdrawalAssociatedWithPlantingDateRequestEvent(
+                isUndo = withdrawal.purpose == WithdrawalPurpose.Undo,
+                scheduledPlantingDateRequestId = withdrawal.scheduledPlantingDateRequestId,
+            )
+        )
+      }
+
+      withdrawalsRow.plantingSeasonId?.let { plantingSeasonId ->
+        val (plantingSiteId, organizationId) =
+            seasonHelper.fetchPlantingSiteAndOrganization(plantingSeasonId)
+
+        eventPublisher.publishEvent(
+            PlantingSeasonWithdrawalCreatedEvent(
+                facilityId = withdrawal.facilityId,
+                organizationId = organizationId,
+                plantingSeasonId = plantingSeasonId,
+                plantingSiteId = plantingSiteId,
+                withdrawalDate = withdrawal.withdrawnDate,
+                withdrawalId = withdrawalId,
+            )
+        )
+      }
+
+      withdrawalsRow.toModel(
+          batchWithdrawalsRows,
+          customPurpose =
+              withdrawalsRow.customPurposeId?.let {
+                withdrawalCustomPurposeHelper.fetchNameById(it)
+              },
+      )
     }
   }
 
@@ -816,7 +1058,7 @@ class BatchStore(
       throw WithdrawalAlreadyUndoneException(withdrawalId)
     }
 
-    val nurseryTimeZone = parentStore.getEffectiveTimeZone(withdrawalToUndo.facilityId)
+    val nurseryTimeZone = parentFetcher.getEffectiveTimeZone(withdrawalToUndo.facilityId)
     val todayAtNursery = LocalDate.ofInstant(clock.instant(), nurseryTimeZone)
 
     val batchWithdrawals =
@@ -835,7 +1077,9 @@ class BatchStore(
             batchWithdrawals = batchWithdrawals,
             facilityId = withdrawalToUndo.facilityId,
             id = null,
+            plantingSeasonId = withdrawalToUndo.plantingSeasonId,
             purpose = WithdrawalPurpose.Undo,
+            scheduledPlantingDateRequestId = withdrawalToUndo.scheduledPlantingDateRequestId,
             withdrawnDate = todayAtNursery,
             undoesWithdrawalId = withdrawalId,
         ),
@@ -927,15 +1171,21 @@ class BatchStore(
       val destinationBatch = existingDestinationBatchesByNumber[destinationBatchNumber]
 
       if (destinationBatch != null) {
+        val destinationQuantities = fetchQuantities(destinationBatch.id!!)
         updateQuantities(
             destinationBatch.id!!,
             destinationBatch.version!!,
-            destinationBatch.germinatingQuantity!! + batchWithdrawal.germinatingQuantityWithdrawn,
-            destinationBatch.activeGrowthQuantity!! + batchWithdrawal.activeGrowthQuantityWithdrawn,
-            destinationBatch.hardeningOffQuantity!! + batchWithdrawal.hardeningOffQuantityWithdrawn,
-            destinationBatch.readyQuantity!! + batchWithdrawal.readyQuantityWithdrawn,
+            destinationQuantities.getValue(BatchStage.Germinating).quantity +
+                batchWithdrawal.germinatingQuantityWithdrawn,
+            destinationQuantities.getValue(BatchStage.ActiveGrowth).quantity +
+                batchWithdrawal.activeGrowthQuantityWithdrawn,
+            destinationQuantities.getValue(BatchStage.HardeningOff).quantity +
+                batchWithdrawal.hardeningOffQuantityWithdrawn,
+            destinationQuantities.getValue(BatchStage.Ready).quantity +
+                batchWithdrawal.readyQuantityWithdrawn,
             BatchQuantityHistoryType.Computed,
-            withdrawalId,
+            userSuppliedDate = withdrawal.withdrawnDate,
+            withdrawalId = withdrawalId,
         )
 
         batchWithdrawal.batchId to destinationBatch.id!!
@@ -947,6 +1197,7 @@ class BatchStore(
                     addedDate = withdrawal.withdrawnDate,
                     batchNumber = destinationBatchNumbersBySourceBatchId[batchWithdrawal.batchId],
                     facilityId = withdrawal.destinationFacilityId,
+                    projectId = sourceBatch.projectId,
                     germinatingQuantity = batchWithdrawal.germinatingQuantityWithdrawn,
                     hardeningOffQuantity = batchWithdrawal.hardeningOffQuantityWithdrawn,
                     initialBatchId = sourceBatch.id,
@@ -980,16 +1231,16 @@ class BatchStore(
       batchId: BatchId,
       version: Int,
       successFunc: ((Int) -> Unit)? = null,
-      setFunc: Batches.(UpdateSetFirstStep<BatchesRecord>) -> UpdateSetMoreStep<BatchesRecord>,
+      setFunc: Batches.(UpdateSetMoreStep<BatchesRecord>) -> Unit,
   ) {
     dslContext.transaction { _ ->
       val rowsUpdated =
           dslContext
               .update(BATCHES)
-              .let { BATCHES.setFunc(it) }
               .set(BATCHES.MODIFIED_BY, currentUser().userId)
               .set(BATCHES.MODIFIED_TIME, clock.instant())
               .set(BATCHES.VERSION, version + 1)
+              .apply { BATCHES.setFunc(this) }
               .where(BATCHES.ID.eq(batchId))
               .and(BATCHES.VERSION.eq(version))
               .execute()
@@ -1025,21 +1276,76 @@ class BatchStore(
       historyType: BatchQuantityHistoryType,
       version: Int,
       withdrawalId: WithdrawalId? = null,
+      notes: String? = null,
+      accessionId: AccessionId? = null,
+      userSuppliedDate: LocalDate? = null,
   ) {
+    val recorded = clock.instant()
+    val effectiveTime =
+        if (userSuppliedDate == null) {
+          recorded
+        } else {
+          val zone = parentFetcher.getEffectiveTimeZone(batchId)
+          val previous =
+              if (userSuppliedDate == LocalDate.ofInstant(recorded, zone)) {
+                null
+              } else {
+                dslContext
+                    .select(
+                        BATCH_QUANTITY_HISTORY.EFFECTIVE_TIME,
+                        BATCH_QUANTITY_HISTORY.CREATED_TIME,
+                    )
+                    .from(BATCH_QUANTITY_HISTORY)
+                    .where(BATCH_QUANTITY_HISTORY.BATCH_ID.eq(batchId))
+                    .orderBy(BATCH_QUANTITY_HISTORY.VERSION.desc())
+                    .limit(1)
+                    .fetchOne()
+                    ?.let { it.value1() ?: it.value2() }
+              }
+          computeEffectiveTime(
+              previous = previous,
+              recorded = recorded,
+              userSuppliedDate = userSuppliedDate,
+              zone = zone,
+          )
+        }
+
     batchQuantityHistoryDao.insert(
         BatchQuantityHistoryRow(
-            batchId = batchId,
-            historyTypeId = historyType,
-            createdBy = currentUser().userId,
-            createdTime = clock.instant(),
-            readyQuantity = readyQuantity,
+            accessionId = accessionId,
             activeGrowthQuantity = activeGrowthQuantity,
+            batchId = batchId,
+            createdBy = currentUser().userId,
+            createdTime = recorded,
+            effectiveTime = effectiveTime,
             germinatingQuantity = germinatingQuantity,
             hardeningOffQuantity = hardeningOffQuantity,
+            historyTypeId = historyType,
+            notes = notes,
+            readyQuantity = readyQuantity,
             version = version,
             withdrawalId = withdrawalId,
         ),
     )
+  }
+
+  /**
+   * Returns when a quantity change took effect. This is needed by the time-in-stage calculations.
+   * The effective time can be earlier than the recorded time if a user backdated a withdrawal, a
+   * transfer, or seeds added from an accession, or if a batch was created with a past added date. A
+   * user-supplied date means the start of that day in the nursery's time zone, clamped to no
+   * earlier than the previous history row and no later than the recorded time.
+   */
+  private fun computeEffectiveTime(
+      previous: Instant?,
+      recorded: Instant,
+      userSuppliedDate: LocalDate,
+      zone: ZoneId,
+  ): Instant {
+    if (userSuppliedDate == LocalDate.ofInstant(recorded, zone)) return recorded
+
+    val userTime = userSuppliedDate.atStartOfDay(zone).toInstant()
+    return minOf(recorded, previous?.let { maxOf(userTime, it) } ?: userTime)
   }
 
   fun fetchEstimatedReady(
@@ -1098,13 +1404,11 @@ class BatchStore(
                 DSL.select(BATCHES.SPECIES_ID)
                     .from(BATCHES)
                     .where(BATCHES.FACILITY_ID.eq(facilityId))
-                    .and(
-                        DSL.or(
-                            BATCHES.GERMINATING_QUANTITY.gt(0),
-                            BATCHES.ACTIVE_GROWTH_QUANTITY.gt(0),
-                            BATCHES.HARDENING_OFF_QUANTITY.gt(0),
-                            BATCHES.READY_QUANTITY.gt(0),
-                        )
+                    .andExists(
+                        DSL.selectOne()
+                            .from(BATCH_STAGE_DETAILS)
+                            .where(BATCH_STAGE_DETAILS.BATCH_ID.eq(BATCHES.ID))
+                            .and(BATCH_STAGE_DETAILS.QUANTITY.gt(0))
                     )
             )
         )
@@ -1168,28 +1472,52 @@ class BatchStore(
             .filterNot { it == WithdrawalPurpose.Undo }
             .associateWith { withdrawnByPurpose[it]?.toLong() ?: 0L }
 
-    val inventoryTotals =
+    val hasInventory =
+        DSL.exists(
+            DSL.selectOne()
+                .from(BATCH_STAGE_DETAILS)
+                .where(BATCH_STAGE_DETAILS.BATCH_ID.eq(BATCHES.ID))
+                .and(BATCH_STAGE_DETAILS.QUANTITY.gt(0))
+        )
+    val batchTotals =
         dslContext
             .select(
-                DSL.sum(BATCHES.GERMINATING_QUANTITY),
-                DSL.sum(BATCHES.ACTIVE_GROWTH_QUANTITY),
-                DSL.sum(BATCHES.HARDENING_OFF_QUANTITY),
-                DSL.sum(BATCHES.READY_QUANTITY),
                 aggregateGerminationRateField,
                 aggregateLossRateField,
+                DSL.count().filterWhere(hasInventory),
+                DSL.countDistinct(BATCHES.SPECIES_ID).filterWhere(hasInventory),
             )
             .from(BATCHES)
             .where(conditions)
-            .fetchOne()
+            .fetchSingle()
+    val inventoryTotals =
+        dslContext
+            .select(
+                DSL.sum(BATCH_STAGE_DETAILS.QUANTITY)
+                    .filterWhere(BATCH_STAGE_DETAILS.STAGE_ID.eq(BatchStage.Germinating)),
+                DSL.sum(BATCH_STAGE_DETAILS.QUANTITY)
+                    .filterWhere(BATCH_STAGE_DETAILS.STAGE_ID.eq(BatchStage.ActiveGrowth)),
+                DSL.sum(BATCH_STAGE_DETAILS.QUANTITY)
+                    .filterWhere(BATCH_STAGE_DETAILS.STAGE_ID.eq(BatchStage.HardeningOff)),
+                DSL.sum(BATCH_STAGE_DETAILS.QUANTITY)
+                    .filterWhere(BATCH_STAGE_DETAILS.STAGE_ID.eq(BatchStage.Ready)),
+            )
+            .from(BATCH_STAGE_DETAILS)
+            .join(BATCHES)
+            .on(BATCHES.ID.eq(BATCH_STAGE_DETAILS.BATCH_ID))
+            .where(conditions)
+            .fetchSingle()
 
     return NurseryStats(
         facilityId = facilityId,
-        germinationRate = inventoryTotals?.value5()?.roundToInt(),
-        lossRate = inventoryTotals?.value6()?.roundToInt(),
-        totalGerminating = inventoryTotals?.value1()?.toLong() ?: 0L,
-        totalActiveGrowth = inventoryTotals?.value2()?.toLong() ?: 0L,
-        totalHardeningOff = inventoryTotals?.value3()?.toLong() ?: 0L,
-        totalReady = inventoryTotals?.value4()?.toLong() ?: 0L,
+        germinationRate = batchTotals.value1()?.roundToInt(),
+        lossRate = batchTotals.value2()?.roundToInt(),
+        batchesWithInventory = batchTotals.value3() ?: 0,
+        speciesWithInventory = batchTotals.value4() ?: 0,
+        totalGerminating = inventoryTotals.value1()?.toLong() ?: 0L,
+        totalActiveGrowth = inventoryTotals.value2()?.toLong() ?: 0L,
+        totalHardeningOff = inventoryTotals.value3()?.toLong() ?: 0L,
+        totalReady = inventoryTotals.value4()?.toLong() ?: 0L,
         totalWithdrawnByPurpose = withdrawnForAllPurposes,
     )
   }
@@ -1216,12 +1544,17 @@ class BatchStore(
         .fetchSet(BATCH_SUB_LOCATIONS.SUB_LOCATION_ID.asNonNullable())
   }
 
-  private fun fetchAccessionNumber(accessionId: AccessionId): String? {
+  private fun fetchAccessionNumbers(batchId: BatchId): Map<AccessionId, String> {
     return dslContext
-        .select(ACCESSIONS.NUMBER)
-        .from(ACCESSIONS)
-        .where(ACCESSIONS.ID.eq(accessionId))
-        .fetchOne(ACCESSIONS.NUMBER)
+        .select(ACCESSIONS.ID.asNonNullable(), ACCESSIONS.NUMBER.asNonNullable())
+        .from(BATCH_QUANTITY_HISTORY)
+        .join(ACCESSIONS)
+        .on(BATCH_QUANTITY_HISTORY.ACCESSION_ID.eq(ACCESSIONS.ID))
+        .where(BATCH_QUANTITY_HISTORY.BATCH_ID.eq(batchId))
+        .orderBy(BATCH_QUANTITY_HISTORY.ID)
+        .fetch()
+        .distinct()
+        .associate { it.value1() to it.value2() }
   }
 
   private fun updateSubLocations(
@@ -1251,18 +1584,401 @@ class BatchStore(
     }
   }
 
+  private data class TimeInStageHistoryRow(
+      val effectiveTime: Instant?,
+      val germinating: Int,
+      val activeGrowth: Int,
+      val hardeningOff: Int,
+      val ready: Int,
+      val hasUndoRow: Boolean,
+      val historyType: BatchQuantityHistoryType,
+      val netGerminatingQuantity: Int?,
+      val netActiveGrowthQuantity: Int?,
+      val netHardeningOffQuantity: Int?,
+      val netReadyQuantity: Int?,
+      val originatingBatchId: BatchId?,
+      val purpose: WithdrawalPurpose?,
+      val version: Int,
+      val withdrawalId: WithdrawalId?,
+  )
+
+  /**
+   * Returns a batch's quantity history in version order, along with the withdrawal details needed
+   * to tell what kind of change each row represents.
+   */
+  private fun fetchTimeInStageHistory(batchId: BatchId): List<TimeInStageHistoryRow> {
+    // Net per-stage change from each withdrawal, including transfers into this batch. Used by
+    // isReplayable to detect gaps in the batch's history.
+    val transfer = BATCH_WITHDRAWALS.`as`("history_transfer")
+    fun netQuantity(alias: String, quantity: Field<Int?>) =
+        DSL.sum(
+                DSL.case_()
+                    .`when`(transfer.DESTINATION_BATCH_ID.eq(batchId), quantity)
+                    .`when`(transfer.BATCH_ID.eq(batchId), quantity.neg())
+                    .otherwise(0)
+            )
+            .cast(SQLDataType.INTEGER)
+            .`as`(alias)
+
+    val netGerminatingDelta =
+        netQuantity("net_germinating_quantity", transfer.GERMINATING_QUANTITY_WITHDRAWN)
+    val netActiveGrowthDelta =
+        netQuantity("net_active_growth_quantity", transfer.ACTIVE_GROWTH_QUANTITY_WITHDRAWN)
+    val netHardeningOffDelta =
+        netQuantity("net_hardening_off_quantity", transfer.HARDENING_OFF_QUANTITY_WITHDRAWN)
+    val netReadyDelta = netQuantity("net_ready_quantity", transfer.READY_QUANTITY_WITHDRAWN)
+    val transferDeltas =
+        DSL.select(
+                transfer.WITHDRAWAL_ID,
+                netGerminatingDelta,
+                netActiveGrowthDelta,
+                netHardeningOffDelta,
+                netReadyDelta,
+            )
+            .from(transfer)
+            .where(transfer.BATCH_ID.eq(batchId).or(transfer.DESTINATION_BATCH_ID.eq(batchId)))
+            .groupBy(transfer.WITHDRAWAL_ID)
+            .asTable("transfer_deltas")
+    val transferWithdrawalId = transferDeltas.field(transfer.WITHDRAWAL_ID)!!
+    val netGerminatingQuantity = transferDeltas.field(netGerminatingDelta)!!
+    val netActiveGrowthQuantity = transferDeltas.field(netActiveGrowthDelta)!!
+    val netHardeningOffQuantity = transferDeltas.field(netHardeningOffDelta)!!
+    val netReadyQuantity = transferDeltas.field(netReadyDelta)!!
+
+    val undoHistory = BATCH_QUANTITY_HISTORY.`as`("undo_history")
+    val undoWithdrawal = WITHDRAWALS.`as`("undo_withdrawal")
+    val hasUndoRow =
+        DSL.field(
+            DSL.exists(
+                dslContext
+                    .selectOne()
+                    .from(undoHistory)
+                    .join(undoWithdrawal)
+                    .on(undoHistory.WITHDRAWAL_ID.eq(undoWithdrawal.ID))
+                    .where(undoHistory.BATCH_ID.eq(batchId))
+                    .and(
+                        undoWithdrawal.UNDOES_WITHDRAWAL_ID.eq(BATCH_QUANTITY_HISTORY.WITHDRAWAL_ID)
+                    )
+            )
+        )
+
+    return dslContext
+        .select(
+            BATCH_QUANTITY_HISTORY.ACTIVE_GROWTH_QUANTITY,
+            BATCH_QUANTITY_HISTORY.EFFECTIVE_TIME,
+            BATCH_QUANTITY_HISTORY.GERMINATING_QUANTITY,
+            BATCH_QUANTITY_HISTORY.HARDENING_OFF_QUANTITY,
+            BATCH_QUANTITY_HISTORY.HISTORY_TYPE_ID,
+            BATCH_QUANTITY_HISTORY.READY_QUANTITY,
+            BATCH_QUANTITY_HISTORY.VERSION,
+            BATCH_QUANTITY_HISTORY.WITHDRAWAL_ID,
+            BATCH_WITHDRAWALS.BATCH_ID,
+            netGerminatingQuantity,
+            netActiveGrowthQuantity,
+            netHardeningOffQuantity,
+            netReadyQuantity,
+            WITHDRAWALS.PURPOSE_ID,
+            hasUndoRow,
+        )
+        .from(BATCH_QUANTITY_HISTORY)
+        .leftJoin(BATCH_WITHDRAWALS)
+        .on(BATCH_WITHDRAWALS.BATCH_ID.eq(BATCH_QUANTITY_HISTORY.BATCH_ID))
+        .and(BATCH_WITHDRAWALS.WITHDRAWAL_ID.eq(BATCH_QUANTITY_HISTORY.WITHDRAWAL_ID))
+        .leftJoin(transferDeltas)
+        .on(transferWithdrawalId.eq(BATCH_QUANTITY_HISTORY.WITHDRAWAL_ID))
+        .leftJoin(WITHDRAWALS)
+        .on(WITHDRAWALS.ID.eq(BATCH_QUANTITY_HISTORY.WITHDRAWAL_ID))
+        .where(BATCH_QUANTITY_HISTORY.BATCH_ID.eq(batchId))
+        .orderBy(BATCH_QUANTITY_HISTORY.VERSION)
+        .fetch { row ->
+          TimeInStageHistoryRow(
+              activeGrowth = row[BATCH_QUANTITY_HISTORY.ACTIVE_GROWTH_QUANTITY]!!,
+              effectiveTime = row[BATCH_QUANTITY_HISTORY.EFFECTIVE_TIME],
+              germinating = row[BATCH_QUANTITY_HISTORY.GERMINATING_QUANTITY]!!,
+              hardeningOff = row[BATCH_QUANTITY_HISTORY.HARDENING_OFF_QUANTITY]!!,
+              hasUndoRow = row[hasUndoRow] == true,
+              historyType = row[BATCH_QUANTITY_HISTORY.HISTORY_TYPE_ID]!!,
+              netActiveGrowthQuantity = row[netActiveGrowthQuantity],
+              netGerminatingQuantity = row[netGerminatingQuantity],
+              netHardeningOffQuantity = row[netHardeningOffQuantity],
+              netReadyQuantity = row[netReadyQuantity],
+              originatingBatchId = row[BATCH_WITHDRAWALS.BATCH_ID],
+              purpose = row[WITHDRAWALS.PURPOSE_ID],
+              ready = row[BATCH_QUANTITY_HISTORY.READY_QUANTITY]!!,
+              version = row[BATCH_QUANTITY_HISTORY.VERSION]!!,
+              withdrawalId = row[BATCH_QUANTITY_HISTORY.WITHDRAWAL_ID],
+          )
+        }
+  }
+
+  /**
+   * Returns true if a batch's quantity history is complete enough to calculate time in stage. It
+   * isn't if the initial row is missing, if any row lacks an effective time, or if a withdrawal's
+   * quantities don't account for the change from the previous row.
+   */
+  private fun isReplayable(historyRows: List<TimeInStageHistoryRow>): Boolean {
+    if (historyRows.isEmpty()) return false
+
+    val first = historyRows.first()
+    return first.historyType == BatchQuantityHistoryType.Observed &&
+        first.version == 1 &&
+        historyRows.none { it.effectiveTime == null } &&
+        historyRows.zipWithNext().all { (previous, row) ->
+          row.historyType != BatchQuantityHistoryType.Computed ||
+              row.withdrawalId == null ||
+              row.netGerminatingQuantity == null ||
+              row.netActiveGrowthQuantity == null ||
+              row.netHardeningOffQuantity == null ||
+              row.netReadyQuantity == null ||
+              (previous.germinating + row.netGerminatingQuantity == row.germinating &&
+                  previous.activeGrowth + row.netActiveGrowthQuantity == row.activeGrowth &&
+                  previous.hardeningOff + row.netHardeningOffQuantity == row.hardeningOff &&
+                  previous.ready + row.netReadyQuantity == row.ready)
+        }
+  }
+
+  /**
+   * Converts quantity history rows to time-in-stage calculator events, classifying each row by what
+   * kind of change it represents.
+   */
+  private fun toStageTimeEvents(
+      batchId: BatchId,
+      historyRows: List<TimeInStageHistoryRow>,
+  ): List<StageTimeEvent> = historyRows.mapIndexed { index, row ->
+    val type =
+        when {
+          index == 0 -> StageTimeEventType.Created
+          row.historyType == BatchQuantityHistoryType.StatusChanged ->
+              StageTimeEventType.StageChange
+          row.purpose == WithdrawalPurpose.Undo || row.hasUndoRow -> StageTimeEventType.Skipped
+          row.historyType == BatchQuantityHistoryType.Observed -> StageTimeEventType.ManualEdit
+          row.purpose == WithdrawalPurpose.OutPlant && row.originatingBatchId == batchId ->
+              StageTimeEventType.Outplanting
+          else -> StageTimeEventType.Other
+        }
+
+    StageTimeEvent(
+        activeGrowth = row.activeGrowth,
+        effectiveTime = row.effectiveTime!!,
+        germinating = row.germinating,
+        hardeningOff = row.hardeningOff,
+        ready = row.ready,
+        type = type,
+    )
+  }
+
+  /** Stores calculated time-in-stage statistics in a batch's stage details. */
+  private fun writeTimeInStage(batchId: BatchId, stats: Map<BatchStage, StageTimeStats>) {
+    stats.forEach { (stage, stageStats) ->
+      dslContext
+          .update(BATCH_STAGE_DETAILS)
+          .set(BATCH_STAGE_DETAILS.COUNTED_QUANTITY, stageStats.countedQuantity)
+          .set(BATCH_STAGE_DETAILS.COUNTED_SEEDLING_DAYS, stageStats.countedDays)
+          .set(BATCH_STAGE_DETAILS.FINISHED_QUANTITY, stageStats.finishedQuantity)
+          .set(BATCH_STAGE_DETAILS.FINISHED_SEEDLING_DAYS, stageStats.finishedDays)
+          .set(BATCH_STAGE_DETAILS.OPEN_SEEDLING_DAYS, stageStats.openDays)
+          .set(BATCH_STAGE_DETAILS.TIME_IN_STAGE_CLEARED, stageStats.cleared)
+          .set(BATCH_STAGE_DETAILS.TIME_IN_STAGE_AS_OF, stageStats.asOfTime)
+          .where(BATCH_STAGE_DETAILS.BATCH_ID.eq(batchId))
+          .and(BATCH_STAGE_DETAILS.STAGE_ID.eq(stage))
+          .execute()
+    }
+  }
+
+  private fun updateTimeInStage(batchId: BatchId) {
+    val historyRows = fetchTimeInStageHistory(batchId)
+    if (!isReplayable(historyRows)) return
+
+    val first = historyRows.first()
+    val batchDateRow =
+        dslContext
+            .select(
+                BATCHES.CREATED_TIME,
+                BATCHES.SEEDS_SOWN_DATE,
+                BATCHES.GERMINATION_STARTED_DATE,
+            )
+            .from(BATCHES)
+            .where(BATCHES.ID.eq(batchId))
+            .fetchOne() ?: return
+    val createdTime = batchDateRow[BATCHES.CREATED_TIME]!!
+    val initialGerminatingStart =
+        if (first.withdrawalId == null) {
+          val earliestDate =
+              listOfNotNull(
+                      batchDateRow[BATCHES.SEEDS_SOWN_DATE],
+                      batchDateRow[BATCHES.GERMINATION_STARTED_DATE],
+                  )
+                  .minOrNull()
+          earliestDate?.let {
+            minOf(
+                it.atStartOfDay(parentFetcher.getEffectiveTimeZone(batchId)).toInstant(),
+                createdTime,
+            )
+          }
+        } else {
+          null
+        }
+
+    val events = toStageTimeEvents(batchId, historyRows)
+    val stats =
+        StageTimeCalculator.calculate(events, initialGerminatingStart).mapValues {
+            (stage, calculatedStats) ->
+          if (
+              stage == BatchStage.ActiveGrowth && createdTime.isBefore(HARDENING_OFF_RELEASE_TIME)
+          ) {
+            calculatedStats.copy(
+                cleared = false,
+                countedDays = 0.0,
+                countedQuantity = 0,
+                finishedDays = 0.0,
+                finishedQuantity = 0.0,
+                openDays = 0.0,
+            )
+          } else {
+            calculatedStats
+          }
+        }
+    writeTimeInStage(batchId, stats)
+  }
+
+  fun fetchBatchIdsNeedingFinishedTimeInStage(): List<BatchId> =
+      dslContext
+          .selectDistinct(BATCH_STAGE_DETAILS.BATCH_ID)
+          .from(BATCH_STAGE_DETAILS)
+          .where(BATCH_STAGE_DETAILS.COUNTED_QUANTITY.isNotNull)
+          .and(BATCH_STAGE_DETAILS.FINISHED_QUANTITY.isNull)
+          .fetch(BATCH_STAGE_DETAILS.BATCH_ID.asNonNullable())
+
+  fun recalculateTimeInStage(batchId: BatchId) {
+    dslContext.transaction { _ ->
+      dslContext
+          .select(BATCHES.ID)
+          .from(BATCHES)
+          .where(BATCHES.ID.eq(batchId))
+          .forUpdate()
+          .fetchOne() ?: return@transaction
+
+      updateTimeInStage(batchId)
+    }
+  }
+
+  /**
+   * Recomputes effective times from the first missing value onward, then calculates the batch's
+   * time-in-stage stats. Withdrawals and transfers use their withdrawal dates. Legacy rows for
+   * seeds added to an existing batch from an accession don't link to the seed bank withdrawal, so
+   * they use the date of the only matching withdrawal recorded within a minute of the row, if there
+   * is one. Other rows use their recorded times unless a stored effective time is available.
+   * Batches whose history isn't replayable still get no stats.
+   */
+  fun backfillTimeInStage(batchId: BatchId) {
+    dslContext.transaction { _ ->
+      dslContext
+          .select(BATCHES.ID)
+          .from(BATCHES)
+          .where(BATCHES.ID.eq(batchId))
+          .forUpdate()
+          .fetchOne() ?: throw BatchNotFoundException(batchId)
+
+      val historyRows =
+          dslContext
+              .select(
+                  BATCH_QUANTITY_HISTORY.ACCESSION_ID,
+                  BATCH_QUANTITY_HISTORY.CREATED_TIME,
+                  BATCH_QUANTITY_HISTORY.EFFECTIVE_TIME,
+                  BATCH_QUANTITY_HISTORY.ID,
+                  BATCH_QUANTITY_HISTORY.VERSION,
+                  BATCH_QUANTITY_HISTORY.WITHDRAWAL_ID,
+                  WITHDRAWALS.WITHDRAWN_DATE,
+              )
+              .from(BATCH_QUANTITY_HISTORY)
+              .leftJoin(WITHDRAWALS)
+              .on(WITHDRAWALS.ID.eq(BATCH_QUANTITY_HISTORY.WITHDRAWAL_ID))
+              .where(BATCH_QUANTITY_HISTORY.BATCH_ID.eq(batchId))
+              .orderBy(BATCH_QUANTITY_HISTORY.VERSION)
+              .fetch()
+      if (historyRows.none { it[BATCH_QUANTITY_HISTORY.EFFECTIVE_TIME] == null }) {
+        return@transaction
+      }
+
+      val zone by lazy { parentFetcher.getEffectiveTimeZone(batchId) }
+      var previous: Instant? = null
+      var recompute = false
+      historyRows.forEach { row ->
+        val storedEffectiveTime = row[BATCH_QUANTITY_HISTORY.EFFECTIVE_TIME]
+        if (storedEffectiveTime == null) recompute = true
+        val effectiveTime =
+            if (recompute) {
+              val createdTime = row[BATCH_QUANTITY_HISTORY.CREATED_TIME]!!
+              val accessionId = row[BATCH_QUANTITY_HISTORY.ACCESSION_ID]
+              val withdrawalId = row[BATCH_QUANTITY_HISTORY.WITHDRAWAL_ID]
+              val userSuppliedDate =
+                  when {
+                    withdrawalId != null -> row[WITHDRAWALS.WITHDRAWN_DATE]
+                    accessionId != null && row[BATCH_QUANTITY_HISTORY.VERSION]!! > 1 -> {
+                      // Seeds added to an existing batch from an accession use the accession
+                      // withdrawal's date. Legacy history rows don't link to that withdrawal,
+                      // so look for the only one created within a minute of the history row.
+                      val createdTimeStart = createdTime.minusSeconds(60)
+                      val createdTimeEnd = createdTime.plusSeconds(60)
+                      dslContext
+                          .select(SEEDBANK_WITHDRAWALS.DATE)
+                          .from(SEEDBANK_WITHDRAWALS)
+                          .where(SEEDBANK_WITHDRAWALS.BATCH_ID.eq(batchId))
+                          .and(SEEDBANK_WITHDRAWALS.ACCESSION_ID.eq(accessionId))
+                          .and(
+                              SEEDBANK_WITHDRAWALS.PURPOSE_ID.eq(SeedbankWithdrawalPurpose.Nursery)
+                          )
+                          .and(
+                              SEEDBANK_WITHDRAWALS.CREATED_TIME.between(
+                                  createdTimeStart,
+                                  createdTimeEnd,
+                              )
+                          )
+                          .fetch(SEEDBANK_WITHDRAWALS.DATE)
+                          .singleOrNull()
+                    }
+                    else -> null
+                  }
+              val effectiveTime =
+                  if (userSuppliedDate != null) {
+                    computeEffectiveTime(
+                        previous = previous,
+                        recorded = createdTime,
+                        userSuppliedDate = userSuppliedDate,
+                        zone = zone,
+                    )
+                  } else {
+                    storedEffectiveTime ?: createdTime
+                  }
+              dslContext
+                  .update(BATCH_QUANTITY_HISTORY)
+                  .set(BATCH_QUANTITY_HISTORY.EFFECTIVE_TIME, effectiveTime)
+                  .where(BATCH_QUANTITY_HISTORY.ID.eq(row[BATCH_QUANTITY_HISTORY.ID]!!))
+                  .execute()
+              effectiveTime
+            } else {
+              storedEffectiveTime!!
+            }
+        previous = effectiveTime
+      }
+
+      updateTimeInStage(batchId)
+    }
+  }
+
   /**
    * Updates the germination and loss rates for a batch. This does not count as a new version of the
    * batch. When this is called as part of a quantity update, the quantity history row for the new
    * update should be inserted before this is called.
    */
-  private fun updateRates(batchId: BatchId) {
+  fun updateRates(batchId: BatchId) {
     val undoneWithdrawals = WITHDRAWALS.`as`("undone_withdrawals")
     val undonePurposeId = undoneWithdrawals.PURPOSE_ID.`as`("undone_purpose_id")
 
     val quantityHistory =
         dslContext
             .select(
+                BATCH_QUANTITY_HISTORY.ACCESSION_ID,
                 BATCH_QUANTITY_HISTORY.HISTORY_TYPE_ID,
                 BATCH_QUANTITY_HISTORY.GERMINATING_QUANTITY,
                 BATCH_QUANTITY_HISTORY.ACTIVE_GROWTH_QUANTITY,
@@ -1296,11 +2012,15 @@ class BatchStore(
     val initialEvent = quantityHistory.first()
     val latestEvent = quantityHistory.last()
 
+    var initialGerminating = initialEvent[BATCH_QUANTITY_HISTORY.GERMINATING_QUANTITY]!!
+    var initialActiveGrowth = initialEvent[BATCH_QUANTITY_HISTORY.ACTIVE_GROWTH_QUANTITY]!!
+    var initialHardeningOff = initialEvent[BATCH_QUANTITY_HISTORY.HARDENING_OFF_QUANTITY]!!
+    var initialReady = initialEvent[BATCH_QUANTITY_HISTORY.READY_QUANTITY]!!
+
     var hasManualGerminatingEdit = false
     var hasManualHardeningOffEdit = false
     var hasManualActiveGrowthEdit = false
     var hasManualReadyEdit = false
-    var hasAdditionalIncomingTransfers = false
     var totalWithdrawnNonGerminating = 0
     var totalNonDeadGerminating = 0
     var totalDeadNonGerminating = 0
@@ -1341,11 +2061,18 @@ class BatchStore(
       val purpose = current[WITHDRAWALS.PURPOSE_ID]
       val undonePurpose = current[undonePurposeId]
 
+      // Count incoming transfers as if they were part of the initial quantities.
       if (
-          purpose == WithdrawalPurpose.NurseryTransfer &&
-              current[BATCH_WITHDRAWALS.BATCH_ID] != batchId
+          current[BATCH_QUANTITY_HISTORY.ACCESSION_ID] != null ||
+              (purpose == WithdrawalPurpose.NurseryTransfer &&
+                  current[BATCH_WITHDRAWALS.BATCH_ID] != batchId)
       ) {
-        hasAdditionalIncomingTransfers = true
+        fun differenceFromPrevious(field: Field<Int?>): Int = current[field]!! - previous[field]!!
+
+        initialGerminating += differenceFromPrevious(BATCH_QUANTITY_HISTORY.GERMINATING_QUANTITY)
+        initialHardeningOff += differenceFromPrevious(BATCH_QUANTITY_HISTORY.HARDENING_OFF_QUANTITY)
+        initialActiveGrowth += differenceFromPrevious(BATCH_QUANTITY_HISTORY.ACTIVE_GROWTH_QUANTITY)
+        initialReady += differenceFromPrevious(BATCH_QUANTITY_HISTORY.READY_QUANTITY)
       }
 
       if (
@@ -1377,10 +2104,6 @@ class BatchStore(
       current
     }
 
-    val initialGerminating = initialEvent[BATCH_QUANTITY_HISTORY.GERMINATING_QUANTITY]!!
-    val initialActiveGrowth = initialEvent[BATCH_QUANTITY_HISTORY.ACTIVE_GROWTH_QUANTITY]!!
-    val initialHardeningOff = initialEvent[BATCH_QUANTITY_HISTORY.HARDENING_OFF_QUANTITY]!!
-    val initialReady = initialEvent[BATCH_QUANTITY_HISTORY.READY_QUANTITY]!!
     val currentGerminating = latestEvent[BATCH_QUANTITY_HISTORY.GERMINATING_QUANTITY]!!
     val currentHardening = latestEvent[BATCH_QUANTITY_HISTORY.HARDENING_OFF_QUANTITY]!!
     val currentNonGerminating =
@@ -1401,8 +2124,7 @@ class BatchStore(
                 !hasManualGerminatingEdit &&
                 !hasManualActiveGrowthEdit &&
                 !hasManualHardeningOffEdit &&
-                !hasManualReadyEdit &&
-                !hasAdditionalIncomingTransfers
+                !hasManualReadyEdit
         ) {
           (100.0 * totalGerminated / totalGerminationCandidates).roundToInt()
         } else {
@@ -1416,8 +2138,7 @@ class BatchStore(
             totalLossCandidates > 0 &&
                 !hasManualActiveGrowthEdit &&
                 !hasManualHardeningOffEdit &&
-                !hasManualReadyEdit &&
-                !hasAdditionalIncomingTransfers
+                !hasManualReadyEdit
         ) {
           (100.0 * totalLost / totalLossCandidates).roundToInt()
         } else {
@@ -1437,5 +2158,40 @@ class BatchStore(
         .set(BATCHES.TOTAL_LOSS_CANDIDATES, lossRate?.let { totalLossCandidates })
         .where(BATCHES.ID.eq(batchId))
         .execute()
+  }
+
+  private fun writeStageQuantities(
+      batchId: BatchId,
+      germinating: Int,
+      activeGrowth: Int,
+      hardeningOff: Int,
+      ready: Int,
+      observed: Boolean,
+  ) {
+    mapOf(
+            BatchStage.Germinating to germinating,
+            BatchStage.ActiveGrowth to activeGrowth,
+            BatchStage.HardeningOff to hardeningOff,
+            BatchStage.Ready to ready,
+        )
+        .forEach { (stage, quantity) ->
+          with(BATCH_STAGE_DETAILS) {
+            dslContext
+                .insertInto(this)
+                .set(BATCH_ID, batchId)
+                .set(STAGE_ID, stage)
+                .set(QUANTITY, quantity)
+                .set(LATEST_OBSERVED_QUANTITY, quantity)
+                .onConflict(BATCH_ID, STAGE_ID)
+                .doUpdate()
+                .set(QUANTITY, quantity)
+                .apply {
+                  if (observed) {
+                    set(LATEST_OBSERVED_QUANTITY, quantity)
+                  }
+                }
+                .execute()
+          }
+        }
   }
 }

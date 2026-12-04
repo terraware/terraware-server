@@ -1,0 +1,17 @@
+Observation ->,,1,1,2,2
+Subone,Species,# Total Plants,Survival Rate,# Total Plants,Survival Rate
+Alpha-1,Known 3,,,2,
+Alpha-1,Other A,,,1,
+Alpha-2,Known 1,3,100%,4,150%
+Alpha-2,Known 2,5,50%,3,100%
+Alpha-2,Known 3,1,100%,1,100%
+Alpha-2,Known 4,1,0%,2,0%
+Alpha-2,Other A,2,,1,
+Alpha-2,Other B,1,,1,
+Alpha-2,Other C,1,,,
+Alpha-2,Other D,1,,1,
+Beta-1,Known 3,4,100%,3,100%
+Beta-1,Known 5,6,80%,5,40%
+Beta-1,Other B,,,1,
+Beta-1,Other C,1,,,
+Beta-2,Known 5,1,,,

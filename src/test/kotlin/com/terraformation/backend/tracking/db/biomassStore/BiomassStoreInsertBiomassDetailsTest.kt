@@ -1,13 +1,16 @@
 package com.terraformation.backend.tracking.db.biomassStore
 
 import com.terraformation.backend.auth.currentUser
+import com.terraformation.backend.db.default_schema.tables.references.SPECIES
 import com.terraformation.backend.db.tracking.BiomassForestType
 import com.terraformation.backend.db.tracking.MangroveTide
 import com.terraformation.backend.db.tracking.MonitoringPlotId
 import com.terraformation.backend.db.tracking.ObservationId
 import com.terraformation.backend.db.tracking.ObservationPlotPosition
 import com.terraformation.backend.db.tracking.ObservationType
+import com.terraformation.backend.db.tracking.SoilType
 import com.terraformation.backend.db.tracking.TreeGrowthForm
+import com.terraformation.backend.db.tracking.tables.records.ObservationBiomassAdditionalSpeciesRecord
 import com.terraformation.backend.db.tracking.tables.records.ObservationBiomassDetailsRecord
 import com.terraformation.backend.db.tracking.tables.records.ObservationBiomassQuadratDetailsRecord
 import com.terraformation.backend.db.tracking.tables.records.ObservationBiomassQuadratSpeciesRecord
@@ -31,9 +34,12 @@ import com.terraformation.backend.tracking.model.NewRecordedTreeModel
 import io.mockk.every
 import java.math.BigDecimal
 import java.time.Instant
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import org.springframework.security.access.AccessDeniedException
 
 class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
@@ -48,8 +54,14 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
     insertObservationPlot(claimedBy = currentUser().userId, claimedTime = Instant.EPOCH)
   }
 
-  @Test
-  fun `inserts required biomass detail, quadrat species and details, trees and branches`() {
+  @ParameterizedTest
+  @EnumSource(ObservationType::class, names = ["BiomassMeasurements", "BaselineSurvey"])
+  fun `inserts required biomass detail, quadrat species and details, trees and branches`(
+      type: ObservationType
+  ) {
+    observationId = insertObservation(observationType = type)
+    insertObservationPlot(claimedBy = user.userId, claimedTime = clock.instant)
+
     val herbaceousSpeciesId1 = insertSpecies()
     val herbaceousSpeciesId2 = insertSpecies()
 
@@ -71,7 +83,7 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                             species =
                                 setOf(
                                     BiomassQuadratSpeciesModel(
-                                        abundancePercent = 40,
+                                        abundanceCount = 10,
                                         speciesId = herbaceousSpeciesId1,
                                     )
                                 ),
@@ -82,11 +94,11 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                             species =
                                 setOf(
                                     BiomassQuadratSpeciesModel(
-                                        abundancePercent = 60,
+                                        abundanceCount = 15,
                                         speciesId = herbaceousSpeciesId2,
                                     ),
                                     BiomassQuadratSpeciesModel(
-                                        abundancePercent = 5,
+                                        abundanceCount = 1,
                                         speciesName = "Other herbaceous species",
                                     ),
                                 ),
@@ -97,7 +109,7 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                             species =
                                 setOf(
                                     BiomassQuadratSpeciesModel(
-                                        abundancePercent = 90,
+                                        abundanceCount = 23,
                                         speciesId = herbaceousSpeciesId1,
                                     )
                                 ),
@@ -111,6 +123,7 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
             salinityPpt = BigDecimal.valueOf(20),
             smallTreeCountRange = 0 to 10,
             soilAssessment = "soil",
+            soilType = SoilType.Sand,
             species =
                 setOf(
                     BiomassSpeciesModel(
@@ -154,9 +167,7 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                     NewRecordedTreeModel(
                         id = null,
                         isDead = false,
-                        diameterAtBreastHeightCm = BigDecimal.TWO, // this value is ignored
                         gpsCoordinates = point(1),
-                        pointOfMeasurementM = BigDecimal.valueOf(1.3), // ignored
                         shrubDiameterCm = 25,
                         speciesId = treeSpeciesId1,
                         treeGrowthForm = TreeGrowthForm.Shrub,
@@ -166,12 +177,13 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                     NewRecordedTreeModel(
                         id = null,
                         isDead = true,
+                        boleHeightM = BigDecimal(8),
                         diameterAtBreastHeightCm = BigDecimal.TWO,
                         gpsCoordinates = null,
                         pointOfMeasurementM = BigDecimal.valueOf(1.3),
                         heightM = BigDecimal.TEN,
-                        shrubDiameterCm = 1, // ignored
                         speciesName = "Other tree species",
+                        treeCrownDiameterCm = 16,
                         treeGrowthForm = TreeGrowthForm.Tree,
                         treeNumber = 2,
                         trunkNumber = 1,
@@ -217,9 +229,11 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
             smallTreesCountHigh = 10,
             smallTreesCountLow = 0,
             soilAssessment = "soil",
+            soilTypeId = SoilType.Sand,
             tideId = MangroveTide.High,
             tideTime = Instant.ofEpochSecond(123),
             waterDepthCm = 2,
+            nextTreeNumber = 4,
         ),
         "Biomass details table",
     )
@@ -238,6 +252,7 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
             smallTreesCountHigh = 10,
             smallTreesCountLow = 0,
             soilAssessment = "soil",
+            soilType = SoilType.Sand,
             tide = MangroveTide.High,
             tideTime = Instant.ofEpochSecond(123),
             waterDepthCm = 2,
@@ -268,7 +283,6 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
             ObservationBiomassSpeciesRecord(
                 id = biomassHerbaceousSpeciesId1,
                 observationId = observationId,
-                monitoringPlotId = plotId,
                 speciesId = herbaceousSpeciesId1,
                 isInvasive = false,
                 isThreatened = false,
@@ -276,7 +290,6 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
             ObservationBiomassSpeciesRecord(
                 id = biomassHerbaceousSpeciesId2,
                 observationId = observationId,
-                monitoringPlotId = plotId,
                 speciesId = herbaceousSpeciesId2,
                 isInvasive = false,
                 isThreatened = true,
@@ -284,7 +297,6 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
             ObservationBiomassSpeciesRecord(
                 id = biomassHerbaceousSpeciesId3,
                 observationId = observationId,
-                monitoringPlotId = plotId,
                 scientificName = "Other herbaceous species",
                 commonName = "Common herb",
                 isInvasive = true,
@@ -293,7 +305,6 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
             ObservationBiomassSpeciesRecord(
                 id = biomassTreeSpeciesId1,
                 observationId = observationId,
-                monitoringPlotId = plotId,
                 speciesId = treeSpeciesId1,
                 isInvasive = false,
                 isThreatened = true,
@@ -301,7 +312,6 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
             ObservationBiomassSpeciesRecord(
                 id = biomassTreeSpeciesId2,
                 observationId = observationId,
-                monitoringPlotId = plotId,
                 speciesId = treeSpeciesId2,
                 isInvasive = false,
                 isThreatened = false,
@@ -309,7 +319,6 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
             ObservationBiomassSpeciesRecord(
                 id = biomassTreeSpeciesId3,
                 observationId = observationId,
-                monitoringPlotId = plotId,
                 scientificName = "Other tree species",
                 commonName = "Common tree",
                 isInvasive = false,
@@ -334,6 +343,10 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                   plantingSiteId = plantingSiteId,
                   scientificName = record.scientificName,
                   speciesId = record.speciesId,
+                  speciesName =
+                      record.speciesId?.let {
+                        dslContext.fetchValue(SPECIES.SCIENTIFIC_NAME, SPECIES.ID.eq(it))
+                      } ?: record.scientificName ?: error("Expected a biomass species name"),
               )
             }
             .toSet()
@@ -391,28 +404,28 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                 observationId = observationId,
                 monitoringPlotId = plotId,
                 positionId = ObservationPlotPosition.NortheastCorner,
-                abundancePercent = 40,
+                abundanceCount = 10,
                 biomassSpeciesId = biomassHerbaceousSpeciesId1,
             ),
             ObservationBiomassQuadratSpeciesRecord(
                 observationId = observationId,
                 monitoringPlotId = plotId,
                 positionId = ObservationPlotPosition.NorthwestCorner,
-                abundancePercent = 60,
+                abundanceCount = 15,
                 biomassSpeciesId = biomassHerbaceousSpeciesId2,
             ),
             ObservationBiomassQuadratSpeciesRecord(
                 observationId = observationId,
                 monitoringPlotId = plotId,
                 positionId = ObservationPlotPosition.NorthwestCorner,
-                abundancePercent = 5,
+                abundanceCount = 1,
                 biomassSpeciesId = biomassHerbaceousSpeciesId3,
             ),
             ObservationBiomassQuadratSpeciesRecord(
                 observationId = observationId,
                 monitoringPlotId = plotId,
                 positionId = ObservationPlotPosition.SoutheastCorner,
-                abundancePercent = 90,
+                abundanceCount = 23,
                 biomassSpeciesId = biomassHerbaceousSpeciesId1,
             ),
         ),
@@ -436,10 +449,12 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                 observationId = observationId,
                 monitoringPlotId = plotId,
                 biomassSpeciesId = biomassTreeSpeciesId3,
+                boleHeightM = BigDecimal(8),
                 diameterAtBreastHeightCm = BigDecimal.TWO,
                 heightM = BigDecimal.TEN,
                 pointOfMeasurementM = BigDecimal.valueOf(1.3),
                 isDead = true,
+                treeCrownDiameterCm = 16,
                 treeGrowthFormId = TreeGrowthForm.Tree,
                 treeNumber = 2,
                 trunkNumber = 1,
@@ -495,6 +510,7 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
             ),
             RecordedTreeCreatedEvent(
                 biomassSpeciesId = biomassTreeSpeciesId3,
+                boleHeightM = BigDecimal(8),
                 diameterAtBreastHeightCm = BigDecimal.TWO,
                 heightM = BigDecimal.TEN,
                 isDead = true,
@@ -505,6 +521,7 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                 pointOfMeasurementM = BigDecimal.valueOf(1.3),
                 recordedTreeId = recordedTreeIdsByTreeAndTrunk[2 to 1]!!,
                 speciesName = "Other tree species",
+                treeCrownDiameterCm = 16,
                 treeGrowthForm = TreeGrowthForm.Tree,
                 treeNumber = 2,
                 trunkNumber = 1,
@@ -544,6 +561,140 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
             ),
         )
     )
+  }
+
+  @Test
+  fun `records species without trees or quadrat entries as additional species`() {
+    val measuredSpeciesId = insertSpecies()
+
+    store.insertBiomassDetails(
+        observationId,
+        plotId,
+        NewBiomassDetailsModel(
+            forestType = BiomassForestType.Terrestrial,
+            herbaceousCoverPercent = 10,
+            observationId = null,
+            plotId = null,
+            quadrats =
+                mapOf(
+                    ObservationPlotPosition.NortheastCorner to
+                        BiomassQuadratModel(
+                            species =
+                                setOf(
+                                    BiomassQuadratSpeciesModel(
+                                        abundanceCount = 1,
+                                        speciesId = measuredSpeciesId,
+                                    )
+                                )
+                        )
+                ),
+            smallTreeCountRange = 0 to 10,
+            soilAssessment = "soil",
+            species =
+                setOf(
+                    BiomassSpeciesModel(
+                        speciesId = measuredSpeciesId,
+                        isInvasive = false,
+                        isThreatened = false,
+                    ),
+                    BiomassSpeciesModel(
+                        scientificName = "Additional species",
+                        isInvasive = false,
+                        isThreatened = false,
+                    ),
+                ),
+        ),
+    )
+
+    assertTableEquals(
+        ObservationBiomassAdditionalSpeciesRecord(
+            biomassSpeciesId =
+                dslContext.fetchValue(
+                    OBSERVATION_BIOMASS_SPECIES.ID,
+                    OBSERVATION_BIOMASS_SPECIES.SCIENTIFIC_NAME.eq("Additional species"),
+                ),
+            monitoringPlotId = plotId,
+            observationId = observationId,
+        ),
+        "Additional species",
+    )
+  }
+
+  @Test
+  fun `reuses species across plots when inserting biomass details`() {
+    val secondPlotId = insertMonitoringPlot(isAdHoc = true)
+    insertObservationPlot(claimedBy = currentUser().userId, claimedTime = Instant.EPOCH)
+    val firstPlotDetails =
+        NewBiomassDetailsModel(
+            forestType = BiomassForestType.Terrestrial,
+            herbaceousCoverPercent = 0,
+            observationId = null,
+            smallTreeCountRange = 0 to 0,
+            soilAssessment = "Soil",
+            species =
+                setOf(
+                    BiomassSpeciesModel(
+                        commonName = "Original common name",
+                        isInvasive = true,
+                        isThreatened = true,
+                        scientificName = "Shared species",
+                    )
+                ),
+            plotId = null,
+        )
+
+    store.insertBiomassDetails(observationId, plotId, firstPlotDetails)
+
+    val expectedSpecies = dslContext.fetch(OBSERVATION_BIOMASS_SPECIES)
+    val biomassSpeciesId = expectedSpecies.single().id!!
+    eventPublisher.clear()
+
+    store.insertBiomassDetails(
+        observationId,
+        secondPlotId,
+        firstPlotDetails.copy(
+            species =
+                setOf(
+                    BiomassSpeciesModel(
+                        commonName = "Changed common name",
+                        isInvasive = false,
+                        isThreatened = false,
+                        scientificName = "Shared species",
+                    )
+                ),
+            trees =
+                listOf(
+                    NewRecordedTreeModel(
+                        id = null,
+                        isDead = false,
+                        gpsCoordinates = null,
+                        diameterAtBreastHeightCm = BigDecimal.ONE,
+                        heightM = BigDecimal.ONE,
+                        pointOfMeasurementM = BigDecimal("1.3"),
+                        speciesName = "Shared species",
+                        treeGrowthForm = TreeGrowthForm.Tree,
+                        treeNumber = 1,
+                        trunkNumber = 1,
+                    )
+                ),
+        ),
+    )
+
+    assertTableEquals(expectedSpecies, "Species rows shared across plots")
+    assertEquals(
+        biomassSpeciesId,
+        dslContext.fetchSingle(RECORDED_TREES).biomassSpeciesId,
+        "Recorded tree should reference the shared biomass species",
+    )
+    assertTableEquals(
+        ObservationBiomassAdditionalSpeciesRecord(
+            biomassSpeciesId = biomassSpeciesId,
+            monitoringPlotId = plotId,
+            observationId = observationId,
+        ),
+        "Additional species",
+    )
+    eventPublisher.assertEventNotPublished<BiomassSpeciesCreatedEvent>()
   }
 
   @Test

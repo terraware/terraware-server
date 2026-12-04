@@ -4,7 +4,7 @@ import com.terraformation.backend.accelerator.model.VoteDecisionModel
 import com.terraformation.backend.accelerator.model.VoteModel
 import com.terraformation.backend.auth.currentUser
 import com.terraformation.backend.customer.model.requirePermissions
-import com.terraformation.backend.db.accelerator.CohortPhase
+import com.terraformation.backend.db.accelerator.AcceleratorPhase
 import com.terraformation.backend.db.accelerator.VoteOption
 import com.terraformation.backend.db.accelerator.tables.references.DEFAULT_VOTERS
 import com.terraformation.backend.db.accelerator.tables.references.PROJECT_VOTES
@@ -22,9 +22,9 @@ import org.jooq.impl.DSL
 class VoteStore(
     private val clock: InstantSource,
     private val dslContext: DSLContext,
-    private val projectCohortFetcher: ProjectCohortFetcher,
+    private val projectPhaseFetcher: ProjectPhaseFetcher,
 ) {
-  fun fetchAllVotes(projectId: ProjectId, phase: CohortPhase? = null): List<VoteModel> {
+  fun fetchAllVotes(projectId: ProjectId, phase: AcceleratorPhase? = null): List<VoteModel> {
     requirePermissions { readProjectVotes(projectId) }
     return with(PROJECT_VOTES) {
       dslContext
@@ -41,7 +41,7 @@ class VoteStore(
 
   fun fetchAllVoteDecisions(
       projectId: ProjectId,
-      phase: CohortPhase? = null,
+      phase: AcceleratorPhase? = null,
   ): List<VoteDecisionModel> {
     requirePermissions { readProjectVotes(projectId) }
     return with(PROJECT_VOTE_DECISIONS) {
@@ -60,10 +60,10 @@ class VoteStore(
    *
    * Returns the vote decision after the removal of voter.
    */
-  fun delete(projectId: ProjectId, phase: CohortPhase, userId: UserId? = null) {
+  fun delete(projectId: ProjectId, phase: AcceleratorPhase, userId: UserId? = null) {
     requirePermissions { updateProjectVotes(projectId) }
 
-    projectCohortFetcher.ensureProjectPhase(projectId, phase)
+    projectPhaseFetcher.ensureProjectPhase(projectId, phase)
 
     val now = clock.instant()
 
@@ -85,14 +85,14 @@ class VoteStore(
   /** Returns the vote decision after the upsert. */
   fun upsert(
       projectId: ProjectId,
-      phase: CohortPhase,
+      phase: AcceleratorPhase,
       userId: UserId,
       voteOption: VoteOption? = null,
       conditionalInfo: String? = null,
   ) {
     requirePermissions { updateProjectVotes(projectId) }
 
-    projectCohortFetcher.ensureProjectPhase(projectId, phase)
+    projectPhaseFetcher.ensureProjectPhase(projectId, phase)
 
     val now = clock.instant()
     val currentUserId = currentUser().userId
@@ -121,7 +121,7 @@ class VoteStore(
   }
 
   /**
-   * Assigns the correct set of voters to a project for its cohort's current phase, if any.
+   * Assigns the correct set of voters to a project for its current phase, if any.
    *
    * The initial implementation assigns all the default voters.
    */
@@ -130,7 +130,7 @@ class VoteStore(
 
     val now = clock.instant()
     val currentUserId = currentUser().userId
-    val phase = projectCohortFetcher.getProjectPhase(projectId) ?: return
+    val phase = projectPhaseFetcher.getProjectPhase(projectId) ?: return
 
     dslContext.transaction { _ ->
       with(PROJECT_VOTES) {
@@ -168,7 +168,7 @@ class VoteStore(
 
   private fun updateProjectVoteDecisions(
       projectId: ProjectId,
-      phase: CohortPhase,
+      phase: AcceleratorPhase,
       now: Instant = clock.instant(),
   ) {
     val votes =

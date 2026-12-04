@@ -3,75 +3,107 @@ package com.terraformation.backend.accelerator.db
 import com.terraformation.backend.accelerator.event.AcceleratorReportPublishedEvent
 import com.terraformation.backend.accelerator.event.AcceleratorReportSubmittedEvent
 import com.terraformation.backend.accelerator.event.AcceleratorReportUpcomingEvent
+import com.terraformation.backend.accelerator.model.AutoCalculatedIndicatorTargetsModel
+import com.terraformation.backend.accelerator.model.CURRENT_YEAR_PROGRESS_INDICATOR_CLASSES
+import com.terraformation.backend.accelerator.model.CommonIndicatorTargetsModel
+import com.terraformation.backend.accelerator.model.CumulativeIndicatorProgressModel
 import com.terraformation.backend.accelerator.model.ExistingProjectReportConfigModel
+import com.terraformation.backend.accelerator.model.IndicatorTargetsModel
 import com.terraformation.backend.accelerator.model.NewProjectReportConfigModel
+import com.terraformation.backend.accelerator.model.ProjectIndicatorTargetsModel
 import com.terraformation.backend.accelerator.model.ProjectReportConfigModel
+import com.terraformation.backend.accelerator.model.ReportAutoCalculatedIndicatorModel
+import com.terraformation.backend.accelerator.model.ReportAutoCalculatedIndicatorTargetModel
 import com.terraformation.backend.accelerator.model.ReportChallengeModel
-import com.terraformation.backend.accelerator.model.ReportMetricEntryModel
+import com.terraformation.backend.accelerator.model.ReportCommonIndicatorModel
+import com.terraformation.backend.accelerator.model.ReportCommonIndicatorTargetModel
+import com.terraformation.backend.accelerator.model.ReportIndicatorEntryModel
 import com.terraformation.backend.accelerator.model.ReportModel
 import com.terraformation.backend.accelerator.model.ReportPhotoModel
-import com.terraformation.backend.accelerator.model.ReportProjectMetricModel
-import com.terraformation.backend.accelerator.model.ReportStandardMetricModel
-import com.terraformation.backend.accelerator.model.ReportSystemMetricModel
+import com.terraformation.backend.accelerator.model.ReportProjectIndicatorModel
+import com.terraformation.backend.accelerator.model.ReportProjectIndicatorTargetModel
+import com.terraformation.backend.accelerator.model.YearlyIndicatorTargetModel
 import com.terraformation.backend.auth.currentUser
 import com.terraformation.backend.customer.model.SimpleUserModel
 import com.terraformation.backend.customer.model.SystemUser
 import com.terraformation.backend.customer.model.requirePermissions
 import com.terraformation.backend.db.ReportConfigNotFoundException
 import com.terraformation.backend.db.ReportNotFoundException
-import com.terraformation.backend.db.accelerator.ProjectMetricId
+import com.terraformation.backend.db.accelerator.AutoCalculatedIndicator
+import com.terraformation.backend.db.accelerator.CommonIndicatorId
+import com.terraformation.backend.db.accelerator.IndicatorClass
+import com.terraformation.backend.db.accelerator.ProjectIndicatorId
 import com.terraformation.backend.db.accelerator.ProjectReportConfigId
-import com.terraformation.backend.db.accelerator.ReportFrequency
 import com.terraformation.backend.db.accelerator.ReportId
 import com.terraformation.backend.db.accelerator.ReportIdConverter
-import com.terraformation.backend.db.accelerator.ReportMetricStatusConverter
+import com.terraformation.backend.db.accelerator.ReportIndicatorStatusConverter
 import com.terraformation.backend.db.accelerator.ReportQuarter
 import com.terraformation.backend.db.accelerator.ReportStatus
-import com.terraformation.backend.db.accelerator.StandardMetricId
-import com.terraformation.backend.db.accelerator.SystemMetric
 import com.terraformation.backend.db.accelerator.tables.daos.ReportsDao
 import com.terraformation.backend.db.accelerator.tables.pojos.ReportsRow
+import com.terraformation.backend.db.accelerator.tables.references.AUTO_CALCULATED_INDICATORS
+import com.terraformation.backend.db.accelerator.tables.references.AUTO_CALCULATED_INDICATOR_TARGETS
+import com.terraformation.backend.db.accelerator.tables.references.COMMON_INDICATORS
+import com.terraformation.backend.db.accelerator.tables.references.COMMON_INDICATOR_TARGETS
 import com.terraformation.backend.db.accelerator.tables.references.PROJECT_ACCELERATOR_DETAILS
-import com.terraformation.backend.db.accelerator.tables.references.PROJECT_METRICS
+import com.terraformation.backend.db.accelerator.tables.references.PROJECT_AUTO_CALCULATED_INDICATORS
+import com.terraformation.backend.db.accelerator.tables.references.PROJECT_COMMON_INDICATORS
+import com.terraformation.backend.db.accelerator.tables.references.PROJECT_INDICATORS
+import com.terraformation.backend.db.accelerator.tables.references.PROJECT_INDICATOR_TARGETS
 import com.terraformation.backend.db.accelerator.tables.references.PROJECT_REPORT_CONFIGS
 import com.terraformation.backend.db.accelerator.tables.references.REPORTS
 import com.terraformation.backend.db.accelerator.tables.references.REPORT_ACHIEVEMENTS
+import com.terraformation.backend.db.accelerator.tables.references.REPORT_AUTO_CALCULATED_INDICATORS
+import com.terraformation.backend.db.accelerator.tables.references.REPORT_AUTO_CALCULATED_INDICATOR_TARGETS
 import com.terraformation.backend.db.accelerator.tables.references.REPORT_CHALLENGES
+import com.terraformation.backend.db.accelerator.tables.references.REPORT_COMMON_INDICATORS
+import com.terraformation.backend.db.accelerator.tables.references.REPORT_COMMON_INDICATOR_TARGETS
 import com.terraformation.backend.db.accelerator.tables.references.REPORT_PHOTOS
-import com.terraformation.backend.db.accelerator.tables.references.REPORT_PROJECT_METRICS
-import com.terraformation.backend.db.accelerator.tables.references.REPORT_STANDARD_METRICS
-import com.terraformation.backend.db.accelerator.tables.references.REPORT_SYSTEM_METRICS
-import com.terraformation.backend.db.accelerator.tables.references.STANDARD_METRICS
-import com.terraformation.backend.db.accelerator.tables.references.SYSTEM_METRICS
+import com.terraformation.backend.db.accelerator.tables.references.REPORT_PROJECT_INDICATORS
+import com.terraformation.backend.db.accelerator.tables.references.REPORT_PROJECT_INDICATOR_TARGETS
 import com.terraformation.backend.db.asNonNullable
 import com.terraformation.backend.db.default_schema.ProjectId
+import com.terraformation.backend.db.default_schema.ProjectIdConverter
 import com.terraformation.backend.db.default_schema.UserId
 import com.terraformation.backend.db.default_schema.UserIdConverter
 import com.terraformation.backend.db.default_schema.tables.references.ORGANIZATIONS
 import com.terraformation.backend.db.default_schema.tables.references.ORGANIZATION_USERS
 import com.terraformation.backend.db.default_schema.tables.references.USERS
+import com.terraformation.backend.db.funder.tables.references.PUBLISHED_AUTO_CALCULATED_INDICATOR_BASELINES
+import com.terraformation.backend.db.funder.tables.references.PUBLISHED_AUTO_CALCULATED_INDICATOR_TARGETS
+import com.terraformation.backend.db.funder.tables.references.PUBLISHED_COMMON_INDICATOR_BASELINES
+import com.terraformation.backend.db.funder.tables.references.PUBLISHED_COMMON_INDICATOR_TARGETS
+import com.terraformation.backend.db.funder.tables.references.PUBLISHED_PROJECT_INDICATOR_BASELINES
+import com.terraformation.backend.db.funder.tables.references.PUBLISHED_PROJECT_INDICATOR_TARGETS
 import com.terraformation.backend.db.funder.tables.references.PUBLISHED_REPORTS
 import com.terraformation.backend.db.funder.tables.references.PUBLISHED_REPORT_ACHIEVEMENTS
+import com.terraformation.backend.db.funder.tables.references.PUBLISHED_REPORT_AUTO_CALCULATED_INDICATORS
 import com.terraformation.backend.db.funder.tables.references.PUBLISHED_REPORT_CHALLENGES
+import com.terraformation.backend.db.funder.tables.references.PUBLISHED_REPORT_COMMON_INDICATORS
 import com.terraformation.backend.db.funder.tables.references.PUBLISHED_REPORT_PHOTOS
-import com.terraformation.backend.db.funder.tables.references.PUBLISHED_REPORT_PROJECT_METRICS
-import com.terraformation.backend.db.funder.tables.references.PUBLISHED_REPORT_STANDARD_METRICS
-import com.terraformation.backend.db.funder.tables.references.PUBLISHED_REPORT_SYSTEM_METRICS
+import com.terraformation.backend.db.funder.tables.references.PUBLISHED_REPORT_PROJECT_INDICATORS
 import com.terraformation.backend.db.nursery.WithdrawalPurpose
 import com.terraformation.backend.db.nursery.tables.references.BATCHES
+import com.terraformation.backend.db.nursery.tables.references.BATCH_STAGE_DETAILS
 import com.terraformation.backend.db.nursery.tables.references.BATCH_WITHDRAWALS
 import com.terraformation.backend.db.nursery.tables.references.WITHDRAWAL_SUMMARIES
 import com.terraformation.backend.db.seedbank.tables.references.ACCESSIONS
+import com.terraformation.backend.db.tracking.ObservationType
 import com.terraformation.backend.db.tracking.PlantingSiteId
 import com.terraformation.backend.db.tracking.tables.references.DELIVERIES
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATIONS
+import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_SITE_RESULTS
+import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_STRATUM_RESULTS
 import com.terraformation.backend.db.tracking.tables.references.PLANTINGS
 import com.terraformation.backend.db.tracking.tables.references.PLANTING_SITES
+import com.terraformation.backend.db.tracking.tables.references.STRATUM_HISTORIES
 import com.terraformation.backend.db.tracking.tables.references.SUBSTRATA
+import com.terraformation.backend.db.tracking.tables.references.SUBSTRATUM_HISTORIES
 import com.terraformation.backend.i18n.Messages
-import com.terraformation.backend.tracking.model.calculateSurvivalRate
+import com.terraformation.backend.tracking.db.substratumObservedAtOrBefore
 import jakarta.inject.Named
 import java.math.BigDecimal
+import java.math.RoundingMode
 import java.net.URI
 import java.time.Instant
 import java.time.InstantSource
@@ -88,15 +120,13 @@ import org.jooq.impl.DSL
 import org.jooq.impl.SQLDataType
 import org.springframework.context.ApplicationEventPublisher
 
-/** Store class intended for accelerator-admin to configure reports and metrics. */
+/** Store class intended for accelerator-admin to configure reports and indicators. */
 @Named
 class ReportStore(
     private val clock: InstantSource,
     private val dslContext: DSLContext,
     private val eventPublisher: ApplicationEventPublisher,
     private val messages: Messages,
-    private val observationResultsStore:
-        com.terraformation.backend.tracking.db.ObservationResultsStore,
     private val reportsDao: ReportsDao,
     private val systemUser: SystemUser,
 ) {
@@ -105,7 +135,7 @@ class ReportStore(
       year: Int? = null,
       includeArchived: Boolean = false,
       includeFuture: Boolean = false,
-      includeMetrics: Boolean = false,
+      includeIndicators: Boolean = false,
   ): List<ReportModel> {
     val today = LocalDate.ofInstant(clock.instant(), ZoneId.systemDefault())
 
@@ -134,18 +164,194 @@ class ReportStore(
                     archivedCondition,
                 )
             ),
-        includeMetrics = includeMetrics,
+        includeIndicators = includeIndicators,
     )
   }
 
   fun fetchOne(
       reportId: ReportId,
-      includeMetrics: Boolean = false,
+      includeIndicators: Boolean = false,
   ): ReportModel {
     requirePermissions { readReport(reportId) }
 
-    return fetchByCondition(condition = REPORTS.ID.eq(reportId), includeMetrics = includeMetrics)
+    return fetchByCondition(
+            condition = REPORTS.ID.eq(reportId),
+            includeIndicators = includeIndicators,
+        )
         .firstOrNull() ?: throw ReportNotFoundException(reportId)
+  }
+
+  fun fetchProjectReportYears(projectId: ProjectId): Pair<Int, Int>? {
+    requirePermissions { readProjectReports(projectId) }
+
+    return with(PROJECT_REPORT_CONFIGS) {
+      val startYearField = DSL.year(DSL.min(REPORTING_START_DATE))
+      val endYearField = DSL.year(DSL.max(REPORTING_END_DATE))
+
+      dslContext
+          .select(startYearField, endYearField)
+          .from(this)
+          .where(PROJECT_ID.eq(projectId))
+          .fetchOne { record ->
+            if (record[startYearField] != null && record[endYearField] != null) {
+              record[startYearField] to record[endYearField]
+            } else {
+              null
+            }
+          }
+    }
+  }
+
+  fun fetchReportProjectIndicatorTargets(
+      projectId: ProjectId
+  ): List<ReportProjectIndicatorTargetModel> {
+    requirePermissions { readProjectReports(projectId) }
+
+    return with(REPORT_PROJECT_INDICATOR_TARGETS) {
+      dslContext
+          .select(
+              PROJECT_INDICATOR_ID,
+              TARGET,
+              YEAR,
+          )
+          .from(this)
+          .where(PROJECT_ID.eq(projectId))
+          .orderBy(YEAR, PROJECT_INDICATOR_ID)
+          .fetch { ReportProjectIndicatorTargetModel.of(it) }
+    }
+  }
+
+  fun fetchReportCommonIndicatorTargets(
+      projectId: ProjectId
+  ): List<ReportCommonIndicatorTargetModel> {
+    requirePermissions { readProjectReports(projectId) }
+
+    return with(REPORT_COMMON_INDICATOR_TARGETS) {
+      dslContext
+          .select(
+              COMMON_INDICATOR_ID,
+              TARGET,
+              YEAR,
+          )
+          .from(this)
+          .where(PROJECT_ID.eq(projectId))
+          .orderBy(YEAR, COMMON_INDICATOR_ID)
+          .fetch { ReportCommonIndicatorTargetModel.of(it) }
+    }
+  }
+
+  fun fetchReportAutoCalculatedIndicatorTargets(
+      projectId: ProjectId
+  ): List<ReportAutoCalculatedIndicatorTargetModel> {
+    requirePermissions { readProjectReports(projectId) }
+
+    return with(REPORT_AUTO_CALCULATED_INDICATOR_TARGETS) {
+      dslContext
+          .select(
+              AUTO_CALCULATED_INDICATOR_ID,
+              TARGET,
+              YEAR,
+          )
+          .from(this)
+          .where(PROJECT_ID.eq(projectId))
+          .orderBy(YEAR, AUTO_CALCULATED_INDICATOR_ID)
+          .fetch { ReportAutoCalculatedIndicatorTargetModel.of(it) }
+    }
+  }
+
+  fun fetchProjectIndicatorTargets(projectId: ProjectId): List<ProjectIndicatorTargetsModel> {
+    requirePermissions { readProjectReports(projectId) }
+
+    return fetchIndicatorTargets(
+        projectId,
+        REPORT_PROJECT_INDICATOR_TARGETS.PROJECT_INDICATOR_ID,
+        PROJECT_INDICATOR_TARGETS.PROJECT_INDICATOR_ID,
+    )
+  }
+
+  fun fetchCommonIndicatorTargets(projectId: ProjectId): List<CommonIndicatorTargetsModel> {
+    requirePermissions { readProjectReports(projectId) }
+
+    return fetchIndicatorTargets(
+        projectId,
+        REPORT_COMMON_INDICATOR_TARGETS.COMMON_INDICATOR_ID,
+        COMMON_INDICATOR_TARGETS.COMMON_INDICATOR_ID,
+    )
+  }
+
+  fun fetchAutoCalculatedIndicatorTargets(
+      projectId: ProjectId
+  ): List<AutoCalculatedIndicatorTargetsModel> {
+    requirePermissions { readProjectReports(projectId) }
+
+    return fetchIndicatorTargets(
+        projectId,
+        REPORT_AUTO_CALCULATED_INDICATOR_TARGETS.AUTO_CALCULATED_INDICATOR_ID,
+        AUTO_CALCULATED_INDICATOR_TARGETS.AUTO_CALCULATED_INDICATOR_ID,
+    )
+  }
+
+  private fun <ID : Comparable<ID>> fetchIndicatorTargets(
+      projectId: ProjectId,
+      yearlyIndicatorIdField: TableField<*, ID?>,
+      projectIndicatorIdField: TableField<*, ID?>,
+  ): List<IndicatorTargetsModel<ID>> {
+    val yearlyTable = yearlyIndicatorIdField.table!!
+    val yearlyProjectIdField =
+        yearlyTable.field(
+            "project_id",
+            SQLDataType.BIGINT.asConvertedDataType(ProjectIdConverter()),
+        )!!
+    val yearField = yearlyTable.field("year", SQLDataType.INTEGER)!!
+    val yearlyTargetField = yearlyTable.field("target", SQLDataType.INTEGER)!!
+
+    val yearlyByIndicator =
+        dslContext
+            .select(yearlyIndicatorIdField, yearlyTargetField, yearField)
+            .from(yearlyTable)
+            .where(yearlyProjectIdField.eq(projectId))
+            .orderBy(yearField)
+            .fetch { record ->
+              record[yearlyIndicatorIdField]!! to
+                  YearlyIndicatorTargetModel(
+                      target = record[yearlyTargetField],
+                      year = record[yearField]!!,
+                  )
+            }
+            .groupBy({ it.first }, { it.second })
+
+    val projectTargetTable = projectIndicatorIdField.table!!
+    val baselineField = projectTargetTable.field("baseline", SQLDataType.NUMERIC)!!
+    val endTargetField = projectTargetTable.field("end_target", SQLDataType.NUMERIC)!!
+    val projectIdField =
+        projectTargetTable.field(
+            "project_id",
+            SQLDataType.BIGINT.asConvertedDataType(ProjectIdConverter()),
+        )!!
+
+    val baselineByIndicator =
+        dslContext
+            .select(
+                projectIndicatorIdField,
+                baselineField,
+                endTargetField,
+            )
+            .from(projectTargetTable)
+            .where(projectIdField.eq(projectId))
+            .fetch()
+            .associate {
+              it[projectIndicatorIdField]!! to (it[baselineField] to it[endTargetField])
+            }
+
+    return (yearlyByIndicator.keys union baselineByIndicator.keys).sorted().map { id ->
+      val baseline = baselineByIndicator[id]
+      IndicatorTargetsModel(
+          indicatorId = id,
+          baseline = baseline?.first,
+          endOfProjectTarget = baseline?.second,
+          yearlyTargets = yearlyByIndicator[id] ?: emptyList(),
+      )
+    }
   }
 
   fun insertProjectReportConfig(newModel: NewProjectReportConfigModel) {
@@ -157,7 +363,6 @@ class ReportStore(
             dslContext
                 .insertInto(this)
                 .set(PROJECT_ID, newModel.projectId)
-                .set(REPORT_FREQUENCY_ID, newModel.frequency)
                 .set(REPORTING_START_DATE, newModel.reportingStartDate)
                 .set(REPORTING_END_DATE, newModel.reportingEndDate)
                 .returning(ID.asNonNullable())
@@ -165,6 +370,30 @@ class ReportStore(
                   ExistingProjectReportConfigModel.of(newModel, record[ID.asNonNullable()])
                 } ?: throw IllegalStateException("Failed to insert project report config.")
           }
+      with(PROJECT_COMMON_INDICATORS) {
+        dslContext
+            .insertInto(this, PROJECT_ID, COMMON_INDICATOR_ID)
+            .select(
+                DSL.select(DSL.value(newModel.projectId), COMMON_INDICATORS.ID)
+                    .from(COMMON_INDICATORS)
+            )
+            .onConflictDoNothing()
+            .execute()
+      }
+      with(PROJECT_AUTO_CALCULATED_INDICATORS) {
+        dslContext
+            .insertInto(this, PROJECT_ID, AUTO_CALCULATED_INDICATOR_ID, REF_ID)
+            .select(
+                DSL.select(
+                        DSL.value(newModel.projectId),
+                        AUTO_CALCULATED_INDICATORS.ID,
+                        AUTO_CALCULATED_INDICATORS.REF_ID,
+                    )
+                    .from(AUTO_CALCULATED_INDICATORS)
+            )
+            .onConflictDoNothing()
+            .execute()
+      }
       val reportRows = createReportRows(config)
       reportsDao.insert(reportRows)
       upsertProjectLogframeUrl(newModel.projectId, newModel.logframeUrl)
@@ -217,20 +446,23 @@ class ReportStore(
   fun fetchProjectReportConfigs(
       projectId: ProjectId? = null
   ): List<ExistingProjectReportConfigModel> {
-    requirePermissions { readProjectReportConfigs() }
+    requirePermissions { readProjectReportConfigs(projectId) }
 
     return fetchConfigsByCondition(
         projectId?.let { PROJECT_REPORT_CONFIGS.PROJECT_ID.eq(it) } ?: DSL.trueCondition()
     )
   }
 
-  fun refreshSystemMetricValues(reportId: ReportId, metrics: Collection<SystemMetric>) {
+  fun refreshAutoCalculatedIndicatorValues(
+      reportId: ReportId,
+      indicators: Collection<AutoCalculatedIndicator>,
+  ) {
     requirePermissions { reviewReports() }
 
     fetchOne(reportId)
 
     dslContext.transaction { _ ->
-      updateReportSystemMetricWithTerrawareData(reportId, metrics)
+      updateReportAutoCalculatedIndicatorWithTerrawareData(reportId, indicators)
       updateReportModifiedTime(reportId)
     }
   }
@@ -291,26 +523,27 @@ class ReportStore(
     }
   }
 
-  fun reviewReportMetrics(
+  fun reviewReportIndicators(
       reportId: ReportId,
-      standardMetricEntries: Map<StandardMetricId, ReportMetricEntryModel> = emptyMap(),
-      systemMetricEntries: Map<SystemMetric, ReportMetricEntryModel> = emptyMap(),
-      projectMetricEntries: Map<ProjectMetricId, ReportMetricEntryModel> = emptyMap(),
+      commonIndicatorEntries: Map<CommonIndicatorId, ReportIndicatorEntryModel> = emptyMap(),
+      autoCalculatedIndicatorEntries: Map<AutoCalculatedIndicator, ReportIndicatorEntryModel> =
+          emptyMap(),
+      projectIndicatorEntries: Map<ProjectIndicatorId, ReportIndicatorEntryModel> = emptyMap(),
   ) {
     requirePermissions { reviewReports() }
 
     val report = fetchOne(reportId, true)
 
-    report.validateMetricEntries(
-        standardMetricEntries = standardMetricEntries,
-        projectMetricEntries = projectMetricEntries,
+    report.validateIndicatorEntries(
+        commonIndicatorEntries = commonIndicatorEntries,
+        projectIndicatorEntries = projectIndicatorEntries,
     )
 
     dslContext.transaction { _ ->
       val rowsUpdated =
-          upsertReportStandardMetrics(reportId, standardMetricEntries, true) +
-              upsertReportSystemMetrics(reportId, systemMetricEntries, true) +
-              upsertReportProjectMetrics(reportId, projectMetricEntries, true)
+          upsertReportCommonIndicators(reportId, commonIndicatorEntries, true) +
+              upsertReportAutoCalculatedIndicators(reportId, autoCalculatedIndicatorEntries, true) +
+              upsertReportProjectIndicators(reportId, projectIndicatorEntries, true)
       if (rowsUpdated > 0) {
         updateReportModifiedTime(reportId)
       }
@@ -321,7 +554,7 @@ class ReportStore(
     requirePermissions { updateReport(reportId) }
 
     val report =
-        fetchByCondition(REPORTS.ID.eq(reportId), includeMetrics = true).firstOrNull()
+        fetchByCondition(REPORTS.ID.eq(reportId), includeIndicators = true).firstOrNull()
             ?: throw ReportNotFoundException(reportId)
 
     report.validateForSubmission()
@@ -342,8 +575,11 @@ class ReportStore(
         throw IllegalStateException("Failed to submit report $reportId")
       }
 
-      // Update all system metrics values at submission time
-      updateReportSystemMetricWithTerrawareData(reportId, SystemMetric.entries)
+      // Update all auto calculated indicators values at submission time
+      updateReportAutoCalculatedIndicatorWithTerrawareData(
+          reportId,
+          AutoCalculatedIndicator.entries,
+      )
     }
 
     eventPublisher.publishEvent(AcceleratorReportSubmittedEvent(reportId))
@@ -356,9 +592,10 @@ class ReportStore(
       challenges: List<ReportChallengeModel>,
       financialSummaries: String? = null,
       additionalComments: String? = null,
-      standardMetricEntries: Map<StandardMetricId, ReportMetricEntryModel> = emptyMap(),
-      systemMetricEntries: Map<SystemMetric, ReportMetricEntryModel> = emptyMap(),
-      projectMetricEntries: Map<ProjectMetricId, ReportMetricEntryModel> = emptyMap(),
+      commonIndicatorEntries: Map<CommonIndicatorId, ReportIndicatorEntryModel> = emptyMap(),
+      autoCalculatedIndicatorEntries: Map<AutoCalculatedIndicator, ReportIndicatorEntryModel> =
+          emptyMap(),
+      projectIndicatorEntries: Map<ProjectIndicatorId, ReportIndicatorEntryModel> = emptyMap(),
   ) {
     requirePermissions { updateReport(reportId) }
 
@@ -370,18 +607,18 @@ class ReportStore(
       )
     }
 
-    report.validateMetricEntries(
-        standardMetricEntries = standardMetricEntries,
-        projectMetricEntries = projectMetricEntries,
+    report.validateIndicatorEntries(
+        commonIndicatorEntries = commonIndicatorEntries,
+        projectIndicatorEntries = projectIndicatorEntries,
     )
 
     dslContext.transaction { _ ->
       mergeReportAchievements(REPORT_ACHIEVEMENTS, reportId, achievements)
       mergeReportChallenges(REPORT_CHALLENGES, reportId, challenges)
 
-      upsertReportStandardMetrics(reportId, standardMetricEntries, false)
-      upsertReportSystemMetrics(reportId, systemMetricEntries, false)
-      upsertReportProjectMetrics(reportId, projectMetricEntries, false)
+      upsertReportCommonIndicators(reportId, commonIndicatorEntries, false)
+      upsertReportAutoCalculatedIndicators(reportId, autoCalculatedIndicatorEntries, false)
+      upsertReportProjectIndicators(reportId, projectIndicatorEntries, false)
 
       dslContext
           .update(REPORTS)
@@ -393,89 +630,6 @@ class ReportStore(
           .where(REPORTS.ID.eq(reportId))
           .execute()
     }
-  }
-
-  fun updateProjectMetricTargets(
-      projectId: ProjectId,
-      metricId: ProjectMetricId,
-      targets: Map<ReportId, Int?> = emptyMap(),
-      updateSubmitted: Boolean = false,
-  ): Int {
-    requirePermissions {
-      if (updateSubmitted) {
-        reviewReports()
-      } else {
-        updateProjectReports(projectId)
-      }
-    }
-
-    val metricExists =
-        dslContext.fetchExists(
-            dslContext
-                .selectOne()
-                .from(PROJECT_METRICS)
-                .where(PROJECT_METRICS.ID.eq(metricId))
-                .and(PROJECT_METRICS.PROJECT_ID.eq(projectId))
-        )
-    if (!metricExists) {
-      throw IllegalStateException(
-          "Project metric $metricId is not associated with project $projectId"
-      )
-    }
-
-    val reportIds = targets.keys
-    validateReportsInProject(reportIds, projectId)
-    if (!updateSubmitted) {
-      validateReportsUpdatable(reportIds)
-    }
-
-    return upsertReportMetricTargets(REPORT_PROJECT_METRICS.PROJECT_METRIC_ID, metricId, targets)
-  }
-
-  fun updateStandardMetricTargets(
-      projectId: ProjectId,
-      metricId: StandardMetricId,
-      targets: Map<ReportId, Int?> = emptyMap(),
-      updateSubmitted: Boolean = false,
-  ): Int {
-    requirePermissions {
-      if (updateSubmitted) {
-        reviewReports()
-      } else {
-        updateProjectReports(projectId)
-      }
-    }
-
-    val reportIds = targets.keys
-    validateReportsInProject(reportIds, projectId)
-    if (!updateSubmitted) {
-      validateReportsUpdatable(reportIds)
-    }
-
-    return upsertReportMetricTargets(REPORT_STANDARD_METRICS.STANDARD_METRIC_ID, metricId, targets)
-  }
-
-  fun updateSystemMetricTargets(
-      projectId: ProjectId,
-      metric: SystemMetric,
-      targets: Map<ReportId, Int?> = emptyMap(),
-      updateSubmitted: Boolean = false,
-  ): Int {
-    requirePermissions {
-      if (updateSubmitted) {
-        reviewReports()
-      } else {
-        updateProjectReports(projectId)
-      }
-    }
-
-    val reportIds = targets.keys
-    validateReportsInProject(reportIds, projectId)
-    if (!updateSubmitted) {
-      validateReportsUpdatable(reportIds)
-    }
-
-    return upsertReportMetricTargets(REPORT_SYSTEM_METRICS.SYSTEM_METRIC_ID, metric, targets)
   }
 
   fun publishReport(reportId: ReportId) {
@@ -503,7 +657,6 @@ class ReportStore(
             .set(PROJECT_ID, report.projectId)
             .set(PUBLISHED_BY, userId)
             .set(PUBLISHED_TIME, now)
-            .set(REPORT_FREQUENCY_ID, report.frequency)
             .set(REPORT_ID, report.id)
             .set(REPORT_QUARTER_ID, report.quarter)
             .set(START_DATE, report.startDate)
@@ -516,7 +669,6 @@ class ReportStore(
             .set(PROJECT_ID, report.projectId)
             .set(PUBLISHED_BY, userId)
             .set(PUBLISHED_TIME, now)
-            .set(REPORT_FREQUENCY_ID, report.frequency)
             .set(REPORT_ID, report.id)
             .set(REPORT_QUARTER_ID, report.quarter)
             .set(START_DATE, report.startDate)
@@ -527,42 +679,102 @@ class ReportStore(
       mergeReportChallenges(PUBLISHED_REPORT_CHALLENGES, report.id, report.challenges)
       publishReportPhotos(report.id, report.photos)
 
-      val publishableSystemMetrics =
-          report.systemMetrics
-              .filter { it.metric.isPublishable }
-              .associate { (metric, entry) ->
-                metric to
-                    ReportMetricEntryModel(
+      val publishableAutoCalculatedIndicators =
+          report.autoCalculatedIndicators
+              .filter { it.isPublishable && it.active }
+              .associate { (indicator, entry) ->
+                indicator to
+                    ReportIndicatorEntryModel(
                         target = entry.target,
                         value = entry.overrideValue ?: entry.systemValue,
                         progressNotes = entry.progressNotes,
                         projectsComments = entry.projectsComments,
                         status = entry.status,
+                        supportingDocumentUrl = entry.supportingDocumentUrl,
                     )
               }
-      val publishableStandardMetrics =
-          report.standardMetrics
-              .filter { it.metric.isPublishable && it.entry.value != null }
-              .associate { it.metric.id to it.entry }
-      val publishableProjectMetrics =
-          report.projectMetrics
-              .filter { it.metric.isPublishable && it.entry.value != null }
-              .associate { it.metric.id to it.entry }
+      val publishableCommonIndicator =
+          report.commonIndicators
+              .filter {
+                it.indicator.isPublishable && it.indicator.active && it.entry.value != null
+              }
+              .associate { it.indicator.id to it.entry }
+      val publishableProjectIndicators =
+          report.projectIndicators
+              .filter {
+                it.indicator.isPublishable && it.indicator.active && it.entry.value != null
+              }
+              .associate { it.indicator.id to it.entry }
 
-      publishReportMetrics(
+      publishReportIndicators(
           reportId,
-          PUBLISHED_REPORT_SYSTEM_METRICS.SYSTEM_METRIC_ID,
-          publishableSystemMetrics,
+          PUBLISHED_REPORT_AUTO_CALCULATED_INDICATORS.AUTO_CALCULATED_INDICATOR_ID,
+          publishableAutoCalculatedIndicators,
       )
-      publishReportMetrics(
+      publishReportIndicators(
           reportId,
-          PUBLISHED_REPORT_STANDARD_METRICS.STANDARD_METRIC_ID,
-          publishableStandardMetrics,
+          PUBLISHED_REPORT_COMMON_INDICATORS.COMMON_INDICATOR_ID,
+          publishableCommonIndicator,
       )
-      publishReportMetrics(
+      publishReportIndicators(
           reportId,
-          PUBLISHED_REPORT_PROJECT_METRICS.PROJECT_METRIC_ID,
-          publishableProjectMetrics,
+          PUBLISHED_REPORT_PROJECT_INDICATORS.PROJECT_INDICATOR_ID,
+          publishableProjectIndicators,
+      )
+
+      // Publish indicator baseline and end-of-project targets
+      publishIndicatorBaselineTargets(
+          report.projectId,
+          PUBLISHED_PROJECT_INDICATOR_BASELINES.PROJECT_INDICATOR_ID,
+          PROJECT_INDICATOR_TARGETS.PROJECT_INDICATOR_ID,
+          PROJECT_INDICATORS.ID,
+      )
+      publishIndicatorBaselineTargets(
+          report.projectId,
+          PUBLISHED_COMMON_INDICATOR_BASELINES.COMMON_INDICATOR_ID,
+          COMMON_INDICATOR_TARGETS.COMMON_INDICATOR_ID,
+          PROJECT_COMMON_INDICATORS.COMMON_INDICATOR_ID,
+      )
+      publishIndicatorBaselineTargets(
+          report.projectId,
+          PUBLISHED_AUTO_CALCULATED_INDICATOR_BASELINES.AUTO_CALCULATED_INDICATOR_ID,
+          AUTO_CALCULATED_INDICATOR_TARGETS.AUTO_CALCULATED_INDICATOR_ID,
+          PROJECT_AUTO_CALCULATED_INDICATORS.AUTO_CALCULATED_INDICATOR_ID,
+      )
+
+      // Publish indicator targets for the report year
+      val reportYear = report.endDate.year
+
+      val autoCalculatedIndicatorTargets =
+          report.autoCalculatedIndicators
+              .filter { it.isPublishable && it.active }
+              .associate { (indicator, entry) -> indicator to entry.target }
+      val commonIndicatorTargets =
+          report.commonIndicators
+              .filter { (indicator) -> indicator.isPublishable && indicator.active }
+              .associate { (indicator, entry) -> indicator.id to entry.target }
+      val projectIndicatorTargets =
+          report.projectIndicators
+              .filter { (indicator) -> indicator.isPublishable && indicator.active }
+              .associate { (indicator, entry) -> indicator.id to entry.target }
+
+      publishReportIndicatorTargets(
+          report.projectId,
+          reportYear,
+          PUBLISHED_AUTO_CALCULATED_INDICATOR_TARGETS.AUTO_CALCULATED_INDICATOR_ID,
+          autoCalculatedIndicatorTargets,
+      )
+      publishReportIndicatorTargets(
+          report.projectId,
+          reportYear,
+          PUBLISHED_COMMON_INDICATOR_TARGETS.COMMON_INDICATOR_ID,
+          commonIndicatorTargets,
+      )
+      publishReportIndicatorTargets(
+          report.projectId,
+          reportYear,
+          PUBLISHED_PROJECT_INDICATOR_TARGETS.PROJECT_INDICATOR_ID,
+          projectIndicatorTargets,
       )
     }
 
@@ -586,7 +798,6 @@ class ReportStore(
                 .from(this)
                 .where(STATUS_ID.eq(ReportStatus.NotSubmitted))
                 .and(UPCOMING_NOTIFICATION_SENT_TIME.isNull)
-                .and(REPORT_FREQUENCY_ID.eq(ReportFrequency.Quarterly))
                 .and(END_DATE.between(today).and(today.plusDays(15)))
                 .forUpdate()
                 .skipLocked()
@@ -603,13 +814,144 @@ class ReportStore(
     }
   }
 
-  private fun getStartOfReportingPeriod(date: LocalDate, frequency: ReportFrequency): LocalDate {
+  fun updateProjectIndicatorTarget(
+      projectId: ProjectId,
+      year: Int,
+      indicatorId: ProjectIndicatorId,
+      target: BigDecimal?,
+  ) {
+    requirePermissions { updateProjectReports(projectId) }
+
+    with(REPORT_PROJECT_INDICATOR_TARGETS) {
+      dslContext
+          .insertInto(this)
+          .set(PROJECT_ID, projectId)
+          .set(PROJECT_INDICATOR_ID, indicatorId)
+          .set(YEAR, year)
+          .set(TARGET, target)
+          .onConflict(PROJECT_ID, PROJECT_INDICATOR_ID, YEAR)
+          .doUpdate()
+          .set(TARGET, target)
+          .execute()
+    }
+  }
+
+  fun updateCommonIndicatorTarget(
+      projectId: ProjectId,
+      year: Int,
+      indicatorId: CommonIndicatorId,
+      target: BigDecimal?,
+  ) {
+    requirePermissions { updateProjectReports(projectId) }
+
+    with(REPORT_COMMON_INDICATOR_TARGETS) {
+      dslContext
+          .insertInto(this)
+          .set(PROJECT_ID, projectId)
+          .set(COMMON_INDICATOR_ID, indicatorId)
+          .set(YEAR, year)
+          .set(TARGET, target)
+          .onConflict(PROJECT_ID, COMMON_INDICATOR_ID, YEAR)
+          .doUpdate()
+          .set(TARGET, target)
+          .execute()
+    }
+  }
+
+  fun updateAutoCalculatedIndicatorTarget(
+      projectId: ProjectId,
+      year: Int,
+      indicatorId: AutoCalculatedIndicator,
+      target: BigDecimal?,
+  ) {
+    requirePermissions { updateProjectReports(projectId) }
+
+    with(REPORT_AUTO_CALCULATED_INDICATOR_TARGETS) {
+      dslContext
+          .insertInto(this)
+          .set(PROJECT_ID, projectId)
+          .set(AUTO_CALCULATED_INDICATOR_ID, indicatorId)
+          .set(YEAR, year)
+          .set(TARGET, target)
+          .onConflict(PROJECT_ID, AUTO_CALCULATED_INDICATOR_ID, YEAR)
+          .doUpdate()
+          .set(TARGET, target)
+          .execute()
+    }
+  }
+
+  fun updateProjectIndicatorBaselineTarget(
+      projectId: ProjectId,
+      indicatorId: ProjectIndicatorId,
+      baseline: BigDecimal?,
+      endOfProjectTarget: BigDecimal?,
+  ) {
+    requirePermissions { updateProjectReports(projectId) }
+
+    with(PROJECT_INDICATOR_TARGETS) {
+      dslContext
+          .insertInto(this)
+          .set(PROJECT_ID, projectId)
+          .set(PROJECT_INDICATOR_ID, indicatorId)
+          .set(BASELINE, baseline)
+          .set(END_TARGET, endOfProjectTarget)
+          .onConflict(PROJECT_ID, PROJECT_INDICATOR_ID)
+          .doUpdate()
+          .set(BASELINE, baseline)
+          .set(END_TARGET, endOfProjectTarget)
+          .execute()
+    }
+  }
+
+  fun updateCommonIndicatorBaselineTarget(
+      projectId: ProjectId,
+      indicatorId: CommonIndicatorId,
+      baseline: BigDecimal?,
+      endOfProjectTarget: BigDecimal?,
+  ) {
+    requirePermissions { updateProjectReports(projectId) }
+
+    with(COMMON_INDICATOR_TARGETS) {
+      dslContext
+          .insertInto(this)
+          .set(PROJECT_ID, projectId)
+          .set(COMMON_INDICATOR_ID, indicatorId)
+          .set(BASELINE, baseline)
+          .set(END_TARGET, endOfProjectTarget)
+          .onConflict(PROJECT_ID, COMMON_INDICATOR_ID)
+          .doUpdate()
+          .set(BASELINE, baseline)
+          .set(END_TARGET, endOfProjectTarget)
+          .execute()
+    }
+  }
+
+  fun updateAutoCalculatedIndicatorBaselineTarget(
+      projectId: ProjectId,
+      indicator: AutoCalculatedIndicator,
+      baseline: BigDecimal?,
+      endOfProjectTarget: BigDecimal?,
+  ) {
+    requirePermissions { updateProjectReports(projectId) }
+
+    with(AUTO_CALCULATED_INDICATOR_TARGETS) {
+      dslContext
+          .insertInto(this)
+          .set(PROJECT_ID, projectId)
+          .set(AUTO_CALCULATED_INDICATOR_ID, indicator)
+          .set(BASELINE, baseline)
+          .set(END_TARGET, endOfProjectTarget)
+          .onConflict(PROJECT_ID, AUTO_CALCULATED_INDICATOR_ID)
+          .doUpdate()
+          .set(BASELINE, baseline)
+          .set(END_TARGET, endOfProjectTarget)
+          .execute()
+    }
+  }
+
+  private fun getStartOfReportingPeriod(date: LocalDate): LocalDate {
     val startYear = date.year
-    val startMonth =
-        when (frequency) {
-          ReportFrequency.Quarterly -> date.month.firstMonthOfQuarter()
-          ReportFrequency.Annual -> Month.JANUARY
-        }
+    val startMonth = date.month.firstMonthOfQuarter()
 
     return LocalDate.of(startYear, startMonth, 1)
   }
@@ -619,13 +961,9 @@ class ReportStore(
       throw IllegalArgumentException("Reporting end date must be after reporting start date.")
     }
 
-    val durationMonths =
-        when (config.frequency) {
-          ReportFrequency.Quarterly -> 3L
-          ReportFrequency.Annual -> 12L
-        }
+    val durationMonths = 3L
 
-    var startDate = getStartOfReportingPeriod(config.reportingStartDate, config.frequency)
+    var startDate = getStartOfReportingPeriod(config.reportingStartDate)
 
     val now = clock.instant()
 
@@ -636,31 +974,25 @@ class ReportStore(
       val reportEndDate = startDate.minusDays(1)
 
       val quarter =
-          if (config.frequency == ReportFrequency.Quarterly) {
-            when (reportStartDate.month) {
-              Month.JANUARY,
-              Month.FEBRUARY,
-              Month.MARCH -> ReportQuarter.Q1
-              Month.APRIL,
-              Month.MAY,
-              Month.JUNE -> ReportQuarter.Q2
-              Month.JULY,
-              Month.AUGUST,
-              Month.SEPTEMBER -> ReportQuarter.Q3
-              Month.OCTOBER,
-              Month.NOVEMBER,
-              Month.DECEMBER -> ReportQuarter.Q4
-              else -> null
-            }
-          } else {
-            null
+          when (reportStartDate.month) {
+            Month.JANUARY,
+            Month.FEBRUARY,
+            Month.MARCH -> ReportQuarter.Q1
+            Month.APRIL,
+            Month.MAY,
+            Month.JUNE -> ReportQuarter.Q2
+            Month.JULY,
+            Month.AUGUST,
+            Month.SEPTEMBER -> ReportQuarter.Q3
+            Month.OCTOBER,
+            Month.NOVEMBER,
+            Month.DECEMBER -> ReportQuarter.Q4
           }
 
       rows.add(
           ReportsRow(
               configId = config.id,
               projectId = config.projectId,
-              reportFrequencyId = config.frequency,
               reportQuarterId = quarter,
               statusId = ReportStatus.NotSubmitted,
               startDate = reportStartDate,
@@ -812,25 +1144,25 @@ class ReportStore(
 
   private fun fetchByCondition(
       condition: Condition,
-      includeMetrics: Boolean = false,
+      includeIndicators: Boolean = false,
   ): List<ReportModel> {
-    val projectMetricsField =
-        if (includeMetrics) {
-          projectMetricsMultiset
+    val projectIndicatorsField =
+        if (includeIndicators) {
+          projectIndicatorsMultiset()
         } else {
           null
         }
 
-    val standardMetricsField =
-        if (includeMetrics) {
-          standardMetricsMultiset
+    val commonIndicatorsField =
+        if (includeIndicators) {
+          commonIndicatorsMultiset()
         } else {
           null
         }
 
-    val systemMetricsField =
-        if (includeMetrics) {
-          systemMetricsMultiset
+    val autoCalculatedIndicatorsField =
+        if (includeIndicators) {
+          autoCalculatedIndicatorsMultiset()
         } else {
           null
         }
@@ -846,15 +1178,15 @@ class ReportStore(
                 challengesMultiset,
                 photosMultiset,
                 usersField,
-                projectMetricsField,
-                standardMetricsField,
-                systemMetricsField,
+                projectIndicatorsField,
+                commonIndicatorsField,
+                autoCalculatedIndicatorsField,
             )
             .from(REPORTS)
             .leftJoin(PROJECT_ACCELERATOR_DETAILS)
             .on(REPORTS.PROJECT_ID.eq(PROJECT_ACCELERATOR_DETAILS.PROJECT_ID))
             .where(condition)
-            .orderBy(REPORTS.START_DATE)
+            .orderBy(REPORTS.START_DATE.desc())
             .fetch {
               ReportModel.of(
                   record = it,
@@ -862,30 +1194,32 @@ class ReportStore(
                   challengesField = challengesMultiset,
                   photosField = photosMultiset,
                   usersField = usersField,
-                  projectMetricsField = projectMetricsField,
-                  standardMetricsField = standardMetricsField,
-                  systemMetricsField = systemMetricsField,
+                  projectIndicatorsField = projectIndicatorsField,
+                  commonIndicatorsField = commonIndicatorsField,
+                  autoCalculatedIndicatorsField = autoCalculatedIndicatorsField,
               )
             }
             .filter { currentUser().canReadReport(it.id) }
 
-    // Post-process survival rate metrics
-    if (includeMetrics) {
+    // Post-process survival rate indicators
+    if (includeIndicators) {
       return reports.map { report ->
-        val survivalRateMetric =
-            report.systemMetrics.find { it.metric == SystemMetric.SurvivalRate }
+        val survivalRateIndicator =
+            report.autoCalculatedIndicators.find {
+              it.indicator == AutoCalculatedIndicator.SurvivalRate
+            }
         // only calculate if systemValue is 0 from the jOOQ
-        if (survivalRateMetric != null && survivalRateMetric.entry.systemValue == 0) {
-          val calculatedSurvivalRate = calculateSurvivalRateForReport(report.id) ?: 0
-          val updatedMetrics =
-              report.systemMetrics.map { metric ->
-                if (metric.metric == SystemMetric.SurvivalRate) {
-                  metric.copy(entry = metric.entry.copy(systemValue = calculatedSurvivalRate))
+        if (survivalRateIndicator != null && survivalRateIndicator.entry.systemTime == null) {
+          val calculatedSurvivalRate = calculateSurvivalRateForReport(report.id)
+          val updatedIndicators =
+              report.autoCalculatedIndicators.map { indicator ->
+                if (indicator.indicator == AutoCalculatedIndicator.SurvivalRate) {
+                  indicator.copy(entry = indicator.entry.copy(systemValue = calculatedSurvivalRate))
                 } else {
-                  metric
+                  indicator
                 }
               }
-          report.copy(systemMetrics = updatedMetrics)
+          report.copy(autoCalculatedIndicators = updatedIndicators)
         } else {
           report
         }
@@ -1013,27 +1347,31 @@ class ReportStore(
     }
   }
 
-  private fun <ID : Any> upsertReportMetrics(
+  private fun <ID : Any> upsertReportIndicators(
       reportId: ReportId,
-      metricIdField: TableField<*, ID?>,
-      entries: Map<ID, ReportMetricEntryModel>,
+      indicatorIdField: TableField<*, ID?>,
+      entries: Map<ID, ReportIndicatorEntryModel>,
       updateProgressNotes: Boolean,
   ): Int {
     if (entries.isEmpty()) {
       return 0
     }
 
-    val table = metricIdField.table!!
+    val table = indicatorIdField.table!!
     val reportIdField =
         table.field("report_id", SQLDataType.BIGINT.asConvertedDataType(ReportIdConverter()))!!
-    val targetField = table.field("target", Int::class.java)!!
-    val valueField = table.field("value", Int::class.java)!!
+    val valueField = table.field("value", BigDecimal::class.java)!!
     val projectsCommentsField = table.field("projects_comments", String::class.java)!!
     val progressNotesField = table.field("progress_notes", String::class.java)
+    val supportingDocumentUrlField =
+        table.field(
+            "supporting_document_url",
+            REPORT_COMMON_INDICATORS.SUPPORTING_DOCUMENT_URL.dataType,
+        )!!
     val statusField =
         table.field(
             "status_id",
-            SQLDataType.INTEGER.asConvertedDataType(ReportMetricStatusConverter()),
+            SQLDataType.INTEGER.asConvertedDataType(ReportIndicatorStatusConverter()),
         )!!
     val modifiedByField =
         table.field("modified_by", SQLDataType.BIGINT.asConvertedDataType(UserIdConverter()))
@@ -1044,14 +1382,14 @@ class ReportStore(
     val iterator = entries.iterator()
 
     while (iterator.hasNext()) {
-      val (metricId, entry) = iterator.next()
+      val (indicatorId, entry) = iterator.next()
       insertQuery =
           insertQuery
               .set(reportIdField, reportId)
-              .set(metricIdField, metricId)
-              .set(targetField, entry.target)
+              .set(indicatorIdField, indicatorId)
               .set(valueField, entry.value)
               .set(projectsCommentsField, entry.projectsComments)
+              .set(supportingDocumentUrlField, entry.supportingDocumentUrl)
               .set(statusField, entry.status)
               .apply {
                 if (modifiedByField != null) {
@@ -1076,41 +1414,116 @@ class ReportStore(
     }
 
     val rowsUpdated =
-        insertQuery.onConflict(reportIdField, metricIdField).doUpdate().setAllToExcluded().execute()
+        insertQuery
+            .onConflict(reportIdField, indicatorIdField)
+            .doUpdate()
+            .setAllToExcluded()
+            .execute()
 
     return rowsUpdated
   }
 
-  private fun <ID : Any> upsertReportMetricTargets(
-      metricIdField: TableField<*, ID?>,
-      metricId: ID,
-      targets: Map<ReportId, Int?>,
-  ): Int {
-    if (targets.isEmpty()) {
-      return 0
-    }
-
-    val table = metricIdField.table!!
+  private fun <ID : Any> publishReportIndicators(
+      reportId: ReportId,
+      indicatorIdField: TableField<*, ID?>,
+      entries: Map<ID, ReportIndicatorEntryModel>,
+  ) {
+    val table = indicatorIdField.table!!
     val reportIdField =
         table.field("report_id", SQLDataType.BIGINT.asConvertedDataType(ReportIdConverter()))!!
-    val targetField = table.field("target", Int::class.java)!!
-    val modifiedByField =
-        table.field("modified_by", SQLDataType.BIGINT.asConvertedDataType(UserIdConverter()))
-    val modifiedTimeField = table.field("modified_time", Instant::class.java)
+
+    dslContext.transaction { _ ->
+      // Insert all entries
+      upsertReportIndicators(reportId, indicatorIdField, entries, true)
+
+      // Delete any entries that are not publishable
+      dslContext
+          .deleteFrom(table)
+          .where(reportIdField.eq(reportId))
+          .and(indicatorIdField.notIn(entries.keys))
+          .execute()
+    }
+  }
+
+  private fun <ID : Any> publishIndicatorBaselineTargets(
+      projectId: ProjectId,
+      publishedIndicatorIdField: TableField<*, ID?>,
+      unpublishedIndicatorIdField: TableField<*, ID?>,
+      indicatorIdField: TableField<*, ID?>,
+  ) {
+    val publishedTable = publishedIndicatorIdField.table!!
+    val publishedProjectIdField =
+        publishedTable.field(
+            "project_id",
+            SQLDataType.BIGINT.asConvertedDataType(ProjectIdConverter()),
+        )!!
+    val unpublishedTable = unpublishedIndicatorIdField.table!!
+    val unpublishedProjectIdField =
+        unpublishedTable.field(
+            "project_id",
+            SQLDataType.BIGINT.asConvertedDataType(ProjectIdConverter()),
+        )!!
+    val unpublishedBaselineField = unpublishedTable.field("baseline", SQLDataType.NUMERIC)!!
+    val unpublishedEndTargetField = unpublishedTable.field("end_target", SQLDataType.NUMERIC)!!
+    val indicatorTable = indicatorIdField.table!!
+    val isPublishableField = indicatorTable.field("is_publishable", Boolean::class.java)!!
+    val activeField = indicatorTable.field("active", Boolean::class.java)!!
+    val indicatorProjectIdField =
+        indicatorTable.field("project_id", unpublishedProjectIdField.dataType)!!
+
+    dslContext.transaction { _ ->
+      dslContext
+          .insertInto(publishedTable)
+          .select(
+              DSL.select(
+                      unpublishedProjectIdField,
+                      unpublishedIndicatorIdField,
+                      unpublishedBaselineField,
+                      unpublishedEndTargetField,
+                  )
+                  .from(unpublishedTable)
+                  .join(indicatorTable)
+                  .on(indicatorIdField.eq(unpublishedIndicatorIdField))
+                  .where(unpublishedProjectIdField.eq(projectId))
+                  .and(isPublishableField.isTrue)
+                  .and(activeField.isTrue)
+                  .and(indicatorProjectIdField.eq(projectId)),
+          )
+          .onConflict(publishedProjectIdField, publishedIndicatorIdField)
+          .doUpdate()
+          .setAllToExcluded()
+          .execute()
+    }
+  }
+
+  private fun <ID : Any> publishReportIndicatorTargets(
+      projectId: ProjectId,
+      year: Int,
+      indicatorIdField: TableField<*, ID?>,
+      targets: Map<ID, BigDecimal?>,
+  ) {
+    if (targets.isEmpty()) {
+      return
+    }
+
+    val table = indicatorIdField.table!!
+    val projectIdField =
+        table.field("project_id", SQLDataType.BIGINT.asConvertedDataType(ProjectIdConverter()))!!
+    val yearField = table.field("year", Int::class.java)!!
+    val targetField = table.field("target", BigDecimal::class.java)!!
 
     var insertQuery = dslContext.insertInto(table).set()
 
     val iterator = targets.iterator()
 
     while (iterator.hasNext()) {
-      val (reportId, target) = iterator.next()
+      val (indicatorId, target) = iterator.next()
       insertQuery =
           insertQuery
-              .set(reportIdField, reportId)
-              .set(metricIdField, metricId)
+              .set(projectIdField, projectId)
+              .set(indicatorIdField, indicatorId)
+              .set(yearField, year)
               .set(targetField, target)
-              .set(modifiedByField, currentUser().userId)
-              .set(modifiedTimeField, clock.instant())
               .apply {
                 if (iterator.hasNext()) {
                   this.newRecord()
@@ -1118,32 +1531,11 @@ class ReportStore(
               }
     }
 
-    val rowsUpdated =
-        insertQuery.onConflict(reportIdField, metricIdField).doUpdate().setAllToExcluded().execute()
-
-    return rowsUpdated
-  }
-
-  private fun <ID : Any> publishReportMetrics(
-      reportId: ReportId,
-      metricIdField: TableField<*, ID?>,
-      entries: Map<ID, ReportMetricEntryModel>,
-  ) {
-    val table = metricIdField.table!!
-    val reportIdField =
-        table.field("report_id", SQLDataType.BIGINT.asConvertedDataType(ReportIdConverter()))!!
-
-    dslContext.transaction { _ ->
-      // Insert all entries
-      upsertReportMetrics(reportId, metricIdField, entries, true)
-
-      // Delete any entries that are not publishable
-      dslContext
-          .deleteFrom(table)
-          .where(reportIdField.eq(reportId))
-          .and(metricIdField.notIn(entries.keys))
-          .execute()
-    }
+    insertQuery
+        .onConflict(projectIdField, indicatorIdField, yearField)
+        .doUpdate()
+        .setAllToExcluded()
+        .execute()
   }
 
   private fun publishReportPhotos(
@@ -1167,16 +1559,16 @@ class ReportStore(
     }
   }
 
-  private fun updateReportSystemMetricWithTerrawareData(
+  private fun updateReportAutoCalculatedIndicatorWithTerrawareData(
       reportId: ReportId,
-      metrics: Collection<SystemMetric>,
+      indicators: Collection<AutoCalculatedIndicator>,
   ): Int {
-    if (metrics.isEmpty()) {
+    if (indicators.isEmpty()) {
       return 0
     }
 
     val survivalRate =
-        if (metrics.contains(SystemMetric.SurvivalRate)) {
+        if (indicators.contains(AutoCalculatedIndicator.SurvivalRate)) {
           calculateSurvivalRateForReport(reportId)
         } else {
           null
@@ -1186,23 +1578,26 @@ class ReportStore(
     val systemValueField =
         DSL.`when`(
                 REPORTS.STATUS_ID.`in`(ReportModel.submittedStatuses),
-                DSL.`when`(SYSTEM_METRICS.ID.eq(SystemMetric.SurvivalRate), survivalRate)
+                DSL.`when`(
+                        AUTO_CALCULATED_INDICATORS.ID.eq(AutoCalculatedIndicator.SurvivalRate),
+                        survivalRate,
+                    )
                     .else_(systemTerrawareValueField),
             )
-            .else_(DSL.value(null, REPORT_SYSTEM_METRICS.SYSTEM_VALUE))
+            .else_(DSL.value(null, REPORT_AUTO_CALCULATED_INDICATORS.SYSTEM_VALUE))
     val systemTimeField =
         DSL.`when`(
                 REPORTS.STATUS_ID.`in`(ReportModel.submittedStatuses),
                 DSL.value(clock.instant()),
             )
-            .else_(DSL.value(null, REPORT_SYSTEM_METRICS.SYSTEM_TIME))
+            .else_(DSL.value(null, REPORT_AUTO_CALCULATED_INDICATORS.SYSTEM_TIME))
 
-    return with(REPORT_SYSTEM_METRICS) {
+    return with(REPORT_AUTO_CALCULATED_INDICATORS) {
       dslContext
           .insertInto(
               this,
               REPORT_ID,
-              SYSTEM_METRIC_ID,
+              AUTO_CALCULATED_INDICATOR_ID,
               SYSTEM_VALUE,
               SYSTEM_TIME,
               OVERRIDE_VALUE,
@@ -1212,68 +1607,71 @@ class ReportStore(
           .select(
               DSL.select(
                       REPORTS.ID,
-                      SYSTEM_METRICS.ID,
+                      AUTO_CALCULATED_INDICATORS.ID,
                       systemValueField,
                       systemTimeField,
                       DSL.value(null, OVERRIDE_VALUE),
                       DSL.value(currentUser().userId),
                       DSL.value(clock.instant()),
                   )
-                  .from(SYSTEM_METRICS)
+                  .from(AUTO_CALCULATED_INDICATORS)
                   .join(REPORTS)
                   .on(REPORTS.ID.eq(reportId))
-                  .where(SYSTEM_METRICS.ID.`in`(metrics))
+                  .where(AUTO_CALCULATED_INDICATORS.ID.`in`(indicators))
           )
-          .onConflict(REPORT_ID, SYSTEM_METRIC_ID)
+          .onConflict(REPORT_ID, AUTO_CALCULATED_INDICATOR_ID)
           .doUpdate()
           .setAllToExcluded()
           .execute()
     }
   }
 
-  private fun upsertReportStandardMetrics(
+  private fun upsertReportCommonIndicators(
       reportId: ReportId,
-      entries: Map<StandardMetricId, ReportMetricEntryModel>,
+      entries: Map<CommonIndicatorId, ReportIndicatorEntryModel>,
       updateProgressNotes: Boolean,
   ) =
-      upsertReportMetrics(
+      upsertReportIndicators(
           reportId = reportId,
-          metricIdField = REPORT_STANDARD_METRICS.STANDARD_METRIC_ID,
+          indicatorIdField = REPORT_COMMON_INDICATORS.COMMON_INDICATOR_ID,
           entries = entries,
           updateProgressNotes = updateProgressNotes,
       )
 
-  private fun upsertReportSystemMetrics(
+  private fun upsertReportAutoCalculatedIndicators(
       reportId: ReportId,
-      entries: Map<SystemMetric, ReportMetricEntryModel>,
+      entries: Map<AutoCalculatedIndicator, ReportIndicatorEntryModel>,
       updateProgressNotes: Boolean,
   ): Int {
     if (entries.isEmpty()) {
       return 0
     }
 
-    var insertQuery = dslContext.insertInto(REPORT_SYSTEM_METRICS).set()
+    var insertQuery = dslContext.insertInto(REPORT_AUTO_CALCULATED_INDICATORS).set()
 
     val iterator = entries.iterator()
 
     while (iterator.hasNext()) {
-      val (metricId, entry) = iterator.next()
+      val (indicatorId, entry) = iterator.next()
       insertQuery =
           insertQuery
-              .set(REPORT_SYSTEM_METRICS.REPORT_ID, reportId)
-              .set(REPORT_SYSTEM_METRICS.SYSTEM_METRIC_ID, metricId)
-              .set(REPORT_SYSTEM_METRICS.TARGET, entry.target)
+              .set(REPORT_AUTO_CALCULATED_INDICATORS.REPORT_ID, reportId)
+              .set(REPORT_AUTO_CALCULATED_INDICATORS.AUTO_CALCULATED_INDICATOR_ID, indicatorId)
               .set(
-                  REPORT_SYSTEM_METRICS.PROJECTS_COMMENTS,
+                  REPORT_AUTO_CALCULATED_INDICATORS.PROJECTS_COMMENTS,
                   entry.projectsComments,
               )
-              .set(REPORT_SYSTEM_METRICS.STATUS_ID, entry.status)
-              .set(REPORT_SYSTEM_METRICS.MODIFIED_BY, currentUser().userId)
-              .set(REPORT_SYSTEM_METRICS.MODIFIED_TIME, clock.instant())
+              .set(
+                  REPORT_AUTO_CALCULATED_INDICATORS.SUPPORTING_DOCUMENT_URL,
+                  entry.supportingDocumentUrl,
+              )
+              .set(REPORT_AUTO_CALCULATED_INDICATORS.STATUS_ID, entry.status)
+              .set(REPORT_AUTO_CALCULATED_INDICATORS.MODIFIED_BY, currentUser().userId)
+              .set(REPORT_AUTO_CALCULATED_INDICATORS.MODIFIED_TIME, clock.instant())
               .apply {
                 if (updateProgressNotes) {
-                  this.set(REPORT_SYSTEM_METRICS.OVERRIDE_VALUE, entry.value)
-                  this.set(REPORT_SYSTEM_METRICS.PROGRESS_NOTES, entry.progressNotes)
+                  this.set(REPORT_AUTO_CALCULATED_INDICATORS.OVERRIDE_VALUE, entry.value)
+                  this.set(REPORT_AUTO_CALCULATED_INDICATORS.PROGRESS_NOTES, entry.progressNotes)
                 }
               }
               .apply {
@@ -1285,7 +1683,10 @@ class ReportStore(
 
     val rowsUpdated =
         insertQuery
-            .onConflict(REPORT_SYSTEM_METRICS.REPORT_ID, REPORT_SYSTEM_METRICS.SYSTEM_METRIC_ID)
+            .onConflict(
+                REPORT_AUTO_CALCULATED_INDICATORS.REPORT_ID,
+                REPORT_AUTO_CALCULATED_INDICATORS.AUTO_CALCULATED_INDICATOR_ID,
+            )
             .doUpdate()
             .setAllToExcluded()
             .execute()
@@ -1293,14 +1694,14 @@ class ReportStore(
     return rowsUpdated
   }
 
-  private fun upsertReportProjectMetrics(
+  private fun upsertReportProjectIndicators(
       reportId: ReportId,
-      entries: Map<ProjectMetricId, ReportMetricEntryModel>,
+      entries: Map<ProjectIndicatorId, ReportIndicatorEntryModel>,
       updateProgressNotes: Boolean,
   ) =
-      upsertReportMetrics(
+      upsertReportIndicators(
           reportId = reportId,
-          metricIdField = REPORT_PROJECT_METRICS.PROJECT_METRIC_ID,
+          indicatorIdField = REPORT_PROJECT_INDICATORS.PROJECT_INDICATOR_ID,
           entries = entries,
           updateProgressNotes = updateProgressNotes,
       )
@@ -1334,19 +1735,85 @@ class ReportStore(
           )
           .convertFrom { results -> results.map { ReportChallengeModel.of(it) } }
 
-  private val standardMetricsMultiset: Field<List<ReportStandardMetricModel>> =
-      DSL.multiset(
-              DSL.select(
-                      STANDARD_METRICS.asterisk(),
-                      REPORT_STANDARD_METRICS.asterisk(),
-                  )
-                  .from(STANDARD_METRICS)
-                  .leftJoin(REPORT_STANDARD_METRICS)
-                  .on(STANDARD_METRICS.ID.eq(REPORT_STANDARD_METRICS.STANDARD_METRIC_ID))
-                  .and(REPORTS.ID.eq(REPORT_STANDARD_METRICS.REPORT_ID))
-                  .orderBy(STANDARD_METRICS.REFERENCE, STANDARD_METRICS.ID)
-          )
-          .convertFrom { results -> results.map { ReportStandardMetricModel.of(it) } }
+  private fun commonIndicatorsMultiset(): Field<List<ReportCommonIndicatorModel>> {
+    val reportsForSum = REPORTS.`as`("reportsForSum")
+    val sumAtPreviousYearEnd =
+        DSL.`when`(
+            COMMON_INDICATORS.CLASS_ID.eq(IndicatorClass.LifetimeCumulative),
+            DSL.select(DSL.sum(REPORT_COMMON_INDICATORS.VALUE))
+                .from(REPORT_COMMON_INDICATORS)
+                .join(reportsForSum)
+                .on(reportsForSum.ID.eq(REPORT_COMMON_INDICATORS.REPORT_ID))
+                .where(DSL.year(reportsForSum.END_DATE).lt(DSL.year(REPORTS.END_DATE)))
+                .and(reportsForSum.PROJECT_ID.eq(REPORTS.PROJECT_ID))
+                .and(REPORT_COMMON_INDICATORS.COMMON_INDICATOR_ID.eq(COMMON_INDICATORS.ID)),
+        )
+
+    val reportsForProgress = REPORTS.`as`("reportsForProgress")
+    val rciForProgress = REPORT_COMMON_INDICATORS.`as`("rciForProgress")
+    val currentYearProgressField: Field<List<CumulativeIndicatorProgressModel>> =
+        DSL.`when`(
+            COMMON_INDICATORS.CLASS_ID.`in`(CURRENT_YEAR_PROGRESS_INDICATOR_CLASSES),
+            DSL.multiset(
+                    DSL.select(
+                            reportsForProgress.REPORT_QUARTER_ID,
+                            rciForProgress.VALUE,
+                        )
+                        .from(rciForProgress)
+                        .join(reportsForProgress)
+                        .on(reportsForProgress.ID.eq(rciForProgress.REPORT_ID))
+                        .where(DSL.year(reportsForProgress.END_DATE).eq(DSL.year(REPORTS.END_DATE)))
+                        .and(reportsForProgress.PROJECT_ID.eq(REPORTS.PROJECT_ID))
+                        .and(rciForProgress.COMMON_INDICATOR_ID.eq(COMMON_INDICATORS.ID))
+                        .and(rciForProgress.VALUE.isNotNull)
+                        .and(reportsForProgress.REPORT_QUARTER_ID.le(REPORTS.REPORT_QUARTER_ID))
+                        .orderBy(reportsForProgress.REPORT_QUARTER_ID)
+                )
+                .convertFrom { results ->
+                  results.map { record ->
+                    CumulativeIndicatorProgressModel(
+                        quarter = record[reportsForProgress.REPORT_QUARTER_ID]!!,
+                        value = record[rciForProgress.VALUE]!!,
+                    )
+                  }
+                },
+        )
+
+    return DSL.multiset(
+            DSL.select(
+                    COMMON_INDICATORS.asterisk(),
+                    PROJECT_COMMON_INDICATORS.asterisk(),
+                    REPORT_COMMON_INDICATORS.asterisk(),
+                    REPORT_COMMON_INDICATOR_TARGETS.TARGET,
+                    COMMON_INDICATOR_TARGETS.asterisk(),
+                    sumAtPreviousYearEnd,
+                    currentYearProgressField,
+                )
+                .from(COMMON_INDICATORS)
+                .join(PROJECT_COMMON_INDICATORS)
+                .on(PROJECT_COMMON_INDICATORS.COMMON_INDICATOR_ID.eq(COMMON_INDICATORS.ID))
+                .and(PROJECT_COMMON_INDICATORS.PROJECT_ID.eq(REPORTS.PROJECT_ID))
+                .leftJoin(REPORT_COMMON_INDICATORS)
+                .on(COMMON_INDICATORS.ID.eq(REPORT_COMMON_INDICATORS.COMMON_INDICATOR_ID))
+                .and(REPORTS.ID.eq(REPORT_COMMON_INDICATORS.REPORT_ID))
+                .leftJoin(REPORT_COMMON_INDICATOR_TARGETS)
+                .on(REPORT_COMMON_INDICATOR_TARGETS.COMMON_INDICATOR_ID.eq(COMMON_INDICATORS.ID))
+                .and(REPORT_COMMON_INDICATOR_TARGETS.PROJECT_ID.eq(REPORTS.PROJECT_ID))
+                .and(REPORT_COMMON_INDICATOR_TARGETS.YEAR.eq(DSL.year(REPORTS.END_DATE)))
+                .leftJoin(COMMON_INDICATOR_TARGETS)
+                .on(
+                    COMMON_INDICATOR_TARGETS.COMMON_INDICATOR_ID.eq(COMMON_INDICATORS.ID)
+                        .and(COMMON_INDICATOR_TARGETS.PROJECT_ID.eq(REPORTS.PROJECT_ID))
+                )
+                .where(PROJECT_COMMON_INDICATORS.ACTIVE.isTrue)
+                .orderBy(PROJECT_COMMON_INDICATORS.REF_ID.asc().nullsLast(), COMMON_INDICATORS.ID)
+        )
+        .convertFrom { results ->
+          results.map {
+            ReportCommonIndicatorModel.of(it, sumAtPreviousYearEnd, currentYearProgressField)
+          }
+        }
+  }
 
   private val photosMultiset: Field<List<ReportPhotoModel>> =
       DSL.multiset(
@@ -1361,20 +1828,82 @@ class ReportStore(
           )
           .convertFrom { results -> results.map { ReportPhotoModel.of(it) } }
 
-  private val projectMetricsMultiset: Field<List<ReportProjectMetricModel>> =
-      DSL.multiset(
-              DSL.select(
-                      PROJECT_METRICS.asterisk(),
-                      REPORT_PROJECT_METRICS.asterisk(),
-                  )
-                  .from(PROJECT_METRICS)
-                  .leftJoin(REPORT_PROJECT_METRICS)
-                  .on(PROJECT_METRICS.ID.eq(REPORT_PROJECT_METRICS.PROJECT_METRIC_ID))
-                  .and(REPORTS.ID.eq(REPORT_PROJECT_METRICS.REPORT_ID))
-                  .where(PROJECT_METRICS.PROJECT_ID.eq(REPORTS.PROJECT_ID))
-                  .orderBy(PROJECT_METRICS.REFERENCE, PROJECT_METRICS.ID)
-          )
-          .convertFrom { results -> results.map { ReportProjectMetricModel.of(it) } }
+  private fun projectIndicatorsMultiset(): Field<List<ReportProjectIndicatorModel>> {
+    val reportsForSum = REPORTS.`as`("reportsForSum")
+    val sumAtPreviousYearEnd =
+        DSL.`when`(
+            PROJECT_INDICATORS.CLASS_ID.eq(IndicatorClass.LifetimeCumulative),
+            DSL.select(DSL.sum(REPORT_PROJECT_INDICATORS.VALUE))
+                .from(REPORT_PROJECT_INDICATORS)
+                .join(reportsForSum)
+                .on(reportsForSum.ID.eq(REPORT_PROJECT_INDICATORS.REPORT_ID))
+                .where(DSL.year(reportsForSum.END_DATE).lt(DSL.year(REPORTS.END_DATE)))
+                .and(reportsForSum.PROJECT_ID.eq(REPORTS.PROJECT_ID))
+                .and(REPORT_PROJECT_INDICATORS.PROJECT_INDICATOR_ID.eq(PROJECT_INDICATORS.ID)),
+        )
+
+    val reportsForProgress = REPORTS.`as`("reportsForProgress")
+    val rpiForProgress = REPORT_PROJECT_INDICATORS.`as`("rpiForProgress")
+    val currentYearProgressField: Field<List<CumulativeIndicatorProgressModel>> =
+        DSL.`when`(
+            PROJECT_INDICATORS.CLASS_ID.`in`(CURRENT_YEAR_PROGRESS_INDICATOR_CLASSES),
+            DSL.multiset(
+                    DSL.select(
+                            reportsForProgress.REPORT_QUARTER_ID,
+                            rpiForProgress.VALUE,
+                        )
+                        .from(rpiForProgress)
+                        .join(reportsForProgress)
+                        .on(reportsForProgress.ID.eq(rpiForProgress.REPORT_ID))
+                        .where(DSL.year(reportsForProgress.END_DATE).eq(DSL.year(REPORTS.END_DATE)))
+                        .and(reportsForProgress.PROJECT_ID.eq(REPORTS.PROJECT_ID))
+                        .and(rpiForProgress.PROJECT_INDICATOR_ID.eq(PROJECT_INDICATORS.ID))
+                        .and(rpiForProgress.VALUE.isNotNull)
+                        .and(reportsForProgress.REPORT_QUARTER_ID.le(REPORTS.REPORT_QUARTER_ID))
+                        .orderBy(reportsForProgress.REPORT_QUARTER_ID)
+                )
+                .convertFrom { results ->
+                  results.map { record ->
+                    CumulativeIndicatorProgressModel(
+                        quarter = record[reportsForProgress.REPORT_QUARTER_ID]!!,
+                        value = record[rpiForProgress.VALUE]!!,
+                    )
+                  }
+                },
+        )
+
+    return DSL.multiset(
+            DSL.select(
+                    PROJECT_INDICATORS.asterisk(),
+                    REPORT_PROJECT_INDICATORS.asterisk(),
+                    REPORT_PROJECT_INDICATOR_TARGETS.TARGET,
+                    PROJECT_INDICATOR_TARGETS.asterisk(),
+                    sumAtPreviousYearEnd,
+                    currentYearProgressField,
+                )
+                .from(PROJECT_INDICATORS)
+                .leftJoin(REPORT_PROJECT_INDICATORS)
+                .on(PROJECT_INDICATORS.ID.eq(REPORT_PROJECT_INDICATORS.PROJECT_INDICATOR_ID))
+                .and(REPORTS.ID.eq(REPORT_PROJECT_INDICATORS.REPORT_ID))
+                .leftJoin(REPORT_PROJECT_INDICATOR_TARGETS)
+                .on(REPORT_PROJECT_INDICATOR_TARGETS.PROJECT_INDICATOR_ID.eq(PROJECT_INDICATORS.ID))
+                .and(REPORT_PROJECT_INDICATOR_TARGETS.PROJECT_ID.eq(REPORTS.PROJECT_ID))
+                .and(REPORT_PROJECT_INDICATOR_TARGETS.YEAR.eq(DSL.year(REPORTS.END_DATE)))
+                .leftJoin(PROJECT_INDICATOR_TARGETS)
+                .on(
+                    PROJECT_INDICATOR_TARGETS.PROJECT_INDICATOR_ID.eq(PROJECT_INDICATORS.ID)
+                        .and(PROJECT_INDICATOR_TARGETS.PROJECT_ID.eq(REPORTS.PROJECT_ID))
+                )
+                .where(PROJECT_INDICATORS.PROJECT_ID.eq(REPORTS.PROJECT_ID))
+                .and(PROJECT_INDICATORS.ACTIVE.isTrue)
+                .orderBy(PROJECT_INDICATORS.REF_ID.asc().nullsLast(), PROJECT_INDICATORS.ID)
+        )
+        .convertFrom { results ->
+          results.map {
+            ReportProjectIndicatorModel.of(it, sumAtPreviousYearEnd, currentYearProgressField)
+          }
+        }
+  }
 
   private fun userIsInSameOrg() =
       with(ORGANIZATION_USERS) {
@@ -1438,38 +1967,6 @@ class ReportStore(
     )
   }
 
-  private fun validateReportsInProject(reportIds: Set<ReportId>, projectId: ProjectId) {
-    val invalidReportIds =
-        dslContext
-            .select(REPORTS.ID)
-            .from(REPORTS)
-            .where(REPORTS.ID.`in`(reportIds))
-            .and(REPORTS.PROJECT_ID.notEqual(projectId))
-            .fetch { it[REPORTS.ID]!! }
-            .toSet()
-
-    if (!invalidReportIds.isEmpty()) {
-      throw IllegalStateException(
-          "Reports ${invalidReportIds.joinToString()} are not in project $projectId."
-      )
-    }
-  }
-
-  private fun validateReportsUpdatable(reportIds: Set<ReportId>) {
-    val invalidReportIds =
-        dslContext
-            .select(REPORTS.ID)
-            .from(REPORTS)
-            .where(REPORTS.ID.`in`(reportIds))
-            .and(REPORTS.STATUS_ID.notIn(ReportStatus.NotSubmitted, ReportStatus.NeedsUpdate))
-            .fetch { it[REPORTS.ID]!! }
-            .toSet()
-
-    if (!invalidReportIds.isEmpty()) {
-      throw IllegalStateException("Reports ${invalidReportIds.joinToString()} are not updatable")
-    }
-  }
-
   // Timezone for a planting site. Defaults to planting site, then organization, then UTC
   private fun plantingSiteTimeZoneField(
       plantingSiteIdField: Field<PlantingSiteId?>
@@ -1490,25 +1987,6 @@ class ReportStore(
         .asNonNullable()
   }
 
-  private val hectaresPlantedField =
-      with(SUBSTRATA) {
-        DSL.field(
-                DSL.select(DSL.sum(AREA_HA))
-                    .from(this)
-                    .join(PLANTING_SITES)
-                    .on(PLANTING_SITES.ID.eq(PLANTING_SITE_ID))
-                    .where(
-                        timestampToLocalDateField(
-                                PLANTING_COMPLETED_TIME,
-                                plantingSiteTimeZoneField(PLANTING_SITE_ID),
-                            )
-                            .le(REPORTS.END_DATE)
-                    )
-                    .and(PLANTING_SITES.PROJECT_ID.eq(REPORTS.PROJECT_ID))
-            )
-            .convertFrom { it.toInt() }
-      }
-
   private val observationsInReportPeriod =
       DSL.select(OBSERVATIONS.ID)
           .distinctOn(OBSERVATIONS.PLANTING_SITE_ID)
@@ -1522,65 +2000,63 @@ class ReportStore(
           )
           .and(OBSERVATIONS.plantingSites.PROJECT_ID.eq(REPORTS.PROJECT_ID))
           .and(OBSERVATIONS.IS_AD_HOC.isFalse)
+          .and(OBSERVATIONS.OBSERVATION_TYPE_ID.eq(ObservationType.Monitoring))
           .orderBy(
               OBSERVATIONS.PLANTING_SITE_ID,
               OBSERVATIONS.COMPLETED_TIME.desc(),
           )
 
-  // Calculate survival rate by fetching observations from observationResultsStore
-  private fun calculateSurvivalRateForReport(reportId: ReportId): Int? {
-    // retrieve the latest observation for each planting site in the report's project within the
-    // report period. observationsInReportPeriod only returns one observation per planting site.
-    val observationIds =
+  /**
+   * Calculates the area-weighted survival rate for all planting sites in the project within the
+   * reporting period.
+   *
+   * The area-weighted survival rate is calculated from the stratum survival rates in the
+   * `observation_stratum_results` table:
+   *
+   *     sum(observed_substratum_area x stratum_SR) over strata
+   *       / sum(observed_substratum_area) over strata
+   */
+  private fun calculateSurvivalRateForReport(reportId: ReportId): BigDecimal? {
+    val result =
         dslContext
-            .select(OBSERVATIONS.ID)
-            .from(OBSERVATIONS, REPORTS)
-            .where(REPORTS.ID.eq(reportId))
-            .and(OBSERVATIONS.ID.`in`(observationsInReportPeriod))
-            .fetch { it[OBSERVATIONS.ID]!! }
-
-    if (observationIds.isEmpty()) {
-      return null
-    }
-
-    val observationResults = observationIds.mapNotNull { observationResultsStore.fetchOneById(it) }
-
-    val speciesPairs =
-        observationResults
-            .filter { it.survivalRate != null }
-            .map { it.species to it.survivalRateIncludesTempPlots }
-
-    if (speciesPairs.isEmpty()) {
-      return null
-    }
-
-    // Calculate sumDensity and numKnownLive across all observations
-    var sumDensity = BigDecimal.ZERO
-    var numKnownLive = 0
-
-    speciesPairs.forEach { (speciesList, includesTempPlots) ->
-      sumDensity += speciesList.mapNotNull { it.t0Density }.sumOf { it }
-      numKnownLive +=
-          if (includesTempPlots) {
-            speciesList.sumOf { it.latestLive }
-          } else {
-            speciesList.sumOf { it.permanentLive }
-          }
-    }
-
-    return calculateSurvivalRate(numKnownLive, sumDensity)
-  }
-
-  private val seedsCollectedField =
-      with(ACCESSIONS) {
-        DSL.field(
-                DSL.select(DSL.sum(EST_SEED_COUNT) + DSL.sum(TOTAL_WITHDRAWN_COUNT))
-                    .from(this)
-                    .where(PROJECT_ID.eq(REPORTS.PROJECT_ID))
-                    .and(COLLECTED_DATE.between(REPORTS.START_DATE, REPORTS.END_DATE))
+            .select(
+                DSL.sum(SUBSTRATUM_HISTORIES.AREA_HA.mul(OBSERVATION_STRATUM_RESULTS.SURVIVAL_RATE))
+                    .`as`("numerator"),
+                DSL.sum(SUBSTRATUM_HISTORIES.AREA_HA).`as`("denominator"),
             )
-            .convertFrom { it.toInt() }
-      }
+            .from(OBSERVATION_STRATUM_RESULTS)
+            .join(OBSERVATION_SITE_RESULTS)
+            .on(
+                OBSERVATION_SITE_RESULTS.OBSERVATION_ID.eq(
+                        OBSERVATION_STRATUM_RESULTS.OBSERVATION_ID
+                    )
+                    .and(OBSERVATION_SITE_RESULTS.SURVIVAL_RATE.isNotNull)
+            )
+            .join(STRATUM_HISTORIES)
+            .on(STRATUM_HISTORIES.ID.eq(OBSERVATION_STRATUM_RESULTS.STRATUM_HISTORY_ID))
+            .join(SUBSTRATUM_HISTORIES)
+            .on(SUBSTRATUM_HISTORIES.STRATUM_HISTORY_ID.eq(STRATUM_HISTORIES.ID))
+            .join(REPORTS)
+            .on(REPORTS.ID.eq(reportId))
+            .where(OBSERVATION_STRATUM_RESULTS.OBSERVATION_ID.`in`(observationsInReportPeriod))
+            .and(OBSERVATION_STRATUM_RESULTS.SURVIVAL_RATE.isNotNull)
+            .and(
+                substratumObservedAtOrBefore(
+                    SUBSTRATUM_HISTORIES.SUBSTRATUM_ID,
+                    OBSERVATION_STRATUM_RESULTS.OBSERVATION_ID,
+                )
+            )
+            .fetchOne()
+
+    val numerator = result?.get("numerator", BigDecimal::class.java)
+    val denominator = result?.get("denominator", BigDecimal::class.java)
+
+    return if (numerator != null && denominator != null && denominator.signum() > 0) {
+      numerator.divide(denominator, 0, RoundingMode.HALF_UP)
+    } else {
+      null
+    }
+  }
 
   private val withdrawnSeedlingsField =
       with(BATCH_WITHDRAWALS) {
@@ -1588,7 +2064,8 @@ class ReportStore(
             DSL.select(
                     DSL.sum(READY_QUANTITY_WITHDRAWN) +
                         DSL.sum(GERMINATING_QUANTITY_WITHDRAWN) +
-                        DSL.sum(ACTIVE_GROWTH_QUANTITY_WITHDRAWN)
+                        DSL.sum(ACTIVE_GROWTH_QUANTITY_WITHDRAWN) +
+                        DSL.sum(HARDENING_OFF_QUANTITY_WITHDRAWN)
                 )
                 .from(this)
                 .join(WITHDRAWAL_SUMMARIES)
@@ -1603,17 +2080,29 @@ class ReportStore(
   private val seedlingsField =
       with(BATCHES) {
         DSL.field(
-                DSL.select(
-                        DSL.sum(READY_QUANTITY) +
-                            DSL.sum(GERMINATING_QUANTITY) +
-                            DSL.sum(ACTIVE_GROWTH_QUANTITY) +
-                            DSL.coalesce(DSL.sum(withdrawnSeedlingsField), 0)
-                    )
-                    .from(this)
-                    .where(PROJECT_ID.eq(REPORTS.PROJECT_ID))
-                    .and(ADDED_DATE.between(REPORTS.START_DATE, REPORTS.END_DATE))
-            )
-            .convertFrom { it.toInt() }
+            DSL.select(
+                    DSL.sum(
+                        DSL.field(
+                            DSL.select(DSL.sum(BATCH_STAGE_DETAILS.QUANTITY))
+                                .from(BATCH_STAGE_DETAILS)
+                                .where(BATCH_STAGE_DETAILS.BATCH_ID.eq(BATCHES.ID))
+                        )
+                    ) + DSL.coalesce(DSL.sum(withdrawnSeedlingsField), 0)
+                )
+                .from(this)
+                .where(PROJECT_ID.eq(REPORTS.PROJECT_ID))
+                .and(ADDED_DATE.between(REPORTS.START_DATE, REPORTS.END_DATE))
+        )
+      }
+
+  private val seedsCollectedField =
+      with(ACCESSIONS) {
+        DSL.field(
+            DSL.select(DSL.sum(EST_SEED_COUNT) + DSL.sum(TOTAL_WITHDRAWN_COUNT))
+                .from(this)
+                .where(PROJECT_ID.eq(REPORTS.PROJECT_ID))
+                .and(COLLECTED_DATE.between(REPORTS.START_DATE, REPORTS.END_DATE))
+        )
       }
 
   // For species, we total up the number of trees planted per species, and take only ones that are
@@ -1621,84 +2110,225 @@ class ReportStore(
   private val speciesPlantedField =
       with(PLANTINGS) {
         DSL.field(
-            DSL.select(DSL.count())
-                .from(
-                    DSL.select(SPECIES_ID)
-                        .from(this)
-                        .join(DELIVERIES)
-                        .on(DELIVERIES.ID.eq(DELIVERY_ID))
-                        .join(WITHDRAWAL_SUMMARIES)
-                        .on(WITHDRAWAL_SUMMARIES.ID.eq(DELIVERIES.WITHDRAWAL_ID))
-                        .join(PLANTING_SITES)
-                        .on(PLANTING_SITES.ID.eq(PLANTING_SITE_ID))
-                        .where(
-                            WITHDRAWAL_SUMMARIES.WITHDRAWN_DATE.between(
-                                REPORTS.START_DATE,
-                                REPORTS.END_DATE,
+                DSL.select(DSL.count())
+                    .from(
+                        DSL.select(SPECIES_ID)
+                            .from(this)
+                            .join(DELIVERIES)
+                            .on(DELIVERIES.ID.eq(DELIVERY_ID))
+                            .join(WITHDRAWAL_SUMMARIES)
+                            .on(WITHDRAWAL_SUMMARIES.ID.eq(DELIVERIES.WITHDRAWAL_ID))
+                            .join(PLANTING_SITES)
+                            .on(PLANTING_SITES.ID.eq(PLANTING_SITE_ID))
+                            .where(
+                                WITHDRAWAL_SUMMARIES.WITHDRAWN_DATE.between(
+                                    REPORTS.START_DATE,
+                                    REPORTS.END_DATE,
+                                )
                             )
-                        )
-                        .and(PLANTING_SITES.PROJECT_ID.eq(REPORTS.PROJECT_ID))
-                        .and(WITHDRAWAL_SUMMARIES.PURPOSE_ID.notEqual(WithdrawalPurpose.Undo))
-                        .and(WITHDRAWAL_SUMMARIES.UNDONE_BY_WITHDRAWAL_ID.isNull)
-                        .groupBy(SPECIES_ID)
-                        .having(DSL.sum(NUM_PLANTS).ge(BigDecimal.ZERO))
-                )
-        )
+                            .and(PLANTING_SITES.PROJECT_ID.eq(REPORTS.PROJECT_ID))
+                            .and(WITHDRAWAL_SUMMARIES.PURPOSE_ID.notEqual(WithdrawalPurpose.Undo))
+                            .and(WITHDRAWAL_SUMMARIES.UNDONE_BY_WITHDRAWAL_ID.isNull)
+                            .groupBy(SPECIES_ID)
+                            .having(DSL.sum(NUM_PLANTS).ge(BigDecimal.ZERO))
+                    )
+            )
+            .convertFrom { it?.toBigDecimal() }
       }
 
   private val treesPlantedField =
       with(PLANTINGS) {
         DSL.field(
-                DSL.select(DSL.sum(NUM_PLANTS))
-                    .from(this)
-                    .join(DELIVERIES)
-                    .on(DELIVERIES.ID.eq(DELIVERY_ID))
-                    .join(WITHDRAWAL_SUMMARIES)
-                    .on(WITHDRAWAL_SUMMARIES.ID.eq(DELIVERIES.WITHDRAWAL_ID))
-                    .join(PLANTING_SITES)
-                    .on(PLANTING_SITES.ID.eq(PLANTING_SITE_ID))
-                    .where(
-                        WITHDRAWAL_SUMMARIES.WITHDRAWN_DATE.between(
-                            REPORTS.START_DATE,
-                            REPORTS.END_DATE,
-                        )
+            DSL.select(DSL.sum(NUM_PLANTS))
+                .from(this)
+                .join(DELIVERIES)
+                .on(DELIVERIES.ID.eq(DELIVERY_ID))
+                .join(WITHDRAWAL_SUMMARIES)
+                .on(WITHDRAWAL_SUMMARIES.ID.eq(DELIVERIES.WITHDRAWAL_ID))
+                .join(PLANTING_SITES)
+                .on(PLANTING_SITES.ID.eq(PLANTING_SITE_ID))
+                .where(
+                    WITHDRAWAL_SUMMARIES.WITHDRAWN_DATE.between(
+                        REPORTS.START_DATE,
+                        REPORTS.END_DATE,
                     )
-                    .and(PLANTING_SITES.PROJECT_ID.eq(REPORTS.PROJECT_ID))
-                    .and(WITHDRAWAL_SUMMARIES.PURPOSE_ID.notEqual(WithdrawalPurpose.Undo))
-                    .and(WITHDRAWAL_SUMMARIES.UNDONE_BY_WITHDRAWAL_ID.isNull)
-            )
-            .convertFrom { it.toInt() }
+                )
+                .and(PLANTING_SITES.PROJECT_ID.eq(REPORTS.PROJECT_ID))
+                .and(WITHDRAWAL_SUMMARIES.PURPOSE_ID.notEqual(WithdrawalPurpose.Undo))
+                .and(WITHDRAWAL_SUMMARIES.UNDONE_BY_WITHDRAWAL_ID.isNull)
+        )
+      }
+
+  private val hectaresPlantedField =
+      with(SUBSTRATA) {
+        DSL.field(
+            DSL.select(DSL.sum(AREA_HA))
+                .from(this)
+                .join(PLANTING_SITES)
+                .on(PLANTING_SITES.ID.eq(PLANTING_SITE_ID))
+                .where(
+                    timestampToLocalDateField(
+                            PLANTING_COMPLETED_TIME,
+                            plantingSiteTimeZoneField(PLANTING_SITE_ID),
+                        )
+                        .between(REPORTS.START_DATE, REPORTS.END_DATE)
+                )
+                .and(PLANTING_SITES.PROJECT_ID.eq(REPORTS.PROJECT_ID))
+        )
       }
 
   private val systemTerrawareValueField =
       DSL.coalesce(
           DSL.case_()
-              .`when`(SYSTEM_METRICS.ID.eq(SystemMetric.Seedlings), seedlingsField)
-              .`when`(SYSTEM_METRICS.ID.eq(SystemMetric.SeedsCollected), seedsCollectedField)
-              .`when`(SYSTEM_METRICS.ID.eq(SystemMetric.SpeciesPlanted), speciesPlantedField)
-              .`when`(SYSTEM_METRICS.ID.eq(SystemMetric.TreesPlanted), treesPlantedField)
-              .`when`(SYSTEM_METRICS.ID.eq(SystemMetric.HectaresPlanted), hectaresPlantedField)
-              .else_(0),
-          DSL.value(0),
+              .`when`(
+                  AUTO_CALCULATED_INDICATORS.ID.eq(AutoCalculatedIndicator.Seedlings),
+                  seedlingsField,
+              )
+              .`when`(
+                  AUTO_CALCULATED_INDICATORS.ID.eq(AutoCalculatedIndicator.SeedsCollected),
+                  seedsCollectedField,
+              )
+              .`when`(
+                  AUTO_CALCULATED_INDICATORS.ID.eq(AutoCalculatedIndicator.SpeciesPlanted),
+                  speciesPlantedField,
+              )
+              .`when`(
+                  AUTO_CALCULATED_INDICATORS.ID.eq(AutoCalculatedIndicator.TreesPlanted),
+                  treesPlantedField,
+              )
+              .`when`(
+                  AUTO_CALCULATED_INDICATORS.ID.eq(AutoCalculatedIndicator.HectaresPlanted),
+                  hectaresPlantedField,
+              )
+              .`when`(
+                  AUTO_CALCULATED_INDICATORS.ID.eq(AutoCalculatedIndicator.SurvivalRate),
+                  DSL.value(null, REPORT_AUTO_CALCULATED_INDICATORS.SYSTEM_VALUE),
+              )
+              .else_(BigDecimal.ZERO),
+          DSL.value(BigDecimal.ZERO),
       )
 
   private val systemValueField =
-      DSL.coalesce(REPORT_SYSTEM_METRICS.SYSTEM_VALUE, systemTerrawareValueField)
+      DSL.case_()
+          .`when`(REPORT_AUTO_CALCULATED_INDICATORS.SYSTEM_TIME.isNull(), systemTerrawareValueField)
+          .else_(REPORT_AUTO_CALCULATED_INDICATORS.SYSTEM_VALUE)
 
-  private val systemMetricsMultiset: Field<List<ReportSystemMetricModel>> =
-      DSL.multiset(
-              DSL.select(
-                      SYSTEM_METRICS.ID,
-                      REPORT_SYSTEM_METRICS.asterisk(),
-                      systemValueField,
-                  )
-                  .from(SYSTEM_METRICS)
-                  .leftJoin(REPORT_SYSTEM_METRICS)
-                  .on(SYSTEM_METRICS.ID.eq(REPORT_SYSTEM_METRICS.SYSTEM_METRIC_ID))
-                  .and(REPORTS.ID.eq(REPORT_SYSTEM_METRICS.REPORT_ID))
-                  .orderBy(SYSTEM_METRICS.REFERENCE, SYSTEM_METRICS.ID)
-          )
-          .convertFrom { results ->
-            results.map { ReportSystemMetricModel.of(it, systemValueField) }
+  private fun autoCalculatedIndicatorsMultiset(): Field<List<ReportAutoCalculatedIndicatorModel>> {
+    val reportsForSum = REPORTS.`as`("reportsForSum")
+    val sumAtPreviousYearEnd =
+        DSL.`when`(
+            AUTO_CALCULATED_INDICATORS.CLASS_ID.eq(IndicatorClass.LifetimeCumulative),
+            DSL.select(
+                    DSL.sum(
+                        DSL.coalesce(
+                            REPORT_AUTO_CALCULATED_INDICATORS.OVERRIDE_VALUE,
+                            REPORT_AUTO_CALCULATED_INDICATORS.SYSTEM_VALUE,
+                        )
+                    )
+                )
+                .from(REPORT_AUTO_CALCULATED_INDICATORS)
+                .join(reportsForSum)
+                .on(reportsForSum.ID.eq(REPORT_AUTO_CALCULATED_INDICATORS.REPORT_ID))
+                .where(DSL.year(reportsForSum.END_DATE).lt(DSL.year(REPORTS.END_DATE)))
+                .and(reportsForSum.PROJECT_ID.eq(REPORTS.PROJECT_ID))
+                .and(
+                    REPORT_AUTO_CALCULATED_INDICATORS.AUTO_CALCULATED_INDICATOR_ID.eq(
+                        AUTO_CALCULATED_INDICATORS.ID
+                    )
+                ),
+        )
+
+    val reportsForProgress = REPORTS.`as`("reportsForProgress")
+    val raciForProgress = REPORT_AUTO_CALCULATED_INDICATORS.`as`("raciForProgress")
+    val effectiveValue = DSL.coalesce(raciForProgress.OVERRIDE_VALUE, raciForProgress.SYSTEM_VALUE)
+    val currentYearProgressField: Field<List<CumulativeIndicatorProgressModel>> =
+        DSL.`when`(
+            AUTO_CALCULATED_INDICATORS.CLASS_ID.`in`(CURRENT_YEAR_PROGRESS_INDICATOR_CLASSES),
+            DSL.multiset(
+                    DSL.select(
+                            reportsForProgress.REPORT_QUARTER_ID,
+                            effectiveValue,
+                        )
+                        .from(raciForProgress)
+                        .join(reportsForProgress)
+                        .on(reportsForProgress.ID.eq(raciForProgress.REPORT_ID))
+                        .where(DSL.year(reportsForProgress.END_DATE).eq(DSL.year(REPORTS.END_DATE)))
+                        .and(reportsForProgress.PROJECT_ID.eq(REPORTS.PROJECT_ID))
+                        .and(
+                            raciForProgress.AUTO_CALCULATED_INDICATOR_ID.eq(
+                                AUTO_CALCULATED_INDICATORS.ID
+                            )
+                        )
+                        .and(effectiveValue.isNotNull)
+                        .and(reportsForProgress.REPORT_QUARTER_ID.le(REPORTS.REPORT_QUARTER_ID))
+                        .orderBy(reportsForProgress.REPORT_QUARTER_ID)
+                )
+                .convertFrom { results ->
+                  results.map { record ->
+                    CumulativeIndicatorProgressModel(
+                        quarter = record[reportsForProgress.REPORT_QUARTER_ID]!!,
+                        value = record[effectiveValue]!!,
+                    )
+                  }
+                },
+        )
+
+    return DSL.multiset(
+            DSL.select(
+                    AUTO_CALCULATED_INDICATORS.ID,
+                    PROJECT_AUTO_CALCULATED_INDICATORS.asterisk(),
+                    REPORT_AUTO_CALCULATED_INDICATORS.asterisk(),
+                    systemValueField,
+                    REPORT_AUTO_CALCULATED_INDICATOR_TARGETS.TARGET,
+                    AUTO_CALCULATED_INDICATOR_TARGETS.asterisk(),
+                    sumAtPreviousYearEnd,
+                    currentYearProgressField,
+                )
+                .from(AUTO_CALCULATED_INDICATORS)
+                .join(PROJECT_AUTO_CALCULATED_INDICATORS)
+                .on(
+                    PROJECT_AUTO_CALCULATED_INDICATORS.AUTO_CALCULATED_INDICATOR_ID.eq(
+                        AUTO_CALCULATED_INDICATORS.ID
+                    )
+                )
+                .and(PROJECT_AUTO_CALCULATED_INDICATORS.PROJECT_ID.eq(REPORTS.PROJECT_ID))
+                .leftJoin(REPORT_AUTO_CALCULATED_INDICATORS)
+                .on(
+                    AUTO_CALCULATED_INDICATORS.ID.eq(
+                        REPORT_AUTO_CALCULATED_INDICATORS.AUTO_CALCULATED_INDICATOR_ID
+                    )
+                )
+                .and(REPORTS.ID.eq(REPORT_AUTO_CALCULATED_INDICATORS.REPORT_ID))
+                .leftJoin(REPORT_AUTO_CALCULATED_INDICATOR_TARGETS)
+                .on(
+                    REPORT_AUTO_CALCULATED_INDICATOR_TARGETS.AUTO_CALCULATED_INDICATOR_ID.eq(
+                        AUTO_CALCULATED_INDICATORS.ID
+                    )
+                )
+                .and(REPORT_AUTO_CALCULATED_INDICATOR_TARGETS.PROJECT_ID.eq(REPORTS.PROJECT_ID))
+                .and(REPORT_AUTO_CALCULATED_INDICATOR_TARGETS.YEAR.eq(DSL.year(REPORTS.END_DATE)))
+                .leftJoin(AUTO_CALCULATED_INDICATOR_TARGETS)
+                .on(
+                    AUTO_CALCULATED_INDICATOR_TARGETS.AUTO_CALCULATED_INDICATOR_ID.eq(
+                            AUTO_CALCULATED_INDICATORS.ID
+                        )
+                        .and(AUTO_CALCULATED_INDICATOR_TARGETS.PROJECT_ID.eq(REPORTS.PROJECT_ID))
+                )
+                .where(PROJECT_AUTO_CALCULATED_INDICATORS.ACTIVE.isTrue)
+                .orderBy(
+                    PROJECT_AUTO_CALCULATED_INDICATORS.REF_ID.asc().nullsLast(),
+                    AUTO_CALCULATED_INDICATORS.ID,
+                )
+        )
+        .convertFrom { results ->
+          results.map {
+            ReportAutoCalculatedIndicatorModel.of(
+                it,
+                systemValueField,
+                sumAtPreviousYearEnd,
+                currentYearProgressField,
+            )
           }
+        }
+  }
 }

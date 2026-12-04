@@ -4,7 +4,8 @@ import com.terraformation.backend.assertGeometryEquals
 import com.terraformation.backend.assertSetEquals
 import com.terraformation.backend.db.ProjectInDifferentOrganizationException
 import com.terraformation.backend.db.StableId
-import com.terraformation.backend.db.tracking.tables.pojos.PlantingSeasonsRow
+import com.terraformation.backend.db.tracking.ObservationType
+import com.terraformation.backend.db.tracking.PlotPrecisionLevel
 import com.terraformation.backend.db.tracking.tables.pojos.PlantingSiteHistoriesRow
 import com.terraformation.backend.db.tracking.tables.pojos.PlantingSitesRow
 import com.terraformation.backend.db.tracking.tables.pojos.StrataRow
@@ -12,36 +13,87 @@ import com.terraformation.backend.db.tracking.tables.pojos.StratumHistoriesRow
 import com.terraformation.backend.db.tracking.tables.pojos.SubstrataRow
 import com.terraformation.backend.db.tracking.tables.pojos.SubstratumHistoriesRow
 import com.terraformation.backend.db.tracking.tables.references.MONITORING_PLOT_HISTORIES
+import com.terraformation.backend.db.tracking.tables.references.PLANTING_SITES
 import com.terraformation.backend.db.tracking.tables.references.PLANTING_SITE_HISTORIES
 import com.terraformation.backend.db.tracking.tables.references.STRATA
+import com.terraformation.backend.db.tracking.tables.references.STRATUM_PLOT_SELECTION_PARAMETERS
 import com.terraformation.backend.point
 import com.terraformation.backend.tracking.db.PlantingSiteMapInvalidException
-import com.terraformation.backend.tracking.model.CannotCreatePastPlantingSeasonException
-import com.terraformation.backend.tracking.model.PlantingSeasonTooFarInFutureException
-import com.terraformation.backend.tracking.model.PlantingSeasonTooLongException
-import com.terraformation.backend.tracking.model.PlantingSeasonTooShortException
-import com.terraformation.backend.tracking.model.PlantingSeasonsOverlapException
+import com.terraformation.backend.tracking.event.PlantingSiteHistoryCreatedEvent
+import com.terraformation.backend.tracking.event.StratumPlotSelectionSettingsChangedEvent
+import com.terraformation.backend.tracking.event.StratumPlotSelectionSettingsChangedEventSource
+import com.terraformation.backend.tracking.model.PlantingSiteBuilder.Companion.newSite
 import com.terraformation.backend.tracking.model.PlantingSiteModel
 import com.terraformation.backend.tracking.model.StratumModel
 import com.terraformation.backend.tracking.model.SubstratumModel
-import com.terraformation.backend.tracking.model.UpdatedPlantingSeasonModel
 import com.terraformation.backend.util.Turtle
-import com.terraformation.backend.util.toInstant
 import io.mockk.every
 import java.math.BigDecimal
 import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneOffset
-import java.time.ZonedDateTime
-import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.security.access.AccessDeniedException
 
 internal class PlantingSiteStoreCreateSiteTest : BasePlantingSiteStoreTest() {
   @Nested
   inner class CreatePlantingSite {
+    @ParameterizedTest
+    @ValueSource(ints = [0, 16])
+    fun `stores baseline temporary total unchanged on create`(temporaryTotal: Int) {
+      val requested = newSite {
+        stratum(baselineNumTemporary = temporaryTotal)
+      }
+          .copy(organizationId = organizationId)
+
+      val actual = store.createPlantingSite(requested)
+
+      assertEquals(
+          requested.strata.single().baselinePlotCounts,
+          actual.strata.single().baselinePlotCounts,
+          "Baseline counts",
+      )
+      assertEquals(
+          temporaryTotal,
+          dslContext
+              .fetchSingle(
+                  STRATUM_PLOT_SELECTION_PARAMETERS,
+                  STRATUM_PLOT_SELECTION_PARAMETERS.OBSERVATION_TYPE_ID.eq(
+                      ObservationType.BaselineSurvey
+                  ),
+              )
+              .numTemporaryPlots,
+          "Persisted baseline temporary total",
+      )
+    }
+
+    @Test
+    fun `rejects nonzero baseline permanent plots on create`() {
+      val initial = newSite().copy(organizationId = organizationId)
+      val stratum = initial.strata.single()
+      val requested =
+          initial.copy(
+              strata =
+                  listOf(
+                      stratum.copy(
+                          baselinePlotCounts =
+                              stratum.baselinePlotCounts.copy(numPermanentPlots = 7)
+                      )
+                  )
+          )
+
+      val exception = assertThrows<IllegalArgumentException> { store.createPlantingSite(requested) }
+
+      assertEquals("Baseline surveys must have zero permanent plots", exception.message, "Error")
+      assertTableEmpty(PLANTING_SITES)
+      assertTableEmpty(STRATA)
+      assertTableEmpty(PLANTING_SITE_HISTORIES)
+    }
+
     @Test
     fun `inserts new site`() {
       val projectId = insertProject()
@@ -59,6 +111,7 @@ internal class PlantingSiteStoreCreateSiteTest : BasePlantingSiteStoreTest() {
       assertEquals(
           listOf(
               PlantingSitesRow(
+                  defaultPlotPrecisionLevelId = PlotPrecisionLevel.Medium,
                   id = model.id,
                   organizationId = organizationId,
                   name = "name",
@@ -97,7 +150,8 @@ internal class PlantingSiteStoreCreateSiteTest : BasePlantingSiteStoreTest() {
       assertEquals(
           listOf(
               PlantingSitesRow(
-                  areaHa = BigDecimal("2.3"),
+                  defaultPlotPrecisionLevelId = PlotPrecisionLevel.Medium,
+                  areaHa = BigDecimal("2.250"),
                   boundary = boundary,
                   createdBy = user.userId,
                   createdTime = Instant.EPOCH,
@@ -153,28 +207,50 @@ internal class PlantingSiteStoreCreateSiteTest : BasePlantingSiteStoreTest() {
               strata =
                   listOf(
                       StratumModel.create(
-                          boundary = stratum1Boundary,
-                          errorMargin = BigDecimal(1),
-                          name = "Stratum 1",
-                          numPermanentPlots = 3,
-                          numTemporaryPlots = 4,
-                          substrata =
-                              listOf(
-                                  SubstratumModel.create(
-                                      boundary = substratum11Boundary,
-                                      fullName = "Stratum 1-Substratum 1",
-                                      name = "Substratum 1",
+                              baselineErrorMargin = BigDecimal(31),
+                              baselineNumTemporaryPlots = 65,
+                              baselineStudentsT = BigDecimal(34),
+                              baselineVariance = BigDecimal(35),
+                              biomassErrorMargin = BigDecimal(21),
+                              biomassNumPermanentPlots = 22,
+                              biomassNumTemporaryPlots = 23,
+                              biomassStudentsT = BigDecimal(24),
+                              biomassVariance = BigDecimal(25),
+                              boundary = stratum1Boundary,
+                              initialPlantingDensity = BigDecimal(6),
+                              name = "Stratum 1",
+                              plantErrorMargin = BigDecimal(1),
+                              plantNumPermanentPlots = 3,
+                              plantNumTemporaryPlots = 4,
+                              plantStudentsT = BigDecimal(5),
+                              plantVariance = BigDecimal(7),
+                              substrata =
+                                  listOf(
+                                      SubstratumModel.create(
+                                          boundary = substratum11Boundary,
+                                          fullName = "Stratum 1-Substratum 1",
+                                          name = "Substratum 1",
+                                      ),
+                                      SubstratumModel.create(
+                                          boundary = substratum12Boundary,
+                                          fullName = "Stratum 1-Substratum 2",
+                                          name = "Substratum 2",
+                                      ),
                                   ),
-                                  SubstratumModel.create(
-                                      boundary = substratum12Boundary,
-                                      fullName = "Stratum 1-Substratum 2",
-                                      name = "Substratum 2",
-                                  ),
-                              ),
-                          studentsT = BigDecimal(5),
-                          targetPlantingDensity = BigDecimal(6),
-                          variance = BigDecimal(7),
-                      ),
+                              targetPlantDensity = BigDecimal(8),
+                          )
+                          .let { stratum ->
+                            stratum.copy(
+                                biomassPlotCounts =
+                                    stratum.biomassPlotCounts.copy(
+                                        plotPrecisionLevel = PlotPrecisionLevel.Low
+                                    ),
+                                plantPlotCounts =
+                                    stratum.plantPlotCounts.copy(
+                                        plotPrecisionLevel = PlotPrecisionLevel.High
+                                    ),
+                            )
+                          },
                       StratumModel.create(
                           boundary = stratum2Boundary,
                           name = "Stratum 2",
@@ -203,7 +279,8 @@ internal class PlantingSiteStoreCreateSiteTest : BasePlantingSiteStoreTest() {
       assertGeometryEquals(gridOrigin, plantingSitesRow.gridOrigin, "Planting site grid origin")
       assertEquals(
           PlantingSitesRow(
-              areaHa = BigDecimal("3.0"),
+              defaultPlotPrecisionLevelId = PlotPrecisionLevel.Medium,
+              areaHa = BigDecimal("3.000"),
               countryCode = "GB",
               createdBy = user.userId,
               createdTime = Instant.EPOCH,
@@ -220,7 +297,7 @@ internal class PlantingSiteStoreCreateSiteTest : BasePlantingSiteStoreTest() {
 
       val commonStrataRow =
           StrataRow(
-              areaHa = BigDecimal("1.5"),
+              areaHa = BigDecimal("1.500"),
               boundaryModifiedBy = user.userId,
               boundaryModifiedTime = Instant.EPOCH,
               createdBy = user.userId,
@@ -231,6 +308,21 @@ internal class PlantingSiteStoreCreateSiteTest : BasePlantingSiteStoreTest() {
           )
 
       val actualStrata = strataDao.findAll().associateBy { it.name!! }
+
+      assertTableEquals(
+          newModel.strata.flatMap { stratum ->
+            ObservationType.entries.map { type ->
+              dslContext
+                  .newRecord(STRATUM_PLOT_SELECTION_PARAMETERS, stratum.plotCounts(type))
+                  .apply {
+                    stratumId = actualStrata.getValue(stratum.name).id
+                    observationTypeId = type
+                    plotPrecisionLevelId = stratum.plotCounts(type).plotPrecisionLevel
+                    plotSelectionModeId = stratum.plotCounts(type).mode
+                  }
+            }
+          }
+      )
 
       assertGeometryEquals(
           stratum1Boundary,
@@ -245,26 +337,17 @@ internal class PlantingSiteStoreCreateSiteTest : BasePlantingSiteStoreTest() {
       assertSetEquals(
           setOf(
               commonStrataRow.copy(
-                  errorMargin = BigDecimal(1),
                   id = actualStrata["Stratum 1"]?.id,
+                  initialPlantingDensity = BigDecimal(6),
                   name = "Stratum 1",
-                  numPermanentPlots = 3,
-                  numTemporaryPlots = 4,
                   stableId = StableId("Stratum 1"),
-                  studentsT = BigDecimal(5),
-                  targetPlantingDensity = BigDecimal(6),
-                  variance = BigDecimal(7),
+                  targetPlantDensity = BigDecimal(8),
               ),
               commonStrataRow.copy(
-                  errorMargin = StratumModel.DEFAULT_ERROR_MARGIN,
                   id = actualStrata["Stratum 2"]?.id,
+                  initialPlantingDensity = StratumModel.DEFAULT_INITIAL_PLANTING_DENSITY,
                   name = "Stratum 2",
-                  numPermanentPlots = StratumModel.DEFAULT_NUM_PERMANENT_PLOTS,
-                  numTemporaryPlots = StratumModel.DEFAULT_NUM_TEMPORARY_PLOTS,
                   stableId = StableId("Stratum 2"),
-                  studentsT = StratumModel.DEFAULT_STUDENTS_T,
-                  targetPlantingDensity = StratumModel.DEFAULT_TARGET_PLANTING_DENSITY,
-                  variance = StratumModel.DEFAULT_VARIANCE,
               ),
           ),
           actualStrata.values.map { it.copy(boundary = null) }.toSet(),
@@ -273,7 +356,7 @@ internal class PlantingSiteStoreCreateSiteTest : BasePlantingSiteStoreTest() {
 
       val commonSubstrataRow =
           SubstrataRow(
-              areaHa = BigDecimal("0.8"),
+              areaHa = BigDecimal("0.750"),
               createdBy = user.userId,
               createdTime = Instant.EPOCH,
               modifiedBy = user.userId,
@@ -333,6 +416,22 @@ internal class PlantingSiteStoreCreateSiteTest : BasePlantingSiteStoreTest() {
           actualSubstrata.map { it.copy(boundary = null) }.toSet(),
           "Substrata",
       )
+
+      newModel.strata.forEach { stratum ->
+        eventPublisher.assertEventsPublished(
+            ObservationType.entries.map { type ->
+              StratumPlotSelectionSettingsChangedEvent.of(
+                  organizationId = organizationId,
+                  plantingSiteId = model.id,
+                  stratumId = actualStrata.getValue(stratum.name).id!!,
+                  stratumName = stratum.name,
+                  source = StratumPlotSelectionSettingsChangedEventSource.Terraformation,
+                  observationType = type,
+                  counts = stratum.plotCounts(type),
+              )
+            }
+        )
+      }
     }
 
     @Test
@@ -356,7 +455,7 @@ internal class PlantingSiteStoreCreateSiteTest : BasePlantingSiteStoreTest() {
       assertEquals(
           listOf(
               PlantingSiteHistoriesRow(
-                  areaHa = BigDecimal("2.2"),
+                  areaHa = BigDecimal("2.240"),
                   boundary = boundary,
                   createdBy = user.userId,
                   createdTime = clock.instant,
@@ -409,7 +508,7 @@ internal class PlantingSiteStoreCreateSiteTest : BasePlantingSiteStoreTest() {
       assertEquals(
           listOf(
               PlantingSiteHistoriesRow(
-                  areaHa = BigDecimal("4.0"),
+                  areaHa = BigDecimal("3.997"),
                   boundary = siteBoundary,
                   createdBy = user.userId,
                   createdTime = clock.instant,
@@ -427,7 +526,7 @@ internal class PlantingSiteStoreCreateSiteTest : BasePlantingSiteStoreTest() {
       assertEquals(
           listOf(
               StratumHistoriesRow(
-                  areaHa = BigDecimal("4.0"),
+                  areaHa = BigDecimal("3.993"),
                   boundary = stratumBoundary,
                   name = "stratum",
                   plantingSiteHistoryId = model.historyId,
@@ -442,7 +541,7 @@ internal class PlantingSiteStoreCreateSiteTest : BasePlantingSiteStoreTest() {
       assertEquals(
           listOf(
               SubstratumHistoriesRow(
-                  areaHa = BigDecimal("4.0"),
+                  areaHa = BigDecimal("3.990"),
                   boundary = substratumBoundary,
                   fullName = "stratum-substratum",
                   name = "substratum",
@@ -456,60 +555,14 @@ internal class PlantingSiteStoreCreateSiteTest : BasePlantingSiteStoreTest() {
       )
 
       assertTableEmpty(MONITORING_PLOT_HISTORIES)
-    }
 
-    @Test
-    fun `inserts initial planting seasons`() {
-      clock.instant = ZonedDateTime.of(2023, 1, 1, 0, 0, 0, 0, timeZone).toInstant()
-
-      val season1StartDate = LocalDate.of(2022, 12, 1)
-      val season1EndDate = LocalDate.of(2023, 2, 1)
-      val season2StartDate = LocalDate.of(2024, 1, 1)
-      val season2EndDate = LocalDate.of(2024, 3, 1)
-
-      val model =
-          store.createPlantingSite(
-              PlantingSiteModel.create(
-                  name = "name",
-                  organizationId = organizationId,
-                  timeZone = timeZone,
-              ),
-              plantingSeasons =
-                  listOf(
-                      UpdatedPlantingSeasonModel(
-                          startDate = season1StartDate,
-                          endDate = season1EndDate,
-                      ),
-                      UpdatedPlantingSeasonModel(
-                          startDate = season2StartDate,
-                          endDate = season2EndDate,
-                      ),
-                  ),
-          )
-
-      val expected =
-          listOf(
-              PlantingSeasonsRow(
-                  endDate = season1EndDate,
-                  endTime = season1EndDate.plusDays(1).toInstant(timeZone),
-                  isActive = true,
-                  plantingSiteId = model.id,
-                  startDate = season1StartDate,
-                  startTime = season1StartDate.toInstant(timeZone),
-              ),
-              PlantingSeasonsRow(
-                  endDate = season2EndDate,
-                  endTime = season2EndDate.plusDays(1).toInstant(timeZone),
-                  isActive = false,
-                  plantingSiteId = model.id,
-                  startDate = season2StartDate,
-                  startTime = season2StartDate.toInstant(timeZone),
-              ),
-          )
-
-      val actual = plantingSeasonsDao.findAll().map { it.copy(id = null) }.sortedBy { it.startDate }
-
-      assertEquals(expected, actual)
+      eventPublisher.assertEventPublished(
+          PlantingSiteHistoryCreatedEvent(
+              plantingSiteId = model.id,
+              plantingSiteHistoryId = model.historyId!!,
+          ),
+          "Published new planting site history event",
+      )
     }
 
     @Test
@@ -563,71 +616,6 @@ internal class PlantingSiteStoreCreateSiteTest : BasePlantingSiteStoreTest() {
           )
 
       assertThrows<PlantingSiteMapInvalidException> { store.createPlantingSite(newModel) }
-    }
-
-    @Test
-    fun `rejects overlapping planting seasons`() {
-      clock.instant = ZonedDateTime.of(2023, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC).toInstant()
-
-      assertThrows<PlantingSeasonsOverlapException> {
-        store.createPlantingSite(
-            PlantingSiteModel.create(
-                name = "name",
-                organizationId = organizationId,
-                timeZone = timeZone,
-            ),
-            plantingSeasons =
-                listOf(
-                    UpdatedPlantingSeasonModel(
-                        startDate = LocalDate.of(2023, 1, 1),
-                        endDate = LocalDate.of(2023, 2, 15),
-                    ),
-                    UpdatedPlantingSeasonModel(
-                        startDate = LocalDate.of(2023, 2, 10),
-                        endDate = LocalDate.of(2023, 5, 1),
-                    ),
-                ),
-        )
-      }
-    }
-
-    @Test
-    fun `rejects invalid planting seasons`() {
-      clock.instant = ZonedDateTime.of(2023, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC).toInstant()
-
-      assertPlantingSeasonCreateThrows<CannotCreatePastPlantingSeasonException>(
-          LocalDate.of(2022, 1, 1),
-          LocalDate.of(2022, 6, 1),
-      )
-      assertPlantingSeasonCreateThrows<PlantingSeasonTooFarInFutureException>(
-          LocalDate.of(2025, 1, 1),
-          LocalDate.of(2025, 3, 1),
-      )
-      assertPlantingSeasonCreateThrows<PlantingSeasonTooLongException>(
-          LocalDate.of(2023, 1, 1),
-          LocalDate.of(2024, 1, 2),
-      )
-      assertPlantingSeasonCreateThrows<PlantingSeasonTooShortException>(
-          LocalDate.of(2023, 1, 1),
-          LocalDate.of(2023, 1, 15),
-      )
-    }
-
-    private inline fun <reified T : Exception> assertPlantingSeasonCreateThrows(
-        startDate: LocalDate,
-        endDate: LocalDate,
-    ) {
-      assertThrows<T> {
-        store.createPlantingSite(
-            PlantingSiteModel.create(
-                name = "name",
-                organizationId = organizationId,
-                timeZone = timeZone,
-            ),
-            plantingSeasons =
-                listOf(UpdatedPlantingSeasonModel(startDate = startDate, endDate = endDate)),
-        )
-      }
     }
   }
 }

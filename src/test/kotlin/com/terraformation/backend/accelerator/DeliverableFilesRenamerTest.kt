@@ -1,7 +1,6 @@
 package com.terraformation.backend.accelerator
 
 import com.terraformation.backend.RunsAsUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.TestEventPublisher
 import com.terraformation.backend.TestSingletons
 import com.terraformation.backend.accelerator.db.ApplicationStore
@@ -12,9 +11,9 @@ import com.terraformation.backend.config.TerrawareServerConfig
 import com.terraformation.backend.customer.model.SystemUser
 import com.terraformation.backend.customer.model.TerrawareUser
 import com.terraformation.backend.db.DatabaseTest
+import com.terraformation.backend.db.accelerator.AcceleratorPhase
 import com.terraformation.backend.db.accelerator.ApplicationId
 import com.terraformation.backend.db.accelerator.ApplicationStatus
-import com.terraformation.backend.db.accelerator.CohortPhase
 import com.terraformation.backend.db.accelerator.DeliverableType
 import com.terraformation.backend.db.accelerator.DocumentStore
 import com.terraformation.backend.db.default_schema.ProjectId
@@ -40,7 +39,6 @@ import org.junit.jupiter.params.provider.MethodSource
 class DeliverableFilesRenamerTest : DatabaseTest(), RunsAsUser {
   override val user: TerrawareUser = mockUser()
 
-  private val clock = TestClock()
   private val config: TerrawareServerConfig = mockk()
   private val eventPublisher = TestEventPublisher()
   private val googleDriveWriter: GoogleDriveWriter = mockk()
@@ -79,8 +77,7 @@ class DeliverableFilesRenamerTest : DatabaseTest(), RunsAsUser {
   @BeforeEach
   fun setUp() {
     insertOrganization()
-    insertCohort()
-    projectId = insertProject(cohortId = inserted.cohortId)
+    projectId = insertProject(phase = AcceleratorPhase.Phase0DueDiligence)
     applicationId = insertApplication(internalName = "XXX_Organization")
 
     every { config.accelerator } returns
@@ -104,7 +101,7 @@ class DeliverableFilesRenamerTest : DatabaseTest(), RunsAsUser {
   @Nested
   inner class ApplicationInternalNameUpdated {
     @Test
-    fun `Updates Google folder name if drive url exists, but project file naming does not`() {
+    fun `updates Google folder name if drive url exists, but project file naming does not`() {
       every { projectAcceleratorDetailsService.fetchOneById(projectId) } returns
           ProjectAcceleratorDetailsModel(projectId = projectId, googleFolderUrl = oldFolderUrl)
 
@@ -117,7 +114,7 @@ class DeliverableFilesRenamerTest : DatabaseTest(), RunsAsUser {
     }
 
     @Test
-    fun `Creates Google folder name if drive url does not exist`() {
+    fun `creates Google folder name if drive url does not exist`() {
       every { projectAcceleratorDetailsService.fetchOneById(projectId) } returns
           ProjectAcceleratorDetailsModel(projectId = projectId, googleFolderUrl = null)
 
@@ -134,9 +131,9 @@ class DeliverableFilesRenamerTest : DatabaseTest(), RunsAsUser {
     }
 
     @Test
-    fun `Renames project document submissions and moves them to the folder`() {
+    fun `renames project document submissions and moves them to the folder`() {
       // Application Modules
-      insertModule(phase = CohortPhase.Application)
+      insertModule(phase = AcceleratorPhase.Application)
       insertApplicationModule()
       insertDeliverable(
           name = "Application Documents",
@@ -157,7 +154,7 @@ class DeliverableFilesRenamerTest : DatabaseTest(), RunsAsUser {
 
       // Participant Modules
       insertModule()
-      insertCohortModule()
+      insertProjectModule()
       insertDeliverable(name = "Test Documents", deliverableTypeId = DeliverableType.Document)
       insertSubmission()
 

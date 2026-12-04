@@ -8,7 +8,6 @@ import com.terraformation.backend.search.SublistField
 import com.terraformation.backend.search.field.SearchField
 import org.jooq.OrderField
 import org.jooq.Record
-import org.jooq.SelectJoinStep
 import org.jooq.TableField
 
 class BatchSubLocationsTable(private val tables: SearchTables) : SearchTable() {
@@ -18,10 +17,11 @@ class BatchSubLocationsTable(private val tables: SearchTables) : SearchTable() {
   override val sublists: List<SublistField> by lazy {
     with(tables) {
       listOf(
-          batches.asSingleValueSublist("batch", BATCH_SUB_LOCATIONS.BATCH_ID.eq(BATCHES.ID)),
+          batches.asSingleValueSublist("batch", BATCH_SUB_LOCATIONS.BATCH_ID, BATCHES.ID),
           subLocations.asSingleValueSublist(
               "subLocation",
-              BATCH_SUB_LOCATIONS.SUB_LOCATION_ID.eq(SUB_LOCATIONS.ID),
+              BATCH_SUB_LOCATIONS.SUB_LOCATION_ID,
+              SUB_LOCATIONS.ID,
           ),
       )
     }
@@ -29,12 +29,8 @@ class BatchSubLocationsTable(private val tables: SearchTables) : SearchTable() {
 
   override val fields = emptyList<SearchField>()
 
-  override val inheritsVisibilityFrom: SearchTable
-    get() = tables.batches
-
-  override fun <T : Record> joinForVisibility(query: SelectJoinStep<T>): SelectJoinStep<T> {
-    return query.join(BATCHES).on(BATCH_SUB_LOCATIONS.BATCH_ID.eq(BATCHES.ID))
-  }
+  override val visibilitySublistName: String
+    get() = "batch"
 
   override val defaultOrderFields: List<OrderField<*>> =
       listOf(BATCH_SUB_LOCATIONS.BATCH_ID, BATCH_SUB_LOCATIONS.SUB_LOCATION_ID)

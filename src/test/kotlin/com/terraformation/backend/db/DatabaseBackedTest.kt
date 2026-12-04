@@ -5,13 +5,12 @@ import com.terraformation.backend.SpringShutdownListener
 import com.terraformation.backend.TestClock
 import com.terraformation.backend.accelerator.model.CarbonCertification
 import com.terraformation.backend.accelerator.model.SustainableDevelopmentGoal
-import com.terraformation.backend.api.ArbitraryJsonObject
 import com.terraformation.backend.api.ControllerIntegrationTest
 import com.terraformation.backend.auth.CurrentUserHolder
-import com.terraformation.backend.auth.currentUser
 import com.terraformation.backend.config.TerrawareServerConfig
 import com.terraformation.backend.customer.model.AutomationModel
 import com.terraformation.backend.customer.model.InternalTagIds
+import com.terraformation.backend.db.accelerator.AcceleratorPhase
 import com.terraformation.backend.db.accelerator.ActivityId
 import com.terraformation.backend.db.accelerator.ActivityMediaType
 import com.terraformation.backend.db.accelerator.ActivityStatus
@@ -20,8 +19,8 @@ import com.terraformation.backend.db.accelerator.ApplicationHistoryId
 import com.terraformation.backend.db.accelerator.ApplicationId
 import com.terraformation.backend.db.accelerator.ApplicationModuleStatus
 import com.terraformation.backend.db.accelerator.ApplicationStatus
-import com.terraformation.backend.db.accelerator.CohortId
-import com.terraformation.backend.db.accelerator.CohortPhase
+import com.terraformation.backend.db.accelerator.AutoCalculatedIndicator
+import com.terraformation.backend.db.accelerator.CommonIndicatorId
 import com.terraformation.backend.db.accelerator.DealStage
 import com.terraformation.backend.db.accelerator.DeliverableCategory
 import com.terraformation.backend.db.accelerator.DeliverableId
@@ -30,37 +29,35 @@ import com.terraformation.backend.db.accelerator.DocumentStore
 import com.terraformation.backend.db.accelerator.EventId
 import com.terraformation.backend.db.accelerator.EventStatus
 import com.terraformation.backend.db.accelerator.EventType
+import com.terraformation.backend.db.accelerator.IndicatorCategory
+import com.terraformation.backend.db.accelerator.IndicatorClass
+import com.terraformation.backend.db.accelerator.IndicatorFrequency
+import com.terraformation.backend.db.accelerator.IndicatorLevel
 import com.terraformation.backend.db.accelerator.InternalInterest
-import com.terraformation.backend.db.accelerator.MetricComponent
-import com.terraformation.backend.db.accelerator.MetricType
 import com.terraformation.backend.db.accelerator.ModuleId
 import com.terraformation.backend.db.accelerator.ParticipantProjectSpeciesId
 import com.terraformation.backend.db.accelerator.Pipeline
-import com.terraformation.backend.db.accelerator.ProjectMetricId
+import com.terraformation.backend.db.accelerator.ProjectIndicatorId
 import com.terraformation.backend.db.accelerator.ProjectReportConfigId
-import com.terraformation.backend.db.accelerator.ReportFrequency
 import com.terraformation.backend.db.accelerator.ReportId
-import com.terraformation.backend.db.accelerator.ReportMetricStatus
+import com.terraformation.backend.db.accelerator.ReportIndicatorStatus
 import com.terraformation.backend.db.accelerator.ReportQuarter
 import com.terraformation.backend.db.accelerator.ReportStatus
 import com.terraformation.backend.db.accelerator.ScoreCategory
-import com.terraformation.backend.db.accelerator.StandardMetricId
 import com.terraformation.backend.db.accelerator.SubmissionDocumentId
 import com.terraformation.backend.db.accelerator.SubmissionId
 import com.terraformation.backend.db.accelerator.SubmissionSnapshotId
 import com.terraformation.backend.db.accelerator.SubmissionStatus
-import com.terraformation.backend.db.accelerator.SystemMetric
 import com.terraformation.backend.db.accelerator.VoteOption
-import com.terraformation.backend.db.accelerator.keys.COHORTS_PKEY
 import com.terraformation.backend.db.accelerator.tables.daos.ActivitiesDao
 import com.terraformation.backend.db.accelerator.tables.daos.ActivityMediaFilesDao
 import com.terraformation.backend.db.accelerator.tables.daos.ApplicationHistoriesDao
 import com.terraformation.backend.db.accelerator.tables.daos.ApplicationModulesDao
 import com.terraformation.backend.db.accelerator.tables.daos.ApplicationsDao
-import com.terraformation.backend.db.accelerator.tables.daos.CohortModulesDao
-import com.terraformation.backend.db.accelerator.tables.daos.CohortsDao
+import com.terraformation.backend.db.accelerator.tables.daos.AutoCalculatedIndicatorTargetsDao
+import com.terraformation.backend.db.accelerator.tables.daos.CommonIndicatorTargetsDao
+import com.terraformation.backend.db.accelerator.tables.daos.CommonIndicatorsDao
 import com.terraformation.backend.db.accelerator.tables.daos.DefaultVotersDao
-import com.terraformation.backend.db.accelerator.tables.daos.DeliverableCohortDueDatesDao
 import com.terraformation.backend.db.accelerator.tables.daos.DeliverableDocumentsDao
 import com.terraformation.backend.db.accelerator.tables.daos.DeliverableProjectDueDatesDao
 import com.terraformation.backend.db.accelerator.tables.daos.DeliverableVariablesDao
@@ -70,20 +67,26 @@ import com.terraformation.backend.db.accelerator.tables.daos.EventsDao
 import com.terraformation.backend.db.accelerator.tables.daos.ModulesDao
 import com.terraformation.backend.db.accelerator.tables.daos.ParticipantProjectSpeciesDao
 import com.terraformation.backend.db.accelerator.tables.daos.ProjectAcceleratorDetailsDao
-import com.terraformation.backend.db.accelerator.tables.daos.ProjectMetricsDao
+import com.terraformation.backend.db.accelerator.tables.daos.ProjectAutoCalculatedIndicatorsDao
+import com.terraformation.backend.db.accelerator.tables.daos.ProjectCommonIndicatorsDao
+import com.terraformation.backend.db.accelerator.tables.daos.ProjectIndicatorTargetsDao
+import com.terraformation.backend.db.accelerator.tables.daos.ProjectIndicatorsDao
+import com.terraformation.backend.db.accelerator.tables.daos.ProjectModulesDao
 import com.terraformation.backend.db.accelerator.tables.daos.ProjectOverallScoresDao
 import com.terraformation.backend.db.accelerator.tables.daos.ProjectReportConfigsDao
 import com.terraformation.backend.db.accelerator.tables.daos.ProjectScoresDao
 import com.terraformation.backend.db.accelerator.tables.daos.ProjectVoteDecisionsDao
 import com.terraformation.backend.db.accelerator.tables.daos.ProjectVotesDao
 import com.terraformation.backend.db.accelerator.tables.daos.ReportAchievementsDao
+import com.terraformation.backend.db.accelerator.tables.daos.ReportAutoCalculatedIndicatorTargetsDao
+import com.terraformation.backend.db.accelerator.tables.daos.ReportAutoCalculatedIndicatorsDao
 import com.terraformation.backend.db.accelerator.tables.daos.ReportChallengesDao
+import com.terraformation.backend.db.accelerator.tables.daos.ReportCommonIndicatorTargetsDao
+import com.terraformation.backend.db.accelerator.tables.daos.ReportCommonIndicatorsDao
 import com.terraformation.backend.db.accelerator.tables.daos.ReportPhotosDao
-import com.terraformation.backend.db.accelerator.tables.daos.ReportProjectMetricsDao
-import com.terraformation.backend.db.accelerator.tables.daos.ReportStandardMetricsDao
-import com.terraformation.backend.db.accelerator.tables.daos.ReportSystemMetricsDao
+import com.terraformation.backend.db.accelerator.tables.daos.ReportProjectIndicatorTargetsDao
+import com.terraformation.backend.db.accelerator.tables.daos.ReportProjectIndicatorsDao
 import com.terraformation.backend.db.accelerator.tables.daos.ReportsDao
-import com.terraformation.backend.db.accelerator.tables.daos.StandardMetricsDao
 import com.terraformation.backend.db.accelerator.tables.daos.SubmissionDocumentsDao
 import com.terraformation.backend.db.accelerator.tables.daos.SubmissionSnapshotsDao
 import com.terraformation.backend.db.accelerator.tables.daos.SubmissionsDao
@@ -93,10 +96,10 @@ import com.terraformation.backend.db.accelerator.tables.pojos.ActivityMediaFiles
 import com.terraformation.backend.db.accelerator.tables.pojos.ApplicationHistoriesRow
 import com.terraformation.backend.db.accelerator.tables.pojos.ApplicationModulesRow
 import com.terraformation.backend.db.accelerator.tables.pojos.ApplicationsRow
-import com.terraformation.backend.db.accelerator.tables.pojos.CohortModulesRow
-import com.terraformation.backend.db.accelerator.tables.pojos.CohortsRow
+import com.terraformation.backend.db.accelerator.tables.pojos.AutoCalculatedIndicatorTargetsRow
+import com.terraformation.backend.db.accelerator.tables.pojos.CommonIndicatorTargetsRow
+import com.terraformation.backend.db.accelerator.tables.pojos.CommonIndicatorsRow
 import com.terraformation.backend.db.accelerator.tables.pojos.DefaultVotersRow
-import com.terraformation.backend.db.accelerator.tables.pojos.DeliverableCohortDueDatesRow
 import com.terraformation.backend.db.accelerator.tables.pojos.DeliverableDocumentsRow
 import com.terraformation.backend.db.accelerator.tables.pojos.DeliverableProjectDueDatesRow
 import com.terraformation.backend.db.accelerator.tables.pojos.DeliverableVariablesRow
@@ -106,35 +109,51 @@ import com.terraformation.backend.db.accelerator.tables.pojos.EventsRow
 import com.terraformation.backend.db.accelerator.tables.pojos.ModulesRow
 import com.terraformation.backend.db.accelerator.tables.pojos.ParticipantProjectSpeciesRow
 import com.terraformation.backend.db.accelerator.tables.pojos.ProjectAcceleratorDetailsRow
-import com.terraformation.backend.db.accelerator.tables.pojos.ProjectMetricsRow
+import com.terraformation.backend.db.accelerator.tables.pojos.ProjectAutoCalculatedIndicatorsRow
+import com.terraformation.backend.db.accelerator.tables.pojos.ProjectCommonIndicatorsRow
+import com.terraformation.backend.db.accelerator.tables.pojos.ProjectIndicatorTargetsRow
+import com.terraformation.backend.db.accelerator.tables.pojos.ProjectIndicatorsRow
+import com.terraformation.backend.db.accelerator.tables.pojos.ProjectModulesRow
 import com.terraformation.backend.db.accelerator.tables.pojos.ProjectOverallScoresRow
 import com.terraformation.backend.db.accelerator.tables.pojos.ProjectReportConfigsRow
 import com.terraformation.backend.db.accelerator.tables.pojos.ProjectScoresRow
 import com.terraformation.backend.db.accelerator.tables.pojos.ProjectVoteDecisionsRow
 import com.terraformation.backend.db.accelerator.tables.pojos.ProjectVotesRow
 import com.terraformation.backend.db.accelerator.tables.pojos.ReportAchievementsRow
+import com.terraformation.backend.db.accelerator.tables.pojos.ReportAutoCalculatedIndicatorTargetsRow
+import com.terraformation.backend.db.accelerator.tables.pojos.ReportAutoCalculatedIndicatorsRow
 import com.terraformation.backend.db.accelerator.tables.pojos.ReportChallengesRow
+import com.terraformation.backend.db.accelerator.tables.pojos.ReportCommonIndicatorTargetsRow
+import com.terraformation.backend.db.accelerator.tables.pojos.ReportCommonIndicatorsRow
 import com.terraformation.backend.db.accelerator.tables.pojos.ReportPhotosRow
-import com.terraformation.backend.db.accelerator.tables.pojos.ReportProjectMetricsRow
-import com.terraformation.backend.db.accelerator.tables.pojos.ReportStandardMetricsRow
-import com.terraformation.backend.db.accelerator.tables.pojos.ReportSystemMetricsRow
+import com.terraformation.backend.db.accelerator.tables.pojos.ReportProjectIndicatorTargetsRow
+import com.terraformation.backend.db.accelerator.tables.pojos.ReportProjectIndicatorsRow
 import com.terraformation.backend.db.accelerator.tables.pojos.ReportsRow
-import com.terraformation.backend.db.accelerator.tables.pojos.StandardMetricsRow
 import com.terraformation.backend.db.accelerator.tables.pojos.SubmissionDocumentsRow
 import com.terraformation.backend.db.accelerator.tables.pojos.SubmissionSnapshotsRow
 import com.terraformation.backend.db.accelerator.tables.pojos.SubmissionsRow
 import com.terraformation.backend.db.accelerator.tables.pojos.UserInternalInterestsRow
+import com.terraformation.backend.db.accelerator.tables.references.ACTIVITY_OBSERVATIONS
+import com.terraformation.backend.db.default_schema.AssetStatus
 import com.terraformation.backend.db.default_schema.AutomationId
 import com.terraformation.backend.db.default_schema.BalenaDeviceId
 import com.terraformation.backend.db.default_schema.ConservationCategory
 import com.terraformation.backend.db.default_schema.DeviceId
 import com.terraformation.backend.db.default_schema.DisclaimerId
 import com.terraformation.backend.db.default_schema.EcosystemType
+import com.terraformation.backend.db.default_schema.EmailNotificationCategory
+import com.terraformation.backend.db.default_schema.EventLogId
+import com.terraformation.backend.db.default_schema.ExternalDatasetType
 import com.terraformation.backend.db.default_schema.FacilityConnectionState
 import com.terraformation.backend.db.default_schema.FacilityId
 import com.terraformation.backend.db.default_schema.FacilityType
+import com.terraformation.backend.db.default_schema.FileBatchId
+import com.terraformation.backend.db.default_schema.FileBatchStatus
+import com.terraformation.backend.db.default_schema.FileBatchType
 import com.terraformation.backend.db.default_schema.FileId
+import com.terraformation.backend.db.default_schema.GbifTaxonId
 import com.terraformation.backend.db.default_schema.GlobalRole
+import com.terraformation.backend.db.default_schema.GriisResourceId
 import com.terraformation.backend.db.default_schema.GrowthForm
 import com.terraformation.backend.db.default_schema.InternalTagId
 import com.terraformation.backend.db.default_schema.LandUseModelType
@@ -144,13 +163,20 @@ import com.terraformation.backend.db.default_schema.OrganizationId
 import com.terraformation.backend.db.default_schema.PlantMaterialSourcingMethod
 import com.terraformation.backend.db.default_schema.ProjectId
 import com.terraformation.backend.db.default_schema.ProjectInternalRole
+import com.terraformation.backend.db.default_schema.RestoreCredentialId
 import com.terraformation.backend.db.default_schema.Role
+import com.terraformation.backend.db.default_schema.SavedTableViewId
 import com.terraformation.backend.db.default_schema.SeedFundReportId
 import com.terraformation.backend.db.default_schema.SeedFundReportStatus
 import com.terraformation.backend.db.default_schema.SeedStorageBehavior
 import com.terraformation.backend.db.default_schema.SeedTreatment
 import com.terraformation.backend.db.default_schema.SpeciesId
 import com.terraformation.backend.db.default_schema.SpeciesNativeCategory
+import com.terraformation.backend.db.default_schema.SpeciesNativity
+import com.terraformation.backend.db.default_schema.SpeciesProblemField
+import com.terraformation.backend.db.default_schema.SpeciesProblemId
+import com.terraformation.backend.db.default_schema.SpeciesProblemType
+import com.terraformation.backend.db.default_schema.SplatAnnotationId
 import com.terraformation.backend.db.default_schema.SubLocationId
 import com.terraformation.backend.db.default_schema.SuccessionalGroup
 import com.terraformation.backend.db.default_schema.ThumbnailId
@@ -161,8 +187,12 @@ import com.terraformation.backend.db.default_schema.UploadStatus
 import com.terraformation.backend.db.default_schema.UploadType
 import com.terraformation.backend.db.default_schema.UserId
 import com.terraformation.backend.db.default_schema.UserType
+import com.terraformation.backend.db.default_schema.WcvpTaxonId
+import com.terraformation.backend.db.default_schema.WithdrawalCustomPurposeId
+import com.terraformation.backend.db.default_schema.WithdrawalCustomPurposeType
 import com.terraformation.backend.db.default_schema.keys.USERS_PKEY
 import com.terraformation.backend.db.default_schema.tables.daos.AutomationsDao
+import com.terraformation.backend.db.default_schema.tables.daos.BirdnetResultsDao
 import com.terraformation.backend.db.default_schema.tables.daos.CountriesDao
 import com.terraformation.backend.db.default_schema.tables.daos.CountrySubdivisionsDao
 import com.terraformation.backend.db.default_schema.tables.daos.DeviceManagersDao
@@ -170,12 +200,14 @@ import com.terraformation.backend.db.default_schema.tables.daos.DeviceTemplatesD
 import com.terraformation.backend.db.default_schema.tables.daos.DevicesDao
 import com.terraformation.backend.db.default_schema.tables.daos.DisclaimersDao
 import com.terraformation.backend.db.default_schema.tables.daos.FacilitiesDao
+import com.terraformation.backend.db.default_schema.tables.daos.FileBatchesDao
 import com.terraformation.backend.db.default_schema.tables.daos.FilesDao
 import com.terraformation.backend.db.default_schema.tables.daos.IdentifierSequencesDao
 import com.terraformation.backend.db.default_schema.tables.daos.InternalTagsDao
 import com.terraformation.backend.db.default_schema.tables.daos.NotificationsDao
 import com.terraformation.backend.db.default_schema.tables.daos.OrganizationInternalTagsDao
 import com.terraformation.backend.db.default_schema.tables.daos.OrganizationManagedLocationTypesDao
+import com.terraformation.backend.db.default_schema.tables.daos.OrganizationMediaFilesDao
 import com.terraformation.backend.db.default_schema.tables.daos.OrganizationReportSettingsDao
 import com.terraformation.backend.db.default_schema.tables.daos.OrganizationUsersDao
 import com.terraformation.backend.db.default_schema.tables.daos.OrganizationsDao
@@ -183,6 +215,7 @@ import com.terraformation.backend.db.default_schema.tables.daos.ProjectInternalU
 import com.terraformation.backend.db.default_schema.tables.daos.ProjectLandUseModelTypesDao
 import com.terraformation.backend.db.default_schema.tables.daos.ProjectReportSettingsDao
 import com.terraformation.backend.db.default_schema.tables.daos.ProjectsDao
+import com.terraformation.backend.db.default_schema.tables.daos.SavedTableViewsDao
 import com.terraformation.backend.db.default_schema.tables.daos.SeedFundReportFilesDao
 import com.terraformation.backend.db.default_schema.tables.daos.SeedFundReportPhotosDao
 import com.terraformation.backend.db.default_schema.tables.daos.SeedFundReportsDao
@@ -192,6 +225,8 @@ import com.terraformation.backend.db.default_schema.tables.daos.SpeciesGrowthFor
 import com.terraformation.backend.db.default_schema.tables.daos.SpeciesPlantMaterialSourcingMethodsDao
 import com.terraformation.backend.db.default_schema.tables.daos.SpeciesProblemsDao
 import com.terraformation.backend.db.default_schema.tables.daos.SpeciesSuccessionalGroupsDao
+import com.terraformation.backend.db.default_schema.tables.daos.SplatAnnotationsDao
+import com.terraformation.backend.db.default_schema.tables.daos.SplatsDao
 import com.terraformation.backend.db.default_schema.tables.daos.SubLocationsDao
 import com.terraformation.backend.db.default_schema.tables.daos.ThumbnailsDao
 import com.terraformation.backend.db.default_schema.tables.daos.TimeZonesDao
@@ -199,11 +234,14 @@ import com.terraformation.backend.db.default_schema.tables.daos.TimeseriesDao
 import com.terraformation.backend.db.default_schema.tables.daos.UploadProblemsDao
 import com.terraformation.backend.db.default_schema.tables.daos.UploadsDao
 import com.terraformation.backend.db.default_schema.tables.daos.UserDisclaimersDao
+import com.terraformation.backend.db.default_schema.tables.daos.UserEmailNotificationCategoriesDao
 import com.terraformation.backend.db.default_schema.tables.daos.UserGlobalRolesDao
 import com.terraformation.backend.db.default_schema.tables.daos.UsersDao
+import com.terraformation.backend.db.default_schema.tables.pojos.BirdnetResultsRow
 import com.terraformation.backend.db.default_schema.tables.pojos.DeviceManagersRow
 import com.terraformation.backend.db.default_schema.tables.pojos.DisclaimersRow
 import com.terraformation.backend.db.default_schema.tables.pojos.FacilitiesRow
+import com.terraformation.backend.db.default_schema.tables.pojos.FileBatchesRow
 import com.terraformation.backend.db.default_schema.tables.pojos.FilesRow
 import com.terraformation.backend.db.default_schema.tables.pojos.InternalTagsRow
 import com.terraformation.backend.db.default_schema.tables.pojos.OrganizationInternalTagsRow
@@ -212,22 +250,46 @@ import com.terraformation.backend.db.default_schema.tables.pojos.ProjectInternal
 import com.terraformation.backend.db.default_schema.tables.pojos.ProjectLandUseModelTypesRow
 import com.terraformation.backend.db.default_schema.tables.pojos.ProjectReportSettingsRow
 import com.terraformation.backend.db.default_schema.tables.pojos.ProjectsRow
+import com.terraformation.backend.db.default_schema.tables.pojos.SavedTableViewsRow
 import com.terraformation.backend.db.default_schema.tables.pojos.SeedFundReportsRow
 import com.terraformation.backend.db.default_schema.tables.pojos.ThumbnailsRow
 import com.terraformation.backend.db.default_schema.tables.pojos.TimeseriesRow
 import com.terraformation.backend.db.default_schema.tables.pojos.UserDisclaimersRow
+import com.terraformation.backend.db.default_schema.tables.pojos.UserEmailNotificationCategoriesRow
 import com.terraformation.backend.db.default_schema.tables.pojos.UserGlobalRolesRow
+import com.terraformation.backend.db.default_schema.tables.records.BotanicalCountriesRecord
+import com.terraformation.backend.db.default_schema.tables.records.CountryBotanicalCountriesRecord
+import com.terraformation.backend.db.default_schema.tables.records.ExternalDatasetImportsRecord
+import com.terraformation.backend.db.default_schema.tables.records.GriisResourcesRecord
+import com.terraformation.backend.db.default_schema.tables.records.GriisTaxaRecord
+import com.terraformation.backend.db.default_schema.tables.records.ProjectSpeciesRecord
+import com.terraformation.backend.db.default_schema.tables.records.SpeciesProblemsRecord
+import com.terraformation.backend.db.default_schema.tables.records.WcvpDistributionsRecord
+import com.terraformation.backend.db.default_schema.tables.records.WcvpTaxaRecord
+import com.terraformation.backend.db.default_schema.tables.records.WithdrawalCustomPurposesRecord
 import com.terraformation.backend.db.default_schema.tables.references.AUTOMATIONS
 import com.terraformation.backend.db.default_schema.tables.references.DEVICES
 import com.terraformation.backend.db.default_schema.tables.references.FACILITIES
+import com.terraformation.backend.db.default_schema.tables.references.GBIF_DISTRIBUTIONS
+import com.terraformation.backend.db.default_schema.tables.references.GBIF_NAMES
+import com.terraformation.backend.db.default_schema.tables.references.GBIF_NAME_WORDS
+import com.terraformation.backend.db.default_schema.tables.references.GBIF_TAXA
+import com.terraformation.backend.db.default_schema.tables.references.GBIF_VERNACULAR_NAMES
 import com.terraformation.backend.db.default_schema.tables.references.NOTIFICATIONS
 import com.terraformation.backend.db.default_schema.tables.references.ORGANIZATIONS
+import com.terraformation.backend.db.default_schema.tables.references.ORGANIZATION_MEDIA_FILES
 import com.terraformation.backend.db.default_schema.tables.references.ORGANIZATION_USERS
+import com.terraformation.backend.db.default_schema.tables.references.RESTORE_CREDENTIALS
+import com.terraformation.backend.db.default_schema.tables.references.RESTORE_CREDENTIAL_CHALLENGES
 import com.terraformation.backend.db.default_schema.tables.references.SPECIES
 import com.terraformation.backend.db.default_schema.tables.references.SPECIES_ECOSYSTEM_TYPES
 import com.terraformation.backend.db.default_schema.tables.references.SPECIES_GROWTH_FORMS
 import com.terraformation.backend.db.default_schema.tables.references.SPECIES_PLANT_MATERIAL_SOURCING_METHODS
 import com.terraformation.backend.db.default_schema.tables.references.SPECIES_SUCCESSIONAL_GROUPS
+import com.terraformation.backend.db.default_schema.tables.references.SPLATS
+import com.terraformation.backend.db.default_schema.tables.references.SPLAT_ADDITIONAL_FILES
+import com.terraformation.backend.db.default_schema.tables.references.SPLAT_ANNOTATIONS
+import com.terraformation.backend.db.default_schema.tables.references.SPLAT_ANNOTATION_MEDIA
 import com.terraformation.backend.db.default_schema.tables.references.SUB_LOCATIONS
 import com.terraformation.backend.db.default_schema.tables.references.TIMESERIES_VALUES
 import com.terraformation.backend.db.default_schema.tables.references.UPLOADS
@@ -303,31 +365,51 @@ import com.terraformation.backend.db.funder.tables.daos.FundingEntityProjectsDao
 import com.terraformation.backend.db.funder.tables.daos.FundingEntityUsersDao
 import com.terraformation.backend.db.funder.tables.daos.PublishedActivitiesDao
 import com.terraformation.backend.db.funder.tables.daos.PublishedActivityMediaFilesDao
+import com.terraformation.backend.db.funder.tables.daos.PublishedActivityObservationMediaFilesDao
+import com.terraformation.backend.db.funder.tables.daos.PublishedActivityObservationsDao
+import com.terraformation.backend.db.funder.tables.daos.PublishedAutoCalculatedIndicatorBaselinesDao
+import com.terraformation.backend.db.funder.tables.daos.PublishedAutoCalculatedIndicatorTargetsDao
+import com.terraformation.backend.db.funder.tables.daos.PublishedCommonIndicatorBaselinesDao
+import com.terraformation.backend.db.funder.tables.daos.PublishedCommonIndicatorTargetsDao
 import com.terraformation.backend.db.funder.tables.daos.PublishedProjectCarbonCertsDao
 import com.terraformation.backend.db.funder.tables.daos.PublishedProjectDetailsDao
+import com.terraformation.backend.db.funder.tables.daos.PublishedProjectIndicatorBaselinesDao
+import com.terraformation.backend.db.funder.tables.daos.PublishedProjectIndicatorTargetsDao
 import com.terraformation.backend.db.funder.tables.daos.PublishedProjectLandUseDao
 import com.terraformation.backend.db.funder.tables.daos.PublishedProjectSdgDao
+import com.terraformation.backend.db.funder.tables.daos.PublishedReportAutoCalculatedIndicatorsDao
+import com.terraformation.backend.db.funder.tables.daos.PublishedReportCommonIndicatorsDao
 import com.terraformation.backend.db.funder.tables.daos.PublishedReportPhotosDao
-import com.terraformation.backend.db.funder.tables.daos.PublishedReportProjectMetricsDao
-import com.terraformation.backend.db.funder.tables.daos.PublishedReportStandardMetricsDao
-import com.terraformation.backend.db.funder.tables.daos.PublishedReportSystemMetricsDao
+import com.terraformation.backend.db.funder.tables.daos.PublishedReportProjectIndicatorsDao
 import com.terraformation.backend.db.funder.tables.pojos.FundingEntitiesRow
 import com.terraformation.backend.db.funder.tables.pojos.FundingEntityProjectsRow
 import com.terraformation.backend.db.funder.tables.pojos.FundingEntityUsersRow
 import com.terraformation.backend.db.funder.tables.pojos.PublishedActivitiesRow
 import com.terraformation.backend.db.funder.tables.pojos.PublishedActivityMediaFilesRow
+import com.terraformation.backend.db.funder.tables.pojos.PublishedActivityObservationMediaFilesRow
+import com.terraformation.backend.db.funder.tables.pojos.PublishedActivityObservationsRow
+import com.terraformation.backend.db.funder.tables.pojos.PublishedAutoCalculatedIndicatorBaselinesRow
+import com.terraformation.backend.db.funder.tables.pojos.PublishedAutoCalculatedIndicatorTargetsRow
+import com.terraformation.backend.db.funder.tables.pojos.PublishedCommonIndicatorBaselinesRow
+import com.terraformation.backend.db.funder.tables.pojos.PublishedCommonIndicatorTargetsRow
 import com.terraformation.backend.db.funder.tables.pojos.PublishedProjectCarbonCertsRow
 import com.terraformation.backend.db.funder.tables.pojos.PublishedProjectDetailsRow
+import com.terraformation.backend.db.funder.tables.pojos.PublishedProjectIndicatorBaselinesRow
+import com.terraformation.backend.db.funder.tables.pojos.PublishedProjectIndicatorTargetsRow
 import com.terraformation.backend.db.funder.tables.pojos.PublishedProjectLandUseRow
 import com.terraformation.backend.db.funder.tables.pojos.PublishedProjectSdgRow
+import com.terraformation.backend.db.funder.tables.pojos.PublishedReportAutoCalculatedIndicatorsRow
+import com.terraformation.backend.db.funder.tables.pojos.PublishedReportCommonIndicatorsRow
 import com.terraformation.backend.db.funder.tables.pojos.PublishedReportPhotosRow
-import com.terraformation.backend.db.funder.tables.pojos.PublishedReportProjectMetricsRow
-import com.terraformation.backend.db.funder.tables.pojos.PublishedReportStandardMetricsRow
-import com.terraformation.backend.db.funder.tables.pojos.PublishedReportSystemMetricsRow
+import com.terraformation.backend.db.funder.tables.pojos.PublishedReportProjectIndicatorsRow
 import com.terraformation.backend.db.funder.tables.references.PUBLISHED_REPORTS
 import com.terraformation.backend.db.funder.tables.references.PUBLISHED_REPORT_ACHIEVEMENTS
 import com.terraformation.backend.db.funder.tables.references.PUBLISHED_REPORT_CHALLENGES
 import com.terraformation.backend.db.nursery.BatchId
+import com.terraformation.backend.db.nursery.BatchQuantityHistoryId
+import com.terraformation.backend.db.nursery.BatchQuantityHistoryType
+import com.terraformation.backend.db.nursery.BatchStage
+import com.terraformation.backend.db.nursery.BatchSubstrate
 import com.terraformation.backend.db.nursery.WithdrawalId
 import com.terraformation.backend.db.nursery.WithdrawalPurpose
 import com.terraformation.backend.db.nursery.keys.BATCHES_PKEY
@@ -342,7 +424,10 @@ import com.terraformation.backend.db.nursery.tables.daos.WithdrawalPhotosDao
 import com.terraformation.backend.db.nursery.tables.pojos.BatchSubLocationsRow
 import com.terraformation.backend.db.nursery.tables.pojos.BatchWithdrawalsRow
 import com.terraformation.backend.db.nursery.tables.pojos.BatchesRow
+import com.terraformation.backend.db.nursery.tables.pojos.WithdrawalPhotosRow
 import com.terraformation.backend.db.nursery.tables.pojos.WithdrawalsRow
+import com.terraformation.backend.db.nursery.tables.records.BatchQuantityHistoryRecord
+import com.terraformation.backend.db.nursery.tables.references.BATCH_STAGE_DETAILS
 import com.terraformation.backend.db.seedbank.AccessionId
 import com.terraformation.backend.db.seedbank.AccessionState
 import com.terraformation.backend.db.seedbank.BagId
@@ -370,10 +455,14 @@ import com.terraformation.backend.db.seedbank.tables.pojos.BagsRow
 import com.terraformation.backend.db.seedbank.tables.pojos.ViabilityTestResultsRow
 import com.terraformation.backend.db.seedbank.tables.pojos.ViabilityTestsRow
 import com.terraformation.backend.db.seedbank.tables.pojos.WithdrawalsRow as SeedbankWithdrawalsRow
+import com.terraformation.backend.db.seedbank.tables.records.AccessionCollectorsRecord
 import com.terraformation.backend.db.tracking.BiomassForestType
 import com.terraformation.backend.db.tracking.BiomassSpeciesId
 import com.terraformation.backend.db.tracking.DeliveryId
 import com.terraformation.backend.db.tracking.DraftPlantingSiteId
+import com.terraformation.backend.db.tracking.DraftPlantingSiteType
+import com.terraformation.backend.db.tracking.DraftStratumId
+import com.terraformation.backend.db.tracking.DraftSubstratumId
 import com.terraformation.backend.db.tracking.MangroveTide
 import com.terraformation.backend.db.tracking.MonitoringPlotHistoryId
 import com.terraformation.backend.db.tracking.MonitoringPlotId
@@ -385,16 +474,23 @@ import com.terraformation.backend.db.tracking.ObservationPlotStatus
 import com.terraformation.backend.db.tracking.ObservationState
 import com.terraformation.backend.db.tracking.ObservationType
 import com.terraformation.backend.db.tracking.ObservedPlotCoordinatesId
+import com.terraformation.backend.db.tracking.PlantingDateRequestStatus
 import com.terraformation.backend.db.tracking.PlantingId
 import com.terraformation.backend.db.tracking.PlantingSeasonId
+import com.terraformation.backend.db.tracking.PlantingSeasonNotificationPage
+import com.terraformation.backend.db.tracking.PlantingSeasonStatus
 import com.terraformation.backend.db.tracking.PlantingSiteHistoryId
 import com.terraformation.backend.db.tracking.PlantingSiteId
 import com.terraformation.backend.db.tracking.PlantingSiteNotificationId
 import com.terraformation.backend.db.tracking.PlantingType
+import com.terraformation.backend.db.tracking.PlotPrecisionLevel
+import com.terraformation.backend.db.tracking.PlotSelectionMode
 import com.terraformation.backend.db.tracking.RecordedPlantId
 import com.terraformation.backend.db.tracking.RecordedPlantStatus
 import com.terraformation.backend.db.tracking.RecordedSpeciesCertainty
 import com.terraformation.backend.db.tracking.RecordedTreeId
+import com.terraformation.backend.db.tracking.ScheduledPlantingDateId
+import com.terraformation.backend.db.tracking.SoilType
 import com.terraformation.backend.db.tracking.StratumHistoryId
 import com.terraformation.backend.db.tracking.StratumId
 import com.terraformation.backend.db.tracking.SubstratumHistoryId
@@ -403,70 +499,113 @@ import com.terraformation.backend.db.tracking.TreeGrowthForm
 import com.terraformation.backend.db.tracking.keys.PLANTING_SITES_PKEY
 import com.terraformation.backend.db.tracking.tables.daos.DeliveriesDao
 import com.terraformation.backend.db.tracking.tables.daos.DraftPlantingSitesDao
+import com.terraformation.backend.db.tracking.tables.daos.DraftStrataDao
+import com.terraformation.backend.db.tracking.tables.daos.DraftSubstrataDao
 import com.terraformation.backend.db.tracking.tables.daos.MonitoringPlotHistoriesDao
 import com.terraformation.backend.db.tracking.tables.daos.MonitoringPlotOverlapsDao
 import com.terraformation.backend.db.tracking.tables.daos.MonitoringPlotsDao
 import com.terraformation.backend.db.tracking.tables.daos.ObservationBiomassDetailsDao
 import com.terraformation.backend.db.tracking.tables.daos.ObservationBiomassQuadratDetailsDao
 import com.terraformation.backend.db.tracking.tables.daos.ObservationBiomassSpeciesDao
+import com.terraformation.backend.db.tracking.tables.daos.ObservationDependentSubstrataDao
 import com.terraformation.backend.db.tracking.tables.daos.ObservationMediaFilesDao
 import com.terraformation.backend.db.tracking.tables.daos.ObservationPlotConditionsDao
+import com.terraformation.backend.db.tracking.tables.daos.ObservationPlotResultsDao
 import com.terraformation.backend.db.tracking.tables.daos.ObservationPlotsDao
 import com.terraformation.backend.db.tracking.tables.daos.ObservationRequestedSubstrataDao
+import com.terraformation.backend.db.tracking.tables.daos.ObservationSiteResultsDao
+import com.terraformation.backend.db.tracking.tables.daos.ObservationStratumResultsDao
+import com.terraformation.backend.db.tracking.tables.daos.ObservationStratumVariabilityDao
+import com.terraformation.backend.db.tracking.tables.daos.ObservationSubstratumResultsDao
 import com.terraformation.backend.db.tracking.tables.daos.ObservationsDao
 import com.terraformation.backend.db.tracking.tables.daos.ObservedPlotCoordinatesDao
+import com.terraformation.backend.db.tracking.tables.daos.PlantingDateRequestSpeciesDao
+import com.terraformation.backend.db.tracking.tables.daos.PlantingDateRequestsDao
+import com.terraformation.backend.db.tracking.tables.daos.PlantingSeasonAllocatedSpeciesDao
+import com.terraformation.backend.db.tracking.tables.daos.PlantingSeasonNotificationsDao
+import com.terraformation.backend.db.tracking.tables.daos.PlantingSeasonSpeciesTargetsDao
 import com.terraformation.backend.db.tracking.tables.daos.PlantingSeasonsDao
 import com.terraformation.backend.db.tracking.tables.daos.PlantingSiteHistoriesDao
 import com.terraformation.backend.db.tracking.tables.daos.PlantingSiteNotificationsDao
 import com.terraformation.backend.db.tracking.tables.daos.PlantingSitePopulationsDao
+import com.terraformation.backend.db.tracking.tables.daos.PlantingSiteSpeciesTargetsDao
 import com.terraformation.backend.db.tracking.tables.daos.PlantingSitesDao
 import com.terraformation.backend.db.tracking.tables.daos.PlantingsDao
 import com.terraformation.backend.db.tracking.tables.daos.RecordedPlantsDao
 import com.terraformation.backend.db.tracking.tables.daos.RecordedTreesDao
+import com.terraformation.backend.db.tracking.tables.daos.ScheduledPlantingDateSpeciesDao
+import com.terraformation.backend.db.tracking.tables.daos.ScheduledPlantingDatesDao
+import com.terraformation.backend.db.tracking.tables.daos.SimplifiedPlantingSiteHistoriesDao
+import com.terraformation.backend.db.tracking.tables.daos.SimplifiedPlantingSitesDao
+import com.terraformation.backend.db.tracking.tables.daos.SimplifiedStrataDao
+import com.terraformation.backend.db.tracking.tables.daos.SimplifiedStratumHistoriesDao
+import com.terraformation.backend.db.tracking.tables.daos.SimplifiedSubstrataDao
+import com.terraformation.backend.db.tracking.tables.daos.SimplifiedSubstratumHistoriesDao
 import com.terraformation.backend.db.tracking.tables.daos.StrataDao
 import com.terraformation.backend.db.tracking.tables.daos.StratumHistoriesDao
 import com.terraformation.backend.db.tracking.tables.daos.StratumPopulationsDao
+import com.terraformation.backend.db.tracking.tables.daos.StratumSpeciesTargetsDao
 import com.terraformation.backend.db.tracking.tables.daos.SubstrataDao
 import com.terraformation.backend.db.tracking.tables.daos.SubstratumHistoriesDao
 import com.terraformation.backend.db.tracking.tables.daos.SubstratumPopulationsDao
 import com.terraformation.backend.db.tracking.tables.pojos.DeliveriesRow
 import com.terraformation.backend.db.tracking.tables.pojos.DraftPlantingSitesRow
+import com.terraformation.backend.db.tracking.tables.pojos.DraftStrataRow
+import com.terraformation.backend.db.tracking.tables.pojos.DraftSubstrataRow
 import com.terraformation.backend.db.tracking.tables.pojos.MonitoringPlotHistoriesRow
 import com.terraformation.backend.db.tracking.tables.pojos.MonitoringPlotOverlapsRow
 import com.terraformation.backend.db.tracking.tables.pojos.MonitoringPlotsRow
 import com.terraformation.backend.db.tracking.tables.pojos.ObservationBiomassDetailsRow
 import com.terraformation.backend.db.tracking.tables.pojos.ObservationBiomassQuadratDetailsRow
-import com.terraformation.backend.db.tracking.tables.pojos.ObservationBiomassQuadratSpeciesRow
 import com.terraformation.backend.db.tracking.tables.pojos.ObservationBiomassSpeciesRow
+import com.terraformation.backend.db.tracking.tables.pojos.ObservationDependentSubstrataRow
 import com.terraformation.backend.db.tracking.tables.pojos.ObservationMediaFilesRow
 import com.terraformation.backend.db.tracking.tables.pojos.ObservationPlotConditionsRow
+import com.terraformation.backend.db.tracking.tables.pojos.ObservationPlotResultsRow
 import com.terraformation.backend.db.tracking.tables.pojos.ObservationPlotsRow
 import com.terraformation.backend.db.tracking.tables.pojos.ObservationRequestedSubstrataRow
+import com.terraformation.backend.db.tracking.tables.pojos.ObservationSiteResultsRow
+import com.terraformation.backend.db.tracking.tables.pojos.ObservationStratumResultsRow
+import com.terraformation.backend.db.tracking.tables.pojos.ObservationStratumVariabilityRow
+import com.terraformation.backend.db.tracking.tables.pojos.ObservationSubstratumResultsRow
 import com.terraformation.backend.db.tracking.tables.pojos.ObservationsRow
 import com.terraformation.backend.db.tracking.tables.pojos.ObservedPlotCoordinatesRow
-import com.terraformation.backend.db.tracking.tables.pojos.ObservedSiteSpeciesTotalsRow
-import com.terraformation.backend.db.tracking.tables.pojos.ObservedSubstratumSpeciesTotalsRow
+import com.terraformation.backend.db.tracking.tables.pojos.PlantingDateRequestSpeciesRow
+import com.terraformation.backend.db.tracking.tables.pojos.PlantingDateRequestsRow
+import com.terraformation.backend.db.tracking.tables.pojos.PlantingSeasonAllocatedSpeciesRow
+import com.terraformation.backend.db.tracking.tables.pojos.PlantingSeasonNotificationsRow
+import com.terraformation.backend.db.tracking.tables.pojos.PlantingSeasonSpeciesTargetsRow
 import com.terraformation.backend.db.tracking.tables.pojos.PlantingSeasonsRow
 import com.terraformation.backend.db.tracking.tables.pojos.PlantingSiteHistoriesRow
 import com.terraformation.backend.db.tracking.tables.pojos.PlantingSiteNotificationsRow
 import com.terraformation.backend.db.tracking.tables.pojos.PlantingSitePopulationsRow
+import com.terraformation.backend.db.tracking.tables.pojos.PlantingSiteSpeciesTargetsRow
 import com.terraformation.backend.db.tracking.tables.pojos.PlantingSitesRow
 import com.terraformation.backend.db.tracking.tables.pojos.PlantingsRow
-import com.terraformation.backend.db.tracking.tables.pojos.PlotT0DensitiesRow
-import com.terraformation.backend.db.tracking.tables.pojos.PlotT0ObservationsRow
 import com.terraformation.backend.db.tracking.tables.pojos.RecordedPlantsRow
 import com.terraformation.backend.db.tracking.tables.pojos.RecordedTreesRow
+import com.terraformation.backend.db.tracking.tables.pojos.ScheduledPlantingDateSpeciesRow
+import com.terraformation.backend.db.tracking.tables.pojos.ScheduledPlantingDatesRow
+import com.terraformation.backend.db.tracking.tables.pojos.SimplifiedPlantingSiteHistoriesRow
+import com.terraformation.backend.db.tracking.tables.pojos.SimplifiedPlantingSitesRow
+import com.terraformation.backend.db.tracking.tables.pojos.SimplifiedStrataRow
+import com.terraformation.backend.db.tracking.tables.pojos.SimplifiedStratumHistoriesRow
+import com.terraformation.backend.db.tracking.tables.pojos.SimplifiedSubstrataRow
+import com.terraformation.backend.db.tracking.tables.pojos.SimplifiedSubstratumHistoriesRow
 import com.terraformation.backend.db.tracking.tables.pojos.StrataRow
 import com.terraformation.backend.db.tracking.tables.pojos.StratumHistoriesRow
 import com.terraformation.backend.db.tracking.tables.pojos.StratumPopulationsRow
-import com.terraformation.backend.db.tracking.tables.pojos.StratumT0TempDensitiesRow
+import com.terraformation.backend.db.tracking.tables.pojos.StratumSpeciesTargetsRow
 import com.terraformation.backend.db.tracking.tables.pojos.SubstrataRow
 import com.terraformation.backend.db.tracking.tables.pojos.SubstratumHistoriesRow
 import com.terraformation.backend.db.tracking.tables.pojos.SubstratumPopulationsRow
+import com.terraformation.backend.db.tracking.tables.records.StratumPlotSelectionParametersRecord
+import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_BIOMASS_ADDITIONAL_SPECIES
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_BIOMASS_DETAILS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_BIOMASS_QUADRAT_SPECIES
 import com.terraformation.backend.db.tracking.tables.references.OBSERVED_PLOT_SPECIES_TOTALS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVED_SITE_SPECIES_TOTALS
+import com.terraformation.backend.db.tracking.tables.references.OBSERVED_STRATUM_SPECIES_TOTALS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVED_SUBSTRATUM_SPECIES_TOTALS
 import com.terraformation.backend.db.tracking.tables.references.PLOT_T0_DENSITIES
 import com.terraformation.backend.db.tracking.tables.references.PLOT_T0_OBSERVATIONS
@@ -476,11 +615,16 @@ import com.terraformation.backend.documentproducer.model.StableIds
 import com.terraformation.backend.point
 import com.terraformation.backend.rectangle
 import com.terraformation.backend.rectanglePolygon
+import com.terraformation.backend.species.db.GbifImporterTest
+import com.terraformation.backend.species.db.GbifStore
+import com.terraformation.backend.splat.CoordinateModel
+import com.terraformation.backend.splat.toMultiPointField
+import com.terraformation.backend.splat.toPointField
 import com.terraformation.backend.toBigDecimal
 import com.terraformation.backend.tracking.model.MONITORING_PLOT_SIZE
 import com.terraformation.backend.tracking.model.MONITORING_PLOT_SIZE_INT
 import com.terraformation.backend.tracking.model.StratumModel
-import com.terraformation.backend.util.toInstant
+import com.terraformation.backend.util.removeDiacritics
 import jakarta.ws.rs.NotFoundException
 import java.math.BigDecimal
 import java.net.URI
@@ -488,11 +632,11 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
-import java.time.ZoneOffset
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.roundToInt
+import kotlin.random.Random
 import kotlin.reflect.full.createType
 import kotlin.reflect.full.isSupertypeOf
 import org.jooq.Condition
@@ -509,22 +653,17 @@ import org.locationtech.jts.geom.Point
 import org.locationtech.jts.geom.Polygon
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.context.properties.EnableConfigurationProperties
-import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase
 import org.springframework.context.ApplicationContext
-import org.springframework.context.ApplicationContextInitializer
-import org.springframework.context.ConfigurableApplicationContext
 import org.springframework.context.annotation.ComponentScan
 import org.springframework.http.MediaType
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.context.ContextConfiguration
 import org.springframework.test.context.TestExecutionListeners
-import org.springframework.test.context.support.TestPropertySourceUtils
 import org.springframework.test.context.transaction.InheritedTransactionRemover
+import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.annotation.Transactional
-import org.testcontainers.containers.Network
-import org.testcontainers.containers.PostgreSQLContainer
 import org.testcontainers.junit.jupiter.Testcontainers
-import org.testcontainers.utility.DockerImageName
 
 /**
  * Superclass for tests that make use of a database. You will usually want to subclass
@@ -532,8 +671,9 @@ import org.testcontainers.utility.DockerImageName
  *
  * Base class for database-backed tests. Subclass this to get a fully-configured database with a
  * [DSLContext] and a set of jOOQ DAO objects ready to use. The database is run in a Docker
- * container which is torn down after all tests have finished. This cuts down on the chance that
- * tests will behave differently from one development environment to the next.
+ * container, which cuts down on the chance that tests will behave differently from one development
+ * environment to the next. On developer machines, the container is kept running between test runs
+ * to avoid the cost of starting it and applying migrations each time; see [TestDatabaseContainer].
  *
  * In general, you should only use this for testing database-centric code! Do not put SQL queries in
  * the middle of business logic. If you want to test code that _uses_ data from the database, pull
@@ -551,9 +691,7 @@ import org.testcontainers.utility.DockerImageName
 @ActiveProfiles("test")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ComponentScan(basePackageClasses = [UsersDao::class])
-@ContextConfiguration(
-    initializers = [DatabaseBackedTest.DockerPostgresDataSourceInitializer::class]
-)
+@ContextConfiguration(initializers = [TestDatabaseContainer.DataSourceInitializer::class])
 @EnableConfigurationProperties(TerrawareServerConfig::class)
 @Suppress("MemberVisibilityCanBePrivate") // Some DAOs are not used in tests yet
 @Testcontainers
@@ -567,8 +705,15 @@ abstract class DatabaseBackedTest {
   @Suppress("SpringJavaInjectionPointsAutowiringInspection") // Spurious IntelliJ warning
   lateinit var dslContext: DSLContext
 
+  @Autowired
+  @Suppress("SpringJavaInjectionPointsAutowiringInspection") // Spurious IntelliJ warning
+  lateinit var transactionManager: PlatformTransactionManager
+
   /** IDs of entities that have been inserted using the `insert` helper methods during this test. */
-  val inserted = Inserted()
+  val inserted = InsertedDatabaseIds()
+
+  /** Clock that's used to generate timestamps in the various insert methods. */
+  open val clock = TestClock()
 
   @Autowired
   fun registerApplicationContext(context: ApplicationContext) {
@@ -600,6 +745,7 @@ abstract class DatabaseBackedTest {
   protected val applicationHistoriesDao: ApplicationHistoriesDao by lazyDao()
   protected val applicationModulesDao: ApplicationModulesDao by lazyDao()
   protected val applicationsDao: ApplicationsDao by lazyDao()
+  protected val autoCalculatedIndicatorTargetsDao: AutoCalculatedIndicatorTargetsDao by lazyDao()
   protected val automationsDao: AutomationsDao by lazyDao()
   protected val bagsDao: BagsDao by lazyDao()
   protected val batchDetailsHistoryDao: BatchDetailsHistoryDao by lazyDao()
@@ -609,17 +755,18 @@ abstract class DatabaseBackedTest {
   protected val batchQuantityHistoryDao: BatchQuantityHistoryDao by lazyDao()
   protected val batchSubLocationsDao: BatchSubLocationsDao by lazyDao()
   protected val batchWithdrawalsDao: BatchWithdrawalsDao by lazyDao()
-  protected val cohortModulesDao: CohortModulesDao by lazyDao()
-  protected val cohortsDao: CohortsDao by lazyDao()
+  protected val birdnetResultsDao: BirdnetResultsDao by lazyDao()
+  protected val commonIndicatorsDao: CommonIndicatorsDao by lazyDao()
+  protected val commonIndicatorTargetsDao: CommonIndicatorTargetsDao by lazyDao()
   protected val countriesDao: CountriesDao by lazyDao()
   protected val countrySubdivisionsDao: CountrySubdivisionsDao by lazyDao()
   protected val defaultVotersDao: DefaultVotersDao by lazyDao()
-  protected val deliverableCohortDueDatesDao: DeliverableCohortDueDatesDao by lazyDao()
   protected val deliverableDocumentsDao: DeliverableDocumentsDao by lazyDao()
   protected val deliverableProjectDueDatesDao: DeliverableProjectDueDatesDao by lazyDao()
   protected val deliverablesDao: DeliverablesDao by lazyDao()
   protected val deliverableVariablesDao: DeliverableVariablesDao by lazyDao()
   protected val deliveriesDao: DeliveriesDao by lazyDao()
+  protected val observationDependentSubstrataDao: ObservationDependentSubstrataDao by lazyDao()
   protected val deviceManagersDao: DeviceManagersDao by lazyDao()
   protected val devicesDao: DevicesDao by lazyDao()
   protected val deviceTemplatesDao: DeviceTemplatesDao by lazyDao()
@@ -627,9 +774,12 @@ abstract class DatabaseBackedTest {
   protected val documentSavedVersionsDao: DocumentSavedVersionsDao by lazyDao()
   protected val documentsDao: DocumentsDao by lazyDao()
   protected val draftPlantingSitesDao: DraftPlantingSitesDao by lazyDao()
+  protected val draftStrataDao: DraftStrataDao by lazyDao()
+  protected val draftSubstrataDao: DraftSubstrataDao by lazyDao()
   protected val eventProjectsDao: EventProjectsDao by lazyDao()
   protected val eventsDao: EventsDao by lazyDao()
   protected val facilitiesDao: FacilitiesDao by lazyDao()
+  protected val fileBatchesDao: FileBatchesDao by lazyDao()
   protected val filesDao: FilesDao by lazyDao()
   protected val fundingEntitiesDao: FundingEntitiesDao by lazyDao()
   protected val fundingEntityProjectsDao: FundingEntityProjectsDao by lazyDao()
@@ -652,27 +802,43 @@ abstract class DatabaseBackedTest {
       lazyDao()
   protected val observationMediaFilesDao: ObservationMediaFilesDao by lazyDao()
   protected val observationPlotConditionsDao: ObservationPlotConditionsDao by lazyDao()
+  protected val observationPlotResultsDao: ObservationPlotResultsDao by lazyDao()
   protected val observationPlotsDao: ObservationPlotsDao by lazyDao()
   protected val observationRequestedSubstrataDao: ObservationRequestedSubstrataDao by lazyDao()
   protected val observationsDao: ObservationsDao by lazyDao()
+  protected val observationSiteResultsDao: ObservationSiteResultsDao by lazyDao()
+  protected val observationStratumResultsDao: ObservationStratumResultsDao by lazyDao()
+  protected val observationStratumVariabilityDao: ObservationStratumVariabilityDao by lazyDao()
+  protected val observationSubstratumResultsDao: ObservationSubstratumResultsDao by lazyDao()
   protected val observedPlotCoordinatesDao: ObservedPlotCoordinatesDao by lazyDao()
   protected val organizationInternalTagsDao: OrganizationInternalTagsDao by lazyDao()
   protected val organizationManagedLocationTypesDao: OrganizationManagedLocationTypesDao by
       lazyDao()
+  protected val organizationMediaFilesDao: OrganizationMediaFilesDao by lazyDao()
   protected val organizationReportSettingsDao: OrganizationReportSettingsDao by lazyDao()
   protected val organizationsDao: OrganizationsDao by lazyDao()
   protected val organizationUsersDao: OrganizationUsersDao by lazyDao()
   protected val participantProjectSpeciesDao: ParticipantProjectSpeciesDao by lazyDao()
+  protected val plantingDateRequestsDao: PlantingDateRequestsDao by lazyDao()
+  protected val plantingDateRequestSpeciesDao: PlantingDateRequestSpeciesDao by lazyDao()
   protected val plantingsDao: PlantingsDao by lazyDao()
   protected val plantingSeasonsDao: PlantingSeasonsDao by lazyDao()
+  protected val plantingSeasonAllocatedSpeciesDao: PlantingSeasonAllocatedSpeciesDao by lazyDao()
+  protected val plantingSeasonNotificationsDao: PlantingSeasonNotificationsDao by lazyDao()
+  protected val plantingSeasonSpeciesTargetsDao: PlantingSeasonSpeciesTargetsDao by lazyDao()
   protected val plantingSiteHistoriesDao: PlantingSiteHistoriesDao by lazyDao()
   protected val plantingSiteNotificationsDao: PlantingSiteNotificationsDao by lazyDao()
   protected val plantingSitePopulationsDao: PlantingSitePopulationsDao by lazyDao()
+  protected val plantingSiteSpeciesTargetsDao: PlantingSiteSpeciesTargetsDao by lazyDao()
   protected val plantingSitesDao: PlantingSitesDao by lazyDao()
   protected val projectAcceleratorDetailsDao: ProjectAcceleratorDetailsDao by lazyDao()
+  protected val projectCommonIndicatorsDao: ProjectCommonIndicatorsDao by lazyDao()
+  protected val projectAutoCalculatedIndicatorsDao: ProjectAutoCalculatedIndicatorsDao by lazyDao()
+  protected val projectIndicatorsDao: ProjectIndicatorsDao by lazyDao()
+  protected val projectIndicatorTargetsDao: ProjectIndicatorTargetsDao by lazyDao()
   protected val projectInternalUsersDao: ProjectInternalUsersDao by lazyDao()
   protected val projectLandUseModelTypesDao: ProjectLandUseModelTypesDao by lazyDao()
-  protected val projectMetricsDao: ProjectMetricsDao by lazyDao()
+  protected val projectModulesDao: ProjectModulesDao by lazyDao()
   protected val projectOverallScoresDao: ProjectOverallScoresDao by lazyDao()
   protected val projectReportConfigsDao: ProjectReportConfigsDao by lazyDao()
   protected val projectReportSettingsDao: ProjectReportSettingsDao by lazyDao()
@@ -681,24 +847,51 @@ abstract class DatabaseBackedTest {
   protected val projectVoteDecisionDao: ProjectVoteDecisionsDao by lazyDao()
   protected val projectVotesDao: ProjectVotesDao by lazyDao()
   protected val publishedActivitiesDao: PublishedActivitiesDao by lazyDao()
+  protected val publishedActivityObservationMediaFilesDao:
+      PublishedActivityObservationMediaFilesDao by
+      lazyDao()
+  protected val publishedActivityObservationsDao: PublishedActivityObservationsDao by lazyDao()
   protected val publishedActivityMediaFilesDao: PublishedActivityMediaFilesDao by lazyDao()
+  protected val publishedAutoCalculatedIndicatorBaselinesDao:
+      PublishedAutoCalculatedIndicatorBaselinesDao by
+      lazyDao()
+  protected val publishedAutoCalculatedIndicatorTargetsDao:
+      PublishedAutoCalculatedIndicatorTargetsDao by
+      lazyDao()
+  protected val publishedCommonIndicatorBaselinesDao: PublishedCommonIndicatorBaselinesDao by
+      lazyDao()
+  protected val publishedCommonIndicatorTargetsDao: PublishedCommonIndicatorTargetsDao by lazyDao()
   protected val publishedProjectCarbonCertsDao: PublishedProjectCarbonCertsDao by lazyDao()
   protected val publishedProjectDetailsDao: PublishedProjectDetailsDao by lazyDao()
+  protected val publishedProjectIndicatorBaselinesDao: PublishedProjectIndicatorBaselinesDao by
+      lazyDao()
   protected val publishedProjectLandUseDao: PublishedProjectLandUseDao by lazyDao()
   protected val publishedProjectSdgDao: PublishedProjectSdgDao by lazyDao()
-  protected val publishedReportStandardMetricsDao: PublishedReportStandardMetricsDao by lazyDao()
-  protected val publishedReportSystemMetricsDao: PublishedReportSystemMetricsDao by lazyDao()
+  protected val publishedReportAutoCalculatedIndicatorsDao:
+      PublishedReportAutoCalculatedIndicatorsDao by
+      lazyDao()
+  protected val publishedReportCommonIndicatorsDao: PublishedReportCommonIndicatorsDao by lazyDao()
   protected val publishedReportPhotosDao: PublishedReportPhotosDao by lazyDao()
-  protected val publishedReportProjectMetricsDao: PublishedReportProjectMetricsDao by lazyDao()
+  protected val publishedReportProjectIndicatorsDao: PublishedReportProjectIndicatorsDao by
+      lazyDao()
+  protected val publishedProjectIndicatorTargetsDao: PublishedProjectIndicatorTargetsDao by
+      lazyDao()
   protected val recordedPlantsDao: RecordedPlantsDao by lazyDao()
   protected val recordedTreesDao: RecordedTreesDao by lazyDao()
   protected val reportAchievementsDao: ReportAchievementsDao by lazyDao()
+  protected val reportAutoCalculatedIndicatorsDao: ReportAutoCalculatedIndicatorsDao by lazyDao()
+  protected val reportAutoCalculatedIndicatorTargetsDao: ReportAutoCalculatedIndicatorTargetsDao by
+      lazyDao()
   protected val reportChallengesDao: ReportChallengesDao by lazyDao()
+  protected val reportCommonIndicatorTargetsDao: ReportCommonIndicatorTargetsDao by lazyDao()
+  protected val reportCommonIndicatorsDao: ReportCommonIndicatorsDao by lazyDao()
   protected val reportPhotosDao: ReportPhotosDao by lazyDao()
-  protected val reportProjectMetricsDao: ReportProjectMetricsDao by lazyDao()
-  protected val reportStandardMetricsDao: ReportStandardMetricsDao by lazyDao()
-  protected val reportSystemMetricsDao: ReportSystemMetricsDao by lazyDao()
+  protected val reportProjectIndicatorTargetsDao: ReportProjectIndicatorTargetsDao by lazyDao()
+  protected val reportProjectIndicatorsDao: ReportProjectIndicatorsDao by lazyDao()
   protected val reportsDao: ReportsDao by lazyDao()
+  protected val savedTableViewsDao: SavedTableViewsDao by lazyDao()
+  protected val scheduledPlantingDatesDao: ScheduledPlantingDatesDao by lazyDao()
+  protected val scheduledPlantingDateSpeciesDao: ScheduledPlantingDateSpeciesDao by lazyDao()
   protected val seedFundReportFilesDao: SeedFundReportFilesDao by lazyDao()
   protected val seedFundReportPhotosDao: SeedFundReportPhotosDao by lazyDao()
   protected val seedFundReportsDao: SeedFundReportsDao by lazyDao()
@@ -709,9 +902,17 @@ abstract class DatabaseBackedTest {
       lazyDao()
   protected val speciesProblemsDao: SpeciesProblemsDao by lazyDao()
   protected val speciesSuccessionalGroupsDao: SpeciesSuccessionalGroupsDao by lazyDao()
-  protected val standardMetricsDao: StandardMetricsDao by lazyDao()
+  protected val simplifiedPlantingSiteHistoriesDao: SimplifiedPlantingSiteHistoriesDao by lazyDao()
+  protected val simplifiedPlantingSitesDao: SimplifiedPlantingSitesDao by lazyDao()
+  protected val simplifiedStrataDao: SimplifiedStrataDao by lazyDao()
+  protected val simplifiedStratumHistoriesDao: SimplifiedStratumHistoriesDao by lazyDao()
+  protected val simplifiedSubstrataDao: SimplifiedSubstrataDao by lazyDao()
+  protected val simplifiedSubstratumHistoriesDao: SimplifiedSubstratumHistoriesDao by lazyDao()
+  protected val splatAnnotationsDao: SplatAnnotationsDao by lazyDao()
+  protected val splatsDao: SplatsDao by lazyDao()
   protected val stratumHistoriesDao: StratumHistoriesDao by lazyDao()
   protected val stratumPopulationsDao: StratumPopulationsDao by lazyDao()
+  protected val stratumSpeciesTargetsDao: StratumSpeciesTargetsDao by lazyDao()
   protected val strataDao: StrataDao by lazyDao()
   protected val subLocationsDao: SubLocationsDao by lazyDao()
   protected val submissionsDao: SubmissionsDao by lazyDao()
@@ -726,6 +927,7 @@ abstract class DatabaseBackedTest {
   protected val uploadProblemsDao: UploadProblemsDao by lazyDao()
   protected val uploadsDao: UploadsDao by lazyDao()
   protected val userDisclaimersDao: UserDisclaimersDao by lazyDao()
+  protected val userEmailNotificationCategoriesDao: UserEmailNotificationCategoriesDao by lazyDao()
   protected val userInternalInterestsDao: UserInternalInterestsDao by lazyDao()
   protected val userGlobalRolesDao: UserGlobalRolesDao by lazyDao()
   protected val usersDao: UsersDao by lazyDao()
@@ -758,21 +960,23 @@ abstract class DatabaseBackedTest {
 
   protected fun insertOrganization(
       name: String = "Organization ${nextOrganizationNumber++}",
+      botanicalCountryCode: String? = null,
       countryCode: String? = null,
       countrySubdivisionCode: String? = null,
-      createdBy: UserId = currentUser().userId,
+      createdBy: UserId = inserted.userId,
       timeZone: ZoneId? = null,
   ): OrganizationId {
     return with(ORGANIZATIONS) {
       dslContext
           .insertInto(ORGANIZATIONS)
+          .set(BOTANICAL_COUNTRY_CODE, botanicalCountryCode)
           .set(COUNTRY_CODE, countryCode)
           .set(COUNTRY_SUBDIVISION_CODE, countrySubdivisionCode)
           .set(CREATED_BY, createdBy)
-          .set(CREATED_TIME, Instant.EPOCH)
+          .set(CREATED_TIME, clock.instant())
           .set(NAME, name)
           .set(MODIFIED_BY, createdBy)
-          .set(MODIFIED_TIME, Instant.EPOCH)
+          .set(MODIFIED_TIME, clock.instant())
           .set(TIME_ZONE, timeZone)
           .returning(ID)
           .fetchOne(ID)!!
@@ -786,20 +990,21 @@ abstract class DatabaseBackedTest {
       organizationId: OrganizationId = inserted.organizationId,
       name: String = "Facility $nextFacilityNumber",
       description: String? = "Description $nextFacilityNumber",
-      createdBy: UserId = currentUser().userId,
+      createdBy: UserId = inserted.userId,
       type: FacilityType = FacilityType.SeedBank,
       maxIdleMinutes: Int = 30,
       lastTimeseriesTime: Instant? = null,
       idleAfterTime: Instant? = null,
       idleSinceTime: Instant? = null,
       lastNotificationDate: LocalDate? = null,
-      nextNotificationTime: Instant = Instant.EPOCH,
+      nextNotificationTime: Instant = clock.instant(),
       timeZone: ZoneId? = null,
       buildStartedDate: LocalDate? = null,
       buildCompletedDate: LocalDate? = null,
       operationStartedDate: LocalDate? = null,
       capacity: Int? = null,
       facilityNumber: Int = nextFacilityNumber,
+      location: Point? = null,
   ): FacilityId {
     nextFacilityNumber++
 
@@ -811,16 +1016,17 @@ abstract class DatabaseBackedTest {
           .set(CAPACITY, capacity)
           .set(CONNECTION_STATE_ID, FacilityConnectionState.NotConnected)
           .set(CREATED_BY, createdBy)
-          .set(CREATED_TIME, Instant.EPOCH)
+          .set(CREATED_TIME, clock.instant())
           .set(DESCRIPTION, description)
           .set(FACILITY_NUMBER, facilityNumber)
           .set(IDLE_AFTER_TIME, idleAfterTime)
           .set(IDLE_SINCE_TIME, idleSinceTime)
           .set(LAST_NOTIFICATION_DATE, lastNotificationDate)
           .set(LAST_TIMESERIES_TIME, lastTimeseriesTime)
+          .set(LOCATION, location)
           .set(MAX_IDLE_MINUTES, maxIdleMinutes)
           .set(MODIFIED_BY, createdBy)
-          .set(MODIFIED_TIME, Instant.EPOCH)
+          .set(MODIFIED_TIME, clock.instant())
           .set(NAME, name)
           .set(NEXT_NOTIFICATION_TIME, nextNotificationTime)
           .set(OPERATION_STARTED_DATE, operationStartedDate)
@@ -842,16 +1048,16 @@ abstract class DatabaseBackedTest {
   protected fun insertProject(
       organizationId: OrganizationId = inserted.organizationId,
       name: String = "Project ${nextProjectNumber++}",
-      cohortId: CohortId? = null,
-      createdBy: UserId = currentUser().userId,
-      createdTime: Instant = Instant.EPOCH,
+      createdBy: UserId = inserted.userId,
+      createdTime: Instant = clock.instant(),
       description: String? = null,
-      phase: CohortPhase? = null,
+      phase: AcceleratorPhase? = null,
+      botanicalCountryCode: String? = null,
       countryCode: String? = null,
   ): ProjectId {
     val row =
         ProjectsRow(
-            cohortId = cohortId,
+            botanicalCountryCode = botanicalCountryCode,
             countryCode = countryCode,
             createdBy = createdBy,
             createdTime = createdTime,
@@ -869,35 +1075,34 @@ abstract class DatabaseBackedTest {
   }
 
   protected fun insertProjectAcceleratorDetails(
-      row: ProjectAcceleratorDetailsRow = ProjectAcceleratorDetailsRow(),
-      annualCarbon: Number? = row.annualCarbon,
-      applicationReforestableLand: Number? = row.applicationReforestableLand,
-      carbonCapacity: Number? = row.carbonCapacity,
-      confirmedReforestableLand: Number? = row.confirmedReforestableLand,
-      dealDescription: String? = row.dealDescription,
-      dealName: String? = row.dealName,
-      dealStage: DealStage? = row.dealStageId,
-      dropboxFolderPath: String? = row.dropboxFolderPath,
-      failureRisk: String? = row.failureRisk,
-      fileNaming: String? = row.fileNaming,
-      googleFolderUrl: Any? = row.googleFolderUrl,
-      hubSpotUrl: Any? = row.hubspotUrl,
-      investmentThesis: String? = row.investmentThesis,
-      logframeUrl: Any? = row.logframeUrl,
-      maxCarbonAccumulation: Number? = row.maxCarbonAccumulation,
-      minCarbonAccumulation: Number? = row.minCarbonAccumulation,
-      numCommunities: Int? = row.numCommunities,
-      numNativeSpecies: Int? = row.numNativeSpecies,
-      perHectareBudget: Number? = row.perHectareBudget,
-      pipeline: Pipeline? = row.pipelineId,
-      plantingSitesCql: String? = row.plantingSitesCql,
-      projectBoundariesCql: String? = row.projectBoundariesCql,
-      projectId: ProjectId = row.projectId ?: inserted.projectId,
-      totalCarbon: Number? = row.totalCarbon,
-      totalExpansionPotential: Number? = row.totalExpansionPotential,
-      whatNeedsToBeTrue: String? = row.whatNeedsToBeTrue,
+      annualCarbon: Number? = null,
+      applicationReforestableLand: Number? = null,
+      carbonCapacity: Number? = null,
+      confirmedReforestableLand: Number? = null,
+      dealDescription: String? = null,
+      dealName: String? = null,
+      dealStage: DealStage? = null,
+      dropboxFolderPath: String? = null,
+      failureRisk: String? = null,
+      fileNaming: String? = null,
+      googleFolderUrl: Any? = null,
+      hubSpotUrl: Any? = null,
+      investmentThesis: String? = null,
+      logframeUrl: Any? = null,
+      maxCarbonAccumulation: Number? = null,
+      minCarbonAccumulation: Number? = null,
+      numCommunities: Int? = null,
+      numNativeSpecies: Int? = null,
+      perHectareBudget: Number? = null,
+      pipeline: Pipeline? = null,
+      plantingSitesCql: String? = null,
+      projectBoundariesCql: String? = null,
+      projectId: ProjectId = inserted.projectId,
+      totalCarbon: Number? = null,
+      totalExpansionPotential: Number? = null,
+      whatNeedsToBeTrue: String? = null,
   ): ProjectAcceleratorDetailsRow {
-    val rowWithDefaults =
+    val row =
         ProjectAcceleratorDetailsRow(
             annualCarbon = annualCarbon?.toBigDecimal(),
             applicationReforestableLand = applicationReforestableLand?.toBigDecimal(),
@@ -927,23 +1132,22 @@ abstract class DatabaseBackedTest {
             whatNeedsToBeTrue = whatNeedsToBeTrue,
         )
 
-    projectAcceleratorDetailsDao.insert(rowWithDefaults)
+    projectAcceleratorDetailsDao.insert(row)
 
-    return rowWithDefaults
+    return row
   }
 
   protected fun insertProjectInternalUser(
-      row: ProjectInternalUsersRow = ProjectInternalUsersRow(),
-      projectId: ProjectId = row.projectId ?: inserted.projectId,
-      userId: UserId = row.userId ?: inserted.userId,
-      role: ProjectInternalRole? = row.projectInternalRoleId,
-      roleName: String? = row.roleName,
-      createdBy: UserId = currentUser().userId,
-      createdTime: Instant = Instant.EPOCH,
-      modifiedBy: UserId = currentUser().userId,
-      modifiedTime: Instant = Instant.EPOCH,
+      projectId: ProjectId = inserted.projectId,
+      userId: UserId = inserted.userId,
+      role: ProjectInternalRole? = null,
+      roleName: String? = null,
+      createdBy: UserId = inserted.userId,
+      createdTime: Instant = clock.instant(),
+      modifiedBy: UserId = inserted.userId,
+      modifiedTime: Instant = clock.instant(),
   ): ProjectInternalUsersRow {
-    val rowWithDefaults =
+    val row =
         ProjectInternalUsersRow(
             createdBy = createdBy,
             createdTime = createdTime,
@@ -955,40 +1159,37 @@ abstract class DatabaseBackedTest {
             userId = userId,
         )
 
-    projectInternalUsersDao.insert(rowWithDefaults)
+    projectInternalUsersDao.insert(row)
 
-    return rowWithDefaults
+    return row
   }
 
   protected fun insertPublishedProjectDetails(
-      row: PublishedProjectDetailsRow = PublishedProjectDetailsRow(),
-      projectId: ProjectId = row.projectId ?: inserted.projectId,
-      accumulationRate: Number? = row.accumulationRate,
-      annualCarbon: Number? = row.annualCarbon,
-      countryCode: String? = row.countryCode,
-      dealDescription: String? = row.dealDescription,
-      dealName: String? = row.dealName,
-      methodologyNumber: String? = row.methodologyNumber,
-      minProjectArea: Number? = row.minProjectArea,
-      numNativeSpecies: Int? = row.numNativeSpecies,
-      perHectareEstimatedBudget: Number? = row.perHectareEstimatedBudget,
-      projectArea: Number? = row.projectArea,
-      projectHighlightPhotoValueId: VariableValueId? =
-          row.projectHighlightPhotoValueId?.let { VariableValueId(it) },
-      projectZoneFigureValueId: VariableValueId? =
-          row.projectZoneFigureValueId?.let { VariableValueId(it) },
-      standard: String? = row.standard,
-      tfReforestableLand: Number? = row.tfReforestableLand,
-      totalExpansionPotential: Number? = row.totalExpansionPotential,
-      totalVcu: Number? = row.totalVcu,
-      verraLink: String? = row.verraLink,
+      projectId: ProjectId = inserted.projectId,
+      accumulationRate: Number? = null,
+      annualCarbon: Number? = null,
+      countryCode: String? = null,
+      dealDescription: String? = null,
+      dealName: String? = null,
+      methodologyNumber: String? = null,
+      minProjectArea: Number? = null,
+      numNativeSpecies: Int? = null,
+      perHectareEstimatedBudget: Number? = null,
+      projectArea: Number? = null,
+      projectHighlightPhotoValueId: VariableValueId? = null,
+      projectZoneFigureValueId: VariableValueId? = null,
+      standard: String? = null,
+      tfReforestableLand: Number? = null,
+      totalExpansionPotential: Number? = null,
+      totalVcu: Number? = null,
+      verraLink: String? = null,
       sdgList: Set<SustainableDevelopmentGoal> = emptySet(),
       carbonCertifications: Set<CarbonCertification> = emptySet(),
       landUseModelHectares: Map<LandUseModelType, Number?> = emptyMap(),
-      publishedBy: UserId = currentUser().userId,
-      publishedTime: Instant = Instant.EPOCH,
+      publishedBy: UserId = inserted.userId,
+      publishedTime: Instant = clock.instant(),
   ): PublishedProjectDetailsRow {
-    val rowWithDefaults =
+    val row =
         PublishedProjectDetailsRow(
             projectId = projectId,
             accumulationRate = accumulationRate?.toBigDecimal(),
@@ -1012,7 +1213,7 @@ abstract class DatabaseBackedTest {
             publishedTime = publishedTime,
         )
 
-    publishedProjectDetailsDao.insert(rowWithDefaults)
+    publishedProjectDetailsDao.insert(row)
     sdgList.forEach { insertPublishedProjectSdg(projectId = projectId, sdgNumber = it.sdgNumber) }
     carbonCertifications.forEach {
       insertPublishedProjectCarbonCert(projectId = projectId, carbonCertification = it.displayName)
@@ -1025,48 +1226,45 @@ abstract class DatabaseBackedTest {
       )
     }
 
-    return rowWithDefaults
+    return row
   }
 
   protected fun insertPublishedProjectSdg(
-      row: PublishedProjectSdgRow = PublishedProjectSdgRow(),
-      projectId: ProjectId = row.projectId ?: inserted.projectId,
-      sdgNumber: Int = row.sdgNumber!!,
+      projectId: ProjectId = inserted.projectId,
+      sdgNumber: Int,
   ) {
-    val rowWithDefaults =
+    val row =
         PublishedProjectSdgRow(
             projectId = projectId,
             sdgNumber = sdgNumber,
         )
-    publishedProjectSdgDao.insert(rowWithDefaults)
+    publishedProjectSdgDao.insert(row)
   }
 
   protected fun insertPublishedProjectCarbonCert(
-      row: PublishedProjectCarbonCertsRow = PublishedProjectCarbonCertsRow(),
-      projectId: ProjectId = row.projectId ?: inserted.projectId,
-      carbonCertification: String = row.carbonCertification!!,
+      projectId: ProjectId = inserted.projectId,
+      carbonCertification: String,
   ) {
-    val rowWithDefaults =
+    val row =
         PublishedProjectCarbonCertsRow(
             projectId = projectId,
             carbonCertification = carbonCertification,
         )
-    publishedProjectCarbonCertsDao.insert(rowWithDefaults)
+    publishedProjectCarbonCertsDao.insert(row)
   }
 
   protected fun insertPublishedProjectLandHectare(
-      row: PublishedProjectLandUseRow = PublishedProjectLandUseRow(),
-      projectId: ProjectId = row.projectId ?: inserted.projectId,
-      landUseModelType: LandUseModelType = row.landUseModelTypeId!!,
-      landUseHectares: Number? = row.landUseModelHectares,
+      projectId: ProjectId = inserted.projectId,
+      landUseModelType: LandUseModelType,
+      landUseHectares: Number? = null,
   ) {
-    val rowWithDefaults =
+    val row =
         PublishedProjectLandUseRow(
             projectId = projectId,
             landUseModelTypeId = landUseModelType,
             landUseModelHectares = landUseHectares?.toBigDecimal(),
         )
-    publishedProjectLandUseDao.insert(rowWithDefaults)
+    publishedProjectLandUseDao.insert(row)
   }
 
   protected fun deleteProjectAcceleratorDetails(projectId: ProjectId = inserted.projectId) {
@@ -1082,32 +1280,89 @@ abstract class DatabaseBackedTest {
     )
   }
 
-  protected fun insertProjectMetric(
-      row: ProjectMetricsRow = ProjectMetricsRow(),
-      component: MetricComponent = row.componentId ?: MetricComponent.ProjectObjectives,
-      description: String? = row.description,
-      isPublishable: Boolean = row.isPublishable ?: true,
-      name: String = row.name ?: "Metric name",
-      projectId: ProjectId = row.projectId ?: inserted.projectId,
-      reference: String = row.reference ?: "1.1",
-      type: MetricType = row.typeId ?: MetricType.Impact,
-      unit: String? = row.unit,
-  ): ProjectMetricId {
-    val rowWithDefaults =
-        row.copy(
-            componentId = component,
-            description = description,
-            isPublishable = isPublishable,
-            name = name,
-            reference = reference,
+  protected fun insertProjectCommonIndicator(
+      projectId: ProjectId = inserted.projectId,
+      commonIndicatorId: CommonIndicatorId = inserted.commonIndicatorId,
+      refId: String? = null,
+      active: Boolean = true,
+      isPublishable: Boolean = false,
+      notes: String? = null,
+      primaryDataSource: String? = null,
+  ) {
+    projectCommonIndicatorsDao.insert(
+        ProjectCommonIndicatorsRow(
             projectId = projectId,
-            typeId = type,
+            commonIndicatorId = commonIndicatorId,
+            refId = refId,
+            active = active,
+            isPublishable = isPublishable,
+            notes = notes,
+            primaryDataSource = primaryDataSource,
+        )
+    )
+  }
+
+  protected fun insertProjectAutoCalculatedIndicator(
+      projectId: ProjectId = inserted.projectId,
+      autoCalculatedIndicatorId: AutoCalculatedIndicator = AutoCalculatedIndicator.SeedsCollected,
+      refId: String? = null,
+      active: Boolean = true,
+      isPublishable: Boolean = false,
+      notes: String? = null,
+      primaryDataSource: String? = null,
+  ) {
+    projectAutoCalculatedIndicatorsDao.insert(
+        ProjectAutoCalculatedIndicatorsRow(
+            projectId = projectId,
+            autoCalculatedIndicatorId = autoCalculatedIndicatorId,
+            refId = refId,
+            active = active,
+            isPublishable = isPublishable,
+            notes = notes,
+            primaryDataSource = primaryDataSource,
+        )
+    )
+  }
+
+  protected fun insertProjectIndicator(
+      active: Boolean = true,
+      category: IndicatorCategory = IndicatorCategory.ProjectObjectives,
+      classId: IndicatorClass = IndicatorClass.NotCumulative,
+      description: String? = null,
+      frequency: IndicatorFrequency? = null,
+      isPublishable: Boolean = true,
+      level: IndicatorLevel = IndicatorLevel.Goal,
+      name: String = "Indicator name",
+      notes: String? = null,
+      precision: Int = 0,
+      primaryDataSource: String? = null,
+      projectId: ProjectId = inserted.projectId,
+      refId: String? = "1.1",
+      tfOwner: String? = "Carbon",
+      unit: String? = null,
+  ): ProjectIndicatorId {
+    val row =
+        ProjectIndicatorsRow(
+            active = active,
+            categoryId = category,
+            classId = classId,
+            description = description,
+            frequencyId = frequency,
+            isPublishable = isPublishable,
+            levelId = level,
+            name = name,
+            notes = notes,
+            precision = precision,
+            primaryDataSource = primaryDataSource,
+            projectId = projectId,
+            refId = refId,
+            tfOwner = tfOwner,
             unit = unit,
         )
 
-    projectMetricsDao.insert(rowWithDefaults)
+    projectIndicatorsDao.insert(row)
 
-    return rowWithDefaults.id!!.also { inserted.projectMetricIds.add(it) }
+    return row.id!!.also { inserted.projectIndicatorIds.add(it) }
   }
 
   protected fun insertProjectOverallScore(
@@ -1115,8 +1370,8 @@ abstract class DatabaseBackedTest {
       detailsUrl: URI? = null,
       overallScore: Double? = null,
       summary: String? = null,
-      createdBy: UserId = currentUser().userId,
-      createdTime: Instant = Instant.EPOCH,
+      createdBy: UserId = inserted.userId,
+      createdTime: Instant = clock.instant(),
   ) {
     val row =
         ProjectOverallScoresRow(
@@ -1135,12 +1390,12 @@ abstract class DatabaseBackedTest {
 
   protected fun insertProjectScore(
       projectId: ProjectId = inserted.projectId,
-      phase: CohortPhase = CohortPhase.Phase0DueDiligence,
+      phase: AcceleratorPhase = AcceleratorPhase.Phase0DueDiligence,
       category: ScoreCategory = ScoreCategory.Legal,
       score: Int? = null,
       qualitative: String? = null,
-      createdBy: UserId = currentUser().userId,
-      createdTime: Instant = Instant.EPOCH,
+      createdBy: UserId = inserted.userId,
+      createdTime: Instant = clock.instant(),
   ) {
     val row =
         ProjectScoresRow(
@@ -1166,8 +1421,8 @@ abstract class DatabaseBackedTest {
   private var nextDeliverableNumber: Int = 1
 
   protected fun insertDeliverable(
-      createdBy: UserId = currentUser().userId,
-      createdTime: Instant = Instant.EPOCH,
+      createdBy: UserId = inserted.userId,
+      createdTime: Instant = clock.instant(),
       deliverableCategoryId: DeliverableCategory = DeliverableCategory.FinancialViability,
       deliverableTypeId: DeliverableType = DeliverableType.Document,
       descriptionHtml: String? = "Description $nextDeliverableNumber",
@@ -1198,21 +1453,6 @@ abstract class DatabaseBackedTest {
     deliverablesDao.insert(row)
 
     return row.id!!.also { inserted.deliverableIds.add(it) }
-  }
-
-  protected fun insertDeliverableCohortDueDate(
-      deliverableId: DeliverableId = inserted.deliverableId,
-      cohortId: CohortId = inserted.cohortId,
-      dueDate: LocalDate,
-  ) {
-    val row =
-        DeliverableCohortDueDatesRow(
-            cohortId = cohortId,
-            deliverableId = deliverableId,
-            dueDate = dueDate,
-        )
-
-    deliverableCohortDueDatesDao.insert(row)
   }
 
   protected fun insertDeliverableDocument(
@@ -1265,7 +1505,7 @@ abstract class DatabaseBackedTest {
   protected fun insertDevice(
       facilityId: FacilityId = inserted.facilityId,
       name: String = "device ${nextDeviceNumber++}",
-      createdBy: UserId = currentUser().userId,
+      createdBy: UserId = inserted.userId,
       type: String = "type",
   ): DeviceId {
     return with(DEVICES) {
@@ -1292,7 +1532,7 @@ abstract class DatabaseBackedTest {
       deviceId: DeviceId = inserted.deviceId,
       name: String = "timeseries ${nextTimeseriesNumber++}",
       createdBy: UserId = inserted.userId,
-      createdTime: Instant = Instant.EPOCH,
+      createdTime: Instant = clock.instant(),
       type: TimeseriesType = TimeseriesType.Numeric,
       units: String = "volts",
       decimalPlaces: Int? = 1,
@@ -1321,7 +1561,7 @@ abstract class DatabaseBackedTest {
 
   protected fun insertTimeseriesValue(
       timeseriesId: TimeseriesId = inserted.timeseriesId,
-      createdTime: Instant = Instant.EPOCH,
+      createdTime: Instant = clock.instant(),
       value: String = "1",
   ) {
     with(TIMESERIES_VALUES) {
@@ -1335,13 +1575,13 @@ abstract class DatabaseBackedTest {
   }
 
   protected fun insertDeviceManager(
-      balenaModifiedTime: Instant = Instant.EPOCH,
-      createdTime: Instant = Instant.EPOCH,
+      balenaModifiedTime: Instant = clock.instant(),
+      createdTime: Instant = clock.instant(),
       facilityId: FacilityId? = null,
-      refreshedTime: Instant = Instant.EPOCH,
-      userId: UserId? = if (facilityId != null) currentUser().userId else null,
+      refreshedTime: Instant = clock.instant(),
+      userId: UserId? = if (facilityId != null) inserted.userId else null,
   ): DeviceManagersRow {
-    val balenaId = BalenaDeviceId(nextBalenaId.getAndIncrement())
+    val balenaId = BalenaDeviceId(nextIdSuffix.getAndIncrement())
 
     val row =
         DeviceManagersRow(
@@ -1371,18 +1611,18 @@ abstract class DatabaseBackedTest {
       timeseriesName: String? = "timeseries",
       lowerThreshold: Double? = 10.0,
       upperThreshold: Double? = 20.0,
-      createdBy: UserId = currentUser().userId,
+      createdBy: UserId = inserted.userId,
   ): AutomationId {
     return with(AUTOMATIONS) {
       dslContext
           .insertInto(AUTOMATIONS)
           .set(CREATED_BY, createdBy)
-          .set(CREATED_TIME, Instant.EPOCH)
+          .set(CREATED_TIME, clock.instant())
           .set(DEVICE_ID, deviceId)
           .set(FACILITY_ID, facilityId)
           .set(LOWER_THRESHOLD, lowerThreshold)
           .set(MODIFIED_BY, createdBy)
-          .set(MODIFIED_TIME, Instant.EPOCH)
+          .set(MODIFIED_TIME, clock.instant())
           .set(NAME, name)
           .set(TIMESERIES_NAME, timeseriesName)
           .set(TYPE, type)
@@ -1397,14 +1637,23 @@ abstract class DatabaseBackedTest {
 
   fun insertSpecies(
       scientificName: String = "Species ${nextSpeciesNumber++}",
-      createdBy: UserId = currentUser().userId,
-      createdTime: Instant = Instant.EPOCH,
+      createdBy: UserId = inserted.userId,
+      createdTime: Instant = clock.instant(),
       modifiedTime: Instant = createdTime,
       organizationId: OrganizationId = inserted.organizationId,
       deletedTime: Instant? = null,
       checkedTime: Instant? = null,
       initialScientificName: String = scientificName,
       commonName: String? = null,
+      commonNameDatasetDate: LocalDate? = null,
+      commonNameDatasetType: ExternalDatasetType? = commonNameDatasetDate?.let {
+        ExternalDatasetType.GBIF
+      },
+      familyName: String? = null,
+      familyNameDatasetDate: LocalDate? = null,
+      familyNameDatasetType: ExternalDatasetType? = familyNameDatasetDate?.let {
+        ExternalDatasetType.GBIF
+      },
       ecosystemTypes: Set<EcosystemType> = emptySet(),
       growthForms: Set<GrowthForm> = emptySet(),
       plantMaterialSourcingMethods: Set<PlantMaterialSourcingMethod> = emptySet(),
@@ -1419,11 +1668,16 @@ abstract class DatabaseBackedTest {
               .insertInto(SPECIES)
               .set(CHECKED_TIME, checkedTime)
               .set(COMMON_NAME, commonName)
+              .set(COMMON_NAME_DATASET_DATE, commonNameDatasetDate)
+              .set(COMMON_NAME_DATASET_TYPE_ID, commonNameDatasetType)
               .set(CONSERVATION_CATEGORY_ID, conservationCategory)
               .set(CREATED_BY, createdBy)
               .set(CREATED_TIME, createdTime)
               .set(DELETED_BY, if (deletedTime != null) createdBy else null)
               .set(DELETED_TIME, deletedTime)
+              .set(FAMILY_NAME, familyName)
+              .set(FAMILY_NAME_DATASET_DATE, familyNameDatasetDate)
+              .set(FAMILY_NAME_DATASET_TYPE_ID, familyNameDatasetType)
               .set(INITIAL_SCIENTIFIC_NAME, initialScientificName)
               .set(MODIFIED_BY, createdBy)
               .set(MODIFIED_TIME, modifiedTime)
@@ -1473,9 +1727,68 @@ abstract class DatabaseBackedTest {
     return actualSpeciesId.also { inserted.speciesIds.add(it) }
   }
 
+  fun insertProjectSpecies(
+      calculatedNativity: SpeciesNativity? = null,
+      calculatedNativityDatasetDate: LocalDate? = calculatedNativity?.let { LocalDate.EPOCH },
+      calculatedNativityDatasetType: ExternalDatasetType? = calculatedNativity?.let {
+        ExternalDatasetType.GRIIS
+      },
+      organizationId: OrganizationId = inserted.organizationId,
+      projectId: ProjectId? = inserted.projectId,
+      overriddenNativityId: SpeciesNativity? = null,
+      overriddenBy: UserId? = overriddenNativityId?.let { inserted.userId },
+      overriddenJustification: String? = overriddenNativityId?.let { "Justification" },
+      overriddenTime: Instant? = overriddenNativityId?.let { clock.instant() },
+      pendingNativity: SpeciesNativity? = null,
+      pendingNativityDatasetDate: LocalDate? = pendingNativity?.let { LocalDate.EPOCH },
+      pendingNativityDatasetType: ExternalDatasetType? = pendingNativity?.let {
+        ExternalDatasetType.GRIIS
+      },
+      speciesId: SpeciesId = inserted.speciesId,
+  ) {
+    ProjectSpeciesRecord(
+            calculatedNativityDatasetDate = calculatedNativityDatasetDate,
+            calculatedNativityDatasetTypeId = calculatedNativityDatasetType,
+            calculatedNativityId = calculatedNativity,
+            organizationId = organizationId,
+            overriddenBy = overriddenBy,
+            overriddenJustification = overriddenJustification,
+            overriddenNativityId = overriddenNativityId,
+            overriddenTime = overriddenTime,
+            pendingNativityDatasetDate = pendingNativityDatasetDate,
+            pendingNativityDatasetTypeId = pendingNativityDatasetType,
+            pendingNativityId = pendingNativity,
+            projectId = projectId,
+            speciesId = speciesId,
+        )
+        .attach(dslContext)
+        .insert()
+  }
+
+  fun insertSpeciesProblem(
+      speciesId: SpeciesId = inserted.speciesId,
+      type: SpeciesProblemType = SpeciesProblemType.NameNotFound,
+      suggestedValue: String? = null,
+      createdTime: Instant = clock.instant(),
+  ): SpeciesProblemId {
+    val record =
+        SpeciesProblemsRecord(
+                createdTime = createdTime,
+                fieldId = SpeciesProblemField.ScientificName,
+                speciesId = speciesId,
+                suggestedValue = suggestedValue,
+                typeId = type,
+            )
+            .attach(dslContext)
+
+    record.insert()
+
+    return record.id!!.also { inserted.speciesProblemIds.add(it) }
+  }
+
   fun insertSubmission(
       createdBy: UserId = inserted.userId,
-      createdTime: Instant = Instant.EPOCH,
+      createdTime: Instant = clock.instant(),
       deliverableId: DeliverableId? = inserted.deliverableId,
       feedback: String? = null,
       modifiedBy: UserId = createdBy,
@@ -1505,8 +1818,8 @@ abstract class DatabaseBackedTest {
   private var nextSubmissionNumber = 1
 
   fun insertSubmissionDocument(
-      createdBy: UserId = currentUser().userId,
-      createdTime: Instant = Instant.EPOCH,
+      createdBy: UserId = inserted.userId,
+      createdTime: Instant = clock.instant(),
       description: String? = null,
       documentStore: DocumentStore = DocumentStore.Google,
       location: String = "Location $nextSubmissionNumber",
@@ -1561,8 +1874,8 @@ abstract class DatabaseBackedTest {
       timeZone: ZoneId? = null,
       locale: Locale? = null,
       cookiesConsented: Boolean? = null,
-      cookiesConsentedTime: Instant? = if (cookiesConsented != null) Instant.EPOCH else null,
-      createdTime: Instant = Instant.EPOCH,
+      cookiesConsentedTime: Instant? = if (cookiesConsented != null) clock.instant() else null,
+      createdTime: Instant = clock.instant(),
       deletedTime: Instant? = null,
   ): UserId {
     val insertedId =
@@ -1592,7 +1905,7 @@ abstract class DatabaseBackedTest {
   fun insertUserDisclaimer(
       userId: UserId = inserted.userId,
       disclaimerId: DisclaimerId = inserted.disclaimerId,
-      acceptedOn: Instant = Instant.EPOCH,
+      acceptedOn: Instant = clock.instant(),
   ) {
     userDisclaimersDao.insert(
         UserDisclaimersRow(
@@ -1603,11 +1916,23 @@ abstract class DatabaseBackedTest {
     )
   }
 
+  fun insertUserEmailNotificationCategory(
+      category: EmailNotificationCategory,
+      userId: UserId = inserted.userId,
+  ) {
+    userEmailNotificationCategoriesDao.insert(
+        UserEmailNotificationCategoriesRow(
+            emailNotificationCategoryId = category,
+            userId = userId,
+        )
+    )
+  }
+
   fun insertUserInternalInterest(
       internalInterest: InternalInterest,
       userId: UserId = inserted.userId,
-      createdBy: UserId = currentUser().userId,
-      createdTime: Instant = Instant.EPOCH,
+      createdBy: UserId = inserted.userId,
+      createdTime: Instant = clock.instant(),
   ) {
     userInternalInterestsDao.insert(
         UserInternalInterestsRow(
@@ -1620,7 +1945,7 @@ abstract class DatabaseBackedTest {
   }
 
   fun insertUserGlobalRole(
-      userId: UserId = currentUser().userId,
+      userId: UserId = inserted.userId,
       role: GlobalRole,
   ) {
     userGlobalRolesDao.insert(UserGlobalRolesRow(globalRoleId = role, userId = userId))
@@ -1649,7 +1974,7 @@ abstract class DatabaseBackedTest {
   }
 
   fun deleteUserGlobalRole(
-      userId: UserId = currentUser().userId,
+      userId: UserId = inserted.userId,
       role: GlobalRole,
   ) {
     with(USER_GLOBAL_ROLES) {
@@ -1665,11 +1990,11 @@ abstract class DatabaseBackedTest {
 
   /** Adds a user to an organization. */
   fun insertOrganizationUser(
-      userId: UserId = currentUser().userId,
+      userId: UserId = inserted.userId,
       organizationId: OrganizationId = inserted.organizationId,
       role: Role = Role.Contributor,
-      createdBy: UserId = currentUser().userId,
-      createdTime: Instant = Instant.EPOCH,
+      createdBy: UserId = inserted.userId,
+      createdTime: Instant = clock.instant(),
   ) {
     with(ORGANIZATION_USERS) {
       dslContext
@@ -1692,7 +2017,7 @@ abstract class DatabaseBackedTest {
 
   /** Removes a user from an organization. */
   fun deleteOrganizationUser(
-      userId: UserId = currentUser().userId,
+      userId: UserId = inserted.userId,
       organizationId: OrganizationId = inserted.organizationId,
   ) {
     with(ORGANIZATION_USERS) {
@@ -1712,17 +2037,17 @@ abstract class DatabaseBackedTest {
   fun insertSubLocation(
       facilityId: FacilityId = inserted.facilityId,
       name: String = "Location ${nextSubLocationNumber++}",
-      createdBy: UserId = currentUser().userId,
+      createdBy: UserId = inserted.userId,
   ): SubLocationId {
     val insertedId =
         with(SUB_LOCATIONS) {
           dslContext
               .insertInto(SUB_LOCATIONS)
               .set(CREATED_BY, createdBy)
-              .set(CREATED_TIME, Instant.EPOCH)
+              .set(CREATED_TIME, clock.instant())
               .set(FACILITY_ID, facilityId)
               .set(MODIFIED_BY, createdBy)
-              .set(MODIFIED_TIME, Instant.EPOCH)
+              .set(MODIFIED_TIME, clock.instant())
               .set(NAME, name)
               .returning(ID)
               .fetchOne(ID)!!
@@ -1731,27 +2056,26 @@ abstract class DatabaseBackedTest {
     return insertedId.also { inserted.subLocationIds.add(it) }
   }
 
-  private var nextStorageUrlNumber = 1
-
   fun insertFile(
-      row: FilesRow = FilesRow(),
-      fileName: String = row.fileName ?: "fileName",
-      contentType: String = row.contentType ?: "image/jpeg",
-      size: Long = row.size ?: 1,
-      capturedLocalTime: LocalDateTime? = row.capturedLocalTime,
-      createdBy: UserId = row.createdBy ?: currentUser().userId,
-      createdTime: Instant = row.createdTime ?: Instant.EPOCH,
-      geolocation: Point? = row.geolocation?.centroid,
-      modifiedBy: UserId = row.modifiedBy ?: createdBy,
-      modifiedTime: Instant = row.modifiedTime ?: createdTime,
-      storageUrl: Any = row.storageUrl ?: "http://dummy/${nextStorageUrlNumber++}",
+      fileName: String = "fileName",
+      contentType: String = "image/jpeg",
+      size: Long = 1,
+      capturedLocalTime: LocalDateTime? = null,
+      createdBy: UserId = inserted.userId,
+      createdTime: Instant = clock.instant(),
+      fileBatchId: FileBatchId? = null,
+      geolocation: Point? = null,
+      modifiedBy: UserId = createdBy,
+      modifiedTime: Instant = createdTime,
+      storageUrl: Any = "http://dummy/${nextIdSuffix.getAndIncrement()}",
   ): FileId {
-    val rowWithDefaults =
-        row.copy(
+    val row =
+        FilesRow(
             capturedLocalTime = capturedLocalTime,
             contentType = contentType,
             createdBy = createdBy,
             createdTime = createdTime,
+            fileBatchId = fileBatchId,
             fileName = fileName,
             geolocation = geolocation,
             modifiedBy = modifiedBy,
@@ -1760,9 +2084,28 @@ abstract class DatabaseBackedTest {
             storageUrl = URI("$storageUrl"),
         )
 
-    filesDao.insert(rowWithDefaults)
+    filesDao.insert(row)
 
-    return rowWithDefaults.id!!.also { inserted.fileIds.add(it) }
+    return row.id!!.also { inserted.fileIds.add(it) }
+  }
+
+  fun insertFileBatch(
+      batchStatus: FileBatchStatus = FileBatchStatus.Uploading,
+      batchType: FileBatchType = FileBatchType.Splat,
+      createdBy: UserId = inserted.userId,
+      createdTime: Instant = clock.instant(),
+  ): FileBatchId {
+    val row =
+        FileBatchesRow(
+            batchStatusId = batchStatus,
+            batchTypeId = batchType,
+            createdBy = createdBy,
+            createdTime = createdTime,
+        )
+
+    fileBatchesDao.insert(row)
+
+    return row.id!!.also { inserted.fileBatchIds.add(it) }
   }
 
   private var nextUploadNumber = 1
@@ -1772,8 +2115,8 @@ abstract class DatabaseBackedTest {
       fileName: String = "${nextUploadNumber}.csv",
       storageUrl: URI = URI.create("file:///${nextUploadNumber}.csv"),
       contentType: String = "text/csv",
-      createdBy: UserId = currentUser().userId,
-      createdTime: Instant = Instant.EPOCH,
+      createdBy: UserId = inserted.userId,
+      createdTime: Instant = clock.instant(),
       status: UploadStatus = UploadStatus.Receiving,
       organizationId: OrganizationId? = null,
       facilityId: FacilityId? = null,
@@ -1801,13 +2144,13 @@ abstract class DatabaseBackedTest {
   }
 
   fun insertNotification(
-      userId: UserId = currentUser().userId,
+      userId: UserId = inserted.userId,
       type: NotificationType = NotificationType.FacilityIdle,
       organizationId: OrganizationId? = null,
       title: String = "",
       body: String = "",
       localUrl: URI = URI.create(""),
-      createdTime: Instant = Instant.EPOCH,
+      createdTime: Instant = clock.instant(),
       isRead: Boolean = false,
   ): NotificationId {
     return with(NOTIFICATIONS) {
@@ -1827,6 +2170,66 @@ abstract class DatabaseBackedTest {
     }
   }
 
+  fun insertRestoreCredential(
+      credentialId: ByteArray = Random.nextBytes(16),
+      attestedCredentialData: ByteArray = byteArrayOf(1, 2, 3),
+      signCount: Long = 0,
+      userId: UserId = inserted.userId,
+      createdTime: Instant = clock.instant(),
+  ): RestoreCredentialId {
+    return with(RESTORE_CREDENTIALS) {
+      dslContext
+          .insertInto(RESTORE_CREDENTIALS)
+          .set(ATTESTED_CREDENTIAL_DATA, attestedCredentialData)
+          .set(CREATED_TIME, createdTime)
+          .set(CREDENTIAL_ID, credentialId)
+          .set(SIGN_COUNT, signCount)
+          .set(USER_ID, userId)
+          .returning(ID)
+          .fetchOne(ID)!!
+    }
+  }
+
+  fun insertRestoreCredentialChallenge(
+      challenge: ByteArray = Random.nextBytes(32),
+      userId: UserId? = null,
+      expiresTime: Instant = clock.instant().plusSeconds(60),
+  ) {
+    with(RESTORE_CREDENTIAL_CHALLENGES) {
+      dslContext
+          .insertInto(RESTORE_CREDENTIAL_CHALLENGES)
+          .set(CHALLENGE, challenge)
+          .set(EXPIRES_TIME, expiresTime)
+          .set(USER_ID, userId)
+          .execute()
+    }
+  }
+
+  fun insertSavedTableView(
+      organizationId: OrganizationId? = null,
+      tableName: String = "species",
+      name: String = "View ${nextSavedTableViewNumber++}",
+      settings: JSONB = JSONB.valueOf("{}"),
+      userId: UserId = inserted.userId,
+      baseView: String? = null,
+  ): SavedTableViewId {
+    val row =
+        SavedTableViewsRow(
+            baseView = baseView,
+            name = name,
+            organizationId = organizationId,
+            settings = settings,
+            tableName = tableName,
+            userId = userId,
+        )
+
+    savedTableViewsDao.insert(row)
+
+    return row.id!!.also { inserted.savedTableViewIds.add(it) }
+  }
+
+  private var nextSavedTableViewNumber = 1
+
   private var nextAccessionNumber = 1
 
   /**
@@ -1840,8 +2243,8 @@ abstract class DatabaseBackedTest {
    */
   fun insertAccession(
       row: AccessionsRow = AccessionsRow(),
-      createdBy: UserId = row.createdBy ?: currentUser().userId,
-      createdTime: Instant = row.createdTime ?: Instant.EPOCH,
+      createdBy: UserId = row.createdBy ?: inserted.userId,
+      createdTime: Instant = row.createdTime ?: clock.instant(),
       dataSourceId: DataSource = row.dataSourceId ?: DataSource.Web,
       facilityId: FacilityId = row.facilityId ?: inserted.facilityId,
       modifiedBy: UserId = row.modifiedBy ?: createdBy,
@@ -1874,40 +2277,56 @@ abstract class DatabaseBackedTest {
     return rowWithDefaults.id!!.also { inserted.accessionIds.add(it) }
   }
 
+  private var nextAccessionCollectorPosition = 0
+
+  fun insertAccessionCollector(
+      accessionId: AccessionId = inserted.accessionId,
+      organizationId: OrganizationId = inserted.organizationId,
+      position: Int = nextAccessionCollectorPosition++,
+      name: String = "collector",
+  ) {
+    AccessionCollectorsRecord(
+            accessionId = accessionId,
+            name = name,
+            organizationId = organizationId,
+            position = position,
+        )
+        .attach(dslContext)
+        .insert()
+  }
+
   private var nextBagNumber = 1
 
   fun insertBag(
-      row: BagsRow = BagsRow(),
-      accessionId: AccessionId = row.accessionId ?: inserted.accessionId,
-      bagNumber: String = row.bagNumber ?: "${nextBagNumber++}",
+      accessionId: AccessionId = inserted.accessionId,
+      bagNumber: String = "${nextBagNumber++}",
   ): BagId {
-    val rowWithDefaults = row.copy(bagNumber = bagNumber, accessionId = accessionId)
+    val row = BagsRow(bagNumber = bagNumber, accessionId = accessionId)
 
-    bagsDao.insert(rowWithDefaults)
+    bagsDao.insert(row)
 
-    return rowWithDefaults.id!!.also { inserted.bagsIds.add(it) }
+    return row.id!!.also { inserted.bagsIds.add(it) }
   }
 
   fun insertViabilityTest(
-      row: ViabilityTestsRow = ViabilityTestsRow(),
-      accessionId: AccessionId = row.accessionId ?: inserted.accessionId,
-      testType: ViabilityTestType? = row.testType ?: ViabilityTestType.Lab,
-      seedTypeId: ViabilityTestSeedType? = row.seedTypeId,
-      substrateId: ViabilityTestSubstrate? = row.substrateId,
-      treatmentId: SeedTreatment? = row.treatmentId,
-      seedsSown: Int? = row.seedsSown,
-      notes: String? = row.notes,
-      staffResponsible: String? = row.staffResponsible,
-      totalSeedsGerminated: Int? = row.totalSeedsGerminated,
-      totalPercentGerminated: Int? = row.totalPercentGerminated,
-      startDate: LocalDate? = row.startDate,
-      endDate: LocalDate? = row.endDate,
-      seedsCompromised: Int? = row.seedsCompromised,
-      seedsEmpty: Int? = row.seedsEmpty,
-      seedsFilled: Int? = row.seedsFilled,
+      accessionId: AccessionId = inserted.accessionId,
+      testType: ViabilityTestType? = ViabilityTestType.Lab,
+      seedTypeId: ViabilityTestSeedType? = null,
+      substrateId: ViabilityTestSubstrate? = null,
+      treatmentId: SeedTreatment? = null,
+      seedsSown: Int? = null,
+      notes: String? = null,
+      staffResponsible: String? = null,
+      totalSeedsGerminated: Int? = null,
+      totalPercentGerminated: Int? = null,
+      startDate: LocalDate? = null,
+      endDate: LocalDate? = null,
+      seedsCompromised: Int? = null,
+      seedsEmpty: Int? = null,
+      seedsFilled: Int? = null,
   ): ViabilityTestId {
-    val rowWithDefaults =
-        row.copy(
+    val row =
+        ViabilityTestsRow(
             accessionId = accessionId,
             testType = testType,
             seedTypeId = seedTypeId,
@@ -1925,65 +2344,69 @@ abstract class DatabaseBackedTest {
             seedsFilled = seedsFilled,
         )
 
-    viabilityTestsDao.insert(rowWithDefaults)
+    viabilityTestsDao.insert(row)
 
-    return rowWithDefaults.id!!.also { inserted.viabilityTestIds.add(it) }
+    return row.id!!.also { inserted.viabilityTestIds.add(it) }
   }
 
   private var nextViabilityTestResultsNumber: Int = 1
 
   fun insertViabilityTestResult(
-      row: ViabilityTestResultsRow = ViabilityTestResultsRow(),
-      viabilityTestId: ViabilityTestId = row.testId ?: inserted.viabilityTestId,
-      recordingDate: LocalDate = row.recordingDate ?: LocalDate.EPOCH,
-      seedsGerminated: Int = row.seedsGerminated ?: nextViabilityTestResultsNumber++,
+      viabilityTestId: ViabilityTestId = inserted.viabilityTestId,
+      recordingDate: LocalDate = LocalDate.EPOCH,
+      seedsGerminated: Int = nextViabilityTestResultsNumber++,
   ): ViabilityTestResultId {
-    val rowWithDefaults =
-        row.copy(
+    val row =
+        ViabilityTestResultsRow(
             testId = viabilityTestId,
             recordingDate = recordingDate,
             seedsGerminated = seedsGerminated,
         )
 
-    viabilityTestResultsDao.insert(rowWithDefaults)
+    viabilityTestResultsDao.insert(row)
 
-    return rowWithDefaults.id!!.also { inserted.viabilityTestResultIds.add(it) }
+    return row.id!!.also { inserted.viabilityTestResultIds.add(it) }
   }
 
   private var nextBatchNumber: Int = 1
 
   fun insertBatch(
-      row: BatchesRow = BatchesRow(),
-      activeGrowthQuantity: Int = row.activeGrowthQuantity ?: 0,
-      addedDate: LocalDate = row.addedDate ?: LocalDate.EPOCH,
-      createdBy: UserId = row.createdBy ?: currentUser().userId,
-      createdTime: Instant = row.createdTime ?: Instant.EPOCH,
-      facilityId: FacilityId = row.facilityId ?: inserted.facilityId,
-      germinatingQuantity: Int = row.germinatingQuantity ?: 0,
-      hardeningOffQuantity: Int = row.hardeningOffQuantity ?: 0,
-      organizationId: OrganizationId = row.organizationId ?: inserted.organizationId,
-      projectId: ProjectId? = row.projectId,
-      readyQuantity: Int = row.readyQuantity ?: 0,
-      readyByDate: LocalDate? = row.readyByDate,
-      speciesId: SpeciesId = row.speciesId ?: inserted.speciesId,
-      version: Int = row.version ?: 1,
-      batchNumber: String = row.batchNumber ?: "${nextBatchNumber++}",
-      germinationRate: Int? = row.germinationRate,
-      totalGerminated: Int? = row.totalGerminated,
-      totalGerminationCandidates: Int? = row.totalGerminationCandidates,
+      accessionId: AccessionId? = null,
+      activeGrowthQuantity: Int = 0,
+      addedDate: LocalDate = LocalDate.EPOCH,
+      createdBy: UserId = inserted.userId,
+      createdTime: Instant = clock.instant(),
+      facilityId: FacilityId = inserted.facilityId,
+      germinatingQuantity: Int = 0,
+      germinationStartedDate: LocalDate? = null,
+      hardeningOffQuantity: Int = 0,
+      insertStageDetails: Boolean = true,
+      notes: String? = null,
+      organizationId: OrganizationId = inserted.organizationId,
+      projectId: ProjectId? = null,
+      readyQuantity: Int = 0,
+      readyByDate: LocalDate? = null,
+      seedsSownDate: LocalDate? = null,
+      speciesId: SpeciesId = inserted.speciesId,
+      substrateId: BatchSubstrate? = null,
+      substrateNotes: String? = null,
+      treatmentId: SeedTreatment? = null,
+      treatmentNotes: String? = null,
+      version: Int = 1,
+      batchNumber: String = "${nextBatchNumber++}",
+      germinationRate: Int? = null,
+      totalGerminated: Int? = null,
+      totalGerminationCandidates: Int? = null,
       lossRate: Int? =
-          row.lossRate
-              ?: if (activeGrowthQuantity > 0 || hardeningOffQuantity > 0 || readyQuantity > 0) 0
-              else null,
+          if (activeGrowthQuantity > 0 || hardeningOffQuantity > 0 || readyQuantity > 0) 0
+          else null,
       totalLost: Int? =
-          row.totalLost
-              ?: if (activeGrowthQuantity > 0 || hardeningOffQuantity > 0 || readyQuantity > 0) 0
-              else null,
+          if (activeGrowthQuantity > 0 || hardeningOffQuantity > 0 || readyQuantity > 0) 0
+          else null,
       totalLossCandidates: Int? =
-          row.totalLossCandidates
-              ?: if (activeGrowthQuantity > 0 || hardeningOffQuantity > 0 || readyQuantity > 0)
-                  activeGrowthQuantity + hardeningOffQuantity + readyQuantity
-              else null,
+          if (activeGrowthQuantity > 0 || hardeningOffQuantity > 0 || readyQuantity > 0)
+              activeGrowthQuantity + hardeningOffQuantity + readyQuantity
+          else null,
   ): BatchId {
     val effectiveGerminationRate =
         germinationRate
@@ -2000,40 +2423,82 @@ abstract class DatabaseBackedTest {
               null
             }
 
-    val rowWithDefaults =
-        row.copy(
-            activeGrowthQuantity = activeGrowthQuantity,
+    val row =
+        BatchesRow(
+            accessionId = accessionId,
             addedDate = addedDate,
             batchNumber = batchNumber,
             createdBy = createdBy,
             createdTime = createdTime,
             facilityId = facilityId,
-            germinatingQuantity = germinatingQuantity,
+            germinationStartedDate = germinationStartedDate,
             germinationRate = effectiveGerminationRate,
-            hardeningOffQuantity = hardeningOffQuantity,
             totalGerminated = totalGerminated,
             totalGerminationCandidates = totalGerminationCandidates,
-            latestObservedActiveGrowthQuantity = activeGrowthQuantity,
-            latestObservedGerminatingQuantity = germinatingQuantity,
-            latestObservedHardeningOffQuantity = hardeningOffQuantity,
-            latestObservedReadyQuantity = readyQuantity,
             latestObservedTime = createdTime,
             lossRate = effectiveLossRate,
             totalLost = totalLost,
             totalLossCandidates = totalLossCandidates,
             modifiedBy = createdBy,
             modifiedTime = createdTime,
+            notes = notes,
             organizationId = organizationId,
             projectId = projectId,
-            readyQuantity = readyQuantity,
             readyByDate = readyByDate,
+            seedsSownDate = seedsSownDate,
             speciesId = speciesId,
+            substrateId = substrateId,
+            substrateNotes = substrateNotes,
+            treatmentId = treatmentId,
+            treatmentNotes = treatmentNotes,
             version = version,
         )
 
-    batchesDao.insert(rowWithDefaults)
+    batchesDao.insert(row)
+    if (insertStageDetails) {
+      mapOf(
+              BatchStage.Germinating to germinatingQuantity,
+              BatchStage.ActiveGrowth to activeGrowthQuantity,
+              BatchStage.HardeningOff to hardeningOffQuantity,
+              BatchStage.Ready to readyQuantity,
+          )
+          .forEach { (stage, quantity) ->
+            insertBatchStageDetails(batchId = row.id!!, stage = stage, quantity = quantity)
+          }
+    }
 
-    return rowWithDefaults.id!!.also { inserted.batchIds.add(it) }
+    return row.id!!.also { inserted.batchIds.add(it) }
+  }
+
+  fun insertBatchStageDetails(
+      batchId: BatchId = inserted.batchId,
+      stage: BatchStage = BatchStage.Germinating,
+      quantity: Int = 0,
+      latestObservedQuantity: Int = quantity,
+      countedQuantity: Int? = null,
+      countedSeedlingDays: Double? = null,
+      finishedQuantity: Double? = null,
+      finishedSeedlingDays: Double? = null,
+      openSeedlingDays: Double? = null,
+      timeInStageAsOf: Instant? = null,
+      timeInStageCleared: Boolean? = null,
+  ) {
+    with(BATCH_STAGE_DETAILS) {
+      dslContext
+          .insertInto(this)
+          .set(BATCH_ID, batchId)
+          .set(STAGE_ID, stage)
+          .set(QUANTITY, quantity)
+          .set(LATEST_OBSERVED_QUANTITY, latestObservedQuantity)
+          .set(COUNTED_QUANTITY, countedQuantity)
+          .set(COUNTED_SEEDLING_DAYS, countedSeedlingDays)
+          .set(FINISHED_QUANTITY, finishedQuantity)
+          .set(FINISHED_SEEDLING_DAYS, finishedSeedlingDays)
+          .set(OPEN_SEEDLING_DAYS, openSeedlingDays)
+          .set(TIME_IN_STAGE_AS_OF, timeInStageAsOf)
+          .set(TIME_IN_STAGE_CLEARED, timeInStageCleared)
+          .execute()
+    }
   }
 
   fun insertBatchSubLocation(
@@ -2054,61 +2519,144 @@ abstract class DatabaseBackedTest {
     batchSubLocationsDao.insert(row)
   }
 
-  fun insertNurseryWithdrawal(
-      row: WithdrawalsRow = WithdrawalsRow(),
-      createdBy: UserId = row.createdBy ?: currentUser().userId,
-      createdTime: Instant = row.createdTime ?: Instant.EPOCH,
-      destinationFacilityId: FacilityId? = row.destinationFacilityId,
-      facilityId: FacilityId = row.facilityId ?: inserted.facilityId,
-      modifiedBy: UserId = row.modifiedBy ?: createdBy,
-      modifiedTime: Instant = row.modifiedTime ?: createdTime,
-      purpose: WithdrawalPurpose = WithdrawalPurpose.Other,
-      undoesWithdrawalId: WithdrawalId? = row.undoesWithdrawalId,
-      withdrawnDate: LocalDate = row.withdrawnDate ?: LocalDate.EPOCH,
-  ): WithdrawalId {
-    val rowWithDefaults =
-        row.copy(
+  fun insertBatchQuantityHistory(
+      accessionId: AccessionId? = null,
+      activeGrowthQuantity: Int = 0,
+      batchId: BatchId = inserted.batchId,
+      createdBy: UserId = inserted.userId,
+      createdTime: Instant = clock.instant(),
+      effectiveTime: Instant? = null,
+      germinatingQuantity: Int = 0,
+      hardeningOffQuantity: Int = 0,
+      historyType: BatchQuantityHistoryType = BatchQuantityHistoryType.Observed,
+      notes: String? = null,
+      readyQuantity: Int = 0,
+      version: Int = 1,
+      withdrawalId: WithdrawalId? = null,
+  ): BatchQuantityHistoryId {
+    val record =
+        BatchQuantityHistoryRecord(
+                accessionId = accessionId,
+                activeGrowthQuantity = activeGrowthQuantity,
+                batchId = batchId,
+                createdBy = createdBy,
+                createdTime = createdTime,
+                effectiveTime = effectiveTime,
+                germinatingQuantity = germinatingQuantity,
+                hardeningOffQuantity = hardeningOffQuantity,
+                historyTypeId = historyType,
+                notes = notes,
+                readyQuantity = readyQuantity,
+                version = version,
+                withdrawalId = withdrawalId,
+            )
+            .attach(dslContext)
+
+    record.insert()
+
+    return record.id!!.also { inserted.batchQuantityHistoryIds.add(it) }
+  }
+
+  fun insertWithdrawalCustomPurpose(
+      createdBy: UserId = inserted.userId,
+      createdTime: Instant = clock.instant(),
+      isArchived: Boolean = false,
+      modifiedBy: UserId = createdBy,
+      modifiedTime: Instant = createdTime,
+      name: String = "Sale",
+      type: WithdrawalCustomPurposeType = WithdrawalCustomPurposeType.Nursery,
+      organizationId: OrganizationId = inserted.organizationId,
+  ): WithdrawalCustomPurposeId {
+    val record =
+        WithdrawalCustomPurposesRecord(
             createdBy = createdBy,
             createdTime = createdTime,
+            isArchived = isArchived,
+            modifiedBy = modifiedBy,
+            modifiedTime = modifiedTime,
+            name = name,
+            organizationId = organizationId,
+            typeId = type,
+        )
+    record.attach(dslContext)
+    record.insert()
+    return record.id!!.also { inserted.withdrawalCustomPurposeIds.add(it) }
+  }
+
+  fun insertNurseryWithdrawal(
+      createdBy: UserId = inserted.userId,
+      createdTime: Instant = clock.instant(),
+      customPurposeId: WithdrawalCustomPurposeId? = null,
+      destinationFacilityId: FacilityId? = null,
+      facilityId: FacilityId = inserted.facilityId,
+      modifiedBy: UserId = createdBy,
+      modifiedTime: Instant = createdTime,
+      plantingSeasonId: PlantingSeasonId? = null,
+      purpose: WithdrawalPurpose = WithdrawalPurpose.Other,
+      scheduledPlantingDateRequestId: ScheduledPlantingDateId? = null,
+      undoesWithdrawalId: WithdrawalId? = null,
+      withdrawnDate: LocalDate = LocalDate.EPOCH,
+  ): WithdrawalId {
+    val row =
+        WithdrawalsRow(
+            createdBy = createdBy,
+            createdTime = createdTime,
+            customPurposeId = customPurposeId,
             destinationFacilityId = destinationFacilityId,
             facilityId = facilityId,
             modifiedBy = modifiedBy,
             modifiedTime = modifiedTime,
+            plantingSeasonId = plantingSeasonId,
             purposeId = purpose,
+            scheduledPlantingDateRequestId = scheduledPlantingDateRequestId,
             undoesWithdrawalId = undoesWithdrawalId,
             withdrawnDate = withdrawnDate,
         )
 
-    nurseryWithdrawalsDao.insert(rowWithDefaults)
+    nurseryWithdrawalsDao.insert(row)
 
-    return rowWithDefaults.id!!.also { inserted.withdrawalIds.add(it) }
+    return row.id!!.also { inserted.withdrawalIds.add(it) }
+  }
+
+  fun insertNurseryWithdrawalPhoto(
+      fileId: FileId = inserted.fileId,
+      withdrawalId: WithdrawalId = inserted.withdrawalId,
+  ) {
+    val row =
+        WithdrawalPhotosRow(
+            fileId = fileId,
+            withdrawalId = withdrawalId,
+        )
+
+    withdrawalPhotosDao.insert(row)
   }
 
   fun insertSeedbankWithdrawal(
-      row: SeedbankWithdrawalsRow = SeedbankWithdrawalsRow(),
-      createdBy: UserId = row.createdBy ?: currentUser().userId,
-      createdTime: Instant = row.createdTime ?: Instant.EPOCH,
-      updatedTime: Instant = row.createdTime ?: Instant.EPOCH,
-      withdrawnBy: UserId = row.withdrawnBy ?: currentUser().userId,
-      date: LocalDate = row.date ?: LocalDate.EPOCH,
-      accessionId: AccessionId = row.accessionId ?: inserted.accessionId,
-      purpose: SeedbankWithdrawalPurpose? = row.purposeId,
-      destination: String? = row.destination,
-      staffResponsible: String? = row.staffResponsible,
-      notes: String? = row.notes,
-      viabilityTestId: ViabilityTestId? = row.viabilityTestId,
-      withdrawnGrams: BigDecimal? = row.withdrawnGrams,
-      withdrawnQuantity: BigDecimal? = row.withdrawnQuantity,
-      withdrawnUnitsId: SeedQuantityUnits = row.withdrawnUnitsId ?: SeedQuantityUnits.Grams,
-      estimatedCount: Int? = row.estimatedCount,
-      estimatedWeightQuantity: BigDecimal? = row.estimatedWeightQuantity,
-      estimatedWeightUnitsId: SeedQuantityUnits? = row.estimatedWeightUnitsId,
-      batchId: BatchId? = row.batchId ?: inserted.batchId,
+      createdBy: UserId = inserted.userId,
+      createdTime: Instant = clock.instant(),
+      customPurposeId: WithdrawalCustomPurposeId? = null,
+      updatedTime: Instant = clock.instant(),
+      withdrawnBy: UserId = inserted.userId,
+      date: LocalDate = LocalDate.EPOCH,
+      accessionId: AccessionId = inserted.accessionId,
+      purpose: SeedbankWithdrawalPurpose? = null,
+      destination: String? = null,
+      staffResponsible: String? = null,
+      notes: String? = null,
+      viabilityTestId: ViabilityTestId? = null,
+      withdrawnGrams: BigDecimal? = null,
+      withdrawnQuantity: BigDecimal? = null,
+      withdrawnUnitsId: SeedQuantityUnits = SeedQuantityUnits.Grams,
+      estimatedCount: Long? = null,
+      estimatedWeightQuantity: BigDecimal? = null,
+      estimatedWeightUnitsId: SeedQuantityUnits? = null,
+      batchId: BatchId? = inserted.batchId,
   ): SeedbankWithdrawalId {
-    val rowWithDefaults =
-        row.copy(
+    val row =
+        SeedbankWithdrawalsRow(
             createdBy = createdBy,
             createdTime = createdTime,
+            customPurposeId = customPurposeId,
             updatedTime = updatedTime,
             withdrawnBy = withdrawnBy,
             date = date,
@@ -2127,23 +2675,22 @@ abstract class DatabaseBackedTest {
             batchId = batchId,
         )
 
-    withdrawalsDao.insert(rowWithDefaults)
+    withdrawalsDao.insert(row)
 
-    return rowWithDefaults.id!!.also { inserted.seedbankWithdrawalIds.add(it) }
+    return row.id!!.also { inserted.seedbankWithdrawalIds.add(it) }
   }
 
   fun insertBatchWithdrawal(
-      row: BatchWithdrawalsRow = BatchWithdrawalsRow(),
-      activeGrowthQuantityWithdrawn: Int = row.activeGrowthQuantityWithdrawn ?: 0,
-      batchId: BatchId = row.batchId ?: inserted.batchId,
-      destinationBatchId: BatchId? = row.destinationBatchId,
-      germinatingQuantityWithdrawn: Int = row.germinatingQuantityWithdrawn ?: 0,
-      hardeningOffQuantityWithdrawn: Int = row.hardeningOffQuantityWithdrawn ?: 0,
-      readyQuantityWithdrawn: Int = row.readyQuantityWithdrawn ?: 0,
-      withdrawalId: WithdrawalId = row.withdrawalId ?: inserted.withdrawalId,
+      activeGrowthQuantityWithdrawn: Int = 0,
+      batchId: BatchId = inserted.batchId,
+      destinationBatchId: BatchId? = null,
+      germinatingQuantityWithdrawn: Int = 0,
+      hardeningOffQuantityWithdrawn: Int = 0,
+      readyQuantityWithdrawn: Int = 0,
+      withdrawalId: WithdrawalId = inserted.withdrawalId,
   ) {
-    val rowWithDefaults =
-        row.copy(
+    val row =
+        BatchWithdrawalsRow(
             activeGrowthQuantityWithdrawn = activeGrowthQuantityWithdrawn,
             batchId = batchId,
             destinationBatchId = destinationBatchId,
@@ -2153,33 +2700,211 @@ abstract class DatabaseBackedTest {
             withdrawalId = withdrawalId,
         )
 
-    batchWithdrawalsDao.insert(rowWithDefaults)
+    batchWithdrawalsDao.insert(row)
+  }
+
+  var nextPlantingSeasonNumber: Int = 1
+
+  fun insertPlantingSeason(
+      createdBy: UserId = inserted.userId,
+      createdTime: Instant = clock.instant(),
+      endDate: LocalDate = LocalDate.EPOCH.plusDays(1),
+      modifiedBy: UserId = createdBy,
+      modifiedTime: Instant = createdTime,
+      name: String = "Season ${nextPlantingSeasonNumber++}",
+      plantingSiteId: PlantingSiteId = inserted.plantingSiteId,
+      startDate: LocalDate = LocalDate.EPOCH,
+      status: PlantingSeasonStatus = PlantingSeasonStatus.Upcoming,
+  ): PlantingSeasonId {
+    val row =
+        PlantingSeasonsRow(
+            createdBy = createdBy,
+            createdTime = createdTime,
+            endDate = endDate,
+            modifiedBy = modifiedBy,
+            modifiedTime = modifiedTime,
+            name = name,
+            plantingSiteId = plantingSiteId,
+            startDate = startDate,
+            statusId = status,
+        )
+
+    plantingSeasonsDao.insert(row)
+
+    return row.id!!.also { inserted.plantingSeasonIds.add(it) }
+  }
+
+  fun insertPlantingSeasonAllocatedSpecies(
+      createdBy: UserId = inserted.userId,
+      createdTime: Instant = clock.instant(),
+      modifiedBy: UserId = createdBy,
+      modifiedTime: Instant = createdTime,
+      plantingSeasonId: PlantingSeasonId = inserted.plantingSeasonId,
+      quantity: Int = 1,
+      speciesId: SpeciesId = inserted.speciesId,
+  ) {
+    val row =
+        PlantingSeasonAllocatedSpeciesRow(
+            createdBy = createdBy,
+            createdTime = createdTime,
+            modifiedBy = modifiedBy,
+            modifiedTime = modifiedTime,
+            plantingSeasonId = plantingSeasonId,
+            quantity = quantity,
+            speciesId = speciesId,
+        )
+
+    plantingSeasonAllocatedSpeciesDao.insert(row)
+  }
+
+  fun insertPlantingSeasonNotification(
+      plantingSeasonId: PlantingSeasonId = inserted.plantingSeasonId,
+      pageId: PlantingSeasonNotificationPage = PlantingSeasonNotificationPage.InventoryPlanning,
+      lastDismissedEventLogId: EventLogId,
+  ) {
+    val row =
+        PlantingSeasonNotificationsRow(
+            plantingSeasonId = plantingSeasonId,
+            pageId = pageId,
+            lastDismissedEventLogId = lastDismissedEventLogId,
+        )
+
+    plantingSeasonNotificationsDao.insert(row)
+  }
+
+  fun insertPlantingSeasonSpeciesTarget(
+      createdBy: UserId = inserted.userId,
+      createdTime: Instant = clock.instant(),
+      modifiedBy: UserId = createdBy,
+      modifiedTime: Instant = createdTime,
+      plantingSeasonId: PlantingSeasonId = inserted.plantingSeasonId,
+      quantity: Int = 1,
+      speciesId: SpeciesId = inserted.speciesId,
+      substratumId: SubstratumId = inserted.substratumId,
+  ) {
+    val row =
+        PlantingSeasonSpeciesTargetsRow(
+            createdBy = createdBy,
+            createdTime = createdTime,
+            modifiedBy = modifiedBy,
+            modifiedTime = modifiedTime,
+            plantingSeasonId = plantingSeasonId,
+            quantity = quantity,
+            speciesId = speciesId,
+            substratumId = substratumId,
+        )
+
+    plantingSeasonSpeciesTargetsDao.insert(row)
+  }
+
+  fun insertPlantingSeasonScheduledDate(
+      createdBy: UserId = inserted.userId,
+      createdTime: Instant = clock.instant(),
+      date: LocalDate = LocalDate.EPOCH,
+      modifiedBy: UserId = createdBy,
+      modifiedTime: Instant = createdTime,
+      plantingSeasonId: PlantingSeasonId = inserted.plantingSeasonId,
+  ): ScheduledPlantingDateId {
+    val row =
+        ScheduledPlantingDatesRow(
+            createdBy = createdBy,
+            createdTime = createdTime,
+            date = date,
+            modifiedBy = modifiedBy,
+            modifiedTime = modifiedTime,
+            plantingSeasonId = plantingSeasonId,
+        )
+
+    scheduledPlantingDatesDao.insert(row)
+
+    return row.id!!.also { inserted.scheduledPlantingDateIds.add(it) }
+  }
+
+  fun insertScheduledPlantingDateSpecies(
+      scheduledPlantingDateId: ScheduledPlantingDateId = inserted.scheduledPlantingDateId,
+      speciesId: SpeciesId = inserted.speciesId,
+      substratumId: SubstratumId = inserted.substratumId,
+      quantity: Int = 1,
+  ) {
+    val row =
+        ScheduledPlantingDateSpeciesRow(
+            scheduledPlantingDateId = scheduledPlantingDateId,
+            speciesId = speciesId,
+            substratumId = substratumId,
+            quantity = quantity,
+        )
+
+    scheduledPlantingDateSpeciesDao.insert(row)
+  }
+
+  fun insertPlantingDateRequest(
+      createdBy: UserId = inserted.userId,
+      createdTime: Instant = clock.instant(),
+      date: LocalDate = LocalDate.EPOCH,
+      manuallyFulfilled: Boolean = false,
+      modifiedBy: UserId = createdBy,
+      modifiedTime: Instant = createdTime,
+      notes: String? = null,
+      scheduledPlantingDateId: ScheduledPlantingDateId = inserted.scheduledPlantingDateId,
+      status: PlantingDateRequestStatus = PlantingDateRequestStatus.Pending,
+  ) {
+    val row =
+        PlantingDateRequestsRow(
+            createdBy = createdBy,
+            createdTime = createdTime,
+            date = date,
+            manuallyFulfilled = manuallyFulfilled,
+            modifiedBy = modifiedBy,
+            modifiedTime = modifiedTime,
+            notes = notes,
+            scheduledPlantingDateId = scheduledPlantingDateId,
+            statusId = status,
+        )
+
+    plantingDateRequestsDao.insert(row)
+  }
+
+  fun insertPlantingDateRequestSpecies(
+      scheduledPlantingDateId: ScheduledPlantingDateId = inserted.scheduledPlantingDateId,
+      quantity: Int = 1,
+      speciesId: SpeciesId = inserted.speciesId,
+      substratumId: SubstratumId = inserted.substratumId,
+  ) {
+    val row =
+        PlantingDateRequestSpeciesRow(
+            scheduledPlantingDateId = scheduledPlantingDateId,
+            quantity = quantity,
+            speciesId = speciesId,
+            substratumId = substratumId,
+        )
+
+    plantingDateRequestSpeciesDao.insert(row)
   }
 
   var nextPlantingSiteNumber: Int = 1
   private lateinit var lastPlantingSitesRow: PlantingSitesRow
 
   fun insertPlantingSite(
-      row: PlantingSitesRow = PlantingSitesRow(),
-      areaHa: BigDecimal? = row.areaHa,
-      x: Number? = null,
+      areaHa: BigDecimal? = null,
+      x: Number? = 0,
       y: Number? = if (x != null) 0 else null,
       width: Number = 3,
       height: Number = 2,
-      boundary: Geometry? = row.boundary,
-      createdBy: UserId = row.createdBy ?: currentUser().userId,
-      createdTime: Instant = row.createdTime ?: Instant.EPOCH,
-      exclusion: Geometry? = row.exclusion,
-      gridOrigin: Geometry? = row.gridOrigin,
-      organizationId: OrganizationId = row.organizationId ?: inserted.organizationId,
-      modifiedBy: UserId = row.modifiedBy ?: createdBy,
-      modifiedTime: Instant = row.modifiedTime ?: createdTime,
-      name: String = row.name ?: "Site ${nextPlantingSiteNumber++}",
-      timeZone: ZoneId? = row.timeZone,
-      projectId: ProjectId? = row.projectId,
-      countryCode: String? = row.countryCode,
+      boundary: Geometry? = null,
+      createdBy: UserId = inserted.userId,
+      createdTime: Instant = clock.instant(),
+      exclusion: Geometry? = null,
+      gridOrigin: Geometry? = null,
+      organizationId: OrganizationId = inserted.organizationId,
+      modifiedBy: UserId = createdBy,
+      modifiedTime: Instant = createdTime,
+      name: String = "Site ${nextPlantingSiteNumber++}",
+      timeZone: ZoneId? = null,
+      projectId: ProjectId? = null,
+      countryCode: String? = null,
       insertHistory: Boolean = true,
       survivalRateIncludesTempPlots: Boolean = false,
+      defaultPlotPrecisionLevel: PlotPrecisionLevel = PlotPrecisionLevel.Medium,
   ): PlantingSiteId {
     val effectiveBoundary =
         when {
@@ -2194,8 +2919,8 @@ abstract class DatabaseBackedTest {
           else -> null
         }
 
-    val rowWithDefaults =
-        row.copy(
+    val row =
+        PlantingSitesRow(
             areaHa = areaHa,
             boundary = effectiveBoundary,
             countryCode = countryCode,
@@ -2210,12 +2935,13 @@ abstract class DatabaseBackedTest {
             projectId = projectId,
             timeZone = timeZone,
             survivalRateIncludesTempPlots = survivalRateIncludesTempPlots,
+            defaultPlotPrecisionLevelId = defaultPlotPrecisionLevel,
         )
 
-    plantingSitesDao.insert(rowWithDefaults)
-    lastPlantingSitesRow = rowWithDefaults
+    plantingSitesDao.insert(row)
+    lastPlantingSitesRow = row
 
-    val plantingSiteId = rowWithDefaults.id!!
+    val plantingSiteId = row.id!!
     inserted.plantingSiteIds.add(plantingSiteId)
 
     if (insertHistory && effectiveBoundary != null) {
@@ -2247,113 +2973,232 @@ abstract class DatabaseBackedTest {
 
     plantingSiteHistoriesDao.insert(row)
 
-    return row.id!!.also { inserted.plantingSiteHistoryIds.add(it) }
-  }
-
-  fun insertPlantingSeason(
-      timeZone: ZoneId = ZoneOffset.UTC,
-      endDate: LocalDate = LocalDate.EPOCH.plusDays(1),
-      endTime: Instant = endDate.plusDays(1).toInstant(timeZone),
-      isActive: Boolean = false,
-      plantingSiteId: PlantingSiteId = inserted.plantingSiteId,
-      startDate: LocalDate = LocalDate.EPOCH,
-      startTime: Instant = startDate.toInstant(timeZone),
-  ): PlantingSeasonId {
-    val row =
-        PlantingSeasonsRow(
-            endDate = endDate,
-            endTime = endTime,
-            isActive = isActive,
-            plantingSiteId = plantingSiteId,
-            startDate = startDate,
-            startTime = startTime,
-        )
-
-    plantingSeasonsDao.insert(row)
-
-    return row.id!!.also { inserted.plantingSeasonIds.add(it) }
+    return row.id!!.also {
+      inserted.plantingSiteHistoryIds.add(it)
+      inserted.plantingSiteHistoryIdsByPlantingSiteId
+          .getOrPut(plantingSiteId) { mutableListOf() }
+          .add(it)
+    }
   }
 
   fun insertPlantingSiteNotification(
-      row: PlantingSiteNotificationsRow = PlantingSiteNotificationsRow(),
-      number: Int = row.notificationNumber ?: 1,
-      plantingSiteId: PlantingSiteId = row.plantingSiteId ?: inserted.plantingSiteId,
-      sentTime: Instant = row.sentTime ?: Instant.EPOCH,
+      number: Int = 1,
+      plantingSiteId: PlantingSiteId = inserted.plantingSiteId,
+      sentTime: Instant = clock.instant(),
       type: NotificationType,
   ): PlantingSiteNotificationId {
-    val rowWithDefaults =
-        row.copy(
+    val row =
+        PlantingSiteNotificationsRow(
             notificationNumber = number,
             notificationTypeId = type,
             plantingSiteId = plantingSiteId,
             sentTime = sentTime,
         )
 
-    plantingSiteNotificationsDao.insert(rowWithDefaults)
+    plantingSiteNotificationsDao.insert(row)
 
-    return rowWithDefaults.id!!.also { inserted.plantingSiteNotificationIds.add(it) }
+    return row.id!!.also { inserted.plantingSiteNotificationIds.add(it) }
+  }
+
+  fun insertSimplifiedPlantingSite(
+      plantingSiteId: PlantingSiteId = inserted.plantingSiteId,
+      boundary: Geometry = lastPlantingSitesRow.boundary ?: point(1),
+      exclusion: Geometry? = lastPlantingSitesRow.exclusion,
+  ) {
+    val row =
+        SimplifiedPlantingSitesRow(
+            plantingSiteId = plantingSiteId,
+            boundary = boundary,
+            exclusion = exclusion,
+        )
+
+    simplifiedPlantingSitesDao.insert(row)
+  }
+
+  fun insertSimplifiedPlantingSiteHistory(
+      plantingSiteHistoryId: PlantingSiteHistoryId = inserted.plantingSiteHistoryId,
+      boundary: Geometry = lastPlantingSitesRow.boundary ?: point(1),
+      exclusion: Geometry? = lastPlantingSitesRow.exclusion,
+  ) {
+    val row =
+        SimplifiedPlantingSiteHistoriesRow(
+            plantingSiteHistoryId = plantingSiteHistoryId,
+            boundary = boundary,
+            exclusion = exclusion,
+        )
+
+    simplifiedPlantingSiteHistoriesDao.insert(row)
+  }
+
+  fun insertSimplifiedStratum(
+      stratumId: StratumId = inserted.stratumId,
+      boundary: Geometry = lastStrataRow.boundary ?: point(1),
+  ) {
+    val row =
+        SimplifiedStrataRow(
+            stratumId = stratumId,
+            boundary = boundary,
+        )
+
+    simplifiedStrataDao.insert(row)
+  }
+
+  fun insertSimplifiedStratumHistory(
+      stratumHistoryId: StratumHistoryId = inserted.stratumHistoryId,
+      boundary: Geometry = lastStrataRow.boundary ?: point(1),
+  ) {
+    val row =
+        SimplifiedStratumHistoriesRow(
+            stratumHistoryId = stratumHistoryId,
+            boundary = boundary,
+        )
+
+    simplifiedStratumHistoriesDao.insert(row)
+  }
+
+  fun insertSimplifiedSubstratum(
+      substratumId: SubstratumId = inserted.substratumId,
+      boundary: Geometry = lastSubstrataRow.boundary ?: point(1),
+  ) {
+    val row =
+        SimplifiedSubstrataRow(
+            substratumId = substratumId,
+            boundary = boundary,
+        )
+
+    simplifiedSubstrataDao.insert(row)
+  }
+
+  fun insertSimplifiedSubstratumHistory(
+      substratumHistoryId: SubstratumHistoryId = inserted.substratumHistoryId,
+      boundary: Geometry = lastSubstrataRow.boundary ?: point(1),
+  ) {
+    val row =
+        SimplifiedSubstratumHistoriesRow(
+            substratumHistoryId = substratumHistoryId,
+            boundary = boundary,
+        )
+
+    simplifiedSubstratumHistoriesDao.insert(row)
   }
 
   private var nextStratumNumber: Int = 1
   private lateinit var lastStrataRow: StrataRow
 
+  fun boundaryInPlotUnits(width: Number, height: Number, x: Number = 0, y: Number = 0) =
+      rectangle(
+          width.toDouble() * MONITORING_PLOT_SIZE,
+          height.toDouble() * MONITORING_PLOT_SIZE,
+          x.toDouble() * MONITORING_PLOT_SIZE,
+          y.toDouble() * MONITORING_PLOT_SIZE,
+      )
+
   fun insertStratum(
-      row: StrataRow = StrataRow(),
-      areaHa: BigDecimal = row.areaHa ?: BigDecimal.TEN,
+      areaHa: BigDecimal = BigDecimal.TEN,
       x: Number = 0,
       y: Number = 0,
       width: Number = 3,
       height: Number = 2,
-      boundary: Geometry =
-          row.boundary
-              ?: rectangle(
-                  width.toDouble() * MONITORING_PLOT_SIZE,
-                  height.toDouble() * MONITORING_PLOT_SIZE,
-                  x.toDouble() * MONITORING_PLOT_SIZE,
-                  y.toDouble() * MONITORING_PLOT_SIZE,
-              ),
-      createdBy: UserId = row.createdBy ?: currentUser().userId,
-      createdTime: Instant = row.createdTime ?: Instant.EPOCH,
-      errorMargin: BigDecimal = row.errorMargin ?: StratumModel.DEFAULT_ERROR_MARGIN,
-      plantingSiteId: PlantingSiteId = row.plantingSiteId ?: inserted.plantingSiteId,
-      modifiedBy: UserId = row.modifiedBy ?: createdBy,
-      modifiedTime: Instant = row.modifiedTime ?: createdTime,
-      name: String = row.name ?: "S${nextStratumNumber++}",
-      numPermanentPlots: Int = row.numPermanentPlots ?: StratumModel.DEFAULT_NUM_PERMANENT_PLOTS,
-      numTemporaryPlots: Int = row.numTemporaryPlots ?: StratumModel.DEFAULT_NUM_TEMPORARY_PLOTS,
-      stableId: Any = row.name ?: name,
-      studentsT: BigDecimal = row.studentsT ?: StratumModel.DEFAULT_STUDENTS_T,
-      targetPlantingDensity: BigDecimal? = row.targetPlantingDensity,
-      variance: BigDecimal = row.variance ?: StratumModel.DEFAULT_VARIANCE,
+      boundary: Geometry = boundaryInPlotUnits(width, height, x, y),
+      createdBy: UserId = inserted.userId,
+      createdTime: Instant = clock.instant(),
+      initialPlantingDensity: BigDecimal? = null,
+      plantingSiteId: PlantingSiteId = inserted.plantingSiteId,
+      modifiedBy: UserId = createdBy,
+      modifiedTime: Instant = createdTime,
+      name: String = "S${nextStratumNumber++}",
+      plantErrorMargin: BigDecimal = StratumModel.DEFAULT_ERROR_MARGIN,
+      plantNumPermanentPlots: Int = StratumModel.DEFAULT_NUM_PERMANENT_PLOTS,
+      plantNumTemporaryPlots: Int = StratumModel.DEFAULT_NUM_TEMPORARY_PLOTS,
+      plantStudentsT: BigDecimal = StratumModel.DEFAULT_STUDENTS_T,
+      plantVariance: BigDecimal = StratumModel.DEFAULT_VARIANCE,
+      baselineErrorMargin: BigDecimal = plantErrorMargin,
+      baselineNumTemporaryPlots: Int = plantNumPermanentPlots + plantNumTemporaryPlots,
+      baselineStudentsT: BigDecimal = plantStudentsT,
+      baselineVariance: BigDecimal = plantVariance,
+      biomassErrorMargin: BigDecimal = plantErrorMargin,
+      biomassNumPermanentPlots: Int = plantNumPermanentPlots,
+      biomassNumTemporaryPlots: Int = plantNumTemporaryPlots,
+      biomassStudentsT: BigDecimal = plantStudentsT,
+      biomassVariance: BigDecimal = plantVariance,
+      stableId: Any = name,
+      targetPlantDensity: BigDecimal? = null,
       insertHistory: Boolean = true,
-      boundaryModifiedBy: UserId = row.boundaryModifiedBy ?: modifiedBy,
-      boundaryModifiedTime: Instant = row.boundaryModifiedTime ?: modifiedTime,
+      boundaryModifiedBy: UserId = modifiedBy,
+      boundaryModifiedTime: Instant = modifiedTime,
+      plantPlotSelectionMode: PlotSelectionMode = PlotSelectionMode.PrecisionLevel,
+      biomassPlotSelectionMode: PlotSelectionMode = plantPlotSelectionMode,
+      baselinePlotSelectionMode: PlotSelectionMode = plantPlotSelectionMode,
+      plantPlotPrecisionLevel: PlotPrecisionLevel? =
+          if (plantPlotSelectionMode == PlotSelectionMode.PrecisionLevel) PlotPrecisionLevel.Medium
+          else null,
+      biomassPlotPrecisionLevel: PlotPrecisionLevel? =
+          if (biomassPlotSelectionMode == PlotSelectionMode.PrecisionLevel)
+              plantPlotPrecisionLevel ?: PlotPrecisionLevel.Medium
+          else null,
+      baselinePlotPrecisionLevel: PlotPrecisionLevel? =
+          if (baselinePlotSelectionMode == PlotSelectionMode.PrecisionLevel)
+              plantPlotPrecisionLevel ?: PlotPrecisionLevel.Medium
+          else null,
   ): StratumId {
-    val rowWithDefaults =
-        row.copy(
+    val row =
+        StrataRow(
             areaHa = areaHa,
             boundary = boundary,
             boundaryModifiedBy = boundaryModifiedBy,
             boundaryModifiedTime = boundaryModifiedTime,
             createdBy = createdBy,
             createdTime = createdTime,
-            errorMargin = errorMargin,
+            initialPlantingDensity = initialPlantingDensity,
             modifiedBy = modifiedBy,
             modifiedTime = modifiedTime,
             name = name,
-            numPermanentPlots = numPermanentPlots,
-            numTemporaryPlots = numTemporaryPlots,
             plantingSiteId = plantingSiteId,
             stableId = StableId("$stableId"),
-            studentsT = studentsT,
-            targetPlantingDensity = targetPlantingDensity,
-            variance = variance,
+            targetPlantDensity = targetPlantDensity,
         )
 
-    strataDao.insert(rowWithDefaults)
-    lastStrataRow = rowWithDefaults
+    strataDao.insert(row)
+    lastStrataRow = row
 
-    val stratumId = rowWithDefaults.id!!
+    val stratumId = row.id!!
+    dslContext
+        .batchInsert(
+            StratumPlotSelectionParametersRecord(
+                stratumId = stratumId,
+                observationTypeId = ObservationType.Monitoring,
+                plotSelectionModeId = plantPlotSelectionMode,
+                plotPrecisionLevelId = plantPlotPrecisionLevel,
+                errorMargin = plantErrorMargin,
+                numPermanentPlots = plantNumPermanentPlots,
+                numTemporaryPlots = plantNumTemporaryPlots,
+                studentsT = plantStudentsT,
+                variance = plantVariance,
+            ),
+            StratumPlotSelectionParametersRecord(
+                stratumId = stratumId,
+                observationTypeId = ObservationType.BiomassMeasurements,
+                plotSelectionModeId = biomassPlotSelectionMode,
+                plotPrecisionLevelId = biomassPlotPrecisionLevel,
+                errorMargin = biomassErrorMargin,
+                numPermanentPlots = biomassNumPermanentPlots,
+                numTemporaryPlots = biomassNumTemporaryPlots,
+                studentsT = biomassStudentsT,
+                variance = biomassVariance,
+            ),
+            StratumPlotSelectionParametersRecord(
+                stratumId = stratumId,
+                observationTypeId = ObservationType.BaselineSurvey,
+                plotSelectionModeId = baselinePlotSelectionMode,
+                plotPrecisionLevelId = baselinePlotPrecisionLevel,
+                errorMargin = baselineErrorMargin,
+                numPermanentPlots = 0,
+                numTemporaryPlots = baselineNumTemporaryPlots,
+                studentsT = baselineStudentsT,
+                variance = baselineVariance,
+            ),
+        )
+        .execute()
     inserted.stratumIds.add(stratumId)
 
     if (insertHistory && inserted.plantingSiteHistoryIds.isNotEmpty()) {
@@ -2383,42 +3228,43 @@ abstract class DatabaseBackedTest {
 
     stratumHistoriesDao.insert(row)
 
-    return row.id!!.also { inserted.stratumHistoryIds.add(it) }
+    return row.id!!.also {
+      inserted.stratumHistoryIds.add(it)
+      inserted.stratumHistoryIdsByStratumId.getOrPut(stratumId) { mutableListOf() }.add(it)
+    }
   }
 
   private var nextSubstratumNumber: Int = 1
   private lateinit var lastSubstrataRow: SubstrataRow
 
   fun insertSubstratum(
-      row: SubstrataRow = SubstrataRow(),
-      areaHa: BigDecimal = row.areaHa ?: BigDecimal.ONE,
+      areaHa: BigDecimal = BigDecimal.ONE,
       x: Number = 0,
       y: Number = 0,
       width: Number = 3,
       height: Number = 2,
       boundary: Geometry =
-          row.boundary
-              ?: rectangle(
-                  width.toDouble() * MONITORING_PLOT_SIZE,
-                  height.toDouble() * MONITORING_PLOT_SIZE,
-                  x.toDouble() * MONITORING_PLOT_SIZE,
-                  y.toDouble() * MONITORING_PLOT_SIZE,
-              ),
-      createdBy: UserId = row.createdBy ?: currentUser().userId,
-      createdTime: Instant = row.createdTime ?: Instant.EPOCH,
-      observedTime: Instant? = row.observedTime,
-      plantingCompletedTime: Instant? = row.plantingCompletedTime,
-      plantingSiteId: PlantingSiteId = row.plantingSiteId ?: inserted.plantingSiteId,
-      stratumId: StratumId = row.stratumId ?: inserted.stratumId,
-      modifiedBy: UserId = row.modifiedBy ?: createdBy,
-      modifiedTime: Instant = row.modifiedTime ?: createdTime,
-      name: String = row.name ?: "${nextSubstratumNumber++}",
+          rectangle(
+              width.toDouble() * MONITORING_PLOT_SIZE,
+              height.toDouble() * MONITORING_PLOT_SIZE,
+              x.toDouble() * MONITORING_PLOT_SIZE,
+              y.toDouble() * MONITORING_PLOT_SIZE,
+          ),
+      createdBy: UserId = inserted.userId,
+      createdTime: Instant = clock.instant(),
+      observedTime: Instant? = null,
+      plantingCompletedTime: Instant? = null,
+      plantingSiteId: PlantingSiteId = inserted.plantingSiteId,
+      stratumId: StratumId = inserted.stratumId,
+      modifiedBy: UserId = createdBy,
+      modifiedTime: Instant = createdTime,
+      name: String = "${nextSubstratumNumber++}",
       fullName: String = "${lastStrataRow.name}-$name",
-      stableId: Any = row.fullName ?: fullName,
+      stableId: Any = fullName,
       insertHistory: Boolean = true,
   ): SubstratumId {
-    val rowWithDefaults =
-        row.copy(
+    val row =
+        SubstrataRow(
             areaHa = areaHa,
             boundary = boundary,
             createdBy = createdBy,
@@ -2434,10 +3280,10 @@ abstract class DatabaseBackedTest {
             stableId = StableId("$stableId"),
         )
 
-    substrataDao.insert(rowWithDefaults)
-    lastSubstrataRow = rowWithDefaults
+    substrataDao.insert(row)
+    lastSubstrataRow = row
 
-    val substratumId = rowWithDefaults.id!!
+    val substratumId = row.id!!
     inserted.substratumIds.add(substratumId)
 
     if (insertHistory && inserted.stratumHistoryIds.isNotEmpty()) {
@@ -2469,14 +3315,21 @@ abstract class DatabaseBackedTest {
 
     substratumHistoriesDao.insert(row)
 
-    return row.id!!.also { inserted.substratumHistoryIds.add(it) }
+    return row.id!!.also {
+      inserted.substratumHistoryIds.add(it)
+      if (substratumId != null) {
+        inserted.substratumHistoryIdsBySubstratumId
+            .getOrPut(substratumId) { mutableListOf() }
+            .add(it)
+      }
+    }
   }
 
   private var nextModuleNumber: Int = 1
 
   fun insertModule(
-      createdBy: UserId = currentUser().userId,
-      createdTime: Instant = Instant.EPOCH,
+      createdBy: UserId = inserted.userId,
+      createdTime: Instant = clock.instant(),
       name: String = "Module $nextModuleNumber",
       position: Int = nextModuleNumber,
       overview: String? = null,
@@ -2485,7 +3338,7 @@ abstract class DatabaseBackedTest {
       workshopDescription: String? = null,
       oneOnOneSessionDescription: String? = null,
       additionalResources: String? = null,
-      phase: CohortPhase = CohortPhase.Phase1FeasibilityStudy,
+      phase: AcceleratorPhase = AcceleratorPhase.Phase1FeasibilityStudy,
   ): ModuleId {
     nextModuleNumber++
 
@@ -2515,37 +3368,34 @@ abstract class DatabaseBackedTest {
   private lateinit var lastMonitoringPlotsRow: MonitoringPlotsRow
 
   fun insertMonitoringPlot(
-      row: MonitoringPlotsRow = MonitoringPlotsRow(),
       x: Number = 0,
       y: Number = 0,
-      elevationMeters: BigDecimal? = row.elevationMeters,
-      sizeMeters: Int = row.sizeMeters ?: MONITORING_PLOT_SIZE_INT,
+      elevationMeters: BigDecimal? = null,
+      sizeMeters: Int = MONITORING_PLOT_SIZE_INT,
       boundary: Polygon =
-          (row.boundary as? Polygon)
-              ?: rectanglePolygon(
-                  sizeMeters,
-                  sizeMeters,
-                  x.toDouble() * sizeMeters.toDouble(),
-                  y.toDouble() * sizeMeters.toDouble(),
-              ),
-      createdBy: UserId = row.createdBy ?: currentUser().userId,
-      createdTime: Instant = row.createdTime ?: Instant.EPOCH,
-      isAdHoc: Boolean = row.isAdHoc ?: false,
-      isAvailable: Boolean = row.isAvailable ?: true,
-      modifiedBy: UserId = row.modifiedBy ?: createdBy,
-      modifiedTime: Instant = row.modifiedTime ?: createdTime,
-      organizationId: OrganizationId = row.organizationId ?: inserted.organizationId,
-      permanentIndex: Int? = row.permanentIndex,
-      plantingSiteId: PlantingSiteId = row.plantingSiteId ?: inserted.plantingSiteId,
-      substratumId: SubstratumId? = row.substratumId ?: inserted.substratumIds.lastOrNull(),
+          rectanglePolygon(
+              sizeMeters,
+              sizeMeters,
+              x.toDouble() * sizeMeters.toDouble(),
+              y.toDouble() * sizeMeters.toDouble(),
+          ),
+      createdBy: UserId = inserted.userId,
+      createdTime: Instant = clock.instant(),
+      isAdHoc: Boolean = false,
+      isAvailable: Boolean = true,
+      modifiedBy: UserId = createdBy,
+      modifiedTime: Instant = createdTime,
+      organizationId: OrganizationId = inserted.organizationId,
+      permanentIndex: Int? = null,
+      plantingSiteId: PlantingSiteId = inserted.plantingSiteId,
+      substratumId: SubstratumId? = inserted.substratumIds.lastOrNull(),
       plotNumber: Long =
-          row.plotNumber
-              ?: IdentifierGenerator(TestClock(), dslContext)
-                  .generateNumericIdentifier(organizationId, NumericIdentifierType.PlotNumber),
+          IdentifierGenerator(clock, dslContext)
+              .generateNumericIdentifier(organizationId, NumericIdentifierType.PlotNumber),
       insertHistory: Boolean = true,
   ): MonitoringPlotId {
-    val rowWithDefaults =
-        row.copy(
+    val row =
+        MonitoringPlotsRow(
             boundary = boundary,
             createdBy = createdBy,
             createdTime = createdTime,
@@ -2562,10 +3412,10 @@ abstract class DatabaseBackedTest {
             sizeMeters = sizeMeters,
         )
 
-    monitoringPlotsDao.insert(rowWithDefaults)
-    lastMonitoringPlotsRow = rowWithDefaults
+    monitoringPlotsDao.insert(row)
+    lastMonitoringPlotsRow = row
 
-    val monitoringPlotId = rowWithDefaults.id!!
+    val monitoringPlotId = row.id!!
     inserted.monitoringPlotIds.add(monitoringPlotId)
 
     if (insertHistory && inserted.plantingSiteHistoryIds.isNotEmpty()) {
@@ -2599,7 +3449,12 @@ abstract class DatabaseBackedTest {
 
     monitoringPlotHistoriesDao.insert(row)
 
-    return row.id!!.also { inserted.monitoringPlotHistoryIds.add(it) }
+    return row.id!!.also {
+      inserted.monitoringPlotHistoryIds.add(it)
+      inserted.monitoringPlotHistoryIdsByMonitoringPlotId
+          .getOrPut(monitoringPlotId) { mutableListOf() }
+          .add(it)
+    }
   }
 
   fun insertMonitoringPlotOverlap(
@@ -2610,75 +3465,118 @@ abstract class DatabaseBackedTest {
   }
 
   fun insertDisclaimer(
-      row: DisclaimersRow = DisclaimersRow(),
-      content: String = row.content ?: "Disclaimer",
-      effectiveOn: Instant = row.effectiveOn ?: Instant.EPOCH,
+      content: String = "Disclaimer",
+      effectiveOn: Instant = clock.instant(),
   ): DisclaimerId {
-    val rowWithDefaults =
-        row.copy(
+    val row =
+        DisclaimersRow(
             content = content,
             effectiveOn = effectiveOn,
         )
 
-    disclaimersDao.insert(rowWithDefaults)
+    disclaimersDao.insert(row)
 
-    return rowWithDefaults.id!!.also { inserted.disclaimerIds.add(it) }
+    return row.id!!.also { inserted.disclaimerIds.add(it) }
   }
 
   private var nextDraftPlantingSiteNumber = 1
 
   fun insertDraftPlantingSite(
-      row: DraftPlantingSitesRow = DraftPlantingSitesRow(),
-      createdBy: UserId = row.createdBy ?: currentUser().userId,
-      createdTime: Instant = row.createdTime ?: Instant.EPOCH,
-      data: ArbitraryJsonObject = row.data ?: JSONB.valueOf("{}"),
-      description: String? = row.description,
-      modifiedBy: UserId = row.modifiedBy ?: createdBy,
-      modifiedTime: Instant = row.modifiedTime ?: createdTime,
-      name: String = row.name ?: "Draft site ${nextDraftPlantingSiteNumber++}",
-      numSubstrata: Int? = row.numSubstrata,
-      numStrata: Int? = row.numStrata,
-      organizationId: OrganizationId = row.organizationId ?: inserted.organizationId,
-      projectId: ProjectId? = row.projectId,
-      timeZone: ZoneId? = row.timeZone,
+      createdBy: UserId = inserted.userId,
+      createdTime: Instant = clock.instant(),
+      boundary: Geometry? = null,
+      boundarySource: String? = null,
+      description: String? = null,
+      exclusion: Geometry? = null,
+      modifiedBy: UserId = createdBy,
+      modifiedTime: Instant = createdTime,
+      name: String = "Draft site ${nextDraftPlantingSiteNumber++}",
+      organizationId: OrganizationId = inserted.organizationId,
+      projectId: ProjectId? = null,
+      siteEditStep: String? = null,
+      siteType: DraftPlantingSiteType = DraftPlantingSiteType.Detailed,
+      timeZone: ZoneId? = null,
   ): DraftPlantingSiteId {
-    val rowWithDefaults =
-        row.copy(
+    val row =
+        DraftPlantingSitesRow(
             createdBy = createdBy,
             createdTime = createdTime,
-            data = data,
+            boundary = boundary,
+            boundarySource = boundarySource,
             description = description,
+            exclusion = exclusion,
             modifiedBy = modifiedBy,
             modifiedTime = modifiedTime,
             name = name,
-            numSubstrata = numSubstrata,
-            numStrata = numStrata,
             organizationId = organizationId,
             projectId = projectId,
+            siteEditStep = siteEditStep,
+            siteTypeId = siteType,
             timeZone = timeZone,
         )
 
-    draftPlantingSitesDao.insert(rowWithDefaults)
+    draftPlantingSitesDao.insert(row)
 
-    return rowWithDefaults.id!!.also { inserted.draftPlantingSiteIds.add(it) }
+    return row.id!!.also { inserted.draftPlantingSiteIds.add(it) }
+  }
+
+  private var nextDraftStratumNumber = 1
+
+  fun insertDraftStratum(
+      draftPlantingSiteId: DraftPlantingSiteId = inserted.draftPlantingSiteId,
+      name: String = "Stratum ${nextDraftStratumNumber++}",
+      boundary: Geometry = rectangle(100),
+      initialPlantingDensity: BigDecimal = BigDecimal(1500),
+  ): DraftStratumId {
+    val row =
+        DraftStrataRow(
+            boundary = boundary,
+            draftPlantingSiteId = draftPlantingSiteId,
+            initialPlantingDensity = initialPlantingDensity,
+            name = name,
+        )
+
+    draftStrataDao.insert(row)
+
+    return row.id!!.also { inserted.draftStratumIds.add(it) }
+  }
+
+  private var nextDraftSubstratumNumber = 1
+
+  fun insertDraftSubstratum(
+      draftStratumId: DraftStratumId = inserted.draftStratumId,
+      name: String = "Substratum ${nextDraftSubstratumNumber++}",
+      boundary: Geometry = rectangle(100),
+  ): DraftSubstratumId {
+    val row =
+        DraftSubstrataRow(
+            boundary = boundary,
+            draftStratumId = draftStratumId,
+            name = name,
+        )
+
+    draftSubstrataDao.insert(row)
+
+    return row.id!!.also { inserted.draftSubstratumIds.add(it) }
   }
 
   fun insertDelivery(
-      row: DeliveriesRow = DeliveriesRow(),
-      createdBy: UserId = row.createdBy ?: currentUser().userId,
-      createdTime: Instant = row.createdTime ?: Instant.EPOCH,
-      modifiedBy: UserId = row.modifiedBy ?: createdBy,
-      modifiedTime: Instant = row.modifiedTime ?: createdTime,
-      plantingSiteId: PlantingSiteId = row.plantingSiteId ?: inserted.plantingSiteId,
-      withdrawalId: WithdrawalId = row.withdrawalId ?: inserted.withdrawalId,
+      createdBy: UserId = inserted.userId,
+      createdTime: Instant = clock.instant(),
+      modifiedBy: UserId = createdBy,
+      modifiedTime: Instant = createdTime,
+      plantingSiteId: PlantingSiteId = inserted.plantingSiteId,
+      reassignedFromDeliveryId: DeliveryId? = null,
+      withdrawalId: WithdrawalId = inserted.withdrawalId,
   ): DeliveryId {
     val rowWithDetails =
-        row.copy(
+        DeliveriesRow(
             createdBy = createdBy,
             createdTime = createdTime,
             modifiedBy = modifiedBy,
             modifiedTime = modifiedTime,
             plantingSiteId = plantingSiteId,
+            reassignedFromDeliveryId = reassignedFromDeliveryId,
             withdrawalId = withdrawalId,
         )
 
@@ -2688,18 +3586,17 @@ abstract class DatabaseBackedTest {
   }
 
   fun insertPlanting(
-      row: PlantingsRow = PlantingsRow(),
-      createdBy: UserId = row.createdBy ?: currentUser().userId,
-      createdTime: Instant = row.createdTime ?: Instant.EPOCH,
-      deliveryId: DeliveryId = row.deliveryId ?: inserted.deliveryId,
-      numPlants: Int = row.numPlants ?: 1,
-      plantingSiteId: PlantingSiteId = row.plantingSiteId ?: inserted.plantingSiteId,
-      plantingTypeId: PlantingType = row.plantingTypeId ?: PlantingType.Delivery,
-      substratumId: SubstratumId? = row.substratumId ?: inserted.substratumIds.lastOrNull(),
-      speciesId: SpeciesId = row.speciesId ?: inserted.speciesId,
+      createdBy: UserId = inserted.userId,
+      createdTime: Instant = clock.instant(),
+      deliveryId: DeliveryId = inserted.deliveryId,
+      numPlants: Int = 1,
+      plantingSiteId: PlantingSiteId = inserted.plantingSiteId,
+      plantingTypeId: PlantingType = PlantingType.Delivery,
+      substratumId: SubstratumId? = inserted.substratumIds.lastOrNull(),
+      speciesId: SpeciesId = inserted.speciesId,
   ): PlantingId {
-    val rowWithDefaults =
-        row.copy(
+    val row =
+        PlantingsRow(
             createdBy = createdBy,
             createdTime = createdTime,
             deliveryId = deliveryId,
@@ -2710,23 +3607,35 @@ abstract class DatabaseBackedTest {
             speciesId = speciesId,
         )
 
-    plantingsDao.insert(rowWithDefaults)
+    plantingsDao.insert(row)
 
-    return rowWithDefaults.id!!.also { inserted.plantingIds.add(it) }
+    return row.id!!.also { inserted.plantingIds.add(it) }
   }
 
   fun insertPlantingSitePopulation(
       plantingSiteId: PlantingSiteId = inserted.plantingSiteId,
       speciesId: SpeciesId = inserted.speciesId,
       totalPlants: Int = 1,
-      plantsSinceLastObservation: Int = totalPlants,
   ) {
     plantingSitePopulationsDao.insert(
         PlantingSitePopulationsRow(
             plantingSiteId = plantingSiteId,
             speciesId = speciesId,
             totalPlants = totalPlants,
-            plantsSinceLastObservation = plantsSinceLastObservation,
+        )
+    )
+  }
+
+  fun insertPlantingSiteSpeciesTarget(
+      plantingSiteId: PlantingSiteId = inserted.plantingSiteId,
+      speciesId: SpeciesId = inserted.speciesId,
+      targetPlants: Long? = null,
+  ) {
+    plantingSiteSpeciesTargetsDao.insert(
+        PlantingSiteSpeciesTargetsRow(
+            plantingSiteId = plantingSiteId,
+            speciesId = speciesId,
+            targetPlants = targetPlants,
         )
     )
   }
@@ -2735,14 +3644,12 @@ abstract class DatabaseBackedTest {
       substratumId: SubstratumId = inserted.substratumId,
       speciesId: SpeciesId = inserted.speciesId,
       totalPlants: Int = 1,
-      plantsSinceLastObservation: Int = totalPlants,
   ) {
     substratumPopulationsDao.insert(
         SubstratumPopulationsRow(
             substratumId = substratumId,
             speciesId = speciesId,
             totalPlants = totalPlants,
-            plantsSinceLastObservation = plantsSinceLastObservation,
         )
     )
   }
@@ -2751,43 +3658,53 @@ abstract class DatabaseBackedTest {
       stratumId: StratumId = inserted.stratumId,
       speciesId: SpeciesId = inserted.speciesId,
       totalPlants: Int = 1,
-      plantsSinceLastObservation: Int = totalPlants,
   ) {
     stratumPopulationsDao.insert(
         StratumPopulationsRow(
             stratumId = stratumId,
             speciesId = speciesId,
             totalPlants = totalPlants,
-            plantsSinceLastObservation = plantsSinceLastObservation,
+        )
+    )
+  }
+
+  fun insertStratumSpeciesTarget(
+      plantingSiteId: PlantingSiteId = inserted.plantingSiteId,
+      stratumId: StratumId = inserted.stratumId,
+      speciesId: SpeciesId = inserted.speciesId,
+  ) {
+    stratumSpeciesTargetsDao.insert(
+        StratumSpeciesTargetsRow(
+            plantingSiteId = plantingSiteId,
+            stratumId = stratumId,
+            speciesId = speciesId,
         )
     )
   }
 
   fun insertSeedFundReport(
-      row: SeedFundReportsRow = SeedFundReportsRow(),
-      body: String = row.body?.data() ?: """{"version":"1","organizationName":"org"}""",
-      lockedBy: UserId? = row.lockedBy,
-      lockedTime: Instant? = row.lockedTime ?: lockedBy?.let { Instant.EPOCH },
-      organizationId: OrganizationId = row.organizationId ?: inserted.organizationId,
-      projectId: ProjectId? = row.projectId,
-      projectName: String? = row.projectName,
-      quarter: Int = row.quarter ?: 1,
-      submittedBy: UserId? = row.submittedBy,
-      submittedTime: Instant? = row.submittedTime ?: submittedBy?.let { Instant.EPOCH },
+      body: String = """{"version":"1","organizationName":"org"}""",
+      lockedBy: UserId? = null,
+      lockedTime: Instant? = lockedBy?.let { clock.instant() },
+      organizationId: OrganizationId = inserted.organizationId,
+      projectId: ProjectId? = null,
+      projectName: String? = null,
+      quarter: Int = 1,
+      submittedBy: UserId? = null,
+      submittedTime: Instant? = submittedBy?.let { clock.instant() },
       status: SeedFundReportStatus =
-          row.statusId
-              ?: when {
-                lockedBy != null -> SeedFundReportStatus.Locked
-                submittedBy != null -> SeedFundReportStatus.Submitted
-                else -> SeedFundReportStatus.New
-              },
-      year: Int = row.year ?: 1970,
+          when {
+            lockedBy != null -> SeedFundReportStatus.Locked
+            submittedBy != null -> SeedFundReportStatus.Submitted
+            else -> SeedFundReportStatus.New
+          },
+      year: Int = 1970,
   ): SeedFundReportId {
     val projectNameWithDefault =
         projectName ?: projectId?.let { projectsDao.fetchOneById(it)?.name }
 
-    val rowWithDefaults =
-        row.copy(
+    val row =
+        SeedFundReportsRow(
             body = JSONB.jsonb(body),
             lockedBy = lockedBy,
             lockedTime = lockedTime,
@@ -2801,35 +3718,89 @@ abstract class DatabaseBackedTest {
             year = year,
         )
 
-    seedFundReportsDao.insert(rowWithDefaults)
+    seedFundReportsDao.insert(row)
 
-    return rowWithDefaults.id!!.also { inserted.seedFundReportIds.add(it) }
+    return row.id!!.also { inserted.seedFundReportIds.add(it) }
   }
 
-  fun insertStandardMetric(
-      row: StandardMetricsRow = StandardMetricsRow(),
-      component: MetricComponent = row.componentId ?: MetricComponent.ProjectObjectives,
-      description: String? = row.description,
-      isPublishable: Boolean = row.isPublishable ?: true,
-      name: String = row.name ?: "Metric name",
-      reference: String = row.reference ?: "1.1",
-      type: MetricType = row.typeId ?: MetricType.Impact,
-      unit: String? = row.unit,
-  ): StandardMetricId {
-    val rowWithDefaults =
-        row.copy(
-            componentId = component,
+  fun insertCommonIndicatorForProject(
+      active: Boolean = true,
+      category: IndicatorCategory = IndicatorCategory.ProjectObjectives,
+      classId: IndicatorClass = IndicatorClass.NotCumulative,
+      description: String? = null,
+      frequency: IndicatorFrequency? = null,
+      isPublishable: Boolean = true,
+      level: IndicatorLevel = IndicatorLevel.Goal,
+      name: String = "Indicator name",
+      notes: String? = null,
+      precision: Int = 0,
+      primaryDataSource: String? = null,
+      projectId: ProjectId = inserted.projectId,
+      refId: String? = "1.1",
+      tfOwner: String? = "Carbon",
+      unit: String? = null,
+  ): CommonIndicatorId {
+    val id =
+        insertCommonIndicator(
+            category = category,
+            classId = classId,
             description = description,
-            isPublishable = isPublishable,
+            frequency = frequency,
+            level = level,
             name = name,
-            reference = reference,
-            typeId = type,
+            precision = precision,
+            tfOwner = tfOwner,
+            unit = unit,
+        )
+    insertProjectCommonIndicator(
+        active = active,
+        commonIndicatorId = id,
+        isPublishable = isPublishable,
+        notes = notes,
+        primaryDataSource = primaryDataSource,
+        projectId = projectId,
+        refId = refId,
+    )
+    return id
+  }
+
+  fun insertCommonIndicator(
+      active: Boolean = true,
+      category: IndicatorCategory = IndicatorCategory.ProjectObjectives,
+      classId: IndicatorClass = IndicatorClass.NotCumulative,
+      description: String? = null,
+      frequency: IndicatorFrequency? = null,
+      isPublishable: Boolean = true,
+      level: IndicatorLevel = IndicatorLevel.Goal,
+      name: String = "Indicator name",
+      notes: String? = null,
+      precision: Int = 0,
+      primaryDataSource: String? = null,
+      refId: String? = "1.1",
+      tfOwner: String? = "Carbon",
+      unit: String? = null,
+  ): CommonIndicatorId {
+    val row =
+        CommonIndicatorsRow(
+            active = active,
+            categoryId = category,
+            classId = classId,
+            description = description,
+            frequencyId = frequency,
+            isPublishable = isPublishable,
+            levelId = level,
+            name = name,
+            notes = notes,
+            precision = precision,
+            primaryDataSource = primaryDataSource,
+            refId = refId,
+            tfOwner = tfOwner,
             unit = unit,
         )
 
-    standardMetricsDao.insert(rowWithDefaults)
+    commonIndicatorsDao.insert(row)
 
-    return rowWithDefaults.id!!.also { inserted.standardMetricIds.add(it) }
+    return row.id!!.also { inserted.commonIndicatorIds.add(it) }
   }
 
   fun insertOrganizationReportSettings(
@@ -2846,22 +3817,19 @@ abstract class DatabaseBackedTest {
   }
 
   fun insertProjectReportConfig(
-      row: ProjectReportConfigsRow = ProjectReportConfigsRow(),
-      projectId: ProjectId = row.projectId ?: inserted.projectId,
-      frequency: ReportFrequency = row.reportFrequencyId ?: ReportFrequency.Quarterly,
-      reportingStartDate: LocalDate = row.reportingStartDate ?: LocalDate.EPOCH,
-      reportingEndDate: LocalDate = row.reportingEndDate ?: reportingStartDate.plusDays(1),
+      projectId: ProjectId = inserted.projectId,
+      reportingStartDate: LocalDate = LocalDate.EPOCH,
+      reportingEndDate: LocalDate = reportingStartDate.plusDays(1),
   ): ProjectReportConfigId {
-    val rowWithDefaults =
-        row.copy(
+    val row =
+        ProjectReportConfigsRow(
             projectId = projectId,
-            reportFrequencyId = frequency,
             reportingStartDate = reportingStartDate,
             reportingEndDate = reportingEndDate,
         )
-    projectReportConfigsDao.insert(rowWithDefaults)
+    projectReportConfigsDao.insert(row)
 
-    return rowWithDefaults.id!!.also { inserted.projectReportConfigIds.add(it) }
+    return row.id!!.also { inserted.projectReportConfigIds.add(it) }
   }
 
   fun insertProjectReportSettings(
@@ -2878,32 +3846,29 @@ abstract class DatabaseBackedTest {
   }
 
   fun insertObservation(
-      row: ObservationsRow = ObservationsRow(),
-      createdTime: Instant = Instant.EPOCH,
-      endDate: LocalDate = row.endDate ?: LocalDate.of(2023, 1, 31),
-      isAdHoc: Boolean = row.isAdHoc ?: false,
-      observationType: ObservationType = row.observationTypeId ?: ObservationType.Monitoring,
-      plantingSiteId: PlantingSiteId = row.plantingSiteId ?: inserted.plantingSiteId,
-      startDate: LocalDate = row.startDate ?: LocalDate.of(2023, 1, 1),
-      completedTime: Instant? = row.completedTime,
+      createdTime: Instant = clock.instant(),
+      endDate: LocalDate = LocalDate.of(2023, 1, 31),
+      isAdHoc: Boolean = false,
+      observationType: ObservationType = ObservationType.Monitoring,
+      plantingSiteId: PlantingSiteId = inserted.plantingSiteId,
+      startDate: LocalDate = LocalDate.of(2023, 1, 1),
+      completedTime: Instant? = null,
       state: ObservationState =
-          row.stateId
-              ?: if (completedTime != null) {
-                ObservationState.Completed
-              } else {
-                ObservationState.InProgress
-              },
+          if (completedTime != null) {
+            ObservationState.Completed
+          } else {
+            ObservationState.InProgress
+          },
       plantingSiteHistoryId: PlantingSiteHistoryId? =
-          row.plantingSiteHistoryId
-              ?: if (state != ObservationState.Upcoming) {
-                inserted.plantingSiteHistoryId
-              } else {
-                null
-              },
-      upcomingNotificationSentTime: Instant? = row.upcomingNotificationSentTime,
+          if (state != ObservationState.Upcoming) {
+            inserted.plantingSiteHistoryId
+          } else {
+            null
+          },
+      upcomingNotificationSentTime: Instant? = null,
   ): ObservationId {
-    val rowWithDefaults =
-        row.copy(
+    val row =
+        ObservationsRow(
             completedTime = completedTime,
             createdTime = createdTime,
             endDate = endDate,
@@ -2916,61 +3881,61 @@ abstract class DatabaseBackedTest {
             upcomingNotificationSentTime = upcomingNotificationSentTime,
         )
 
-    observationsDao.insert(rowWithDefaults)
+    observationsDao.insert(row)
 
-    return rowWithDefaults.id!!.also { inserted.observationIds.add(it) }
+    return row.id!!.also { inserted.observationIds.add(it) }
   }
 
   fun insertObservationBiomassDetails(
-      row: ObservationBiomassDetailsRow = ObservationBiomassDetailsRow(),
       observationId: ObservationId = inserted.observationId,
       monitoringPlotId: MonitoringPlotId = inserted.monitoringPlotId,
-      description: String? = row.description,
-      forestType: BiomassForestType = row.forestTypeId ?: BiomassForestType.Terrestrial,
-      smallTreesCountLow: Int = row.smallTreesCountLow ?: 0,
-      smallTreesCountHigh: Int = row.smallTreesCountHigh ?: 0,
-      herbaceousCoverPercent: Int = row.herbaceousCoverPercent ?: 0,
-      soilAssessment: String = row.soilAssessment ?: "Soil Assessment",
-      waterDepthCm: Int? = row.waterDepthCm,
-      salinityPpt: BigDecimal? = row.salinityPpt,
-      ph: BigDecimal? = row.ph,
-      tideId: MangroveTide? = row.tideId,
-      tideTime: Instant? = row.tideTime,
+      description: String? = null,
+      forestType: BiomassForestType = BiomassForestType.Terrestrial,
+      smallTreesCountLow: Int = 0,
+      smallTreesCountHigh: Int = 0,
+      herbaceousCoverPercent: Int = 0,
+      soilAssessment: String = "Soil Assessment",
+      soilType: SoilType? = null,
+      waterDepthCm: Int? = null,
+      salinityPpt: BigDecimal? = null,
+      ph: BigDecimal? = null,
+      tideId: MangroveTide? = null,
+      tideTime: Instant? = null,
+      nextTreeNumber: Int = 1,
   ) {
-    val rowWithDefaults =
-        row.copy(
-            observationId = observationId,
-            monitoringPlotId = monitoringPlotId,
+    val row =
+        ObservationBiomassDetailsRow(
             description = description,
             forestTypeId = forestType,
-            smallTreesCountLow = smallTreesCountLow,
-            smallTreesCountHigh = smallTreesCountHigh,
             herbaceousCoverPercent = herbaceousCoverPercent,
-            soilAssessment = soilAssessment,
-            waterDepthCm = waterDepthCm,
-            salinityPpt = salinityPpt,
+            monitoringPlotId = monitoringPlotId,
+            nextTreeNumber = nextTreeNumber,
+            observationId = observationId,
             ph = ph,
+            salinityPpt = salinityPpt,
+            smallTreesCountHigh = smallTreesCountHigh,
+            smallTreesCountLow = smallTreesCountLow,
+            soilAssessment = soilAssessment,
+            soilTypeId = soilType,
             tideId = tideId,
             tideTime = tideTime,
+            waterDepthCm = waterDepthCm,
         )
 
-    observationBiomassDetailsDao.insert(rowWithDefaults)
+    observationBiomassDetailsDao.insert(row)
   }
 
   fun insertObservationBiomassSpecies(
-      row: ObservationBiomassSpeciesRow = ObservationBiomassSpeciesRow(),
-      observationId: ObservationId = row.observationId ?: inserted.observationId,
-      monitoringPlotId: MonitoringPlotId = row.monitoringPlotId ?: inserted.monitoringPlotId,
-      speciesId: SpeciesId? = row.speciesId,
-      scientificName: String? = row.scientificName,
-      commonName: String? = row.commonName,
-      isInvasive: Boolean = row.isInvasive ?: false,
-      isThreatened: Boolean = row.isThreatened ?: false,
+      observationId: ObservationId = inserted.observationId,
+      speciesId: SpeciesId? = null,
+      scientificName: String? = null,
+      commonName: String? = null,
+      isInvasive: Boolean = false,
+      isThreatened: Boolean = false,
   ): BiomassSpeciesId {
-    val rowWithDefaults =
-        row.copy(
+    val row =
+        ObservationBiomassSpeciesRow(
             observationId = observationId,
-            monitoringPlotId = monitoringPlotId,
             speciesId = speciesId,
             scientificName = scientificName,
             commonName = commonName,
@@ -2978,36 +3943,49 @@ abstract class DatabaseBackedTest {
             isThreatened = isThreatened,
         )
 
-    observationBiomassSpeciesDao.insert(rowWithDefaults)
+    observationBiomassSpeciesDao.insert(row)
 
-    return rowWithDefaults.id!!.also { inserted.biomassSpeciesIds.add(it) }
+    return row.id!!.also { inserted.biomassSpeciesIds.add(it) }
+  }
+
+  fun insertObservationBiomassAdditionalSpecies(
+      observationId: ObservationId = inserted.observationId,
+      monitoringPlotId: MonitoringPlotId = inserted.monitoringPlotId,
+      biomassSpeciesId: BiomassSpeciesId = inserted.biomassSpeciesId,
+  ) {
+    with(OBSERVATION_BIOMASS_ADDITIONAL_SPECIES) {
+      dslContext
+          .insertInto(this)
+          .set(OBSERVATION_ID, observationId)
+          .set(MONITORING_PLOT_ID, monitoringPlotId)
+          .set(BIOMASS_SPECIES_ID, biomassSpeciesId)
+          .execute()
+    }
   }
 
   fun insertObservationBiomassQuadratDetails(
-      row: ObservationBiomassQuadratDetailsRow = ObservationBiomassQuadratDetailsRow(),
-      observationId: ObservationId = row.observationId ?: inserted.observationId,
-      monitoringPlotId: MonitoringPlotId = row.monitoringPlotId ?: inserted.monitoringPlotId,
-      position: ObservationPlotPosition = row.positionId ?: ObservationPlotPosition.SouthwestCorner,
-      description: String? = row.description,
+      observationId: ObservationId = inserted.observationId,
+      monitoringPlotId: MonitoringPlotId = inserted.monitoringPlotId,
+      position: ObservationPlotPosition = ObservationPlotPosition.SouthwestCorner,
+      description: String? = null,
   ) {
-    val rowWithDefaults =
-        row.copy(
+    val row =
+        ObservationBiomassQuadratDetailsRow(
             observationId = observationId,
             monitoringPlotId = monitoringPlotId,
             positionId = position,
             description = description,
         )
 
-    observationBiomassQuadratDetailsDao.insert(rowWithDefaults)
+    observationBiomassQuadratDetailsDao.insert(row)
   }
 
   fun insertObservationBiomassQuadratSpecies(
-      row: ObservationBiomassQuadratSpeciesRow = ObservationBiomassQuadratSpeciesRow(),
-      observationId: ObservationId = row.observationId ?: inserted.observationId,
-      monitoringPlotId: MonitoringPlotId = row.monitoringPlotId ?: inserted.monitoringPlotId,
-      position: ObservationPlotPosition = row.positionId ?: ObservationPlotPosition.SouthwestCorner,
-      biomassSpeciesId: BiomassSpeciesId? = row.biomassSpeciesId ?: inserted.biomassSpeciesId,
-      abundancePercent: Int = row.abundancePercent ?: 0,
+      observationId: ObservationId = inserted.observationId,
+      monitoringPlotId: MonitoringPlotId = inserted.monitoringPlotId,
+      position: ObservationPlotPosition = ObservationPlotPosition.SouthwestCorner,
+      biomassSpeciesId: BiomassSpeciesId? = inserted.biomassSpeciesId,
+      abundanceCount: Int = 0,
   ) {
     with(OBSERVATION_BIOMASS_QUADRAT_SPECIES) {
       dslContext
@@ -3016,23 +3994,22 @@ abstract class DatabaseBackedTest {
           .set(MONITORING_PLOT_ID, monitoringPlotId)
           .set(POSITION_ID, position)
           .set(BIOMASS_SPECIES_ID, biomassSpeciesId)
-          .set(ABUNDANCE_PERCENT, abundancePercent)
+          .set(ABUNDANCE_COUNT, abundanceCount)
           .execute()
     }
   }
 
   fun insertObservationMediaFile(
-      row: ObservationMediaFilesRow = ObservationMediaFilesRow(),
-      caption: String? = row.caption,
-      fileId: FileId = row.fileId ?: inserted.fileId,
-      isOriginal: Boolean = row.isOriginal ?: true,
-      observationId: ObservationId = row.observationId ?: inserted.observationId,
-      monitoringPlotId: MonitoringPlotId = row.monitoringPlotId ?: inserted.monitoringPlotId,
-      position: ObservationPlotPosition = row.positionId ?: ObservationPlotPosition.SouthwestCorner,
-      type: ObservationMediaType = row.typeId ?: ObservationMediaType.Plot,
+      caption: String? = null,
+      fileId: FileId = inserted.fileId,
+      isOriginal: Boolean = true,
+      observationId: ObservationId = inserted.observationId,
+      monitoringPlotId: MonitoringPlotId = inserted.monitoringPlotId,
+      position: ObservationPlotPosition? = ObservationPlotPosition.SouthwestCorner,
+      type: ObservationMediaType = ObservationMediaType.Plot,
   ) {
-    val rowWithDefaults =
-        row.copy(
+    val row =
+        ObservationMediaFilesRow(
             caption = caption,
             fileId = fileId,
             isOriginal = isOriginal,
@@ -3042,33 +4019,178 @@ abstract class DatabaseBackedTest {
             typeId = type,
         )
 
-    observationMediaFilesDao.insert(rowWithDefaults)
+    observationMediaFilesDao.insert(row)
+  }
+
+  fun insertOrganizationMediaFile(
+      fileId: FileId = inserted.fileId,
+      organizationId: OrganizationId = inserted.organizationId,
+      caption: String? = null,
+  ): FileId {
+    dslContext
+        .insertInto(ORGANIZATION_MEDIA_FILES)
+        .set(ORGANIZATION_MEDIA_FILES.FILE_ID, fileId)
+        .set(ORGANIZATION_MEDIA_FILES.ORGANIZATION_ID, organizationId)
+        .set(ORGANIZATION_MEDIA_FILES.CAPTION, caption)
+        .execute()
+    return fileId
+  }
+
+  fun insertSplat(
+      fileId: FileId = inserted.fileId,
+      assetStatus: AssetStatus = AssetStatus.Ready,
+      originPosition: CoordinateModel? = null,
+      cameraPosition: CoordinateModel? = null,
+      createdBy: UserId = inserted.userId,
+      createdTime: Instant = clock.instant(),
+      organizationId: OrganizationId = inserted.organizationId,
+      splatStorageUrl: URI = URI("s3://bucket/splat"),
+      needsAttention: Boolean = false,
+      groundColor: String? = null,
+      groundPlane: List<CoordinateModel>? = null,
+      sceneBounds: CoordinateModel? = null,
+      skyColor: String? = null,
+      averageCameraHeight: BigDecimal? = null,
+  ) {
+    with(SPLATS) {
+      dslContext
+          .insertInto(SPLATS)
+          .set(ASSET_STATUS_ID, assetStatus)
+          .set(CAMERA_POSITION, cameraPosition.toPointField())
+          .set(CREATED_BY, createdBy)
+          .set(CREATED_TIME, createdTime)
+          .set(FILE_ID, fileId)
+          .set(GROUND_COLOR, groundColor)
+          .set(GROUND_PLANE, groundPlane.toMultiPointField())
+          .set(NEEDS_ATTENTION, needsAttention)
+          .set(ORGANIZATION_ID, organizationId)
+          .set(ORIGIN_POSITION, originPosition.toPointField())
+          .set(SCENE_BOUNDS, sceneBounds.toPointField())
+          .set(SKY_COLOR, skyColor)
+          .set(AVERAGE_CAMERA_HEIGHT, averageCameraHeight)
+          .set(SPLAT_STORAGE_URL, splatStorageUrl)
+          .execute()
+    }
+  }
+
+  fun insertSplatAdditionalFile(
+      splatFileId: FileId = inserted.fileId,
+      fileId: FileId = inserted.fileId,
+      type: String = "frames",
+  ) {
+    with(SPLAT_ADDITIONAL_FILES) {
+      dslContext
+          .insertInto(SPLAT_ADDITIONAL_FILES)
+          .set(SPLAT_FILE_ID, splatFileId)
+          .set(FILE_ID, fileId)
+          .set(TYPE, type)
+          .execute()
+    }
+  }
+
+  fun insertBirdnetResult(
+      fileId: FileId = inserted.fileId,
+      assetStatus: AssetStatus = AssetStatus.Ready,
+      createdBy: UserId = inserted.userId,
+      createdTime: Instant = clock.instant(),
+      resultsStorageUrl: URI? = null,
+      errorMessage: String? = null,
+      completedTime: Instant? = null,
+  ) {
+    val row =
+        BirdnetResultsRow(
+            fileId = fileId,
+            assetStatusId = assetStatus,
+            createdBy = createdBy,
+            createdTime = createdTime,
+            resultsStorageUrl = resultsStorageUrl,
+            errorMessage = errorMessage,
+            completedTime = completedTime,
+        )
+
+    birdnetResultsDao.insert(row)
+  }
+
+  private val nextAnnotationNumber = mutableMapOf<FileId, Int>()
+
+  fun insertSplatAnnotation(
+      fileId: FileId = inserted.fileId,
+      title: String = "Annotation ${nextAnnotationNumber.getOrDefault(fileId, 1)}",
+      bodyText: String? = null,
+      label: String? = null,
+      position: CoordinateModel = CoordinateModel(1.0, 2.0, 3.0),
+      cameraPosition: CoordinateModel? = null,
+      createdBy: UserId = inserted.userId,
+      createdTime: Instant = clock.instant(),
+      modifiedBy: UserId = createdBy,
+      modifiedTime: Instant = createdTime,
+  ): SplatAnnotationId {
+    val id =
+        with(SPLAT_ANNOTATIONS) {
+          dslContext
+              .insertInto(SPLAT_ANNOTATIONS)
+              .set(FILE_ID, fileId)
+              .set(TITLE, title)
+              .set(BODY_TEXT, bodyText)
+              .set(LABEL, label)
+              .set(POSITION, position.toPointField())
+              .set(CAMERA_POSITION, cameraPosition.toPointField())
+              .set(CREATED_BY, createdBy)
+              .set(CREATED_TIME, createdTime)
+              .set(MODIFIED_BY, modifiedBy)
+              .set(MODIFIED_TIME, modifiedTime)
+              .returning(ID)
+              .fetchOne(ID)!!
+        }
+
+    nextAnnotationNumber[fileId] = nextAnnotationNumber.getOrDefault(fileId, 1) + 1
+
+    return id.also { inserted.splatAnnotationIds.add(it) }
+  }
+
+  fun insertSplatAnnotationMedia(
+      splatAnnotationId: SplatAnnotationId = inserted.splatAnnotationId,
+      fileId: FileId = inserted.fileId,
+      position: Int = 0,
+      createdBy: UserId = inserted.userId,
+      createdTime: Instant = clock.instant(),
+  ) {
+    with(SPLAT_ANNOTATION_MEDIA) {
+      dslContext
+          .insertInto(SPLAT_ANNOTATION_MEDIA)
+          .set(SPLAT_ANNOTATION_ID, splatAnnotationId)
+          .set(FILE_ID, fileId)
+          .set(POSITION, position)
+          .set(CREATED_BY, createdBy)
+          .set(CREATED_TIME, createdTime)
+          .execute()
+    }
   }
 
   fun insertObservationPlot(
-      row: ObservationPlotsRow = ObservationPlotsRow(),
-      completedBy: UserId? = row.completedBy,
-      completedTime: Instant? =
-          row.completedTime ?: if (completedBy != null) Instant.EPOCH else null,
-      claimedBy: UserId? = row.claimedBy ?: completedBy,
-      claimedTime: Instant? = row.claimedTime ?: if (claimedBy != null) Instant.EPOCH else null,
-      createdBy: UserId = row.createdBy ?: currentUser().userId,
-      createdTime: Instant = row.createdTime ?: Instant.EPOCH,
-      isPermanent: Boolean = row.isPermanent ?: false,
+      completedBy: UserId? = null,
+      completedTime: Instant? = if (completedBy != null) clock.instant() else null,
+      claimedBy: UserId? = completedBy,
+      claimedTime: Instant? = if (claimedBy != null) clock.instant() else null,
+      createdBy: UserId = inserted.userId,
+      createdTime: Instant = clock.instant(),
+      isPermanent: Boolean = false,
+      monitoringPlotId: MonitoringPlotId = inserted.monitoringPlotId,
       monitoringPlotHistoryId: MonitoringPlotHistoryId =
-          row.monitoringPlotHistoryId ?: inserted.monitoringPlotHistoryId,
-      monitoringPlotId: MonitoringPlotId = row.monitoringPlotId ?: inserted.monitoringPlotId,
-      observationId: ObservationId = row.observationId ?: inserted.observationId,
+          inserted.monitoringPlotHistoryIdsByMonitoringPlotId[monitoringPlotId]?.last()
+              ?: inserted.monitoringPlotHistoryId,
+      observationId: ObservationId = inserted.observationId,
+      notes: String? = null,
+      observedTime: Instant? = null,
       statusId: ObservationPlotStatus =
-          row.statusId
-              ?: when {
-                completedTime != null -> ObservationPlotStatus.Completed
-                claimedTime != null -> ObservationPlotStatus.Claimed
-                else -> ObservationPlotStatus.Unclaimed
-              },
+          when {
+            completedTime != null -> ObservationPlotStatus.Completed
+            claimedTime != null -> ObservationPlotStatus.Claimed
+            else -> ObservationPlotStatus.Unclaimed
+          },
   ) {
-    val rowWithDefaults =
-        row.copy(
+    val row =
+        ObservationPlotsRow(
             claimedBy = claimedBy,
             claimedTime = claimedTime,
             completedBy = completedBy,
@@ -3077,6 +4199,8 @@ abstract class DatabaseBackedTest {
             createdTime = createdTime,
             isPermanent = isPermanent,
             observationId = observationId,
+            notes = notes,
+            observedTime = observedTime,
             modifiedBy = createdBy,
             modifiedTime = createdTime,
             monitoringPlotHistoryId = monitoringPlotHistoryId,
@@ -3084,23 +4208,77 @@ abstract class DatabaseBackedTest {
             statusId = statusId,
         )
 
-    observationPlotsDao.insert(rowWithDefaults)
+    observationPlotsDao.insert(row)
   }
 
   fun insertObservationPlotCondition(
-      row: ObservationPlotConditionsRow = ObservationPlotConditionsRow(),
-      observationId: ObservationId = row.observationId ?: inserted.observationId,
-      monitoringPlotId: MonitoringPlotId = row.monitoringPlotId ?: inserted.monitoringPlotId,
-      condition: ObservableCondition = row.conditionId ?: ObservableCondition.AnimalDamage,
+      observationId: ObservationId = inserted.observationId,
+      monitoringPlotId: MonitoringPlotId = inserted.monitoringPlotId,
+      condition: ObservableCondition = ObservableCondition.AnimalDamage,
   ) {
-    val rowWithDefaults =
-        row.copy(
+    val row =
+        ObservationPlotConditionsRow(
             observationId = observationId,
             monitoringPlotId = monitoringPlotId,
             conditionId = condition,
         )
 
-    observationPlotConditionsDao.insert(rowWithDefaults)
+    observationPlotConditionsDao.insert(row)
+  }
+
+  fun insertObservationPlotResult(
+      observationId: ObservationId = inserted.observationId,
+      monitoringPlotId: MonitoringPlotId = inserted.monitoringPlotId,
+      monitoringPlotHistoryId: MonitoringPlotHistoryId =
+          inserted.monitoringPlotHistoryIdsByMonitoringPlotId[monitoringPlotId]!!.last(),
+      totalLive: Int = 0,
+      totalDead: Int = 0,
+      totalExisting: Int = 0,
+      permanentLive: Int = 0,
+      survivalRate: Int? = null,
+      plantDensity: Int? = null,
+      maxTreeDbhCm: Number? = null,
+      maxTreeHeightM: Number? = null,
+      meanTreeDbhCm: Number? = null,
+      meanTreeHeightM: Number? = null,
+      minTreeDbhCm: Number? = null,
+      minTreeHeightM: Number? = null,
+      numLargeTrees: Int? = null,
+      numShrubSpecies: Int? = null,
+      numShrubs: Int? = null,
+      numTreeSpecies: Int? = null,
+      numTrees: Int? = null,
+      shrubsPerHectare: Number? = null,
+      treesPerHectare: Number? = null,
+      needsRecalculation: Boolean = false,
+  ) {
+    observationPlotResultsDao.insert(
+        ObservationPlotResultsRow(
+            observationId = observationId,
+            monitoringPlotId = monitoringPlotId,
+            monitoringPlotHistoryId = monitoringPlotHistoryId,
+            totalLive = totalLive,
+            totalDead = totalDead,
+            totalExisting = totalExisting,
+            permanentLive = permanentLive,
+            survivalRate = survivalRate,
+            plantDensity = plantDensity,
+            maxTreeDbhCm = maxTreeDbhCm?.toBigDecimal(),
+            maxTreeHeightM = maxTreeHeightM?.toBigDecimal(),
+            meanTreeDbhCm = meanTreeDbhCm?.toBigDecimal(),
+            meanTreeHeightM = meanTreeHeightM?.toBigDecimal(),
+            minTreeDbhCm = minTreeDbhCm?.toBigDecimal(),
+            minTreeHeightM = minTreeHeightM?.toBigDecimal(),
+            numLargeTrees = numLargeTrees,
+            numShrubSpecies = numShrubSpecies,
+            numShrubs = numShrubs,
+            numTreeSpecies = numTreeSpecies,
+            numTrees = numTrees,
+            shrubsPerHectare = shrubsPerHectare?.toBigDecimal(),
+            treesPerHectare = treesPerHectare?.toBigDecimal(),
+            needsRecalculation = needsRecalculation,
+        )
+    )
   }
 
   fun insertObservationRequestedSubstratum(
@@ -3112,29 +4290,208 @@ abstract class DatabaseBackedTest {
     )
   }
 
+  protected fun insertObservationDependentSubstrata(
+      observationId: ObservationId = inserted.observationId,
+      substratumHistoryId: SubstratumHistoryId = inserted.substratumHistoryId,
+      dependsOnObservationId: ObservationId = observationId,
+      dependsOnSubstratumHistoryId: SubstratumHistoryId = substratumHistoryId,
+  ) {
+    observationDependentSubstrataDao.insert(
+        ObservationDependentSubstrataRow(
+            observationId = observationId,
+            substratumHistoryId = substratumHistoryId,
+            dependsOnObservationId = dependsOnObservationId,
+            dependsOnSubstratumHistoryId = dependsOnSubstratumHistoryId,
+        )
+    )
+  }
+
+  fun insertObservationSiteResult(
+      observationId: ObservationId = inserted.observationId,
+      plantingSiteId: PlantingSiteId = inserted.plantingSiteId,
+      plantingSiteHistoryId: PlantingSiteHistoryId = inserted.plantingSiteHistoryId,
+      totalLive: Int = 0,
+      totalDead: Int = 0,
+      totalExisting: Int = 0,
+      permanentLive: Int = 0,
+      survivalRate: Int? = null,
+      survivalRateArea: Number? = null,
+      survivalRateStdDev: Int? = null,
+      plantDensity: Int? = null,
+      plantDensityStdDev: Int? = null,
+      needsRecalculation: Boolean = false,
+  ) {
+    observationSiteResultsDao.insert(
+        ObservationSiteResultsRow(
+            needsRecalculation = needsRecalculation,
+            observationId = observationId,
+            permanentLive = permanentLive,
+            plantDensity = plantDensity,
+            plantDensityStdDev = plantDensityStdDev,
+            plantingSiteHistoryId = plantingSiteHistoryId,
+            plantingSiteId = plantingSiteId,
+            survivalRate = survivalRate,
+            survivalRateArea = survivalRateArea?.toBigDecimal(),
+            survivalRateStdDev = survivalRateStdDev,
+            totalDead = totalDead,
+            totalExisting = totalExisting,
+            totalLive = totalLive,
+        )
+    )
+  }
+
+  fun insertObservationStratumResult(
+      observationId: ObservationId = inserted.observationId,
+      stratumId: StratumId? = inserted.stratumId,
+      stratumHistoryId: StratumHistoryId = inserted.stratumHistoryId,
+      totalLive: Int = 0,
+      totalDead: Int = 0,
+      totalExisting: Int = 0,
+      permanentLive: Int = 0,
+      survivalRate: Int? = null,
+      survivalRateArea: Number? = null,
+      survivalRateStdDev: Int? = null,
+      plantDensity: Int? = null,
+      plantDensityStdDev: Int? = null,
+      maxTreeDbhCm: Number? = null,
+      maxTreeHeightM: Number? = null,
+      meanHerbaceousCoverPercent: Number? = null,
+      meanTreeDbhCm: Number? = null,
+      meanTreeHeightM: Number? = null,
+      minTreeDbhCm: Number? = null,
+      minTreeHeightM: Number? = null,
+      numLargeTrees: Int? = null,
+      numPlotsObserved: Int? = null,
+      numShrubSpecies: Int? = null,
+      numShrubs: Int? = null,
+      numTreeSpecies: Int? = null,
+      numTrees: Int? = null,
+      shrubsPerHectare: Number? = null,
+      treesPerHectare: Number? = null,
+      needsRecalculation: Boolean = false,
+  ) {
+    observationStratumResultsDao.insert(
+        ObservationStratumResultsRow(
+            needsRecalculation = needsRecalculation,
+            observationId = observationId,
+            permanentLive = permanentLive,
+            plantDensity = plantDensity,
+            plantDensityStdDev = plantDensityStdDev,
+            maxTreeDbhCm = maxTreeDbhCm?.toBigDecimal(),
+            maxTreeHeightM = maxTreeHeightM?.toBigDecimal(),
+            meanHerbaceousCoverPercent = meanHerbaceousCoverPercent?.toBigDecimal(),
+            meanTreeDbhCm = meanTreeDbhCm?.toBigDecimal(),
+            meanTreeHeightM = meanTreeHeightM?.toBigDecimal(),
+            minTreeDbhCm = minTreeDbhCm?.toBigDecimal(),
+            minTreeHeightM = minTreeHeightM?.toBigDecimal(),
+            numLargeTrees = numLargeTrees,
+            numPlotsObserved = numPlotsObserved,
+            numShrubSpecies = numShrubSpecies,
+            numShrubs = numShrubs,
+            numTreeSpecies = numTreeSpecies,
+            numTrees = numTrees,
+            shrubsPerHectare = shrubsPerHectare?.toBigDecimal(),
+            treesPerHectare = treesPerHectare?.toBigDecimal(),
+            stratumHistoryId = stratumHistoryId,
+            stratumId = stratumId,
+            survivalRate = survivalRate,
+            survivalRateArea = survivalRateArea?.toBigDecimal(),
+            survivalRateStdDev = survivalRateStdDev,
+            totalDead = totalDead,
+            totalExisting = totalExisting,
+            totalLive = totalLive,
+        )
+    )
+  }
+
+  fun insertObservationStratumVariability(
+      observationId: ObservationId = inserted.observationId,
+      stratumHistoryId: StratumHistoryId = inserted.stratumHistoryId,
+      sampledPlotCount: Int = 0,
+      measuredVariability: Double? = null,
+      plausibleVariabilityLow: Double? = null,
+      plausibleVariabilityHigh: Double? = null,
+      configuredPlotCountAtCompletion: Long? = null,
+      estimatedPlotCountLow: Long? = null,
+      estimatedPlotCountBest: Long? = null,
+      estimatedPlotCountHigh: Long? = null,
+      recommendedPlotCount: Long? = null,
+  ) {
+    observationStratumVariabilityDao.insert(
+        ObservationStratumVariabilityRow(
+            configuredPlotCountAtCompletion = configuredPlotCountAtCompletion,
+            estimatedPlotCountBest = estimatedPlotCountBest,
+            estimatedPlotCountHigh = estimatedPlotCountHigh,
+            estimatedPlotCountLow = estimatedPlotCountLow,
+            measuredVariability = measuredVariability,
+            observationId = observationId,
+            plausibleVariabilityHigh = plausibleVariabilityHigh,
+            plausibleVariabilityLow = plausibleVariabilityLow,
+            recommendedPlotCount = recommendedPlotCount,
+            sampledPlotCount = sampledPlotCount,
+            stratumHistoryId = stratumHistoryId,
+        )
+    )
+  }
+
+  fun insertObservationSubstratumResult(
+      observationId: ObservationId = inserted.observationId,
+      substratumId: SubstratumId? = inserted.substratumId,
+      substratumHistoryId: SubstratumHistoryId = inserted.substratumHistoryId,
+      totalLive: Int = 0,
+      totalDead: Int = 0,
+      totalExisting: Int = 0,
+      permanentLive: Int = 0,
+      survivalRate: Int? = null,
+      survivalRateArea: Number? = null,
+      survivalRateStdDev: Int? = null,
+      plantDensity: Int? = null,
+      plantDensityStdDev: Int? = null,
+      needsRecalculation: Boolean = false,
+  ) {
+    observationSubstratumResultsDao.insert(
+        ObservationSubstratumResultsRow(
+            needsRecalculation = needsRecalculation,
+            observationId = observationId,
+            permanentLive = permanentLive,
+            plantDensity = plantDensity,
+            plantDensityStdDev = plantDensityStdDev,
+            substratumHistoryId = substratumHistoryId,
+            substratumId = substratumId,
+            survivalRate = survivalRate,
+            survivalRateArea = survivalRateArea?.toBigDecimal(),
+            survivalRateStdDev = survivalRateStdDev,
+            totalDead = totalDead,
+            totalExisting = totalExisting,
+            totalLive = totalLive,
+        )
+    )
+  }
+
   fun insertObservedCoordinates(
-      row: ObservedPlotCoordinatesRow = ObservedPlotCoordinatesRow(),
-      observationId: ObservationId = row.observationId ?: inserted.observationId,
-      monitoringPlotId: MonitoringPlotId = row.monitoringPlotId ?: inserted.monitoringPlotId,
-      gpsCoordinates: Point = row.gpsCoordinates?.centroid ?: point(1),
-      position: ObservationPlotPosition = row.positionId ?: ObservationPlotPosition.NortheastCorner,
+      observationId: ObservationId = inserted.observationId,
+      monitoringPlotId: MonitoringPlotId = inserted.monitoringPlotId,
+      gpsCoordinates: Point = point(1),
+      position: ObservationPlotPosition = ObservationPlotPosition.NortheastCorner,
   ): ObservedPlotCoordinatesId {
-    val rowWithDefaults =
-        row.copy(
+    val row =
+        ObservedPlotCoordinatesRow(
             gpsCoordinates = gpsCoordinates,
             monitoringPlotId = monitoringPlotId,
             observationId = observationId,
             positionId = position,
         )
 
-    observedPlotCoordinatesDao.insert(rowWithDefaults)
+    observedPlotCoordinatesDao.insert(row)
 
-    return rowWithDefaults.id!!
+    return row.id!!
   }
 
   fun insertObservedPlotSpeciesTotals(
       observationId: ObservationId = inserted.observationId,
       monitoringPlotId: MonitoringPlotId = inserted.monitoringPlotId,
+      monitoringPlotHistoryId: MonitoringPlotHistoryId =
+          inserted.monitoringPlotHistoryIdsByMonitoringPlotId[monitoringPlotId]!!.last(),
       certainty: RecordedSpeciesCertainty = RecordedSpeciesCertainty.Known,
       speciesId: SpeciesId? =
           if (certainty == RecordedSpeciesCertainty.Known) {
@@ -3153,11 +4510,14 @@ abstract class DatabaseBackedTest {
       totalExisting: Int = 0,
       permanentLive: Int = 0,
       survivalRate: Int? = null,
+      biomassSpeciesId: BiomassSpeciesId? = null,
   ) {
     with(OBSERVED_PLOT_SPECIES_TOTALS) {
       dslContext
           .insertInto(this)
+          .set(BIOMASS_SPECIES_ID, biomassSpeciesId)
           .set(OBSERVATION_ID, observationId)
+          .set(MONITORING_PLOT_HISTORY_ID, monitoringPlotHistoryId)
           .set(MONITORING_PLOT_ID, monitoringPlotId)
           .set(CERTAINTY_ID, certainty)
           .set(SPECIES_ID, speciesId)
@@ -3172,33 +4532,36 @@ abstract class DatabaseBackedTest {
   }
 
   fun insertObservedSubstratumSpeciesTotals(
-      row: ObservedSubstratumSpeciesTotalsRow = ObservedSubstratumSpeciesTotalsRow(),
-      observationId: ObservationId = row.observationId ?: inserted.observationId,
-      substratumId: SubstratumId = row.substratumId ?: inserted.substratumId,
-      certainty: RecordedSpeciesCertainty = row.certaintyId ?: RecordedSpeciesCertainty.Known,
+      observationId: ObservationId = inserted.observationId,
+      substratumId: SubstratumId? = inserted.substratumId,
+      substratumHistoryId: SubstratumHistoryId =
+          substratumId?.let { inserted.substratumHistoryIdsBySubstratumId[it]?.last() }
+              ?: inserted.substratumHistoryId,
+      certainty: RecordedSpeciesCertainty = RecordedSpeciesCertainty.Known,
       speciesId: SpeciesId? =
-          row.speciesId
-              ?: if (certainty == RecordedSpeciesCertainty.Known) {
-                inserted.speciesId
-              } else {
-                null
-              },
+          if (certainty == RecordedSpeciesCertainty.Known) {
+            inserted.speciesId
+          } else {
+            null
+          },
       speciesName: String? =
-          row.speciesName
-              ?: if (certainty == RecordedSpeciesCertainty.Other) {
-                "Other species"
-              } else {
-                null
-              },
-      totalLive: Int = row.totalLive ?: 0,
-      totalDead: Int = row.totalDead ?: 0,
-      totalExisting: Int = row.totalExisting ?: 0,
-      permanentLive: Int = row.permanentLive ?: 0,
+          if (certainty == RecordedSpeciesCertainty.Other) {
+            "Other species"
+          } else {
+            null
+          },
+      totalLive: Int = 0,
+      totalDead: Int = 0,
+      totalExisting: Int = 0,
+      permanentLive: Int = 0,
+      biomassSpeciesId: BiomassSpeciesId? = null,
   ) {
     with(OBSERVED_SUBSTRATUM_SPECIES_TOTALS) {
       dslContext
           .insertInto(OBSERVED_SUBSTRATUM_SPECIES_TOTALS)
+          .set(BIOMASS_SPECIES_ID, biomassSpeciesId)
           .set(OBSERVATION_ID, observationId)
+          .set(SUBSTRATUM_HISTORY_ID, substratumHistoryId)
           .set(SUBSTRATUM_ID, substratumId)
           .set(CERTAINTY_ID, certainty)
           .set(SPECIES_ID, speciesId)
@@ -3211,34 +4574,80 @@ abstract class DatabaseBackedTest {
     }
   }
 
-  fun insertObservedSiteSpeciesTotals(
-      row: ObservedSiteSpeciesTotalsRow = ObservedSiteSpeciesTotalsRow(),
-      observationId: ObservationId = row.observationId ?: inserted.observationId,
-      plantingSiteId: PlantingSiteId = row.plantingSiteId ?: inserted.plantingSiteId,
-      certainty: RecordedSpeciesCertainty = row.certaintyId ?: RecordedSpeciesCertainty.Known,
+  fun insertObservedStratumSpeciesTotals(
+      observationId: ObservationId = inserted.observationId,
+      stratumId: StratumId? = inserted.stratumId,
+      stratumHistoryId: StratumHistoryId =
+          stratumId?.let { inserted.stratumHistoryIdsByStratumId[it]?.last() }
+              ?: inserted.stratumHistoryId,
+      certainty: RecordedSpeciesCertainty = RecordedSpeciesCertainty.Known,
       speciesId: SpeciesId? =
-          row.speciesId
-              ?: if (certainty == RecordedSpeciesCertainty.Known) {
-                inserted.speciesId
-              } else {
-                null
-              },
+          if (certainty == RecordedSpeciesCertainty.Known) {
+            inserted.speciesId
+          } else {
+            null
+          },
       speciesName: String? =
-          row.speciesName
-              ?: if (certainty == RecordedSpeciesCertainty.Other) {
-                "Other species"
-              } else {
-                null
-              },
-      totalLive: Int = row.totalLive ?: 0,
-      totalDead: Int = row.totalDead ?: 0,
-      totalExisting: Int = row.totalExisting ?: 0,
-      permanentLive: Int = row.permanentLive ?: 0,
+          if (certainty == RecordedSpeciesCertainty.Other) {
+            "Other species"
+          } else {
+            null
+          },
+      totalLive: Int = 0,
+      totalDead: Int = 0,
+      totalExisting: Int = 0,
+      permanentLive: Int = 0,
+      biomassSpeciesId: BiomassSpeciesId? = null,
+  ) {
+    with(OBSERVED_STRATUM_SPECIES_TOTALS) {
+      dslContext
+          .insertInto(OBSERVED_STRATUM_SPECIES_TOTALS)
+          .set(BIOMASS_SPECIES_ID, biomassSpeciesId)
+          .set(OBSERVATION_ID, observationId)
+          .set(STRATUM_HISTORY_ID, stratumHistoryId)
+          .set(STRATUM_ID, stratumId)
+          .set(CERTAINTY_ID, certainty)
+          .set(SPECIES_ID, speciesId)
+          .set(SPECIES_NAME, speciesName)
+          .set(TOTAL_LIVE, totalLive)
+          .set(TOTAL_DEAD, totalDead)
+          .set(TOTAL_EXISTING, totalExisting)
+          .set(PERMANENT_LIVE, permanentLive)
+          .execute()
+    }
+  }
+
+  fun insertObservedSiteSpeciesTotals(
+      observationId: ObservationId = inserted.observationId,
+      plantingSiteId: PlantingSiteId = inserted.plantingSiteId,
+      plantingSiteHistoryId: PlantingSiteHistoryId =
+          inserted.plantingSiteHistoryIdsByPlantingSiteId[plantingSiteId]?.last()
+              ?: inserted.plantingSiteHistoryId,
+      certainty: RecordedSpeciesCertainty = RecordedSpeciesCertainty.Known,
+      speciesId: SpeciesId? =
+          if (certainty == RecordedSpeciesCertainty.Known) {
+            inserted.speciesId
+          } else {
+            null
+          },
+      speciesName: String? =
+          if (certainty == RecordedSpeciesCertainty.Other) {
+            "Other species"
+          } else {
+            null
+          },
+      totalLive: Int = 0,
+      totalDead: Int = 0,
+      totalExisting: Int = 0,
+      permanentLive: Int = 0,
+      biomassSpeciesId: BiomassSpeciesId? = null,
   ) {
     with(OBSERVED_SITE_SPECIES_TOTALS) {
       dslContext
           .insertInto(OBSERVED_SITE_SPECIES_TOTALS)
+          .set(BIOMASS_SPECIES_ID, biomassSpeciesId)
           .set(OBSERVATION_ID, observationId)
+          .set(PLANTING_SITE_HISTORY_ID, plantingSiteHistoryId)
           .set(PLANTING_SITE_ID, plantingSiteId)
           .set(CERTAINTY_ID, certainty)
           .set(SPECIES_ID, speciesId)
@@ -3252,14 +4661,13 @@ abstract class DatabaseBackedTest {
   }
 
   fun insertStratumT0TempDensity(
-      row: StratumT0TempDensitiesRow = StratumT0TempDensitiesRow(),
-      stratumId: StratumId = row.stratumId ?: inserted.stratumId,
-      speciesId: SpeciesId = row.speciesId ?: inserted.speciesId,
-      stratumDensity: BigDecimal = row.stratumDensity ?: BigDecimal.valueOf(10),
-      createdBy: UserId = row.createdBy ?: inserted.userId,
-      createdTime: Instant = row.createdTime ?: Instant.EPOCH,
-      modifiedBy: UserId = row.modifiedBy ?: inserted.userId,
-      modifiedTime: Instant = row.modifiedTime ?: Instant.EPOCH,
+      stratumId: StratumId = inserted.stratumId,
+      speciesId: SpeciesId = inserted.speciesId,
+      stratumDensity: BigDecimal = BigDecimal.valueOf(10),
+      createdBy: UserId = inserted.userId,
+      createdTime: Instant = clock.instant(),
+      modifiedBy: UserId = inserted.userId,
+      modifiedTime: Instant = clock.instant(),
   ) {
     with(STRATUM_T0_TEMP_DENSITIES) {
       dslContext
@@ -3276,14 +4684,13 @@ abstract class DatabaseBackedTest {
   }
 
   fun insertPlotT0Density(
-      row: PlotT0DensitiesRow = PlotT0DensitiesRow(),
-      monitoringPlotId: MonitoringPlotId = row.monitoringPlotId ?: inserted.monitoringPlotId,
-      speciesId: SpeciesId = row.speciesId ?: inserted.speciesId,
-      plotDensity: BigDecimal = row.plotDensity ?: BigDecimal.valueOf(10),
-      createdBy: UserId = row.createdBy ?: inserted.userId,
-      createdTime: Instant = row.createdTime ?: Instant.EPOCH,
-      modifiedBy: UserId = row.modifiedBy ?: inserted.userId,
-      modifiedTime: Instant = row.modifiedTime ?: Instant.EPOCH,
+      monitoringPlotId: MonitoringPlotId = inserted.monitoringPlotId,
+      speciesId: SpeciesId = inserted.speciesId,
+      plotDensity: BigDecimal = BigDecimal.valueOf(10),
+      createdBy: UserId = inserted.userId,
+      createdTime: Instant = clock.instant(),
+      modifiedBy: UserId = inserted.userId,
+      modifiedTime: Instant = clock.instant(),
   ) {
     with(PLOT_T0_DENSITIES) {
       dslContext
@@ -3300,13 +4707,12 @@ abstract class DatabaseBackedTest {
   }
 
   fun insertPlotT0Observation(
-      row: PlotT0ObservationsRow = PlotT0ObservationsRow(),
-      monitoringPlotId: MonitoringPlotId = row.monitoringPlotId ?: inserted.monitoringPlotId,
-      observationId: ObservationId = row.observationId ?: inserted.observationId,
-      createdBy: UserId = row.createdBy ?: inserted.userId,
-      createdTime: Instant = row.createdTime ?: Instant.EPOCH,
-      modifiedBy: UserId = row.modifiedBy ?: inserted.userId,
-      modifiedTime: Instant = row.modifiedTime ?: Instant.EPOCH,
+      monitoringPlotId: MonitoringPlotId = inserted.monitoringPlotId,
+      observationId: ObservationId = inserted.observationId,
+      createdBy: UserId = inserted.userId,
+      createdTime: Instant = clock.instant(),
+      modifiedBy: UserId = inserted.userId,
+      modifiedTime: Instant = clock.instant(),
   ) {
     with(PLOT_T0_OBSERVATIONS) {
       dslContext
@@ -3325,62 +4731,65 @@ abstract class DatabaseBackedTest {
   private val nextTrunkNumber = mutableMapOf<Pair<ObservationId, Int>, Int>()
 
   fun insertRecordedTree(
-      row: RecordedTreesRow = RecordedTreesRow(),
-      observationId: ObservationId = row.observationId ?: inserted.observationId,
-      monitoringPlotId: MonitoringPlotId = row.monitoringPlotId ?: inserted.monitoringPlotId,
-      biomassSpeciesId: BiomassSpeciesId? = row.biomassSpeciesId ?: inserted.biomassSpeciesId,
-      treeNumber: Int = row.treeNumber ?: nextTreeNumber.getOrDefault(observationId, 1),
-      trunkNumber: Int =
-          row.trunkNumber ?: nextTrunkNumber.getOrDefault(observationId to treeNumber, 1),
-      treeGrowthForm: TreeGrowthForm = row.treeGrowthFormId ?: TreeGrowthForm.Tree,
-      isDead: Boolean = row.isDead ?: false,
-      diameterAtBreastHeightCm: BigDecimal? = row.diameterAtBreastHeightCm,
-      pointOfMeasurementM: BigDecimal? = row.pointOfMeasurementM,
-      heightM: BigDecimal? = row.heightM,
-      shrubDiameterCm: Int? = row.shrubDiameterCm,
-      description: String? = row.description,
+      observationId: ObservationId = inserted.observationId,
+      monitoringPlotId: MonitoringPlotId = inserted.monitoringPlotId,
+      biomassSpeciesId: BiomassSpeciesId? = inserted.biomassSpeciesId,
+      treeNumber: Int? = null,
+      trunkNumber: Int? = null,
+      treeGrowthForm: TreeGrowthForm = TreeGrowthForm.Tree,
+      isDead: Boolean = false,
+      boleHeightM: BigDecimal? = null,
+      diameterAtBreastHeightCm: BigDecimal? = null,
+      pointOfMeasurementM: BigDecimal? = null,
+      heightM: BigDecimal? = null,
+      shrubDiameterCm: Int? = null,
+      treeCrownDiameterCm: Int? = null,
+      description: String? = null,
   ): RecordedTreeId {
-    val rowWithDefaults =
-        row.copy(
-            observationId = observationId,
-            monitoringPlotId = monitoringPlotId,
+    val effectiveTreeNumber = treeNumber ?: nextTreeNumber.getOrDefault(observationId, 1)
+    val effectiveTrunkNumber =
+        trunkNumber ?: nextTrunkNumber.getOrDefault(observationId to effectiveTreeNumber, 1)
+    val row =
+        RecordedTreesRow(
             biomassSpeciesId = biomassSpeciesId,
-            treeNumber = treeNumber,
-            trunkNumber = trunkNumber,
-            treeGrowthFormId = treeGrowthForm,
-            isDead = isDead,
-            diameterAtBreastHeightCm = diameterAtBreastHeightCm,
-            pointOfMeasurementM = pointOfMeasurementM,
-            heightM = heightM,
-            shrubDiameterCm = shrubDiameterCm,
+            boleHeightM = boleHeightM,
             description = description,
+            diameterAtBreastHeightCm = diameterAtBreastHeightCm,
+            heightM = heightM,
+            isDead = isDead,
+            monitoringPlotId = monitoringPlotId,
+            observationId = observationId,
+            pointOfMeasurementM = pointOfMeasurementM,
+            shrubDiameterCm = shrubDiameterCm,
+            treeCrownDiameterCm = treeCrownDiameterCm,
+            treeGrowthFormId = treeGrowthForm,
+            treeNumber = effectiveTreeNumber,
+            trunkNumber = effectiveTrunkNumber,
         )
 
-    recordedTreesDao.insert(rowWithDefaults)
-    nextTreeNumber[observationId] = treeNumber + 1
-    nextTrunkNumber[observationId to treeNumber] = trunkNumber + 1
+    recordedTreesDao.insert(row)
+    nextTreeNumber[observationId] = effectiveTreeNumber + 1
+    nextTrunkNumber[observationId to effectiveTreeNumber] = effectiveTrunkNumber + 1
 
-    return rowWithDefaults.id!!.also { inserted.recordedTreeIds.add(it) }
+    return row.id!!.also { inserted.recordedTreeIds.add(it) }
   }
 
   fun insertRecordedPlant(
-      row: RecordedPlantsRow = RecordedPlantsRow(),
-      gpsCoordinates: Point = row.gpsCoordinates?.centroid ?: point(1),
-      monitoringPlotId: MonitoringPlotId = row.monitoringPlotId ?: inserted.monitoringPlotId,
-      observationId: ObservationId = row.observationId ?: inserted.observationId,
-      speciesId: SpeciesId? = row.speciesId,
-      speciesName: String? = row.speciesName,
+      gpsCoordinates: Point = point(1),
+      monitoringPlotId: MonitoringPlotId = inserted.monitoringPlotId,
+      observationId: ObservationId = inserted.observationId,
+      speciesId: SpeciesId? = null,
+      speciesName: String? = null,
       certainty: RecordedSpeciesCertainty =
-          row.certaintyId
-              ?: when {
-                speciesId != null -> RecordedSpeciesCertainty.Known
-                speciesName != null -> RecordedSpeciesCertainty.Other
-                else -> RecordedSpeciesCertainty.Unknown
-              },
-      status: RecordedPlantStatus = row.statusId ?: RecordedPlantStatus.Live,
+          when {
+            speciesId != null -> RecordedSpeciesCertainty.Known
+            speciesName != null -> RecordedSpeciesCertainty.Other
+            else -> RecordedSpeciesCertainty.Unknown
+          },
+      status: RecordedPlantStatus = RecordedPlantStatus.Live,
   ): RecordedPlantId {
-    val rowWithDefaults =
-        row.copy(
+    val row =
+        RecordedPlantsRow(
             certaintyId = certainty,
             gpsCoordinates = gpsCoordinates,
             monitoringPlotId = monitoringPlotId,
@@ -3390,44 +4799,40 @@ abstract class DatabaseBackedTest {
             statusId = status,
         )
 
-    recordedPlantsDao.insert(rowWithDefaults)
+    recordedPlantsDao.insert(row)
 
-    return rowWithDefaults.id!!
+    return row.id!!.also { inserted.recordedPlantIds.add(it) }
   }
 
   protected fun insertReport(
-      row: ReportsRow = ReportsRow(),
-      configId: ProjectReportConfigId = row.configId ?: inserted.projectReportConfigId,
-      projectId: ProjectId = row.projectId ?: inserted.projectId,
-      frequency: ReportFrequency = row.reportFrequencyId ?: ReportFrequency.Quarterly,
-      quarter: ReportQuarter? = row.reportQuarterId ?: ReportQuarter.Q1,
-      status: ReportStatus = row.statusId ?: ReportStatus.NotSubmitted,
-      startDate: LocalDate = row.startDate ?: LocalDate.EPOCH,
-      endDate: LocalDate = row.endDate ?: LocalDate.EPOCH.plusDays(1),
-      highlights: String? = row.highlights,
-      internalComment: String? = row.internalComment,
-      feedback: String? = row.feedback,
-      additionalComments: String? = row.additionalComments,
-      financialSummaries: String? = row.financialSummaries,
-      createdBy: UserId = row.createdBy ?: inserted.userId,
-      createdTime: Instant = row.createdTime ?: Instant.EPOCH,
-      modifiedBy: UserId = row.modifiedBy ?: inserted.userId,
-      modifiedTime: Instant = row.modifiedTime ?: Instant.EPOCH,
+      configId: ProjectReportConfigId = inserted.projectReportConfigId,
+      projectId: ProjectId = inserted.projectId,
+      quarter: ReportQuarter? = ReportQuarter.Q1,
+      status: ReportStatus = ReportStatus.NotSubmitted,
+      startDate: LocalDate = LocalDate.EPOCH,
+      endDate: LocalDate = LocalDate.EPOCH.plusDays(1),
+      highlights: String? = null,
+      internalComment: String? = null,
+      feedback: String? = null,
+      additionalComments: String? = null,
+      financialSummaries: String? = null,
+      createdBy: UserId = inserted.userId,
+      createdTime: Instant = clock.instant(),
+      modifiedBy: UserId = inserted.userId,
+      modifiedTime: Instant = clock.instant(),
       submittedBy: UserId? =
-          row.submittedBy
-              ?: if (status != ReportStatus.NotSubmitted && status != ReportStatus.NotNeeded) {
-                inserted.userId
-              } else {
-                null
-              },
-      submittedTime: Instant? = row.submittedTime ?: submittedBy?.let { Instant.EPOCH },
-      upcomingNotificationSentTime: Instant? = row.upcomingNotificationSentTime,
+          if (status != ReportStatus.NotSubmitted && status != ReportStatus.NotNeeded) {
+            inserted.userId
+          } else {
+            null
+          },
+      submittedTime: Instant? = submittedBy?.let { clock.instant() },
+      upcomingNotificationSentTime: Instant? = null,
   ): ReportId {
-    val rowWithDefaults =
-        row.copy(
+    val row =
+        ReportsRow(
             configId = configId,
             projectId = projectId,
-            reportFrequencyId = frequency,
             reportQuarterId = quarter,
             statusId = status,
             startDate = startDate,
@@ -3446,27 +4851,26 @@ abstract class DatabaseBackedTest {
             financialSummaries = financialSummaries,
         )
 
-    reportsDao.insert(rowWithDefaults)
+    reportsDao.insert(row)
 
-    return rowWithDefaults.id!!.also { inserted.reportIds.add(it) }
+    return row.id!!.also { inserted.reportIds.add(it) }
   }
 
   private val nextReportAchievementPosition = mutableMapOf<ReportId, Int>()
 
   protected fun insertReportAchievement(
-      row: ReportAchievementsRow = ReportAchievementsRow(),
-      reportId: ReportId = row.reportId ?: inserted.reportId,
-      position: Int = row.position ?: nextReportAchievementPosition.getOrDefault(reportId, 0),
-      achievement: String = row.achievement ?: "Achievement $position",
+      reportId: ReportId = inserted.reportId,
+      position: Int = nextReportAchievementPosition.getOrDefault(reportId, 0),
+      achievement: String = "Achievement $position",
   ) {
-    val rowWithDefaults =
-        row.copy(
+    val row =
+        ReportAchievementsRow(
             reportId = reportId,
             position = position,
             achievement = achievement,
         )
 
-    reportAchievementsDao.insert(rowWithDefaults)
+    reportAchievementsDao.insert(row)
 
     nextReportAchievementPosition[reportId] = position + 1
   }
@@ -3474,129 +4878,328 @@ abstract class DatabaseBackedTest {
   private val nextReportChallengePosition = mutableMapOf<ReportId, Int>()
 
   protected fun insertReportChallenge(
-      row: ReportChallengesRow = ReportChallengesRow(),
-      reportId: ReportId = row.reportId ?: inserted.reportId,
-      position: Int = row.position ?: nextReportChallengePosition.getOrDefault(reportId, 0),
-      challenge: String = row.challenge ?: "Challenge $position",
-      mitigationPlan: String = row.mitigationPlan ?: "Mitigation Plan $position",
+      reportId: ReportId = inserted.reportId,
+      position: Int = nextReportChallengePosition.getOrDefault(reportId, 0),
+      challenge: String = "Challenge $position",
+      mitigationPlan: String = "Mitigation Plan $position",
   ) {
-    val rowWithDefaults =
-        row.copy(
+    val row =
+        ReportChallengesRow(
             reportId = reportId,
             position = position,
             challenge = challenge,
             mitigationPlan = mitigationPlan,
         )
 
-    reportChallengesDao.insert(rowWithDefaults)
+    reportChallengesDao.insert(row)
 
     nextReportChallengePosition[reportId] = position + 1
   }
 
   protected fun insertReportPhoto(
-      row: ReportPhotosRow = ReportPhotosRow(),
-      reportId: ReportId = row.reportId ?: inserted.reportId,
-      fileId: FileId = row.fileId ?: inserted.fileId,
-      caption: String? = row.caption,
-      deleted: Boolean = row.deleted ?: false,
+      reportId: ReportId = inserted.reportId,
+      fileId: FileId = inserted.fileId,
+      caption: String? = null,
+      deleted: Boolean = false,
   ) {
-    val rowWithDefaults =
-        row.copy(
+    val row =
+        ReportPhotosRow(
             reportId = reportId,
             fileId = fileId,
             caption = caption,
             deleted = deleted,
         )
 
-    reportPhotosDao.insert(rowWithDefaults)
+    reportPhotosDao.insert(row)
   }
 
-  protected fun insertReportProjectMetric(
-      row: ReportProjectMetricsRow = ReportProjectMetricsRow(),
-      reportId: ReportId = row.reportId ?: inserted.reportId,
-      metricId: ProjectMetricId = row.projectMetricId ?: inserted.projectMetricId,
-      target: Int? = row.target,
-      value: Int? = row.value,
-      projectsComments: String? = row.projectsComments,
-      progressNotes: String? = row.progressNotes,
-      status: ReportMetricStatus? = row.statusId,
-      modifiedBy: UserId = row.modifiedBy ?: currentUser().userId,
-      modifiedTime: Instant = row.modifiedTime ?: Instant.EPOCH,
+  protected fun insertReportProjectIndicator(
+      reportId: ReportId = inserted.reportId,
+      indicatorId: ProjectIndicatorId = inserted.projectIndicatorId,
+      value: Number? = null,
+      projectsComments: String? = null,
+      progressNotes: String? = null,
+      status: ReportIndicatorStatus? = null,
+      supportingDocumentUrl: URI? = null,
+      modifiedBy: UserId = inserted.userId,
+      modifiedTime: Instant = clock.instant(),
   ) {
-    val rowWithDefaults =
-        row.copy(
+    val row =
+        ReportProjectIndicatorsRow(
             reportId = reportId,
-            projectMetricId = metricId,
-            target = target,
-            value = value,
+            projectIndicatorId = indicatorId,
+            value = value?.toBigDecimal(),
             projectsComments = projectsComments,
             progressNotes = progressNotes,
             statusId = status,
+            supportingDocumentUrl = supportingDocumentUrl,
             modifiedBy = modifiedBy,
             modifiedTime = modifiedTime,
         )
 
-    reportProjectMetricsDao.insert(rowWithDefaults)
+    reportProjectIndicatorsDao.insert(row)
   }
 
-  protected fun insertReportStandardMetric(
-      row: ReportStandardMetricsRow = ReportStandardMetricsRow(),
-      reportId: ReportId = row.reportId ?: inserted.reportId,
-      metricId: StandardMetricId = row.standardMetricId ?: inserted.standardMetricId,
-      target: Int? = row.target,
-      value: Int? = row.value,
-      projectsComments: String? = row.projectsComments,
-      progressNotes: String? = row.progressNotes,
-      status: ReportMetricStatus? = row.statusId,
-      modifiedBy: UserId = row.modifiedBy ?: currentUser().userId,
-      modifiedTime: Instant = row.modifiedTime ?: Instant.EPOCH,
+  protected fun insertReportCommonIndicator(
+      reportId: ReportId = inserted.reportId,
+      indicatorId: CommonIndicatorId = inserted.commonIndicatorId,
+      value: Number? = null,
+      projectsComments: String? = null,
+      progressNotes: String? = null,
+      status: ReportIndicatorStatus? = null,
+      supportingDocumentUrl: URI? = null,
+      modifiedBy: UserId = inserted.userId,
+      modifiedTime: Instant = clock.instant(),
   ) {
-    val rowWithDefaults =
-        row.copy(
+    val row =
+        ReportCommonIndicatorsRow(
             reportId = reportId,
-            standardMetricId = metricId,
-            target = target,
-            value = value,
+            commonIndicatorId = indicatorId,
+            value = value?.toBigDecimal(),
             projectsComments = projectsComments,
             progressNotes = progressNotes,
             statusId = status,
+            supportingDocumentUrl = supportingDocumentUrl,
             modifiedBy = modifiedBy,
             modifiedTime = modifiedTime,
         )
 
-    reportStandardMetricsDao.insert(rowWithDefaults)
+    reportCommonIndicatorsDao.insert(row)
   }
 
-  protected fun insertReportSystemMetric(
-      row: ReportSystemMetricsRow = ReportSystemMetricsRow(),
-      reportId: ReportId = row.reportId ?: inserted.reportId,
-      metric: SystemMetric = row.systemMetricId ?: SystemMetric.SeedsCollected,
-      target: Int? = row.target,
-      systemValue: Int? = row.systemValue,
-      systemTime: Instant? = row.systemTime ?: systemValue?.let { Instant.EPOCH },
-      overrideValue: Int? = row.overrideValue,
-      projectsComments: String? = row.projectsComments,
-      progressNotes: String? = row.progressNotes,
-      status: ReportMetricStatus? = row.statusId,
-      modifiedBy: UserId = row.modifiedBy ?: currentUser().userId,
-      modifiedTime: Instant = row.modifiedTime ?: Instant.EPOCH,
+  protected fun insertReportAutoCalculatedIndicator(
+      reportId: ReportId = inserted.reportId,
+      indicator: AutoCalculatedIndicator = AutoCalculatedIndicator.SeedsCollected,
+      systemValue: Number? = null,
+      systemTime: Instant? = systemValue?.let { clock.instant() },
+      overrideValue: Number? = null,
+      projectsComments: String? = null,
+      progressNotes: String? = null,
+      status: ReportIndicatorStatus? = null,
+      supportingDocumentUrl: URI? = null,
+      modifiedBy: UserId = inserted.userId,
+      modifiedTime: Instant = clock.instant(),
   ) {
-    val rowWithDefaults =
-        row.copy(
+    val row =
+        ReportAutoCalculatedIndicatorsRow(
             reportId = reportId,
-            systemMetricId = metric,
-            target = target,
-            systemValue = systemValue,
+            autoCalculatedIndicatorId = indicator,
+            systemValue = systemValue?.toBigDecimal(),
             systemTime = systemTime,
-            overrideValue = overrideValue,
+            overrideValue = overrideValue?.toBigDecimal(),
             projectsComments = projectsComments,
             progressNotes = progressNotes,
             statusId = status,
+            supportingDocumentUrl = supportingDocumentUrl,
             modifiedBy = modifiedBy,
             modifiedTime = modifiedTime,
         )
 
-    reportSystemMetricsDao.insert(rowWithDefaults)
+    reportAutoCalculatedIndicatorsDao.insert(row)
+  }
+
+  protected fun insertReportProjectIndicatorTarget(
+      projectId: ProjectId = inserted.projectId,
+      projectIndicatorId: ProjectIndicatorId = inserted.projectIndicatorId,
+      year: Int = 1970,
+      target: Number? = null,
+  ) {
+    val row =
+        ReportProjectIndicatorTargetsRow(
+            projectId = projectId,
+            projectIndicatorId = projectIndicatorId,
+            year = year,
+            target = target?.toBigDecimal(),
+        )
+
+    reportProjectIndicatorTargetsDao.insert(row)
+  }
+
+  protected fun insertReportCommonIndicatorTarget(
+      projectId: ProjectId = inserted.projectId,
+      commonIndicatorId: CommonIndicatorId = inserted.commonIndicatorId,
+      year: Int = 1970,
+      target: Number? = null,
+  ) {
+    val row =
+        ReportCommonIndicatorTargetsRow(
+            projectId = projectId,
+            commonIndicatorId = commonIndicatorId,
+            year = year,
+            target = target?.toBigDecimal(),
+        )
+
+    reportCommonIndicatorTargetsDao.insert(row)
+  }
+
+  protected fun insertReportAutoCalculatedIndicatorTarget(
+      projectId: ProjectId = inserted.projectId,
+      indicator: AutoCalculatedIndicator = AutoCalculatedIndicator.SeedsCollected,
+      year: Int = 1970,
+      target: Number? = null,
+  ) {
+    val row =
+        ReportAutoCalculatedIndicatorTargetsRow(
+            projectId = projectId,
+            autoCalculatedIndicatorId = indicator,
+            year = year,
+            target = target?.toBigDecimal(),
+        )
+
+    reportAutoCalculatedIndicatorTargetsDao.insert(row)
+  }
+
+  protected fun insertPublishedProjectIndicatorTarget(
+      projectId: ProjectId = inserted.projectId,
+      projectIndicatorId: ProjectIndicatorId = inserted.projectIndicatorId,
+      year: Int = 2025,
+      target: Number? = null,
+  ) {
+    val row =
+        PublishedProjectIndicatorTargetsRow(
+            projectId = projectId,
+            projectIndicatorId = projectIndicatorId,
+            year = year,
+            target = target?.toBigDecimal(),
+        )
+
+    publishedProjectIndicatorTargetsDao.insert(row)
+  }
+
+  protected fun insertPublishedCommonIndicatorTarget(
+      projectId: ProjectId = inserted.projectId,
+      commonIndicatorId: CommonIndicatorId = inserted.commonIndicatorId,
+      year: Int = 2025,
+      target: Number? = null,
+  ) {
+    val row =
+        PublishedCommonIndicatorTargetsRow(
+            projectId = projectId,
+            commonIndicatorId = commonIndicatorId,
+            year = year,
+            target = target?.toBigDecimal(),
+        )
+
+    publishedCommonIndicatorTargetsDao.insert(row)
+  }
+
+  protected fun insertPublishedAutoCalculatedIndicatorTarget(
+      projectId: ProjectId = inserted.projectId,
+      indicator: AutoCalculatedIndicator = AutoCalculatedIndicator.SeedsCollected,
+      year: Int = 2025,
+      target: Number? = null,
+  ) {
+    val row =
+        PublishedAutoCalculatedIndicatorTargetsRow(
+            projectId = projectId,
+            autoCalculatedIndicatorId = indicator,
+            year = year,
+            target = target?.toBigDecimal(),
+        )
+
+    publishedAutoCalculatedIndicatorTargetsDao.insert(row)
+  }
+
+  protected fun insertProjectIndicatorBaselineTarget(
+      projectId: ProjectId = inserted.projectId,
+      projectIndicatorId: ProjectIndicatorId = inserted.projectIndicatorId,
+      baseline: Number? = null,
+      endTarget: Number? = null,
+  ) {
+    val row =
+        ProjectIndicatorTargetsRow(
+            projectId = projectId,
+            projectIndicatorId = projectIndicatorId,
+            baseline = baseline?.toBigDecimal(),
+            endTarget = endTarget?.toBigDecimal(),
+        )
+
+    projectIndicatorTargetsDao.insert(row)
+  }
+
+  protected fun insertCommonIndicatorBaselineTarget(
+      projectId: ProjectId = inserted.projectId,
+      commonIndicatorId: CommonIndicatorId = inserted.commonIndicatorId,
+      baseline: Number? = null,
+      endTarget: Number? = null,
+  ) {
+    val row =
+        CommonIndicatorTargetsRow(
+            projectId = projectId,
+            commonIndicatorId = commonIndicatorId,
+            baseline = baseline?.toBigDecimal(),
+            endTarget = endTarget?.toBigDecimal(),
+        )
+
+    commonIndicatorTargetsDao.insert(row)
+  }
+
+  protected fun insertAutoCalculatedIndicatorBaselineTarget(
+      projectId: ProjectId = inserted.projectId,
+      indicator: AutoCalculatedIndicator = AutoCalculatedIndicator.SeedsCollected,
+      baseline: Number? = null,
+      endTarget: Number? = null,
+  ) {
+    val row =
+        AutoCalculatedIndicatorTargetsRow(
+            projectId = projectId,
+            autoCalculatedIndicatorId = indicator,
+            baseline = baseline?.toBigDecimal(),
+            endTarget = endTarget?.toBigDecimal(),
+        )
+
+    autoCalculatedIndicatorTargetsDao.insert(row)
+  }
+
+  protected fun insertPublishedProjectIndicatorBaseline(
+      projectId: ProjectId = inserted.projectId,
+      projectIndicatorId: ProjectIndicatorId = inserted.projectIndicatorId,
+      baseline: Number? = null,
+      endTarget: Number? = null,
+  ) {
+    val row =
+        PublishedProjectIndicatorBaselinesRow(
+            projectId = projectId,
+            projectIndicatorId = projectIndicatorId,
+            baseline = baseline?.toBigDecimal(),
+            endTarget = endTarget?.toBigDecimal(),
+        )
+
+    publishedProjectIndicatorBaselinesDao.insert(row)
+  }
+
+  protected fun insertPublishedCommonIndicatorBaseline(
+      projectId: ProjectId = inserted.projectId,
+      commonIndicatorId: CommonIndicatorId = inserted.commonIndicatorId,
+      baseline: Number? = null,
+      endTarget: Number? = null,
+  ) {
+    val row =
+        PublishedCommonIndicatorBaselinesRow(
+            projectId = projectId,
+            commonIndicatorId = commonIndicatorId,
+            baseline = baseline?.toBigDecimal(),
+            endTarget = endTarget?.toBigDecimal(),
+        )
+
+    publishedCommonIndicatorBaselinesDao.insert(row)
+  }
+
+  protected fun insertPublishedAutoCalculatedIndicatorBaseline(
+      projectId: ProjectId = inserted.projectId,
+      indicator: AutoCalculatedIndicator = AutoCalculatedIndicator.SeedsCollected,
+      baseline: Number? = null,
+      endTarget: Number? = null,
+  ) {
+    val row =
+        PublishedAutoCalculatedIndicatorBaselinesRow(
+            projectId = projectId,
+            autoCalculatedIndicatorId = indicator,
+            baseline = baseline?.toBigDecimal(),
+            endTarget = endTarget?.toBigDecimal(),
+        )
+
+    publishedAutoCalculatedIndicatorBaselinesDao.insert(row)
   }
 
   protected fun insertPublishedReport(
@@ -3604,10 +5207,9 @@ abstract class DatabaseBackedTest {
       projectId: ProjectId = inserted.projectId,
       startDate: LocalDate = LocalDate.of(2025, 1, 1),
       endDate: LocalDate = LocalDate.of(2025, 3, 31),
-      frequency: ReportFrequency = ReportFrequency.Quarterly,
       quarter: ReportQuarter? = ReportQuarter.Q1,
-      publishedBy: UserId = currentUser().userId,
-      publishedTime: Instant = Instant.EPOCH,
+      publishedBy: UserId = inserted.userId,
+      publishedTime: Instant = clock.instant(),
       additionalComments: String? = null,
       financialSummaries: String? = null,
       highlights: String? = null,
@@ -3617,7 +5219,6 @@ abstract class DatabaseBackedTest {
           .insertInto(PUBLISHED_REPORTS)
           .set(REPORT_ID, reportId)
           .set(PROJECT_ID, projectId)
-          .set(REPORT_FREQUENCY_ID, frequency)
           .set(REPORT_QUARTER_ID, quarter)
           .set(START_DATE, startDate)
           .set(END_DATE, endDate)
@@ -3663,105 +5264,101 @@ abstract class DatabaseBackedTest {
   }
 
   protected fun insertPublishedReportPhoto(
-      row: PublishedReportPhotosRow = PublishedReportPhotosRow(),
-      reportId: ReportId = row.reportId ?: inserted.reportId,
-      fileId: FileId = row.fileId ?: inserted.fileId,
-      caption: String? = row.caption,
+      reportId: ReportId = inserted.reportId,
+      fileId: FileId = inserted.fileId,
+      caption: String? = null,
   ) {
-    val rowWithDefaults =
-        row.copy(
+    val row =
+        PublishedReportPhotosRow(
             reportId = reportId,
             fileId = fileId,
             caption = caption,
         )
 
-    publishedReportPhotosDao.insert(rowWithDefaults)
+    publishedReportPhotosDao.insert(row)
   }
 
-  protected fun insertPublishedReportProjectMetric(
-      row: PublishedReportProjectMetricsRow = PublishedReportProjectMetricsRow(),
-      reportId: ReportId = row.reportId ?: inserted.reportId,
-      metricId: ProjectMetricId = row.projectMetricId ?: inserted.projectMetricId,
-      target: Int? = row.target,
-      value: Int? = row.value,
-      projectsComments: String? = row.projectsComments,
-      progressNotes: String? = row.progressNotes,
-      status: ReportMetricStatus? = row.statusId,
+  protected fun insertPublishedReportProjectIndicator(
+      reportId: ReportId = inserted.reportId,
+      indicatorId: ProjectIndicatorId = inserted.projectIndicatorId,
+      value: Number? = null,
+      projectsComments: String? = null,
+      progressNotes: String? = null,
+      status: ReportIndicatorStatus? = null,
+      supportingDocumentUrl: URI? = null,
   ) {
-    val rowWithDefaults =
-        row.copy(
+    val row =
+        PublishedReportProjectIndicatorsRow(
             reportId = reportId,
-            projectMetricId = metricId,
-            target = target,
-            value = value,
+            projectIndicatorId = indicatorId,
+            value = value?.toBigDecimal(),
             projectsComments = projectsComments,
             progressNotes = progressNotes,
             statusId = status,
+            supportingDocumentUrl = supportingDocumentUrl,
         )
 
-    publishedReportProjectMetricsDao.insert(rowWithDefaults)
+    publishedReportProjectIndicatorsDao.insert(row)
   }
 
-  protected fun insertPublishedReportStandardMetric(
-      row: PublishedReportStandardMetricsRow = PublishedReportStandardMetricsRow(),
-      reportId: ReportId = row.reportId ?: inserted.reportId,
-      metricId: StandardMetricId = row.standardMetricId ?: inserted.standardMetricId,
-      target: Int? = row.target,
-      value: Int? = row.value,
-      projectsComments: String? = row.projectsComments,
-      progressNotes: String? = row.progressNotes,
-      status: ReportMetricStatus? = row.statusId,
+  protected fun insertPublishedReportCommonIndicator(
+      reportId: ReportId = inserted.reportId,
+      indicatorId: CommonIndicatorId = inserted.commonIndicatorId,
+      value: Number? = null,
+      projectsComments: String? = null,
+      progressNotes: String? = null,
+      status: ReportIndicatorStatus? = null,
+      supportingDocumentUrl: URI? = null,
   ) {
-    val rowWithDefaults =
-        row.copy(
+    val row =
+        PublishedReportCommonIndicatorsRow(
             reportId = reportId,
-            standardMetricId = metricId,
-            target = target,
-            value = value,
+            commonIndicatorId = indicatorId,
+            value = value?.toBigDecimal(),
             projectsComments = projectsComments,
             progressNotes = progressNotes,
             statusId = status,
+            supportingDocumentUrl = supportingDocumentUrl,
         )
 
-    publishedReportStandardMetricsDao.insert(rowWithDefaults)
+    publishedReportCommonIndicatorsDao.insert(row)
   }
 
-  protected fun insertPublishedReportSystemMetric(
-      row: PublishedReportSystemMetricsRow = PublishedReportSystemMetricsRow(),
-      reportId: ReportId = row.reportId ?: inserted.reportId,
-      metric: SystemMetric = row.systemMetricId ?: SystemMetric.Seedlings,
-      target: Int? = row.target,
-      value: Int? = row.value,
-      projectsComments: String? = row.projectsComments,
-      progressNotes: String? = row.progressNotes,
-      status: ReportMetricStatus? = row.statusId,
+  protected fun insertPublishedReportAutoCalculatedIndicator(
+      reportId: ReportId = inserted.reportId,
+      indicator: AutoCalculatedIndicator = AutoCalculatedIndicator.Seedlings,
+      value: Number? = null,
+      projectsComments: String? = null,
+      progressNotes: String? = null,
+      status: ReportIndicatorStatus? = null,
+      supportingDocumentUrl: URI? = null,
   ) {
-    val rowWithDefaults =
-        row.copy(
+    val row =
+        PublishedReportAutoCalculatedIndicatorsRow(
             reportId = reportId,
-            systemMetricId = metric,
-            target = target,
-            value = value,
+            autoCalculatedIndicatorId = indicator,
+            value = value?.toBigDecimal(),
             projectsComments = projectsComments,
             progressNotes = progressNotes,
             statusId = status,
+            supportingDocumentUrl = supportingDocumentUrl,
         )
 
-    publishedReportSystemMetricsDao.insert(rowWithDefaults)
+    publishedReportAutoCalculatedIndicatorsDao.insert(row)
   }
 
   protected fun insertActivity(
       activityDate: LocalDate = LocalDate.EPOCH,
       activityType: ActivityType = ActivityType.Planting,
-      createdBy: UserId = currentUser().userId,
-      createdTime: Instant = Instant.EPOCH,
-      description: String = "Activity",
+      createdBy: UserId = inserted.userId,
+      createdTime: Instant = clock.instant(),
+      description: String? = "Activity",
       isHighlight: Boolean = false,
       modifiedBy: UserId = createdBy,
       modifiedTime: Instant = createdTime,
       projectId: ProjectId = inserted.projectId,
       verifiedBy: UserId? = null,
-      verifiedTime: Instant? = if (verifiedBy != null) Instant.EPOCH else null,
+      verifiedTime: Instant? = if (verifiedBy != null) clock.instant() else null,
       activityStatus: ActivityStatus =
           if (verifiedBy != null) ActivityStatus.Verified else ActivityStatus.NotVerified,
   ): ActivityId {
@@ -3817,6 +5414,19 @@ abstract class DatabaseBackedTest {
     nextActivityMediaFileListPosition = listPosition + 1
   }
 
+  protected fun insertActivityObservation(
+      activityId: ActivityId = inserted.activityId,
+      observationId: ObservationId = inserted.observationId,
+  ) {
+    with(ACTIVITY_OBSERVATIONS) {
+      dslContext
+          .insertInto(this)
+          .set(ACTIVITY_ID, activityId)
+          .set(OBSERVATION_ID, observationId)
+          .execute()
+    }
+  }
+
   protected fun insertPublishedActivity(
       activityId: ActivityId = inserted.activityId,
       activityDate: LocalDate = LocalDate.EPOCH,
@@ -3824,8 +5434,8 @@ abstract class DatabaseBackedTest {
       description: String = "Activity",
       isHighlight: Boolean = false,
       projectId: ProjectId = inserted.projectId,
-      publishedBy: UserId = currentUser().userId,
-      publishedTime: Instant = Instant.EPOCH,
+      publishedBy: UserId = inserted.userId,
+      publishedTime: Instant = clock.instant(),
   ) {
     val row =
         PublishedActivitiesRow(
@@ -3840,6 +5450,25 @@ abstract class DatabaseBackedTest {
         )
 
     publishedActivitiesDao.insert(row)
+  }
+
+  protected fun insertPublishedActivityObservation(
+      activityId: ActivityId = inserted.activityId,
+      observationId: ObservationId = inserted.observationId,
+      livePlants: Int? = 100,
+      plantDensity: Int? = 20,
+      survivalRate: Int? = 90,
+  ) {
+    val row =
+        PublishedActivityObservationsRow(
+            activityId = activityId,
+            observationId = observationId,
+            livePlants = livePlants,
+            plantDensity = plantDensity,
+            survivalRate = survivalRate,
+        )
+
+    publishedActivityObservationsDao.insert(row)
   }
 
   private var lastPublishedActivityMediaFileActivityId: ActivityId? = null
@@ -3874,13 +5503,32 @@ abstract class DatabaseBackedTest {
     nextPublishedActivityMediaFileListPosition = listPosition + 1
   }
 
+  protected fun insertPublishedActivityObservationMediaFile(
+      activityId: ActivityId = inserted.activityId,
+      fileId: FileId = inserted.fileId,
+      monitoringPlotId: MonitoringPlotId = inserted.monitoringPlotId,
+      position: ObservationPlotPosition? = ObservationPlotPosition.SouthwestCorner,
+      type: ObservationMediaType = ObservationMediaType.Plot,
+  ) {
+    val row =
+        PublishedActivityObservationMediaFilesRow(
+            activityId = activityId,
+            fileId = fileId,
+            monitoringPlotId = monitoringPlotId,
+            positionId = position,
+            typeId = type,
+        )
+
+    publishedActivityObservationMediaFilesDao.insert(row)
+  }
+
   private var nextInternalTagNumber = 1
 
   protected fun insertInternalTag(
       name: String = "Tag ${nextInternalTagNumber++}",
       description: String? = null,
-      createdBy: UserId = currentUser().userId,
-      createdTime: Instant = Instant.EPOCH,
+      createdBy: UserId = inserted.userId,
+      createdTime: Instant = clock.instant(),
   ): InternalTagId {
     val row =
         InternalTagsRow(
@@ -3903,8 +5551,8 @@ abstract class DatabaseBackedTest {
       tagId: InternalTagId =
           if (inserted.internalTagIds.isEmpty()) InternalTagIds.Reporter
           else inserted.internalTagId,
-      createdBy: UserId = currentUser().userId,
-      createdTime: Instant = Instant.EPOCH,
+      createdBy: UserId = inserted.userId,
+      createdTime: Instant = clock.instant(),
   ) {
     organizationInternalTagsDao.insert(
         OrganizationInternalTagsRow(
@@ -3919,11 +5567,11 @@ abstract class DatabaseBackedTest {
   fun insertApplication(
       boundary: Geometry? = null,
       countryCode: String? = null,
-      createdBy: UserId = currentUser().userId,
-      createdTime: Instant = Instant.EPOCH,
+      createdBy: UserId = inserted.userId,
+      createdTime: Instant = clock.instant(),
       feedback: String? = null,
       internalComment: String? = null,
-      internalName: String = "XXX",
+      internalName: String = "XXX ${nextIdSuffix.getAndIncrement()}",
       projectId: ProjectId = inserted.projectId,
       modifiedBy: UserId = createdBy,
       modifiedTime: Instant = createdTime,
@@ -3954,8 +5602,8 @@ abstract class DatabaseBackedTest {
       boundary: Geometry? = null,
       feedback: String? = null,
       internalComment: String? = null,
-      modifiedBy: UserId = currentUser().userId,
-      modifiedTime: Instant = Instant.EPOCH,
+      modifiedBy: UserId = inserted.userId,
+      modifiedTime: Instant = clock.instant(),
       status: ApplicationStatus = ApplicationStatus.NotSubmitted,
   ): ApplicationHistoryId {
     val row =
@@ -3990,12 +5638,12 @@ abstract class DatabaseBackedTest {
   }
 
   fun insertParticipantProjectSpecies(
-      createdBy: UserId = currentUser().userId,
-      createdTime: Instant = Instant.EPOCH,
+      createdBy: UserId = inserted.userId,
+      createdTime: Instant = clock.instant(),
       feedback: String? = null,
       internalComment: String? = null,
       modifiedBy: UserId = createdBy,
-      modifiedTime: Instant = Instant.EPOCH,
+      modifiedTime: Instant = clock.instant(),
       projectId: ProjectId = inserted.projectId,
       rationale: String? = null,
       speciesId: SpeciesId = inserted.speciesId,
@@ -4022,49 +5670,26 @@ abstract class DatabaseBackedTest {
     return row.id!!.also { inserted.participantProjectSpeciesIds.add(it) }
   }
 
-  fun insertCohort(
-      name: String = "Cohort ${UUID.randomUUID()}",
-      phase: CohortPhase = CohortPhase.Phase0DueDiligence,
-      createdBy: UserId = currentUser().userId,
-      createdTime: Instant = Instant.EPOCH,
-      modifiedBy: UserId = createdBy,
-      modifiedTime: Instant = createdTime,
-  ): CohortId {
-    val row =
-        CohortsRow(
-            createdBy = createdBy,
-            createdTime = createdTime,
-            modifiedBy = modifiedBy,
-            modifiedTime = modifiedTime,
-            name = name,
-            phaseId = phase,
-        )
+  private val nextProjectModuleStartDates = mutableMapOf<ProjectId, LocalDate>()
 
-    cohortsDao.insert(row)
-
-    return row.id!!.also { inserted.cohortIds.add(it) }
-  }
-
-  private var nextCohortModuleStartDate = LocalDate.EPOCH
-
-  fun insertCohortModule(
-      cohortId: CohortId = inserted.cohortId,
+  fun insertProjectModule(
+      projectId: ProjectId = inserted.projectId,
       moduleId: ModuleId = inserted.moduleId,
       title: String = "Module 1",
-      startDate: LocalDate = nextCohortModuleStartDate,
+      startDate: LocalDate = nextProjectModuleStartDates.getOrPut(projectId) { LocalDate.EPOCH },
       endDate: LocalDate = startDate.plusDays(6),
   ) {
     val row =
-        CohortModulesRow(
-            cohortId = cohortId,
-            moduleId = moduleId,
-            title = title,
-            startDate = startDate,
+        ProjectModulesRow(
             endDate = endDate,
+            moduleId = moduleId,
+            projectId = projectId,
+            startDate = startDate,
+            title = title,
         )
 
-    nextCohortModuleStartDate = endDate.plusDays(1)
-    cohortModulesDao.insert(row)
+    nextProjectModuleStartDates[projectId] = endDate.plusDays(1)
+    projectModulesDao.insert(row)
   }
 
   fun insertEvent(
@@ -4075,10 +5700,10 @@ abstract class DatabaseBackedTest {
       slidesUrl: Any? = null,
       recordingUrl: Any? = null,
       revision: Int = 1,
-      startTime: Instant = Instant.EPOCH.plusSeconds(3600),
+      startTime: Instant = clock.instant().plusSeconds(3600),
       endTime: Instant = startTime.plusSeconds(3600),
-      createdBy: UserId = currentUser().userId,
-      createdTime: Instant = Instant.EPOCH,
+      createdBy: UserId = inserted.userId,
+      createdTime: Instant = clock.instant(),
   ): EventId {
     val row =
         EventsRow(
@@ -4115,12 +5740,12 @@ abstract class DatabaseBackedTest {
 
   fun insertVote(
       projectId: ProjectId = inserted.projectId,
-      phase: CohortPhase = CohortPhase.Phase0DueDiligence,
-      user: UserId = currentUser().userId,
+      phase: AcceleratorPhase = AcceleratorPhase.Phase0DueDiligence,
+      user: UserId = inserted.userId,
       voteOption: VoteOption? = null,
       conditionalInfo: String? = null,
-      createdBy: UserId = currentUser().userId,
-      createdTime: Instant = Instant.EPOCH,
+      createdBy: UserId = inserted.userId,
+      createdTime: Instant = clock.instant(),
   ): ProjectVotesRow {
     val row =
         ProjectVotesRow(
@@ -4142,9 +5767,9 @@ abstract class DatabaseBackedTest {
 
   fun insertVoteDecision(
       projectId: ProjectId = inserted.projectId,
-      phase: CohortPhase = CohortPhase.Phase0DueDiligence,
+      phase: AcceleratorPhase = AcceleratorPhase.Phase0DueDiligence,
       voteOption: VoteOption? = null,
-      modifiedTime: Instant = Instant.EPOCH,
+      modifiedTime: Instant = clock.instant(),
   ): ProjectVoteDecisionsRow {
     val row =
         ProjectVoteDecisionsRow(
@@ -4159,16 +5784,14 @@ abstract class DatabaseBackedTest {
     return row
   }
 
-  private var nextDocumentSuffix = 0
-
   protected fun insertDocument(
       createdBy: UserId = inserted.userId,
-      createdTime: Instant = Instant.EPOCH,
+      createdTime: Instant = clock.instant(),
       documentTemplateId: DocumentTemplateId = inserted.documentTemplateId,
       internalComment: String? = null,
       modifiedBy: UserId = createdBy,
       modifiedTime: Instant = createdTime,
-      name: String = "Document ${nextDocumentSuffix++}",
+      name: String = "Document ${nextIdSuffix.getAndIncrement()}",
       ownedBy: UserId = createdBy,
       projectId: ProjectId = inserted.projectId,
       status: DocumentStatus = DocumentStatus.Draft,
@@ -4239,10 +5862,8 @@ abstract class DatabaseBackedTest {
     return row.variableValueId!!
   }
 
-  private var nextDocumentTemplate = 0
-
   protected fun insertDocumentTemplate(
-      name: String = "Document Template ${nextDocumentTemplate++}",
+      name: String = "Document Template ${nextIdSuffix.getAndIncrement()}",
   ): DocumentTemplateId {
     val row = DocumentTemplatesRow(name = name)
 
@@ -4286,7 +5907,7 @@ abstract class DatabaseBackedTest {
       documentId: DocumentId = inserted.documentId,
       name: String = "Saved",
       createdBy: UserId = inserted.userId,
-      createdTime: Instant = Instant.EPOCH,
+      createdTime: Instant = clock.instant(),
       isSubmitted: Boolean = false,
       variableManifestId: VariableManifestId = inserted.variableManifestId,
   ): DocumentSavedVersionId {
@@ -4565,7 +6186,7 @@ abstract class DatabaseBackedTest {
 
   protected fun insertThumbnail(
       contentType: String = MediaType.IMAGE_JPEG_VALUE,
-      createdTime: Instant = Instant.EPOCH,
+      createdTime: Instant = clock.instant(),
       fileId: FileId,
       width: Int = 320,
       height: Int = 240,
@@ -4599,7 +6220,7 @@ abstract class DatabaseBackedTest {
       type: VariableType? = null,
       citation: String? = null,
       createdBy: UserId = inserted.userId,
-      createdTime: Instant = Instant.EPOCH,
+      createdTime: Instant = clock.instant(),
   ): VariableValueId {
     val actualType = type ?: variablesDao.fetchOneById(variableId)!!.variableTypeId!!
 
@@ -4690,7 +6311,7 @@ abstract class DatabaseBackedTest {
 
   protected fun insertVariableManifest(
       createdBy: UserId = inserted.userId,
-      createdTime: Instant = Instant.EPOCH,
+      createdTime: Instant = clock.instant(),
       documentTemplateId: DocumentTemplateId = inserted.documentTemplateId,
   ): VariableManifestId {
     val row =
@@ -4746,8 +6367,8 @@ abstract class DatabaseBackedTest {
       internalComment: String? = null,
       status: VariableWorkflowStatus = VariableWorkflowStatus.NotSubmitted,
       maxVariableValueId: VariableValueId = inserted.variableValueId,
-      createdBy: UserId = currentUser().userId,
-      createdTime: Instant = Instant.EPOCH,
+      createdBy: UserId = inserted.userId,
+      createdTime: Instant = clock.instant(),
   ): VariableWorkflowHistoryId {
     val row =
         VariableWorkflowHistoryRow(
@@ -4786,8 +6407,8 @@ abstract class DatabaseBackedTest {
 
   protected fun insertFundingEntity(
       name: String = "TestFundingEntity ${UUID.randomUUID()}",
-      createdBy: UserId = currentUser().userId,
-      createdTime: Instant = Instant.EPOCH,
+      createdBy: UserId = inserted.userId,
+      createdTime: Instant = clock.instant(),
       modifiedBy: UserId = createdBy,
       modifiedTime: Instant = createdTime,
   ): FundingEntityId {
@@ -4821,6 +6442,229 @@ abstract class DatabaseBackedTest {
     fundingEntityUsersDao.insert(
         FundingEntityUsersRow(fundingEntityId = fundingEntityId, userId = userId)
     )
+  }
+
+  fun insertBotanicalCountry(
+      boundary: Geometry = rectangle(1),
+      level1Code: Int = 3,
+      level2Code: Int = 555,
+      level3Code: String = "${nextIdSuffix.getAndIncrement()}",
+      name: String = "country",
+  ): String {
+    val record =
+        BotanicalCountriesRecord(
+                boundary = boundary,
+                level1Code = level1Code,
+                level2Code = level2Code,
+                level3Code = level3Code,
+                name = name,
+            )
+            .attach(dslContext)
+
+    record.insert()
+
+    inserted.botanicalCountryCodes.add(level3Code)
+
+    return level3Code
+  }
+
+  fun insertCountryBotanicalCountry(
+      botanicalCountryCode: String = inserted.botanicalCountryCode,
+      countryCode: String = "US",
+  ) {
+    CountryBotanicalCountriesRecord(countryCode, botanicalCountryCode).attach(dslContext).insert()
+  }
+
+  fun insertGbifTaxon(
+      scientificName: String,
+      commonNames: Collection<Pair<String, String?>> = emptyList(),
+      familyName: String = scientificName.substringBefore(' '),
+      threatStatus: String? = null,
+      fullScientificName: String = scientificName,
+      acceptedNameUsageId: GbifTaxonId? = null,
+      taxonomicStatus: String = GbifStore.TAXONOMIC_STATUS_ACCEPTED,
+  ): GbifTaxonId {
+    val taxonId = GbifTaxonId(nextGbifTaxonId.getAndIncrement())
+
+    fun insertName(name: String, isScientific: Boolean) {
+      val nameId =
+          dslContext
+              .insertInto(GBIF_NAMES)
+              .set(GBIF_NAMES.TAXON_ID, taxonId)
+              .set(GBIF_NAMES.NAME, name)
+              .set(GBIF_NAMES.IS_SCIENTIFIC, isScientific)
+              .returning(GBIF_NAMES.ID)
+              .fetchOne(GBIF_NAMES.ID)!!
+
+      name.split(' ').forEach { word ->
+        dslContext
+            .insertInto(GBIF_NAME_WORDS)
+            .set(GBIF_NAME_WORDS.GBIF_NAME_ID, nameId)
+            .set(GBIF_NAME_WORDS.WORD, word.removeDiacritics().lowercase())
+            .execute()
+      }
+    }
+
+    dslContext
+        .insertInto(GBIF_TAXA)
+        .set(GBIF_TAXA.TAXON_ID, taxonId)
+        .set(GBIF_TAXA.SCIENTIFIC_NAME, fullScientificName)
+        .set(GBIF_TAXA.FAMILY, familyName)
+        .set(GBIF_TAXA.TAXON_RANK, "species")
+        .set(GBIF_TAXA.TAXONOMIC_STATUS, taxonomicStatus)
+        .set(GBIF_TAXA.ACCEPTED_NAME_USAGE_ID, acceptedNameUsageId)
+        .execute()
+
+    insertName(scientificName, true)
+
+    commonNames.forEach { (name, language) ->
+      dslContext
+          .insertInto(GBIF_VERNACULAR_NAMES)
+          .set(GBIF_VERNACULAR_NAMES.TAXON_ID, taxonId)
+          .set(GBIF_VERNACULAR_NAMES.VERNACULAR_NAME, name)
+          .set(GBIF_VERNACULAR_NAMES.LANGUAGE, language)
+          .execute()
+
+      insertName(name, false)
+    }
+
+    if (threatStatus != null) {
+      dslContext
+          .insertInto(GBIF_DISTRIBUTIONS)
+          .set(GBIF_DISTRIBUTIONS.TAXON_ID, taxonId)
+          .set(GBIF_DISTRIBUTIONS.THREAT_STATUS, threatStatus)
+          .execute()
+    }
+
+    return taxonId
+  }
+
+  private var nextGriisResourceSuffix: Int = 1
+
+  fun insertGriisResource(
+      resourceName: String = "resource${nextGriisResourceSuffix++}",
+      countryCode: String = "US",
+      publicationDate: LocalDate = LocalDate.EPOCH,
+      updatedTime: Instant = clock.instant(),
+  ): GriisResourceId {
+    val record =
+        GriisResourcesRecord(
+                id = null,
+                resourceName = resourceName,
+                countryCode = countryCode,
+                publicationDate = publicationDate,
+                updatedTime = updatedTime,
+            )
+            .attach(dslContext)
+
+    record.insert()
+
+    return record.id!!.also { inserted.griisResourceIds.add(it) }
+  }
+
+  private var nextGriisTaxonId: Long = 1
+
+  fun insertGriisTaxon(
+      acceptedNameUsage: String? = null,
+      establishmentMeans: String? = null,
+      griisResourceId: GriisResourceId = inserted.griisResourceId,
+      habitat: String? = null,
+      isInvasive: Boolean = false,
+      occurrenceStatus: String? = "present",
+      scientificName: String = "Species name",
+      speciesNativity: SpeciesNativity =
+          if (isInvasive) SpeciesNativity.Invasive else SpeciesNativity.Unknown,
+      taxonId: Long = nextGriisTaxonId++,
+      taxonomicStatus: String = "accepted",
+      taxonRank: String = "species",
+  ) {
+    GriisTaxaRecord(
+            acceptedNameUsage = acceptedNameUsage,
+            establishmentMeans = establishmentMeans,
+            griisResourceId = griisResourceId,
+            habitat = habitat,
+            isInvasive = isInvasive,
+            occurrenceStatus = occurrenceStatus,
+            scientificName = scientificName,
+            speciesNativityId = speciesNativity,
+            taxonId = taxonId,
+            taxonomicStatus = taxonomicStatus,
+            taxonRank = taxonRank,
+        )
+        .attach(dslContext)
+        .insert()
+  }
+
+  private var nextWcvpTaxonId: Long = 1
+
+  fun insertWcvpTaxon(
+      taxonId: Any = nextWcvpTaxonId++,
+      acceptedNameUsageId: Any? = null,
+      family: String = "family",
+      genus: String = "genus",
+      infraspecificEpithet: String? = "infra",
+      originalNameUsageId: Any? = null,
+      parentNameUsageId: Any? = null,
+      scientificName: String = "Scientific name",
+      specificEpithet: String? = "specific",
+      taxonRank: String = "Species",
+      taxonomicStatus: String = "Accepted",
+  ): WcvpTaxonId {
+    val taxonIdWrapper = WcvpTaxonId("$taxonId")
+
+    WcvpTaxaRecord(
+            acceptedNameUsageId = acceptedNameUsageId?.let { WcvpTaxonId("$it") },
+            family = family,
+            genus = genus,
+            infraspecificEpithet = infraspecificEpithet,
+            originalNameUsageId = originalNameUsageId?.let { WcvpTaxonId("$it") },
+            parentNameUsageId = parentNameUsageId?.let { WcvpTaxonId("$it") },
+            scientificName = scientificName,
+            specificEpithet = specificEpithet,
+            taxonId = taxonIdWrapper,
+            taxonomicStatus = taxonomicStatus,
+            taxonRank = taxonRank,
+        )
+        .attach(dslContext)
+        .insert()
+
+    return taxonIdWrapper.also { inserted.wcvpTaxonIds.add(it) }
+  }
+
+  fun insertWcvpDistribution(
+      botanicalCountryCode: String? = null,
+      establishmentMeans: String? = null,
+      level3Code: String = "COD",
+      occurrenceStatus: String? = null,
+      speciesNativity: SpeciesNativity = SpeciesNativity.Introduced,
+      taxonId: WcvpTaxonId = inserted.wcvpTaxonId,
+      threatStatus: String? = null,
+  ) {
+    WcvpDistributionsRecord(
+            botanicalCountryCode = botanicalCountryCode,
+            establishmentMeans = establishmentMeans,
+            level3Code = level3Code,
+            occurrenceStatus = occurrenceStatus,
+            speciesNativityId = speciesNativity,
+            taxonId = taxonId,
+            threatStatus = threatStatus,
+        )
+        .attach(dslContext)
+        .insert()
+  }
+
+  fun insertExternalDatasetImport(
+      type: ExternalDatasetType = ExternalDatasetType.GRIIS,
+      importedTime: Instant = clock.instant(),
+      lastPublicationDate: LocalDate? = LocalDate.of(2026, 1, 1),
+  ) {
+    ExternalDatasetImportsRecord(
+            externalDatasetTypeId = type,
+            importedTime = importedTime,
+            lastPublicationDate = lastPublicationDate,
+        )
+        .attach(dslContext)
+        .insert()
   }
 
   protected fun setupStableIdVariables(): Map<StableId, VariableId> {
@@ -4877,7 +6721,7 @@ abstract class DatabaseBackedTest {
     return stableIds.mapValues { (stableId, type) -> insertStableVariable(stableId, type) }
   }
 
-  protected fun clearCachedPermissions(updatedUserId: UserId = currentUser().userId) {
+  protected fun clearCachedPermissions(updatedUserId: UserId = inserted.userId) {
     if (updatedUserId == CurrentUserHolder.getCurrentUser()?.userId && this is RunsAsDatabaseUser) {
       user.clearCachedPermissions()
     }
@@ -5015,292 +6859,32 @@ abstract class DatabaseBackedTest {
     assertTableEquals(table = table, expected = emptySet(), message = message, where = where)
   }
 
-  @Suppress("unused")
-  class Inserted {
-    val accessionIds = mutableListOf<AccessionId>()
-    val activityIds = mutableListOf<ActivityId>()
-    val applicationHistoryIds = mutableListOf<ApplicationHistoryId>()
-    val applicationIds = mutableListOf<ApplicationId>()
-    val automationIds = mutableListOf<AutomationId>()
-    val bagsIds = mutableListOf<BagId>()
-    val batchIds = mutableListOf<BatchId>()
-    val biomassSpeciesIds = mutableListOf<BiomassSpeciesId>()
-    val cohortIds = mutableListOf<CohortId>()
-    val deliverableIds = mutableListOf<DeliverableId>()
-    val deliveryIds = mutableListOf<DeliveryId>()
-    val deviceIds = mutableListOf<DeviceId>()
-    val disclaimerIds = mutableListOf<DisclaimerId>()
-    val documentIds = mutableListOf<DocumentId>()
-    val documentTemplateIds = mutableListOf<DocumentTemplateId>()
-    val draftPlantingSiteIds = mutableListOf<DraftPlantingSiteId>()
-    val eventIds = mutableListOf<EventId>()
-    val facilityIds = mutableListOf<FacilityId>()
-    val fileIds = mutableListOf<FileId>()
-    val fundingEntityIds = mutableListOf<FundingEntityId>()
-    val internalTagIds = mutableListOf<InternalTagId>()
-    val moduleIds = mutableListOf<ModuleId>()
-    val monitoringPlotHistoryIds = mutableListOf<MonitoringPlotHistoryId>()
-    val monitoringPlotIds = mutableListOf<MonitoringPlotId>()
-    val notificationIds = mutableListOf<NotificationId>()
-    val observationIds = mutableListOf<ObservationId>()
-    val organizationIds = mutableListOf<OrganizationId>()
-    val participantProjectSpeciesIds = mutableListOf<ParticipantProjectSpeciesId>()
-    val projectMetricIds = mutableListOf<ProjectMetricId>()
-    val plantingIds = mutableListOf<PlantingId>()
-    val plantingSeasonIds = mutableListOf<PlantingSeasonId>()
-    val plantingSiteHistoryIds = mutableListOf<PlantingSiteHistoryId>()
-    val plantingSiteIds = mutableListOf<PlantingSiteId>()
-    val plantingSiteNotificationIds = mutableListOf<PlantingSiteNotificationId>()
-    val projectIds = mutableListOf<ProjectId>()
-    val projectReportConfigIds = mutableListOf<ProjectReportConfigId>()
-    val recordedTreeIds = mutableListOf<RecordedTreeId>()
-    val reportIds = mutableListOf<ReportId>()
-    val seedbankWithdrawalIds = mutableListOf<SeedbankWithdrawalId>()
-    val seedFundReportIds = mutableListOf<SeedFundReportId>()
-    val speciesIds = mutableListOf<SpeciesId>()
-    val standardMetricIds = mutableListOf<StandardMetricId>()
-    val stratumHistoryIds = mutableListOf<StratumHistoryId>()
-    val stratumIds = mutableListOf<StratumId>()
-    val subLocationIds = mutableListOf<SubLocationId>()
-    val submissionDocumentIds = mutableListOf<SubmissionDocumentId>()
-    val submissionIds = mutableListOf<SubmissionId>()
-    val submissionSnapshotIds = mutableListOf<SubmissionSnapshotId>()
-    val substratumHistoryIds = mutableListOf<SubstratumHistoryId>()
-    val substratumIds = mutableListOf<SubstratumId>()
-    val timeseriesIds = mutableListOf<TimeseriesId>()
-    val uploadIds = mutableListOf<UploadId>()
-    val userIds = mutableListOf<UserId>()
-    val variableIds = mutableListOf<VariableId>()
-    val variableManifestIds = mutableListOf<VariableManifestId>()
-    val variableValueIds = mutableListOf<VariableValueId>()
-    val variableWorkflowHistoryIds = mutableListOf<VariableWorkflowHistoryId>()
-    val viabilityTestIds = mutableListOf<ViabilityTestId>()
-    val viabilityTestResultIds = mutableListOf<ViabilityTestResultId>()
-    val withdrawalIds = mutableListOf<WithdrawalId>()
-
-    val accessionId
-      get() = accessionIds.last()
-
-    val activityId
-      get() = activityIds.last()
-
-    val applicationHistoryId
-      get() = applicationHistoryIds.last()
-
-    val applicationId
-      get() = applicationIds.last()
-
-    val automationId
-      get() = automationIds.last()
-
-    val bagId
-      get() = bagsIds.last()
-
-    val batchId
-      get() = batchIds.last()
-
-    val biomassSpeciesId
-      get() = biomassSpeciesIds.last()
-
-    val cohortId
-      get() = cohortIds.last()
-
-    val deliverableId
-      get() = deliverableIds.last()
-
-    val deliveryId
-      get() = deliveryIds.last()
-
-    val deviceId
-      get() = deviceIds.last()
-
-    val disclaimerId
-      get() = disclaimerIds.last()
-
-    val documentId
-      get() = documentIds.last()
-
-    val documentTemplateId
-      get() = documentTemplateIds.last()
-
-    val draftPlantingSiteId
-      get() = draftPlantingSiteIds.last()
-
-    val eventId
-      get() = eventIds.last()
-
-    val facilityId
-      get() = facilityIds.last()
-
-    val fileId
-      get() = fileIds.last()
-
-    val fundingEntityId
-      get() = fundingEntityIds.last()
-
-    val internalTagId
-      get() = internalTagIds.last()
-
-    val moduleId
-      get() = moduleIds.last()
-
-    val monitoringPlotHistoryId
-      get() = monitoringPlotHistoryIds.last()
-
-    val monitoringPlotId
-      get() = monitoringPlotIds.last()
-
-    val notificationId
-      get() = notificationIds.last()
-
-    val observationId
-      get() = observationIds.last()
-
-    val organizationId
-      get() = organizationIds.last()
-
-    val participantProjectSpeciesId
-      get() = participantProjectSpeciesIds.last()
-
-    val plantingId
-      get() = plantingIds.last()
-
-    val plantingSeasonId
-      get() = plantingSeasonIds.last()
-
-    val plantingSiteHistoryId
-      get() = plantingSiteHistoryIds.last()
-
-    val plantingSiteId
-      get() = plantingSiteIds.last()
-
-    val plantingSiteNotificationId
-      get() = plantingSiteNotificationIds.last()
-
-    val projectId
-      get() = projectIds.last()
-
-    val projectMetricId
-      get() = projectMetricIds.last()
-
-    val projectReportConfigId
-      get() = projectReportConfigIds.last()
-
-    val recordedTreeId
-      get() = recordedTreeIds.last()
-
-    val reportId
-      get() = reportIds.last()
-
-    val seedFundReportId
-      get() = seedFundReportIds.last()
-
-    val speciesId
-      get() = speciesIds.last()
-
-    val standardMetricId
-      get() = standardMetricIds.last()
-
-    val stratumHistoryId
-      get() = stratumHistoryIds.last()
-
-    val stratumId
-      get() = stratumIds.last()
-
-    val subLocationId
-      get() = subLocationIds.last()
-
-    val submissionId
-      get() = submissionIds.last()
-
-    val substratumHistoryId
-      get() = substratumHistoryIds.last()
-
-    val substratumId
-      get() = substratumIds.last()
-
-    val timeseriesId
-      get() = timeseriesIds.last()
-
-    val uploadId
-      get() = uploadIds.last()
-
-    val userId
-      get() = userIds.last()
-
-    val variableId
-      get() = variableIds.last()
-
-    val variableManifestId
-      get() = variableManifestIds.last()
-
-    val variableValueId
-      get() = variableValueIds.last()
-
-    val variableWorkflowHistoryId
-      get() = variableWorkflowHistoryIds.last()
-
-    val viabilityTestId
-      get() = viabilityTestIds.last()
-
-    val viabilityTestResultId
-      get() = viabilityTestResultIds.last()
-
-    val withdrawalId
-      get() = withdrawalIds.last()
-  }
-
-  class DockerPostgresDataSourceInitializer :
-      ApplicationContextInitializer<ConfigurableApplicationContext> {
-    override fun initialize(applicationContext: ConfigurableApplicationContext) {
-      if (!started) {
-        postgresContainer.start()
-        started = true
-      }
-
-      // Run tests using the AWS JDBC wrapper since we'll be using the wrapper in production.
-      // The wrapper requires an extra element in the JDBC URL.
-      val awsWrapperJdbcUrl =
-          postgresContainer.jdbcUrl.replace(Regex("^jdbc:"), "jdbc:aws-wrapper:")
-
-      TestPropertySourceUtils.addInlinedPropertiesToEnvironment(
-          applicationContext,
-          "spring.datasource.url=$awsWrapperJdbcUrl",
-          "spring.datasource.username=${postgresContainer.username}",
-          "spring.datasource.password=${postgresContainer.password}",
-      )
-    }
-  }
-
   companion object {
     init {
       // Work around non-thread-safe initialization of jOOQ constants by evaluating one symbol
       // from the generated Keys.kt file for each schema.
       ACCESSION_PKEY
       BATCHES_PKEY
-      COHORTS_PKEY
       PLANTING_SITES_PKEY
       USERS_PKEY
       VARIABLES_PKEY
     }
 
     /**
-     * Balena IDs are required to be unique but aren't generated by our database (we get them from
-     * Balena's API). We need to generate test IDs that are unique across all threads in case the
-     * tests here run concurrently.
+     * For IDs that are required to be unique but that aren't generated by the database, we don't
+     * want concurrently-running tests to try to allocate colliding IDs. So we share an ID suffix
+     * number across threads.
      */
-    @JvmStatic protected val nextBalenaId = AtomicLong(1L)
+    @JvmStatic protected val nextIdSuffix = AtomicLong(1L)
 
-    private val imageName: DockerImageName =
-        DockerImageName.parse("$POSTGRES_DOCKER_REPOSITORY:$POSTGRES_DOCKER_TAG")
-            .asCompatibleSubstituteFor("postgres")
-
-    val postgresContainer: PostgreSQLContainer<*> =
-        PostgreSQLContainer(imageName)
-            .withDatabaseName("terraware")
-            .withExposedPorts(PostgreSQLContainer.POSTGRESQL_PORT)
-            .withNetwork(Network.newNetwork())
-            .withNetworkAliases("postgres")
-    var started: Boolean = false
+    /**
+     * Taxon IDs are defined in the GBIF dataset, not allocated locally by the database, but they
+     * are required to be unique in our data model. Use taxon IDs that are unique across threads to
+     * avoid database deadlocks if multiple of these tests are running concurrently and try to
+     * insert the same taxon ID at the same time.
+     *
+     * This starts at a high number to avoid colliding with the taxon IDs in [GbifImporterTest].
+     */
+    val nextGbifTaxonId = AtomicLong(1000000)
   }
 }

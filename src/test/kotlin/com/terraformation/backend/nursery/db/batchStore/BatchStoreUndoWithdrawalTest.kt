@@ -7,9 +7,14 @@ import com.terraformation.backend.db.nursery.BatchQuantityHistoryType
 import com.terraformation.backend.db.nursery.WithdrawalId
 import com.terraformation.backend.db.nursery.WithdrawalPurpose
 import com.terraformation.backend.db.nursery.tables.pojos.BatchQuantityHistoryRow
+import com.terraformation.backend.db.tracking.PlantingDateRequestStatus
+import com.terraformation.backend.db.tracking.PlantingSeasonId
+import com.terraformation.backend.db.tracking.ScheduledPlantingDateId
+import com.terraformation.backend.db.tracking.tables.references.PLANTING_DATE_REQUESTS
 import com.terraformation.backend.nursery.db.UndoOfNurseryTransferNotAllowedException
 import com.terraformation.backend.nursery.db.UndoOfUndoNotAllowedException
 import com.terraformation.backend.nursery.db.WithdrawalAlreadyUndoneException
+import com.terraformation.backend.nursery.event.WithdrawalAssociatedWithPlantingDateRequestEvent
 import com.terraformation.backend.nursery.model.BatchWithdrawalModel
 import com.terraformation.backend.nursery.model.ExistingWithdrawalModel
 import com.terraformation.backend.nursery.model.NewWithdrawalModel
@@ -18,6 +23,7 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -26,6 +32,7 @@ import org.springframework.security.access.AccessDeniedException
 internal class BatchStoreUndoWithdrawalTest : BatchStoreTest() {
   private lateinit var batch1Id: BatchId
   private lateinit var batch2Id: BatchId
+  private lateinit var plantingSeasonId: PlantingSeasonId
 
   @BeforeEach
   fun insertInitialBatches() {
@@ -51,6 +58,9 @@ internal class BatchStoreUndoWithdrawalTest : BatchStoreTest() {
             totalLost = 0,
             totalLossCandidates = 50 + 60 + 70,
         )
+
+    insertPlantingSite()
+    plantingSeasonId = insertPlantingSeason()
 
     every { user.canReadWithdrawal(any()) } returns true
   }
@@ -81,7 +91,8 @@ internal class BatchStoreUndoWithdrawalTest : BatchStoreTest() {
                         activeGrowthQuantityWithdrawn = 5,
                         readyQuantityWithdrawn = 6,
                     ),
-                )
+                ),
+            plantingSeasonId = plantingSeasonId,
         )
 
     clock.instant = clock.instant.plus(2, ChronoUnit.DAYS)
@@ -125,6 +136,7 @@ internal class BatchStoreUndoWithdrawalTest : BatchStoreTest() {
                 ),
             facilityId = facilityId,
             id = undoWithdrawal.id,
+            plantingSeasonId = plantingSeasonId,
             purpose = WithdrawalPurpose.Undo,
             withdrawnDate = LocalDate.ofInstant(clock.instant, ZoneOffset.UTC),
             undoesWithdrawalId = withdrawalId,
@@ -161,6 +173,7 @@ internal class BatchStoreUndoWithdrawalTest : BatchStoreTest() {
                 hardeningOffQuantity = 40,
                 withdrawalId = undoWithdrawal.id,
                 version = 3,
+                effectiveTime = clock.instant,
             )
         ),
         quantityHistories.filter { it.batchId == batch1Id && it.withdrawalId == undoWithdrawal.id },
@@ -171,6 +184,57 @@ internal class BatchStoreUndoWithdrawalTest : BatchStoreTest() {
         emptyList<BatchQuantityHistoryRow>(),
         quantityHistories.filter { it.batchId == batch2Id && it.withdrawalId == undoWithdrawal.id },
         "Should not have created quantity history entry for undo on batch with more recent observed quantity",
+    )
+  }
+
+  @Test
+  fun `undoes a withdrawal after its request has become fulfilled`() {
+    val scheduledPlantingDateId = insertPlantingSeasonScheduledDate()
+    insertPlantingDateRequest()
+
+    val withdrawalId =
+        makeInitialWithdrawal(
+            plantingSeasonId = plantingSeasonId,
+            scheduledPlantingDateRequestId = scheduledPlantingDateId,
+        )
+
+    dslContext
+        .update(PLANTING_DATE_REQUESTS)
+        .set(PLANTING_DATE_REQUESTS.STATUS_ID, PlantingDateRequestStatus.Fulfilled)
+        .where(PLANTING_DATE_REQUESTS.SCHEDULED_PLANTING_DATE_ID.eq(scheduledPlantingDateId))
+        .execute()
+
+    val undoWithdrawal = store.undoWithdrawal(withdrawalId)
+
+    assertEquals(
+        ExistingWithdrawalModel(
+            batchWithdrawals =
+                listOf(
+                    BatchWithdrawalModel(
+                        batchId = batch1Id,
+                        germinatingQuantityWithdrawn = -1,
+                        activeGrowthQuantityWithdrawn = -2,
+                        readyQuantityWithdrawn = -3,
+                        hardeningOffQuantityWithdrawn = -4,
+                    )
+                ),
+            facilityId = facilityId,
+            id = undoWithdrawal.id,
+            plantingSeasonId = plantingSeasonId,
+            purpose = WithdrawalPurpose.Undo,
+            scheduledPlantingDateRequestId = scheduledPlantingDateId,
+            withdrawnDate = LocalDate.ofInstant(clock.instant, ZoneOffset.UTC),
+            undoesWithdrawalId = withdrawalId,
+        ),
+        undoWithdrawal,
+        "Should store scheduled planting date request id in undo withdrawal",
+    )
+
+    eventPublisher.assertEventPublished(
+        WithdrawalAssociatedWithPlantingDateRequestEvent(
+            isUndo = true,
+            scheduledPlantingDateRequestId = scheduledPlantingDateId,
+        )
     )
   }
 
@@ -189,8 +253,13 @@ internal class BatchStoreUndoWithdrawalTest : BatchStoreTest() {
 
   @Test
   fun `throws exception if undoing a withdrawal that has already been undone`() {
-    val withdrawalId = makeInitialWithdrawal()
-    store.undoWithdrawal(withdrawalId)
+    val withdrawalId =
+        makeInitialWithdrawal(customPurpose = "Sale", purpose = WithdrawalPurpose.Other)
+    val undoWithdrawal = store.undoWithdrawal(withdrawalId)
+
+    val persisted = nurseryWithdrawalsDao.fetchOneById(undoWithdrawal.id)!!
+    assertNull(persisted.customPurposeId, "Undo custom purpose ID")
+    assertEquals(WithdrawalPurpose.Undo, persisted.purposeId, "Undo purpose")
 
     assertThrows<WithdrawalAlreadyUndoneException> { store.undoWithdrawal(withdrawalId) }
   }
@@ -223,18 +292,24 @@ internal class BatchStoreUndoWithdrawalTest : BatchStoreTest() {
                   hardeningOffQuantityWithdrawn = 4,
               )
           ),
+      customPurpose: String? = null,
       destinationFacilityId: FacilityId? = null,
-      purpose: WithdrawalPurpose = WithdrawalPurpose.Other,
+      plantingSeasonId: PlantingSeasonId? = null,
+      scheduledPlantingDateRequestId: ScheduledPlantingDateId? = null,
+      purpose: WithdrawalPurpose = WithdrawalPurpose.OutPlant,
       withdrawnDate: LocalDate = LocalDate.EPOCH,
   ): WithdrawalId {
     return store
         .withdraw(
             NewWithdrawalModel(
                 batchWithdrawals = batchWithdrawals,
+                customPurpose = customPurpose,
                 destinationFacilityId = destinationFacilityId,
                 facilityId = facilityId,
                 id = null,
+                plantingSeasonId = plantingSeasonId,
                 purpose = purpose,
+                scheduledPlantingDateRequestId = scheduledPlantingDateRequestId,
                 withdrawnDate = withdrawnDate,
             )
         )

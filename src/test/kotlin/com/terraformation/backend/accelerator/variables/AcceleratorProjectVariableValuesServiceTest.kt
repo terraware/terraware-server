@@ -1,7 +1,6 @@
 package com.terraformation.backend.accelerator.variables
 
 import com.terraformation.backend.RunsAsUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.TestEventPublisher
 import com.terraformation.backend.accelerator.model.CarbonCertification
 import com.terraformation.backend.accelerator.model.ProjectAcceleratorVariableValuesModel
@@ -26,7 +25,7 @@ import io.mockk.mockk
 import java.math.BigDecimal
 import java.net.URI
 import kotlin.random.Random
-import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
@@ -56,7 +55,7 @@ class AcceleratorProjectVariableValuesServiceTest : DatabaseTest(), RunsAsUser {
             variableTextsDao,
         ),
         VariableValueStore(
-            TestClock(),
+            clock,
             dslContext,
             TestEventPublisher(),
             variableImageValuesDao,

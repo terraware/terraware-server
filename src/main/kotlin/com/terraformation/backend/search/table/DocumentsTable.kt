@@ -11,9 +11,11 @@ import com.terraformation.backend.db.docprod.tables.references.DOCUMENT_TEMPLATE
 import com.terraformation.backend.search.SearchTable
 import com.terraformation.backend.search.SublistField
 import com.terraformation.backend.search.field.SearchField
+import com.terraformation.backend.search.field.column
 import org.jooq.Condition
 import org.jooq.OrderField
 import org.jooq.Record
+import org.jooq.Table
 import org.jooq.TableField
 import org.jooq.impl.DSL
 
@@ -24,10 +26,11 @@ class DocumentsTable(tables: SearchTables) : SearchTable() {
   override val sublists: List<SublistField> by lazy {
     with(tables) {
       listOf(
-          projects.asSingleValueSublist("project", PROJECTS.ID.eq(DOCUMENTS.PROJECT_ID)),
+          projects.asSingleValueSublist("project", DOCUMENTS.PROJECT_ID, PROJECTS.ID),
           documentTemplates.asSingleValueSublist(
               "documentTemplate",
-              DOCUMENT_TEMPLATES.ID.eq(DOCUMENTS.DOCUMENT_TEMPLATE_ID),
+              DOCUMENTS.DOCUMENT_TEMPLATE_ID,
+              DOCUMENT_TEMPLATES.ID,
           ),
       )
     }
@@ -37,19 +40,16 @@ class DocumentsTable(tables: SearchTables) : SearchTable() {
       listOf(
           timestampField("createdTime", DOCUMENTS.CREATED_TIME),
           idWrapperField("id", DOCUMENTS.ID) { DocumentId(it) },
-          idWrapperField(
-              "lastSavedVersionId",
-              with(DOCUMENT_SAVED_VERSIONS) {
-                DSL.field(
-                    DSL.select(ID)
-                        .from(DOCUMENT_SAVED_VERSIONS)
-                        .where(DOCUMENT_ID.eq(DOCUMENTS.ID))
-                        .orderBy(ID.desc())
-                        .limit(1)
-                )
-              },
-          ) {
-            DocumentSavedVersionId(it)
+          idWrapperField("lastSavedVersionId", ::DocumentSavedVersionId) { table ->
+            with(DOCUMENT_SAVED_VERSIONS) {
+              DSL.field(
+                  DSL.select(ID)
+                      .from(DOCUMENT_SAVED_VERSIONS)
+                      .where(DOCUMENT_ID.eq(table.column(DOCUMENTS.ID)))
+                      .orderBy(ID.desc())
+                      .limit(1)
+              )
+            }
           },
           timestampField("modifiedTime", DOCUMENTS.MODIFIED_TIME),
           textField("name", DOCUMENTS.NAME),
@@ -57,7 +57,7 @@ class DocumentsTable(tables: SearchTables) : SearchTable() {
           enumField("status", DOCUMENTS.STATUS_ID),
       )
 
-  override fun conditionForVisibility(): Condition =
+  override fun conditionForVisibility(table: Table<*>): Condition =
       if (currentUser().canManageDocumentProducer()) {
         DSL.trueCondition()
       } else {

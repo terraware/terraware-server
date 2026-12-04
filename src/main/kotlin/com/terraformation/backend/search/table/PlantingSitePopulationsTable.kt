@@ -8,7 +8,6 @@ import com.terraformation.backend.search.SublistField
 import com.terraformation.backend.search.field.SearchField
 import org.jooq.OrderField
 import org.jooq.Record
-import org.jooq.SelectJoinStep
 import org.jooq.TableField
 
 class PlantingSitePopulationsTable(private val tables: SearchTables) : SearchTable() {
@@ -20,11 +19,13 @@ class PlantingSitePopulationsTable(private val tables: SearchTables) : SearchTab
       listOf(
           species.asSingleValueSublist(
               "species",
-              PLANTING_SITE_POPULATIONS.SPECIES_ID.eq(SPECIES.ID),
+              PLANTING_SITE_POPULATIONS.SPECIES_ID,
+              SPECIES.ID,
           ),
           plantingSites.asSingleValueSublist(
               "plantingSite",
-              PLANTING_SITE_POPULATIONS.PLANTING_SITE_ID.eq(PLANTING_SITE_SUMMARIES.ID),
+              PLANTING_SITE_POPULATIONS.PLANTING_SITE_ID,
+              PLANTING_SITE_SUMMARIES.ID,
           ),
       )
     }
@@ -32,21 +33,11 @@ class PlantingSitePopulationsTable(private val tables: SearchTables) : SearchTab
 
   override val fields: List<SearchField> =
       listOf(
-          integerField(
-              "plantsSinceLastObservation",
-              PLANTING_SITE_POPULATIONS.PLANTS_SINCE_LAST_OBSERVATION,
-          ),
           integerField("totalPlants", PLANTING_SITE_POPULATIONS.TOTAL_PLANTS),
       )
 
-  override val inheritsVisibilityFrom: SearchTable
-    get() = tables.plantingSites
-
-  override fun <T : Record> joinForVisibility(query: SelectJoinStep<T>): SelectJoinStep<T> {
-    return query
-        .join(PLANTING_SITE_SUMMARIES)
-        .on(PLANTING_SITE_POPULATIONS.PLANTING_SITE_ID.eq(PLANTING_SITE_SUMMARIES.ID))
-  }
+  override val visibilitySublistName: String
+    get() = "plantingSite"
 
   override val defaultOrderFields: List<OrderField<*>>
     get() = listOf(PLANTING_SITE_POPULATIONS.PLANTING_SITE_ID, PLANTING_SITE_POPULATIONS.SPECIES_ID)

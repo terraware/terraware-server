@@ -1,6 +1,7 @@
 package com.terraformation.backend.tracking.event
 
 import com.terraformation.backend.auth.currentUser
+import com.terraformation.backend.db.default_schema.EventLogId
 import com.terraformation.backend.db.default_schema.FileId
 import com.terraformation.backend.db.default_schema.OrganizationId
 import com.terraformation.backend.db.default_schema.SpeciesId
@@ -14,21 +15,29 @@ import com.terraformation.backend.db.tracking.ObservationId
 import com.terraformation.backend.db.tracking.ObservationMediaType
 import com.terraformation.backend.db.tracking.ObservationPlotPosition
 import com.terraformation.backend.db.tracking.ObservationState
+import com.terraformation.backend.db.tracking.ObservationType
 import com.terraformation.backend.db.tracking.PlantingSeasonId
+import com.terraformation.backend.db.tracking.PlantingSiteHistoryId
 import com.terraformation.backend.db.tracking.PlantingSiteId
 import com.terraformation.backend.db.tracking.RecordedPlantStatus
 import com.terraformation.backend.db.tracking.RecordedSpeciesCertainty
 import com.terraformation.backend.db.tracking.RecordedTreeId
+import com.terraformation.backend.db.tracking.SoilType
 import com.terraformation.backend.db.tracking.StratumId
+import com.terraformation.backend.db.tracking.SubstratumId
 import com.terraformation.backend.db.tracking.TreeGrowthForm
 import com.terraformation.backend.eventlog.EntityCreatedPersistentEvent
 import com.terraformation.backend.eventlog.EntityDeletedPersistentEvent
+import com.terraformation.backend.eventlog.FieldsCreatedPersistentEvent
 import com.terraformation.backend.eventlog.FieldsUpdatedPersistentEvent
 import com.terraformation.backend.eventlog.PersistentEvent
+import com.terraformation.backend.eventlog.UpgradableEvent
+import com.terraformation.backend.eventlog.db.EventUpgradeUtils
 import com.terraformation.backend.i18n.Messages
 import com.terraformation.backend.i18n.currentLocale
 import com.terraformation.backend.ratelimit.RateLimitedEvent
 import com.terraformation.backend.tracking.edit.PlantingSiteEdit
+import com.terraformation.backend.tracking.model.DensityChangedEventModel
 import com.terraformation.backend.tracking.model.ExistingObservationModel
 import com.terraformation.backend.tracking.model.ExistingPlantingSiteModel
 import com.terraformation.backend.tracking.model.PlotT0DensityChangedEventModel
@@ -36,6 +45,7 @@ import com.terraformation.backend.tracking.model.ReplacementDuration
 import com.terraformation.backend.tracking.model.ReplacementResult
 import com.terraformation.backend.tracking.model.SpeciesDensityChangedEventModel
 import com.terraformation.backend.tracking.model.StratumT0DensityChangedEventModel
+import com.terraformation.backend.util.equalsIgnoreScale
 import java.math.BigDecimal
 import java.time.Duration
 import java.time.Instant
@@ -74,6 +84,11 @@ data class ObservationRescheduledEvent(
     val rescheduledObservation: ExistingObservationModel,
 )
 
+/** Published when an observation is completed. */
+data class ObservationCompletedEvent(
+    val observationId: ObservationId,
+)
+
 interface ObservationSchedulingNotificationEvent
 
 /** Published when a site is ready to have observations scheduled */
@@ -94,8 +109,43 @@ data class ObservationNotScheduledNotificationEvent(
 /** Published when we're unable to start a scheduled observation. */
 data class ObservationNotStartedEvent(
     val observationId: ObservationId,
+    val observationType: ObservationType,
     val plantingSiteId: PlantingSiteId,
 ) : ObservationSchedulingNotificationEvent
+
+/**
+ * Published when an observation's plots in some strata were replaced because the strata's maps or
+ * plot counts changed. Not published if the observation couldn't be given new plots; that publishes
+ * [ObservationNotStartedEvent] instead.
+ */
+data class ObservationPlotsReassignedEvent(
+    val observationId: ObservationId,
+    val observationType: ObservationType,
+    val plantingSiteId: PlantingSiteId,
+)
+
+/**
+ * Published when an observation started with fewer monitoring plots than its strata are configured
+ * for because the strata didn't have room for all of them. Only strata that fell short are
+ * included.
+ */
+data class ObservationPlotsUnderallocatedEvent(
+    val observationId: ObservationId,
+    val observationType: ObservationType,
+    val plantingSiteId: PlantingSiteId,
+    val shortfalls: List<Shortfall>,
+) {
+  /**
+   * How many monitoring plots a stratum was configured for and how many it had room for. Both
+   * counts cover the whole stratum and don't take requested substrata into account.
+   */
+  data class Shortfall(
+      val numAllocated: Int,
+      val numConfigured: Int,
+      val stratumId: StratumId,
+      val stratumName: String,
+  )
+}
 
 data class ObservationStateUpdatedEvent(
     val observationId: ObservationId,
@@ -104,9 +154,11 @@ data class ObservationStateUpdatedEvent(
 
 data class PlantingSiteDeletionStartedEvent(val plantingSiteId: PlantingSiteId)
 
+data class SubstratumDeletionStartedEvent(val substratumId: SubstratumId)
+
 data class PlantingSeasonRescheduledEvent(
-    val plantingSiteId: PlantingSiteId,
     val plantingSeasonId: PlantingSeasonId,
+    val plantingSiteId: PlantingSiteId,
     val oldStartDate: LocalDate,
     val oldEndDate: LocalDate,
     val newStartDate: LocalDate,
@@ -114,8 +166,8 @@ data class PlantingSeasonRescheduledEvent(
 )
 
 data class PlantingSeasonScheduledEvent(
-    val plantingSiteId: PlantingSiteId,
     val plantingSeasonId: PlantingSeasonId,
+    val plantingSiteId: PlantingSiteId,
     val startDate: LocalDate,
     val endDate: LocalDate,
 )
@@ -125,7 +177,7 @@ data class PlantingSeasonStartedEvent(
     val plantingSeasonId: PlantingSeasonId,
 )
 
-data class PlantingSeasonEndedEvent(
+data class PlantingSeasonPastEndDateEvent(
     val plantingSiteId: PlantingSiteId,
     val plantingSeasonId: PlantingSeasonId,
 )
@@ -150,6 +202,74 @@ data class PlantingSiteMapEditedEvent(
     val plantingSiteEdit: PlantingSiteEdit,
     val monitoringPlotReplacements: ReplacementResult,
 )
+
+data class PlantingSiteHistoryCreatedEvent(
+    val plantingSiteId: PlantingSiteId,
+    val plantingSiteHistoryId: PlantingSiteHistoryId,
+)
+
+/**
+ * Published when the number of permanent or temporary plots a stratum is configured for changes.
+ * Listeners run in the transaction that updated the stratum.
+ */
+data class StratumPlotCountsUpdatedEvent(
+    val plantingSiteId: PlantingSiteId,
+    val stratumId: StratumId,
+    /**
+     * Types of observations whose plot counts changed: [ObservationType.Monitoring] for plant plot
+     * counts and [ObservationType.BiomassMeasurements] for biomass plot counts.
+     */
+    val observationTypes: Set<ObservationType>,
+    val upcomingOnly: Boolean = false,
+)
+
+data class PlantingSitePlotCountsUpdatedEvent(
+    val plantingSiteId: PlantingSiteId,
+    val observationTypesByStratum: Map<StratumId, Set<ObservationType>>,
+)
+
+/**
+ * Published when a stratum's initial planting density or target plant density is changed to a
+ * different value. The change fields are null for densities that didn't change.
+ */
+data class StratumDensityUpdatedEvent(
+    val densityChanges: List<DensityChangedEventModel>,
+    val plantingSiteId: PlantingSiteId,
+) : RateLimitedEvent<StratumDensityUpdatedEvent> {
+  override fun getMinimumInterval(): Duration = Duration.ofHours(24)
+
+  override fun getInitialDelay(): Duration = Duration.ofMinutes(15)
+
+  override fun getRateLimitKey() = plantingSiteId
+
+  override fun combine(existing: StratumDensityUpdatedEvent): StratumDensityUpdatedEvent {
+    val combinedChanges =
+        existing.densityChanges.associateBy { it.stratumId to it.densityType }.toMutableMap()
+    densityChanges.forEach { change ->
+      val key = change.stratumId to change.densityType
+      val existingChange = combinedChanges[key]
+
+      combinedChanges[key] =
+          DensityChangedEventModel(
+              densityType = change.densityType,
+              previousDensity =
+                  if (existingChange != null) {
+                    existingChange.previousDensity
+                  } else {
+                    change.previousDensity
+                  },
+              newDensity = change.newDensity,
+              stratumId = change.stratumId,
+              stratumName = change.stratumName,
+          )
+    }
+
+    return StratumDensityUpdatedEvent(
+        combinedChanges.values.filterNot { it.previousDensity.equalsIgnoreScale(it.newDensity) },
+        plantingSiteId,
+    )
+  }
+}
 
 data class T0PlotDataAssignedEvent(
     val monitoringPlotId: MonitoringPlotId,
@@ -194,6 +314,8 @@ data class RateLimitedT0DataAssignedEvent(
       mapOf("organizationId" to organizationId, "plantingSiteId" to plantingSiteId)
 
   override fun getMinimumInterval(): Duration = Duration.ofHours(24)
+
+  override fun getInitialDelay(): Duration = Duration.ofMinutes(15)
 
   override fun combine(existing: RateLimitedT0DataAssignedEvent): RateLimitedT0DataAssignedEvent {
     require(existing.organizationId == organizationId) {
@@ -355,6 +477,74 @@ typealias ObservationPlotEditedEvent = ObservationPlotEditedEventV1
 
 typealias ObservationPlotEditedEventValues = ObservationPlotEditedEventV1.Values
 
+sealed interface ObservationPlotCoordinatesPersistentEvent : PersistentEvent {
+  val monitoringPlotId: MonitoringPlotId
+  val observationId: ObservationId
+  val organizationId: OrganizationId
+  val plantingSiteId: PlantingSiteId
+  val position: ObservationPlotPosition
+}
+
+data class ObservationPlotCoordinatesEditedEventV1(
+    val changedFrom: Values,
+    val changedTo: Values,
+    override val monitoringPlotId: MonitoringPlotId,
+    override val observationId: ObservationId,
+    override val organizationId: OrganizationId,
+    override val plantingSiteId: PlantingSiteId,
+    override val position: ObservationPlotPosition,
+) : FieldsUpdatedPersistentEvent, ObservationPlotCoordinatesPersistentEvent {
+  data class Values(val gpsCoordinates: Point? = null)
+
+  override fun listUpdatedFields(messages: Messages) =
+      listOfNotNull(
+          createUpdatedField(
+              "gpsCoordinates",
+              changedFrom.gpsCoordinates?.let { messages.coordinates(it) },
+              changedTo.gpsCoordinates?.let { messages.coordinates(it) },
+          )
+      )
+}
+
+typealias ObservationPlotCoordinatesEditedEvent = ObservationPlotCoordinatesEditedEventV1
+
+typealias ObservationPlotCoordinatesEditedEventValues =
+    ObservationPlotCoordinatesEditedEventV1.Values
+
+sealed interface BiomassAdditionalSpeciesPersistentEvent : PersistentEvent {
+  val biomassSpeciesId: BiomassSpeciesId
+  val monitoringPlotId: MonitoringPlotId
+  val observationId: ObservationId
+  val organizationId: OrganizationId
+  val plantingSiteId: PlantingSiteId
+  val speciesId: SpeciesId?
+  val speciesName: String
+}
+
+data class BiomassAdditionalSpeciesCreatedEventV1(
+    override val biomassSpeciesId: BiomassSpeciesId,
+    override val monitoringPlotId: MonitoringPlotId,
+    override val observationId: ObservationId,
+    override val organizationId: OrganizationId,
+    override val plantingSiteId: PlantingSiteId,
+    override val speciesId: SpeciesId?,
+    override val speciesName: String,
+) : BiomassAdditionalSpeciesPersistentEvent, EntityCreatedPersistentEvent
+
+typealias BiomassAdditionalSpeciesCreatedEvent = BiomassAdditionalSpeciesCreatedEventV1
+
+data class BiomassAdditionalSpeciesDeletedEventV1(
+    override val biomassSpeciesId: BiomassSpeciesId,
+    override val monitoringPlotId: MonitoringPlotId,
+    override val observationId: ObservationId,
+    override val organizationId: OrganizationId,
+    override val plantingSiteId: PlantingSiteId,
+    override val speciesId: SpeciesId?,
+    override val speciesName: String,
+) : BiomassAdditionalSpeciesPersistentEvent, EntityDeletedPersistentEvent
+
+typealias BiomassAdditionalSpeciesDeletedEvent = BiomassAdditionalSpeciesDeletedEventV1
+
 sealed interface BiomassDetailsPersistentEvent : PersistentEvent {
   val monitoringPlotId: MonitoringPlotId
   val observationId: ObservationId
@@ -375,6 +565,7 @@ data class BiomassDetailsCreatedEventV1(
     val smallTreesCountHigh: Int,
     val smallTreesCountLow: Int,
     val soilAssessment: String,
+    val soilType: SoilType? = null,
     val tide: MangroveTide? = null,
     val tideTime: Instant? = null,
     val waterDepthCm: Int? = null,
@@ -398,6 +589,7 @@ data class BiomassDetailsUpdatedEventV1(
       val salinity: BigDecimal? = null,
       val smallTreeCountRange: Pair<Int, Int>? = null,
       val soilAssessment: String? = null,
+      val soilType: SoilType? = null,
       val tide: MangroveTide? = null,
       val tideTime: Instant? = null,
       val waterDepth: Int? = null,
@@ -435,6 +627,11 @@ data class BiomassDetailsUpdatedEventV1(
               "soilAssessment",
               changedFrom.soilAssessment,
               changedTo.soilAssessment,
+          ),
+          createUpdatedField(
+              "soilType",
+              changedFrom.soilType?.getDisplayName(currentLocale()),
+              changedTo.soilType?.getDisplayName(currentLocale()),
           ),
           createUpdatedField(
               "tide",
@@ -521,9 +718,76 @@ sealed interface BiomassQuadratSpeciesPersistentEvent : PersistentEvent {
   val organizationId: OrganizationId
   val plantingSiteId: PlantingSiteId
   val position: ObservationPlotPosition
+  val speciesId: SpeciesId?
+  val speciesName: String
 }
 
+data class BiomassQuadratSpeciesCreatedEventV1(
+    override val biomassSpeciesId: BiomassSpeciesId,
+    override val monitoringPlotId: MonitoringPlotId,
+    override val observationId: ObservationId,
+    override val organizationId: OrganizationId,
+    override val plantingSiteId: PlantingSiteId,
+    override val position: ObservationPlotPosition,
+    override val speciesId: SpeciesId?,
+    override val speciesName: String,
+    val abundance: Int,
+) : BiomassQuadratSpeciesPersistentEvent, FieldsCreatedPersistentEvent {
+  override fun listInitialFields(messages: Messages) =
+      listOfNotNull(createInitialField("abundance", abundance.toString()))
+}
+
+typealias BiomassQuadratSpeciesCreatedEvent = BiomassQuadratSpeciesCreatedEventV1
+
+data class BiomassQuadratSpeciesDeletedEventV1(
+    override val biomassSpeciesId: BiomassSpeciesId,
+    override val monitoringPlotId: MonitoringPlotId,
+    override val observationId: ObservationId,
+    override val organizationId: OrganizationId,
+    override val plantingSiteId: PlantingSiteId,
+    override val position: ObservationPlotPosition,
+    override val speciesId: SpeciesId?,
+    override val speciesName: String,
+) : BiomassQuadratSpeciesPersistentEvent, EntityDeletedPersistentEvent
+
+typealias BiomassQuadratSpeciesDeletedEvent = BiomassQuadratSpeciesDeletedEventV1
+
 data class BiomassQuadratSpeciesUpdatedEventV1(
+    val changedFrom: Values,
+    val changedTo: Values,
+    val biomassSpeciesId: BiomassSpeciesId,
+    val monitoringPlotId: MonitoringPlotId,
+    val observationId: ObservationId,
+    val organizationId: OrganizationId,
+    val plantingSiteId: PlantingSiteId,
+    val position: ObservationPlotPosition,
+) : UpgradableEvent {
+  data class Values(
+      val abundance: Int?,
+  )
+
+  override fun toNextVersion(
+      eventLogId: EventLogId,
+      eventUpgradeUtils: EventUpgradeUtils,
+  ): BiomassQuadratSpeciesUpdatedEventV2 {
+    val biomassSpeciesIdentity =
+        eventUpgradeUtils.getBiomassSpeciesIdentity(biomassSpeciesId, eventLogId)
+    return BiomassQuadratSpeciesUpdatedEventV2(
+        changedFrom = BiomassQuadratSpeciesUpdatedEventV2.Values(changedFrom.abundance),
+        changedTo = BiomassQuadratSpeciesUpdatedEventV2.Values(changedTo.abundance),
+        biomassSpeciesId = biomassSpeciesId,
+        monitoringPlotId = monitoringPlotId,
+        observationId = observationId,
+        organizationId = organizationId,
+        plantingSiteId = plantingSiteId,
+        position = position,
+        speciesId = biomassSpeciesIdentity.speciesId,
+        speciesName = biomassSpeciesIdentity.speciesName,
+    )
+  }
+}
+
+data class BiomassQuadratSpeciesUpdatedEventV2(
     val changedFrom: Values,
     val changedTo: Values,
     override val biomassSpeciesId: BiomassSpeciesId,
@@ -532,6 +796,8 @@ data class BiomassQuadratSpeciesUpdatedEventV1(
     override val organizationId: OrganizationId,
     override val plantingSiteId: PlantingSiteId,
     override val position: ObservationPlotPosition,
+    override val speciesId: SpeciesId?,
+    override val speciesName: String,
 ) : BiomassQuadratSpeciesPersistentEvent, FieldsUpdatedPersistentEvent {
   data class Values(
       val abundance: Int?,
@@ -547,9 +813,9 @@ data class BiomassQuadratSpeciesUpdatedEventV1(
       )
 }
 
-typealias BiomassQuadratSpeciesUpdatedEvent = BiomassQuadratSpeciesUpdatedEventV1
+typealias BiomassQuadratSpeciesUpdatedEvent = BiomassQuadratSpeciesUpdatedEventV2
 
-typealias BiomassQuadratSpeciesUpdatedEventValues = BiomassQuadratSpeciesUpdatedEventV1.Values
+typealias BiomassQuadratSpeciesUpdatedEventValues = BiomassQuadratSpeciesUpdatedEventV2.Values
 
 sealed interface BiomassSpeciesPersistentEvent : PersistentEvent {
   val biomassSpeciesId: BiomassSpeciesId
@@ -557,9 +823,29 @@ sealed interface BiomassSpeciesPersistentEvent : PersistentEvent {
   val observationId: ObservationId
   val organizationId: OrganizationId
   val plantingSiteId: PlantingSiteId
+  val speciesId: SpeciesId?
+  val speciesName: String
 }
 
 data class BiomassSpeciesCreatedEventV1(
+    val biomassSpeciesId: BiomassSpeciesId,
+    val commonName: String?,
+    val isInvasive: Boolean,
+    val isThreatened: Boolean,
+    val monitoringPlotId: MonitoringPlotId,
+    val observationId: ObservationId,
+    val organizationId: OrganizationId,
+    val plantingSiteId: PlantingSiteId,
+    val scientificName: String?,
+    val speciesId: SpeciesId?,
+) : UpgradableEvent {
+  override fun toNextVersion(
+      eventLogId: EventLogId,
+      eventUpgradeUtils: EventUpgradeUtils,
+  ): BiomassSpeciesCreatedEventV2 = eventUpgradeUtils.upgrade(this)
+}
+
+data class BiomassSpeciesCreatedEventV2(
     override val biomassSpeciesId: BiomassSpeciesId,
     val commonName: String?,
     val isInvasive: Boolean,
@@ -569,12 +855,70 @@ data class BiomassSpeciesCreatedEventV1(
     override val organizationId: OrganizationId,
     override val plantingSiteId: PlantingSiteId,
     val scientificName: String?,
-    val speciesId: SpeciesId?,
+    override val speciesId: SpeciesId?,
+    override val speciesName: String,
 ) : BiomassSpeciesPersistentEvent, EntityCreatedPersistentEvent
 
-typealias BiomassSpeciesCreatedEvent = BiomassSpeciesCreatedEventV1
+typealias BiomassSpeciesCreatedEvent = BiomassSpeciesCreatedEventV2
+
+data class BiomassSpeciesDeletedEventV1(
+    override val biomassSpeciesId: BiomassSpeciesId,
+    val commonName: String?,
+    val isImplicit: Boolean = false,
+    override val monitoringPlotId: MonitoringPlotId,
+    override val observationId: ObservationId,
+    override val organizationId: OrganizationId,
+    override val plantingSiteId: PlantingSiteId,
+    val scientificName: String?,
+    override val speciesId: SpeciesId?,
+    override val speciesName: String,
+) : BiomassSpeciesPersistentEvent, EntityDeletedPersistentEvent
+
+typealias BiomassSpeciesDeletedEvent = BiomassSpeciesDeletedEventV1
 
 data class BiomassSpeciesUpdatedEventV1(
+    val changedFrom: Values,
+    val changedTo: Values,
+    val biomassSpeciesId: BiomassSpeciesId,
+    val monitoringPlotId: MonitoringPlotId,
+    val observationId: ObservationId,
+    val organizationId: OrganizationId,
+    val plantingSiteId: PlantingSiteId,
+) : UpgradableEvent {
+  data class Values(
+      val isInvasive: Boolean?,
+      val isThreatened: Boolean?,
+  )
+
+  override fun toNextVersion(
+      eventLogId: EventLogId,
+      eventUpgradeUtils: EventUpgradeUtils,
+  ): BiomassSpeciesUpdatedEventV2 {
+    val biomassSpeciesIdentity =
+        eventUpgradeUtils.getBiomassSpeciesIdentity(biomassSpeciesId, eventLogId)
+    return BiomassSpeciesUpdatedEventV2(
+        changedFrom =
+            BiomassSpeciesUpdatedEventV2.Values(
+                isInvasive = changedFrom.isInvasive,
+                isThreatened = changedFrom.isThreatened,
+            ),
+        changedTo =
+            BiomassSpeciesUpdatedEventV2.Values(
+                isInvasive = changedTo.isInvasive,
+                isThreatened = changedTo.isThreatened,
+            ),
+        biomassSpeciesId = biomassSpeciesId,
+        monitoringPlotId = monitoringPlotId,
+        observationId = observationId,
+        organizationId = organizationId,
+        plantingSiteId = plantingSiteId,
+        speciesId = biomassSpeciesIdentity.speciesId,
+        speciesName = biomassSpeciesIdentity.speciesName,
+    )
+  }
+}
+
+data class BiomassSpeciesUpdatedEventV2(
     val changedFrom: Values,
     val changedTo: Values,
     override val biomassSpeciesId: BiomassSpeciesId,
@@ -582,6 +926,8 @@ data class BiomassSpeciesUpdatedEventV1(
     override val observationId: ObservationId,
     override val organizationId: OrganizationId,
     override val plantingSiteId: PlantingSiteId,
+    override val speciesId: SpeciesId?,
+    override val speciesName: String,
 ) : BiomassSpeciesPersistentEvent, FieldsUpdatedPersistentEvent {
   data class Values(
       val isInvasive: Boolean?,
@@ -603,9 +949,9 @@ data class BiomassSpeciesUpdatedEventV1(
       )
 }
 
-typealias BiomassSpeciesUpdatedEvent = BiomassSpeciesUpdatedEventV1
+typealias BiomassSpeciesUpdatedEvent = BiomassSpeciesUpdatedEventV2
 
-typealias BiomassSpeciesUpdatedEventValues = BiomassSpeciesUpdatedEventV1.Values
+typealias BiomassSpeciesUpdatedEventValues = BiomassSpeciesUpdatedEventV2.Values
 
 sealed interface MonitoringSpeciesPersistentEvent : PersistentEvent {
   val certainty: RecordedSpeciesCertainty
@@ -639,11 +985,6 @@ data class MonitoringSpeciesTotalsEditedEventV1(
   ): List<FieldsUpdatedPersistentEvent.UpdatedField> {
     return listOfNotNull(
         createUpdatedField(
-            "totalDead",
-            messages.numericValueOrNull(changedFrom.totalDead),
-            messages.numericValueOrNull(changedTo.totalDead),
-        ),
-        createUpdatedField(
             "totalExisting",
             messages.numericValueOrNull(changedFrom.totalExisting),
             messages.numericValueOrNull(changedTo.totalExisting),
@@ -652,6 +993,11 @@ data class MonitoringSpeciesTotalsEditedEventV1(
             "totalLive",
             messages.numericValueOrNull(changedFrom.totalLive),
             messages.numericValueOrNull(changedTo.totalLive),
+        ),
+        createUpdatedField(
+            "totalDead",
+            messages.numericValueOrNull(changedFrom.totalDead),
+            messages.numericValueOrNull(changedTo.totalDead),
         ),
     )
   }
@@ -687,6 +1033,8 @@ data class RateLimitedMonitoringSpeciesTotalsEditedEvent(
       mapOf("organizationId" to organizationId, "plantingSiteId" to plantingSiteId)
 
   override fun getMinimumInterval(): Duration = Duration.ofHours(24)
+
+  override fun getInitialDelay(): Duration = Duration.ofMinutes(15)
 
   override fun combine(
       existing: RateLimitedMonitoringSpeciesTotalsEditedEvent
@@ -757,6 +1105,7 @@ sealed interface RecordedTreePersistentEvent : PersistentEvent {
 
 data class RecordedTreeCreatedEventV1(
     val biomassSpeciesId: BiomassSpeciesId,
+    val boleHeightM: BigDecimal? = null,
     val description: String? = null,
     val diameterAtBreastHeightCm: BigDecimal? = null,
     val gpsCoordinates: Point? = null,
@@ -771,12 +1120,29 @@ data class RecordedTreeCreatedEventV1(
     val shrubDiameterCm: Int? = null,
     val speciesId: SpeciesId? = null,
     val speciesName: String? = null,
+    val treeCrownDiameterCm: Int? = null,
     val treeGrowthForm: TreeGrowthForm,
     val treeNumber: Int,
     val trunkNumber: Int,
 ) : EntityCreatedPersistentEvent, RecordedTreePersistentEvent
 
 typealias RecordedTreeCreatedEvent = RecordedTreeCreatedEventV1
+
+data class RecordedTreeDeletedEventV1(
+    val biomassSpeciesId: BiomassSpeciesId,
+    override val monitoringPlotId: MonitoringPlotId,
+    override val observationId: ObservationId,
+    override val organizationId: OrganizationId,
+    override val plantingSiteId: PlantingSiteId,
+    override val recordedTreeId: RecordedTreeId,
+    val speciesId: SpeciesId?,
+    val speciesName: String,
+    val treeGrowthForm: TreeGrowthForm,
+    val treeNumber: Int,
+    val trunkNumber: Int,
+) : EntityDeletedPersistentEvent, RecordedTreePersistentEvent
+
+typealias RecordedTreeDeletedEvent = RecordedTreeDeletedEventV1
 
 data class RecordedTreeUpdatedEventV1(
     val changedFrom: Values,
@@ -788,16 +1154,26 @@ data class RecordedTreeUpdatedEventV1(
     override val recordedTreeId: RecordedTreeId,
 ) : FieldsUpdatedPersistentEvent, RecordedTreePersistentEvent {
   data class Values(
+      val boleHeightM: BigDecimal? = null,
+      val biomassSpeciesId: BiomassSpeciesId? = null,
       val description: String? = null,
       val diameterAtBreastHeightCm: BigDecimal? = null,
       val heightM: BigDecimal? = null,
       val isDead: Boolean? = null,
       val pointOfMeasurementM: BigDecimal? = null,
+      val speciesId: SpeciesId? = null,
+      val speciesName: String? = null,
       val shrubDiameterCm: Int? = null,
+      val treeCrownDiameterCm: Int? = null,
   )
 
   override fun listUpdatedFields(messages: Messages) =
       listOfNotNull(
+          createUpdatedField(
+              "boleHeightM",
+              messages.numericValueOrNull(changedFrom.boleHeightM),
+              messages.numericValueOrNull(changedTo.boleHeightM),
+          ),
           createUpdatedField("description", changedFrom.description, changedTo.description),
           createUpdatedField(
               "diameterAtBreastHeightCm",
@@ -823,6 +1199,12 @@ data class RecordedTreeUpdatedEventV1(
               "shrubDiameterCm",
               messages.numericValueOrNull(changedFrom.shrubDiameterCm),
               messages.numericValueOrNull(changedTo.shrubDiameterCm),
+          ),
+          createUpdatedField("speciesName", changedFrom.speciesName, changedTo.speciesName),
+          createUpdatedField(
+              "treeCrownDiameterCm",
+              messages.numericValueOrNull(changedFrom.treeCrownDiameterCm),
+              messages.numericValueOrNull(changedTo.treeCrownDiameterCm),
           ),
       )
 }

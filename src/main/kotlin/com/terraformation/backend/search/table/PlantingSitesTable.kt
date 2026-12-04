@@ -8,17 +8,22 @@ import com.terraformation.backend.db.tracking.PlantingSiteId
 import com.terraformation.backend.db.tracking.tables.references.DELIVERIES
 import com.terraformation.backend.db.tracking.tables.references.MONITORING_PLOTS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATIONS
+import com.terraformation.backend.db.tracking.tables.references.PLANTING_DATE_REQUESTS
 import com.terraformation.backend.db.tracking.tables.references.PLANTING_SEASONS
 import com.terraformation.backend.db.tracking.tables.references.PLANTING_SITE_HISTORIES
 import com.terraformation.backend.db.tracking.tables.references.PLANTING_SITE_POPULATIONS
+import com.terraformation.backend.db.tracking.tables.references.PLANTING_SITE_SPECIES_TARGETS
 import com.terraformation.backend.db.tracking.tables.references.PLANTING_SITE_SUMMARIES
+import com.terraformation.backend.db.tracking.tables.references.SCHEDULED_PLANTING_DATES
 import com.terraformation.backend.db.tracking.tables.references.STRATA
 import com.terraformation.backend.search.SearchTable
 import com.terraformation.backend.search.SublistField
 import com.terraformation.backend.search.field.SearchField
+import com.terraformation.backend.search.field.column
 import org.jooq.Condition
 import org.jooq.OrderField
 import org.jooq.Record
+import org.jooq.Table
 import org.jooq.TableField
 import org.jooq.impl.DSL
 
@@ -31,54 +36,95 @@ class PlantingSitesTable(tables: SearchTables) : SearchTable() {
       listOf(
           countries.asSingleValueSublist(
               "country",
-              PLANTING_SITE_SUMMARIES.COUNTRY_CODE.eq(COUNTRIES.CODE),
+              PLANTING_SITE_SUMMARIES.COUNTRY_CODE,
+              COUNTRIES.CODE,
           ),
           deliveries.asMultiValueSublist(
               "deliveries",
-              PLANTING_SITE_SUMMARIES.ID.eq(DELIVERIES.PLANTING_SITE_ID),
+              PLANTING_SITE_SUMMARIES.ID,
+              DELIVERIES.PLANTING_SITE_ID,
           ),
-          monitoringPlots.asMultiValueSublist(
-              "exteriorPlots",
-              PLANTING_SITE_SUMMARIES.ID.eq(MONITORING_PLOTS.PLANTING_SITE_ID)
-                  .and(MONITORING_PLOTS.SUBSTRATUM_ID.isNull),
-          ),
+          monitoringPlots.asMultiValueSublist("exteriorPlots") { thisTable, otherTable ->
+            thisTable
+                .column(PLANTING_SITE_SUMMARIES.ID)
+                .eq(otherTable.column(MONITORING_PLOTS.PLANTING_SITE_ID))
+                .and(
+                    otherTable
+                        .column(MONITORING_PLOTS.SUBSTRATUM_ID)
+                        .isNull
+                        .or(otherTable.column(MONITORING_PLOTS.IS_AD_HOC).isTrue)
+                )
+          },
           plantingSiteHistories.asMultiValueSublist(
               "histories",
-              PLANTING_SITE_SUMMARIES.ID.eq(PLANTING_SITE_HISTORIES.PLANTING_SITE_ID),
+              PLANTING_SITE_SUMMARIES.ID,
+              PLANTING_SITE_HISTORIES.PLANTING_SITE_ID,
           ),
-          monitoringPlots.asMultiValueSublist(
-              "monitoringPlots",
-              PLANTING_SITE_SUMMARIES.ID.eq(MONITORING_PLOTS.PLANTING_SITE_ID)
-                  .and(MONITORING_PLOTS.SUBSTRATUM_ID.isNotNull),
-          ),
+          monitoringPlots.asMultiValueSublist("monitoringPlots") { thisTable, otherTable ->
+            thisTable
+                .column(PLANTING_SITE_SUMMARIES.ID)
+                .eq(otherTable.column(MONITORING_PLOTS.PLANTING_SITE_ID))
+                .and(otherTable.column(MONITORING_PLOTS.SUBSTRATUM_ID).isNotNull)
+                .and(otherTable.column(MONITORING_PLOTS.IS_AD_HOC).isFalse)
+          },
           observations.asMultiValueSublist(
               "observations",
-              PLANTING_SITE_SUMMARIES.ID.eq(OBSERVATIONS.PLANTING_SITE_ID),
+              PLANTING_SITE_SUMMARIES.ID,
+              OBSERVATIONS.PLANTING_SITE_ID,
           ),
           organizations.asSingleValueSublist(
               "organization",
-              PLANTING_SITE_SUMMARIES.ORGANIZATION_ID.eq(ORGANIZATIONS.ID),
+              PLANTING_SITE_SUMMARIES.ORGANIZATION_ID,
+              ORGANIZATIONS.ID,
           ),
+          plantingDateRequests.asMultiValueSublist("plantingDateRequests") { thisTable, otherTable
+            ->
+            DSL.exists(
+                DSL.selectOne()
+                    .from(SCHEDULED_PLANTING_DATES)
+                    .join(PLANTING_SEASONS)
+                    .on(SCHEDULED_PLANTING_DATES.PLANTING_SEASON_ID.eq(PLANTING_SEASONS.ID))
+                    .where(
+                        SCHEDULED_PLANTING_DATES.ID.eq(
+                            otherTable.column(PLANTING_DATE_REQUESTS.SCHEDULED_PLANTING_DATE_ID)
+                        )
+                    )
+                    .and(
+                        PLANTING_SEASONS.PLANTING_SITE_ID.eq(
+                            thisTable.column(PLANTING_SITE_SUMMARIES.ID)
+                        )
+                    )
+            )
+          },
           plantingSeasons.asMultiValueSublist(
               "plantingSeasons",
-              PLANTING_SITE_SUMMARIES.ID.eq(PLANTING_SEASONS.PLANTING_SITE_ID),
+              PLANTING_SITE_SUMMARIES.ID,
+              PLANTING_SEASONS.PLANTING_SITE_ID,
           ),
           plantingSitePopulations.asMultiValueSublist(
               "populations",
-              PLANTING_SITE_SUMMARIES.ID.eq(PLANTING_SITE_POPULATIONS.PLANTING_SITE_ID),
+              PLANTING_SITE_SUMMARIES.ID,
+              PLANTING_SITE_POPULATIONS.PLANTING_SITE_ID,
           ),
           projects.asSingleValueSublist(
               "project",
-              PLANTING_SITE_SUMMARIES.PROJECT_ID.eq(PROJECTS.ID),
-              isRequired = false,
+              PLANTING_SITE_SUMMARIES.PROJECT_ID,
+              PROJECTS.ID,
           ),
           strata.asMultiValueSublist(
               "plantingZones",
-              PLANTING_SITE_SUMMARIES.ID.eq(STRATA.PLANTING_SITE_ID),
+              PLANTING_SITE_SUMMARIES.ID,
+              STRATA.PLANTING_SITE_ID,
+          ),
+          plantingSiteSpeciesTargets.asMultiValueSublist(
+              "speciesTargets",
+              PLANTING_SITE_SUMMARIES.ID,
+              PLANTING_SITE_SPECIES_TARGETS.PLANTING_SITE_ID,
           ),
           strata.asMultiValueSublist(
               "strata",
-              PLANTING_SITE_SUMMARIES.ID.eq(STRATA.PLANTING_SITE_ID),
+              PLANTING_SITE_SUMMARIES.ID,
+              STRATA.PLANTING_SITE_ID,
           ),
       )
     }
@@ -93,25 +139,26 @@ class PlantingSitesTable(tables: SearchTables) : SearchTable() {
           idWrapperField("id", PLANTING_SITE_SUMMARIES.ID) { PlantingSiteId(it) },
           timestampField("modifiedTime", PLANTING_SITE_SUMMARIES.MODIFIED_TIME),
           textField("name", PLANTING_SITE_SUMMARIES.NAME),
-          longField("numPlantingZones", PLANTING_SITE_SUMMARIES.NUM_STRATA),
-          longField("numPlantingSubzones", PLANTING_SITE_SUMMARIES.NUM_SUBSTRATA),
           longField("numStrata", PLANTING_SITE_SUMMARIES.NUM_STRATA),
           longField("numSubstrata", PLANTING_SITE_SUMMARIES.NUM_SUBSTRATA),
           zoneIdField("timeZone", PLANTING_SITE_SUMMARIES.TIME_ZONE),
-          bigDecimalField(
-              "totalPlants",
-              DSL.field(
-                  DSL.select(DSL.sum(PLANTING_SITE_POPULATIONS.TOTAL_PLANTS))
-                      .from(PLANTING_SITE_POPULATIONS)
-                      .where(
-                          PLANTING_SITE_POPULATIONS.PLANTING_SITE_ID.eq(PLANTING_SITE_SUMMARIES.ID)
-                      )
-              ),
-          ),
+          bigDecimalField("totalPlants") { table ->
+            DSL.field(
+                DSL.select(DSL.sum(PLANTING_SITE_POPULATIONS.TOTAL_PLANTS))
+                    .from(PLANTING_SITE_POPULATIONS)
+                    .where(
+                        PLANTING_SITE_POPULATIONS.PLANTING_SITE_ID.eq(
+                            table.column(PLANTING_SITE_SUMMARIES.ID)
+                        )
+                    )
+            )
+          },
       )
 
-  override fun conditionForVisibility(): Condition {
-    return PLANTING_SITE_SUMMARIES.ORGANIZATION_ID.`in`(currentUser().organizationRoles.keys)
+  override fun conditionForVisibility(table: Table<*>): Condition {
+    return table
+        .column(PLANTING_SITE_SUMMARIES.ORGANIZATION_ID)
+        .`in`(currentUser().organizationRoles.keys)
   }
 
   override val defaultOrderFields: List<OrderField<*>>

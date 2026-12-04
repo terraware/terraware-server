@@ -1,35 +1,43 @@
 package com.terraformation.backend.tracking.db.plantingSiteStore
 
+import com.terraformation.backend.assertGeometryEquals
 import com.terraformation.backend.db.StableId
+import com.terraformation.backend.db.tracking.ObservationPlotStatus
+import com.terraformation.backend.db.tracking.ObservationState
+import com.terraformation.backend.db.tracking.ObservationType
 import com.terraformation.backend.multiPolygon
 import com.terraformation.backend.point
 import com.terraformation.backend.polygon
 import com.terraformation.backend.tracking.db.PlantingSiteNotFoundException
-import com.terraformation.backend.tracking.model.ExistingPlantingSeasonModel
 import com.terraformation.backend.tracking.model.ExistingPlantingSiteModel
 import com.terraformation.backend.tracking.model.ExistingStratumModel
 import com.terraformation.backend.tracking.model.MonitoringPlotModel
+import com.terraformation.backend.tracking.model.ObservationStratumVariabilityModel
 import com.terraformation.backend.tracking.model.PlantingSiteDepth
 import com.terraformation.backend.tracking.model.StratumModel
 import com.terraformation.backend.tracking.model.SubstratumModel
-import com.terraformation.backend.util.toInstant
 import io.mockk.every
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import org.geotools.geometry.jts.JTS
 import org.geotools.referencing.CRS
-import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
+import org.junit.jupiter.params.provider.EnumSource
 import org.locationtech.jts.geom.Geometry
 
 internal class PlantingSiteStoreFetchSiteTest : BasePlantingSiteStoreTest() {
   @Nested
   inner class FetchSiteById {
-    @Test
-    fun `honors depth`() {
+    @ParameterizedTest
+    @EnumSource(ObservationState::class, names = ["Upcoming", "InProgress", "Overdue"])
+    fun `honors depth`(baselineState: ObservationState) {
       val plantingSiteId =
           insertPlantingSite(
               boundary = multiPolygon(3.0),
@@ -43,29 +51,12 @@ internal class PlantingSiteStoreFetchSiteTest : BasePlantingSiteStoreTest() {
           insertStratum(
               boundary = multiPolygon(2.0),
               boundaryModifiedTime = boundaryModifiedTime,
-              targetPlantingDensity = BigDecimal.ONE,
+              initialPlantingDensity = BigDecimal.ONE,
           )
       val substratumId = insertSubstratum(boundary = multiPolygon(1.0))
       val monitoringPlotId =
           insertMonitoringPlot(boundary = polygon(0.1), elevationMeters = BigDecimal.TEN)
       insertMonitoringPlot(boundary = polygon(0.1), isAdHoc = true)
-
-      val season1StartDate = LocalDate.of(2023, 6, 1)
-      val season1EndDate = LocalDate.of(2023, 7, 31)
-      val plantingSeasonId1 =
-          insertPlantingSeason(
-              startDate = season1StartDate,
-              endDate = season1EndDate,
-              timeZone = timeZone,
-          )
-      val season2StartDate = LocalDate.of(2023, 1, 1)
-      val season2EndDate = LocalDate.of(2023, 1, 31)
-      val plantingSeasonId2 =
-          insertPlantingSeason(
-              startDate = season2StartDate,
-              endDate = season2EndDate,
-              timeZone = timeZone,
-          )
 
       val adHocPlotId =
           insertMonitoringPlot(
@@ -75,6 +66,9 @@ internal class PlantingSiteStoreFetchSiteTest : BasePlantingSiteStoreTest() {
               isAvailable = false,
           )
       val exteriorPlotId = insertMonitoringPlot(boundary = polygon(0.2), substratumId = null)
+      val baselineId =
+          insertObservation(observationType = ObservationType.BaselineSurvey, state = baselineState)
+      insertObservationRequestedSubstratum(substratumId = substratumId)
 
       val expectedWithSite =
           ExistingPlantingSiteModel(
@@ -86,25 +80,6 @@ internal class PlantingSiteStoreFetchSiteTest : BasePlantingSiteStoreTest() {
               id = plantingSiteId,
               name = "Site 1",
               organizationId = organizationId,
-              plantingSeasons =
-                  listOf(
-                      ExistingPlantingSeasonModel(
-                          endDate = season2EndDate,
-                          endTime = season2EndDate.plusDays(1).toInstant(timeZone),
-                          id = plantingSeasonId2,
-                          isActive = false,
-                          startDate = season2StartDate,
-                          startTime = season2StartDate.toInstant(timeZone),
-                      ),
-                      ExistingPlantingSeasonModel(
-                          endDate = season1EndDate,
-                          endTime = season1EndDate.plusDays(1).toInstant(timeZone),
-                          id = plantingSeasonId1,
-                          isActive = false,
-                          startDate = season1StartDate,
-                          startTime = season1StartDate.toInstant(timeZone),
-                      ),
-                  ),
               strata = emptyList(),
               timeZone = timeZone,
           )
@@ -118,10 +93,10 @@ internal class PlantingSiteStoreFetchSiteTest : BasePlantingSiteStoreTest() {
                           boundary = multiPolygon(2.0),
                           boundaryModifiedTime = boundaryModifiedTime,
                           id = stratumId,
+                          initialPlantingDensity = BigDecimal.ONE,
                           name = "S1",
                           substrata = emptyList(),
                           stableId = StableId("S1"),
-                          targetPlantingDensity = BigDecimal.ONE,
                       ),
                   )
           )
@@ -137,6 +112,9 @@ internal class PlantingSiteStoreFetchSiteTest : BasePlantingSiteStoreTest() {
                                       areaHa = BigDecimal.ONE,
                                       boundary = multiPolygon(1.0),
                                       id = substratumId,
+                                      latestBaselineSurveyDate = LocalDate.of(2023, 1, 1),
+                                      latestBaselineSurveyId = baselineId,
+                                      latestBaselineSurveyStatus = baselineState,
                                       fullName = "S1-1",
                                       name = "1",
                                       plantingCompletedTime = null,
@@ -211,13 +189,141 @@ internal class PlantingSiteStoreFetchSiteTest : BasePlantingSiteStoreTest() {
       val allActual =
           PlantingSiteDepth.entries.associateWith { store.fetchSiteById(plantingSiteId, it) }
 
+      allExpected.forEach { (depth, expected) ->
+        assertEquals(
+            expected.strata
+                .flatMap { it.substrata }
+                .map {
+                  Triple(
+                      it.latestBaselineSurveyDate,
+                      it.latestBaselineSurveyId,
+                      it.latestBaselineSurveyStatus,
+                  )
+                },
+            allActual[depth]!!
+                .strata
+                .flatMap { it.substrata }
+                .map {
+                  Triple(
+                      it.latestBaselineSurveyDate,
+                      it.latestBaselineSurveyId,
+                      it.latestBaselineSurveyStatus,
+                  )
+                },
+            "Latest Baseline Survey fields at depth $depth",
+        )
+      }
+
       if (!allExpected.all { (depth, expected) -> allActual[depth]!!.equals(expected, 0.00001) }) {
         assertEquals(allExpected, allActual)
       }
     }
 
+    @ParameterizedTest
+    @EnumSource(ObservationState::class, names = ["Completed", "Abandoned"])
+    fun `returns simplified site`(baselineState: ObservationState) {
+      val siteBoundary = multiPolygon(20.0)
+      val exclusion = multiPolygon(10.0)
+      val stratumBoundary = multiPolygon(15.0)
+      val substratumBoundary = multiPolygon(12.0)
+
+      val simplifiedSiteBoundary = multiPolygon(2.0)
+      val simplifiedExclusion = multiPolygon(1.0)
+      val simplifiedStratumBoundary = multiPolygon(1.5)
+      val simplifiedSubstratumBoundary = multiPolygon(1.2)
+
+      val siteId = insertPlantingSite(boundary = siteBoundary, exclusion = exclusion)
+      insertSimplifiedPlantingSite(
+          boundary = simplifiedSiteBoundary,
+          exclusion = simplifiedExclusion,
+      )
+      insertStratum(boundary = stratumBoundary)
+      insertSimplifiedStratum(boundary = simplifiedStratumBoundary)
+      val originalSubstratumId = insertSubstratum(boundary = substratumBoundary)
+      insertSimplifiedSubstratum(boundary = simplifiedSubstratumBoundary)
+      val plotId = insertMonitoringPlot()
+      val movedToSubstratumId = insertSubstratum()
+      val baselineId =
+          insertObservation(
+              observationType = ObservationType.BaselineSurvey,
+              state = baselineState,
+              completedTime = Instant.parse("2023-01-03T00:00:00Z"),
+          )
+      insertObservationPlot(
+          monitoringPlotId = plotId,
+          completedBy = user.userId,
+          completedTime = Instant.parse("2023-01-02T05:00:00Z"),
+      )
+      monitoringPlotsDao.update(
+          monitoringPlotsDao.fetchOneById(plotId)!!.copy(substratumId = movedToSubstratumId)
+      )
+
+      val site = store.fetchSiteById(siteId, PlantingSiteDepth.Substratum, true)
+      val original = site.strata.single().substrata.single { it.id == originalSubstratumId }
+      assertEquals(
+          Triple(LocalDate.of(2023, 1, 2), baselineId, baselineState),
+          Triple(
+              original.latestBaselineSurveyDate,
+              original.latestBaselineSurveyId,
+              original.latestBaselineSurveyStatus,
+          ),
+          "Latest Baseline Survey stays with its historical substratum",
+      )
+      val substratum = site.strata.single().substrata.single { it.id == movedToSubstratumId }
+      assertEquals(
+          Triple(null, null, null),
+          Triple(
+              substratum.latestBaselineSurveyDate,
+              substratum.latestBaselineSurveyId,
+              substratum.latestBaselineSurveyStatus,
+          ),
+          "Latest Baseline Survey does not move to the plot's current substratum",
+      )
+      assertGeometryEquals(simplifiedSiteBoundary, site.boundary, "Site Boundary")
+      assertGeometryEquals(simplifiedExclusion, site.exclusion, "Site Exclusion")
+      assertGeometryEquals(simplifiedStratumBoundary, site.strata[0].boundary, "Stratum Boundary")
+      assertGeometryEquals(
+          simplifiedSubstratumBoundary,
+          site.strata[0].substrata[0].boundary,
+          "Substratum Boundary",
+      )
+    }
+
     @Test
-    fun `includes latest observation details`() {
+    fun `fall back to full site if simplified site does not exist`() {
+      val siteBoundary = multiPolygon(20.0)
+      val exclusion = multiPolygon(10.0)
+      val stratumBoundary = multiPolygon(15.0)
+      val substratumBoundary = multiPolygon(12.0)
+
+      val siteId = insertPlantingSite(boundary = siteBoundary, exclusion = exclusion)
+      insertStratum(boundary = stratumBoundary)
+      insertSubstratum(boundary = substratumBoundary)
+
+      val site = store.fetchSiteById(siteId, PlantingSiteDepth.Substratum, true)
+      assertGeometryEquals(siteBoundary, site.boundary, "Site Boundary")
+      assertGeometryEquals(exclusion, site.exclusion, "Site Exclusion")
+      assertGeometryEquals(stratumBoundary, site.strata[0].boundary, "Stratum Boundary")
+      assertGeometryEquals(
+          substratumBoundary,
+          site.strata[0].substrata[0].boundary,
+          "Substratum Boundary",
+      )
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+        "Pacific/Honolulu, Asia/Tokyo, 17",
+        "null, Pacific/Honolulu, 17",
+        "null, null, 18",
+        nullValues = ["null"],
+    )
+    fun `includes latest observation details`(
+        timeZone: ZoneId?,
+        orgTimeZone: ZoneId?,
+        completedDay: Int,
+    ) {
+      val organizationId = insertOrganization(timeZone = orgTimeZone)
       val plantingSiteId =
           insertPlantingSite(
               boundary = multiPolygon(3.0),
@@ -229,8 +335,10 @@ internal class PlantingSiteStoreFetchSiteTest : BasePlantingSiteStoreTest() {
           insertStratum(
               boundary = multiPolygon(2.0),
               boundaryModifiedTime = boundaryModifiedTime,
-              targetPlantingDensity = BigDecimal.ONE,
+              initialPlantingDensity = BigDecimal.TWO,
+              targetPlantDensity = BigDecimal.ONE,
           )
+      val stratumHistoryId1 = inserted.stratumHistoryId
       val substratumId11 = insertSubstratum(boundary = multiPolygon(1.0))
       val monitoringPlotId111 = insertMonitoringPlot(boundary = polygon(0.1))
       val monitoringPlotId112 = insertMonitoringPlot(boundary = polygon(0.1))
@@ -243,7 +351,7 @@ internal class PlantingSiteStoreFetchSiteTest : BasePlantingSiteStoreTest() {
           insertStratum(
               boundary = multiPolygon(2.0),
               boundaryModifiedTime = boundaryModifiedTime,
-              targetPlantingDensity = BigDecimal.ONE,
+              initialPlantingDensity = BigDecimal.ONE,
           )
       val substratumId2 =
           insertSubstratum(boundary = multiPolygon(1.0), fullName = "S2-1", name = "1")
@@ -283,6 +391,18 @@ internal class PlantingSiteStoreFetchSiteTest : BasePlantingSiteStoreTest() {
           monitoringPlotId = monitoringPlotId122,
           monitoringPlotHistoryId = plotHistoryIds[monitoringPlotId122]!!,
       )
+      insertObservationStratumVariability(
+          stratumHistoryId = stratumHistoryId1,
+          sampledPlotCount = 3,
+          measuredVariability = 40.0,
+          plausibleVariabilityLow = 30.0,
+          plausibleVariabilityHigh = 80.0,
+          configuredPlotCountAtCompletion = 8,
+          estimatedPlotCountLow = 10,
+          estimatedPlotCountBest = 20,
+          estimatedPlotCountHigh = 75,
+          recommendedPlotCount = 20,
+      )
 
       val observationId2 =
           insertObservation(
@@ -306,8 +426,99 @@ internal class PlantingSiteStoreFetchSiteTest : BasePlantingSiteStoreTest() {
           monitoringPlotId = monitoringPlotId2,
           monitoringPlotHistoryId = plotHistoryIds[monitoringPlotId2]!!,
       )
+      // Supersedes the older snapshot even though it has no recommendation.
+      insertObservationStratumVariability(
+          stratumHistoryId = stratumHistoryId1,
+          sampledPlotCount = 1,
+          configuredPlotCountAtCompletion = 4,
+      )
 
-      /* (x) - for latest (o) for observed but not the latest.
+      // Claimed but not completed in the latest observation; must not be counted.
+      insertObservationPlot(
+          monitoringPlotId = monitoringPlotId121,
+          monitoringPlotHistoryId = plotHistoryIds[monitoringPlotId121]!!,
+          statusId = ObservationPlotStatus.Claimed,
+      )
+
+      insertObservation(
+          observationType = ObservationType.BiomassMeasurements,
+          completedTime = Instant.parse("2023-01-31T00:00:00Z"),
+      )
+      insertObservationRequestedSubstratum(substratumId = substratumId12)
+      insertObservationPlot(
+          monitoringPlotId = monitoringPlotId121,
+          completedBy = user.userId,
+          completedTime = Instant.parse("2023-01-31T00:00:00Z"),
+      )
+
+      val completedBaselineId =
+          insertObservation(
+              observationType = ObservationType.BaselineSurvey,
+              completedTime = Instant.parse("2023-01-31T00:00:00Z"),
+          )
+      insertObservationPlot(
+          monitoringPlotId = monitoringPlotId111,
+          completedBy = user.userId,
+          completedTime = Instant.parse("2023-01-15T05:00:00Z"),
+      )
+      insertObservationPlot(
+          monitoringPlotId = monitoringPlotId112,
+          completedBy = user.userId,
+          completedTime = Instant.parse("2023-01-16T05:00:00Z"),
+      )
+      insertObservationPlot(
+          monitoringPlotId = monitoringPlotId121,
+          statusId = ObservationPlotStatus.Claimed,
+      )
+      insertObservationPlot(
+          monitoringPlotId = monitoringPlotId2,
+          completedBy = user.userId,
+          completedTime = Instant.parse("2023-01-18T05:00:00Z"),
+      )
+
+      val abandonedBaselineId =
+          insertObservation(
+              observationType = ObservationType.BaselineSurvey,
+              state = ObservationState.Abandoned,
+              completedTime = Instant.parse("2023-01-31T00:00:00Z"),
+          )
+      insertObservationRequestedSubstratum(substratumId = substratumId12)
+      insertObservationPlot(
+          monitoringPlotId = monitoringPlotId111,
+          completedBy = user.userId,
+          completedTime = Instant.parse("2023-01-16T08:00:00Z"),
+      )
+      insertObservationPlot(
+          monitoringPlotId = monitoringPlotId121,
+          statusId = ObservationPlotStatus.Claimed,
+      )
+      insertObservationPlot(
+          monitoringPlotId = monitoringPlotId2,
+          completedBy = user.userId,
+          completedTime = Instant.parse("2023-01-16T05:00:00Z"),
+      )
+
+      val upcomingBaselineId =
+          insertObservation(
+              observationType = ObservationType.BaselineSurvey,
+              state = ObservationState.Upcoming,
+              startDate = LocalDate.of(2023, 1, 16),
+          )
+      insertObservationRequestedSubstratum(substratumId = substratumId12)
+
+      for (state in listOf(ObservationState.Completed, ObservationState.Abandoned)) {
+        insertObservation(
+            observationType = ObservationType.BaselineSurvey,
+            state = state,
+            startDate = LocalDate.of(2023, 1, 30),
+            completedTime = Instant.parse("2023-01-31T00:00:00Z"),
+        )
+        for (substratumId in listOf(substratumId11, substratumId12, substratumId2)) {
+          insertObservationRequestedSubstratum(substratumId = substratumId)
+        }
+      }
+
+      /* (x) - for latest (o) for observed but not the latest, (c) claimed but not completed.
 
         Observations         | 1 | 2 |
         ---------------------|---|---|
@@ -317,7 +528,7 @@ internal class PlantingSiteStoreFetchSiteTest : BasePlantingSiteStoreTest() {
         | - - - Plot 1-1-1   | x |   |
         | - - - Plot 1-1-2   |   |   |
         | - - Substratum 1-2 | o | x |
-        | - - - Plot 1-2-1   | x |   |
+        | - - - Plot 1-2-1   | x | c |
         | - - - Plot 1-2-2   | o | x |
         | - Stratum 2        |   | x |
         | - - Substratum 1-2 |   | x |
@@ -336,7 +547,6 @@ internal class PlantingSiteStoreFetchSiteTest : BasePlantingSiteStoreTest() {
               latestObservationId = observationId2,
               name = "Site 1",
               organizationId = organizationId,
-              plantingSeasons = emptyList(),
               strata =
                   listOf(
                       ExistingStratumModel(
@@ -344,8 +554,19 @@ internal class PlantingSiteStoreFetchSiteTest : BasePlantingSiteStoreTest() {
                           boundary = multiPolygon(2.0),
                           boundaryModifiedTime = boundaryModifiedTime,
                           id = stratumId1,
+                          initialPlantingDensity = BigDecimal.TWO,
                           latestObservationCompletedTime = Instant.ofEpochSecond(2000),
                           latestObservationId = observationId2,
+                          latestObservationVariability =
+                              ObservationStratumVariabilityModel(
+                                  observationId = observationId2,
+                                  sampledPlotCount = 1,
+                                  measuredVariability = null,
+                                  plausibleVariabilityRange = null,
+                                  configuredPlotCountAtCompletion = 4,
+                                  estimatedPlotCountRange = null,
+                                  recommendation = null,
+                              ),
                           name = "S1",
                           substrata =
                               listOf(
@@ -353,8 +574,13 @@ internal class PlantingSiteStoreFetchSiteTest : BasePlantingSiteStoreTest() {
                                       areaHa = BigDecimal.ONE,
                                       boundary = multiPolygon(1.0),
                                       id = substratumId11,
+                                      latestBaselineSurveyDate =
+                                          LocalDate.of(2023, 1, completedDay - 2),
+                                      latestBaselineSurveyId = abandonedBaselineId,
+                                      latestBaselineSurveyStatus = ObservationState.Abandoned,
                                       latestObservationCompletedTime = Instant.ofEpochSecond(1000),
                                       latestObservationId = observationId1,
+                                      latestObservationNumPlots = 1,
                                       fullName = "S1-1",
                                       name = "1",
                                       plantingCompletedTime = null,
@@ -385,8 +611,12 @@ internal class PlantingSiteStoreFetchSiteTest : BasePlantingSiteStoreTest() {
                                       areaHa = BigDecimal.ONE,
                                       boundary = multiPolygon(1.0),
                                       id = substratumId12,
+                                      latestBaselineSurveyDate = LocalDate.of(2023, 1, 16),
+                                      latestBaselineSurveyId = upcomingBaselineId,
+                                      latestBaselineSurveyStatus = ObservationState.Upcoming,
                                       latestObservationCompletedTime = Instant.ofEpochSecond(2000),
                                       latestObservationId = observationId2,
+                                      latestObservationNumPlots = 1,
                                       fullName = "S1-2",
                                       name = "2",
                                       plantingCompletedTime = null,
@@ -415,13 +645,14 @@ internal class PlantingSiteStoreFetchSiteTest : BasePlantingSiteStoreTest() {
                                   ),
                               ),
                           stableId = StableId("S1"),
-                          targetPlantingDensity = BigDecimal.ONE,
+                          targetPlantDensity = BigDecimal.ONE,
                       ),
                       ExistingStratumModel(
                           areaHa = BigDecimal.TEN,
                           boundary = multiPolygon(2.0),
                           boundaryModifiedTime = boundaryModifiedTime,
                           id = stratumId2,
+                          initialPlantingDensity = BigDecimal.ONE,
                           latestObservationCompletedTime = Instant.ofEpochSecond(2000),
                           latestObservationId = observationId2,
                           name = "S2",
@@ -431,8 +662,13 @@ internal class PlantingSiteStoreFetchSiteTest : BasePlantingSiteStoreTest() {
                                       areaHa = BigDecimal.ONE,
                                       boundary = multiPolygon(1.0),
                                       id = substratumId2,
+                                      latestBaselineSurveyDate =
+                                          LocalDate.of(2023, 1, completedDay),
+                                      latestBaselineSurveyId = completedBaselineId,
+                                      latestBaselineSurveyStatus = ObservationState.Completed,
                                       latestObservationCompletedTime = Instant.ofEpochSecond(2000),
                                       latestObservationId = observationId2,
+                                      latestObservationNumPlots = 1,
                                       fullName = "S2-1",
                                       name = "1",
                                       plantingCompletedTime = null,
@@ -452,7 +688,6 @@ internal class PlantingSiteStoreFetchSiteTest : BasePlantingSiteStoreTest() {
                                   ),
                               ),
                           stableId = StableId("S2"),
-                          targetPlantingDensity = BigDecimal.ONE,
                       ),
                   ),
               timeZone = timeZone,

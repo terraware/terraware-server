@@ -1,12 +1,13 @@
 package com.terraformation.backend.tracking.db.plantingSiteStore
 
 import com.terraformation.backend.RunsAsDatabaseUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.TestEventPublisher
 import com.terraformation.backend.TestSingletons
-import com.terraformation.backend.customer.db.ParentStore
+import com.terraformation.backend.assertGeometryEquals
+import com.terraformation.backend.customer.db.ParentFetcher
 import com.terraformation.backend.customer.model.TerrawareUser
 import com.terraformation.backend.db.DatabaseTest
+import com.terraformation.backend.db.EntityLocker
 import com.terraformation.backend.db.IdentifierGenerator
 import com.terraformation.backend.db.StableId
 import com.terraformation.backend.db.default_schema.Role
@@ -23,6 +24,9 @@ import com.terraformation.backend.tracking.model.PlantingSiteDepth
 import com.terraformation.backend.tracking.model.PlantingSiteHistoryModel
 import com.terraformation.backend.tracking.model.StratumHistoryModel
 import com.terraformation.backend.tracking.model.SubstratumHistoryModel
+import com.terraformation.backend.util.GeometrySimplifier
+import io.mockk.every
+import io.mockk.mockk
 import java.math.BigDecimal
 import java.time.Instant
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -33,18 +37,19 @@ import org.junit.jupiter.api.assertThrows
 internal class PlantingSiteStoreFetchSiteHistoryByIdTest : DatabaseTest(), RunsAsDatabaseUser {
   override lateinit var user: TerrawareUser
 
-  protected val clock = TestClock()
   protected val eventPublisher = TestEventPublisher()
+  protected val mockGeometrySimplifier = mockk<GeometrySimplifier>()
   protected val store: PlantingSiteStore by lazy {
     PlantingSiteStore(
         clock,
         TestSingletons.countryDetector,
         dslContext,
+        EntityLocker(dslContext),
         eventPublisher,
+        mockGeometrySimplifier,
         IdentifierGenerator(clock, dslContext),
         monitoringPlotsDao,
-        ParentStore(dslContext),
-        plantingSeasonsDao,
+        ParentFetcher(dslContext),
         plantingSitesDao,
         eventPublisher,
         strataDao,
@@ -54,6 +59,8 @@ internal class PlantingSiteStoreFetchSiteHistoryByIdTest : DatabaseTest(), RunsA
 
   @BeforeEach
   fun setUp() {
+    every { mockGeometrySimplifier.simplify(any(), any()) } answers { firstArg() }
+
     insertOrganization()
     insertOrganizationUser(user.userId, inserted.organizationId, Role.Contributor)
   }
@@ -188,6 +195,69 @@ internal class PlantingSiteStoreFetchSiteHistoryByIdTest : DatabaseTest(), RunsA
   }
 
   @Test
+  fun `returns simplified site`() {
+    val siteBoundary = multiPolygon(20.0)
+    val exclusion = multiPolygon(10.0)
+    val stratumBoundary = multiPolygon(15.0)
+    val substratumBoundary = multiPolygon(12.0)
+
+    val simplifiedSiteBoundary = multiPolygon(2.0)
+    val simplifiedExclusion = multiPolygon(1.0)
+    val simplifiedStratumBoundary = multiPolygon(1.5)
+    val simplifiedSubstratumBoundary = multiPolygon(1.2)
+
+    val siteId =
+        insertPlantingSite(boundary = siteBoundary, exclusion = exclusion, insertHistory = false)
+    val siteHistoryId = insertPlantingSiteHistory()
+    insertSimplifiedPlantingSiteHistory(
+        boundary = simplifiedSiteBoundary,
+        exclusion = simplifiedExclusion,
+    )
+    insertStratum(boundary = stratumBoundary)
+    insertSimplifiedStratumHistory(boundary = simplifiedStratumBoundary)
+    insertSubstratum(boundary = substratumBoundary)
+    insertSimplifiedSubstratumHistory(boundary = simplifiedSubstratumBoundary)
+
+    val site = store.fetchSiteHistoryById(siteId, siteHistoryId, PlantingSiteDepth.Substratum, true)
+    assertGeometryEquals(simplifiedSiteBoundary, site.boundary, "Site History Boundary")
+    assertGeometryEquals(simplifiedExclusion, site.exclusion, "Site History Exclusion")
+    assertGeometryEquals(
+        simplifiedStratumBoundary,
+        site.strata[0].boundary,
+        "Stratum History Boundary",
+    )
+    assertGeometryEquals(
+        simplifiedSubstratumBoundary,
+        site.strata[0].substrata[0].boundary,
+        "Substratum History Boundary",
+    )
+  }
+
+  @Test
+  fun `fall back to full site if simplified site does not exist`() {
+    val siteBoundary = multiPolygon(20.0)
+    val exclusion = multiPolygon(10.0)
+    val stratumBoundary = multiPolygon(15.0)
+    val substratumBoundary = multiPolygon(12.0)
+
+    val siteId =
+        insertPlantingSite(boundary = siteBoundary, exclusion = exclusion, insertHistory = false)
+    val siteHistoryId = insertPlantingSiteHistory()
+    insertStratum(boundary = stratumBoundary)
+    insertSubstratum(boundary = substratumBoundary)
+
+    val site = store.fetchSiteHistoryById(siteId, siteHistoryId, PlantingSiteDepth.Substratum, true)
+    assertGeometryEquals(siteBoundary, site.boundary, "Site History Boundary")
+    assertGeometryEquals(exclusion, site.exclusion, "Site History Exclusion")
+    assertGeometryEquals(stratumBoundary, site.strata[0].boundary, "Stratum History Boundary")
+    assertGeometryEquals(
+        substratumBoundary,
+        site.strata[0].substrata[0].boundary,
+        "Substratum History Boundary",
+    )
+  }
+
+  @Test
   fun `fetches history for simple planting site`() {
     val siteBoundary = multiPolygon(100)
     val plantingSiteId =
@@ -242,5 +312,23 @@ internal class PlantingSiteStoreFetchSiteHistoryByIdTest : DatabaseTest(), RunsA
     assertThrows<PlantingSiteNotFoundException> {
       store.fetchSiteHistoryById(plantingSiteId, historyId, PlantingSiteDepth.Site)
     }
+  }
+
+  @Test
+  fun `does not include ad-hoc plots in substratum histories`() {
+    val plantingSiteId = insertPlantingSite(boundary = multiPolygon(200), gridOrigin = point(1))
+    val plantingSiteHistoryId = inserted.plantingSiteHistoryId
+    insertStratum()
+    insertSubstratum()
+    val regularPlotId = insertMonitoringPlot()
+    insertMonitoringPlot(isAdHoc = true)
+
+    val actual =
+        store.fetchSiteHistoryById(plantingSiteId, plantingSiteHistoryId, PlantingSiteDepth.Plot)
+
+    assertEquals(
+        listOf(regularPlotId),
+        actual.strata.single().substrata.single().monitoringPlots.map { it.monitoringPlotId },
+    )
   }
 }

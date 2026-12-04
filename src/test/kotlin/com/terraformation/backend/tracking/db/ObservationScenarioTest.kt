@@ -2,11 +2,13 @@ package com.terraformation.backend.tracking.db
 
 import com.opencsv.CSVReader
 import com.terraformation.backend.RunsAsUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.TestEventPublisher
-import com.terraformation.backend.customer.db.ParentStore
+import com.terraformation.backend.customer.db.ParentFetcher
+import com.terraformation.backend.customer.model.SystemUser
 import com.terraformation.backend.customer.model.TerrawareUser
 import com.terraformation.backend.db.DatabaseTest
+import com.terraformation.backend.db.EntityLocker
+import com.terraformation.backend.db.LockService
 import com.terraformation.backend.db.default_schema.OrganizationId
 import com.terraformation.backend.db.default_schema.SpeciesId
 import com.terraformation.backend.db.tracking.MonitoringPlotHistoryId
@@ -26,24 +28,27 @@ import com.terraformation.backend.mockUser
 import com.terraformation.backend.point
 import com.terraformation.backend.rectangle
 import com.terraformation.backend.toBigDecimal
-import com.terraformation.backend.tracking.model.ObservationResultsDepth
+import com.terraformation.backend.tracking.ObservationResultsRecalculator
 import com.terraformation.backend.tracking.model.ObservationResultsModel
-import com.terraformation.backend.tracking.model.ObservationRollupResultsModel
+import com.terraformation.backend.tracking.model.ObservationSiteStatsModel
 import com.terraformation.backend.tracking.model.ObservationSpeciesResultsModel
 import com.terraformation.backend.tracking.scenario.ObservationScenario
 import com.terraformation.backend.util.calculateAreaHectares
 import com.terraformation.backend.util.toPlantsPerHectare
 import io.mockk.every
+import io.mockk.mockk
 import java.io.InputStreamReader
 import java.math.BigDecimal
 import java.nio.file.NoSuchFileException
 import java.time.Instant
 import kotlin.math.sqrt
+import org.jobrunr.scheduling.JobScheduler
 import org.jooq.impl.DSL
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.assertAll
 import org.locationtech.jts.geom.MultiPolygon
+import org.springframework.transaction.TransactionDefinition
 
 abstract class ObservationScenarioTest : DatabaseTest(), RunsAsUser {
   override val user: TerrawareUser = mockUser()
@@ -59,22 +64,37 @@ abstract class ObservationScenarioTest : DatabaseTest(), RunsAsUser {
     speciesIds.entries.associate { it.value to it.key }
   }
 
-  protected val clock = TestClock()
   protected val eventPublisher = TestEventPublisher()
+  protected val jobScheduler: JobScheduler = mockk()
+  protected val systemUser: SystemUser by lazy { SystemUser(usersDao) }
   protected val observationStore by lazy {
     ObservationStore(
         clock,
         dslContext,
+        EntityLocker(dslContext),
         eventPublisher,
-        ObservationLocker(dslContext),
+        ObservationResultsInvalidator(dslContext),
         observationsDao,
         observationPlotConditionsDao,
         observationPlotsDao,
         observationRequestedSubstrataDao,
-        ParentStore(dslContext),
+        ParentFetcher(dslContext),
     )
   }
-  protected val resultsStore by lazy { ObservationResultsStore(dslContext) }
+  protected val observationResultsInvalidator by lazy { ObservationResultsInvalidator(dslContext) }
+  protected val observationResultsRecalculator by lazy {
+    ObservationResultsRecalculator(
+            LockService(dslContext),
+            observationResultsInvalidator,
+            ObservationRecalculationStore(dslContext),
+            systemUser,
+            transactionManager,
+        )
+        .apply {
+          siteTransactionPropagation = TransactionDefinition.PROPAGATION_REQUIRED
+        }
+  }
+  protected val resultsStoreV2 by lazy { ObservationResultsStoreV2(dslContext) }
 
   protected lateinit var plotIds: MutableMap<String, MonitoringPlotId>
   protected val plotHistoryIds = mutableMapOf<MonitoringPlotId, MonitoringPlotHistoryId>()
@@ -90,98 +110,12 @@ abstract class ObservationScenarioTest : DatabaseTest(), RunsAsUser {
   @BeforeEach
   fun initialSetUp() {
     organizationId = insertOrganization()
-    plantingSiteId = insertPlantingSite(x = 0, areaHa = BigDecimal(2500))
+    plantingSiteId = insertPlantingSite(areaHa = BigDecimal(2500))
 
     every { user.canReadObservation(any()) } returns true
     every { user.canUpdateObservation(any()) } returns true
+    every { user.canUpdateObservationQuantities(any()) } returns true
     every { user.canReadPlantingSite(plantingSiteId) } returns true
-  }
-
-  protected fun runScenario(
-      prefix: String,
-      numObservations: Int,
-      sizeMeters: Int,
-      plantingSiteId: PlantingSiteId,
-  ) {
-    importFromCsvFiles(prefix, numObservations, sizeMeters)
-    val allResults =
-        resultsStore.fetchByPlantingSiteId(plantingSiteId, ObservationResultsDepth.Plant).sortedBy {
-          it.observationId
-        }
-    assertResults(prefix, allResults)
-  }
-
-  protected fun runSummaryScenario(
-      prefix: String,
-      numObservations: Int,
-      numSpecies: Int,
-      sizeMeters: Int,
-      plantingSiteId: PlantingSiteId,
-  ) {
-    importSiteFromCsvFile(prefix, sizeMeters)
-
-    assertEquals(
-        emptyList<ObservationRollupResultsModel>(),
-        resultsStore.fetchSummariesForPlantingSite(plantingSiteId),
-        "No observations made yet.",
-    )
-
-    val hasT0DensitiesSpecified = importT0DensitiesCsv(prefix)
-    importT0StratumDensitiesCsv(prefix)
-
-    val observationTimes =
-        List(numObservations) {
-          val time = Instant.ofEpochSecond(it.toLong())
-          importObservationsCsv(prefix, numSpecies, it, time, !hasT0DensitiesSpecified)
-          time
-        }
-
-    val summaries = resultsStore.fetchSummariesForPlantingSite(plantingSiteId)
-    assertSummary(prefix, numSpecies, summaries.reversed())
-
-    assertEquals(
-        summaries.take(2),
-        resultsStore.fetchSummariesForPlantingSite(plantingSiteId, limit = 2),
-        "Partial summaries via limit should contain the latest observations.",
-    )
-
-    if (observationTimes.size > 1) {
-      assertEquals(
-          summaries.drop(1),
-          resultsStore.fetchSummariesForPlantingSite(
-              plantingSiteId,
-              maxCompletionTime = observationTimes[1],
-          ),
-          "Partial summaries via completion time should omit the more recent observations.",
-      )
-
-      assertEquals(
-          listOf(summaries[1]),
-          resultsStore.fetchSummariesForPlantingSite(
-              plantingSiteId,
-              maxCompletionTime = observationTimes[1],
-              limit = 1,
-          ),
-          "Partial summaries via limit and completion time.",
-      )
-    }
-  }
-
-  protected fun assertSummary(
-      prefix: String,
-      numSpecies: Int,
-      results: List<ObservationRollupResultsModel>,
-  ) {
-    assertAll(
-        { assertSiteSummary(prefix, results) },
-        { assertSiteSpeciesSummary(prefix, numSpecies, results) },
-        { assertStratumSummary(prefix, results) },
-        { assertStratumSpeciesSummary(prefix, numSpecies, results) },
-        { assertSubstratumSummary(prefix, results) },
-        { assertSubstratumSpeciesSummary(prefix, numSpecies, results) },
-        { assertPlotSummary(prefix, results) },
-        { assertPlotSpeciesSummary(prefix, numSpecies, results) },
-    )
   }
 
   protected fun assertResults(prefix: String, allResults: List<ObservationResultsModel>) {
@@ -206,14 +140,16 @@ abstract class ObservationScenarioTest : DatabaseTest(), RunsAsUser {
             { _, results ->
               listOf(
                   results.plantingDensity.toStringOrBlank(),
-                  results.estimatedPlants.toStringOrBlank(),
+                  results.observedDensity.toStringOrBlank(),
                   results.totalSpecies.toStringOrBlank(),
                   results.survivalRate.toStringOrBlank("%"),
               )
             },
         )
 
-    assertResultsMatchCsv("$prefix/SiteStats.csv", actual)
+    assertResultsMatchCsv("$prefix/SiteStats.csv", actual) { row ->
+      row.filterIndexed { index, _ -> index % 5 != 2 } // estimated plants
+    }
   }
 
   protected fun assertStratumResults(prefix: String, allResults: List<ObservationResultsModel>) {
@@ -224,18 +160,20 @@ abstract class ObservationScenarioTest : DatabaseTest(), RunsAsUser {
             allResults,
             rowKeys,
             { (stratumName), results ->
-              val stratum = results.strata.first { it.stratumId == stratumIds[stratumName] }
+              val stratum = results.strata.firstOrNull { it.stratumId == stratumIds[stratumName] }
               listOf(
-                  stratum.totalPlants.toStringOrBlank(),
-                  stratum.plantingDensity.toStringOrBlank(),
-                  stratum.totalSpecies.toStringOrBlank(),
-                  stratum.survivalRate.toStringOrBlank("%"),
-                  stratum.estimatedPlants.toStringOrBlank(),
+                  stratum?.totalPlants.toStringOrBlank(),
+                  stratum?.plantingDensity.toStringOrBlank(),
+                  stratum?.observedDensity.toStringOrBlank(),
+                  stratum?.totalSpecies.toStringOrBlank(),
+                  stratum?.survivalRate.toStringOrBlank("%"),
               )
             },
         )
 
-    assertResultsMatchCsv("$prefix/ZoneStats.csv", actual)
+    assertResultsMatchCsv("$prefix/StratumStats.csv", actual) { row ->
+      row.filterIndexed { index, _ -> (index - 1) % 6 != 5 } // estimated plants
+    }
   }
 
   protected fun assertSubstratumResults(prefix: String, allResults: List<ObservationResultsModel>) {
@@ -255,12 +193,87 @@ abstract class ObservationScenarioTest : DatabaseTest(), RunsAsUser {
                   substratum?.plantingDensity.toStringOrBlank(),
                   substratum?.totalSpecies.toStringOrBlank(),
                   substratum?.survivalRate.toStringOrBlank("%"),
-                  substratum?.estimatedPlants.toStringOrBlank(),
               )
             },
         )
 
-    assertResultsMatchCsv("$prefix/SubzoneStats.csv", actual)
+    assertResultsMatchCsv("$prefix/SubstratumStats.csv", actual) { row ->
+      row.filterIndexed { index, _ -> (index - 1) % 5 != 4 } // estimated plants
+    }
+  }
+
+  /**
+   * Asserts that the overall statistics for each area match the expected-output CSV. Areas with no
+   * statistics at all are absent from the CSV.
+   */
+  protected fun assertSiteObservationStats(prefix: String, stats: ObservationSiteStatsModel) {
+    val observationNumbers =
+        inserted.observationIds.withIndex().associate { (index, id) -> id to "${index + 1}" }
+
+    fun columns(
+        observationId: ObservationId?,
+        plantingDensity: Int?,
+        survivalRate: Int?,
+        totalPlants: Int?,
+        totalSpecies: Int?,
+    ) =
+        listOf(
+            observationId?.let { observationNumbers[it] } ?: "",
+            plantingDensity.toStringOrBlank(),
+            survivalRate.toStringOrBlank("%"),
+            totalPlants.toStringOrBlank(),
+            totalSpecies.toStringOrBlank(),
+        )
+
+    val rowKeys =
+        listOf(listOf("Site", "")) +
+            stratumIds.keys.map { listOf("Stratum", it) } +
+            substratumIds.keys.map { listOf("Substratum", it) }
+
+    val actual =
+        makeActualCsv(
+            listOf(stats),
+            rowKeys,
+            { (level, name), siteStats ->
+              when (level) {
+                "Site" ->
+                    columns(
+                        siteStats.observationId,
+                        siteStats.plantingDensity,
+                        siteStats.survivalRate,
+                        siteStats.totalPlants,
+                        siteStats.totalSpecies,
+                    )
+                "Stratum" ->
+                    siteStats.strata
+                        .first { it.stratumId == stratumIds[name] }
+                        .let {
+                          columns(
+                              it.observationId,
+                              it.plantingDensity,
+                              it.survivalRate,
+                              it.totalPlants,
+                              it.totalSpecies,
+                          )
+                        }
+                else ->
+                    siteStats.strata
+                        .flatMap { it.substrata }
+                        .first { it.substratumId == substratumIds[name] }
+                        .let {
+                          columns(
+                              it.observationId,
+                              it.plantingDensity,
+                              it.survivalRate,
+                              it.totalPlants,
+                              it.totalSpecies,
+                          )
+                        }
+              }
+            },
+        )
+
+    assertResultsMatchCsv("$prefix/OverallStats.csv", actual, skipRows = 1)
   }
 
   protected fun assertPlantsResults(filePath: String, results: ObservationResultsModel) {
@@ -269,11 +282,10 @@ abstract class ObservationScenarioTest : DatabaseTest(), RunsAsUser {
             .flatMap { stratum -> stratum.substrata }
             .flatMap { substratum -> substratum.monitoringPlots }
 
-    val rowKeys =
-        plots.flatMap { plot ->
-          plot.plants?.map { listOf(plot.monitoringPlotNumber.toString(), it.id.toString()) }
-              ?: emptyList()
-        }
+    val rowKeys = plots.flatMap { plot ->
+      plot.plants?.map { listOf(plot.monitoringPlotNumber.toString(), it.id.toString()) }
+          ?: emptyList()
+    }
 
     val actual =
         makeActualCsv(
@@ -344,120 +356,6 @@ abstract class ObservationScenarioTest : DatabaseTest(), RunsAsUser {
     }
   }
 
-  protected fun assertSiteSummary(prefix: String, allResults: List<ObservationRollupResultsModel>) {
-    val actual =
-        makeActualCsv(
-            allResults,
-            listOf(emptyList()),
-            { _, results ->
-              listOf(
-                  results.plantingDensity.toStringOrBlank(),
-                  results.plantingDensityStdDev.toStringOrBlank(),
-                  results.estimatedPlants.toStringOrBlank(),
-                  results.totalSpecies.toStringOrBlank(),
-                  results.survivalRate.toStringOrBlank("%"),
-                  results.survivalRateStdDev.toStringOrBlank("%"),
-              )
-            },
-        )
-
-    assertResultsMatchCsv("$prefix/SiteStatsSummary.csv", actual)
-  }
-
-  protected fun assertStratumSummary(
-      prefix: String,
-      allResults: List<ObservationRollupResultsModel>,
-  ) {
-    val rowKeys = stratumIds.keys.map { listOf(it) }
-
-    val actual =
-        makeActualCsv(
-            allResults,
-            rowKeys,
-            { (stratumName), results ->
-              val stratum = results.strata.firstOrNull { it.stratumId == stratumIds[stratumName] }
-              listOf(
-                  stratum?.totalPlants.toStringOrBlank(),
-                  stratum?.plantingDensity.toStringOrBlank(),
-                  stratum?.plantingDensityStdDev.toStringOrBlank(),
-                  stratum?.totalSpecies.toStringOrBlank(),
-                  stratum?.survivalRate.toStringOrBlank("%"),
-                  stratum?.survivalRateStdDev.toStringOrBlank("%"),
-                  stratum?.estimatedPlants.toStringOrBlank(),
-              )
-            },
-        )
-
-    assertResultsMatchCsv("$prefix/ZoneStatsSummary.csv", actual)
-  }
-
-  protected fun assertSubstratumSummary(
-      prefix: String,
-      allResults: List<ObservationRollupResultsModel>,
-  ) {
-    val rowKeys = substratumIds.keys.map { listOf(it) }
-
-    val actual =
-        makeActualCsv(
-            allResults,
-            rowKeys,
-            { (substratumName), results ->
-              val substratum =
-                  results.strata
-                      .flatMap { it.substrata }
-                      .firstOrNull { it.substratumId == substratumIds[substratumName] }
-              listOf(
-                  substratum?.totalPlants.toStringOrBlank(),
-                  substratum?.plantingDensity.toStringOrBlank(),
-                  substratum?.plantingDensityStdDev.toStringOrBlank(),
-                  substratum?.totalSpecies.toStringOrBlank(),
-                  substratum?.survivalRate.toStringOrBlank("%"),
-                  substratum?.survivalRateStdDev.toStringOrBlank("%"),
-                  substratum?.estimatedPlants.toStringOrBlank(),
-              )
-            },
-        )
-
-    assertResultsMatchCsv("$prefix/SubzoneStatsSummary.csv", actual)
-  }
-
-  protected fun assertPlotSummary(prefix: String, allResults: List<ObservationRollupResultsModel>) {
-    val rowKeys = plotIds.keys.map { listOf(it) }
-
-    val actual =
-        makeActualCsv(
-            allResults,
-            rowKeys,
-            { (plotNumber), results ->
-              results.strata
-                  .flatMap { stratum -> stratum.substrata }
-                  .flatMap { substratum -> substratum.monitoringPlots }
-                  .firstOrNull { it.monitoringPlotNumber == plotNumber.toLong() }
-                  ?.let { plot ->
-                    listOf(
-                        plot.totalPlants.toStringOrBlank(),
-                        plot.totalSpecies.toStringOrBlank(),
-                        plot.survivalRate.toStringOrBlank("%"),
-                        // Columns in original sheet that we ignore in this test (they are filtered
-                        // out of the arrays below):
-                        // 3: live plants
-                        // 4: t0 density
-                        // 5: t0 density/ha
-                        // 6: existing plants
-                        plot.plantingDensity.toStringOrBlank(),
-                    )
-                  } ?: listOf("", "", "", "")
-            },
-        )
-
-    assertResultsMatchCsv("$prefix/PlotStatsSummary.csv", actual) { row ->
-      row.filterIndexed { index, _ ->
-        val positionInColumnGroup = (index - 1) % 8
-        positionInColumnGroup !in 3..6
-      }
-    }
-  }
-
   protected fun assertSiteSpeciesResults(
       prefix: String,
       allResults: List<ObservationResultsModel>,
@@ -513,7 +411,7 @@ abstract class ObservationScenarioTest : DatabaseTest(), RunsAsUser {
             },
         )
 
-    assertResultsMatchCsv("$prefix/SubzoneStatsPerSpecies.csv", actual)
+    assertResultsMatchCsv("$prefix/SubstratumStatsPerSpecies.csv", actual)
   }
 
   protected fun assertStratumSpeciesResults(
@@ -544,7 +442,7 @@ abstract class ObservationScenarioTest : DatabaseTest(), RunsAsUser {
             },
         )
 
-    assertResultsMatchCsv("$prefix/ZoneStatsPerSpecies.csv", actual)
+    assertResultsMatchCsv("$prefix/StratumStatsPerSpecies.csv", actual)
   }
 
   protected fun assertPlotSpeciesResults(
@@ -580,129 +478,6 @@ abstract class ObservationScenarioTest : DatabaseTest(), RunsAsUser {
     assertResultsMatchCsv("$prefix/PlotStatsPerSpecies.csv", actual)
   }
 
-  protected fun assertSiteSpeciesSummary(
-      prefix: String,
-      numSpecies: Int,
-      allResults: List<ObservationRollupResultsModel>,
-  ) {
-    val actual =
-        makeActualCsv(
-            allResults,
-            listOf(emptyList()),
-            { _, results -> makeCsvColumnsFromSpeciesSummary(numSpecies, results.species) },
-        )
-
-    assertResultsMatchCsv("$prefix/SiteStatsPerSpeciesSummary.csv", actual, skipRows = 3)
-  }
-
-  protected fun assertStratumSpeciesSummary(
-      prefix: String,
-      numSpecies: Int,
-      allResults: List<ObservationRollupResultsModel>,
-  ) {
-    val rowKeys = stratumIds.keys.map { listOf(it) }
-
-    val actual =
-        makeActualCsv(
-            allResults,
-            rowKeys,
-            { (stratumName), results ->
-              results.strata
-                  .firstOrNull { it.stratumId == stratumIds[stratumName] }
-                  ?.let { makeCsvColumnsFromSpeciesSummary(numSpecies, it.species) }
-                  ?: List(numSpecies * 2 + 2) { "" }
-            },
-        )
-
-    assertResultsMatchCsv("$prefix/ZoneStatsPerSpeciesSummary.csv", actual, skipRows = 3)
-  }
-
-  protected fun assertSubstratumSpeciesSummary(
-      prefix: String,
-      numSpecies: Int,
-      allResults: List<ObservationRollupResultsModel>,
-  ) {
-    val rowKeys = substratumIds.keys.map { listOf(it) }
-
-    val actual =
-        makeActualCsv(
-            allResults,
-            rowKeys,
-            { (substratumName), results ->
-              results.strata
-                  .flatMap { stratum -> stratum.substrata }
-                  .firstOrNull { substratum ->
-                    substratum.substratumId == substratumIds[substratumName]
-                  }
-                  ?.let { makeCsvColumnsFromSpeciesSummary(numSpecies, it.species) }
-                  ?: List(numSpecies * 2 + 2) { "" }
-            },
-        )
-
-    assertResultsMatchCsv("$prefix/SubzoneStatsPerSpeciesSummary.csv", actual, skipRows = 3)
-  }
-
-  protected fun assertPlotSpeciesSummary(
-      prefix: String,
-      numSpecies: Int,
-      allResults: List<ObservationRollupResultsModel>,
-  ) {
-    val rowKeys = plotIds.keys.map { listOf(it) }
-
-    val actual =
-        makeActualCsv(
-            allResults,
-            rowKeys,
-            { (plotNumber), results ->
-              results.strata
-                  .flatMap { stratum -> stratum.substrata }
-                  .flatMap { substratum -> substratum.monitoringPlots }
-                  .firstOrNull { it.monitoringPlotNumber == plotNumber.toLong() }
-                  ?.let { makeCsvColumnsFromSpeciesSummary(numSpecies, it.species) }
-                  ?: List(numSpecies * 2 + 2) { "" }
-            },
-        )
-
-    assertResultsMatchCsv("$prefix/PlotStatsPerSpeciesSummary.csv", actual, skipRows = 3)
-  }
-
-  protected fun makeCsvColumnsFromSpeciesSummary(
-      numSpecies: Int,
-      speciesResults: List<ObservationSpeciesResultsModel>,
-  ): List<String> {
-    val knownSpecies =
-        List(numSpecies) { speciesNum ->
-              val speciesName = "Species $speciesNum"
-              val speciesId = speciesIds[speciesName]
-
-              if (speciesId != null) {
-                speciesResults
-                    .firstOrNull { it.speciesId == speciesId }
-                    ?.let {
-                      listOf(
-                          it.totalPlants.toStringOrBlank(),
-                          it.survivalRate.toStringOrBlank("%"),
-                      )
-                    } ?: listOf("", "")
-              } else {
-                listOf("", "")
-              }
-            }
-            .flatten()
-
-    val otherSpecies =
-        speciesResults
-            .firstOrNull { it.certainty == RecordedSpeciesCertainty.Other }
-            ?.let {
-              listOf(
-                  it.totalPlants.toStringOrBlank(),
-                  it.survivalRate.toStringOrBlank("%"),
-              )
-            } ?: listOf("", "")
-
-    return knownSpecies + otherSpecies
-  }
-
   protected fun importFromCsvFiles(prefix: String, numObservations: Int, sizeMeters: Int) {
     importSiteFromCsvFile(prefix, sizeMeters)
     val hasT0DensitiesSpecified = importT0DensitiesCsv(prefix)
@@ -719,7 +494,7 @@ abstract class ObservationScenarioTest : DatabaseTest(), RunsAsUser {
     val newStratumIds = mutableMapOf<String, StratumId>()
     val newStratumHistoryIds = mutableMapOf<StratumId, StratumHistoryId>()
 
-    mapCsv("$prefix/Zones.csv", 2) { cols ->
+    mapCsv("$prefix/Strata.csv", 2) { cols ->
       val stratumName = cols[1]
       val areaHa = BigDecimal(cols[2])
 
@@ -737,7 +512,7 @@ abstract class ObservationScenarioTest : DatabaseTest(), RunsAsUser {
     val newSubstratumIds = mutableMapOf<String, SubstratumId>()
     val newSubstratumHistoryIds = mutableMapOf<SubstratumId, SubstratumHistoryId>()
 
-    mapCsv("$prefix/Subzones.csv", 2) { cols ->
+    mapCsv("$prefix/Substrata.csv", 2) { cols ->
       val stratumName = cols[0]
       val substratumName = cols[1]
       val substratumArea = BigDecimal(cols[2])
@@ -838,7 +613,7 @@ abstract class ObservationScenarioTest : DatabaseTest(), RunsAsUser {
   }
 
   fun importT0StratumDensitiesCsv(prefix: String): Boolean {
-    val filePath = "$prefix/T0ZoneDensities.csv"
+    val filePath = "$prefix/T0StratumDensities.csv"
     if (javaClass.getResource(filePath) == null) {
       return false
     }
@@ -954,15 +729,13 @@ abstract class ObservationScenarioTest : DatabaseTest(), RunsAsUser {
               insertPlotT0Observation(monitoringPlotId = plotId)
               plants
                   .filter {
-                    it.certaintyId == RecordedSpeciesCertainty.Known &&
-                        it.speciesId != null &&
-                        it.statusId != RecordedPlantStatus.Existing
+                    it.certaintyId == RecordedSpeciesCertainty.Known && it.speciesId != null
                   }
-                  .groupingBy { it.speciesId }
-                  .eachCount()
-                  .forEach { (speciesId, count) ->
+                  .groupBy { it.speciesId!! }
+                  .forEach { (speciesId, speciesPlants) ->
+                    val count = speciesPlants.count { it.statusId != RecordedPlantStatus.Existing }
                     insertPlotT0Density(
-                        speciesId = speciesId!!,
+                        speciesId = speciesId,
                         monitoringPlotId = plotId,
                         plotDensity = count.toBigDecimal().toPlantsPerHectare(),
                     )
@@ -978,6 +751,8 @@ abstract class ObservationScenarioTest : DatabaseTest(), RunsAsUser {
                 plants,
             )
           }
+
+      observationResultsRecalculator.recalculateAllSites()
     }
   }
 
@@ -1148,7 +923,10 @@ abstract class ObservationScenarioTest : DatabaseTest(), RunsAsUser {
       dslContext
           .insertInto(OBSERVATION_REQUESTED_SUBSTRATA, OBSERVATION_ID, SUBSTRATUM_ID)
           .select(
-              DSL.selectDistinct(DSL.value(observationId), MONITORING_PLOTS.SUBSTRATUM_ID)
+              DSL.selectDistinct(
+                      DSL.value(observationId, OBSERVATION_ID.dataType),
+                      MONITORING_PLOTS.SUBSTRATUM_ID,
+                  )
                   .from(MONITORING_PLOTS)
                   .where(MONITORING_PLOTS.PLOT_NUMBER.`in`(observedPlotNames.map { it.toLong() }))
           )
@@ -1161,16 +939,12 @@ abstract class ObservationScenarioTest : DatabaseTest(), RunsAsUser {
           if (observationNum == 0 && plotId in permanentPlotIds && includeT0Data) {
             insertPlotT0Observation(monitoringPlotId = plotId)
             plants
-                .filter {
-                  it.certaintyId == RecordedSpeciesCertainty.Known &&
-                      it.speciesId != null &&
-                      it.statusId != RecordedPlantStatus.Existing
-                }
-                .groupingBy { it.speciesId }
-                .eachCount()
-                .forEach { (speciesId, count) ->
+                .filter { it.certaintyId == RecordedSpeciesCertainty.Known && it.speciesId != null }
+                .groupBy { it.speciesId!! }
+                .forEach { (speciesId, speciesPlants) ->
+                  val count = speciesPlants.count { it.statusId != RecordedPlantStatus.Existing }
                   insertPlotT0Density(
-                      speciesId = speciesId!!,
+                      speciesId = speciesId,
                       monitoringPlotId = plotId,
                       plotDensity = count.toBigDecimal().toPlantsPerHectare(),
                   )
@@ -1186,6 +960,8 @@ abstract class ObservationScenarioTest : DatabaseTest(), RunsAsUser {
               plants,
           )
         }
+
+    observationResultsRecalculator.recalculateAllSites()
 
     return observationId
   }
@@ -1305,7 +1081,6 @@ abstract class ObservationScenarioTest : DatabaseTest(), RunsAsUser {
             this,
             clock = clock,
             eventPublisher = eventPublisher,
-            observationResultsStore = resultsStore,
             observationStore = observationStore,
         )
         .init()

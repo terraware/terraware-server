@@ -9,7 +9,6 @@ import com.terraformation.backend.search.SearchTable
 import com.terraformation.backend.search.SublistField
 import com.terraformation.backend.search.field.SearchField
 import org.jooq.Record
-import org.jooq.SelectJoinStep
 import org.jooq.TableField
 
 class DeliveriesTable(private val tables: SearchTables) : SearchTable() {
@@ -19,14 +18,16 @@ class DeliveriesTable(private val tables: SearchTables) : SearchTable() {
   override val sublists: List<SublistField> by lazy {
     with(tables) {
       listOf(
-          plantings.asMultiValueSublist("plantings", DELIVERIES.ID.eq(PLANTINGS.DELIVERY_ID)),
+          plantings.asMultiValueSublist("plantings", DELIVERIES.ID, PLANTINGS.DELIVERY_ID),
           plantingSites.asSingleValueSublist(
               "plantingSite",
-              DELIVERIES.PLANTING_SITE_ID.eq(PLANTING_SITE_SUMMARIES.ID),
+              DELIVERIES.PLANTING_SITE_ID,
+              PLANTING_SITE_SUMMARIES.ID,
           ),
           nurseryWithdrawals.asSingleValueSublist(
               "withdrawal",
-              DELIVERIES.WITHDRAWAL_ID.eq(WITHDRAWAL_SUMMARIES.ID),
+              DELIVERIES.WITHDRAWAL_ID,
+              WITHDRAWAL_SUMMARIES.ID,
           ),
       )
     }
@@ -36,16 +37,13 @@ class DeliveriesTable(private val tables: SearchTables) : SearchTable() {
     listOf(
         timestampField("createdTime", DELIVERIES.CREATED_TIME),
         idWrapperField("id", DELIVERIES.ID) { DeliveryId(it) },
+        idWrapperField("reassignedFromDeliveryId", DELIVERIES.REASSIGNED_FROM_DELIVERY_ID) {
+          DeliveryId(it)
+        },
         timestampField("reassignedTime", DELIVERIES.REASSIGNED_TIME),
     )
   }
 
-  override val inheritsVisibilityFrom: SearchTable
-    get() = tables.plantingSites
-
-  override fun <T : Record> joinForVisibility(query: SelectJoinStep<T>): SelectJoinStep<T> {
-    return query
-        .join(PLANTING_SITE_SUMMARIES)
-        .on(DELIVERIES.PLANTING_SITE_ID.eq(PLANTING_SITE_SUMMARIES.ID))
-  }
+  override val visibilitySublistName: String
+    get() = "plantingSite"
 }

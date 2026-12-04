@@ -2,8 +2,12 @@ package com.terraformation.backend.nursery.db.batchStore
 
 import com.terraformation.backend.db.nursery.BatchId
 import com.terraformation.backend.db.nursery.BatchQuantityHistoryType
-import com.terraformation.backend.db.nursery.tables.pojos.BatchQuantityHistoryRow
+import com.terraformation.backend.db.nursery.BatchStage
+import com.terraformation.backend.db.nursery.tables.pojos.BatchStageDetailsRow
+import com.terraformation.backend.db.nursery.tables.records.BatchQuantityHistoryRecord
+import com.terraformation.backend.db.nursery.tables.records.BatchStageDetailsRecord
 import com.terraformation.backend.db.nursery.tables.references.BATCH_QUANTITY_HISTORY
+import com.terraformation.backend.db.nursery.tables.references.BATCH_STAGE_DETAILS
 import com.terraformation.backend.nursery.db.BatchStaleException
 import java.time.Instant
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -25,6 +29,12 @@ internal class BatchStoreUpdateQuantitiesTest : BatchStoreTest() {
 
   @Test
   fun `updates latest observed quantities if history type is Observed`() {
+    val initialQuantities =
+        dslContext
+            .selectFrom(BATCH_STAGE_DETAILS)
+            .fetchInto(BatchStageDetailsRow::class.java)
+            .associateBy { it.stageId }
+
     val before = batchesDao.fetchOneById(batchId)!!
 
     store.updateQuantities(
@@ -35,20 +45,13 @@ internal class BatchStoreUpdateQuantitiesTest : BatchStoreTest() {
         ready = 3,
         hardeningOff = 4,
         historyType = BatchQuantityHistoryType.Observed,
+        notes = "Some notes",
     )
 
     val after = batchesDao.fetchOneById(batchId)!!
 
     assertEquals(
         before.copy(
-            germinatingQuantity = 1,
-            activeGrowthQuantity = 2,
-            readyQuantity = 3,
-            hardeningOffQuantity = 4,
-            latestObservedGerminatingQuantity = 1,
-            latestObservedActiveGrowthQuantity = 2,
-            latestObservedReadyQuantity = 3,
-            latestObservedHardeningOffQuantity = 4,
             latestObservedTime = updateTime,
             modifiedTime = updateTime,
             totalLost = 0,
@@ -57,10 +60,56 @@ internal class BatchStoreUpdateQuantitiesTest : BatchStoreTest() {
         ),
         after,
     )
+    assertTableEquals(
+        listOf(
+            BatchStageDetailsRecord(
+                initialQuantities
+                    .getValue(BatchStage.Germinating)
+                    .copy(quantity = 1, latestObservedQuantity = 1)
+            ),
+            BatchStageDetailsRecord(
+                initialQuantities
+                    .getValue(BatchStage.ActiveGrowth)
+                    .copy(quantity = 2, latestObservedQuantity = 2)
+            ),
+            BatchStageDetailsRecord(
+                initialQuantities
+                    .getValue(BatchStage.HardeningOff)
+                    .copy(quantity = 4, latestObservedQuantity = 4)
+            ),
+            BatchStageDetailsRecord(
+                initialQuantities
+                    .getValue(BatchStage.Ready)
+                    .copy(quantity = 3, latestObservedQuantity = 3)
+            ),
+        ),
+    )
+
+    assertTableEquals(
+        BatchQuantityHistoryRecord(
+            activeGrowthQuantity = 2,
+            batchId = batchId,
+            createdBy = user.userId,
+            createdTime = clock.instant,
+            effectiveTime = clock.instant,
+            germinatingQuantity = 1,
+            hardeningOffQuantity = 4,
+            historyTypeId = BatchQuantityHistoryType.Observed,
+            notes = "Some notes",
+            readyQuantity = 3,
+            version = 2,
+        )
+    )
   }
 
   @Test
   fun `does not update latest observed quantities if history type is Computed`() {
+    val initialQuantities =
+        dslContext
+            .selectFrom(BATCH_STAGE_DETAILS)
+            .fetchInto(BatchStageDetailsRow::class.java)
+            .associateBy { it.stageId }
+
     val before = batchesDao.fetchOneById(batchId)!!
 
     store.updateQuantities(
@@ -77,10 +126,6 @@ internal class BatchStoreUpdateQuantitiesTest : BatchStoreTest() {
 
     assertEquals(
         before.copy(
-            germinatingQuantity = 1,
-            activeGrowthQuantity = 2,
-            readyQuantity = 3,
-            hardeningOffQuantity = 4,
             totalLost = 0,
             totalLossCandidates = 9,
             modifiedTime = updateTime,
@@ -88,10 +133,33 @@ internal class BatchStoreUpdateQuantitiesTest : BatchStoreTest() {
         ),
         after,
     )
+    assertTableEquals(
+        listOf(
+            BatchStageDetailsRecord(
+                initialQuantities.getValue(BatchStage.Germinating).copy(quantity = 1)
+            ),
+            BatchStageDetailsRecord(
+                initialQuantities.getValue(BatchStage.ActiveGrowth).copy(quantity = 2)
+            ),
+            BatchStageDetailsRecord(
+                initialQuantities.getValue(BatchStage.HardeningOff).copy(quantity = 4)
+            ),
+            BatchStageDetailsRecord(
+                initialQuantities.getValue(BatchStage.Ready).copy(quantity = 3)
+            ),
+        ),
+    )
   }
 
   @Test
   fun `inserts quantity history row`() {
+    insertBatchQuantityHistory(
+        batchId = batchId,
+        effectiveTime = null,
+        historyType = BatchQuantityHistoryType.Observed,
+        version = 1,
+    )
+
     store.updateQuantities(
         batchId = batchId,
         version = 1,
@@ -102,9 +170,51 @@ internal class BatchStoreUpdateQuantitiesTest : BatchStoreTest() {
         historyType = BatchQuantityHistoryType.Computed,
     )
 
-    assertEquals(
+    assertTableEquals(
         listOf(
-            BatchQuantityHistoryRow(
+            BatchStageDetailsRecord(
+                batchId = batchId,
+                latestObservedQuantity = 0,
+                quantity = 1,
+                stageId = BatchStage.Germinating,
+            ),
+            BatchStageDetailsRecord(
+                batchId = batchId,
+                latestObservedQuantity = 0,
+                quantity = 2,
+                stageId = BatchStage.ActiveGrowth,
+            ),
+            BatchStageDetailsRecord(
+                batchId = batchId,
+                latestObservedQuantity = 0,
+                quantity = 4,
+                stageId = BatchStage.HardeningOff,
+            ),
+            BatchStageDetailsRecord(
+                batchId = batchId,
+                latestObservedQuantity = 1,
+                quantity = 3,
+                stageId = BatchStage.Ready,
+            ),
+        ),
+        message = "Legacy history keeps time-in-stage stats unavailable",
+    )
+
+    assertTableEquals(
+        listOf(
+            BatchQuantityHistoryRecord(
+                activeGrowthQuantity = 0,
+                batchId = batchId,
+                createdBy = user.userId,
+                createdTime = updateTime,
+                effectiveTime = null,
+                germinatingQuantity = 0,
+                hardeningOffQuantity = 0,
+                historyTypeId = BatchQuantityHistoryType.Observed,
+                readyQuantity = 0,
+                version = 1,
+            ),
+            BatchQuantityHistoryRecord(
                 batchId = batchId,
                 historyTypeId = BatchQuantityHistoryType.Computed,
                 createdBy = user.userId,
@@ -114,24 +224,33 @@ internal class BatchStoreUpdateQuantitiesTest : BatchStoreTest() {
                 readyQuantity = 3,
                 hardeningOffQuantity = 4,
                 version = 2,
+                effectiveTime = updateTime,
             ),
         ),
-        batchQuantityHistoryDao.findAll().map { it.copy(id = null) },
+        message = "History preserves the legacy row and inserts the new row",
     )
   }
 
   @Test
   fun `does nothing if quantities are the same as the current values`() {
-    val before =
-        batchesDao
-            .fetchOneById(batchId)!!
-            .copy(
-                germinatingQuantity = 1,
-                activeGrowthQuantity = 2,
-                readyQuantity = 3,
-                hardeningOffQuantity = 4,
-            )
-    batchesDao.update(before)
+    val before = batchesDao.fetchOneById(batchId)!!
+    mapOf(
+            BatchStage.Germinating to 1,
+            BatchStage.ActiveGrowth to 2,
+            BatchStage.Ready to 3,
+            BatchStage.HardeningOff to 4,
+        )
+        .forEach { (stage, quantity) ->
+          with(BATCH_STAGE_DETAILS) {
+            dslContext
+                .update(this)
+                .set(QUANTITY, quantity)
+                .where(BATCH_ID.eq(batchId))
+                .and(STAGE_ID.eq(stage))
+                .execute()
+          }
+        }
+    val beforeQuantities = dslContext.selectFrom(BATCH_STAGE_DETAILS).fetch()
 
     store.updateQuantities(
         batchId = batchId,
@@ -144,6 +263,10 @@ internal class BatchStoreUpdateQuantitiesTest : BatchStoreTest() {
     )
 
     assertEquals(before, batchesDao.fetchOneById(batchId))
+    assertTableEquals(
+        beforeQuantities,
+        message = "Stage quantities",
+    )
     assertTableEmpty(BATCH_QUANTITY_HISTORY)
   }
 

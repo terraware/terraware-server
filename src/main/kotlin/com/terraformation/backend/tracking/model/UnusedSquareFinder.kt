@@ -23,6 +23,8 @@ class UnusedSquareFinder(
     private val sizeMeters: Number,
     /** Areas to exclude from the stratum, or null if the whole stratum is available. */
     exclusion: MultiPolygon? = null,
+    /** Only return squares matching this predicate. */
+    private val predicate: (Polygon) -> Boolean = { true },
 ) {
   private val geometryFactory = stratumBoundary.factory
   private val boundaryCrs = CRS.decode("EPSG:${stratumBoundary.srid}", true)
@@ -50,6 +52,11 @@ class UnusedSquareFinder(
    * @return The unused square, or null if no suitable area could be found.
    */
   fun findUnusedSquare(): Polygon? {
+    // The exclusion area can cover the entire stratum, in which case there's nowhere to search.
+    if (stratumGeometry.isEmpty) {
+      return null
+    }
+
     // The envelope of the stratum geometry may be wider on the north edge than on the south or vice
     // versa because degrees of longitude represent different distances depending on latitude.
     // So we convert all 4 corners of the envelope to meter offsets from the origin, and use the
@@ -125,7 +132,7 @@ class UnusedSquareFinder(
    * covered.
    */
   private fun coveredByStratum(polygon: Geometry): Boolean {
-    return polygon.nearlyCoveredBy(stratumGeometry, 99.9)
+    return polygon.nearlyCoveredBy(stratumGeometry)
   }
 
   /**
@@ -147,7 +154,7 @@ class UnusedSquareFinder(
     if (regionWidth < gridInterval && regionHeight < gridInterval) {
       val polygon = gridAlignedSquare(southwest.x, southwest.y)
 
-      return if (coveredByStratum(polygon)) {
+      return if (coveredByStratum(polygon) && predicate(polygon)) {
         polygon
       } else {
         null
@@ -164,7 +171,7 @@ class UnusedSquareFinder(
               Random.nextDouble(southwest.y, northeast.y),
           )
 
-      if (coveredByStratum(polygon)) {
+      if (coveredByStratum(polygon) && predicate(polygon)) {
         return polygon
       }
     }

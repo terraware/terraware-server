@@ -1,7 +1,7 @@
 package com.terraformation.backend.seedbank.db
 
 import com.terraformation.backend.auth.currentUser
-import com.terraformation.backend.customer.db.ParentStore
+import com.terraformation.backend.customer.db.ParentFetcher
 import com.terraformation.backend.customer.model.TerrawareUser
 import com.terraformation.backend.customer.model.requirePermissions
 import com.terraformation.backend.db.AccessionNotFoundException
@@ -20,6 +20,7 @@ import com.terraformation.backend.db.default_schema.ProjectId
 import com.terraformation.backend.db.default_schema.SubLocationId
 import com.terraformation.backend.db.default_schema.UserType
 import com.terraformation.backend.db.default_schema.tables.daos.FacilitiesDao
+import com.terraformation.backend.db.default_schema.tables.references.FACILITIES
 import com.terraformation.backend.db.default_schema.tables.references.FILES
 import com.terraformation.backend.db.default_schema.tables.references.SPECIES
 import com.terraformation.backend.db.default_schema.tables.references.SUB_LOCATIONS
@@ -41,7 +42,16 @@ import com.terraformation.backend.i18n.Messages
 import com.terraformation.backend.log.debugWithTiming
 import com.terraformation.backend.log.perClassLogger
 import com.terraformation.backend.seedbank.AccessionService
+import com.terraformation.backend.seedbank.event.AccessionCreatedEvent
+import com.terraformation.backend.seedbank.event.AccessionDeletedEvent
+import com.terraformation.backend.seedbank.event.AccessionQuantityUpdatedEvent
+import com.terraformation.backend.seedbank.event.AccessionQuantityUpdatedEventValues
 import com.terraformation.backend.seedbank.event.AccessionSpeciesChangedEvent
+import com.terraformation.backend.seedbank.event.AccessionStateChangedEvent
+import com.terraformation.backend.seedbank.event.AccessionStateChangedEventValues
+import com.terraformation.backend.seedbank.event.AccessionUpdatedEvent
+import com.terraformation.backend.seedbank.event.AccessionUpdatedEventValues
+import com.terraformation.backend.seedbank.event.AccessionUploadedEvent
 import com.terraformation.backend.seedbank.model.AccessionHistoryModel
 import com.terraformation.backend.seedbank.model.AccessionHistoryType
 import com.terraformation.backend.seedbank.model.AccessionModel
@@ -51,6 +61,8 @@ import com.terraformation.backend.seedbank.model.SeedQuantityModel
 import com.terraformation.backend.seedbank.model.ViabilityTestModel
 import com.terraformation.backend.seedbank.model.activeValues
 import com.terraformation.backend.seedbank.model.isV2Compatible
+import com.terraformation.backend.util.normalizeWhitespaceOrNull
+import com.terraformation.backend.util.nullIfEquals
 import jakarta.inject.Named
 import java.math.BigDecimal
 import java.time.Clock
@@ -69,12 +81,13 @@ import org.springframework.security.access.AccessDeniedException
 
 @Named
 class AccessionStore(
+    private val accessionHelper: AccessionHelper,
     private val dslContext: DSLContext,
     private val bagStore: BagStore,
     private val facilitiesDao: FacilitiesDao,
     private val geolocationStore: GeolocationStore,
     private val viabilityTestStore: ViabilityTestStore,
-    private val parentStore: ParentStore,
+    private val parentFetcher: ParentFetcher,
     private val withdrawalStore: WithdrawalStore,
     private val clock: Clock,
     private val eventPublisher: ApplicationEventPublisher,
@@ -163,6 +176,7 @@ class AccessionStore(
           accessionNumber = record[NUMBER],
           bagNumbers = record[bagNumbersField],
           collectedDate = record[COLLECTED_DATE],
+          collectedTime = record[COLLECTED_TIME],
           collectionSiteCity = record[COLLECTION_SITE_CITY],
           collectionSiteCountryCode = record[COLLECTION_SITE_COUNTRY_CODE],
           collectionSiteCountrySubdivision = record[COLLECTION_SITE_COUNTRY_SUBDIVISION],
@@ -255,7 +269,7 @@ class AccessionStore(
 
     if (
         accession.projectId != null &&
-            organizationId != parentStore.getOrganizationId(accession.projectId)
+            organizationId != parentFetcher.getOrganizationId(accession.projectId)
     ) {
       throw ProjectInDifferentOrganizationException()
     }
@@ -272,90 +286,150 @@ class AccessionStore(
               )
 
       try {
-        val accessionId =
-            dslContext.transactionResult { _ ->
-              val accessionId =
-                  with(ACCESSIONS) {
-                    dslContext
-                        .insertInto(ACCESSIONS)
-                        .set(COLLECTED_DATE, accession.collectedDate)
-                        .set(COLLECTION_SITE_CITY, accession.collectionSiteCity)
-                        .set(COLLECTION_SITE_COUNTRY_CODE, accession.collectionSiteCountryCode)
-                        .set(
-                            COLLECTION_SITE_COUNTRY_SUBDIVISION,
-                            accession.collectionSiteCountrySubdivision,
-                        )
-                        .set(COLLECTION_SITE_LANDOWNER, accession.collectionSiteLandowner)
-                        .set(COLLECTION_SITE_NAME, accession.collectionSiteName)
-                        .set(COLLECTION_SITE_NOTES, accession.collectionSiteNotes)
-                        .set(COLLECTION_SOURCE_ID, accession.collectionSource)
-                        .set(CREATED_BY, currentUser().userId)
-                        .set(CREATED_TIME, clock.instant())
-                        .set(DATA_SOURCE_ID, accession.source ?: DataSource.Web)
-                        .set(
-                            EST_SEED_COUNT,
-                            accession.calculateEstimatedSeedCount(accession.remaining),
-                        )
-                        .set(EST_WEIGHT_GRAMS, estimatedWeight?.grams)
-                        .set(EST_WEIGHT_QUANTITY, estimatedWeight?.quantity)
-                        .set(EST_WEIGHT_UNITS_ID, estimatedWeight?.units)
-                        .set(FACILITY_ID, facilityId)
-                        .set(FOUNDER_ID, accession.founderId)
-                        .set(MODIFIED_BY, currentUser().userId)
-                        .set(MODIFIED_TIME, clock.instant())
-                        .set(NUMBER, accessionNumber)
-                        .set(PROCESSING_NOTES, accession.processingNotes)
-                        .set(PROJECT_ID, accession.projectId)
-                        .set(RECEIVED_DATE, accession.receivedDate)
-                        .set(REMAINING_GRAMS, accession.remaining?.grams)
-                        .set(REMAINING_QUANTITY, accession.remaining?.quantity)
-                        .set(REMAINING_UNITS_ID, accession.remaining?.units)
-                        .set(SPECIES_ID, accession.speciesId)
-                        .set(STATE_ID, state)
-                        .set(SUB_LOCATION_ID, getSubLocationId(facilityId, accession.subLocation))
-                        .set(TOTAL_VIABILITY_PERCENT, accession.totalViabilityPercent)
-                        .set(TREES_COLLECTED_FROM, accession.numberOfTrees)
-                        .returning(ID)
-                        .fetchOne(ID)!!
-                  }
-
-              if (accession.remaining != null) {
-                with(ACCESSION_QUANTITY_HISTORY) {
-                  dslContext
-                      .insertInto(ACCESSION_QUANTITY_HISTORY)
-                      .set(ACCESSION_ID, accessionId)
-                      .set(CREATED_BY, currentUser().userId)
-                      .set(CREATED_TIME, clock.instant())
-                      .set(HISTORY_TYPE_ID, AccessionQuantityHistoryType.Observed)
-                      .set(REMAINING_QUANTITY, accession.remaining.quantity)
-                      .set(REMAINING_UNITS_ID, accession.remaining.units)
-                      .execute()
-                }
-              }
-
-              with(ACCESSION_STATE_HISTORY) {
+        val accessionId = dslContext.transactionResult { _ ->
+          val accessionId =
+              with(ACCESSIONS) {
                 dslContext
-                    .insertInto(ACCESSION_STATE_HISTORY)
-                    .set(ACCESSION_ID, accessionId)
-                    .set(REASON, "Accession created")
-                    .set(NEW_STATE_ID, state)
-                    .set(UPDATED_BY, currentUser().userId)
-                    .set(UPDATED_TIME, clock.instant())
-                    .execute()
+                    .insertInto(ACCESSIONS)
+                    .set(
+                        COLLECTED_DATE,
+                        accessionHelper.effectiveCollectedDate(accession, facilityId),
+                    )
+                    .set(
+                        COLLECTED_TIME,
+                        accession.collectedTime
+                            ?: accession.collectedDate
+                                ?.atStartOfDay(accessionHelper.collectionTimeZone(facilityId))
+                                ?.toInstant(),
+                    )
+                    .set(COLLECTION_SITE_CITY, accession.collectionSiteCity)
+                    .set(COLLECTION_SITE_COUNTRY_CODE, accession.collectionSiteCountryCode)
+                    .set(
+                        COLLECTION_SITE_COUNTRY_SUBDIVISION,
+                        accession.collectionSiteCountrySubdivision,
+                    )
+                    .set(COLLECTION_SITE_LANDOWNER, accession.collectionSiteLandowner)
+                    .set(
+                        COLLECTION_SITE_NAME,
+                        accession.collectionSiteName?.normalizeWhitespaceOrNull()?.let { siteName ->
+                          DSL.coalesce(
+                              DSL.field(
+                                  // COLLECTION_SITE_NAME uses case-insensitive collation, so eq()
+                                  // can match a row with different capitalization.
+                                  DSL.select(COLLECTION_SITE_NAME)
+                                      .from(ACCESSIONS)
+                                      .where(
+                                          FACILITY_ID.`in`(
+                                              DSL.select(FACILITIES.ID)
+                                                  .from(FACILITIES)
+                                                  .where(
+                                                      FACILITIES.ORGANIZATION_ID.eq(organizationId)
+                                                  )
+                                          )
+                                      )
+                                      .and(COLLECTION_SITE_NAME.eq(siteName))
+                                      .limit(1)
+                              ),
+                              DSL.value(siteName),
+                          )
+                        },
+                    )
+                    .set(COLLECTION_SITE_NOTES, accession.collectionSiteNotes)
+                    .set(COLLECTION_SOURCE_ID, accession.collectionSource)
+                    .set(CREATED_BY, currentUser().userId)
+                    .set(CREATED_TIME, clock.instant())
+                    .set(DATA_SOURCE_ID, accession.source ?: DataSource.Web)
+                    .set(
+                        EST_SEED_COUNT,
+                        accession.calculateEstimatedSeedCount(accession.remaining),
+                    )
+                    .set(EST_WEIGHT_GRAMS, estimatedWeight?.grams)
+                    .set(EST_WEIGHT_QUANTITY, estimatedWeight?.quantity)
+                    .set(EST_WEIGHT_UNITS_ID, estimatedWeight?.units)
+                    .set(FACILITY_ID, facilityId)
+                    .set(FOUNDER_ID, accession.founderId)
+                    .set(MODIFIED_BY, currentUser().userId)
+                    .set(MODIFIED_TIME, clock.instant())
+                    .set(NUMBER, accessionNumber)
+                    .set(PROCESSING_NOTES, accession.processingNotes)
+                    .set(PROJECT_ID, accession.projectId)
+                    .set(RECEIVED_DATE, accession.receivedDate)
+                    .set(REMAINING_GRAMS, accession.remaining?.grams)
+                    .set(REMAINING_QUANTITY, accession.remaining?.quantity)
+                    .set(REMAINING_UNITS_ID, accession.remaining?.units)
+                    .set(SPECIES_ID, accession.speciesId)
+                    .set(STATE_ID, state)
+                    .set(SUB_LOCATION_ID, getSubLocationId(facilityId, accession.subLocation))
+                    .set(TOTAL_VIABILITY_PERCENT, accession.totalViabilityPercent)
+                    .set(TREES_COLLECTED_FROM, accession.numberOfTrees)
+                    .returning(ID)
+                    .fetchOne(ID)!!
               }
 
-              updateCollectors(accessionId, emptyList(), accession.collectors)
-              bagStore.updateBags(accessionId, emptySet(), accession.bagNumbers)
-              geolocationStore.updateGeolocations(accessionId, emptySet(), accession.geolocations)
-              viabilityTestStore.updateViabilityTests(
-                  accessionId,
-                  emptyList(),
-                  accession.viabilityTests,
-              )
-              withdrawalStore.updateWithdrawals(accessionId, emptyList(), accession.withdrawals)
-
-              accessionId
+          if (accession.remaining != null) {
+            with(ACCESSION_QUANTITY_HISTORY) {
+              dslContext
+                  .insertInto(ACCESSION_QUANTITY_HISTORY)
+                  .set(ACCESSION_ID, accessionId)
+                  .set(CREATED_BY, currentUser().userId)
+                  .set(CREATED_TIME, clock.instant())
+                  .set(HISTORY_TYPE_ID, AccessionQuantityHistoryType.Observed)
+                  .set(REMAINING_QUANTITY, accession.remaining.quantity)
+                  .set(REMAINING_UNITS_ID, accession.remaining.units)
+                  .execute()
             }
+          }
+
+          with(ACCESSION_STATE_HISTORY) {
+            dslContext
+                .insertInto(ACCESSION_STATE_HISTORY)
+                .set(ACCESSION_ID, accessionId)
+                .set(REASON, "Accession created")
+                .set(NEW_STATE_ID, state)
+                .set(UPDATED_BY, currentUser().userId)
+                .set(UPDATED_TIME, clock.instant())
+                .execute()
+          }
+
+          updateCollectors(
+              organizationId,
+              accessionId,
+              emptyList(),
+              accession.collectors.mapNotNull { it.normalizeWhitespaceOrNull() },
+          )
+          bagStore.updateBags(accessionId, emptySet(), accession.bagNumbers)
+          geolocationStore.updateGeolocations(accessionId, emptySet(), accession.geolocations)
+          viabilityTestStore.updateViabilityTests(
+              accessionId,
+              emptyList(),
+              accession.viabilityTests,
+          )
+          withdrawalStore.updateWithdrawals(accessionId, emptyList(), accession.withdrawals)
+
+          val dataSource = accession.source ?: DataSource.Web
+          if (dataSource == DataSource.FileImport) {
+            eventPublisher.publishEvent(
+                AccessionUploadedEvent(
+                    accessionNumber = accessionNumber,
+                    accessionId = accessionId,
+                    facilityId = facilityId,
+                    organizationId = organizationId,
+                )
+            )
+          } else {
+            eventPublisher.publishEvent(
+                AccessionCreatedEvent(
+                    accessionNumber = accessionNumber,
+                    dataSource = dataSource,
+                    accessionId = accessionId,
+                    facilityId = facilityId,
+                    organizationId = organizationId,
+                )
+            )
+          }
+
+          accessionId
+        }
 
         return fetchOneById(accessionId)
       } catch (ex: DuplicateKeyException) {
@@ -380,7 +454,7 @@ class AccessionStore(
         existing.facilityId ?: throw IllegalStateException("Accession has no facility ID")
     val facilityId = updated.facilityId ?: existing.facilityId
     val organizationId =
-        parentStore.getOrganizationId(facilityId) ?: throw FacilityNotFoundException(facilityId)
+        parentFetcher.getOrganizationId(facilityId) ?: throw FacilityNotFoundException(facilityId)
 
     if (!updated.state.isV2Compatible) {
       throw IllegalArgumentException("State must be v2-compatible")
@@ -388,7 +462,7 @@ class AccessionStore(
 
     if (
         facilityId != existingFacilityId &&
-            organizationId != parentStore.getOrganizationId(existingFacilityId)
+            organizationId != parentFetcher.getOrganizationId(existingFacilityId)
     ) {
       throw FacilityNotFoundException(facilityId)
     }
@@ -405,7 +479,7 @@ class AccessionStore(
 
     if (
         updated.projectId != null &&
-            organizationId != parentStore.getOrganizationId(updated.projectId)
+            organizationId != parentFetcher.getOrganizationId(updated.projectId)
     ) {
       throw ProjectInDifferentOrganizationException()
     }
@@ -418,7 +492,13 @@ class AccessionStore(
 
     dslContext.transaction { _ ->
       if (existing.collectors != accession.collectors) {
-        updateCollectors(accessionId, existing.collectors, accession.collectors)
+        updateCollectors(
+            organizationId,
+            accessionId,
+            existing.collectors,
+            accession.collectors,
+            true,
+        )
       }
 
       val existingTests: MutableList<ViabilityTestModel> = existing.viabilityTests.toMutableList()
@@ -447,14 +527,43 @@ class AccessionStore(
       viabilityTestStore.updateViabilityTests(accessionId, existingTests, viabilityTests)
       withdrawalStore.updateWithdrawals(accessionId, existing.withdrawals, withdrawals)
 
-      insertQuantityHistory(existing, accession, updateContext?.remainingQuantityNotes)
-      insertStateHistory(existing, accession)
+      insertQuantityHistory(
+          existing,
+          accession,
+          facilityId,
+          organizationId,
+          updateContext?.remainingQuantityNotes,
+      )
+      insertStateHistory(existing, accession, facilityId, organizationId)
+
+      if (
+          existing.collectionSiteName != accession.collectionSiteName &&
+              accession.collectionSiteName != null
+      ) {
+        // Use the requested site name capitalization across the organization.
+        with(ACCESSIONS) {
+          dslContext
+              .update(ACCESSIONS)
+              .set(COLLECTION_SITE_NAME, accession.collectionSiteName)
+              .where(COLLECTION_SITE_NAME.eq(accession.collectionSiteName)) // case-insensitive
+              .and(COLLECTION_SITE_NAME.collate("en-x-icu").ne(accession.collectionSiteName))
+              .and(facilities.ORGANIZATION_ID.eq(organizationId))
+              .execute()
+        }
+      }
 
       val rowsUpdated =
           with(ACCESSIONS) {
             dslContext
                 .update(ACCESSIONS)
-                .set(COLLECTED_DATE, accession.collectedDate)
+                .set(COLLECTED_DATE, accessionHelper.effectiveCollectedDate(accession, facilityId))
+                .set(
+                    COLLECTED_TIME,
+                    accession.collectedTime
+                        ?: accession.collectedDate
+                            ?.atStartOfDay(accessionHelper.collectionTimeZone(facilityId))
+                            ?.toInstant(),
+                )
                 .set(COLLECTION_SITE_CITY, accession.collectionSiteCity)
                 .set(COLLECTION_SITE_COUNTRY_CODE, accession.collectionSiteCountryCode)
                 .set(
@@ -505,6 +614,21 @@ class AccessionStore(
         throw DataAccessException("Unable to update accession $accessionId")
       }
 
+      val (changedFrom, changedTo) = accessionUpdatedEventValues(existing, accession)
+      if (
+          changedFrom != AccessionUpdatedEventValues() || changedTo != AccessionUpdatedEventValues()
+      ) {
+        eventPublisher.publishEvent(
+            AccessionUpdatedEvent(
+                changedFrom = changedFrom,
+                changedTo = changedTo,
+                accessionId = accessionId,
+                facilityId = facilityId,
+                organizationId = organizationId,
+            )
+        )
+      }
+
       if (
           accession.speciesId != null &&
               existing.speciesId != null &&
@@ -525,12 +649,64 @@ class AccessionStore(
   fun delete(accessionId: AccessionId) {
     requirePermissions { deleteAccession(accessionId) }
 
+    val accession = fetchOneById(accessionId)
+    val facilityId =
+        accession.facilityId ?: throw IllegalStateException("Accession has no facility ID")
+    val organizationId =
+        parentFetcher.getOrganizationId(facilityId) ?: throw FacilityNotFoundException(facilityId)
+
     dslContext.transaction { _ ->
       // Child tables will be cleaned up by integrity constraints, except for accession_photos;
       // that one needs to be cleared out beforehand since the actual photo files need to be
       // removed from the file store.
       dslContext.deleteFrom(ACCESSIONS).where(ACCESSIONS.ID.eq(accessionId)).execute()
+
+      eventPublisher.publishEvent(
+          AccessionDeletedEvent(
+              accessionId = accessionId,
+              facilityId = facilityId,
+              organizationId = organizationId,
+          )
+      )
     }
+  }
+
+  fun fetchAccessionNumbers(accessionIds: Collection<AccessionId>): Map<AccessionId, String> {
+    if (accessionIds.isEmpty()) {
+      return emptyMap()
+    }
+
+    // The point of this taking a list of IDs is to avoid N+1 fetching, so we check permissions
+    // at the org level rather than at the individual accession level.
+    val organizationIdsAndNumbers =
+        dslContext
+            .select(
+                ACCESSIONS.ID,
+                ACCESSIONS.NUMBER,
+                ACCESSIONS.facilities.ORGANIZATION_ID,
+            )
+            .from(ACCESSIONS)
+            .where(ACCESSIONS.ID.`in`(accessionIds))
+            .fetch()
+    val organizationIds = organizationIdsAndNumbers.map { it.value3()!! }.distinct()
+    when (organizationIds.size) {
+      0 -> throw AccessionNotFoundException(accessionIds.first())
+      1 -> requirePermissions { readOrganization(organizationIds.single()) }
+      else ->
+          throw IllegalArgumentException(
+              "Cannot fetch accession numbers across multiple organizations"
+          )
+    }
+
+    val result = organizationIdsAndNumbers.associate { it.value1()!! to it.value2()!! }
+
+    accessionIds.forEach { accessionId ->
+      if (accessionId !in result) {
+        throw AccessionNotFoundException(accessionId)
+      }
+    }
+
+    return result
   }
 
   fun fetchHistory(accessionId: AccessionId): List<AccessionHistoryModel> {
@@ -543,7 +719,7 @@ class AccessionStore(
   }
 
   private fun fetchStateHistory(accessionId: AccessionId): MutableList<AccessionHistoryModel> {
-    val timeZone = parentStore.getEffectiveTimeZone(accessionId)
+    val timeZone = parentFetcher.getEffectiveTimeZone(accessionId)
 
     return dslContext
         .select(
@@ -580,7 +756,11 @@ class AccessionStore(
             AccessionHistoryModel(
                 createdTime = updatedTime,
                 date = date,
-                description = messages.historyAccessionStateChanged(newState),
+                description =
+                    when (oldState) {
+                      AccessionState.AwaitingCheckIn -> messages.historyAccessionCheckedIn(newState)
+                      else -> messages.historyAccessionStateChanged(newState)
+                    },
                 fullName = fullName,
                 type = AccessionHistoryType.StateChanged,
                 userId = userId,
@@ -590,7 +770,7 @@ class AccessionStore(
   }
 
   private fun fetchQuantityObservations(accessionId: AccessionId): List<AccessionHistoryModel> {
-    val timeZone = parentStore.getEffectiveTimeZone(accessionId)
+    val timeZone = parentFetcher.getEffectiveTimeZone(accessionId)
 
     return dslContext
         .select(
@@ -632,11 +812,95 @@ class AccessionStore(
         }
   }
 
+  private fun accessionUpdatedEventValues(
+      existing: AccessionModel,
+      updated: AccessionModel,
+  ): Pair<AccessionUpdatedEventValues, AccessionUpdatedEventValues> {
+    val updatedCollectors = updated.collectors.mapNotNull { it.normalizeWhitespaceOrNull() }
+    val changedFrom =
+        AccessionUpdatedEventValues(
+            bagNumbers = existing.bagNumbers.nullIfEquals(updated.bagNumbers),
+            collectedDate = existing.collectedDate.nullIfEquals(updated.collectedDate),
+            collectionSiteCity =
+                existing.collectionSiteCity.nullIfEquals(updated.collectionSiteCity),
+            collectionSiteCountryCode =
+                existing.collectionSiteCountryCode.nullIfEquals(updated.collectionSiteCountryCode),
+            collectionSiteCountrySubdivision =
+                existing.collectionSiteCountrySubdivision.nullIfEquals(
+                    updated.collectionSiteCountrySubdivision
+                ),
+            collectionSiteLandowner =
+                existing.collectionSiteLandowner.nullIfEquals(updated.collectionSiteLandowner),
+            collectionSiteName =
+                existing.collectionSiteName.nullIfEquals(
+                    updated.collectionSiteName?.normalizeWhitespaceOrNull()
+                ),
+            collectionSiteNotes =
+                existing.collectionSiteNotes.nullIfEquals(updated.collectionSiteNotes),
+            collectionSource = existing.collectionSource.nullIfEquals(updated.collectionSource),
+            collectors = existing.collectors.nullIfEquals(updatedCollectors),
+            dryingEndDate = existing.dryingEndDate.nullIfEquals(updated.dryingEndDate),
+            founderId = existing.founderId.nullIfEquals(updated.founderId),
+            geolocations = existing.geolocations.nullIfEquals(updated.geolocations),
+            numberOfTrees = existing.numberOfTrees.nullIfEquals(updated.numberOfTrees),
+            processingNotes = existing.processingNotes.nullIfEquals(updated.processingNotes),
+            projectId = existing.projectId.nullIfEquals(updated.projectId),
+            receivedDate = existing.receivedDate.nullIfEquals(updated.receivedDate),
+            speciesId = existing.speciesId.nullIfEquals(updated.speciesId),
+            subLocation = existing.subLocation.nullIfEquals(updated.subLocation),
+            subsetCount = existing.subsetCount.nullIfEquals(updated.subsetCount),
+            subsetWeightQuantity =
+                existing.subsetWeightQuantity.nullIfEquals(updated.subsetWeightQuantity),
+        )
+    val changedTo =
+        AccessionUpdatedEventValues(
+            bagNumbers = updated.bagNumbers.nullIfEquals(existing.bagNumbers),
+            collectedDate = updated.collectedDate.nullIfEquals(existing.collectedDate),
+            collectionSiteCity =
+                updated.collectionSiteCity.nullIfEquals(existing.collectionSiteCity),
+            collectionSiteCountryCode =
+                updated.collectionSiteCountryCode.nullIfEquals(existing.collectionSiteCountryCode),
+            collectionSiteCountrySubdivision =
+                updated.collectionSiteCountrySubdivision.nullIfEquals(
+                    existing.collectionSiteCountrySubdivision
+                ),
+            collectionSiteLandowner =
+                updated.collectionSiteLandowner.nullIfEquals(existing.collectionSiteLandowner),
+            collectionSiteName =
+                updated.collectionSiteName
+                    ?.normalizeWhitespaceOrNull()
+                    .nullIfEquals(existing.collectionSiteName),
+            collectionSiteNotes =
+                updated.collectionSiteNotes.nullIfEquals(existing.collectionSiteNotes),
+            collectionSource = updated.collectionSource.nullIfEquals(existing.collectionSource),
+            collectors = updatedCollectors.nullIfEquals(existing.collectors),
+            dryingEndDate = updated.dryingEndDate.nullIfEquals(existing.dryingEndDate),
+            founderId = updated.founderId.nullIfEquals(existing.founderId),
+            geolocations = updated.geolocations.nullIfEquals(existing.geolocations),
+            numberOfTrees = updated.numberOfTrees.nullIfEquals(existing.numberOfTrees),
+            processingNotes = updated.processingNotes.nullIfEquals(existing.processingNotes),
+            projectId = updated.projectId.nullIfEquals(existing.projectId),
+            receivedDate = updated.receivedDate.nullIfEquals(existing.receivedDate),
+            speciesId = updated.speciesId.nullIfEquals(existing.speciesId),
+            subLocation = updated.subLocation.nullIfEquals(existing.subLocation),
+            subsetCount = updated.subsetCount.nullIfEquals(existing.subsetCount),
+            subsetWeightQuantity =
+                updated.subsetWeightQuantity.nullIfEquals(existing.subsetWeightQuantity),
+        )
+
+    return changedFrom to changedTo
+  }
+
   /**
    * Records a history entry for a state transition if an accession's state has changed as the
    * result of a modification.
    */
-  private fun insertStateHistory(before: AccessionModel, after: AccessionModel) {
+  private fun insertStateHistory(
+      before: AccessionModel,
+      after: AccessionModel,
+      facilityId: FacilityId,
+      organizationId: OrganizationId,
+  ) {
     val accessionId = before.id ?: throw IllegalArgumentException("Existing accession has no ID")
 
     if (before.state != after.state) {
@@ -657,6 +921,17 @@ class AccessionStore(
               .set(UPDATED_TIME, clock.instant())
               .execute()
         }
+
+        eventPublisher.publishEvent(
+            AccessionStateChangedEvent(
+                changedFrom = AccessionStateChangedEventValues(state = before.state),
+                changedTo = AccessionStateChangedEventValues(state = stateTransition.newState),
+                reason = stateTransition.reason,
+                accessionId = accessionId,
+                facilityId = facilityId,
+                organizationId = organizationId,
+            )
+        )
       }
     }
   }
@@ -665,6 +940,8 @@ class AccessionStore(
   private fun insertQuantityHistory(
       before: AccessionModel,
       after: AccessionModel,
+      facilityId: FacilityId,
+      organizationId: OrganizationId,
       notes: String? = null,
   ) {
     if (after.remaining != null && before.remaining != after.remaining) {
@@ -689,6 +966,22 @@ class AccessionStore(
             .set(REMAINING_QUANTITY, after.remaining.quantity)
             .set(REMAINING_UNITS_ID, after.remaining.units)
             .execute()
+      }
+
+      if (historyType == AccessionQuantityHistoryType.Observed) {
+        val accessionId =
+            before.id ?: throw IllegalArgumentException("Existing accession has no ID")
+
+        eventPublisher.publishEvent(
+            AccessionQuantityUpdatedEvent(
+                changedFrom = AccessionQuantityUpdatedEventValues(quantity = before.remaining),
+                changedTo = AccessionQuantityUpdatedEventValues(quantity = after.remaining),
+                notes = notes,
+                accessionId = accessionId,
+                facilityId = facilityId,
+                organizationId = organizationId,
+            )
+        )
       }
     }
   }
@@ -740,7 +1033,12 @@ class AccessionStore(
           }
 
       if (rowsUpdated == 1) {
-        insertStateHistory(accession, checkedIn)
+        val facilityId =
+            accession.facilityId ?: throw IllegalStateException("Accession has no facility ID")
+        val organizationId =
+            parentFetcher.getOrganizationId(facilityId)
+                ?: throw FacilityNotFoundException(facilityId)
+        insertStateHistory(accession, checkedIn, facilityId, organizationId)
       }
     }
 
@@ -755,7 +1053,7 @@ class AccessionStore(
     }
 
     val projectOrganizationId =
-        parentStore.getOrganizationId(projectId) ?: throw ProjectNotFoundException(projectId)
+        parentFetcher.getOrganizationId(projectId) ?: throw ProjectNotFoundException(projectId)
     val hasOtherOrganizationIds =
         dslContext
             .selectOne()
@@ -774,14 +1072,40 @@ class AccessionStore(
       updateAccessionProject(accessionIds.first())
     }
 
-    with(ACCESSIONS) {
-      dslContext
-          .update(ACCESSIONS)
-          .set(MODIFIED_BY, currentUser().userId)
-          .set(MODIFIED_TIME, clock.instant())
-          .set(PROJECT_ID, projectId)
-          .where(ID.`in`(accessionIds))
-          .execute()
+    dslContext.transaction { _ ->
+      val existingProjects =
+          with(ACCESSIONS) {
+            dslContext
+                .select(ID, FACILITY_ID, PROJECT_ID)
+                .from(ACCESSIONS)
+                .where(ID.`in`(accessionIds))
+                .fetch()
+          }
+
+      with(ACCESSIONS) {
+        dslContext
+            .update(ACCESSIONS)
+            .set(MODIFIED_BY, currentUser().userId)
+            .set(MODIFIED_TIME, clock.instant())
+            .set(PROJECT_ID, projectId)
+            .where(ID.`in`(accessionIds))
+            .execute()
+      }
+
+      existingProjects.forEach { record ->
+        val oldProjectId = record[ACCESSIONS.PROJECT_ID]
+        if (oldProjectId != projectId) {
+          eventPublisher.publishEvent(
+              AccessionUpdatedEvent(
+                  changedFrom = AccessionUpdatedEventValues(projectId = oldProjectId),
+                  changedTo = AccessionUpdatedEventValues(projectId = projectId),
+                  accessionId = record[ACCESSIONS.ID]!!,
+                  facilityId = record[ACCESSIONS.FACILITY_ID]!!,
+                  organizationId = projectOrganizationId,
+              )
+          )
+        }
+      }
     }
   }
 
@@ -819,10 +1143,29 @@ class AccessionStore(
         .convertFrom { result -> result.map { it.value1() } }
   }
 
+  /**
+   * Updates the list of collector names on an accession.
+   *
+   * If there is an existing collector in the organization with the same name as a requested
+   * collector, but possibly differing in capitalization or accents, one of two things happens
+   * depending on the value of [updateExisting].
+   *
+   * If [updateExisting] is false, the existing name's capitalization and accents are used even if
+   * they differ from the requested name.
+   *
+   * If [updateExisting] is true, the existing name is replaced with the requested name on all
+   * accessions in the organization where it appears.
+   *
+   * This is a best-effort operation, intended to reduce the number of duplicate-looking names; it's
+   * possible (and acceptable) for different capitalizations of the same name to be inserted by
+   * concurrent writes.
+   */
   private fun updateCollectors(
+      organizationId: OrganizationId,
       accessionId: AccessionId,
       existing: List<String>,
       desired: List<String>,
+      updateExisting: Boolean = false,
   ) {
     if (existing.size > desired.size) {
       dslContext
@@ -833,19 +1176,40 @@ class AccessionStore(
     }
 
     desired.forEachIndexed { position, name ->
-      if (position >= existing.size) {
+      with(ACCESSION_COLLECTORS) {
+        if (updateExisting) {
+          dslContext
+              .update(ACCESSION_COLLECTORS)
+              .set(NAME, name)
+              .where(ORGANIZATION_ID.eq(organizationId))
+              .and(NAME.eq(name))
+              .and(NAME.collate("en-x-icu").ne(name))
+              .execute()
+        }
+
         dslContext
             .insertInto(ACCESSION_COLLECTORS)
-            .set(ACCESSION_COLLECTORS.ACCESSION_ID, accessionId)
-            .set(ACCESSION_COLLECTORS.POSITION, position)
-            .set(ACCESSION_COLLECTORS.NAME, name)
-            .execute()
-      } else if (name != existing[position]) {
-        dslContext
-            .update(ACCESSION_COLLECTORS)
-            .set(ACCESSION_COLLECTORS.NAME, name)
-            .where(ACCESSION_COLLECTORS.ACCESSION_ID.eq(accessionId))
-            .and(ACCESSION_COLLECTORS.POSITION.eq(position))
+            .set(ACCESSION_ID, accessionId)
+            .set(ORGANIZATION_ID, organizationId)
+            .set(POSITION, position)
+            .set(
+                NAME,
+                DSL.coalesce(
+                    DSL.field(
+                        // NAME uses a case-insensitive collation, so the eq() here can match a
+                        // row with different capitalization than the name we're searching for.
+                        DSL.select(NAME)
+                            .from(ACCESSION_COLLECTORS)
+                            .where(ORGANIZATION_ID.eq(organizationId))
+                            .and(NAME.eq(name))
+                            .limit(1)
+                    ),
+                    DSL.value(name),
+                ),
+            )
+            .onConflict(ACCESSION_ID, POSITION)
+            .doUpdate()
+            .set(NAME, DSL.excluded(NAME))
             .execute()
       }
     }
@@ -899,7 +1263,7 @@ class AccessionStore(
   fun countActiveInSubLocation(subLocationId: SubLocationId): Int {
     requirePermissions { readSubLocation(subLocationId) }
 
-    val facilityId = parentStore.getFacilityId(subLocationId)
+    val facilityId = parentFetcher.getFacilityId(subLocationId)
 
     return dslContext
         .selectCount()
@@ -1069,7 +1433,7 @@ class AccessionStore(
   }
 
   fun getClock(accessionId: AccessionId): Clock {
-    return clock.withZone(parentStore.getEffectiveTimeZone(accessionId))
+    return clock.withZone(parentFetcher.getEffectiveTimeZone(accessionId))
   }
 
   /**

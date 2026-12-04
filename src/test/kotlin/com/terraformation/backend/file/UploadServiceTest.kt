@@ -1,7 +1,6 @@
 package com.terraformation.backend.file
 
 import com.terraformation.backend.RunsAsUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.assertIsEventListener
 import com.terraformation.backend.customer.event.OrganizationDeletionStartedEvent
 import com.terraformation.backend.daily.DailyTaskTimeArrivedEvent
@@ -27,7 +26,7 @@ import java.net.URI
 import java.nio.file.NoSuchFileException
 import java.time.Duration
 import java.time.Instant
-import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -36,7 +35,6 @@ import org.springframework.security.access.AccessDeniedException
 internal class UploadServiceTest : DatabaseTest(), RunsAsUser {
   override val user = mockUser()
 
-  private val clock = TestClock()
   private val fileStore: FileStore = mockk()
   private val uploadStore: UploadStore by lazy {
     UploadStore(dslContext, uploadProblemsDao, uploadsDao)
@@ -61,7 +59,7 @@ internal class UploadServiceTest : DatabaseTest(), RunsAsUser {
     val contentType = "text/csv"
     val type = UploadType.SpeciesCSV
 
-    every { fileStore.newUrl(any(), any(), any()) } returns storageUrl
+    every { fileStore.newUrl(any(), any(), any(), any()) } returns storageUrl
     every { fileStore.write(storageUrl, any()) } just Runs
     val organizationId = insertOrganization()
 
@@ -88,7 +86,7 @@ internal class UploadServiceTest : DatabaseTest(), RunsAsUser {
 
   @Test
   fun `receive does not leave behind uploads row if file fails to transfer to store`() {
-    every { fileStore.newUrl(any(), any(), any()) } returns storageUrl
+    every { fileStore.newUrl(any(), any(), any(), any()) } returns storageUrl
     every { fileStore.delete(storageUrl) } just Runs
     every { fileStore.write(storageUrl, any()) } throws IOException("uh oh")
 

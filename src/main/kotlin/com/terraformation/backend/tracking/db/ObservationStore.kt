@@ -1,26 +1,26 @@
 package com.terraformation.backend.tracking.db
 
 import com.terraformation.backend.auth.currentUser
-import com.terraformation.backend.customer.db.ParentStore
-import com.terraformation.backend.customer.model.TerrawareUser
+import com.terraformation.backend.customer.db.ParentFetcher
 import com.terraformation.backend.customer.model.requirePermissions
+import com.terraformation.backend.db.EntityLocker
+import com.terraformation.backend.db.SpeciesNotFoundException
 import com.terraformation.backend.db.asNonNullable
 import com.terraformation.backend.db.default_schema.OrganizationId
+import com.terraformation.backend.db.default_schema.ProjectId
 import com.terraformation.backend.db.default_schema.SpeciesId
-import com.terraformation.backend.db.default_schema.SpeciesIdConverter
-import com.terraformation.backend.db.default_schema.tables.references.USERS
+import com.terraformation.backend.db.default_schema.tables.references.SPECIES
+import com.terraformation.backend.db.tracking.MonitoringPlotHistoryId
 import com.terraformation.backend.db.tracking.MonitoringPlotId
 import com.terraformation.backend.db.tracking.ObservableCondition
 import com.terraformation.backend.db.tracking.ObservationId
-import com.terraformation.backend.db.tracking.ObservationIdConverter
 import com.terraformation.backend.db.tracking.ObservationPlotStatus
 import com.terraformation.backend.db.tracking.ObservationState
 import com.terraformation.backend.db.tracking.ObservationType
+import com.terraformation.backend.db.tracking.PlantingSiteHistoryId
 import com.terraformation.backend.db.tracking.PlantingSiteId
 import com.terraformation.backend.db.tracking.RecordedPlantStatus
 import com.terraformation.backend.db.tracking.RecordedSpeciesCertainty
-import com.terraformation.backend.db.tracking.RecordedSpeciesCertaintyConverter
-import com.terraformation.backend.db.tracking.StratumId
 import com.terraformation.backend.db.tracking.SubstratumId
 import com.terraformation.backend.db.tracking.tables.daos.ObservationPlotConditionsDao
 import com.terraformation.backend.db.tracking.tables.daos.ObservationPlotsDao
@@ -38,48 +38,38 @@ import com.terraformation.backend.db.tracking.tables.records.RecordedPlantsRecor
 import com.terraformation.backend.db.tracking.tables.references.MONITORING_PLOTS
 import com.terraformation.backend.db.tracking.tables.references.MONITORING_PLOT_HISTORIES
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATIONS
+import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_DEPENDENT_SUBSTRATA
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_PLOTS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_PLOT_CONDITIONS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_REQUESTED_SUBSTRATA
 import com.terraformation.backend.db.tracking.tables.references.OBSERVED_PLOT_COORDINATES
 import com.terraformation.backend.db.tracking.tables.references.OBSERVED_PLOT_SPECIES_TOTALS
-import com.terraformation.backend.db.tracking.tables.references.OBSERVED_SITE_SPECIES_TOTALS
-import com.terraformation.backend.db.tracking.tables.references.OBSERVED_STRATUM_SPECIES_TOTALS
-import com.terraformation.backend.db.tracking.tables.references.OBSERVED_SUBSTRATUM_SPECIES_TOTALS
 import com.terraformation.backend.db.tracking.tables.references.PLANTING_SITES
 import com.terraformation.backend.db.tracking.tables.references.PLANTING_SITE_HISTORIES
-import com.terraformation.backend.db.tracking.tables.references.PLANTING_SITE_POPULATIONS
 import com.terraformation.backend.db.tracking.tables.references.PLOT_T0_DENSITIES
+import com.terraformation.backend.db.tracking.tables.references.PLOT_T0_OBSERVATIONS
 import com.terraformation.backend.db.tracking.tables.references.RECORDED_PLANTS
-import com.terraformation.backend.db.tracking.tables.references.STRATA
 import com.terraformation.backend.db.tracking.tables.references.STRATUM_HISTORIES
-import com.terraformation.backend.db.tracking.tables.references.STRATUM_POPULATIONS
-import com.terraformation.backend.db.tracking.tables.references.STRATUM_T0_TEMP_DENSITIES
 import com.terraformation.backend.db.tracking.tables.references.SUBSTRATA
 import com.terraformation.backend.db.tracking.tables.references.SUBSTRATUM_HISTORIES
-import com.terraformation.backend.db.tracking.tables.references.SUBSTRATUM_POPULATIONS
 import com.terraformation.backend.log.perClassLogger
 import com.terraformation.backend.log.withMDC
 import com.terraformation.backend.tracking.event.MonitoringSpeciesTotalsEditedEvent
-import com.terraformation.backend.tracking.event.ObservationPlotCreatedEvent
+import com.terraformation.backend.tracking.event.ObservationCompletedEvent
+import com.terraformation.backend.tracking.event.ObservationPlotCoordinatesEditedEvent
+import com.terraformation.backend.tracking.event.ObservationPlotCoordinatesEditedEventValues
 import com.terraformation.backend.tracking.event.ObservationPlotEditedEvent
 import com.terraformation.backend.tracking.event.ObservationStateUpdatedEvent
-import com.terraformation.backend.tracking.event.T0PlotDataAssignedEvent
-import com.terraformation.backend.tracking.event.T0StratumDataAssignedEvent
-import com.terraformation.backend.tracking.model.AssignedPlotDetails
+import com.terraformation.backend.tracking.model.AffectedObservations
+import com.terraformation.backend.tracking.model.AffectedStrata
 import com.terraformation.backend.tracking.model.EditableMonitoringSpeciesModel
 import com.terraformation.backend.tracking.model.EditableObservationPlotDetailsModel
 import com.terraformation.backend.tracking.model.ExistingObservationModel
 import com.terraformation.backend.tracking.model.NewObservationModel
 import com.terraformation.backend.tracking.model.NewObservedPlotCoordinatesModel
 import com.terraformation.backend.tracking.model.ObservationModel
-import com.terraformation.backend.tracking.model.ObservationPlotCounts
-import com.terraformation.backend.tracking.model.ObservationPlotModel
 import com.terraformation.backend.tracking.util.ObservationSpeciesPlot
 import com.terraformation.backend.tracking.util.ObservationSpeciesScope
-import com.terraformation.backend.tracking.util.ObservationSpeciesSite
-import com.terraformation.backend.tracking.util.ObservationSpeciesStratum
-import com.terraformation.backend.tracking.util.ObservationSpeciesSubstratum
 import com.terraformation.backend.util.HECTARES_PER_PLOT
 import com.terraformation.backend.util.eqOrIsNull
 import jakarta.inject.Named
@@ -88,26 +78,28 @@ import java.time.Instant
 import java.time.InstantSource
 import java.time.LocalDate
 import java.time.ZoneOffset
+import org.jooq.CaseWhenStep
 import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.Field
 import org.jooq.Record
 import org.jooq.impl.DSL
 import org.jooq.impl.SQLDataType
+import org.locationtech.jts.geom.Point
 import org.springframework.context.ApplicationEventPublisher
-import org.springframework.context.event.EventListener
 
 @Named
 class ObservationStore(
     private val clock: InstantSource,
     private val dslContext: DSLContext,
+    private val entityLocker: EntityLocker,
     private val eventPublisher: ApplicationEventPublisher,
-    private val observationLocker: ObservationLocker,
+    private val observationResultsInvalidator: ObservationResultsInvalidator,
     private val observationsDao: ObservationsDao,
     private val observationPlotConditionsDao: ObservationPlotConditionsDao,
     private val observationPlotsDao: ObservationPlotsDao,
     private val observationRequestedSubstrataDao: ObservationRequestedSubstrataDao,
-    private val parentStore: ParentStore,
+    private val parentFetcher: ParentFetcher,
 ) {
   companion object {
     val requestedSubstratumIdsField: Field<Set<SubstratumId>> =
@@ -123,6 +115,8 @@ class ObservationStore(
     private val log = perClassLogger()
   }
 
+  private val variabilityStore = ObservationVariabilityStore(dslContext)
+
   fun fetchObservationById(observationId: ObservationId): ExistingObservationModel {
     requirePermissions { readObservation(observationId) }
 
@@ -137,14 +131,20 @@ class ObservationStore(
   fun fetchObservationsByOrganization(
       organizationId: OrganizationId,
       isAdHoc: Boolean = false,
+      observationTypes: Collection<ObservationType>? = null,
   ): List<ExistingObservationModel> {
     requirePermissions { readOrganization(organizationId) }
 
     return dslContext
         .select(OBSERVATIONS.asterisk(), requestedSubstratumIdsField)
         .from(OBSERVATIONS)
-        .where(OBSERVATIONS.plantingSites.ORGANIZATION_ID.eq(organizationId))
-        .and(OBSERVATIONS.IS_AD_HOC.eq(isAdHoc))
+        .where(
+            listOfNotNull(
+                OBSERVATIONS.plantingSites.ORGANIZATION_ID.eq(organizationId),
+                OBSERVATIONS.IS_AD_HOC.eq(isAdHoc),
+                observationTypes?.let { OBSERVATIONS.OBSERVATION_TYPE_ID.`in`(it) },
+            )
+        )
         .orderBy(OBSERVATIONS.START_DATE, OBSERVATIONS.ID)
         .fetch { ObservationModel.of(it, requestedSubstratumIdsField) }
   }
@@ -152,113 +152,22 @@ class ObservationStore(
   fun fetchObservationsByPlantingSite(
       plantingSiteId: PlantingSiteId,
       isAdHoc: Boolean = false,
+      observationTypes: Collection<ObservationType>? = null,
   ): List<ExistingObservationModel> {
     requirePermissions { readPlantingSite(plantingSiteId) }
 
     return dslContext
         .select(OBSERVATIONS.asterisk(), requestedSubstratumIdsField)
         .from(OBSERVATIONS)
-        .where(OBSERVATIONS.PLANTING_SITE_ID.eq(plantingSiteId))
-        .and(OBSERVATIONS.IS_AD_HOC.eq(isAdHoc))
+        .where(
+            listOfNotNull(
+                OBSERVATIONS.PLANTING_SITE_ID.eq(plantingSiteId),
+                OBSERVATIONS.IS_AD_HOC.eq(isAdHoc),
+                observationTypes?.let { OBSERVATIONS.OBSERVATION_TYPE_ID.`in`(it) },
+            ),
+        )
         .orderBy(OBSERVATIONS.START_DATE, OBSERVATIONS.ID)
         .fetch { ObservationModel.of(it, requestedSubstratumIdsField) }
-  }
-
-  fun fetchObservationPlotDetails(observationId: ObservationId): List<AssignedPlotDetails> {
-    requirePermissions { readObservation(observationId) }
-
-    return fetchObservationPlotDetails(OBSERVATION_PLOTS.OBSERVATION_ID.eq(observationId))
-  }
-
-  fun fetchOneObservationPlotDetails(
-      observationId: ObservationId,
-      plotId: MonitoringPlotId,
-  ): AssignedPlotDetails {
-    requirePermissions { readObservation(observationId) }
-
-    return fetchObservationPlotDetails(
-            DSL.and(
-                OBSERVATION_PLOTS.OBSERVATION_ID.eq(observationId),
-                OBSERVATION_PLOTS.MONITORING_PLOT_ID.eq(plotId),
-            )
-        )
-        .firstOrNull() ?: throw ObservationPlotNotFoundException(observationId, plotId)
-  }
-
-  private fun fetchObservationPlotDetails(condition: Condition): List<AssignedPlotDetails> {
-    // Calculated field that turns a users row into a String? with the user's full name.
-    val fullNameField =
-        DSL.row(USERS.FIRST_NAME, USERS.LAST_NAME).convertFrom { record ->
-          record?.let { TerrawareUser.makeFullName(it.value1(), it.value2()) }
-        }
-    val claimedByNameField =
-        DSL.field(
-            DSL.select(fullNameField).from(USERS).where(USERS.ID.eq(OBSERVATION_PLOTS.CLAIMED_BY))
-        )
-    val completedByNameField =
-        DSL.field(
-            DSL.select(fullNameField).from(USERS).where(USERS.ID.eq(OBSERVATION_PLOTS.COMPLETED_BY))
-        )
-
-    val earlierObservationPlots = OBSERVATION_PLOTS.`as`("earlier_plots")
-    val isFirstObservationField =
-        DSL.notExists(
-            DSL.selectOne()
-                .from(earlierObservationPlots)
-                .where(
-                    earlierObservationPlots.MONITORING_PLOT_ID.eq(
-                        OBSERVATION_PLOTS.MONITORING_PLOT_ID
-                    )
-                )
-                .and(earlierObservationPlots.OBSERVATION_ID.lt(OBSERVATION_PLOTS.OBSERVATION_ID))
-        )
-
-    return dslContext
-        .select(
-            OBSERVATION_PLOTS.CLAIMED_BY,
-            OBSERVATION_PLOTS.CLAIMED_TIME,
-            OBSERVATION_PLOTS.COMPLETED_BY,
-            OBSERVATION_PLOTS.COMPLETED_TIME,
-            OBSERVATION_PLOTS.IS_PERMANENT,
-            OBSERVATION_PLOTS.MONITORING_PLOT_ID,
-            OBSERVATION_PLOTS.NOTES,
-            OBSERVATION_PLOTS.OBSERVED_TIME,
-            OBSERVATION_PLOTS.OBSERVATION_ID,
-            OBSERVATION_PLOTS.monitoringPlots.BOUNDARY,
-            OBSERVATION_PLOTS.monitoringPlots.ELEVATION_METERS,
-            OBSERVATION_PLOTS.monitoringPlotHistories.substratumHistories.FULL_NAME,
-            OBSERVATION_PLOTS.monitoringPlotHistories.substratumHistories.SUBSTRATUM_ID,
-            OBSERVATION_PLOTS.monitoringPlotHistories.substratumHistories.stratumHistories.NAME,
-            OBSERVATION_PLOTS.monitoringPlots.PLOT_NUMBER,
-            OBSERVATION_PLOTS.monitoringPlots.SIZE_METERS,
-            claimedByNameField,
-            completedByNameField,
-            isFirstObservationField,
-        )
-        .from(OBSERVATION_PLOTS)
-        .where(condition)
-        .orderBy(OBSERVATION_PLOTS.MONITORING_PLOT_ID)
-        .fetch { record ->
-          AssignedPlotDetails(
-              model = ObservationPlotModel.of(record),
-              boundary = record[OBSERVATION_PLOTS.monitoringPlots.BOUNDARY]!!,
-              claimedByName = record[claimedByNameField],
-              completedByName = record[completedByNameField],
-              elevationMeters = record[OBSERVATION_PLOTS.monitoringPlots.ELEVATION_METERS],
-              isFirstObservation = record[isFirstObservationField]!!,
-              substratumId =
-                  record[
-                      OBSERVATION_PLOTS.monitoringPlotHistories.substratumHistories.SUBSTRATUM_ID],
-              substratumName =
-                  record[OBSERVATION_PLOTS.monitoringPlotHistories.substratumHistories.FULL_NAME]!!,
-              stratumName =
-                  record[
-                      OBSERVATION_PLOTS.monitoringPlotHistories.substratumHistories.stratumHistories
-                          .NAME]!!,
-              plotNumber = record[OBSERVATION_PLOTS.monitoringPlots.PLOT_NUMBER]!!,
-              sizeMeters = record[OBSERVATION_PLOTS.monitoringPlots.SIZE_METERS]!!,
-          )
-        }
   }
 
   /** Evaluates to true if an observation has requested substrata. */
@@ -289,6 +198,25 @@ class ObservationStore(
     }
   }
 
+  /**
+   * Returns the IDs of upcoming, non-ad-hoc observations that have no assigned plots, ordered by
+   * start date and then ID.
+   */
+  fun fetchUpcomingObservationIdsWithoutPlots(): List<ObservationId> {
+    return with(OBSERVATIONS) {
+      dslContext
+          .select(ID.asNonNullable())
+          .from(OBSERVATIONS)
+          .where(STATE_ID.eq(ObservationState.Upcoming))
+          .and(IS_AD_HOC.eq(false))
+          .andNotExists(
+              DSL.selectOne().from(OBSERVATION_PLOTS).where(OBSERVATION_PLOTS.OBSERVATION_ID.eq(ID))
+          )
+          .orderBy(START_DATE, ID)
+          .fetch { it.value1() }
+    }
+  }
+
   fun fetchStartableObservations(
       plantingSiteId: PlantingSiteId? = null
   ): List<ExistingObservationModel> {
@@ -298,7 +226,6 @@ class ObservationStore(
         listOfNotNull(
             OBSERVATIONS.STATE_ID.eq(ObservationState.Upcoming),
             OBSERVATIONS.START_DATE.le(maxStartDate),
-            observationHasRequestedSubstrata,
             plantingSiteId?.let { OBSERVATIONS.PLANTING_SITE_ID.eq(it) },
         )
     ) { todayAtSite, record ->
@@ -355,127 +282,104 @@ class ObservationStore(
   }
 
   /**
-   * Returns the IDs of any active assigned observations of a planting site that include unobserved
-   * plots in specific strata.
+   * Returns the active observations of a planting site that have incomplete plots in specific
+   * strata, classified by whether they should be abandoned or have their plots reassigned.
+   *
+   * Plots are matched to strata using the plot histories recorded when they were added to their
+   * observations, not their current substrata, and plots in deleted strata are matched by stable
+   * ID.
+   *
+   * @param observationTypes If non-null, only include observations of these types.
+   * @param includeRequestedStrata If true, also include observations that request substrata in the
+   *   strata but don't have any incomplete plots there, e.g., because the strata were configured to
+   *   have no plots when the observations were assigned plots.
+   *
+   * Upcoming observations without any plots are never affected; they get plots when they start.
    */
-  fun fetchActiveObservationIds(
+  fun classifyAffectedObservations(
       plantingSiteId: PlantingSiteId,
-      stratumIds: Collection<StratumId>,
-  ): List<ObservationId> {
+      strata: AffectedStrata,
+      observationTypes: Set<ObservationType>? = null,
+      includeRequestedStrata: Boolean = false,
+  ): AffectedObservations {
     requirePermissions { readPlantingSite(plantingSiteId) }
 
-    if (stratumIds.isEmpty()) {
-      return emptyList()
+    if (strata.isEmpty() || observationTypes?.isEmpty() == true) {
+      return AffectedObservations(emptyList(), emptyList())
     }
 
-    return with(OBSERVATIONS) {
-      dslContext
-          .select(ID)
-          .from(OBSERVATIONS)
-          .where(PLANTING_SITE_ID.eq(plantingSiteId))
-          .and(IS_AD_HOC.eq(false))
-          .and(STATE_ID.`in`(ObservationState.InProgress, ObservationState.Overdue))
-          .and(
-              ID.`in`(
-                  DSL.select(OBSERVATION_PLOTS.OBSERVATION_ID)
-                      .from(OBSERVATION_PLOTS)
-                      .where(
-                          OBSERVATION_PLOTS.monitoringPlots.substrata.STRATUM_ID.`in`(stratumIds)
-                      )
-                      .and(
-                          OBSERVATION_PLOTS.STATUS_ID.`in`(
-                              ObservationPlotStatus.Claimed,
-                              ObservationPlotStatus.Unclaimed,
-                          )
-                      )
-              )
-          )
-          .orderBy(ID)
-          .fetch(ID.asNonNullable())
-    }
-  }
-
-  fun countPlots(
-      plantingSiteId: PlantingSiteId,
-      isAdHoc: Boolean = false,
-  ): Map<ObservationId, ObservationPlotCounts> {
-    requirePermissions { readPlantingSite(plantingSiteId) }
-
-    val incompleteField = DSL.count().filterWhere(OBSERVATION_PLOTS.COMPLETED_TIME.isNull)
-    val totalField = DSL.count()
-    val unclaimedField = DSL.count().filterWhere(OBSERVATION_PLOTS.CLAIMED_TIME.isNull)
-
-    return dslContext
-        .select(OBSERVATION_PLOTS.OBSERVATION_ID, incompleteField, totalField, unclaimedField)
-        .from(OBSERVATION_PLOTS)
-        .where(OBSERVATION_PLOTS.observations.PLANTING_SITE_ID.eq(plantingSiteId))
-        .and(OBSERVATION_PLOTS.observations.IS_AD_HOC.eq(isAdHoc))
-        .groupBy(OBSERVATION_PLOTS.OBSERVATION_ID)
-        .fetchMap(OBSERVATION_PLOTS.OBSERVATION_ID.asNonNullable()) { record ->
-          ObservationPlotCounts(
-              totalIncomplete = record[incompleteField],
-              totalPlots = record[totalField],
-              totalUnclaimed = record[unclaimedField],
-          )
-        }
-  }
-
-  fun countPlots(observationId: ObservationId): ObservationPlotCounts {
-    requirePermissions { readObservation(observationId) }
-
-    if (dslContext.fetchExists(OBSERVATIONS, OBSERVATIONS.ID.eq(observationId))) {
-      val incompleteField = DSL.count().filterWhere(OBSERVATION_PLOTS.COMPLETED_TIME.isNull)
-      val totalField = DSL.count()
-      val unclaimedField = DSL.count().filterWhere(OBSERVATION_PLOTS.CLAIMED_TIME.isNull)
-
-      return dslContext
-          .select(incompleteField, totalField, unclaimedField)
-          .from(OBSERVATION_PLOTS)
-          .where(OBSERVATION_PLOTS.OBSERVATION_ID.eq(observationId))
-          .fetchSingle { record ->
-            ObservationPlotCounts(
-                totalIncomplete = record[incompleteField],
-                totalPlots = record[totalField],
-                totalUnclaimed = record[unclaimedField],
+    val hasCompletedPlotField =
+        DSL.field(
+            DSL.exists(
+                DSL.selectOne()
+                    .from(OBSERVATION_PLOTS)
+                    .where(OBSERVATION_PLOTS.OBSERVATION_ID.eq(OBSERVATIONS.ID))
+                    .and(OBSERVATION_PLOTS.STATUS_ID.eq(ObservationPlotStatus.Completed))
             )
-          }
-    } else {
-      throw ObservationNotFoundException(observationId)
-    }
-  }
+        )
 
-  fun countPlots(
-      organizationId: OrganizationId,
-      isAdHoc: Boolean = false,
-  ): Map<ObservationId, ObservationPlotCounts> {
-    requirePermissions { readOrganization(organizationId) }
+    val hasIncompletePlotInStrata =
+        DSL.exists(
+            DSL.selectOne()
+                .from(OBSERVATION_PLOTS)
+                .where(OBSERVATION_PLOTS.OBSERVATION_ID.eq(OBSERVATIONS.ID))
+                .and(
+                    OBSERVATION_PLOTS.STATUS_ID.`in`(
+                        ObservationPlotStatus.Claimed,
+                        ObservationPlotStatus.Unclaimed,
+                    )
+                )
+                .and(observationPlotInStrataCondition(strata))
+        )
 
-    val incompleteField = DSL.count().filterWhere(OBSERVATION_PLOTS.COMPLETED_TIME.isNull)
-    val totalField = DSL.count()
-    val unclaimedField = DSL.count().filterWhere(OBSERVATION_PLOTS.CLAIMED_TIME.isNull)
-
-    return dslContext
-        .select(OBSERVATION_PLOTS.OBSERVATION_ID, incompleteField, totalField, unclaimedField)
-        .from(OBSERVATION_PLOTS)
-        .where(OBSERVATION_PLOTS.observations.plantingSites.ORGANIZATION_ID.eq(organizationId))
-        .and(OBSERVATION_PLOTS.observations.IS_AD_HOC.eq(isAdHoc))
-        .groupBy(OBSERVATION_PLOTS.OBSERVATION_ID)
-        .fetchMap(OBSERVATION_PLOTS.OBSERVATION_ID.asNonNullable()) { record ->
-          ObservationPlotCounts(
-              totalIncomplete = record[incompleteField],
-              totalPlots = record[totalField],
-              totalUnclaimed = record[unclaimedField],
-          )
+    val requestsSubstratumInStrata =
+        if (includeRequestedStrata) {
+          DSL.exists(
+                  DSL.selectOne()
+                      .from(OBSERVATION_REQUESTED_SUBSTRATA)
+                      .join(SUBSTRATA)
+                      .on(OBSERVATION_REQUESTED_SUBSTRATA.SUBSTRATUM_ID.eq(SUBSTRATA.ID))
+                      .where(OBSERVATION_REQUESTED_SUBSTRATA.OBSERVATION_ID.eq(OBSERVATIONS.ID))
+                      .and(SUBSTRATA.STRATUM_ID.`in`(strata.stratumIds))
+              )
+              .andExists(
+                  DSL.selectOne()
+                      .from(OBSERVATION_PLOTS)
+                      .where(OBSERVATION_PLOTS.OBSERVATION_ID.eq(OBSERVATIONS.ID))
+              )
+        } else {
+          DSL.falseCondition()
         }
-  }
 
-  fun hasPlots(observationId: ObservationId): Boolean {
-    fetchObservationById(observationId)
+    val observations =
+        with(OBSERVATIONS) {
+          dslContext
+              .select(ID, STATE_ID, hasCompletedPlotField)
+              .from(OBSERVATIONS)
+              .where(PLANTING_SITE_ID.eq(plantingSiteId))
+              .and(IS_AD_HOC.eq(false))
+              .and(observationTypes?.let { OBSERVATION_TYPE_ID.`in`(it) } ?: DSL.noCondition())
+              .and(
+                  STATE_ID.`in`(
+                      ObservationState.Upcoming,
+                      ObservationState.InProgress,
+                      ObservationState.Overdue,
+                  )
+              )
+              .and(hasIncompletePlotInStrata.or(requestsSubstratumInStrata))
+              .orderBy(ID)
+              .fetch()
+        }
 
-    return dslContext.fetchExists(
-        DSL.selectOne()
-            .from(OBSERVATION_PLOTS)
-            .where(OBSERVATION_PLOTS.OBSERVATION_ID.eq(observationId))
+    val (toAbandon, toReassign) =
+        observations.partition { record ->
+          record[OBSERVATIONS.STATE_ID] != ObservationState.Upcoming &&
+              record[hasCompletedPlotField] == true
+        }
+
+    return AffectedObservations(
+        toAbandon = toAbandon.map { it[OBSERVATIONS.ID]!! },
+        toReassign = toReassign.map { it[OBSERVATIONS.ID]!! },
     )
   }
 
@@ -506,6 +410,8 @@ class ObservationStore(
       if (newModel.isAdHoc) {
         throw IllegalArgumentException("Requested substrata must be empty for ad-hoc observations")
       }
+    } else if (!newModel.isAdHoc) {
+      throw IllegalArgumentException("Must request at least one substratum for observation")
     }
 
     return dslContext.transactionResult { _ ->
@@ -539,7 +445,7 @@ class ObservationStore(
   ) {
     requirePermissions { updateObservation(observationId) }
 
-    observationLocker.withLockedObservation(observationId) { _ ->
+    entityLocker.withLockedObservation(observationId) { _ ->
       dslContext
           .update(OBSERVATIONS)
           .setNull(OBSERVATIONS.PLANTING_SITE_HISTORY_ID)
@@ -549,17 +455,17 @@ class ObservationStore(
           .where(OBSERVATIONS.ID.eq(observationId))
           .execute()
 
-      // If the observation was already in progress, it will have plots, but we want to assign a
-      // fresh set on the new start date so that the observation is based on up-to-date information
-      // about which substrata are planted. Delete the existing plots. This is a no-op if the
-      // observation hadn't started yet.
-      //
-      // Rescheduling should only be allowed if there are no completed plots, but for added safety,
-      // guard against deleting completed ones.
+      // Any plots that are already assigned to the observation are kept. Their history IDs are
+      // refreshed when the observation starts. Data can't be collected on an upcoming observation,
+      // so release any claims on plots that haven't been completed. (Rescheduling should only be
+      // allowed if there are no completed plots, but guard against touching them anyway.)
       dslContext
-          .deleteFrom(OBSERVATION_PLOTS)
+          .update(OBSERVATION_PLOTS)
+          .set(OBSERVATION_PLOTS.STATUS_ID, ObservationPlotStatus.Unclaimed)
+          .setNull(OBSERVATION_PLOTS.CLAIMED_BY)
+          .setNull(OBSERVATION_PLOTS.CLAIMED_TIME)
           .where(OBSERVATION_PLOTS.OBSERVATION_ID.eq(observationId))
-          .and(OBSERVATION_PLOTS.COMPLETED_TIME.isNull)
+          .and(OBSERVATION_PLOTS.STATUS_ID.ne(ObservationPlotStatus.Completed))
           .execute()
     }
   }
@@ -578,7 +484,7 @@ class ObservationStore(
       }
     }
 
-    observationLocker.withLockedObservation(observationId) { observation ->
+    entityLocker.withLockedObservation(observationId) { observation ->
       observation.validateStateTransition(newState)
 
       val maxCompletedTime =
@@ -608,27 +514,76 @@ class ObservationStore(
   fun recordObservationStart(observationId: ObservationId): ExistingObservationModel {
     requirePermissions { manageObservation(observationId) }
 
-    return observationLocker.withLockedObservation(observationId) { observation ->
+    return entityLocker.withLockedObservation(observationId) { observation ->
+      // Plots may have been assigned when the observation was scheduled, and the site map may have
+      // been edited since then.
       val plantingSiteHistoryId =
-          dslContext
-              .select(DSL.max(PLANTING_SITE_HISTORIES.ID))
-              .from(PLANTING_SITE_HISTORIES)
-              .where(PLANTING_SITE_HISTORIES.PLANTING_SITE_ID.eq(observation.plantingSiteId))
-              .fetchOne()
-              ?.value1() ?: throw IllegalStateException("Planting site has no history")
-
-      dslContext
-          .update(OBSERVATIONS)
-          .set(OBSERVATIONS.PLANTING_SITE_HISTORY_ID, plantingSiteHistoryId)
-          .set(OBSERVATIONS.STATE_ID, ObservationState.InProgress)
-          .where(OBSERVATIONS.ID.eq(observationId))
-          .execute()
+          updateHistoryIds(observationId, newState = ObservationState.InProgress)
 
       observation.copy(
           plantingSiteHistoryId = plantingSiteHistoryId,
           state = ObservationState.InProgress,
       )
     }
+  }
+
+  /**
+   * Points an observation at its planting site's latest map history, and points the observation's
+   * incomplete plots at their latest plot histories so they match the site history. Completed plots
+   * keep the histories they were observed with. The observation must already have started (upcoming
+   * observations have no site history). The caller should hold the observation lock.
+   *
+   * @return The observation's new planting site history ID.
+   */
+  fun refreshHistoryIds(observationId: ObservationId): PlantingSiteHistoryId {
+    requirePermissions { manageObservation(observationId) }
+
+    return updateHistoryIds(observationId, newState = null)
+  }
+
+  /**
+   * Implementation of [refreshHistoryIds] that can optionally also change the observation's state.
+   * The two need to happen in the same update because upcoming observations can't have site history
+   * IDs and other observations must have them.
+   */
+  private fun updateHistoryIds(
+      observationId: ObservationId,
+      newState: ObservationState?,
+  ): PlantingSiteHistoryId {
+    val plantingSiteHistoryId =
+        dslContext
+            .select(DSL.max(PLANTING_SITE_HISTORIES.ID))
+            .from(PLANTING_SITE_HISTORIES)
+            .join(OBSERVATIONS)
+            .on(PLANTING_SITE_HISTORIES.PLANTING_SITE_ID.eq(OBSERVATIONS.PLANTING_SITE_ID))
+            .where(OBSERVATIONS.ID.eq(observationId))
+            .fetchOne()
+            ?.value1() ?: throw IllegalStateException("Planting site has no history")
+
+    dslContext
+        .update(OBSERVATIONS)
+        .set(OBSERVATIONS.PLANTING_SITE_HISTORY_ID, plantingSiteHistoryId)
+        .apply { if (newState != null) set(OBSERVATIONS.STATE_ID, newState) }
+        .where(OBSERVATIONS.ID.eq(observationId))
+        .execute()
+
+    dslContext
+        .update(OBSERVATION_PLOTS)
+        .set(
+            OBSERVATION_PLOTS.MONITORING_PLOT_HISTORY_ID,
+            DSL.select(DSL.max(MONITORING_PLOT_HISTORIES.ID))
+                .from(MONITORING_PLOT_HISTORIES)
+                .where(
+                    MONITORING_PLOT_HISTORIES.MONITORING_PLOT_ID.eq(
+                        OBSERVATION_PLOTS.MONITORING_PLOT_ID
+                    )
+                ),
+        )
+        .where(OBSERVATION_PLOTS.OBSERVATION_ID.eq(observationId))
+        .and(OBSERVATION_PLOTS.STATUS_ID.ne(ObservationPlotStatus.Completed))
+        .execute()
+
+    return plantingSiteHistoryId
   }
 
   fun markUpcomingNotificationComplete(observationId: ObservationId) {
@@ -639,160 +594,6 @@ class ObservationStore(
         .set(OBSERVATIONS.UPCOMING_NOTIFICATION_SENT_TIME, clock.instant())
         .where(OBSERVATIONS.ID.eq(observationId))
         .execute()
-  }
-
-  fun addAdHocPlotToObservation(
-      observationId: ObservationId,
-      plotId: MonitoringPlotId,
-  ) {
-    val observation = fetchObservationById(observationId)
-    requirePermissions { scheduleAdHocObservation(observation.plantingSiteId) }
-
-    if (!observation.isAdHoc) {
-      throw IllegalStateException("BUG: Must be an ad-hoc observation")
-    }
-
-    validateAdHocPlotInPlantingSite(observation.plantingSiteId, plotId)
-
-    insertObservationPlots(observationId, setOf(plotId), false)
-  }
-
-  fun addPlotsToObservation(
-      observationId: ObservationId,
-      plotIds: Collection<MonitoringPlotId>,
-      isPermanent: Boolean,
-  ) {
-    if (!currentUser().canManageObservation(observationId)) {
-      requirePermissions { replaceObservationPlot(observationId) }
-    }
-
-    val observation = fetchObservationById(observationId)
-
-    if (observation.isAdHoc) {
-      throw IllegalStateException("BUG: Cannot add monitoring plot to an ad-hoc observation")
-    }
-
-    if (plotIds.isEmpty()) {
-      return
-    }
-
-    validateNonAdHocPlotsInPlantingSite(observation.plantingSiteId, plotIds)
-
-    insertObservationPlots(observationId, plotIds, isPermanent)
-  }
-
-  fun removePlotsFromObservation(
-      observationId: ObservationId,
-      plotIds: Collection<MonitoringPlotId>,
-  ) {
-    if (!currentUser().canManageObservation(observationId)) {
-      requirePermissions { replaceObservationPlot(observationId) }
-    }
-
-    if (plotIds.isEmpty()) {
-      return
-    }
-
-    val observation = fetchObservationById(observationId)
-
-    if (observation.isAdHoc) {
-      throw IllegalStateException("BUG: Cannot remove monitoring plot from an ad-hoc observation")
-    }
-
-    validateNonAdHocPlotsInPlantingSite(observation.plantingSiteId, plotIds)
-
-    val observationPlots =
-        dslContext
-            .selectFrom(OBSERVATION_PLOTS)
-            .where(OBSERVATION_PLOTS.OBSERVATION_ID.eq(observationId))
-            .and(OBSERVATION_PLOTS.MONITORING_PLOT_ID.`in`(plotIds))
-            .fetchInto(ObservationPlotsRow::class.java)
-
-    observationPlots.forEach { observationPlot ->
-      if (observationPlot.completedTime != null) {
-        throw PlotAlreadyCompletedException(observationPlot.monitoringPlotId!!)
-      }
-    }
-
-    dslContext
-        .deleteFrom(OBSERVATION_PLOTS)
-        .where(OBSERVATION_PLOTS.OBSERVATION_ID.eq(observationId))
-        .and(OBSERVATION_PLOTS.MONITORING_PLOT_ID.`in`(plotIds))
-        .execute()
-  }
-
-  fun claimPlot(observationId: ObservationId, monitoringPlotId: MonitoringPlotId) {
-    requirePermissions { updateObservation(observationId) }
-
-    val rowsUpdated =
-        dslContext
-            .update(OBSERVATION_PLOTS)
-            .set(OBSERVATION_PLOTS.STATUS_ID, ObservationPlotStatus.Claimed)
-            .set(OBSERVATION_PLOTS.CLAIMED_BY, currentUser().userId)
-            .set(OBSERVATION_PLOTS.CLAIMED_TIME, clock.instant())
-            .where(OBSERVATION_PLOTS.OBSERVATION_ID.eq(observationId))
-            .and(OBSERVATION_PLOTS.MONITORING_PLOT_ID.eq(monitoringPlotId))
-            .and(
-                OBSERVATION_PLOTS.STATUS_ID.eq(ObservationPlotStatus.Unclaimed)
-                    .or(
-                        OBSERVATION_PLOTS.STATUS_ID.eq(ObservationPlotStatus.Claimed)
-                            .and(OBSERVATION_PLOTS.CLAIMED_BY.eq(currentUser().userId))
-                    )
-            )
-            .execute()
-
-    if (rowsUpdated == 0) {
-      val plotStatus =
-          dslContext
-              .select(OBSERVATION_PLOTS.STATUS_ID)
-              .from(OBSERVATION_PLOTS)
-              .where(OBSERVATION_PLOTS.OBSERVATION_ID.eq(observationId))
-              .and(OBSERVATION_PLOTS.MONITORING_PLOT_ID.eq(monitoringPlotId))
-              .fetch { it[OBSERVATION_PLOTS.STATUS_ID]!! }
-      if (plotStatus.isEmpty()) {
-        throw PlotNotInObservationException(observationId, monitoringPlotId)
-      } else {
-        when (plotStatus.first()) {
-          ObservationPlotStatus.Claimed -> throw PlotAlreadyClaimedException(monitoringPlotId)
-          else -> throw PlotAlreadyCompletedException(monitoringPlotId)
-        }
-      }
-    }
-  }
-
-  fun releasePlot(observationId: ObservationId, monitoringPlotId: MonitoringPlotId) {
-    requirePermissions { updateObservation(observationId) }
-
-    val rowsUpdated =
-        dslContext
-            .update(OBSERVATION_PLOTS)
-            .set(OBSERVATION_PLOTS.STATUS_ID, ObservationPlotStatus.Unclaimed)
-            .setNull(OBSERVATION_PLOTS.CLAIMED_BY)
-            .setNull(OBSERVATION_PLOTS.CLAIMED_TIME)
-            .where(OBSERVATION_PLOTS.OBSERVATION_ID.eq(observationId))
-            .and(OBSERVATION_PLOTS.MONITORING_PLOT_ID.eq(monitoringPlotId))
-            .and(OBSERVATION_PLOTS.STATUS_ID.eq(ObservationPlotStatus.Claimed))
-            .and(OBSERVATION_PLOTS.CLAIMED_BY.eq(currentUser().userId))
-            .execute()
-
-    if (rowsUpdated == 0) {
-      val plotStatus =
-          dslContext
-              .select(OBSERVATION_PLOTS.STATUS_ID)
-              .from(OBSERVATION_PLOTS)
-              .where(OBSERVATION_PLOTS.OBSERVATION_ID.eq(observationId))
-              .and(OBSERVATION_PLOTS.MONITORING_PLOT_ID.eq(monitoringPlotId))
-              .fetch { it[OBSERVATION_PLOTS.STATUS_ID]!! }
-      if (plotStatus.isEmpty()) {
-        throw PlotNotInObservationException(observationId, monitoringPlotId)
-      } else {
-        when (plotStatus.first()) {
-          ObservationPlotStatus.Unclaimed -> throw PlotNotClaimedException(monitoringPlotId)
-          ObservationPlotStatus.Claimed -> throw PlotAlreadyClaimedException(monitoringPlotId)
-          else -> throw PlotAlreadyCompletedException(monitoringPlotId)
-        }
-      }
-    }
   }
 
   fun completePlot(
@@ -806,17 +607,31 @@ class ObservationStore(
     requirePermissions { updateObservation(observationId) }
 
     dslContext.transaction { _ ->
-      val (substratumId, stratumId, plantingSiteId, isAdHoc) =
+      val (isAdHoc) =
           dslContext
               .select(
-                  MONITORING_PLOTS.SUBSTRATUM_ID,
-                  MONITORING_PLOTS.substrata.STRATUM_ID,
-                  MONITORING_PLOTS.PLANTING_SITE_ID.asNonNullable(),
                   MONITORING_PLOTS.IS_AD_HOC.asNonNullable(),
               )
               .from(MONITORING_PLOTS)
               .where(MONITORING_PLOTS.ID.eq(monitoringPlotId))
               .fetchOne()!!
+
+      val (
+          monitoringPlotHistoryId,
+          substratumId,
+          plantingSiteId,
+          observationType,
+      ) = dslContext
+          .select(
+              OBSERVATION_PLOTS.MONITORING_PLOT_HISTORY_ID.asNonNullable(),
+              OBSERVATION_PLOTS.monitoringPlotHistories.substratumHistories.SUBSTRATUM_ID,
+              OBSERVATION_PLOTS.observations.PLANTING_SITE_ID.asNonNullable(),
+              OBSERVATION_PLOTS.observations.OBSERVATION_TYPE_ID.asNonNullable(),
+          )
+          .from(OBSERVATION_PLOTS)
+          .where(OBSERVATION_PLOTS.MONITORING_PLOT_ID.eq(monitoringPlotId))
+          .and(OBSERVATION_PLOTS.OBSERVATION_ID.eq(observationId))
+          .fetchOne() ?: throw PlotNotInObservationException(observationId, monitoringPlotId)
 
       // We will be calculating cumulative totals across all observations of a planting site and
       // across monitoring plots and strata; guard against multiple submissions arriving at
@@ -845,22 +660,25 @@ class ObservationStore(
         throw PlotAlreadyCompletedException(monitoringPlotId)
       }
 
+      if (plants.isNotEmpty() && observationType != ObservationType.Monitoring) {
+        throw IllegalArgumentException("Only Monitoring observations may contain recorded plants")
+      }
+
       observationPlotConditionsDao.insert(
           conditions.map { ObservationPlotConditionsRow(observationId, monitoringPlotId, it) }
       )
 
-      val plantsRecords =
-          plants.map { plantsRow ->
-            RecordedPlantsRecord(
-                certaintyId = plantsRow.certaintyId,
-                gpsCoordinates = plantsRow.gpsCoordinates,
-                monitoringPlotId = monitoringPlotId,
-                observationId = observationId,
-                speciesId = plantsRow.speciesId,
-                speciesName = plantsRow.speciesName,
-                statusId = plantsRow.statusId,
-            )
-          }
+      val plantsRecords = plants.map { plantsRow ->
+        RecordedPlantsRecord(
+            certaintyId = plantsRow.certaintyId,
+            gpsCoordinates = plantsRow.gpsCoordinates,
+            monitoringPlotId = monitoringPlotId,
+            observationId = observationId,
+            speciesId = plantsRow.speciesId,
+            speciesName = plantsRow.speciesName,
+            statusId = plantsRow.statusId,
+        )
+      }
 
       dslContext.batchInsert(plantsRecords).execute()
 
@@ -873,17 +691,6 @@ class ObservationStore(
                     .mapValues { (_, rowsForStatus) -> rowsForStatus.size }
               }
 
-      updateSpeciesTotals(
-          observationId,
-          plantingSite,
-          stratumId,
-          substratumId,
-          monitoringPlotId,
-          isAdHoc,
-          observationPlotsRow.isPermanent!!,
-          plantCountsBySpecies,
-      )
-
       observationPlotsDao.update(
           observationPlotsRow.copy(
               completedBy = currentUser().userId,
@@ -894,24 +701,105 @@ class ObservationStore(
           )
       )
 
-      if (substratumId != null) {
+      if (!isAdHoc && observationType == ObservationType.Monitoring) {
+        recordSubstratumDependencies(observationId)
+      }
+
+      if (observationType == ObservationType.Monitoring) {
+        updateSpeciesTotals(
+            observationId,
+            plantingSite,
+            monitoringPlotId,
+            monitoringPlotHistoryId,
+            observationPlotsRow.isPermanent!!,
+            plantCountsBySpecies,
+        )
+      }
+
+      observationResultsInvalidator.invalidateObservationPlots(
+          observationId,
+          listOf(monitoringPlotId),
+      )
+
+      if (!isAdHoc && substratumId != null) {
         updateSubstratumObservedTime(substratumId, observedTime)
       }
 
-      val allPlotsCompleted =
-          dslContext
-              .selectOne()
-              .from(OBSERVATION_PLOTS)
-              .where(OBSERVATION_PLOTS.OBSERVATION_ID.eq(observationId))
-              .and(OBSERVATION_PLOTS.COMPLETED_TIME.isNull)
-              .limit(1)
-              .fetch()
-              .isEmpty()
-
-      if (allPlotsCompleted) {
-        completeObservation(observationId, plantingSiteId, isAdHoc)
-      }
+      completeObservationIfAllPlotsCompleted(
+          observationId,
+          observationType,
+          isAdHoc,
+          plantingSite.projectId,
+      )
     }
+  }
+
+  /**
+   * Completes an in-progress or overdue observation if it has plots and all of them are completed.
+   * This happens when the last incomplete plot is completed, but can also happen when the last
+   * incomplete plot is removed, e.g., because it was replaced and there was nothing to replace it
+   * with.
+   *
+   * @return True if the observation was completed.
+   */
+  fun completeObservationIfAllPlotsCompleted(observationId: ObservationId): Boolean {
+    requirePermissions { updateObservation(observationId) }
+
+    val observation = fetchObservationById(observationId)
+    if (
+        observation.state != ObservationState.InProgress &&
+            observation.state != ObservationState.Overdue
+    ) {
+      return false
+    }
+
+    val projectId =
+        dslContext
+            .select(PLANTING_SITES.PROJECT_ID)
+            .from(PLANTING_SITES)
+            .where(PLANTING_SITES.ID.eq(observation.plantingSiteId))
+            .fetchOne(PLANTING_SITES.PROJECT_ID)
+
+    return completeObservationIfAllPlotsCompleted(
+        observationId,
+        observation.observationType,
+        observation.isAdHoc,
+        projectId,
+    )
+  }
+
+  private fun completeObservationIfAllPlotsCompleted(
+      observationId: ObservationId,
+      observationType: ObservationType,
+      isAdHoc: Boolean,
+      projectId: ProjectId?,
+  ): Boolean {
+    val hasIncompletePlots =
+        dslContext.fetchExists(
+            OBSERVATION_PLOTS,
+            OBSERVATION_PLOTS.OBSERVATION_ID.eq(observationId),
+            OBSERVATION_PLOTS.COMPLETED_TIME.isNull,
+        )
+    val hasPlots =
+        dslContext.fetchExists(
+            OBSERVATION_PLOTS,
+            OBSERVATION_PLOTS.OBSERVATION_ID.eq(observationId),
+        )
+
+    if (hasIncompletePlots || !hasPlots) {
+      return false
+    }
+
+    if (
+        observationType == ObservationType.Monitoring &&
+            !isAdHoc &&
+            !parentFetcher.isProjectInAccelerator(projectId)
+    ) {
+      variabilityStore.recordVariability(observationId)
+    }
+    completeObservation(observationId, isAdHoc)
+
+    return true
   }
 
   /** Updates the observed time of a substratum if it wasn't already observed more recently. */
@@ -935,7 +823,6 @@ class ObservationStore(
   fun mergeOtherSpeciesForMonitoring(
       observationId: ObservationId,
       plantingSiteId: PlantingSiteId,
-      isAdHoc: Boolean,
       otherSpeciesName: String,
       speciesId: SpeciesId,
   ) {
@@ -944,14 +831,22 @@ class ObservationStore(
             .select(
                 OBSERVATION_PLOTS.MONITORING_PLOT_ID,
                 OBSERVATION_PLOTS.IS_PERMANENT,
-                MONITORING_PLOTS.SUBSTRATUM_ID,
-                SUBSTRATA.STRATUM_ID,
+                MONITORING_PLOT_HISTORIES.ID,
             )
             .from(OBSERVATION_PLOTS)
-            .join(MONITORING_PLOTS)
-            .on(OBSERVATION_PLOTS.MONITORING_PLOT_ID.eq(MONITORING_PLOTS.ID))
-            .leftJoin(SUBSTRATA)
-            .on(MONITORING_PLOTS.SUBSTRATUM_ID.eq(SUBSTRATA.ID))
+            .join(OBSERVATIONS)
+            .on(OBSERVATION_PLOTS.OBSERVATION_ID.eq(OBSERVATIONS.ID))
+            .join(MONITORING_PLOT_HISTORIES)
+            .on(
+                OBSERVATION_PLOTS.MONITORING_PLOT_ID.eq(
+                    MONITORING_PLOT_HISTORIES.MONITORING_PLOT_ID
+                )
+            )
+            .and(
+                OBSERVATIONS.PLANTING_SITE_HISTORY_ID.eq(
+                    MONITORING_PLOT_HISTORIES.PLANTING_SITE_HISTORY_ID
+                )
+            )
             .where(OBSERVATION_PLOTS.OBSERVATION_ID.eq(observationId))
             .fetch()
             .associateBy { it[OBSERVATION_PLOTS.MONITORING_PLOT_ID]!! }
@@ -971,8 +866,8 @@ class ObservationStore(
     }
 
     // We need to adjust the plot-level summary statistics for all the sightings of the Other
-    // species in this observation. Updating the plot-level statistics will automatically also
-    // update the site- and stratum-level ones.
+    // species in this observation. The aggregate statistics are rebuilt from the plot-level ones
+    // by the results recalculation job.
     val plotTotals: List<ObservedPlotSpeciesTotalsRecord> =
         with(OBSERVED_PLOT_SPECIES_TOTALS) {
           dslContext
@@ -984,7 +879,7 @@ class ObservationStore(
         }
 
     plotTotals.forEach { plotTotal ->
-      val monitoringPlotId = plotTotal.monitoringPlotId
+      val monitoringPlotId = plotTotal.monitoringPlotId!!
       val plotDetails =
           observationPlotDetails[monitoringPlotId]
               ?: throw IllegalStateException(
@@ -1000,15 +895,12 @@ class ObservationStore(
               .fetchOneInto(PlantingSitesRow::class.java)
               ?: throw PlantingSiteNotFoundException(plantingSiteId)
 
-      // Add the plot-level live/dead/existing counts to the target species. This propagates the
-      // changes up to the stratum and site totals.
+      // Add the plot-level live/dead/existing counts to the target species.
       updateSpeciesTotals(
           observationId,
           plantingSite,
-          plotDetails[SUBSTRATA.STRATUM_ID],
-          plotDetails[MONITORING_PLOTS.SUBSTRATUM_ID],
           monitoringPlotId,
-          isAdHoc,
+          plotDetails[MONITORING_PLOT_HISTORIES.ID]!!,
           plotDetails[OBSERVATION_PLOTS.IS_PERMANENT]!!,
           mapOf(
               RecordedSpeciesKey(RecordedSpeciesCertainty.Known, speciesId, null) to
@@ -1033,47 +925,28 @@ class ObservationStore(
           .execute()
     }
 
-    with(OBSERVED_SUBSTRATUM_SPECIES_TOTALS) {
-      dslContext
-          .deleteFrom(OBSERVED_SUBSTRATUM_SPECIES_TOTALS)
-          .where(OBSERVATION_ID.eq(observationId))
-          .and(SPECIES_NAME.eq(otherSpeciesName))
-          .and(CERTAINTY_ID.eq(RecordedSpeciesCertainty.Other))
-          .execute()
-    }
-
-    with(OBSERVED_STRATUM_SPECIES_TOTALS) {
-      dslContext
-          .deleteFrom(OBSERVED_STRATUM_SPECIES_TOTALS)
-          .where(OBSERVATION_ID.eq(observationId))
-          .and(SPECIES_NAME.eq(otherSpeciesName))
-          .and(CERTAINTY_ID.eq(RecordedSpeciesCertainty.Other))
-          .execute()
-    }
-
-    with(OBSERVED_SITE_SPECIES_TOTALS) {
-      dslContext
-          .deleteFrom(OBSERVED_SITE_SPECIES_TOTALS)
-          .where(OBSERVATION_ID.eq(observationId))
-          .and(SPECIES_NAME.eq(otherSpeciesName))
-          .and(CERTAINTY_ID.eq(RecordedSpeciesCertainty.Other))
-          .execute()
-    }
+    observationResultsInvalidator.invalidateObservationPlots(
+        observationId,
+        plotTotals.map { it.monitoringPlotId!! },
+    )
   }
 
   /**
-   * Fetches last completed observation for a planting site if there are no other upcoming or in
-   * progress observations, otherwise returns most recently updated observation.
+   * Returns the most recent completion time of an assigned Plant Monitoring observation at a site,
+   * or null if there isn't one or if one is upcoming or in progress. Ad hoc and biomass
+   * observations are ignored.
    */
   fun fetchLastCompletedObservationTime(plantingSiteId: PlantingSiteId): Instant? {
     return dslContext
         .select(DSL.max(OBSERVATIONS.COMPLETED_TIME))
         .from(OBSERVATIONS)
         .where(OBSERVATIONS.PLANTING_SITE_ID.eq(plantingSiteId))
+        .and(isAssignedPlantMonitoringObservationCondition)
         .andNotExists(
             DSL.selectOne()
                 .from(OBSERVATIONS)
                 .where(OBSERVATIONS.PLANTING_SITE_ID.eq(plantingSiteId))
+                .and(isAssignedPlantMonitoringObservationCondition)
                 .and(
                     OBSERVATIONS.STATE_ID.`in`(
                         ObservationState.InProgress,
@@ -1104,10 +977,10 @@ class ObservationStore(
     requirePermissions { updateObservation(observationId) }
 
     val organizationId =
-        parentStore.getOrganizationId(observationId)
+        parentFetcher.getOrganizationId(observationId)
             ?: throw ObservationNotFoundException(observationId)
 
-    observationLocker.withLockedObservation(observationId) { observation ->
+    entityLocker.withLockedObservation(observationId) { observation ->
       val existing =
           with(OBSERVATION_PLOTS) {
             val record =
@@ -1191,7 +1064,7 @@ class ObservationStore(
   ) {
     requirePermissions { updateObservationQuantities(observationId) }
 
-    observationLocker.withLockedObservation(observationId) { observation ->
+    entityLocker.withLockedObservation(observationId) { observation ->
       if (observation.observationType != ObservationType.Monitoring) {
         throw IllegalArgumentException("Observation type is not Monitoring")
       }
@@ -1207,26 +1080,34 @@ class ObservationStore(
                 .and(SPECIES_ID.eqOrIsNull(speciesId))
                 .and(SPECIES_NAME.eqOrIsNull(speciesName))
                 .fetchOne { EditableMonitoringSpeciesModel.of(it) }
-                ?: throw SpeciesNotInObservationException(speciesId, speciesName)
           }
+              ?: if (
+                  speciesId == null ||
+                      parentFetcher.getOrganizationId(speciesId) ==
+                          parentFetcher.getOrganizationId(observationId)
+              ) {
+                EditableMonitoringSpeciesModel(0, 0, 0)
+              } else {
+                throw SpeciesNotFoundException(speciesId)
+              }
 
       val updated = updateFunc(existing)
 
       if (updated != existing) {
         // We need to update the totals for the stratum and substratum the plot was in at the time
         // of the observation, which might not be where it currently is.
-        val (isPermanent, substratumId, stratumId) =
-            dslContext
-                .select(
-                    OBSERVATION_PLOTS.IS_PERMANENT.asNonNullable(),
-                    OBSERVATION_PLOTS.monitoringPlotHistories.substratumHistories.SUBSTRATUM_ID,
-                    OBSERVATION_PLOTS.monitoringPlotHistories.substratumHistories.stratumHistories
-                        .STRATUM_ID,
-                )
-                .from(OBSERVATION_PLOTS)
-                .where(OBSERVATION_PLOTS.OBSERVATION_ID.eq(observationId))
-                .and(OBSERVATION_PLOTS.MONITORING_PLOT_ID.eq(monitoringPlotId))
-                .fetchOne() ?: throw PlotNotInObservationException(observationId, monitoringPlotId)
+        val (
+            isPermanent,
+            monitoringPlotHistoryId,
+        ) = dslContext
+            .select(
+                OBSERVATION_PLOTS.IS_PERMANENT.asNonNullable(),
+                OBSERVATION_PLOTS.MONITORING_PLOT_HISTORY_ID.asNonNullable(),
+            )
+            .from(OBSERVATION_PLOTS)
+            .where(OBSERVATION_PLOTS.OBSERVATION_ID.eq(observationId))
+            .and(OBSERVATION_PLOTS.MONITORING_PLOT_ID.eq(monitoringPlotId))
+            .fetchOne() ?: throw PlotNotInObservationException(observationId, monitoringPlotId)
 
         val plantingSitesRow =
             dslContext
@@ -1249,78 +1130,16 @@ class ObservationStore(
         updateSpeciesTotals(
             observationId,
             plantingSitesRow,
-            stratumId,
-            substratumId,
             monitoringPlotId,
-            observation.isAdHoc,
+            monitoringPlotHistoryId,
             isPermanent,
             plantCountAdjustments,
         )
 
-        // Aggregation from substratum to stratum (and then to site) works by adding up the most
-        // recent data for each substratum at the time of the observation in question.
-        //
-        // Edits to an observation can affect stratum and site data for later observations, but only
-        // if the edited observation hasn't been superseded by a newer observation of the same
-        // substratum.
-        //
-        // So we want to update later observations that don't have newer results for the substratum
-        // we're editing, that is, observations for which this observation's substratum-level totals
-        // would be used to calculate the stratum- and site-level totals.
-
-        val latestObservations = OBSERVATIONS.`as`("latest_observations")
-        val observationWithLatestResultsForSubstratum =
-            DSL.field(
-                DSL.select(latestObservations.ID)
-                    .from(latestObservations)
-                    .join(OBSERVATION_REQUESTED_SUBSTRATA)
-                    .on(latestObservations.ID.eq(OBSERVATION_REQUESTED_SUBSTRATA.OBSERVATION_ID))
-                    .where(latestObservations.COMPLETED_TIME.ge(observation.completedTime))
-                    .and(latestObservations.COMPLETED_TIME.le(OBSERVATIONS.COMPLETED_TIME))
-                    .and(OBSERVATION_REQUESTED_SUBSTRATA.SUBSTRATUM_ID.eq(substratumId))
-                    .orderBy(latestObservations.COMPLETED_TIME.desc(), latestObservations.ID.desc())
-                    .limit(1)
-            )
-        val stratumIdAtTimeOfObservation =
-            DSL.field(
-                DSL.select(STRATUM_HISTORIES.STRATUM_ID)
-                    .from(STRATUM_HISTORIES)
-                    .join(SUBSTRATUM_HISTORIES)
-                    .on(STRATUM_HISTORIES.ID.eq(SUBSTRATUM_HISTORIES.STRATUM_HISTORY_ID))
-                    .where(
-                        STRATUM_HISTORIES.PLANTING_SITE_HISTORY_ID.eq(
-                            OBSERVATIONS.PLANTING_SITE_HISTORY_ID
-                        )
-                    )
-                    .and(SUBSTRATUM_HISTORIES.SUBSTRATUM_ID.eq(substratumId))
-            )
-
-        val laterObservationsDependentOnSubstratumDataFromThisObservation =
-            dslContext
-                .select(
-                    OBSERVATIONS.ID.asNonNullable(),
-                    stratumIdAtTimeOfObservation.asNonNullable(),
-                )
-                .from(OBSERVATIONS)
-                .where(OBSERVATIONS.PLANTING_SITE_ID.eq(observation.plantingSiteId))
-                .and(OBSERVATIONS.COMPLETED_TIME.gt(observation.completedTime))
-                .and(observationWithLatestResultsForSubstratum.eq(observationId))
-                .and(OBSERVATIONS.OBSERVATION_TYPE_ID.eq(ObservationType.Monitoring))
-                .fetch()
-
-        laterObservationsDependentOnSubstratumDataFromThisObservation.forEach {
-            (laterObservationId, stratumIdInLaterObservation) ->
-          updateSpeciesTotals(
-              observationId = laterObservationId,
-              plantingSite = plantingSitesRow,
-              stratumId = stratumIdInLaterObservation,
-              substratumId = null,
-              monitoringPlotId = null,
-              isAdHoc = observation.isAdHoc,
-              isPermanent = isPermanent,
-              plantCountsBySpecies = plantCountAdjustments,
-          )
-        }
+        observationResultsInvalidator.invalidateObservationPlots(
+            observationId,
+            listOf(monitoringPlotId),
+        )
 
         eventPublisher.publishEvent(
             MonitoringSpeciesTotalsEditedEvent(
@@ -1346,6 +1165,13 @@ class ObservationStore(
   ) {
     requirePermissions { updateObservation(observationId) }
 
+    val organizationId =
+        parentFetcher.getOrganizationId(observationId)
+            ?: throw ObservationNotFoundException(observationId)
+    val plantingSiteId =
+        parentFetcher.getPlantingSiteId(monitoringPlotId)
+            ?: throw PlotNotFoundException(monitoringPlotId)
+
     dslContext.transaction { _ ->
       val existingCoordinates =
           dslContext
@@ -1354,26 +1180,42 @@ class ObservationStore(
               .and(OBSERVED_PLOT_COORDINATES.MONITORING_PLOT_ID.eq(monitoringPlotId))
               .fetch()
 
-      val coordinateIdsToDelete =
-          existingCoordinates
-              .filter { existing ->
-                coordinates.none {
-                  it.position == existing.positionId && it.gpsCoordinates == existing.gpsCoordinates
-                }
-              }
-              .map { it.id!! }
-      val coordinatesToInsert =
-          coordinates.filter { desired ->
-            existingCoordinates.none {
-              it.positionId == desired.position && it.gpsCoordinates == desired.gpsCoordinates
-            }
-          }
+      val coordinatesToDelete = existingCoordinates.filter { existing ->
+        coordinates.none {
+          it.position == existing.positionId && it.gpsCoordinates == existing.gpsCoordinates
+        }
+      }
+      val coordinatesToInsert = coordinates.filter { desired ->
+        existingCoordinates.none {
+          it.positionId == desired.position && it.gpsCoordinates == desired.gpsCoordinates
+        }
+      }
 
-      if (coordinateIdsToDelete.isNotEmpty()) {
+      if (coordinatesToDelete.isNotEmpty()) {
+        val coordinateIdsToDelete = coordinatesToDelete.map { it.id!! }
+
         dslContext
             .deleteFrom(OBSERVED_PLOT_COORDINATES)
             .where(OBSERVED_PLOT_COORDINATES.ID.`in`(coordinateIdsToDelete))
             .execute()
+
+        coordinatesToDelete
+            .filter { existing ->
+              coordinates.none { desired -> existing.positionId == desired.position }
+            }
+            .forEach { existing ->
+              eventPublisher.publishEvent(
+                  ObservationPlotCoordinatesEditedEvent(
+                      ObservationPlotCoordinatesEditedEventValues(existing.gpsCoordinates as Point),
+                      ObservationPlotCoordinatesEditedEventValues(null),
+                      monitoringPlotId,
+                      observationId,
+                      organizationId,
+                      plantingSiteId,
+                      existing.positionId!!,
+                  )
+              )
+            }
       }
 
       coordinatesToInsert.forEach { desired ->
@@ -1384,13 +1226,35 @@ class ObservationStore(
             .set(OBSERVED_PLOT_COORDINATES.POSITION_ID, desired.position)
             .set(OBSERVED_PLOT_COORDINATES.GPS_COORDINATES, desired.gpsCoordinates)
             .execute()
+
+        val existing = existingCoordinates.firstOrNull { it.positionId == desired.position }
+
+        eventPublisher.publishEvent(
+            ObservationPlotCoordinatesEditedEvent(
+                ObservationPlotCoordinatesEditedEventValues(existing?.gpsCoordinates as? Point),
+                ObservationPlotCoordinatesEditedEventValues(desired.gpsCoordinates),
+                monitoringPlotId,
+                observationId,
+                organizationId,
+                plantingSiteId,
+                desired.position,
+            )
+        )
       }
     }
   }
 
-  fun hasObservations(plantingSiteId: PlantingSiteId): Boolean {
-    return dslContext.fetchExists(OBSERVATIONS, OBSERVATIONS.PLANTING_SITE_ID.eq(plantingSiteId))
+  fun hasPlantMonitoringObservations(plantingSiteId: PlantingSiteId): Boolean {
+    return dslContext.fetchExists(
+        OBSERVATIONS,
+        OBSERVATIONS.PLANTING_SITE_ID.eq(plantingSiteId),
+        isAssignedPlantMonitoringObservationCondition,
+    )
   }
+
+  private val isAssignedPlantMonitoringObservationCondition =
+      OBSERVATIONS.OBSERVATION_TYPE_ID.eq(ObservationType.Monitoring)
+          .and(OBSERVATIONS.IS_AD_HOC.isFalse)
 
   /**
    * Deletes the observation if no plot has been observed, or sets the observation status to
@@ -1420,7 +1284,8 @@ class ObservationStore(
         log.info("Marking observation $observationId as abandoned")
         abandonPlots(observationId)
         updateObservationState(observationId, ObservationState.Abandoned)
-        resetPlantPopulationSinceLastObservation(observation.plantingSiteId)
+        recordSubstratumDependencies(observationId)
+        observationResultsInvalidator.invalidateObservation(observationId)
       }
     } else {
       log.info("Deleting abandoned observation $observationId since it has no completed plots")
@@ -1430,333 +1295,190 @@ class ObservationStore(
 
   private fun completeObservation(
       observationId: ObservationId,
-      plantingSiteId: PlantingSiteId,
       isAdHoc: Boolean = false,
   ) {
     updateObservationState(observationId, ObservationState.Completed)
     if (!isAdHoc) {
-      // Ad-hoc observations do not reset unobserved populations
-      resetPlantPopulationSinceLastObservation(plantingSiteId)
-      recalculateSurvivalRates(observationId, plantingSiteId)
+      recordSubstratumDependencies(observationId)
+      observationResultsInvalidator.invalidateObservation(observationId)
     }
+
+    eventPublisher.publishEvent(ObservationCompletedEvent(observationId))
   }
 
-  /** Recalculates the stratum- and site-level survival rates for an observation. */
-  fun recalculateSurvivalRates(
+  private fun computeLatestObservationForSubstratumField(
       observationId: ObservationId,
-      plantingSiteId: PlantingSiteId,
-  ) {
-    data class SubstratumSpeciesRecord(
-        val certaintyId: RecordedSpeciesCertainty,
-        val speciesId: SpeciesId?,
-        val speciesName: String?,
-        val stratumId: StratumId,
-        val permanentLive: Int,
-        val totalLive: Int,
-        val survivalRateIncludesTempPlots: Boolean,
-    )
+      substratumIdField: Field<SubstratumId?>,
+  ): Field<ObservationId?> {
+    val candidateObs = OBSERVATIONS.`as`("candidate_obs")
+    val op = OBSERVATION_PLOTS.`as`("dep_op")
+    val mph = MONITORING_PLOT_HISTORIES.`as`("dep_mph")
 
-    val liveAndDeadTotals: Map<RecordedSpeciesKey, Map<StratumId, List<SubstratumSpeciesRecord>>> =
-        with(OBSERVED_SUBSTRATUM_SPECIES_TOTALS) {
-          dslContext
-              .select(
-                  CERTAINTY_ID.asNonNullable(),
-                  SPECIES_ID,
-                  SPECIES_NAME,
-                  SUBSTRATA.STRATUM_ID.asNonNullable(),
-                  PERMANENT_LIVE.asNonNullable(),
-                  TOTAL_LIVE.asNonNullable(),
-                  SUBSTRATA.plantingSites.SURVIVAL_RATE_INCLUDES_TEMP_PLOTS.asNonNullable(),
-              )
-              .from(OBSERVED_SUBSTRATUM_SPECIES_TOTALS)
-              .join(SUBSTRATA)
-              .on(SUBSTRATUM_ID.eq(SUBSTRATA.ID))
-              .where(SUBSTRATA.PLANTING_SITE_ID.eq(plantingSiteId))
-              .and(
-                  OBSERVATION_ID.eq(latestObservationForSubstratumField(DSL.inline(observationId)))
-              )
-              .fetch { record ->
-                SubstratumSpeciesRecord(
-                    certaintyId = record[CERTAINTY_ID.asNonNullable()],
-                    speciesId = record[SPECIES_ID],
-                    speciesName = record[SPECIES_NAME],
-                    stratumId = record[SUBSTRATA.STRATUM_ID.asNonNullable()],
-                    permanentLive = record[PERMANENT_LIVE.asNonNullable()],
-                    totalLive = record[TOTAL_LIVE.asNonNullable()],
-                    survivalRateIncludesTempPlots =
-                        record[
-                            SUBSTRATA.plantingSites.SURVIVAL_RATE_INCLUDES_TEMP_PLOTS
-                                .asNonNullable()],
+    return DSL.field(
+        DSL.select(candidateObs.ID)
+            .from(candidateObs)
+            .whereExists(
+                DSL.selectOne()
+                    .from(op)
+                    .join(mph)
+                    .on(mph.ID.eq(op.MONITORING_PLOT_HISTORY_ID))
+                    .where(op.OBSERVATION_ID.eq(candidateObs.ID))
+                    .and(op.COMPLETED_TIME.isNotNull)
+                    .and(mph.SUBSTRATUM_ID.eq(substratumIdField))
+            )
+            .and(
+                DSL.or(
+                    candidateObs.ID.eq(observationId),
+                    candidateObs.COMPLETED_TIME.le(
+                        DSL.select(OBSERVATIONS.COMPLETED_TIME)
+                            .from(OBSERVATIONS)
+                            .where(OBSERVATIONS.ID.eq(observationId))
+                    ),
                 )
-              }
-              .groupBy { record ->
-                RecordedSpeciesKey(record.certaintyId, record.speciesId, record.speciesName)
-              }
-              .mapValues { (_, recordsForSpecies) -> recordsForSpecies.groupBy { it.stratumId } }
-        }
-
-    liveAndDeadTotals.forEach { (speciesKey, stratumToLiveAndDead) ->
-      stratumToLiveAndDead.forEach { (stratumId, liveAndDeadForStratum) ->
-        val totalPermanentLive = liveAndDeadForStratum.sumOf { it.permanentLive }
-        val totalLive = liveAndDeadForStratum.sumOf { it.totalLive }
-
-        with(OBSERVED_STRATUM_SPECIES_TOTALS) {
-          val updateScope = ObservationSpeciesStratum(stratumId)
-          val survivalRatePermanentDenominator =
-              getSurvivalRateDenominator(
-                  updateScope,
-                  PLOT_T0_DENSITIES.SPECIES_ID.eq(speciesKey.id),
-                  DSL.value(observationId),
-              )
-          val survivalRateTempDenominator =
-              getSurvivalRateTempDenominator(
-                  updateScope,
-                  STRATUM_T0_TEMP_DENSITIES.SPECIES_ID.eq(speciesKey.id),
-                  DSL.value(observationId),
-              )
-          val survivalRateDenominator =
-              DSL.coalesce(
-                  survivalRatePermanentDenominator.plus(survivalRateTempDenominator),
-                  survivalRatePermanentDenominator,
-                  survivalRateTempDenominator,
-              )
-          val survivalRate =
-              if (liveAndDeadForStratum.first().survivalRateIncludesTempPlots) {
-                getSurvivalRate(DSL.value(totalLive), survivalRateDenominator)
-              } else {
-                getSurvivalRate(DSL.value(totalPermanentLive), survivalRateDenominator)
-              }
-
-          val rowsInserted =
-              dslContext
-                  .insertInto(OBSERVED_STRATUM_SPECIES_TOTALS)
-                  .set(CERTAINTY_ID, speciesKey.certainty)
-                  .set(OBSERVATION_ID, observationId)
-                  .set(PERMANENT_LIVE, totalPermanentLive)
-                  .set(STRATUM_ID, stratumId)
-                  .set(SPECIES_ID, speciesKey.id)
-                  .set(SPECIES_NAME, speciesKey.name)
-                  .set(SURVIVAL_RATE, survivalRate)
-                  .onConflictDoNothing()
-                  .execute()
-          if (rowsInserted == 0) {
-            dslContext
-                .update(OBSERVED_STRATUM_SPECIES_TOTALS)
-                .set(PERMANENT_LIVE, totalPermanentLive)
-                .set(SURVIVAL_RATE, survivalRate)
-                .where(OBSERVATION_ID.eq(observationId))
-                .and(STRATUM_ID.eq(stratumId))
-                .and(CERTAINTY_ID.eq(speciesKey.certainty))
-                .and(SPECIES_ID.eqOrIsNull(speciesKey.id))
-                .and(SPECIES_NAME.eqOrIsNull(speciesKey.name))
-                .execute()
-          }
-        }
-      }
-
-      val totalPermanentLive = stratumToLiveAndDead.flatMap { it.value }.sumOf { it.permanentLive }
-      val totalLive = stratumToLiveAndDead.flatMap { it.value }.sumOf { it.totalLive }
-
-      with(OBSERVED_SITE_SPECIES_TOTALS) {
-        val updateScope = ObservationSpeciesSite(plantingSiteId)
-        val survivalRatePermanentDenominator =
-            getSurvivalRateDenominator(
-                updateScope,
-                PLOT_T0_DENSITIES.SPECIES_ID.eq(speciesKey.id),
-                DSL.value(observationId),
             )
-        val survivalRateTempDenominator =
-            getSurvivalRateTempDenominator(
-                updateScope,
-                STRATUM_T0_TEMP_DENSITIES.SPECIES_ID.eq(speciesKey.id),
-                DSL.value(observationId),
+            .and(candidateObs.IS_AD_HOC.isFalse)
+            .and(candidateObs.OBSERVATION_TYPE_ID.eq(ObservationType.Monitoring))
+            .orderBy(
+                // Prefer results from the same observation as the `observationId` if it exists.
+                candidateObs.ID.eq(observationId).desc(),
+                // Otherwise take the results from the next latest observation for that area.
+                candidateObs.COMPLETED_TIME.desc(),
             )
-        val survivalRateDenominator =
-            DSL.coalesce(
-                survivalRatePermanentDenominator.plus(survivalRateTempDenominator),
-                survivalRatePermanentDenominator,
-                survivalRateTempDenominator,
-            )
-        val survivalRate =
-            if (stratumToLiveAndDead.flatMap { it.value }.first().survivalRateIncludesTempPlots) {
-              getSurvivalRate(DSL.value(totalLive), survivalRateDenominator)
-            } else {
-              getSurvivalRate(DSL.value(totalPermanentLive), survivalRateDenominator)
-            }
-
-        val rowsInserted =
-            dslContext
-                .insertInto(OBSERVED_SITE_SPECIES_TOTALS)
-                .set(CERTAINTY_ID, speciesKey.certainty)
-                .set(OBSERVATION_ID, observationId)
-                .set(PERMANENT_LIVE, totalPermanentLive)
-                .set(PLANTING_SITE_ID, plantingSiteId)
-                .set(SPECIES_ID, speciesKey.id)
-                .set(SPECIES_NAME, speciesKey.name)
-                .set(SURVIVAL_RATE, survivalRate)
-                .onConflictDoNothing()
-                .execute()
-        if (rowsInserted == 0) {
-          dslContext
-              .update(OBSERVED_SITE_SPECIES_TOTALS)
-              .set(PERMANENT_LIVE, totalPermanentLive)
-              .set(SURVIVAL_RATE, survivalRate)
-              .where(OBSERVATION_ID.eq(observationId))
-              .and(PLANTING_SITE_ID.eq(plantingSiteId))
-              .and(CERTAINTY_ID.eq(speciesKey.certainty))
-              .and(SPECIES_ID.eqOrIsNull(speciesKey.id))
-              .and(SPECIES_NAME.eqOrIsNull(speciesKey.name))
-              .execute()
-        }
-      }
-    }
+            .limit(1)
+    )
   }
 
-  fun recalculateSurvivalRates(monitoringPlotId: MonitoringPlotId) {
-    recalculateSurvivalRate(ObservationSpeciesPlot(monitoringPlotId))
-
-    recalculateSurvivalRate(ObservationSpeciesSubstratum(monitoringPlotId))
-
-    recalculateSurvivalRate(ObservationSpeciesStratum(monitoringPlotId))
-
-    recalculateSurvivalRate(ObservationSpeciesSite(monitoringPlotId))
-  }
-
-  fun recalculateSurvivalRates(stratumId: StratumId) {
-    val substratumGroups: Map<SubstratumId, List<MonitoringPlotId>> =
-        with(SUBSTRATUM_HISTORIES) {
-          dslContext
-              .selectDistinct(
-                  SUBSTRATUM_ID,
-                  MONITORING_PLOT_HISTORIES.MONITORING_PLOT_ID,
-              )
-              .from(MONITORING_PLOT_HISTORIES)
-              .join(SUBSTRATUM_HISTORIES)
-              .on(ID.eq(MONITORING_PLOT_HISTORIES.SUBSTRATUM_HISTORY_ID))
-              .where(stratumHistories.STRATUM_ID.eq(stratumId))
-              .fetchGroups(
-                  SUBSTRATUM_ID.asNonNullable(),
-                  MONITORING_PLOT_HISTORIES.MONITORING_PLOT_ID.asNonNullable(),
-              )
-        }
-
-    substratumGroups.values.flatten().forEach {
-      recalculateSurvivalRate(ObservationSpeciesPlot(it))
+  private fun recordSubstratumDependencies(observationId: ObservationId) {
+    val observationType = fetchObservationType(observationId)
+    if (observationType != ObservationType.Monitoring) {
+      return
     }
 
-    substratumGroups.keys.forEach { recalculateSurvivalRate(ObservationSpeciesSubstratum(it)) }
+    val consumingSsh = SUBSTRATUM_HISTORIES.`as`("consuming_ssh")
+    val consumingSh = STRATUM_HISTORIES.`as`("consuming_sh")
+    val srcSsh = SUBSTRATUM_HISTORIES.`as`("src_ssh")
+    val srcSh = STRATUM_HISTORIES.`as`("src_sh")
+    val srcObs = OBSERVATIONS.`as`("src_obs")
 
-    recalculateSurvivalRate(ObservationSpeciesStratum(stratumId))
+    val dependsOnObservationId =
+        computeLatestObservationForSubstratumField(
+            observationId,
+            consumingSsh.SUBSTRATUM_ID,
+        )
 
-    recalculateSurvivalRate(ObservationSpeciesSite(stratumId))
-  }
-
-  private fun <ID : Any> recalculateSurvivalRate(updateScope: ObservationSpeciesScope<ID>) {
-    val table = updateScope.observedTotalsTable
-    val speciesIdField =
-        table.field("species_id", SQLDataType.BIGINT.asConvertedDataType(SpeciesIdConverter()))!!
-    val observationIdField = table.field("observation_id", ObservationId::class.java)!!
-    val survivalRatePermanentDenominator =
-        getSurvivalRateDenominator(
-            updateScope,
-            PLOT_T0_DENSITIES.SPECIES_ID.eq(speciesIdField),
-            observationIdField,
+    val dependsOnSubstratumHistoryId =
+        DSL.field(
+            DSL.select(srcSsh.ID)
+                .from(srcObs)
+                .join(srcSh)
+                .on(srcSh.PLANTING_SITE_HISTORY_ID.eq(srcObs.PLANTING_SITE_HISTORY_ID))
+                .join(srcSsh)
+                .on(srcSsh.STRATUM_HISTORY_ID.eq(srcSh.ID))
+                .where(srcObs.ID.eq(dependsOnObservationId))
+                .and(srcSsh.SUBSTRATUM_ID.eq(consumingSsh.SUBSTRATUM_ID))
         )
-    val survivalRateTempDenominator =
-        getSurvivalRateTempDenominator(
-            updateScope,
-            STRATUM_T0_TEMP_DENSITIES.SPECIES_ID.eq(speciesIdField),
-            observationIdField,
-        )
-    val survivalRateDenominator =
-        DSL.coalesce(
-            survivalRatePermanentDenominator.plus(survivalRateTempDenominator),
-            survivalRatePermanentDenominator,
-            survivalRateTempDenominator,
-        )
-    val survivalRateField = table.field("survival_rate", Int::class.java)!!
-    val permanentLiveField = table.field("permanent_live", Int::class.java)!!
-    val totalLiveField = table.field("total_live", Int::class.java)!!
 
     dslContext
-        .update(table)
-        .set(
-            survivalRateField,
-            DSL.case_()
-                .`when`(
-                    survivalRateDenominator.eq(BigDecimal.ZERO),
-                    DSL.castNull(SQLDataType.INTEGER),
-                )
-                .else_(
-                    DSL.case_()
-                        .`when`(
-                            updateScope.observedTotalsPlantingSiteTempCondition,
-                            (totalLiveField
-                                .mul(BigDecimal.valueOf(100))
-                                .div(survivalRateDenominator)),
-                        )
-                        .else_(
-                            (permanentLiveField
-                                .mul(BigDecimal.valueOf(100))
-                                .div(survivalRateDenominator)),
-                        )
-                ),
+        .deleteFrom(OBSERVATION_DEPENDENT_SUBSTRATA)
+        .where(OBSERVATION_DEPENDENT_SUBSTRATA.OBSERVATION_ID.eq(observationId))
+        .execute()
+
+    dslContext
+        .insertInto(
+            OBSERVATION_DEPENDENT_SUBSTRATA,
+            OBSERVATION_DEPENDENT_SUBSTRATA.OBSERVATION_ID,
+            OBSERVATION_DEPENDENT_SUBSTRATA.SUBSTRATUM_HISTORY_ID,
+            OBSERVATION_DEPENDENT_SUBSTRATA.DEPENDS_ON_OBSERVATION_ID,
+            OBSERVATION_DEPENDENT_SUBSTRATA.DEPENDS_ON_SUBSTRATUM_HISTORY_ID,
         )
-        .where(updateScope.observedTotalsCondition)
+        .select(
+            DSL.select(
+                    DSL.value(observationId, OBSERVATIONS.ID),
+                    consumingSsh.ID,
+                    dependsOnObservationId,
+                    dependsOnSubstratumHistoryId,
+                )
+                .from(OBSERVATIONS)
+                .join(consumingSh)
+                .on(consumingSh.PLANTING_SITE_HISTORY_ID.eq(OBSERVATIONS.PLANTING_SITE_HISTORY_ID))
+                .join(consumingSsh)
+                .on(consumingSsh.STRATUM_HISTORY_ID.eq(consumingSh.ID))
+                .where(OBSERVATIONS.ID.eq(observationId))
+                .and(dependsOnObservationId.isNotNull)
+        )
         .execute()
   }
 
-  @EventListener
-  fun on(event: T0PlotDataAssignedEvent) {
-    recalculateSurvivalRates(event.monitoringPlotId)
-  }
+  /**
+   * Populates the `observation_*_results` tables for an observation whose plot completions predate
+   * those tables existing, treating `observed_plot_species_totals` as the source of truth. The
+   * results are filled in by the results recalculation job.
+   */
+  fun populateObservationResults(observationId: ObservationId) {
+    requirePermissions { manageObservation(observationId) }
 
-  @EventListener
-  fun on(event: T0StratumDataAssignedEvent) {
-    recalculateSurvivalRates(event.stratumId)
-  }
+    val observation = fetchObservationById(observationId)
 
-  private fun deleteObservation(observationId: ObservationId) {
     dslContext.transaction { _ ->
-      dslContext
-          .deleteFrom(OBSERVATION_PLOTS)
-          .where(OBSERVATION_PLOTS.OBSERVATION_ID.eq(observationId))
-          .execute()
+      if (!observation.isAdHoc) {
+        recordSubstratumDependencies(observationId)
+      }
+
+      observationResultsInvalidator.invalidateObservation(observationId)
+    }
+  }
+
+  fun fetchSurvivalRateCalculationInProgress(plantingSiteId: PlantingSiteId): Boolean {
+    requirePermissions { readPlantingSite(plantingSiteId) }
+
+    return observationResultsInvalidator.plantingSiteNeedsRecalculation(plantingSiteId)
+  }
+
+  fun deleteObservation(observationId: ObservationId) {
+    val t0PlotIds =
+        dslContext
+            .select(PLOT_T0_OBSERVATIONS.MONITORING_PLOT_ID)
+            .from(PLOT_T0_OBSERVATIONS)
+            .where(PLOT_T0_OBSERVATIONS.OBSERVATION_ID.eq(observationId))
+            .fetch(PLOT_T0_OBSERVATIONS.MONITORING_PLOT_ID.asNonNullable())
+
+    val dependentObservationIds =
+        dslContext
+            .selectDistinct(OBSERVATION_DEPENDENT_SUBSTRATA.OBSERVATION_ID)
+            .from(OBSERVATION_DEPENDENT_SUBSTRATA)
+            .where(OBSERVATION_DEPENDENT_SUBSTRATA.DEPENDS_ON_OBSERVATION_ID.eq(observationId))
+            .and(OBSERVATION_DEPENDENT_SUBSTRATA.OBSERVATION_ID.ne(observationId))
+            .fetch(OBSERVATION_DEPENDENT_SUBSTRATA.OBSERVATION_ID.asNonNullable())
+
+    dslContext.transaction { _ ->
+      if (t0PlotIds.isNotEmpty()) {
+        dslContext
+            .deleteFrom(PLOT_T0_DENSITIES)
+            .where(PLOT_T0_DENSITIES.MONITORING_PLOT_ID.`in`(t0PlotIds))
+            .execute()
+      }
 
       dslContext.deleteFrom(OBSERVATIONS).where(OBSERVATIONS.ID.eq(observationId)).execute()
+
+      // Recompute dependencies of downstream observations
+      dependentObservationIds.forEach { recordSubstratumDependencies(it) }
     }
   }
 
-  private fun resetPlantPopulationSinceLastObservation(plantingSiteId: PlantingSiteId) {
-    dslContext
-        .update(PLANTING_SITE_POPULATIONS)
-        .set(PLANTING_SITE_POPULATIONS.PLANTS_SINCE_LAST_OBSERVATION, 0)
-        .where(PLANTING_SITE_POPULATIONS.PLANTING_SITE_ID.eq(plantingSiteId))
-        .execute()
+  private fun fetchObservationType(observationId: ObservationId): ObservationType =
+      dslContext.fetchValue(
+          OBSERVATIONS.OBSERVATION_TYPE_ID,
+          OBSERVATIONS.ID.eq(observationId),
+      ) ?: throw ObservationNotFoundException(observationId)
 
-    dslContext
-        .update(STRATUM_POPULATIONS)
-        .set(STRATUM_POPULATIONS.PLANTS_SINCE_LAST_OBSERVATION, 0)
-        .where(
-            STRATUM_POPULATIONS.STRATUM_ID.`in`(
-                DSL.select(STRATA.ID).from(STRATA).where(STRATA.PLANTING_SITE_ID.eq(plantingSiteId))
-            )
-        )
-        .execute()
-
-    dslContext
-        .update(SUBSTRATUM_POPULATIONS)
-        .set(SUBSTRATUM_POPULATIONS.PLANTS_SINCE_LAST_OBSERVATION, 0)
-        .where(
-            SUBSTRATUM_POPULATIONS.SUBSTRATUM_ID.`in`(
-                DSL.select(SUBSTRATA.ID)
-                    .from(SUBSTRATA)
-                    .where(SUBSTRATA.PLANTING_SITE_ID.eq(plantingSiteId))
-            )
-        )
-        .execute()
-  }
-
+  /**
+   * Deletes incomplete plots from an observation. Optionally retains permanent plots that weren't
+   * observed in a list of other observations.
+   *
+   * @param dryRun If true, calculate the lists of plot IDs that would be retained and deleted, but
+   *   don't actually delete anything.
+   * @return The list of retained plot IDs and the list of deleted plot IDs
+   */
   /** Sets the statuses of the incomplete observation plots to be "Not Observed" */
   private fun abandonPlots(observationId: ObservationId) {
     dslContext
@@ -1769,119 +1491,23 @@ class ObservationStore(
         .execute()
   }
 
-  private fun insertObservationPlots(
-      observationId: ObservationId,
-      plotIds: Collection<MonitoringPlotId>,
-      isPermanent: Boolean,
-  ) {
-    val createdBy = currentUser().userId
-    val createdTime = clock.instant()
-
-    val organizationId =
-        parentStore.getOrganizationId(observationId)
-            ?: throw ObservationNotFoundException(observationId)
-    val plantingSiteId =
-        parentStore.getPlantingSiteId(observationId)
-            ?: throw ObservationNotFoundException(observationId)
-    val historyIds =
-        with(MONITORING_PLOT_HISTORIES) {
-          dslContext
-              .select(MONITORING_PLOT_ID, DSL.max(ID))
-              .from(MONITORING_PLOT_HISTORIES)
-              .where(MONITORING_PLOT_HISTORIES.MONITORING_PLOT_ID.`in`(plotIds))
-              .groupBy(MONITORING_PLOT_ID)
-              .fetchMap(MONITORING_PLOT_ID.asNonNullable(), DSL.max(ID).asNonNullable())
-        }
-    val plotNumbers =
-        with(MONITORING_PLOTS) {
-          dslContext
-              .select(ID, PLOT_NUMBER)
-              .from(MONITORING_PLOTS)
-              .where(ID.`in`(plotIds))
-              .fetchMap(ID.asNonNullable(), PLOT_NUMBER.asNonNullable())
-        }
-
-    plotIds.forEach { plotId ->
-      with(OBSERVATION_PLOTS) {
-        dslContext
-            .insertInto(OBSERVATION_PLOTS)
-            .set(CREATED_BY, createdBy)
-            .set(CREATED_TIME, createdTime)
-            .set(IS_PERMANENT, isPermanent)
-            .set(MODIFIED_BY, createdBy)
-            .set(MODIFIED_TIME, createdTime)
-            .set(MONITORING_PLOT_HISTORY_ID, historyIds[plotId])
-            .set(MONITORING_PLOT_ID, plotId)
-            .set(OBSERVATION_ID, observationId)
-            .set(STATUS_ID, ObservationPlotStatus.Unclaimed)
-            .execute()
-      }
-
-      eventPublisher.publishEvent(
-          ObservationPlotCreatedEvent(
-              isPermanent = isPermanent,
-              monitoringPlotHistoryId = historyIds.getValue(plotId),
-              monitoringPlotId = plotId,
-              observationId = observationId,
-              organizationId = organizationId,
-              plantingSiteId = plantingSiteId,
-              plotNumber = plotNumbers.getValue(plotId),
-          )
-      )
-    }
-  }
-
   /** Updates the tables that hold the aggregated per-species plant totals from observations. */
   private fun updateSpeciesTotals(
       observationId: ObservationId,
       plantingSite: PlantingSitesRow,
-      stratumId: StratumId?,
-      substratumId: SubstratumId?,
-      monitoringPlotId: MonitoringPlotId?,
-      isAdHoc: Boolean,
+      monitoringPlotId: MonitoringPlotId,
+      monitoringPlotHistoryId: MonitoringPlotHistoryId,
       isPermanent: Boolean,
       plantCountsBySpecies: Map<RecordedSpeciesKey, Map<RecordedPlantStatus, Int>>,
   ) {
     if (plantCountsBySpecies.isNotEmpty()) {
-      if (monitoringPlotId != null) {
-        updateSpeciesTotalsTable(
-            observationId,
-            isPermanent,
-            plantCountsBySpecies,
-            plantingSite,
-            ObservationSpeciesPlot(monitoringPlotId),
-        )
-      }
-
-      if (!isAdHoc) {
-        if (substratumId != null) {
-          updateSpeciesTotalsTable(
-              observationId,
-              isPermanent,
-              plantCountsBySpecies,
-              plantingSite,
-              ObservationSpeciesSubstratum(substratumId, monitoringPlotId),
-          )
-        }
-
-        if (stratumId != null) {
-          updateSpeciesTotalsTable(
-              observationId,
-              isPermanent,
-              plantCountsBySpecies,
-              plantingSite,
-              ObservationSpeciesStratum(stratumId, monitoringPlotId),
-          )
-        }
-
-        updateSpeciesTotalsTable(
-            observationId,
-            isPermanent,
-            plantCountsBySpecies,
-            plantingSite,
-            ObservationSpeciesSite(plantingSite.id!!, monitoringPlotId),
-        )
-      }
+      updateSpeciesTotalsTable(
+          observationId,
+          isPermanent,
+          plantCountsBySpecies,
+          plantingSite,
+          ObservationSpeciesPlot(monitoringPlotId, monitoringPlotHistoryId),
+      )
     }
   }
 
@@ -1891,32 +1517,27 @@ class ObservationStore(
    * These tables are all identical with the exception of one column that identifies the scope of
    * aggregation (monitoring plot, stratum, or planting site).
    */
-  private fun <ID : Any> updateSpeciesTotalsTable(
+  private fun <ID : Any, HistoryId : Any> updateSpeciesTotalsTable(
       observationId: ObservationId,
       isPermanent: Boolean,
       totals: Map<RecordedSpeciesKey, Map<RecordedPlantStatus, Int>>,
       plantingSite: PlantingSitesRow,
-      updateScope: ObservationSpeciesScope<ID>,
+      updateScope: ObservationSpeciesScope<ID, HistoryId>,
   ) {
     val table = updateScope.observedTotalsTable
-    val observationIdField =
-        table.field(
-            "observation_id",
-            SQLDataType.BIGINT.asConvertedDataType(ObservationIdConverter()),
-        )!!
-    val certaintyField =
-        table.field(
-            "certainty_id",
-            SQLDataType.INTEGER.asConvertedDataType(RecordedSpeciesCertaintyConverter()),
-        )!!
-    val speciesIdField =
-        table.field("species_id", SQLDataType.BIGINT.asConvertedDataType(SpeciesIdConverter()))!!
+    val observationIdField = table.field("observation_id", OBSERVATIONS.ID.dataType)!!
+    val certaintyField = table.field("certainty_id", RECORDED_PLANTS.CERTAINTY_ID.dataType)!!
+    val speciesIdField = table.field("species_id", SPECIES.ID.dataType)!!
     val speciesNameField = table.field("species_name", String::class.java)!!
     val totalLiveField = table.field("total_live", Int::class.java)!!
     val totalDeadField = table.field("total_dead", Int::class.java)!!
     val totalExistingField = table.field("total_existing", Int::class.java)!!
     val permanentLiveField = table.field("permanent_live", Int::class.java)!!
     val survivalRateField = table.field("survival_rate", Int::class.java)!!
+
+    val includesTempPlots = plantingSite.survivalRateIncludesTempPlots!!
+    val speciesIds = totals.keys.mapNotNull { it.id }.toSet()
+    val observationIdValue = DSL.value(observationId, OBSERVATIONS.ID.dataType)
 
     dslContext.transaction { _ ->
       totals.forEach { (speciesKey, statusCounts) ->
@@ -1930,38 +1551,12 @@ class ObservationStore(
               0
             }
 
-        val survivalRatePermanentDenominator =
-            getSurvivalRateDenominator(
-                updateScope,
-                PLOT_T0_DENSITIES.SPECIES_ID.eq(speciesKey.id),
-                DSL.value(observationId),
-            )
-        val survivalRateTempDenominator =
-            getSurvivalRateTempDenominator(
-                updateScope,
-                STRATUM_T0_TEMP_DENSITIES.SPECIES_ID.eq(speciesKey.id),
-                DSL.value(observationId),
-            )
-        val survivalRateDenominator =
-            DSL.coalesce(
-                survivalRatePermanentDenominator.plus(survivalRateTempDenominator),
-                survivalRatePermanentDenominator,
-                survivalRateTempDenominator,
-            )
-        val survivalRate =
-            if (plantingSite.survivalRateIncludesTempPlots!! && speciesKey.id != null) {
-              getSurvivalRate(DSL.value(totalLive), survivalRateDenominator)
-            } else if (isPermanent && speciesKey.id != null) {
-              getSurvivalRate(DSL.value(permanentLive), survivalRateDenominator)
-            } else {
-              DSL.castNull(SQLDataType.INTEGER)
-            }
-
         val rowsInserted =
             dslContext
                 .insertInto(table)
                 .set(observationIdField, observationId)
                 .set(updateScope.observedTotalsScopeField, updateScope.scopeId)
+                .set(updateScope.observedTotalsScopeHistoryField, updateScope.scopeHistoryId)
                 .set(certaintyField, speciesKey.certainty)
                 .set(speciesIdField, speciesKey.id)
                 .set(speciesNameField, speciesKey.name)
@@ -1969,14 +1564,14 @@ class ObservationStore(
                 .set(totalDeadField, totalDead)
                 .set(totalExistingField, totalExisting)
                 .set(permanentLiveField, permanentLive)
-                .set(survivalRateField, survivalRate)
+                .setNull(survivalRateField)
                 .onConflictDoNothing()
                 .execute()
 
         if (rowsInserted == 0) {
           val scopeIdAndSpeciesCondition =
-              updateScope.observedTotalsScopeField
-                  .eq(updateScope.scopeId)
+              updateScope.observedTotalsScopeHistoryField
+                  .eq(updateScope.scopeHistoryId)
                   .and(
                       if (speciesKey.id != null) speciesIdField.eq(speciesKey.id)
                       else speciesIdField.isNull
@@ -1986,26 +1581,6 @@ class ObservationStore(
                       else speciesNameField.isNull
                   )
 
-          val survivalRate =
-              if (plantingSite.survivalRateIncludesTempPlots!! && speciesKey.id != null) {
-                DSL.if_(
-                    survivalRateDenominator.eq(BigDecimal.ZERO),
-                    DSL.zero(),
-                    totalLiveField.plus(totalLive).mul(100).div(survivalRateDenominator),
-                )
-              } else if (isPermanent && speciesKey.id != null) {
-                DSL.if_(
-                    survivalRatePermanentDenominator.eq(BigDecimal.ZERO),
-                    DSL.zero(),
-                    permanentLiveField
-                        .plus(permanentLive)
-                        .mul(100)
-                        .div(survivalRatePermanentDenominator),
-                )
-              } else {
-                survivalRateField
-              }
-
           val rowsUpdated =
               dslContext
                   .update(table)
@@ -2013,7 +1588,6 @@ class ObservationStore(
                   .set(totalDeadField, totalDeadField.plus(totalDead))
                   .set(totalExistingField, totalExistingField.plus(totalExisting))
                   .set(permanentLiveField, permanentLiveField.plus(permanentLive))
-                  .set(survivalRateField, survivalRate)
                   .where(observationIdField.eq(observationId))
                   .and(scopeIdAndSpeciesCondition)
                   .execute()
@@ -2022,7 +1596,7 @@ class ObservationStore(
             log.withMDC(
                 "table" to table.name,
                 "observation" to observationId,
-                "scope" to updateScope.scopeId,
+                "scope" to updateScope.scopeHistoryId,
                 "species" to speciesKey,
             ) {
               log.error("BUG! Insert and update of species totals both failed")
@@ -2030,170 +1604,103 @@ class ObservationStore(
           }
         }
       }
-    }
-  }
 
-  private fun plotHasCompletedObservations(
-      monitoringPlotIdField: Field<MonitoringPlotId?>,
-      isPermanent: Boolean,
-      alternateCompleteCondition: Condition = DSL.falseCondition(),
-  ): Condition =
-      DSL.exists(
-          DSL.selectOne()
-              .from(
-                  DSL.select(OBSERVATION_PLOTS.IS_PERMANENT)
-                      .from(OBSERVATION_PLOTS)
-                      .where(
-                          OBSERVATION_PLOTS.MONITORING_PLOT_ID.eq(monitoringPlotIdField)
-                              .and(
-                                  OBSERVATION_PLOTS.COMPLETED_TIME.isNotNull.or(
-                                      alternateCompleteCondition
-                                  )
-                              )
-                      )
-                      .orderBy(
-                          OBSERVATION_PLOTS.COMPLETED_TIME.desc().nullsFirst(),
-                          OBSERVATION_PLOTS.OBSERVATION_ID.desc(),
-                      )
-                      .limit(1)
-                      .asTable("most_recent")
-              )
-              .where(DSL.field("most_recent.IS_PERMANENT", Boolean::class.java).eq(isPermanent))
-      )
-
-  private fun <ID : Any> getSurvivalRateDenominator(
-      updateScope: ObservationSpeciesScope<ID>,
-      condition: Condition,
-      observationIdField: Field<ObservationId?>,
-  ): Field<BigDecimal> {
-    val opPerm = OBSERVATION_PLOTS.`as`("opPerm")
-    return DSL.field(
-        DSL.select(DSL.sum(PLOT_T0_DENSITIES.PLOT_DENSITY).mul(DSL.inline(HECTARES_PER_PLOT)))
-            .from(PLOT_T0_DENSITIES)
-            .join(opPerm)
-            .on(opPerm.MONITORING_PLOT_ID.eq(PLOT_T0_DENSITIES.MONITORING_PLOT_ID))
-            .where(updateScope.t0DensityCondition(opPerm))
-            .and(condition)
-            .and(
-                plotHasCompletedObservations(
-                    PLOT_T0_DENSITIES.MONITORING_PLOT_ID,
-                    true,
-                    updateScope.alternateCompletedCondition(PLOT_T0_DENSITIES.MONITORING_PLOT_ID),
-                )
+      // The survival rate is computed from the per-plot totals of the plots that have t0 data, so
+      // it can only be calculated once this plot's totals rows are in place. A temporary plot only
+      // affects survival rates if the planting site includes temporary plots in them.
+      if (speciesIds.isNotEmpty() && (includesTempPlots || isPermanent)) {
+        val plotObservationCondition = latestObservationForPlotCondition(observationIdValue)
+        val permanentTerms =
+            getSurvivalRateTermsBySpecies(
+                permanentT0PlotSet(updateScope, null, plotObservationCondition),
+                speciesIds,
             )
-            .and(
-                opPerm.OBSERVATION_ID.eq(
-                    observationIdForPlot(
-                        PLOT_T0_DENSITIES.MONITORING_PLOT_ID,
-                        observationIdField,
-                        true,
-                    )
-                )
-            )
-    )
-  }
-
-  private fun <ID : Any> getSurvivalRateTempDenominator(
-      updateScope: ObservationSpeciesScope<ID>,
-      condition: Condition,
-      observationIdField: Field<ObservationId?>,
-  ): Field<BigDecimal> {
-    val opTemp = OBSERVATION_PLOTS.`as`("opTemp")
-    return with(STRATUM_T0_TEMP_DENSITIES) {
-      DSL.field(
-          DSL.select(DSL.sum(STRATUM_DENSITY).mul(DSL.inline(HECTARES_PER_PLOT)))
-              .from(STRATUM_T0_TEMP_DENSITIES)
-              .join(opTemp)
-              .on(
-                  opTemp.monitoringPlotHistories.substratumHistories.stratumHistories.STRATUM_ID.eq(
-                      STRATUM_T0_TEMP_DENSITIES.STRATUM_ID
-                  )
+        val tempTerms =
+            if (includesTempPlots) {
+              getSurvivalRateTermsBySpecies(
+                  tempT0PlotSet(updateScope, null, plotObservationCondition),
+                  speciesIds,
               )
-              .where(condition)
-              .and(updateScope.tempStratumCondition(opTemp))
-              .and(strata.plantingSites.SURVIVAL_RATE_INCLUDES_TEMP_PLOTS.eq(true))
-              .and(
-                  plotHasCompletedObservations(
-                      opTemp.MONITORING_PLOT_ID,
-                      false,
-                      updateScope.alternateCompletedCondition(opTemp.MONITORING_PLOT_ID),
-                  )
-              )
-              .and(
-                  opTemp.OBSERVATION_ID.eq(
-                      observationIdForPlot(
-                          opTemp.MONITORING_PLOT_ID,
-                          observationIdField,
-                          false,
-                      )
-                  )
-              )
-      )
-    }
-  }
+            } else {
+              emptyMap()
+            }
 
-  private fun getSurvivalRate(numerator: Field<Int>, denominator: Field<BigDecimal>) =
-      DSL.if_(
-          denominator.eq(BigDecimal.ZERO),
-          DSL.zero(),
-          numerator.mul(100).div(denominator),
-      )
+        var survivalRateBySpecies: CaseWhenStep<SpeciesId?, Int>? = null
 
-  private fun validateAdHocPlotInPlantingSite(
-      plantingSiteId: PlantingSiteId,
-      plotId: MonitoringPlotId,
-  ) {
-    val isAdHoc =
+        speciesIds.forEach { speciesId ->
+          val permanent = permanentTerms[speciesId]
+          val temp = tempTerms[speciesId]
+          val denominator =
+              when {
+                permanent != null && temp != null -> permanent.denominator + temp.denominator
+                permanent != null -> permanent.denominator
+                else -> temp?.denominator
+              }
+          val numerator = (permanent?.numerator ?: 0) + (temp?.numerator ?: 0)
+          val survivalRate = survivalRateValue(DSL.value(numerator), denominator)
+
+          survivalRateBySpecies =
+              survivalRateBySpecies?.`when`(speciesId, survivalRate)
+                  ?: DSL.case_(speciesIdField).`when`(speciesId, survivalRate)
+        }
+
         dslContext
-            .select(MONITORING_PLOTS.IS_AD_HOC)
-            .from(MONITORING_PLOTS)
-            .where(MONITORING_PLOTS.ID.eq(plotId))
-            .and(MONITORING_PLOTS.PLANTING_SITE_ID.eq(plantingSiteId))
-            .fetchOneInto(Boolean::class.java)
-
-    if (isAdHoc != true) {
-      throw IllegalStateException(
-          "BUG! Only an ad-hoc plot in the planting site can be added to an ad-hoc observation."
-      )
-    }
-  }
-
-  private fun validateNonAdHocPlotsInPlantingSite(
-      plantingSiteId: PlantingSiteId,
-      plotIds: Collection<MonitoringPlotId>,
-  ) {
-    val plantingSiteField =
-        DSL.ifnull(
-            MONITORING_PLOTS.substrata.PLANTING_SITE_ID,
-            MONITORING_PLOTS.PLANTING_SITE_ID,
-        )
-
-    val nonMatchingPlot =
-        dslContext
-            .select(MONITORING_PLOTS.ID, plantingSiteField, MONITORING_PLOTS.IS_AD_HOC)
-            .from(MONITORING_PLOTS)
-            .where(MONITORING_PLOTS.ID.`in`(plotIds))
-            .and(
-                DSL.or(
-                    plantingSiteField.ne(plantingSiteId),
-                    MONITORING_PLOTS.IS_AD_HOC.isTrue(),
-                )
-            )
-            .limit(1)
-            .fetchOne()
-
-    if (nonMatchingPlot != null) {
-      if (nonMatchingPlot[plantingSiteField] != plantingSiteId) {
-        throw IllegalStateException(
-            "BUG! Plot ${nonMatchingPlot[MONITORING_PLOTS.ID]} is in site ${nonMatchingPlot[plantingSiteField]}, not $plantingSiteId"
-        )
-      } else {
-        throw IllegalStateException(
-            "BUG! Plot ${nonMatchingPlot[MONITORING_PLOTS.ID]} is an ad-hoc plot"
-        )
+            .update(table)
+            .set(survivalRateField, survivalRateBySpecies!!)
+            .where(observationIdField.eq(observationId))
+            .and(updateScope.observedTotalsScopeHistoryField.eq(updateScope.scopeHistoryId))
+            .and(speciesIdField.`in`(speciesIds))
+            .execute()
       }
     }
   }
+
+  private data class SurvivalRateTerms(val denominator: BigDecimal, val numerator: Int)
+
+  /**
+   * Returns the survival-rate denominator (cumulative t0 plant density) and numerator (live plants
+   * in plots that have t0 data) for each of the requested species in a t0 plot set.
+   */
+  private fun getSurvivalRateTermsBySpecies(
+      plotSet: T0PlotSet,
+      speciesIds: Set<SpeciesId>,
+  ): Map<SpeciesId, SurvivalRateTerms> {
+    val denominatorField = DSL.sum(plotSet.densityField).mul(DSL.inline(HECTARES_PER_PLOT))
+    val numeratorField = DSL.sum(plotSet.liveField).cast(SQLDataType.INTEGER)
+
+    return dslContext
+        .select(plotSet.speciesIdField, denominatorField, numeratorField)
+        .from(plotSet.table)
+        .where(plotSet.condition)
+        .and(plotSet.speciesIdField.`in`(speciesIds))
+        .groupBy(plotSet.speciesIdField)
+        .fetch()
+        .mapNotNull { record ->
+          val speciesId = record.value1()
+          val denominator = record.value2()
+          if (speciesId != null && denominator != null) {
+            speciesId to SurvivalRateTerms(denominator, record.value3() ?: 0)
+          } else {
+            null
+          }
+        }
+        .toMap()
+  }
+
+  /**
+   * Returns the survival-rate column expression using a precomputed denominator. Returns SQL null
+   * if [denominator] is null.
+   */
+  private fun survivalRateValue(numerator: Field<Int>, denominator: BigDecimal?): Field<Int> =
+      if (denominator == null) {
+        DSL.castNull(SQLDataType.INTEGER)
+      } else {
+        DSL.if_(
+            DSL.value(denominator).eq(BigDecimal.ZERO),
+            DSL.zero(),
+            numerator.mul(100).div(DSL.value(denominator)),
+        )
+      }
 
   data class RecordedSpeciesKey(
       val certainty: RecordedSpeciesCertainty,

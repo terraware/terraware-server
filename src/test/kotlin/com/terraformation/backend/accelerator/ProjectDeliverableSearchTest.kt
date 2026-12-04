@@ -1,13 +1,13 @@
 package com.terraformation.backend.accelerator
 
 import com.terraformation.backend.RunsAsUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.assertJsonEquals
-import com.terraformation.backend.customer.model.InternalTagIds
 import com.terraformation.backend.db.DatabaseTest
+import com.terraformation.backend.db.accelerator.AcceleratorPhase
 import com.terraformation.backend.db.accelerator.DeliverableCategory
 import com.terraformation.backend.db.accelerator.DeliverableType
 import com.terraformation.backend.db.accelerator.SubmissionStatus
+import com.terraformation.backend.db.default_schema.ProjectId
 import com.terraformation.backend.db.default_schema.Role
 import com.terraformation.backend.i18n.Locales
 import com.terraformation.backend.i18n.toGibberish
@@ -27,11 +27,12 @@ import org.junit.jupiter.api.Test
 class ProjectDeliverableSearchTest : DatabaseTest(), RunsAsUser {
   override val user = mockUser()
 
-  private val clock = TestClock()
   private val searchService: SearchService by lazy { SearchService(dslContext) }
   private val searchTables = SearchTables(clock)
   private val moduleStartDate = LocalDate.of(2024, 4, 1)
   private val moduleEndDate = LocalDate.of(2024, 4, 11)
+
+  private lateinit var projectId: ProjectId
 
   @BeforeEach
   fun setUp() {
@@ -41,11 +42,10 @@ class ProjectDeliverableSearchTest : DatabaseTest(), RunsAsUser {
         organizationId = inserted.organizationId,
         role = Role.Admin,
     )
-    insertOrganizationInternalTag(tagId = InternalTagIds.Accelerator)
-    insertCohort()
     insertModule()
-    insertCohortModule(
-        inserted.cohortId,
+    projectId = insertProject(phase = AcceleratorPhase.Phase0DueDiligence)
+    insertProjectModule(
+        projectId,
         inserted.moduleId,
         startDate = moduleStartDate,
         endDate = moduleEndDate,
@@ -57,8 +57,6 @@ class ProjectDeliverableSearchTest : DatabaseTest(), RunsAsUser {
 
   @Test
   fun `returns deliverable details with project submissions if present`() {
-    val projectId = insertProject(cohortId = inserted.cohortId)
-
     val deliverableWithSubmission =
         insertDeliverable(
             deliverableCategoryId = DeliverableCategory.Compliance,
@@ -152,7 +150,6 @@ class ProjectDeliverableSearchTest : DatabaseTest(), RunsAsUser {
 
   @Test
   fun `includes project and module as sublists`() {
-    val projectId = insertProject(cohortId = inserted.cohortId)
     val deliverableId = insertDeliverable(moduleId = inserted.moduleId)
     insertSubmission(deliverableId = deliverableId, projectId = projectId)
 
@@ -176,9 +173,8 @@ class ProjectDeliverableSearchTest : DatabaseTest(), RunsAsUser {
   }
 
   @Test
-  fun `can filter by project and only includes deliverables that are part of project cohort`() {
+  fun `can filter by project and only includes deliverables that are part of project modules`() {
     val moduleId = inserted.moduleId
-    val projectId = insertProject(cohortId = inserted.cohortId)
 
     val deliverableWithSubmission = insertDeliverable(moduleId = moduleId)
     val submissionId =
@@ -188,7 +184,7 @@ class ProjectDeliverableSearchTest : DatabaseTest(), RunsAsUser {
             submissionStatus = SubmissionStatus.Approved,
         )
 
-    val hiddenProject = insertProject(cohortId = inserted.cohortId)
+    val hiddenProject = insertProject(phase = AcceleratorPhase.Phase0DueDiligence)
     insertSubmission(
         deliverableId = deliverableWithSubmission,
         projectId = hiddenProject,
@@ -229,7 +225,6 @@ class ProjectDeliverableSearchTest : DatabaseTest(), RunsAsUser {
 
   @Test
   fun `can search for project deliverable as sublists with projects as prefix`() {
-    val projectId = insertProject(cohortId = inserted.cohortId)
     val deliverableWithSubmission = insertDeliverable(moduleId = inserted.moduleId)
     insertSubmission(deliverableId = deliverableWithSubmission, projectId = projectId)
 
@@ -258,8 +253,7 @@ class ProjectDeliverableSearchTest : DatabaseTest(), RunsAsUser {
   }
 
   @Test
-  fun `returns deliverable due date according to cohort or project overrides`() {
-    val projectId = insertProject(cohortId = inserted.cohortId)
+  fun `returns deliverable due date according to project overrides`() {
     val deliverableId = insertDeliverable(moduleId = inserted.moduleId)
 
     val prefix = SearchFieldPrefix(searchTables.projectDeliverables)
@@ -273,18 +267,6 @@ class ProjectDeliverableSearchTest : DatabaseTest(), RunsAsUser {
         ),
         searchService.search(prefix, fields, mapOf(prefix to NoConditionNode())),
         "Search project deliverables with module end date",
-    )
-
-    val cohortDueDate = moduleEndDate.plusDays(5)
-    insertDeliverableCohortDueDate(deliverableId, inserted.cohortId, cohortDueDate)
-    assertJsonEquals(
-        SearchResults(
-            listOf(
-                mapOf("id" to "$deliverableId", "dueDate" to "$cohortDueDate"),
-            )
-        ),
-        searchService.search(prefix, fields, mapOf(prefix to NoConditionNode())),
-        "Search project deliverables with cohort due date override",
     )
 
     val projectDueDate = moduleEndDate.plusDays(5)
@@ -305,7 +287,6 @@ class ProjectDeliverableSearchTest : DatabaseTest(), RunsAsUser {
     every { user.canReadAllAcceleratorDetails() } returns false
 
     val moduleId = inserted.moduleId
-    val projectId = insertProject(cohortId = inserted.cohortId)
 
     val deliverableWithSubmission = insertDeliverable(moduleId = moduleId)
     val submissionId =
@@ -316,11 +297,9 @@ class ProjectDeliverableSearchTest : DatabaseTest(), RunsAsUser {
         )
     val deliverableWithoutSubmissions = insertDeliverable(moduleId = moduleId)
 
-    val otherCohort = insertCohort()
-    insertCohortModule(cohortId = otherCohort, moduleId = inserted.moduleId)
-
-    val otherOrganization = insertOrganization()
-    val otherProject = insertProject(cohortId = otherCohort, organizationId = otherOrganization)
+    insertOrganization()
+    val otherProject = insertProject(phase = AcceleratorPhase.Phase0DueDiligence)
+    insertProjectModule()
     insertSubmission(
         deliverableId = deliverableWithSubmission,
         projectId = otherProject,

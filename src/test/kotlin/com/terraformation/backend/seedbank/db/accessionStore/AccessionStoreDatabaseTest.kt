@@ -3,12 +3,13 @@ package com.terraformation.backend.seedbank.db.accessionStore
 import com.terraformation.backend.db.AccessionSpeciesHasDeliveriesException
 import com.terraformation.backend.db.ProjectInDifferentOrganizationException
 import com.terraformation.backend.db.default_schema.FacilityType
-import com.terraformation.backend.db.nursery.tables.pojos.BatchesRow
+import com.terraformation.backend.db.default_schema.Role
 import com.terraformation.backend.db.seedbank.CollectionSource
 import com.terraformation.backend.db.seedbank.DataSource
 import com.terraformation.backend.db.seedbank.ViabilityTestType
 import com.terraformation.backend.db.seedbank.WithdrawalPurpose
-import com.terraformation.backend.db.seedbank.tables.pojos.AccessionCollectorsRow
+import com.terraformation.backend.db.seedbank.tables.pojos.AccessionsRow
+import com.terraformation.backend.db.seedbank.tables.records.AccessionCollectorsRecord
 import com.terraformation.backend.db.seedbank.tables.references.ACCESSIONS
 import com.terraformation.backend.db.seedbank.tables.references.ACCESSION_COLLECTORS
 import com.terraformation.backend.db.seedbank.tables.references.ACCESSION_STATE_HISTORY
@@ -28,7 +29,10 @@ import com.terraformation.backend.seedbank.model.AccessionModel
 import com.terraformation.backend.seedbank.model.Geolocation
 import com.terraformation.backend.seedbank.seeds
 import java.math.BigDecimal
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZoneOffset
 import kotlin.reflect.KVisibility
 import kotlin.reflect.full.declaredMemberProperties
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -69,10 +73,40 @@ internal class AccessionStoreDatabaseTest : AccessionStoreTest() {
 
     store.update(initial.copy(collectors = listOf("second1")))
 
+    assertTableEquals(AccessionCollectorsRecord(initial.id, 0, "second1", organizationId))
+  }
+
+  @Test
+  fun `update applies requested capitalization to existing collectors`() {
+    val existing = store.create(accessionModel(collectors = listOf("second")))
+    val initial = store.create(accessionModel(collectors = listOf("primary", "second")))
+
+    store.update(initial.copy(collectors = listOf("primary", "Second")))
+
+    assertTableEquals(
+        listOf(
+            AccessionCollectorsRecord(existing.id, 0, "Second", organizationId),
+            AccessionCollectorsRecord(initial.id, 0, "primary", organizationId),
+            AccessionCollectorsRecord(initial.id, 1, "Second", organizationId),
+        )
+    )
+  }
+
+  @Test
+  fun `update applies requested capitalization to existing collection sites`() {
+    val otherNameId = insertAccession(AccessionsRow(collectionSiteName = "other name"))
+    val existingId = insertAccession(AccessionsRow(collectionSiteName = "site name"))
+    val initial = store.create(accessionModel().copy(collectionSiteName = "site name"))
+
+    store.update(initial.copy(collectionSiteName = "Site Name"))
+
     assertEquals(
-        listOf(AccessionCollectorsRow(initial.id, 0, "second1")),
-        accessionCollectorsDao.findAll(),
-        "Collectors are stored",
+        mapOf(
+            otherNameId to "other name",
+            existingId to "Site Name",
+            initial.id to "Site Name",
+        ),
+        accessionsDao.findAll().associate { it.id to it.collectionSiteName },
     )
   }
 
@@ -86,6 +120,7 @@ internal class AccessionStoreDatabaseTest : AccessionStoreTest() {
         UpdateAccessionRequestPayloadV2(
             bagNumbers = setOf("abc"),
             collectedDate = today,
+            collectedTime = today.atStartOfDay(ZoneOffset.UTC).toInstant(),
             collectionSiteCity = "city",
             collectionSiteCoordinates =
                 setOf(
@@ -98,10 +133,10 @@ internal class AccessionStoreDatabaseTest : AccessionStoreTest() {
             collectionSiteCountryCode = "UG",
             collectionSiteCountrySubdivision = "subdivision",
             collectionSiteLandowner = "landowner",
-            collectionSiteName = "name",
+            collectionSiteName = " site  \u2003  name ",
             collectionSiteNotes = "notes",
             collectionSource = CollectionSource.Reintroduced,
-            collectors = listOf("primaryCollector", "second1", "second2"),
+            collectors = listOf("   ", "primary   collector", "second1", " second2"),
             dryingEndDate = today,
             facilityId = facilityId,
             notes = "notes",
@@ -155,14 +190,14 @@ internal class AccessionStoreDatabaseTest : AccessionStoreTest() {
           assertNotNull(prop.get(stored), "Field ${prop.name} is null in stored object")
         }
 
-    assertEquals(
+    assertEquals("site name", stored.collectionSiteName, "Collection site name")
+
+    assertTableEquals(
         listOf(
-            AccessionCollectorsRow(stored.id, 0, "primaryCollector"),
-            AccessionCollectorsRow(stored.id, 1, "second1"),
-            AccessionCollectorsRow(stored.id, 2, "second2"),
-        ),
-        accessionCollectorsDao.findAll().sortedBy { it.position },
-        "Collectors are stored",
+            AccessionCollectorsRecord(stored.id, 0, "primary collector", organizationId),
+            AccessionCollectorsRecord(stored.id, 1, "second1", organizationId),
+            AccessionCollectorsRecord(stored.id, 2, "second2", organizationId),
+        )
     )
 
     // Old species ID was null, so this doesn't count as a change.
@@ -189,7 +224,7 @@ internal class AccessionStoreDatabaseTest : AccessionStoreTest() {
     val initial = store.create(accessionModel(speciesId = speciesId1))
 
     insertFacility(type = FacilityType.Nursery)
-    insertBatch(BatchesRow(accessionId = initial.id!!))
+    insertBatch(accessionId = initial.id!!)
     insertNurseryWithdrawal()
     insertBatchWithdrawal()
     insertPlantingSite()
@@ -303,8 +338,8 @@ internal class AccessionStoreDatabaseTest : AccessionStoreTest() {
     assertFalse(initial.hasDeliveries, "Should not have delivery after initial creation")
 
     val seedBankFacilityId = inserted.facilityId
-    val nurseryFacilityId = insertFacility(type = FacilityType.Nursery)
-    insertBatch(BatchesRow(accessionId = initial.id!!, facilityId = nurseryFacilityId))
+    insertFacility(type = FacilityType.Nursery)
+    insertBatch(accessionId = initial.id!!)
     insertNurseryWithdrawal()
     insertBatchWithdrawal()
     insertPlantingSite()
@@ -332,5 +367,22 @@ internal class AccessionStoreDatabaseTest : AccessionStoreTest() {
     val fetched = store.fetchOneById(initial.id!!)
 
     assertEquals(initial.species, fetched.species)
+  }
+
+  @Test
+  fun `update uses configured timezone when deriving collectedDate from collectedTime`() {
+    // Jan 15 at 10pm in America/New_York (UTC-5)
+    val collectedTime = Instant.parse("2024-01-16T03:00:00Z")
+    val userId = insertUser(timeZone = ZoneId.of("America/New_York"))
+    insertOrganizationUser(userId = userId, role = Role.Admin)
+    switchToUser(userId)
+
+    val initial = store.create(accessionModel())
+    store.update(initial.copy(collectedTime = collectedTime))
+
+    assertEquals(
+        LocalDate.of(2024, 1, 15),
+        accessionsDao.fetchOneById(initial.id!!)?.collectedDate,
+    )
   }
 }

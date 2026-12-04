@@ -1,7 +1,6 @@
 package com.terraformation.backend.customer.db
 
 import com.terraformation.backend.RunsAsDatabaseUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.auth.currentUser
 import com.terraformation.backend.customer.model.DisclaimerModel
 import com.terraformation.backend.customer.model.TerrawareUser
@@ -17,16 +16,17 @@ import com.terraformation.backend.db.default_schema.tables.records.UserDisclaime
 import com.terraformation.backend.db.default_schema.tables.references.DISCLAIMERS
 import com.terraformation.backend.db.default_schema.tables.references.USER_DISCLAIMERS
 import java.time.Instant
-import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertAll
 import org.junit.jupiter.api.assertThrows
 import org.springframework.security.access.AccessDeniedException
 
 internal class DisclaimerStoreTest : DatabaseTest(), RunsAsDatabaseUser {
   override lateinit var user: TerrawareUser
 
-  private val clock = TestClock()
   private val store: DisclaimerStore by lazy {
     DisclaimerStore(clock, disclaimersDao, dslContext, userDisclaimersDao)
   }
@@ -243,14 +243,20 @@ internal class DisclaimerStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     }
 
     @Test
-    fun `returns empty list for no disclaimers`() {
-      insertUserGlobalRole(currentUser().userId, GlobalRole.SuperAdmin)
-      assertEquals(emptyList<DisclaimerModel>(), store.fetchAllDisclaimers())
-    }
-
-    @Test
-    fun `throws exception for non-super-admins`() {
-      assertThrows<AccessDeniedException> { store.fetchAllDisclaimers() }
+    fun `returns empty list for no disclaimers and requires super admin`() {
+      assertAll(
+          {
+            assertThrows<AccessDeniedException>("Not super admin") { store.fetchAllDisclaimers() }
+          },
+          {
+            insertUserGlobalRole(currentUser().userId, GlobalRole.SuperAdmin)
+            assertEquals(
+                emptyList<DisclaimerModel>(),
+                store.fetchAllDisclaimers(),
+                "No disclaimers",
+            )
+          },
+      )
     }
   }
 
@@ -333,14 +339,20 @@ internal class DisclaimerStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     }
 
     @Test
-    fun `throws disclaimer not found exception if disclaimer does not exist`() {
-      insertUserGlobalRole(currentUser().userId, GlobalRole.SuperAdmin)
-      assertThrows<DisclaimerNotFoundException> { store.fetchOneDisclaimer(DisclaimerId(-1)) }
-    }
-
-    @Test
-    fun `throws exception for non-super-admins`() {
-      assertThrows<AccessDeniedException> { store.fetchOneDisclaimer(DisclaimerId(-1)) }
+    fun `throws exception if disclaimer does not exist or user is not super admin`() {
+      assertAll(
+          {
+            assertThrows<AccessDeniedException>("Not super admin") {
+              store.fetchOneDisclaimer(DisclaimerId(-1))
+            }
+          },
+          {
+            insertUserGlobalRole(currentUser().userId, GlobalRole.SuperAdmin)
+            assertThrows<DisclaimerNotFoundException>("No such disclaimer") {
+              store.fetchOneDisclaimer(DisclaimerId(-1))
+            }
+          },
+      )
     }
   }
 

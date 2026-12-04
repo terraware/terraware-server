@@ -1,19 +1,46 @@
 package com.terraformation.backend.tracking.api
 
+import com.fasterxml.jackson.annotation.JsonInclude
+import com.terraformation.backend.api.ApiResponse200
+import com.terraformation.backend.api.ApiResponse413
 import com.terraformation.backend.api.ArbitraryJsonObject
+import com.terraformation.backend.api.ResponsePayload
 import com.terraformation.backend.api.SimpleSuccessResponsePayload
+import com.terraformation.backend.api.SuccessOrError
 import com.terraformation.backend.api.SuccessResponsePayload
 import com.terraformation.backend.api.TrackingEndpoint
+import com.terraformation.backend.db.UnvalidatedGeometryDeserializer
 import com.terraformation.backend.db.default_schema.OrganizationId
 import com.terraformation.backend.db.default_schema.ProjectId
 import com.terraformation.backend.db.default_schema.UserId
 import com.terraformation.backend.db.tracking.DraftPlantingSiteId
-import com.terraformation.backend.db.tracking.tables.records.DraftPlantingSitesRecord
+import com.terraformation.backend.db.tracking.DraftPlantingSiteType
+import com.terraformation.backend.db.tracking.DraftStratumId
+import com.terraformation.backend.db.tracking.DraftSubstratumId
+import com.terraformation.backend.gis.GeometryFileErrorCode
+import com.terraformation.backend.gis.GeometryFileException
+import com.terraformation.backend.gis.GeometryFileFormat
+import com.terraformation.backend.log.perClassLogger
+import com.terraformation.backend.tracking.DraftPlantingSiteService
 import com.terraformation.backend.tracking.db.DraftPlantingSiteStore
+import com.terraformation.backend.tracking.model.BoundaryFileModel
+import com.terraformation.backend.tracking.model.DraftPlantingSiteMap
+import com.terraformation.backend.tracking.model.DraftPlantingSiteMapConverter
+import com.terraformation.backend.tracking.model.DraftPlantingSiteModel
+import com.terraformation.backend.tracking.model.DraftStratumModel
+import com.terraformation.backend.tracking.model.DraftSubstratumModel
+import com.terraformation.backend.util.requirePolygonal
+import com.terraformation.backend.util.toMultiPolygon
+import com.terraformation.backend.util.toValidatedMultiPolygon
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.media.Schema
+import java.math.BigDecimal
 import java.time.Instant
 import java.time.ZoneId
+import org.locationtech.jts.geom.Geometry
+import org.locationtech.jts.geom.MultiPolygon
+import org.locationtech.jts.geom.Polygon
+import org.springframework.http.MediaType
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -21,51 +48,120 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestPart
 import org.springframework.web.bind.annotation.RestController
+import org.springframework.web.multipart.MaxUploadSizeExceededException
+import org.springframework.web.multipart.MultipartFile
+import tools.jackson.databind.annotation.JsonDeserialize
 
 @RequestMapping("/api/v1/tracking/draftSites")
 @RestController
 @TrackingEndpoint
 class DraftPlantingSitesController(
+    private val draftPlantingSiteMapConverter: DraftPlantingSiteMapConverter,
+    private val draftPlantingSiteService: DraftPlantingSiteService,
     private val draftPlantingSiteStore: DraftPlantingSiteStore,
 ) {
+  private val log = perClassLogger()
+
+  companion object {
+    const val MAX_BOUNDARY_FILE_SIZE_MB = 10L
+  }
+
   @GetMapping("/{id}")
   @Operation(summary = "Gets the details of a saved draft of a planting site.")
   fun getDraftPlantingSite(
       @PathVariable id: DraftPlantingSiteId
   ): GetDraftPlantingSiteResponsePayload {
-    return GetDraftPlantingSiteResponsePayload(draftPlantingSiteStore.fetchOneById(id))
+    val model = draftPlantingSiteStore.fetchOneById(id)
+
+    return GetDraftPlantingSiteResponsePayload(
+        DraftPlantingSitePayload(model, draftPlantingSiteMapConverter.generate(model.map))
+    )
   }
 
-  @Operation(summary = "Saves a draft of an in-progress planting site.")
+  @ApiResponse200
+  @Operation(
+      summary = "Saves a draft of an in-progress planting site.",
+      description =
+          "Invalid geometries such as self-intersecting polygons are repaired before saving. " +
+              "The map is saved even if it has other validation problems such as overlapping " +
+              "strata. Use the planting site validation endpoint to find them.",
+  )
   @PostMapping
   fun createDraftPlantingSite(
       @RequestBody payload: CreateDraftPlantingSiteRequestPayload
   ): CreateDraftPlantingSiteResponsePayload {
-    val record =
-        draftPlantingSiteStore.create(
-            data = payload.data,
-            description = payload.description,
-            name = payload.name,
-            numStrata = payload.numStrata ?: payload.numPlantingZones,
-            numSubstrata = payload.numSubstrata ?: payload.numPlantingSubzones,
-            organizationId = payload.organizationId,
-            projectId = payload.projectId,
-            timeZone = payload.timeZone,
-        )
+    payload.rejectDataWithTypedFields()
 
-    return CreateDraftPlantingSiteResponsePayload(record.id!!)
+    val map =
+        payload.data?.let { draftPlantingSiteMapConverter.parse(it) }
+            ?: payload.toMapModel()
+            ?: throw IllegalArgumentException("Site type is required when data is not supplied")
+
+    val model = draftPlantingSiteStore.create(payload.toModel(map))
+
+    return CreateDraftPlantingSiteResponsePayload(model.id!!)
   }
 
-  @Operation(summary = "Updates an existing draft of an in-progress planting site.")
+  @ApiResponse200
+  @Operation(
+      summary = "Updates an existing draft of an in-progress planting site.",
+      description =
+          "Invalid geometries such as self-intersecting polygons are repaired before saving. " +
+              "The map is saved even if it has other validation problems such as overlapping " +
+              "strata. Use the planting site validation endpoint to find them.",
+  )
   @PutMapping("/{id}")
   fun updateDraftPlantingSite(
       @PathVariable id: DraftPlantingSiteId,
       @RequestBody payload: UpdateDraftPlantingSiteRequestPayload,
   ): SimpleSuccessResponsePayload {
-    draftPlantingSiteStore.update(id, payload::applyTo)
+    payload.rejectDataWithTypedFields()
+
+    val dataMap = payload.data?.let { draftPlantingSiteMapConverter.parse(it) }
+
+    draftPlantingSiteStore.update(id) { existing ->
+      payload.applyTo(existing, dataMap ?: payload.toMapModel(existing))
+    }
 
     return SimpleSuccessResponsePayload()
+  }
+
+  @Operation(
+      summary = "Parses a boundary file for a draft planting site.",
+      description =
+          "Accepts KML (.kml), KMZ (.kmz), GeoJSON (.geojson or .json), or a ZIP containing " +
+              "one shapefile with matching .shp, .shx, .dbf, and .prj files. " +
+              "Returns the parsed geometry, original filename, detected format, number of " +
+              "separate polygons, and area in hectares on success. Content validation failures " +
+              "also return HTTP 200, with status error and a problems list instead of geometry.",
+  )
+  @ApiResponse200(
+      description =
+          "The file was processed. Check status for a parsed boundary or content validation problems."
+  )
+  @ApiResponse413(description = "The file exceeds the $MAX_BOUNDARY_FILE_SIZE_MB MB limit.")
+  @PostMapping("/boundaryFile", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
+  fun parseDraftPlantingSiteBoundary(
+      @RequestPart("file") file: MultipartFile,
+  ): ParseDraftPlantingSiteBoundaryResponsePayload {
+    val maxFileSize = MAX_BOUNDARY_FILE_SIZE_MB * 1024 * 1024
+    if (file.size > maxFileSize) {
+      throw MaxUploadSizeExceededException(maxFileSize)
+    }
+
+    return try {
+      val model = draftPlantingSiteService.parseBoundaryFile(file.bytes, file.originalFilename)
+      ParseDraftPlantingSiteBoundaryResponsePayload(model)
+    } catch (e: GeometryFileException) {
+      log.debug("Boundary file validation failed: ${e.code}", e)
+      ParseDraftPlantingSiteBoundaryResponsePayload(
+          filename = file.originalFilename ?: "",
+          status = SuccessOrError.Error,
+          problems = listOf(BoundaryFileProblemPayload(e.code)),
+      )
+    }
   }
 
   @DeleteMapping("/{id}")
@@ -79,137 +175,315 @@ class DraftPlantingSitesController(
 
 // response payload
 data class DraftPlantingSitePayload(
-    @Schema(
-        description =
-            "ID of the user who created this draft. Only that user is allowed to modify or " +
-                "delete the draft."
-    )
+    @Schema(oneOf = [MultiPolygon::class, Polygon::class]) //
+    val boundary: Geometry?,
+    val boundarySource: String?,
+    @Schema(description = "ID of the user who created this draft.") //
     val createdBy: UserId,
     val createdTime: Instant,
     @Schema(
         description =
-            "In-progress state of the draft. This includes map data and other information needed " +
-                "by the client. It is treated as opaque data by the server."
+            "In-progress state of the draft, including its map, in the legacy JSON format. " +
+                "Deprecated: use the typed fields instead.",
+        deprecated = true,
     )
     val data: ArbitraryJsonObject,
     val description: String?,
+    @Schema(oneOf = [MultiPolygon::class, Polygon::class]) //
+    val exclusion: Geometry?,
     val id: DraftPlantingSiteId,
     val modifiedTime: Instant,
     val name: String,
-    @Schema(
-        description =
-            "If the user has started defining strata, the number of strata defined so far."
-    )
+    @Schema(description = "Number of strata in the draft.") //
     val numStrata: Int?,
-    @Schema(
-        description =
-            "If the user has started defining substrata, the number of substrata defined so far."
-    )
+    @Schema(description = "Number of substrata in the draft.") //
     val numSubstrata: Int?,
     val organizationId: OrganizationId,
     @Schema(description = "If the draft is associated with a project, its ID.")
     val projectId: ProjectId?,
+    val siteEditStep: String?,
+    val siteType: DraftPlantingSiteType,
+    val strata: List<DraftStratumPayload>,
     val timeZone: ZoneId?,
 ) {
   constructor(
-      record: DraftPlantingSitesRecord
+      model: DraftPlantingSiteModel,
+      data: ArbitraryJsonObject,
   ) : this(
-      createdBy = record.createdBy!!,
-      createdTime = record.createdTime!!,
-      data = record.data!!,
-      description = record.description,
-      id = record.id!!,
-      modifiedTime = record.modifiedTime!!,
-      name = record.name!!,
-      numStrata = record.numSubstrata,
-      numSubstrata = record.numSubstrata,
-      organizationId = record.organizationId!!,
-      projectId = record.projectId,
-      timeZone = record.timeZone,
+      boundary = model.map.boundary,
+      boundarySource = model.map.boundarySource,
+      createdBy = model.createdBy!!,
+      createdTime = model.createdTime!!,
+      data = data,
+      description = model.description,
+      exclusion = model.map.exclusion,
+      id = model.id!!,
+      modifiedTime = model.modifiedTime!!,
+      name = model.name,
+      numStrata = model.numStrata,
+      numSubstrata = model.numSubstrata,
+      organizationId = model.organizationId,
+      projectId = model.projectId,
+      siteEditStep = model.map.siteEditStep,
+      siteType = model.map.siteType,
+      strata = model.map.strata.map { DraftStratumPayload(it) },
+      timeZone = model.timeZone,
+  )
+}
+
+data class DraftSubstratumPayload(
+    val id: DraftSubstratumId?,
+    @JsonDeserialize(using = UnvalidatedGeometryDeserializer::class)
+    @Schema(oneOf = [MultiPolygon::class, Polygon::class])
+    val boundary: Geometry,
+    val name: String,
+) {
+  constructor(model: DraftSubstratumModel) : this(model.id, model.boundary, model.name)
+
+  fun toModel(): DraftSubstratumModel {
+    return DraftSubstratumModel(
+        boundary = boundary.requirePolygonal("Substratum boundaries").toMultiPolygon(),
+        id = id,
+        name = name,
+    )
+  }
+}
+
+data class DraftStratumPayload(
+    val id: DraftStratumId?,
+    @JsonDeserialize(using = UnvalidatedGeometryDeserializer::class)
+    @Schema(oneOf = [MultiPolygon::class, Polygon::class])
+    val boundary: Geometry,
+    val initialPlantingDensity: BigDecimal,
+    val name: String,
+    val substrata: List<DraftSubstratumPayload>,
+) {
+  constructor(
+      model: DraftStratumModel
+  ) : this(
+      id = model.id,
+      boundary = model.boundary,
+      initialPlantingDensity = model.initialPlantingDensity,
+      name = model.name,
+      substrata = model.substrata.map { DraftSubstratumPayload(it) },
   )
 
-  @Deprecated("Use numSubstrata instead.")
-  val numPlantingSubzones: Int?
-    get() = numSubstrata
-
-  @Deprecated("Use numStrata instead.")
-  val numPlantingZones: Int?
-    get() = numStrata
+  fun toModel(): DraftStratumModel {
+    return DraftStratumModel(
+        boundary = boundary.requirePolygonal("Stratum boundaries").toMultiPolygon(),
+        id = id,
+        initialPlantingDensity = initialPlantingDensity,
+        name = name,
+        substrata = substrata.map { it.toModel() },
+    )
+  }
 }
+
+private const val DATA_DESCRIPTION =
+    "In-progress state of the draft, including its map, in the legacy JSON format. " +
+        "Deprecated: use the typed fields instead. If this is supplied, the typed map fields " +
+        "must be omitted and the map is saved without validation."
 
 data class GetDraftPlantingSiteResponsePayload(val site: DraftPlantingSitePayload) :
-    SuccessResponsePayload {
-  constructor(record: DraftPlantingSitesRecord) : this(DraftPlantingSitePayload(record))
-}
+    SuccessResponsePayload
 
 data class CreateDraftPlantingSiteRequestPayload(
     @Schema(
         description =
-            "In-progress state of the draft. This includes map data and other information needed " +
-                "by the client. It is treated as opaque data by the server."
+            "Boundary of the site. Polygons are stored as MultiPolygons. Not allowed if data is supplied.",
+        oneOf = [MultiPolygon::class, Polygon::class],
     )
-    val data: ArbitraryJsonObject,
+    @JsonDeserialize(using = UnvalidatedGeometryDeserializer::class)
+    val boundary: Geometry? = null,
+    @Schema(description = "Not allowed if data is supplied.") val boundarySource: String? = null,
+    @Schema(deprecated = true, description = DATA_DESCRIPTION)
+    val data: ArbitraryJsonObject? = null,
     val description: String?,
+    @Schema(
+        description = "Exclusion area. Not allowed if data is supplied.",
+        oneOf = [MultiPolygon::class, Polygon::class],
+    )
+    @JsonDeserialize(using = UnvalidatedGeometryDeserializer::class)
+    val exclusion: Geometry? = null,
     val name: String,
-    @Schema(description = "Use numSubstrata instead", deprecated = true)
-    val numPlantingSubzones: Int?,
-    @Schema(description = "Use numStrata instead", deprecated = true) //
-    val numPlantingZones: Int?,
-    @Schema(
-        description =
-            "If the user has started defining strata, the number of strata defined so far."
-    )
+    @Schema(deprecated = true, description = "Ignored; the server computes this.")
     val numStrata: Int?,
-    @Schema(
-        description =
-            "If the user has started defining substrata, the number of substrata defined " +
-                "so far."
-    )
+    @Schema(deprecated = true, description = "Ignored; the server computes this.")
     val numSubstrata: Int?,
     val organizationId: OrganizationId,
     @Schema(description = "If the draft is associated with a project, its ID.")
     val projectId: ProjectId?,
+    @Schema(description = "Not allowed if data is supplied.") val siteEditStep: String? = null,
+    @Schema(description = "Required if data is not supplied.")
+    val siteType: DraftPlantingSiteType? = null,
+    @Schema(
+        description =
+            "Strata and substrata. Not allowed if data is supplied. Must be empty or omitted for " +
+                "Simple sites."
+    )
+    val strata: List<DraftStratumPayload>? = null,
     val timeZone: ZoneId?,
-)
+) {
+  fun rejectDataWithTypedFields() {
+    if (
+        data != null &&
+            (boundary != null ||
+                boundarySource != null ||
+                exclusion != null ||
+                siteEditStep != null ||
+                siteType != null ||
+                strata != null)
+    ) {
+      throw IllegalArgumentException("Send either data or typed fields, not both")
+    }
+  }
+
+  fun toModel(map: DraftPlantingSiteMap): DraftPlantingSiteModel {
+    return DraftPlantingSiteModel(
+        description = description,
+        id = null,
+        map = map,
+        name = name,
+        organizationId = organizationId,
+        projectId = projectId,
+        timeZone = timeZone,
+    )
+  }
+
+  fun toMapModel(): DraftPlantingSiteMap? {
+    return siteType?.let { type ->
+      DraftPlantingSiteMap(
+          siteType = type,
+          siteEditStep = siteEditStep,
+          boundarySource = boundarySource,
+          boundary = boundary?.toValidatedMultiPolygon("Planting site boundary"),
+          exclusion = exclusion?.toValidatedMultiPolygon("Exclusion area"),
+          strata = strata?.map { it.toModel() } ?: emptyList(),
+      )
+    }
+  }
+}
 
 data class CreateDraftPlantingSiteResponsePayload(val id: DraftPlantingSiteId) :
     SuccessResponsePayload
 
+@JsonInclude(JsonInclude.Include.NON_NULL)
+@Schema(
+    description =
+        "A parsed boundary or a content validation failure. Geometry and metadata are present only when status is ok; problems are present only when status is error."
+)
+data class ParseDraftPlantingSiteBoundaryResponsePayload(
+    @Schema(description = "Area of the returned polygons in hectares, excluding holes.")
+    val areaHa: BigDecimal? = null,
+    @Schema(
+        description =
+            "Original filename of the uploaded file, or empty if no filename was supplied."
+    )
+    val filename: String,
+    @Schema(
+        description =
+            "Detected format of the parsed contents. A ZIP containing KML is reported as KMZ; " +
+                "a ZIP containing a shapefile is reported as Shapefile."
+    )
+    val format: GeometryFileFormat? = null,
+    val geometry: Geometry? = null,
+    @Schema(description = "Number of separate polygons after overlapping polygons are combined.")
+    val numPolygons: Int? = null,
+    @Schema(
+        description =
+            "One content validation problem. Omitted on success; clients translate the code into a message in the user's language."
+    )
+    val problems: List<BoundaryFileProblemPayload>? = null,
+    override val status: SuccessOrError,
+) : ResponsePayload {
+  constructor(
+      model: BoundaryFileModel
+  ) : this(
+      areaHa = model.areaHa,
+      filename = model.filename,
+      format = model.format,
+      geometry = model.geometry,
+      numPolygons = model.numPolygons,
+      status = SuccessOrError.Ok,
+  )
+}
+
+data class BoundaryFileProblemPayload(val code: GeometryFileErrorCode)
+
 data class UpdateDraftPlantingSiteRequestPayload(
     @Schema(
         description =
-            "In-progress state of the draft. This includes map data and other information needed " +
-                "by the client. It is treated as opaque data by the server."
+            "Boundary of the site. Polygons are stored as MultiPolygons. Not allowed if data is " +
+                "supplied. If data is not supplied, the typed map fields replace the stored map " +
+                "entirely, so omitted fields are cleared.",
+        oneOf = [MultiPolygon::class, Polygon::class],
     )
-    val data: ArbitraryJsonObject,
+    @JsonDeserialize(using = UnvalidatedGeometryDeserializer::class)
+    val boundary: Geometry? = null,
+    @Schema(description = "Not allowed if data is supplied.") val boundarySource: String? = null,
+    @Schema(deprecated = true, description = DATA_DESCRIPTION)
+    val data: ArbitraryJsonObject? = null,
     val description: String?,
+    @Schema(
+        description = "Exclusion area. Not allowed if data is supplied.",
+        oneOf = [MultiPolygon::class, Polygon::class],
+    )
+    @JsonDeserialize(using = UnvalidatedGeometryDeserializer::class)
+    val exclusion: Geometry? = null,
     val name: String,
-    @Schema(description = "Use numSubstrata instead", deprecated = true)
-    val numPlantingSubzones: Int?,
-    @Schema(description = "Use numStrata instead", deprecated = true) //
-    val numPlantingZones: Int?,
-    @Schema(
-        description =
-            "If the user has started defining strata, the number of strata defined so far."
-    )
+    @Schema(deprecated = true, description = "Ignored; the server computes this.")
     val numStrata: Int?,
-    @Schema(
-        description =
-            "If the user has started defining substrata, the number of substrata defined " +
-                "so far."
-    )
+    @Schema(deprecated = true, description = "Ignored; the server computes this.")
     val numSubstrata: Int?,
     @Schema(description = "If the draft is associated with a project, its ID.")
     val projectId: ProjectId?,
+    @Schema(description = "Not allowed if data is supplied.") val siteEditStep: String? = null,
+    @Schema(
+        description =
+            "Not allowed if data is supplied. If omitted, the stored site type is kept. The site " +
+                "type of an existing draft cannot be changed."
+    )
+    val siteType: DraftPlantingSiteType? = null,
+    @Schema(
+        description =
+            "Strata and substrata. Not allowed if data is supplied. Existing strata and " +
+                "substrata are matched by ID; those that are omitted are deleted."
+    )
+    val strata: List<DraftStratumPayload>? = null,
     val timeZone: ZoneId?,
 ) {
-  fun applyTo(record: DraftPlantingSitesRecord) {
-    record.data = data
-    record.description = description
-    record.name = name
-    record.numSubstrata = numSubstrata ?: numPlantingSubzones
-    record.numStrata = numStrata ?: numPlantingZones
-    record.projectId = projectId
-    record.timeZone = timeZone
+  fun rejectDataWithTypedFields() {
+    if (
+        data != null &&
+            (boundary != null ||
+                boundarySource != null ||
+                exclusion != null ||
+                siteEditStep != null ||
+                siteType != null ||
+                strata != null)
+    ) {
+      throw IllegalArgumentException("Send either data or typed fields, not both")
+    }
+  }
+
+  fun toMapModel(existing: DraftPlantingSiteModel): DraftPlantingSiteMap {
+    return DraftPlantingSiteMap(
+        siteType = siteType ?: existing.map.siteType,
+        siteEditStep = siteEditStep,
+        boundarySource = boundarySource,
+        boundary = boundary?.toValidatedMultiPolygon("Planting site boundary"),
+        exclusion = exclusion?.toValidatedMultiPolygon("Exclusion area"),
+        strata = strata?.map { it.toModel() } ?: emptyList(),
+    )
+  }
+
+  fun applyTo(model: DraftPlantingSiteModel, map: DraftPlantingSiteMap): DraftPlantingSiteModel {
+    return model.copy(
+        description = description,
+        map = map,
+        name = name,
+        projectId = projectId,
+        timeZone = timeZone,
+    )
   }
 }

@@ -1,7 +1,6 @@
 package com.terraformation.backend.customer.db
 
 import com.terraformation.backend.RunsAsUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.assertSetEquals
 import com.terraformation.backend.customer.model.InternalTagIds
 import com.terraformation.backend.customer.model.OrganizationModel
@@ -13,7 +12,10 @@ import com.terraformation.backend.db.default_schema.tables.pojos.OrganizationInt
 import com.terraformation.backend.mockUser
 import io.mockk.every
 import java.time.Instant
-import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Assertions.assertAll
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
@@ -24,7 +26,6 @@ import org.springframework.security.access.AccessDeniedException
 class InternalTagStoreTest : DatabaseTest(), RunsAsUser {
   override val user = mockUser()
 
-  private val clock = TestClock()
   private val store: InternalTagStore by lazy {
     InternalTagStore(clock, dslContext, internalTagsDao, organizationInternalTagsDao)
   }
@@ -151,7 +152,7 @@ class InternalTagStoreTest : DatabaseTest(), RunsAsUser {
       val organizationIdWithOneTag = insertOrganization(name = "One Tag")
       insertOrganizationInternalTag(tagId = InternalTagIds.Testing)
       val organizationIdWithTwoTags = insertOrganization(name = "Two Tags")
-      insertOrganizationInternalTag(tagId = InternalTagIds.Accelerator)
+      insertOrganizationInternalTag(tagId = InternalTagIds.Internal)
       insertOrganizationInternalTag(tagId = InternalTagIds.Reporter)
 
       val noTagsModel =
@@ -168,7 +169,7 @@ class InternalTagStoreTest : DatabaseTest(), RunsAsUser {
           mapOf(
               noTagsModel to emptySet(),
               oneTagModel to setOf(InternalTagIds.Testing),
-              twoTagsModel to setOf(InternalTagIds.Accelerator, InternalTagIds.Reporter),
+              twoTagsModel to setOf(InternalTagIds.Internal, InternalTagIds.Reporter),
           ),
           store.fetchAllOrganizationsWithTagIds(),
       )

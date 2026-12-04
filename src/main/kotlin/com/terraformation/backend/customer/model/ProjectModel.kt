@@ -1,6 +1,6 @@
 package com.terraformation.backend.customer.model
 
-import com.terraformation.backend.db.accelerator.CohortId
+import com.terraformation.backend.db.accelerator.AcceleratorPhase
 import com.terraformation.backend.db.default_schema.OrganizationId
 import com.terraformation.backend.db.default_schema.ProjectId
 import com.terraformation.backend.db.default_schema.UserId
@@ -10,7 +10,7 @@ import java.time.Instant
 import org.jooq.Record
 
 data class ProjectModel<ID : ProjectId?>(
-    val cohortId: CohortId? = null,
+    val botanicalCountryCode: String? = null,
     val countryCode: String? = null,
     val createdBy: UserId? = null,
     val createdTime: Instant? = null,
@@ -20,11 +20,12 @@ data class ProjectModel<ID : ProjectId?>(
     val modifiedTime: Instant? = null,
     val name: String,
     val organizationId: OrganizationId,
+    val phase: AcceleratorPhase? = null,
 ) {
   companion object {
     fun of(row: ProjectsRow): ExistingProjectModel {
       return ExistingProjectModel(
-          row.cohortId,
+          row.botanicalCountryCode,
           row.countryCode,
           row.createdBy,
           row.createdTime,
@@ -34,12 +35,13 @@ data class ProjectModel<ID : ProjectId?>(
           row.modifiedTime,
           row.name!!,
           row.organizationId!!,
+          row.phaseId,
       )
     }
 
     fun of(record: Record): ExistingProjectModel {
       return ExistingProjectModel(
-          cohortId = record[PROJECTS.COHORT_ID],
+          botanicalCountryCode = record[PROJECTS.BOTANICAL_COUNTRY_CODE],
           countryCode = record[PROJECTS.COUNTRY_CODE],
           createdBy = record[PROJECTS.CREATED_BY]!!,
           createdTime = record[PROJECTS.CREATED_TIME]!!,
@@ -49,6 +51,7 @@ data class ProjectModel<ID : ProjectId?>(
           modifiedTime = record[PROJECTS.MODIFIED_TIME]!!,
           name = record[PROJECTS.NAME]!!,
           organizationId = record[PROJECTS.ORGANIZATION_ID]!!,
+          phase = record[PROJECTS.PHASE_ID],
       )
     }
   }

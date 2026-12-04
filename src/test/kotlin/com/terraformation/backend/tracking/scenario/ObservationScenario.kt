@@ -2,13 +2,20 @@ package com.terraformation.backend.tracking.scenario
 
 import com.terraformation.backend.TestClock
 import com.terraformation.backend.TestEventPublisher
-import com.terraformation.backend.customer.db.ParentStore
+import com.terraformation.backend.customer.db.ParentFetcher
+import com.terraformation.backend.customer.model.SystemUser
 import com.terraformation.backend.db.DatabaseBackedTest
+import com.terraformation.backend.db.EntityLocker
 import com.terraformation.backend.db.IdentifierGenerator
+import com.terraformation.backend.db.LockService
 import com.terraformation.backend.db.default_schema.SpeciesId
+import com.terraformation.backend.db.default_schema.tables.daos.UsersDao
+import com.terraformation.backend.db.tracking.BiomassSpeciesId
 import com.terraformation.backend.db.tracking.MonitoringPlotHistoryId
 import com.terraformation.backend.db.tracking.MonitoringPlotId
 import com.terraformation.backend.db.tracking.ObservationId
+import com.terraformation.backend.db.tracking.ObservationState
+import com.terraformation.backend.db.tracking.ObservationType
 import com.terraformation.backend.db.tracking.PlantingSiteId
 import com.terraformation.backend.db.tracking.StratumId
 import com.terraformation.backend.db.tracking.SubstratumId
@@ -17,20 +24,26 @@ import com.terraformation.backend.db.tracking.tables.daos.ObservationPlotConditi
 import com.terraformation.backend.db.tracking.tables.daos.ObservationPlotsDao
 import com.terraformation.backend.db.tracking.tables.daos.ObservationRequestedSubstrataDao
 import com.terraformation.backend.db.tracking.tables.daos.ObservationsDao
-import com.terraformation.backend.db.tracking.tables.daos.PlantingSeasonsDao
 import com.terraformation.backend.db.tracking.tables.daos.PlantingSitesDao
 import com.terraformation.backend.db.tracking.tables.daos.StrataDao
 import com.terraformation.backend.db.tracking.tables.daos.SubstrataDao
+import com.terraformation.backend.db.tracking.tables.pojos.ObservationBiomassSpeciesRow
 import com.terraformation.backend.gis.CountryDetector
-import com.terraformation.backend.tracking.db.ObservationLocker
-import com.terraformation.backend.tracking.db.ObservationResultsStore
+import com.terraformation.backend.tracking.ObservationResultsRecalculator
+import com.terraformation.backend.tracking.db.ObservationRecalculationStore
+import com.terraformation.backend.tracking.db.ObservationResultsInvalidator
+import com.terraformation.backend.tracking.db.ObservationResultsStoreV2
 import com.terraformation.backend.tracking.db.ObservationStore
 import com.terraformation.backend.tracking.db.PlantingSiteStore
 import com.terraformation.backend.tracking.db.T0Store
 import com.terraformation.backend.tracking.event.MonitoringSpeciesTotalsEditedEvent
+import com.terraformation.backend.tracking.event.T0PlotDataAssignedEvent
+import com.terraformation.backend.tracking.event.T0StratumDataAssignedEvent
 import com.terraformation.backend.tracking.model.ObservationResultsDepth
+import com.terraformation.backend.util.GeometrySimplifier
 import java.time.temporal.ChronoUnit
 import org.jooq.Configuration
+import org.springframework.transaction.TransactionDefinition
 
 /**
  * Top-level element of the observation scenario testing DSL. This is intended to make it easy to
@@ -60,7 +73,8 @@ import org.jooq.Configuration
 class ObservationScenario(
     val clock: TestClock,
     val eventPublisher: TestEventPublisher,
-    val observationResultsStore: ObservationResultsStore,
+    val observationResultsStoreV2: ObservationResultsStoreV2,
+    val observationResultsRecalculator: ObservationResultsRecalculator,
     val observationStore: ObservationStore,
     val plantingSiteStore: PlantingSiteStore,
     val t0Store: T0Store,
@@ -71,49 +85,75 @@ class ObservationScenario(
         test: DatabaseBackedTest,
         registerListeners: Boolean = true,
         clock: TestClock = TestClock(),
+        entityLocker: EntityLocker = EntityLocker(test.dslContext),
         eventPublisher: TestEventPublisher = TestEventPublisher(),
+        geometrySimplifier: GeometrySimplifier = GeometrySimplifier(),
         identifierGenerator: IdentifierGenerator = IdentifierGenerator(clock, test.dslContext),
-        observationResultsStore: ObservationResultsStore = ObservationResultsStore(test.dslContext),
-        observationLocker: ObservationLocker = ObservationLocker(test.dslContext),
-        parentStore: ParentStore = ParentStore(test.dslContext),
+        observationResultsStoreV2: ObservationResultsStoreV2 =
+            ObservationResultsStoreV2(test.dslContext),
+        parentFetcher: ParentFetcher = ParentFetcher(test.dslContext),
         configuration: Configuration = test.dslContext.configuration(),
+        observationResultsInvalidator: ObservationResultsInvalidator =
+            ObservationResultsInvalidator(test.dslContext),
         observationStore: ObservationStore =
             ObservationStore(
                 clock,
                 test.dslContext,
+                entityLocker,
                 eventPublisher,
-                observationLocker,
+                ObservationResultsInvalidator(test.dslContext),
                 ObservationsDao(configuration),
                 ObservationPlotConditionsDao(configuration),
                 ObservationPlotsDao(configuration),
                 ObservationRequestedSubstrataDao(configuration),
-                parentStore,
+                parentFetcher,
             ),
         plantingSiteStore: PlantingSiteStore =
             PlantingSiteStore(
                 clock,
                 CountryDetector(),
                 test.dslContext,
+                entityLocker,
                 eventPublisher,
+                geometrySimplifier,
                 identifierGenerator,
                 MonitoringPlotsDao(configuration),
-                parentStore,
-                PlantingSeasonsDao(configuration),
+                parentFetcher,
                 PlantingSitesDao(configuration),
                 eventPublisher,
                 StrataDao(configuration),
                 SubstrataDao(configuration),
             ),
         t0Store: T0Store = T0Store(clock, test.dslContext, eventPublisher),
+        observationResultsRecalculator: ObservationResultsRecalculator =
+            ObservationResultsRecalculator(
+                    LockService(test.dslContext),
+                    observationResultsInvalidator,
+                    ObservationRecalculationStore(test.dslContext),
+                    SystemUser(UsersDao(configuration)),
+                    test.transactionManager,
+                )
+                .apply {
+                  siteTransactionPropagation = TransactionDefinition.PROPAGATION_REQUIRED
+                },
     ): ObservationScenario {
       if (registerListeners) {
         eventPublisher.register<MonitoringSpeciesTotalsEditedEvent> { t0Store.on(it) }
+        eventPublisher.register<T0PlotDataAssignedEvent> {
+          observationResultsInvalidator.on(it)
+          observationResultsRecalculator.recalculateAllSites()
+        }
+        eventPublisher.register<T0StratumDataAssignedEvent> {
+          observationResultsInvalidator.on(it)
+          observationResultsRecalculator.recalculateAllSites()
+        }
       }
 
       return ObservationScenario(
           clock,
           eventPublisher,
-          observationResultsStore,
+          observationResultsStoreV2,
+          observationResultsRecalculator,
           observationStore,
           plantingSiteStore,
           t0Store,
@@ -131,13 +171,22 @@ class ObservationScenario(
   val monitoringPlotIds = mutableMapOf<Long, MonitoringPlotId>()
   val monitoringPlotSubstratumIds = mutableMapOf<MonitoringPlotId, SubstratumId>()
   val observationIds = mutableMapOf<Int, ObservationId>()
+  val biomassSpecies = mutableMapOf<Pair<ObservationId, Int>, ObservationBiomassSpeciesRow>()
   val speciesIds = mutableMapOf<Int, SpeciesId>()
   val stratumIds = mutableMapOf<Int, StratumId>()
+  val substratumIds = mutableMapOf<Int, SubstratumId>()
   lateinit var plantingSiteId: PlantingSiteId
+
+  fun expectStoredResults(observation: Int, init: ExpectedStoredResultsStep.() -> Unit) =
+      initChild(ExpectedStoredResultsStep(this, observation), init)
+
+  fun populatePendingResults(observation: Int) =
+      populateStoredResults(observation, pending = true) { populatePendingResults() }
 
   fun expectResults(
       observation: Int,
       baseline: ExpectedSiteResultStep? = null,
+      depth: ObservationResultsDepth = ObservationResultsDepth.Plant,
       init: ExpectedSiteResultStep.() -> Unit,
   ): ExpectedSiteResultStep {
     val observationId =
@@ -149,8 +198,9 @@ class ObservationScenario(
         ExpectedSiteResultStep(
             this,
             observation,
-            observationResultsStore.fetchOneById(observationId, ObservationResultsDepth.Plant),
+            observationResultsStoreV2.fetchOneById(observationId, depth),
             baseline = baseline,
+            depth = depth,
         ),
         init,
     )
@@ -160,13 +210,22 @@ class ObservationScenario(
       observation: Int,
       baseline: ExpectedSiteResultStep,
   ): ExpectedSiteResultStep {
-    return expectResults(observation, baseline) {}
+    return expectResults(observation, baseline, depth = baseline.depth) {}
   }
 
   fun observation(
       number: Int,
+      type: ObservationType = ObservationType.Monitoring,
+      isAdHoc: Boolean = false,
+      recalculate: Boolean = true,
+      initialState: ObservationState = ObservationState.InProgress,
       init: ObservationCompletedStep.() -> Unit,
-  ) = initChild(ObservationCompletedStep(this, number), init).andAdvanceClock()
+  ) =
+      initChild(
+              ObservationCompletedStep(this, number, type, isAdHoc, recalculate, initialState),
+              init,
+          )
+          .andAdvanceClock()
 
   fun observationEdited(number: Int, init: ObservationEditedStep.() -> Unit) =
       initChild(ObservationEditedStep(this, this, number), init).andAdvanceClock()
@@ -182,9 +241,18 @@ class ObservationScenario(
   fun t0DensitySet(init: T0DensitySetStep.() -> Unit) =
       initChild(T0DensitySetStep(this), init).andAdvanceClock()
 
+  fun populateStoredResults(
+      observation: Int,
+      pending: Boolean = false,
+      init: PopulateStoredResultsStep.() -> Unit,
+  ) = initChild(PopulateStoredResultsStep(this, observation, pending), init)
+
   fun getOrInsertSpecies(number: Int): SpeciesId {
     return speciesIds.getOrPut(number) { test.insertSpecies("Species $number") }
   }
+
+  fun getBiomassSpeciesId(observation: Int, number: Int): BiomassSpeciesId =
+      biomassSpecies.getValue(observationIds.getValue(observation) to number).id!!
 
   fun getMonitoringPlotId(number: Long): MonitoringPlotId =
       monitoringPlotIds[number]

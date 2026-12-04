@@ -2,26 +2,43 @@ package com.terraformation.backend.tracking.api
 
 import com.fasterxml.jackson.annotation.JsonInclude
 import com.terraformation.backend.api.ApiResponse200
+import com.terraformation.backend.api.ApiResponse200Svg
+import com.terraformation.backend.api.ApiResponse400
+import com.terraformation.backend.api.ApiResponse404
 import com.terraformation.backend.api.ApiResponse409
 import com.terraformation.backend.api.SimpleSuccessResponsePayload
 import com.terraformation.backend.api.SuccessResponsePayload
 import com.terraformation.backend.api.TrackingEndpoint
+import com.terraformation.backend.api.toResponseEntity
+import com.terraformation.backend.db.PlantingSiteHasNoBoundaryException
+import com.terraformation.backend.db.UnvalidatedGeometryDeserializer
 import com.terraformation.backend.db.default_schema.OrganizationId
 import com.terraformation.backend.db.default_schema.ProjectId
 import com.terraformation.backend.db.default_schema.SpeciesId
+import com.terraformation.backend.db.default_schema.UserId
 import com.terraformation.backend.db.tracking.MonitoringPlotHistoryId
 import com.terraformation.backend.db.tracking.MonitoringPlotId
 import com.terraformation.backend.db.tracking.ObservationId
-import com.terraformation.backend.db.tracking.PlantingSeasonId
+import com.terraformation.backend.db.tracking.ObservationState
+import com.terraformation.backend.db.tracking.ObservationType
 import com.terraformation.backend.db.tracking.PlantingSiteHistoryId
 import com.terraformation.backend.db.tracking.PlantingSiteId
+import com.terraformation.backend.db.tracking.PlotPrecisionLevel
 import com.terraformation.backend.db.tracking.StratumHistoryId
 import com.terraformation.backend.db.tracking.StratumId
 import com.terraformation.backend.db.tracking.SubstratumHistoryId
 import com.terraformation.backend.db.tracking.SubstratumId
+import com.terraformation.backend.file.MEDIA_TYPE_SVG
+import com.terraformation.backend.file.SizedInputStream
+import com.terraformation.backend.tracking.ObservationResultsRecalculator
+import com.terraformation.backend.tracking.PlantingSiteMapEditService
+import com.terraformation.backend.tracking.PlantingSiteMapExportService
+import com.terraformation.backend.tracking.PlantingSiteMapFormat
+import com.terraformation.backend.tracking.PlantingSiteMapLayer
 import com.terraformation.backend.tracking.PlantingSiteService
+import com.terraformation.backend.tracking.db.ObservationStore
+import com.terraformation.backend.tracking.db.PlantingSiteMapInvalidException
 import com.terraformation.backend.tracking.db.PlantingSiteStore
-import com.terraformation.backend.tracking.model.ExistingPlantingSeasonModel
 import com.terraformation.backend.tracking.model.ExistingPlantingSiteModel
 import com.terraformation.backend.tracking.model.ExistingStratumModel
 import com.terraformation.backend.tracking.model.ExistingSubstratumModel
@@ -31,28 +48,46 @@ import com.terraformation.backend.tracking.model.NewPlantingSiteModel
 import com.terraformation.backend.tracking.model.NewStratumModel
 import com.terraformation.backend.tracking.model.NewSubstratumModel
 import com.terraformation.backend.tracking.model.PlantingSiteDepth
+import com.terraformation.backend.tracking.model.PlantingSiteHistoryEventModel
+import com.terraformation.backend.tracking.model.PlantingSiteHistoryEventType
 import com.terraformation.backend.tracking.model.PlantingSiteHistoryModel
+import com.terraformation.backend.tracking.model.PlantingSiteMapEditModel
 import com.terraformation.backend.tracking.model.PlantingSiteModel
 import com.terraformation.backend.tracking.model.PlantingSiteReportedPlantTotals
 import com.terraformation.backend.tracking.model.PlantingSiteValidationFailure
 import com.terraformation.backend.tracking.model.PlantingSiteValidationFailureType
 import com.terraformation.backend.tracking.model.StratumHistoryModel
+import com.terraformation.backend.tracking.model.StratumMapEditModel
 import com.terraformation.backend.tracking.model.StratumModel
+import com.terraformation.backend.tracking.model.StratumPlotCounts
 import com.terraformation.backend.tracking.model.SubstratumHistoryModel
+import com.terraformation.backend.tracking.model.SubstratumMapEditModel
 import com.terraformation.backend.tracking.model.SubstratumModel
-import com.terraformation.backend.tracking.model.UpdatedPlantingSeasonModel
+import com.terraformation.backend.util.GeometrySvgRenderer
+import com.terraformation.backend.util.fixIfNeeded
+import com.terraformation.backend.util.requirePolygonal
 import com.terraformation.backend.util.toMultiPolygon
+import com.terraformation.backend.util.toValidatedMultiPolygon
 import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.media.ArraySchema
+import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.Schema
+import io.swagger.v3.oas.annotations.responses.ApiResponse
 import jakarta.ws.rs.BadRequestException
+import java.io.ByteArrayOutputStream
 import java.math.BigDecimal
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import org.locationtech.jts.geom.Geometry
 import org.locationtech.jts.geom.MultiPolygon
 import org.locationtech.jts.geom.Polygon
+import org.springframework.core.io.InputStreamResource
+import org.springframework.http.ContentDisposition
+import org.springframework.http.MediaType
+import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -61,12 +96,28 @@ import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
+import org.springframework.web.bind.annotation.ResponseBody
 import org.springframework.web.bind.annotation.RestController
+import tools.jackson.databind.annotation.JsonDeserialize
+
+/** Largest thumbnail canvas the server will render, to keep a single request cheap. */
+private const val MAX_THUMBNAIL_SIZE = 4096
+
+/**
+ * Repairs an invalid geometry, or returns null if nothing is left once it's repaired, e.g., a
+ * polygon whose vertices are all on the same line.
+ */
+private fun Geometry.fixIfNeededOrNull(): Geometry? = fixIfNeeded().takeUnless { it.isEmpty }
 
 @RequestMapping("/api/v1/tracking/sites")
 @RestController
 @TrackingEndpoint
 class PlantingSitesController(
+    private val geometrySvgRenderer: GeometrySvgRenderer,
+    private val observationResultsRecalculator: ObservationResultsRecalculator,
+    private val observationStore: ObservationStore,
+    private val plantingSiteMapEditService: PlantingSiteMapEditService,
+    private val plantingSiteMapExportService: PlantingSiteMapExportService,
     private val plantingSiteStore: PlantingSiteStore,
     private val plantingSiteService: PlantingSiteService,
 ) {
@@ -86,17 +137,24 @@ class PlantingSitesController(
           defaultValue = "false",
       )
       full: Boolean?,
+      @RequestParam
+      @Schema(
+          description =
+              "include the plantingZones variable in the response. Only used for backwards compatibility; should be false in all new calls of it."
+      )
+      includeZones: Boolean? = true,
+      @RequestParam(defaultValue = "true") simplified: Boolean? = true,
   ): ListPlantingSitesResponsePayload {
     val depth = if (full == true) PlantingSiteDepth.Plot else PlantingSiteDepth.Site
     val models =
         if (projectId != null) {
-          plantingSiteStore.fetchSitesByProjectId(projectId, depth)
+          plantingSiteStore.fetchSitesByProjectId(projectId, depth, simplified ?: true)
         } else if (organizationId != null) {
-          plantingSiteStore.fetchSitesByOrganizationId(organizationId, depth)
+          plantingSiteStore.fetchSitesByOrganizationId(organizationId, depth, simplified ?: true)
         } else {
           throw BadRequestException("One of organizationId or projectId must be specified")
         }
-    val payloads = models.map { PlantingSitePayload(it) }
+    val payloads = models.map { PlantingSitePayload(it, includeZones ?: true) }
     return ListPlantingSitesResponsePayload(payloads)
   }
 
@@ -106,29 +164,196 @@ class PlantingSitesController(
       description = "Includes information about the site's strata and substrata.",
   )
   fun getPlantingSite(
-      @PathVariable("id") id: PlantingSiteId,
+      @PathVariable id: PlantingSiteId,
+      @RequestParam
+      @Schema(
+          description =
+              "include the plantingZones variable in the response. Only used for backwards compatibility; should be false in all new calls of it."
+      )
+      includeZones: Boolean? = true,
+      @RequestParam(defaultValue = "true") simplified: Boolean? = true,
   ): GetPlantingSiteResponsePayload {
-    val model = plantingSiteStore.fetchSiteById(id, PlantingSiteDepth.Plot)
-    return GetPlantingSiteResponsePayload(PlantingSitePayload(model))
+    val model = plantingSiteStore.fetchSiteById(id, PlantingSiteDepth.Plot, simplified ?: true)
+    return GetPlantingSiteResponsePayload(PlantingSitePayload(model, includeZones ?: true))
+  }
+
+  @Operation(
+      summary = "Get whether a survival rate recalculation is in progress for a planting site"
+  )
+  @GetMapping("/{id}/calculationInProgress")
+  fun getSurvivalRateCalculationInProgress(
+      @PathVariable id: PlantingSiteId,
+  ): GetSurvivalRateCalculationInProgressResponsePayload {
+    val calculationInProgress = observationStore.fetchSurvivalRateCalculationInProgress(id)
+
+    return GetSurvivalRateCalculationInProgressResponsePayload(calculationInProgress)
+  }
+
+  @Operation(
+      summary = "Completes any pending survival rate recalculation for a planting site",
+      description =
+          "Recalculates all of the planting site's observation results that are pending " +
+              "recalculation, and waits for the recalculation to finish. If a recalculation is " +
+              "already running, waits for it and then recalculates anything still pending. " +
+              "This can take a while for large planting sites.",
+  )
+  @PostMapping("/{id}/completeSurvivalRateCalculation")
+  fun completeSurvivalRateCalculation(
+      @PathVariable id: PlantingSiteId,
+      @Parameter(
+          description =
+              "Maximum number of seconds to wait for the recalculation to finish. Defaults to 600."
+      )
+      @RequestParam
+      maxWaitSeconds: Int? = null,
+  ): GetSurvivalRateCalculationInProgressResponsePayload {
+    if (maxWaitSeconds != null && maxWaitSeconds <= 0) {
+      throw IllegalArgumentException("maxWaitSeconds must be greater than 0")
+    }
+
+    observationResultsRecalculator.completeSiteRecalculation(
+        id,
+        maxWaitSeconds?.let { Duration.ofSeconds(it.toLong()) },
+    )
+
+    return GetSurvivalRateCalculationInProgressResponsePayload(
+        observationStore.fetchSurvivalRateCalculationInProgress(id)
+    )
   }
 
   @GetMapping("/{id}/history")
-  @Operation(summary = "Lists all older versions of a planting site.")
-  fun listPlantingSiteHistories(
-      @PathVariable("id") id: PlantingSiteId,
-  ): ListPlantingSiteHistoriesResponsePayload {
-    val models = plantingSiteStore.fetchSiteHistories(id, PlantingSiteDepth.Plot)
-    return ListPlantingSiteHistoriesResponsePayload(models.map { PlantingSiteHistoryPayload(it) })
+  @Operation(
+      summary = "Lists the changes to a planting site's map.",
+      description =
+          "The earliest version of the map is reported as the site's creation; later versions " +
+              "are reported as edits. Events are returned newest first. Sites that have never " +
+              "had a map have no events.",
+  )
+  fun listPlantingSiteHistoryEvents(
+      @PathVariable id: PlantingSiteId
+  ): ListPlantingSiteHistoryEventsResponsePayload {
+    val events = plantingSiteStore.fetchSiteHistoryEvents(id)
+    return ListPlantingSiteHistoryEventsResponsePayload(
+        events.map { PlantingSiteHistoryEventPayload(it) }
+    )
   }
 
   @GetMapping("/{id}/history/{historyId}")
   @Operation(summary = "Gets information about an older version of a planting site.")
   fun getPlantingSiteHistory(
-      @PathVariable("id") id: PlantingSiteId,
-      @PathVariable("historyId") historyId: PlantingSiteHistoryId,
+      @PathVariable id: PlantingSiteId,
+      @PathVariable historyId: PlantingSiteHistoryId,
+      @RequestParam(defaultValue = "true") simplified: Boolean? = true,
   ): GetPlantingSiteHistoryResponsePayload {
-    val model = plantingSiteStore.fetchSiteHistoryById(id, historyId, PlantingSiteDepth.Plot)
+    val model =
+        plantingSiteStore.fetchSiteHistoryById(
+            id,
+            historyId,
+            PlantingSiteDepth.Plot,
+            simplified ?: true,
+        )
     return GetPlantingSiteHistoryResponsePayload(PlantingSiteHistoryPayload(model))
+  }
+
+  @ApiResponse(
+      content =
+          [
+              Content(
+                  mediaType = "application/zip",
+                  schema = Schema(format = "binary", type = "string"),
+              ),
+              Content(
+                  mediaType = "application/vnd.google-earth.kml+xml",
+                  schema = Schema(format = "binary", type = "string"),
+              ),
+          ],
+      responseCode = "200",
+  )
+  @GetMapping("/{id}/history/{historyId}/download")
+  @ApiResponse409("The planting site map version is incomplete.")
+  @Operation(summary = "Downloads a planting site map version.")
+  fun downloadPlantingSiteMap(
+      @PathVariable id: PlantingSiteId,
+      @PathVariable historyId: PlantingSiteHistoryId,
+      @RequestParam format: PlantingSiteMapFormat,
+  ): ResponseEntity<InputStreamResource> =
+      plantingSiteMapDownload(
+          "planting-site-$id-version-$historyId",
+          format,
+          plantingSiteMapExportService.fetchLayers(id, historyId),
+      )
+
+  @ApiResponse(
+      content =
+          [
+              Content(
+                  mediaType = "application/zip",
+                  schema = Schema(format = "binary", type = "string"),
+              ),
+              Content(
+                  mediaType = "application/vnd.google-earth.kml+xml",
+                  schema = Schema(format = "binary", type = "string"),
+              ),
+          ],
+      responseCode = "200",
+  )
+  @GetMapping("/{id}/download")
+  @ApiResponse409("The current planting site map is incomplete.")
+  @Operation(summary = "Downloads the current planting site map.")
+  fun downloadCurrentPlantingSiteMap(
+      @PathVariable id: PlantingSiteId,
+      @RequestParam format: PlantingSiteMapFormat,
+  ): ResponseEntity<InputStreamResource> =
+      plantingSiteMapDownload(
+          "planting-site-$id",
+          format,
+          plantingSiteMapExportService.fetchCurrentLayers(id),
+      )
+
+  private fun plantingSiteMapDownload(
+      basename: String,
+      format: PlantingSiteMapFormat,
+      layers: List<PlantingSiteMapLayer>,
+  ): ResponseEntity<InputStreamResource> {
+    val filename = "$basename.${format.extension}"
+    val contentType = MediaType.parseMediaType(format.mediaType)
+    val output = ByteArrayOutputStream()
+    plantingSiteMapExportService.write(format, layers, output)
+    val bytes = output.toByteArray()
+    return SizedInputStream(bytes.inputStream(), bytes.size.toLong(), contentType)
+        .toResponseEntity {
+          contentDisposition = ContentDisposition.attachment().filename(filename).build()
+        }
+  }
+
+  @ApiResponse200Svg
+  @ApiResponse409("The planting site does not have a boundary.")
+  @GetMapping("/{id}/thumbnail", produces = [MEDIA_TYPE_SVG])
+  @Operation(
+      summary = "Renders the outline of a planting site's boundary as an SVG image.",
+      description =
+          "The boundary is scaled to fit the requested canvas size with its aspect ratio " +
+              "preserved, so a site that is wider than it is tall will not fill the full height.",
+  )
+  @ResponseBody
+  fun getPlantingSiteThumbnail(
+      @PathVariable id: PlantingSiteId,
+      @RequestParam @Schema(minimum = "1", maximum = "4096") width: Int? = null,
+      @RequestParam @Schema(minimum = "1", maximum = "4096") height: Int? = null,
+  ): ResponseEntity<String> {
+    val canvasWidth = width ?: GeometrySvgRenderer.DEFAULT_SIZE
+    val canvasHeight = height ?: GeometrySvgRenderer.DEFAULT_SIZE
+
+    if (canvasWidth !in 1..MAX_THUMBNAIL_SIZE || canvasHeight !in 1..MAX_THUMBNAIL_SIZE) {
+      throw BadRequestException("Width and height must be between 1 and $MAX_THUMBNAIL_SIZE")
+    }
+
+    val site = plantingSiteStore.fetchSiteById(id, PlantingSiteDepth.Site, simplified = true)
+    val boundary = site.boundary ?: throw PlantingSiteHasNoBoundaryException(id)
+
+    return ResponseEntity.ok()
+        .contentType(MediaType.valueOf(MEDIA_TYPE_SVG))
+        .body(geometrySvgRenderer.render(boundary, canvasWidth, canvasHeight))
   }
 
   @GetMapping("/reportedPlants")
@@ -176,10 +401,12 @@ class PlantingSitesController(
   ): CreatePlantingSiteResponsePayload {
     payload.validate()
 
-    val plantingSeasons = payload.plantingSeasons?.map { it.toModel() } ?: emptyList()
+    val geometryProblems = payload.findInvalidGeometries()
+    if (geometryProblems.isNotEmpty()) {
+      throw PlantingSiteMapInvalidException(geometryProblems)
+    }
 
-    val model =
-        plantingSiteStore.createPlantingSite(payload.toModel(), plantingSeasons = plantingSeasons)
+    val model = plantingSiteStore.createPlantingSite(payload.toModel())
     return CreatePlantingSiteResponsePayload(model.id)
   }
 
@@ -190,8 +417,7 @@ class PlantingSitesController(
   ): ValidatePlantingSiteResponsePayload {
     payload.validate()
 
-    val problems = payload.toModel().validate()
-    val problemPayloads = problems?.map { PlantingSiteValidationProblemPayload(it) } ?: emptyList()
+    val problemPayloads = payload.findMapProblems().map { PlantingSiteValidationProblemPayload(it) }
 
     return ValidatePlantingSiteResponsePayload(
         isValid = problemPayloads.isEmpty(),
@@ -202,14 +428,95 @@ class PlantingSitesController(
   @Operation(summary = "Updates information about an existing planting site.")
   @PutMapping("/{id}")
   fun updatePlantingSite(
-      @PathVariable("id") id: PlantingSiteId,
+      @PathVariable id: PlantingSiteId,
       @RequestBody payload: UpdatePlantingSiteRequestPayload,
   ): SimpleSuccessResponsePayload {
-    val plantingSeasons = payload.plantingSeasons?.map { it.toModel() } ?: emptyList()
-
-    plantingSiteStore.updatePlantingSite(id, plantingSeasons, payload::applyTo)
+    plantingSiteStore.updatePlantingSite(id, payload::applyTo)
 
     return SimpleSuccessResponsePayload()
+  }
+
+  @ApiResponse200
+  @ApiResponse400(
+      description = "The edited map was malformed, e.g., it listed a stratum ID more than once."
+  )
+  @ApiResponse404(description = "The site, or a stratum or substratum in the edit, was not found.")
+  @ApiResponse(
+      responseCode = "409",
+      description =
+          "The edited map failed validation; nothing was changed. The problems list describes " +
+              "what is wrong.",
+      content =
+          [
+              Content(
+                  mediaType = MediaType.APPLICATION_JSON_VALUE,
+                  schema = Schema(implementation = PlantingSiteMapInvalidResponsePayload::class),
+              )
+          ],
+  )
+  @Operation(
+      summary = "Edits the map of an existing planting site.",
+      description =
+          "The request contains the site's full desired map. Existing strata and substrata are " +
+              "matched by ID; those that are omitted are deleted, and those without IDs are " +
+              "created.",
+  )
+  @PutMapping("/{id}/map")
+  fun updatePlantingSiteMap(
+      @PathVariable id: PlantingSiteId,
+      @RequestBody payload: UpdatePlantingSiteMapRequestPayload,
+  ): SimpleSuccessResponsePayload {
+    plantingSiteMapEditService.applyEdit(
+        id,
+        payload.toModel(),
+        payload.substratumIdsToMarkIncomplete ?: emptySet(),
+    )
+
+    return SimpleSuccessResponsePayload()
+  }
+
+  @ApiResponse200
+  @ApiResponse400(
+      description = "The edited map was malformed, e.g., it listed a stratum ID more than once."
+  )
+  @ApiResponse404(description = "The site, or a stratum or substratum in the edit, was not found.")
+  @ApiResponse(
+      responseCode = "409",
+      description =
+          "The edited map failed validation; nothing was changed. The problems list describes " +
+              "what is wrong.",
+      content =
+          [
+              Content(
+                  mediaType = MediaType.APPLICATION_JSON_VALUE,
+                  schema = Schema(implementation = PlantingSiteMapInvalidResponsePayload::class),
+              )
+          ],
+  )
+  @Operation(
+      summary = "Summarizes the changes an edit to a planting site's map would make.",
+      description =
+          "Takes the same map as the edit endpoint, but does not change the site. Use this to " +
+              "show the user the effects of an edit before applying it.",
+  )
+  @PostMapping("/{id}/map/summary")
+  fun summarizePlantingSiteMapEdit(
+      @PathVariable id: PlantingSiteId,
+      @RequestParam
+      @Schema(
+          description = "How much detail to include in the summary.",
+          defaultValue = "Substratum",
+      )
+      depth: PlantingSiteDepth? = null,
+      @RequestBody payload: UpdatePlantingSiteMapRequestPayload,
+  ): SummarizePlantingSiteMapEditResponsePayload {
+    val edit = plantingSiteMapEditService.calculateEdit(id, payload.toModel())
+    val summary =
+        plantingSiteMapEditService.summarizeEdit(edit, depth ?: PlantingSiteDepth.Substratum)
+
+    return SummarizePlantingSiteMapEditResponsePayload(
+        summary.map { PlantingSiteEditSummaryItemPayload.of(it) }
+    )
   }
 
   @ApiResponse200
@@ -221,7 +528,7 @@ class PlantingSitesController(
       description = "Planting site should not have any plantings.",
   )
   @DeleteMapping("/{id}")
-  fun deletePlantingSite(@PathVariable("id") id: PlantingSiteId): SimpleSuccessResponsePayload {
+  fun deletePlantingSite(@PathVariable id: PlantingSiteId): SimpleSuccessResponsePayload {
     plantingSiteService.deletePlantingSite(id)
     return SimpleSuccessResponsePayload()
   }
@@ -303,8 +610,12 @@ data class SubstratumResponsePayload(
     val boundary: MultiPolygon,
     val fullName: String,
     val id: SubstratumId,
+    val latestBaselineSurveyDate: LocalDate?,
+    val latestBaselineSurveyId: ObservationId?,
+    val latestBaselineSurveyStatus: ObservationState?,
     val latestObservationCompletedTime: Instant?,
     val latestObservationId: ObservationId?,
+    val latestObservationNumPlots: Int?,
     val monitoringPlots: List<MonitoringPlotPayload>,
     val name: String,
     @Schema(description = "When any monitoring plot in the substratum was most recently observed.")
@@ -320,8 +631,12 @@ data class SubstratumResponsePayload(
       boundary = model.boundary,
       fullName = model.fullName,
       id = model.id,
+      latestBaselineSurveyDate = model.latestBaselineSurveyDate,
+      latestBaselineSurveyId = model.latestBaselineSurveyId,
+      latestBaselineSurveyStatus = model.latestBaselineSurveyStatus,
       latestObservationCompletedTime = model.latestObservationCompletedTime,
       latestObservationId = model.latestObservationId,
+      latestObservationNumPlots = model.latestObservationNumPlots,
       monitoringPlots = model.monitoringPlots.map { MonitoringPlotPayload(it) },
       name = model.name,
       observedTime = model.observedTime,
@@ -355,10 +670,25 @@ data class PlantingZonePayload(
       latestObservationCompletedTime = model.latestObservationCompletedTime,
       latestObservationId = model.latestObservationId,
       model.name,
-      model.numPermanentPlots,
-      model.numTemporaryPlots,
+      model.plantPlotCounts.numPermanentPlots,
+      model.plantPlotCounts.numTemporaryPlots,
       model.substrata.map { PlantingSubzonePayload(it) },
-      model.targetPlantingDensity,
+      model.initialPlantingDensity,
+  )
+}
+
+data class StratumPlotCountsResponsePayload(
+    val numPermanentPlots: Int,
+    val numTemporaryPlots: Int,
+    val observationType: ObservationType,
+) {
+  constructor(
+      observationType: ObservationType,
+      stratumPlotCounts: StratumPlotCounts,
+  ) : this(
+      numPermanentPlots = stratumPlotCounts.numPermanentPlots,
+      numTemporaryPlots = stratumPlotCounts.numTemporaryPlots,
+      observationType = observationType,
   )
 }
 
@@ -373,42 +703,63 @@ data class StratumResponsePayload(
     )
     val boundaryModifiedTime: Instant,
     val id: StratumId,
+    val initialPlantingDensity: BigDecimal,
     val latestObservationCompletedTime: Instant?,
     val latestObservationId: ObservationId?,
     val name: String,
+    @Schema(deprecated = true, description = "Use plotCounts instead.") //
     val numPermanentPlots: Int,
+    @Schema(deprecated = true, description = "Use plotCounts instead.") //
     val numTemporaryPlots: Int,
+    @ArraySchema(
+        arraySchema =
+            Schema(
+                description =
+                    "Number of plots that will be assigned in observations of specific types."
+            )
+    )
+    val plotCounts: List<StratumPlotCountsResponsePayload>,
     val substrata: List<SubstratumResponsePayload>,
-    val targetPlantingDensity: BigDecimal,
+    @Schema(
+        description =
+            "Number of plants per hectare that the stratum should have after planting is completed."
+    )
+    val targetPlantDensity: BigDecimal?,
+    @Schema(
+        description =
+            "Variability snapshot from the most recent completed observation that recorded one."
+    )
+    val latestObservationVariability: ObservationStratumVariabilityPayload? = null,
 ) {
   constructor(
       model: ExistingStratumModel
   ) : this(
-      model.areaHa,
-      model.boundary,
-      model.boundaryModifiedTime,
-      model.id,
+      areaHa = model.areaHa,
+      boundary = model.boundary,
+      boundaryModifiedTime = model.boundaryModifiedTime,
+      id = model.id,
+      initialPlantingDensity = model.initialPlantingDensity,
       latestObservationCompletedTime = model.latestObservationCompletedTime,
       latestObservationId = model.latestObservationId,
-      model.name,
-      model.numPermanentPlots,
-      model.numTemporaryPlots,
-      model.substrata.map { SubstratumResponsePayload(it) },
-      model.targetPlantingDensity,
-  )
-}
-
-data class PlantingSeasonPayload(
-    val endDate: LocalDate,
-    val id: PlantingSeasonId,
-    val startDate: LocalDate,
-) {
-  constructor(
-      model: ExistingPlantingSeasonModel
-  ) : this(
-      endDate = model.endDate,
-      id = model.id,
-      startDate = model.startDate,
+      name = model.name,
+      numPermanentPlots = model.plantPlotCounts.numPermanentPlots,
+      numTemporaryPlots = model.plantPlotCounts.numTemporaryPlots,
+      plotCounts =
+          listOf(
+              StratumPlotCountsResponsePayload(
+                  ObservationType.BaselineSurvey,
+                  model.baselinePlotCounts,
+              ),
+              StratumPlotCountsResponsePayload(
+                  ObservationType.BiomassMeasurements,
+                  model.biomassPlotCounts,
+              ),
+              StratumPlotCountsResponsePayload(ObservationType.Monitoring, model.plantPlotCounts),
+          ),
+      substrata = model.substrata.map { SubstratumResponsePayload(it) },
+      targetPlantDensity = model.targetPlantDensity,
+      latestObservationVariability =
+          model.latestObservationVariability?.let(::ObservationStratumVariabilityPayload),
   )
 }
 
@@ -420,6 +771,7 @@ data class PlantingSitePayload(
     val areaHa: BigDecimal?,
     val boundary: MultiPolygon?,
     val countryCode: String?,
+    val defaultPlotPrecisionLevel: PlotPrecisionLevel,
     val description: String?,
     val exclusion: MultiPolygon?,
     val id: PlantingSiteId,
@@ -427,7 +779,6 @@ data class PlantingSitePayload(
     val latestObservationId: ObservationId?,
     val name: String,
     val organizationId: OrganizationId,
-    val plantingSeasons: List<PlantingSeasonPayload>,
     @Schema(description = "Use strata instead", deprecated = true)
     val plantingZones: List<PlantingZonePayload>?,
     val projectId: ProjectId? = null,
@@ -436,12 +787,14 @@ data class PlantingSitePayload(
     val timeZone: ZoneId?,
 ) {
   constructor(
-      model: ExistingPlantingSiteModel
+      model: ExistingPlantingSiteModel,
+      includeZones: Boolean = true,
   ) : this(
       adHocPlots = model.adHocPlots.map { MonitoringPlotPayload(it) },
       areaHa = model.areaHa,
       boundary = model.boundary,
       countryCode = model.countryCode,
+      defaultPlotPrecisionLevel = model.defaultPlotPrecisionLevel,
       description = model.description,
       exclusion = model.exclusion,
       id = model.id,
@@ -449,36 +802,11 @@ data class PlantingSitePayload(
       latestObservationId = model.latestObservationId,
       name = model.name,
       organizationId = model.organizationId,
-      plantingSeasons = model.plantingSeasons.map { PlantingSeasonPayload(it) },
-      plantingZones = model.strata.map { PlantingZonePayload(it) },
+      plantingZones = if (includeZones) model.strata.map { PlantingZonePayload(it) } else null,
       projectId = model.projectId,
       strata = model.strata.map { StratumResponsePayload(it) },
       survivalRateIncludesTempPlots = model.survivalRateIncludesTempPlots,
       timeZone = model.timeZone,
-  )
-}
-
-// response payload
-@Schema(description = "Use SubstratumHistoryResponsePayload instead", deprecated = true)
-data class PlantingSubzoneHistoryPayload(
-    val areaHa: BigDecimal,
-    val boundary: MultiPolygon,
-    val fullName: String,
-    val id: SubstratumHistoryId,
-    val monitoringPlots: List<MonitoringPlotHistoryPayload>,
-    val name: String,
-    val plantingSubzoneId: SubstratumId?,
-) {
-  constructor(
-      model: SubstratumHistoryModel
-  ) : this(
-      areaHa = model.areaHa,
-      boundary = model.boundary,
-      fullName = model.fullName,
-      id = model.id,
-      monitoringPlots = model.monitoringPlots.map { MonitoringPlotHistoryPayload(it) },
-      name = model.name,
-      plantingSubzoneId = model.substratumId,
   )
 }
 
@@ -505,28 +833,6 @@ data class SubstratumHistoryResponsePayload(
   )
 }
 
-// response payload
-@Schema(description = "Use StratumHistoryResponsePayload instead", deprecated = true)
-data class PlantingZoneHistoryPayload(
-    val areaHa: BigDecimal,
-    val boundary: MultiPolygon,
-    val id: StratumHistoryId,
-    val name: String,
-    val plantingSubzones: List<PlantingSubzoneHistoryPayload>,
-    val plantingZoneId: StratumId?,
-) {
-  constructor(
-      model: StratumHistoryModel
-  ) : this(
-      areaHa = model.areaHa,
-      boundary = model.boundary,
-      id = model.id,
-      name = model.name,
-      plantingSubzones = model.substrata.map { PlantingSubzoneHistoryPayload(it) },
-      plantingZoneId = model.stratumId,
-  )
-}
-
 data class StratumHistoryResponsePayload(
     val areaHa: BigDecimal,
     val boundary: MultiPolygon,
@@ -548,6 +854,24 @@ data class StratumHistoryResponsePayload(
   )
 }
 
+data class PlantingSiteHistoryEventPayload(
+    val date: Instant,
+    val editedByName: String?,
+    val editedByUserId: UserId,
+    val historyId: PlantingSiteHistoryId,
+    val type: PlantingSiteHistoryEventType,
+) {
+  constructor(
+      model: PlantingSiteHistoryEventModel
+  ) : this(
+      date = model.createdTime,
+      editedByName = model.createdByName,
+      editedByUserId = model.createdBy,
+      historyId = model.historyId,
+      type = model.type,
+  )
+}
+
 // response payload
 data class PlantingSiteHistoryPayload(
     val areaHa: BigDecimal?,
@@ -556,8 +880,6 @@ data class PlantingSiteHistoryPayload(
     val exclusion: MultiPolygon? = null,
     val id: PlantingSiteHistoryId,
     val plantingSiteId: PlantingSiteId,
-    @Schema(description = "Use strata instead", deprecated = true)
-    val plantingZones: List<PlantingZoneHistoryPayload>,
     val strata: List<StratumHistoryResponsePayload>,
 ) {
   constructor(
@@ -569,34 +891,12 @@ data class PlantingSiteHistoryPayload(
       exclusion = model.exclusion,
       id = model.id,
       plantingSiteId = model.plantingSiteId,
-      plantingZones = model.strata.map { PlantingZoneHistoryPayload(it) },
       strata = model.strata.map { StratumHistoryResponsePayload(it) },
-  )
-}
-
-// response payload
-@Schema(description = "Use SubstratumReportedPlantsResponsePayload instead", deprecated = true)
-data class PlantingSubzoneReportedPlantsPayload(
-    val id: SubstratumId,
-    val plantsSinceLastObservation: Int,
-    val species: List<ReportedSpeciesPayload>,
-    val totalPlants: Int,
-    val totalSpecies: Int,
-) {
-  constructor(
-      substratumTotals: PlantingSiteReportedPlantTotals.Substratum
-  ) : this(
-      id = substratumTotals.id,
-      plantsSinceLastObservation = substratumTotals.plantsSinceLastObservation,
-      species = substratumTotals.species.map { ReportedSpeciesPayload(it) },
-      totalPlants = substratumTotals.totalPlants,
-      totalSpecies = substratumTotals.totalSpecies,
   )
 }
 
 data class SubstratumReportedPlantsResponsePayload(
     val id: SubstratumId,
-    val plantsSinceLastObservation: Int,
     val species: List<ReportedSpeciesPayload>,
     val totalPlants: Int,
     val totalSpecies: Int,
@@ -605,40 +905,14 @@ data class SubstratumReportedPlantsResponsePayload(
       substratumTotals: PlantingSiteReportedPlantTotals.Substratum
   ) : this(
       id = substratumTotals.id,
-      plantsSinceLastObservation = substratumTotals.plantsSinceLastObservation,
       species = substratumTotals.species.map { ReportedSpeciesPayload(it) },
       totalPlants = substratumTotals.totalPlants,
       totalSpecies = substratumTotals.totalSpecies,
   )
 }
 
-// response payload
-@Schema(description = "Use StratumReportedPlantsResponsePayload instead", deprecated = true)
-data class PlantingZoneReportedPlantsPayload(
-    val id: StratumId,
-    val plantsSinceLastObservation: Int,
-    val plantingSubzones: List<PlantingSubzoneReportedPlantsPayload>,
-    val progressPercent: Int,
-    val species: List<ReportedSpeciesPayload>,
-    val totalPlants: Int,
-    val totalSpecies: Int,
-) {
-  constructor(
-      stratumTotals: PlantingSiteReportedPlantTotals.Stratum
-  ) : this(
-      id = stratumTotals.id,
-      plantsSinceLastObservation = stratumTotals.plantsSinceLastObservation,
-      plantingSubzones = stratumTotals.substrata.map { PlantingSubzoneReportedPlantsPayload(it) },
-      progressPercent = stratumTotals.progressPercent,
-      species = stratumTotals.species.map { ReportedSpeciesPayload(it) },
-      totalPlants = stratumTotals.totalPlants,
-      totalSpecies = stratumTotals.totalSpecies,
-  )
-}
-
 data class StratumReportedPlantsResponsePayload(
     val id: StratumId,
-    val plantsSinceLastObservation: Int,
     val substrata: List<SubstratumReportedPlantsResponsePayload>,
     val progressPercent: Int,
     val species: List<ReportedSpeciesPayload>,
@@ -649,7 +923,6 @@ data class StratumReportedPlantsResponsePayload(
       stratumTotals: PlantingSiteReportedPlantTotals.Stratum
   ) : this(
       id = stratumTotals.id,
-      plantsSinceLastObservation = stratumTotals.plantsSinceLastObservation,
       substrata = stratumTotals.substrata.map { SubstratumReportedPlantsResponsePayload(it) },
       progressPercent = stratumTotals.progressPercent,
       species = stratumTotals.species.map { ReportedSpeciesPayload(it) },
@@ -661,9 +934,6 @@ data class StratumReportedPlantsResponsePayload(
 // response payload
 data class PlantingSiteReportedPlantsPayload(
     val id: PlantingSiteId,
-    @Schema(description = "Use strata instead", deprecated = true)
-    val plantingZones: List<PlantingZoneReportedPlantsPayload>,
-    val plantsSinceLastObservation: Int,
     val progressPercent: Int?,
     val species: List<ReportedSpeciesPayload>,
     val strata: List<StratumReportedPlantsResponsePayload>,
@@ -673,8 +943,6 @@ data class PlantingSiteReportedPlantsPayload(
       totals: PlantingSiteReportedPlantTotals
   ) : this(
       id = totals.id,
-      plantingZones = totals.strata.map { PlantingZoneReportedPlantsPayload(it) },
-      plantsSinceLastObservation = totals.plantsSinceLastObservation,
       progressPercent = totals.progressPercent,
       species = totals.species.map { ReportedSpeciesPayload(it) },
       strata = totals.strata.map { StratumReportedPlantsResponsePayload(it) },
@@ -684,62 +952,19 @@ data class PlantingSiteReportedPlantsPayload(
 
 data class ReportedSpeciesPayload(
     val id: SpeciesId,
-    val plantsSinceLastObservation: Int,
     val totalPlants: Int,
 ) {
   constructor(
       species: PlantingSiteReportedPlantTotals.Species
   ) : this(
       id = species.id,
-      plantsSinceLastObservation = species.plantsSinceLastObservation,
       totalPlants = species.totalPlants,
   )
 }
 
-data class NewPlantingSeasonPayload(
-    val endDate: LocalDate,
-    val startDate: LocalDate,
-) {
-  fun toModel() = UpdatedPlantingSeasonModel(endDate = endDate, startDate = startDate)
-}
-
-data class UpdatedPlantingSeasonPayload(
-    val endDate: LocalDate,
-    @Schema(
-        description =
-            "If present, the start and end dates of an existing planting season will be updated. " +
-                "Otherwise a new planting season will be created."
-    )
-    val id: PlantingSeasonId? = null,
-    val startDate: LocalDate,
-) {
-  fun toModel() = UpdatedPlantingSeasonModel(endDate = endDate, id = id, startDate = startDate)
-}
-
-@Schema(description = "Use NewSubstratumPayload", deprecated = true)
-data class NewPlantingSubzonePayload(
-    @Schema(oneOf = [MultiPolygon::class, Polygon::class]) //
-    val boundary: Geometry,
-    val name: String,
-) {
-  fun validate() {
-    if (boundary !is MultiPolygon && boundary !is Polygon) {
-      throw IllegalArgumentException("Substratum boundaries must be Polygon or MultiPolygon")
-    }
-  }
-
-  fun toModel(stratumName: String, exclusion: MultiPolygon?): NewSubstratumModel {
-    return SubstratumModel.create(
-        boundary = boundary.toMultiPolygon(),
-        exclusion = exclusion,
-        fullName = "$stratumName-$name",
-        name = name,
-    )
-  }
-}
-
 data class NewSubstratumPayload(
-    @Schema(oneOf = [MultiPolygon::class, Polygon::class]) //
+    @JsonDeserialize(using = UnvalidatedGeometryDeserializer::class)
+    @Schema(oneOf = [MultiPolygon::class, Polygon::class])
     val boundary: Geometry,
     @Schema(
         description =
@@ -749,10 +974,20 @@ data class NewSubstratumPayload(
     val name: String,
 ) {
   fun validate() {
-    if (boundary !is MultiPolygon && boundary !is Polygon) {
-      throw IllegalArgumentException("Substratum boundaries must be Polygon or MultiPolygon")
+    boundary.requirePolygonal("Substratum boundaries")
+  }
+
+  fun findInvalidGeometries(stratumName: String): List<PlantingSiteValidationFailure> {
+    return if (boundary.isValid) {
+      emptyList()
+    } else {
+      listOf(PlantingSiteValidationFailure.substratumBoundaryInvalid(name, stratumName))
     }
   }
+
+  /** Returns a copy with a repaired boundary, or null if the boundary has no area once repaired. */
+  fun withFixedGeometries(): NewSubstratumPayload? =
+      boundary.fixIfNeededOrNull()?.let { copy(boundary = it) }
 
   fun toModel(stratumName: String, exclusion: MultiPolygon?): NewSubstratumModel {
     return SubstratumModel.create(
@@ -764,61 +999,64 @@ data class NewSubstratumPayload(
   }
 }
 
-@Schema(description = "Use NewStratumPayload", deprecated = true)
-data class NewPlantingZonePayload(
-    @Schema(oneOf = [MultiPolygon::class, Polygon::class]) //
-    val boundary: Geometry,
-    val name: String,
-    val plantingSubzones: List<NewPlantingSubzonePayload>?,
-    val targetPlantingDensity: BigDecimal?,
-) {
-  fun validate() {
-    if (boundary !is MultiPolygon && boundary !is Polygon) {
-      throw IllegalArgumentException("Stratum boundaries must be Polygon or MultiPolygon")
-    }
-
-    plantingSubzones?.forEach { it.validate() }
-  }
-
-  fun toModel(exclusion: MultiPolygon?): NewStratumModel {
-    return StratumModel.create(
-        boundary = boundary.toMultiPolygon(),
-        exclusion = exclusion,
-        name = name,
-        targetPlantingDensity =
-            targetPlantingDensity ?: StratumModel.DEFAULT_TARGET_PLANTING_DENSITY,
-        substrata = plantingSubzones?.map { it.toModel(name, exclusion) } ?: emptyList(),
-    )
-  }
-}
-
 data class NewStratumPayload(
-    @Schema(oneOf = [MultiPolygon::class, Polygon::class]) //
+    @JsonDeserialize(using = UnvalidatedGeometryDeserializer::class)
+    @Schema(oneOf = [MultiPolygon::class, Polygon::class])
     val boundary: Geometry,
+    val initialPlantingDensity: BigDecimal?,
     @Schema(
         description =
             "Name of this stratum. Two strata in the same planting site may not have the same name."
     )
     val name: String,
     val substrata: List<NewSubstratumPayload>?,
-    val targetPlantingDensity: BigDecimal?,
+    @Schema(
+        description =
+            "Number of plants per hectare that the stratum should have after planting is completed."
+    )
+    val targetPlantDensity: BigDecimal?,
 ) {
   fun validate() {
-    if (boundary !is MultiPolygon && boundary !is Polygon) {
-      throw IllegalArgumentException("Stratum boundaries must be Polygon or MultiPolygon")
-    }
-
+    boundary.requirePolygonal("Stratum boundaries")
     substrata?.forEach { it.validate() }
   }
 
-  fun toModel(exclusion: MultiPolygon?): NewStratumModel {
+  fun findInvalidGeometries(): List<PlantingSiteValidationFailure> {
+    val stratumProblems =
+        if (boundary.isValid) {
+          emptyList()
+        } else {
+          listOf(PlantingSiteValidationFailure.stratumBoundaryInvalid(name))
+        }
+
+    return stratumProblems + (substrata?.flatMap { it.findInvalidGeometries(name) } ?: emptyList())
+  }
+
+  /**
+   * Returns a copy with repaired boundaries, or null if the stratum boundary has no area once
+   * repaired. Substrata with no area once repaired are omitted.
+   */
+  fun withFixedGeometries(): NewStratumPayload? =
+      boundary.fixIfNeededOrNull()?.let { fixedBoundary ->
+        copy(
+            boundary = fixedBoundary,
+            substrata = substrata?.mapNotNull { it.withFixedGeometries() },
+        )
+      }
+
+  fun toModel(
+      exclusion: MultiPolygon?,
+      plotPrecisionLevel: PlotPrecisionLevel = PlotPrecisionLevel.Medium,
+  ): NewStratumModel {
     return StratumModel.create(
+        plotPrecisionLevel = plotPrecisionLevel,
         boundary = boundary.toMultiPolygon(),
         exclusion = exclusion,
         name = name,
-        targetPlantingDensity =
-            targetPlantingDensity ?: StratumModel.DEFAULT_TARGET_PLANTING_DENSITY,
+        initialPlantingDensity =
+            initialPlantingDensity ?: StratumModel.DEFAULT_INITIAL_PLANTING_DENSITY,
         substrata = substrata?.map { it.toModel(name, exclusion) } ?: emptyList(),
+        targetPlantDensity = targetPlantDensity,
     )
   }
 }
@@ -848,27 +1086,18 @@ data class PlantingSiteValidationProblemPayload(
   constructor(
       model: PlantingSiteValidationFailure
   ) : this(model.conflictsWith, model.stratumName, model.substratumName, model.type)
-
-  @Deprecated("Use stratum instead")
-  val plantingZone: String?
-    get() = stratum
-
-  @Deprecated("Use substratum instead")
-  val plantingSubzone: String?
-    get() = substratum
 }
 
 data class CreatePlantingSiteRequestPayload(
-    @Schema(oneOf = [MultiPolygon::class, Polygon::class]) //
+    @JsonDeserialize(using = UnvalidatedGeometryDeserializer::class)
+    @Schema(oneOf = [MultiPolygon::class, Polygon::class])
     val boundary: Geometry? = null,
     val description: String? = null,
-    @Schema(oneOf = [MultiPolygon::class, Polygon::class]) //
+    @JsonDeserialize(using = UnvalidatedGeometryDeserializer::class)
+    @Schema(oneOf = [MultiPolygon::class, Polygon::class])
     val exclusion: Geometry? = null,
     val name: String,
     val organizationId: OrganizationId,
-    val plantingSeasons: List<NewPlantingSeasonPayload>? = null,
-    @Schema(description = "Use strata instead", deprecated = true)
-    val plantingZones: List<NewPlantingZonePayload>? = null,
     val projectId: ProjectId? = null,
     @Schema(
         description =
@@ -879,33 +1108,77 @@ data class CreatePlantingSiteRequestPayload(
     val timeZone: ZoneId?,
 ) {
   fun validate() {
-    if (boundary != null && boundary !is MultiPolygon && boundary !is Polygon) {
-      throw IllegalArgumentException("Planting site boundary must be Polygon or MultiPolygon")
-    }
-
-    if (exclusion != null && exclusion !is MultiPolygon && exclusion !is Polygon) {
-      throw IllegalArgumentException("Exclusion area must be Polygon or MultiPolygon")
-    }
-
+    boundary?.requirePolygonal("Planting site boundary")
+    exclusion?.requirePolygonal("Exclusion area")
     strata?.forEach { it.validate() }
-    plantingZones?.forEach { it.validate() }
+  }
+
+  /**
+   * Returns problems for geometries with invalid topology, such as self-intersecting rings. These
+   * are accepted when the request is parsed so they can be reported along with other problems.
+   */
+  fun findInvalidGeometries(): List<PlantingSiteValidationFailure> {
+    val problems = mutableListOf<PlantingSiteValidationFailure>()
+
+    if (boundary?.isValid == false) {
+      problems.add(PlantingSiteValidationFailure.siteBoundaryInvalid())
+    }
+    if (exclusion?.isValid == false) {
+      problems.add(PlantingSiteValidationFailure.exclusionInvalid())
+    }
+    strata?.forEach { problems.addAll(it.findInvalidGeometries()) }
+
+    return problems
+  }
+
+  /** Returns all the problems with the map, including invalid geometries. */
+  fun findMapProblems(): List<PlantingSiteValidationFailure> {
+    val geometryProblems = findInvalidGeometries()
+
+    // If the site boundary collapses to nothing when it's repaired, there's no meaningful way to
+    // check the rest of the map against it.
+    val fixedPayload = withFixedGeometries() ?: return geometryProblems
+
+    return geometryProblems + (fixedPayload.toModel().validate() ?: emptyList())
+  }
+
+  /**
+   * Returns a copy of this payload with invalid geometries repaired, or null if the site boundary
+   * has no area once repaired. Exclusions, strata, and substrata with no area once repaired are
+   * omitted. Callers must report [findInvalidGeometries] separately.
+   */
+  private fun withFixedGeometries(): CreatePlantingSiteRequestPayload? {
+    val fixedBoundary =
+        if (boundary != null) {
+          boundary.fixIfNeededOrNull() ?: return null
+        } else {
+          null
+        }
+
+    return copy(
+        boundary = fixedBoundary,
+        exclusion = exclusion?.fixIfNeededOrNull(),
+        strata = strata?.mapNotNull { it.withFixedGeometries() },
+    )
   }
 
   fun toModel(): NewPlantingSiteModel {
     val exclusionMultiPolygon = exclusion?.toMultiPolygon()
 
-    return PlantingSiteModel.create(
-        boundary = boundary?.toMultiPolygon(),
-        description = description,
-        exclusion = exclusionMultiPolygon,
-        name = name,
-        organizationId = organizationId,
+    val site =
+        PlantingSiteModel.create(
+            boundary = boundary?.toMultiPolygon(),
+            description = description,
+            exclusion = exclusionMultiPolygon,
+            name = name,
+            organizationId = organizationId,
+            projectId = projectId,
+            timeZone = timeZone,
+        )
+    return site.copy(
         strata =
-            strata?.map { it.toModel(exclusionMultiPolygon) }
-                ?: plantingZones?.map { it.toModel(exclusionMultiPolygon) }
-                ?: emptyList(),
-        projectId = projectId,
-        timeZone = timeZone,
+            strata?.map { it.toModel(exclusionMultiPolygon, site.defaultPlotPrecisionLevel) }
+                ?: emptyList()
     )
   }
 }
@@ -915,8 +1188,8 @@ data class CreatePlantingSiteResponsePayload(val id: PlantingSiteId) : SuccessRe
 data class GetPlantingSiteHistoryResponsePayload(val site: PlantingSiteHistoryPayload) :
     SuccessResponsePayload
 
-data class ListPlantingSiteHistoriesResponsePayload(
-    val histories: List<PlantingSiteHistoryPayload>
+data class ListPlantingSiteHistoryEventsResponsePayload(
+    val events: List<PlantingSiteHistoryEventPayload>
 ) : SuccessResponsePayload
 
 data class GetPlantingSiteResponsePayload(val site: PlantingSitePayload) : SuccessResponsePayload
@@ -924,6 +1197,9 @@ data class GetPlantingSiteResponsePayload(val site: PlantingSitePayload) : Succe
 data class GetPlantingSiteReportedPlantsResponsePayload(
     val site: PlantingSiteReportedPlantsPayload
 ) : SuccessResponsePayload
+
+data class GetSurvivalRateCalculationInProgressResponsePayload(val calculationInProgress: Boolean) :
+    SuccessResponsePayload
 
 data class ListPlantingSitesResponsePayload(val sites: List<PlantingSitePayload>) :
     SuccessResponsePayload
@@ -937,7 +1213,6 @@ data class UpdatePlantingSiteRequestPayload(
     val boundary: MultiPolygon? = null,
     val description: String? = null,
     val name: String,
-    val plantingSeasons: List<UpdatedPlantingSeasonPayload>? = null,
     val projectId: ProjectId? = null,
     val survivalRateIncludesTempPlots: Boolean? = null,
     val timeZone: ZoneId?,
@@ -952,6 +1227,90 @@ data class UpdatePlantingSiteRequestPayload(
           survivalRateIncludesTempPlots = survivalRateIncludesTempPlots ?: false,
       )
 }
+
+data class SubstratumMapEditPayload(
+    @Schema(
+        description = "ID of the existing substratum this represents. Omit to create a substratum."
+    )
+    val id: SubstratumId? = null,
+    @Schema(oneOf = [MultiPolygon::class, Polygon::class]) //
+    val boundary: Geometry,
+    @Schema(
+        description =
+            "Name of this substratum. Two substrata in the same stratum may not have the same name, " +
+                "but using the same substratum name in different strata is valid."
+    )
+    val name: String,
+) {
+  fun toModel(): SubstratumMapEditModel {
+    return SubstratumMapEditModel(
+        id = id,
+        name = name,
+        boundary = boundary.toValidatedMultiPolygon("Substratum boundaries"),
+    )
+  }
+}
+
+data class StratumMapEditPayload(
+    @Schema(description = "ID of the existing stratum this represents. Omit to create a stratum.")
+    val id: StratumId? = null,
+    @Schema(
+        description =
+            "Name of this stratum. Two strata in the same planting site may not have the same name."
+    )
+    val name: String,
+    @Schema(
+        description =
+            "Substrata of this stratum. The stratum's boundary is the union of its substrata's " +
+                "boundaries. Must not be empty."
+    )
+    val substrata: List<SubstratumMapEditPayload>,
+) {
+  fun toModel(): StratumMapEditModel {
+    return StratumMapEditModel(id = id, name = name, substrata = substrata.map { it.toModel() })
+  }
+}
+
+data class UpdatePlantingSiteMapRequestPayload(
+    @Schema(
+        description =
+            "Site boundary. Required if the site has no strata; ignored otherwise, since the " +
+                "boundary of a site with strata is the union of its strata's boundaries.",
+        oneOf = [MultiPolygon::class, Polygon::class],
+    )
+    val boundary: Geometry? = null,
+    @Schema(oneOf = [MultiPolygon::class, Polygon::class]) //
+    val exclusion: Geometry? = null,
+    @Schema(
+        description =
+            "Strata and substrata. Existing strata and substrata are matched by ID; those that " +
+                "are omitted are deleted. Must not be empty if the site already has strata."
+    )
+    val strata: List<StratumMapEditPayload>,
+    @Schema(
+        description =
+            "IDs of edited substrata whose planting completed flags should be cleared. Ignored " +
+                "when summarizing an edit."
+    )
+    val substratumIdsToMarkIncomplete: Set<SubstratumId>? = null,
+) {
+  fun toModel(): PlantingSiteMapEditModel {
+    return PlantingSiteMapEditModel(
+        boundary = boundary?.toValidatedMultiPolygon("Planting site boundary"),
+        exclusion = exclusion?.toValidatedMultiPolygon("Exclusion area"),
+        strata = strata.map { it.toModel() },
+    )
+  }
+}
+
+data class SummarizePlantingSiteMapEditResponsePayload(
+    @Schema(
+        description =
+            "Changes the edit would make. Site-wide items come first, followed by each " +
+                "stratum's items."
+    )
+    val summary: List<PlantingSiteEditSummaryItemPayload>,
+) : SuccessResponsePayload
 
 data class ValidatePlantingSiteResponsePayload(
     @Schema(description = "True if the request was valid.") //

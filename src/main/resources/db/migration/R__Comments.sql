@@ -22,6 +22,7 @@ COMMENT ON COLUMN seedbank.accession_state_history.old_state_id IS 'Null if this
 COMMENT ON TABLE seedbank.accession_states IS '(Enum) Available states an accession can be in. Each state represents a step in the seed management workflow.';
 
 COMMENT ON TABLE seedbank.accessions IS 'Information about batches of seeds. An accession is a batch of seeds of the same species collected in the same time and place by the same people.';
+COMMENT ON COLUMN seedbank.accessions.collected_time IS 'Date and time the seeds were collected, stored at midnight UTC when only a date is known.';
 COMMENT ON COLUMN seedbank.accessions.latest_observed_quantity IS 'Most recent remaining quantity as observed by the user.';
 COMMENT ON COLUMN seedbank.accessions.latest_observed_units_id IS 'Measurement units of `observed_quantity`.';
 COMMENT ON COLUMN seedbank.accessions.latest_observed_time IS 'Time of most recent change to observed quantity.';
@@ -33,15 +34,15 @@ COMMENT ON COLUMN seedbank.accessions.total_withdrawn_weight_units_id IS 'Measur
 
 COMMENT ON TABLE app_versions IS 'Minimum and recommended versions for Terraware mobile apps.';
 
+COMMENT ON TABLE asset_statuses IS '(Enum) Possible statuses of externally-generated assets as they''re processed.';
+
 COMMENT ON TABLE automations IS 'Configuration of automatic processes run by the device manager.';
 
 COMMENT ON TABLE seedbank.bags IS 'Individual bags of seeds that are part of an accession. An accession can consist of multiple bags.';
 
-COMMENT ON TABLE chat_memory_conversations IS 'Information about Ask Terraware conversations.';
+COMMENT ON TABLE birdnet_results IS 'Results of BirdNET detection pipeline from video files.';
 
-COMMENT ON TABLE chat_memory_message_types IS '(Enum) Message types that can be stored as part of the memory of an LLM chat conversation.';
-
-COMMENT ON TABLE chat_memory_messages IS 'Messages from Ask Terraware conversations. Both questions (prompts to the LLM) and answers (responses from the LLM) are recorded.';
+COMMENT ON TABLE botanical_countries IS 'Geographic areas of each of the TDWG Level 3 regions.';
 
 COMMENT ON TABLE seedbank.collection_sources IS '(Enum) Types of source plants that seeds can be collected from.';
 
@@ -52,6 +53,8 @@ COMMENT ON COLUMN countries.code IS 'ISO-3166 alpha-2 country code. We use this 
 COMMENT ON COLUMN countries.code_alpha3 IS 'ISO-3166 alpha-3 country code. This is used in cases where an external system or user needs an alpha-3 code instad of an alpha-2 code, but is treated purely as descriptive data in the data model.';
 COMMENT ON COLUMN countries.eligible IS 'If false, projects in this country are ineligible for the accelerator program.';
 COMMENT ON COLUMN countries.name IS 'Name of country in US English.';
+
+COMMENT ON TABLE country_botanical_countries IS 'Which countries contain (either entirely or partially) which botanical countries.';
 
 COMMENT ON TABLE country_subdivisions IS 'Country subdivision (state, province, region, etc.) information per ISO-3166-2.';
 COMMENT ON COLUMN country_subdivisions.code IS 'Full ISO-3166-2 subdivision code including country code prefix.';
@@ -77,6 +80,8 @@ COMMENT ON TABLE disclaimers IS 'Disclaimers content and effective dates.';
 
 COMMENT ON TABLE ecosystem_types IS '(Enum) Types of ecosystems in which plants can be found. Based on the World Wildlife Federation''s "Terrestrial Ecoregions of the World" report.';
 
+COMMENT ON TABLE email_notification_categories IS '(Enum) Categories of email notifications that users can individually opt into or out of.';
+
 COMMENT ON TABLE event_log IS 'Holds historical information about what operations were performed at what times. Events are JSON-serialized objects that may contain identifiers such as organization IDs; identifiers are not treated as foreign keys, so events may contain references to objects that were subsequently deleted.';
 COMMENT ON COLUMN event_log.event_class IS 'Fully-qualified class name of the event whose payload is stored in the payload column. May be a newer version of the event class than was originally written at the time of the operation.';
 COMMENT ON COLUMN event_log.original_event_class IS 'If the event has been migrated to a newer version, the fully-qualified class name of the event as it was originally stored.';
@@ -84,6 +89,10 @@ COMMENT ON COLUMN event_log.original_payload IS 'If the event has been migrated 
 COMMENT ON COLUMN event_log.payload IS 'JSON-serialized contents of the event object of the class specified by event_class.';
 
 COMMENT ON PROCEDURE event_log_create_id_index IS 'Creates an index on the event_log table for a top-level field in the event payload. The field is treated as a BIGINT. Only rows that have a non-null value for the field are indexed. The event class is included as a secondary key to support "all events of type X for entity Y" queries.';
+
+COMMENT ON TABLE external_dataset_imports IS 'The most recently imported versions of external data sets.';
+
+COMMENT ON TABLE external_dataset_types IS 'Types of external data sets that the system can pull information from.';
 
 COMMENT ON TABLE facilities IS 'Physical locations at a site. For example, each seed bank and each nursery is a facility.';
 COMMENT ON COLUMN facilities.idle_after_time IS 'Time at which the facility will be considered idle if no timeseries data is received. Null if the timeseries has already been marked as idle or if no timeseries data has ever been received from the facility.';
@@ -99,8 +108,15 @@ COMMENT ON TABLE facility_types IS '(Enum) Types of facilities that can be repre
 
 COMMENT ON TABLE file_access_tokens IS 'Temporary tokens for unauthenticated access to files from the file store.';
 
+COMMENT ON TABLE file_batch_statuses IS '(Enum) Statuses of file batches.';
+
+COMMENT ON TABLE file_batch_types IS '(Enum) Types of file batches.';
+
+COMMENT ON TABLE file_batches IS 'Groups of files that were uploaded together.';
+
 COMMENT ON TABLE files IS 'Generic information about individual files. Files are associated with application entities using linking tables such as `accession_photos`.';
 COMMENT ON COLUMN files.captured_local_time IS 'If applicable, the date and time in the local time zone of wherever the file''s data was captured. For example, the time a photo was taken. This may differ from `created_time`, which represents when the file was stored in Terraware. This is typically extracted from the file itself, e.g., EXIF metadata.';
+COMMENT ON COLUMN files.file_batch_id IS 'If this file was uploaded as part of a batch, the ID of the batch.';
 COMMENT ON COLUMN files.geolocation IS 'If applicable, the location where the file was created. For photos, typically extracted from EXIF metadata.';
 
 COMMENT ON TABLE flyway_schema_history IS 'Tracks which database migrations have already been applied. Used by the Flyway library, not by application.';
@@ -112,12 +128,17 @@ COMMENT ON TABLE gbif_name_words IS 'Inverted index of lower-cased words from sp
 COMMENT ON TABLE gbif_names IS 'Scientific and vernacular names from the GBIF backbone dataset. Names are not required to be unique.';
 
 COMMENT ON TABLE gbif_taxa IS 'Taxonomic data about species and families. A subset of the GBIF backbone dataset.';
+COMMENT ON COLUMN gbif_taxa.taxon_id IS 'GBIF-defined ID of the taxon. GBIF taxon IDs are unrelated to the WCVP taxon IDs for the same species.';
 
 COMMENT ON TABLE gbif_vernacular_names IS 'Vernacular names for species and families. Part of the GBIF backbone dataset.';
 
 COMMENT ON TABLE seedbank.geolocations IS 'Locations where seeds were collected.';
 
 COMMENT ON TABLE global_roles IS '(Enum) System-wide roles that can be assigned to users. Global roles are not tied to organizations. These are generally for system or business administration; most users have no global roles.';
+
+COMMENT ON TABLE griis_resources IS 'Resource-level metadata from the Global Register of Introduced and Invasive Species.';
+
+COMMENT ON TABLE griis_taxa IS 'Information about which species are introduced or invasive in which locations.';
 
 COMMENT ON TABLE growth_forms IS '(Enum) What physical form a particular species takes. For example, "Tree" or "Shrub."';
 
@@ -129,8 +150,6 @@ COMMENT ON TABLE land_use_model_types IS '(Enum) Types of ways a project''s land
 
 COMMENT ON TABLE managed_location_types IS '(Enum) Type of managed location for business analytics purposes.';
 
-COMMENT ON TABLE mux_asset_statuses IS '(Enum) Possible statuses of Mux assets as they''re processed.';
-
 COMMENT ON TABLE mux_assets IS 'Information about Mux (video streaming) assets associated with files.';
 COMMENT ON COLUMN mux_assets.asset_id IS 'ID of the Mux asset as a whole. Used when updating or deleting assets.';
 COMMENT ON COLUMN mux_assets.created_time IS 'When the file was sent to Mux to create the asset. This can be later than the created time of the original file.';
@@ -141,12 +160,16 @@ COMMENT ON COLUMN mux_assets.ready_time IS 'If the asset is ready to play, what 
 COMMENT ON COLLATION natural_numeric IS 'Collation that sorts strings that contain numbers in numeric order, e.g., `a2` comes before `a10`.';
 
 COMMENT ON TABLE notification_criticalities IS '(Enum) Criticality information of notifications in the application.';
+
 COMMENT ON TABLE notification_types IS '(Enum) Types of notifications in the application.';
+
 COMMENT ON TABLE notifications IS 'Notifications for application users.';
 
 COMMENT ON TABLE organization_internal_tags IS 'Which internal (non-user-facing) tags apply to which organizations.';
 
 COMMENT ON TABLE organization_managed_location_types IS 'Per-organization information about managed location types for business analytics purposes.';
+
+COMMENT ON TABLE organization_media_files IS 'Media files (photos, videos, etc.) associated with organizations.';
 
 COMMENT ON TABLE organization_report_settings IS 'Organization-level settings for quarterly reports. Project-level settings are in `project_report_settings`.';
 
@@ -161,6 +184,8 @@ COMMENT ON COLUMN organizations.website IS 'Website information for the organiza
 
 COMMENT ON TABLE plant_material_sourcing_methods IS '(Enum) Sourcing methods for acquiring plant material.';
 
+COMMENT ON TABLE project_internal_roles IS '(Enum) Roles a user is allowed to have on a project.';
+
 COMMENT ON TABLE project_internal_users IS 'Which users have which internal roles on a project.';
 
 COMMENT ON CONSTRAINT project_internal_users_role_exclusive ON project_internal_users IS 'Either role_id or role_name is necessary, but cannot include both.';
@@ -169,7 +194,8 @@ COMMENT ON TABLE project_land_use_model_types IS 'Which projects have which type
 
 COMMENT ON TABLE project_report_settings IS 'Which projects require reports to be submitted each quarter. Organization-level settings are in `organization_report_settings`.';
 
-COMMENT ON TABLE project_internal_roles IS '(Enum) Roles a user is allowed to have on a project.';
+COMMENT ON TABLE project_species IS 'Information about species in the context of specific projects, if applicable.';
+COMMENT ON COLUMN project_species.project_id IS 'If the information about this species only applies to one of an organization''s projects, the project ID. Null if the organization has no projects (in which case we treat the organization as a "project").';
 
 COMMENT ON TABLE projects IS 'Distinguishes among an organization''s projects.';
 
@@ -178,7 +204,22 @@ COMMENT ON COLUMN rate_limited_events.event_class IS 'Fully-qualified class name
 
 COMMENT ON TABLE regions IS '(Enum) Parts of the world where countries are located.';
 
+COMMENT ON TABLE restore_credential_challenges IS 'Single-use challenges for registering and authenticating with Android restore credentials. Rows are deleted when they are used or expire.';
+COMMENT ON COLUMN restore_credential_challenges.user_id IS 'User who is registering a restore credential. Null for challenges used to authenticate users who are not yet signed in.';
+
+COMMENT ON TABLE restore_credentials IS 'WebAuthn restore credentials that let users of the Android app sign in without interaction after restoring the app on a new device.';
+COMMENT ON COLUMN restore_credentials.attested_credential_data IS 'WebAuthn attested credential data, including the public key, as returned by the authenticator at registration time.';
+COMMENT ON COLUMN restore_credentials.credential_id IS 'WebAuthn credential ID generated by the authenticator.';
+COMMENT ON COLUMN restore_credentials.sign_count IS 'Most recent WebAuthn signature counter value. Used to detect cloned authenticators.';
+
 COMMENT ON TABLE roles IS '(Enum) Roles a user is allowed to have in an organization.';
+
+COMMENT ON TABLE saved_table_views IS 'Named, user-defined configurations of client-side tables (filters, search, sort order, visible columns, column order).';
+COMMENT ON COLUMN saved_table_views.base_view IS 'Client-defined identifier of the view this view is based on, if any.';
+COMMENT ON COLUMN saved_table_views.name IS 'User-supplied name for the view. Unique per user, table, and organization.';
+COMMENT ON COLUMN saved_table_views.organization_id IS 'If null, the view is global to the user. Otherwise, it is specific to the user and the organization.';
+COMMENT ON COLUMN saved_table_views.settings IS 'Client-defined JSON describing the view, e.g., filters, search, sort order, visible columns, and column order.';
+COMMENT ON COLUMN saved_table_views.table_name IS 'Client-defined identifier of the table the view applies to.';
 
 COMMENT ON TABLE seed_fund_report_files IS 'Linking table between `reports` and `files` for non-photo files.';
 
@@ -205,7 +246,9 @@ COMMENT ON TABLE species_ecosystem_types IS 'Ecosystems where each species can b
 
 COMMENT ON TABLE species_growth_forms IS 'Growth forms of each species';
 
-COMMENT ON TABLE species_native_categories IS '(Enum) Categories related to native-ness of a species.';
+COMMENT ON TABLE species_native_categories IS '(Enum) Categories related to native-ness of a species. Used for accelerator species management.';
+
+COMMENT ON TABLE species_nativities IS '(Enum) Native/invasive/introduced values for a species in a given region.';
 
 COMMENT ON TABLE species_plant_material_sourcing_methods IS 'Sourcing methods for the plant material used to grow a particular species.';
 
@@ -216,6 +259,28 @@ COMMENT ON TABLE species_successional_groups IS 'The successional groupings that
 COMMENT ON TABLE species_problem_types IS '(Enum) Specific types of problems that can be detected in species data.';
 
 COMMENT ON TABLE species_problems IS 'Problems found in species data. Rows are deleted from this table when the problem is marked as ignored by the user or the user accepts the suggested fix.';
+
+COMMENT ON TABLE splats IS 'Information about 3D Gaussian splatting models generated from video files.';
+COMMENT ON COLUMN splats.camera_position IS 'Starting location of the camera in cartesian coordinates.';
+COMMENT ON COLUMN splats.ground_color IS 'Average color of the ground.';
+COMMENT ON COLUMN splats.ground_plane IS 'Ground plane of the splat in cartesian coordinates represented by 3 points in a MULTIPOINTZ.';
+COMMENT ON COLUMN splats.origin_position IS 'Center point of the splat in cartesian coordinates.';
+COMMENT ON COLUMN splats.scene_bounds IS 'Bounding perimeter of the splat in cartesian coordinates, defined as a PointZM such that XYZ is the center of the circle, and M is the radius. The circle lies on the ground plane.';
+COMMENT ON COLUMN splats.sky_color IS 'Average color of the sky.';
+COMMENT ON COLUMN splats.sky_radius IS 'Size of the sky sphere.';
+
+COMMENT ON TABLE splat_additional_files IS 'Supplementary input files that help with generating a splat.';
+COMMENT ON COLUMN splat_additional_files.splat_file_id IS 'Video file of the splat that this file is an input for.';
+
+COMMENT ON TABLE splat_annotation_media IS 'Media files (photos or videos) attached to splat annotations. Modeled for multiple media per annotation.';
+COMMENT ON COLUMN splat_annotation_media.position IS 'Display order of this media within its annotation, 0-based.';
+
+COMMENT ON TABLE splat_annotations IS 'Annotations that should be displayed inside splat models.';
+COMMENT ON COLUMN splat_annotations.camera_position IS 'Starting location of the camera in cartesian coordinates.';
+COMMENT ON COLUMN splat_annotations.position IS 'Position of the annotation in cartesian coordinates.';
+COMMENT ON COLUMN splat_annotations.label IS 'The text that displays over the annotations while it''s floating in space.';
+COMMENT ON COLUMN splat_annotations.title IS 'The text that displays at the top of the annotation box after it is clicked.';
+COMMENT ON COLUMN splat_annotations.body_text IS 'The text that displays in the annotation box after it is clicked.';
 
 COMMENT ON TABLE spring_session IS 'Active login sessions. Used by Spring Session, not the application.';
 
@@ -258,6 +323,8 @@ COMMENT ON COLUMN upload_types.expire_files IS 'Old rows are automatically delet
 
 COMMENT ON TABLE uploads IS 'Information about the status of files uploaded by users. This is used to track the progress of file processing such as importing datafiles; contents of this table may expire and be deleted after a certain amount of time.';
 
+COMMENT ON TABLE user_email_notification_categories IS 'Which categories of email notifications each user has opted into. Users only receive categorized email notifications if they have opted into the category and have also enabled email notifications in `users.email_notifications_enabled`.';
+
 COMMENT ON TABLE user_global_roles IS 'Which users have which global roles.';
 
 COMMENT ON TABLE user_preferences IS 'Client-defined preferences that should persist across browser sessions.';
@@ -272,9 +339,20 @@ COMMENT ON COLUMN users.last_activity_time IS 'When the user most recently inter
 
 COMMENT ON TABLE user_disclaimers IS 'Records of user acceptance of disclaimers.';
 
-COMMENT ON TABLE wood_density_levels IS 'The taxonomic level in the at which a wood density measurement is known';
+COMMENT ON TABLE wcvp_distributions IS 'World Checklist of Vascular Plants distribution data, indicating which species are found in which botanical countries.';
+COMMENT ON COLUMN wcvp_distributions.botanical_country_code IS 'Valid TDWG level 3 region (botanical country) for this distribution record, if any. Null if the location ID is unknown or if it contains a code not in the TDWG regions list.';
+COMMENT ON COLUMN wcvp_distributions.level3_code IS 'Original TDWG level 3 region (botanical country) for this distribution record, if any. This is usually the same as `botanical_country_code` but preserves the original value if the code was not on the list of TDWG regions.';
 
-COMMENT ON TABLE vector_store IS 'Content snippets and embeddings for use as context in Ask Terraware LLM prompts. This table is used by the Spring AI vector store library, and its structure needs to match what the library expects.';
+COMMENT ON TABLE wcvp_taxa IS 'World Checklist of Vascular Plants species taxonomy.';
+COMMENT ON COLUMN wcvp_taxa.taxon_id IS 'WCVP-defined ID of the taxon. WCVP taxon IDs are unrelated to the GBIF taxon IDs for the same species.';
+
+COMMENT ON TABLE withdrawal_custom_purpose_types IS '(Enum) Types of withdrawals that use custom purposes.';
+
+COMMENT ON TABLE withdrawal_custom_purposes IS 'Organization-wide saved custom withdrawal purposes, shared across facilities for each withdrawal type.';
+COMMENT ON COLUMN withdrawal_custom_purposes.is_archived IS 'Whether the purpose is hidden from the withdrawal form. Archived purposes are kept on past withdrawals and restored when reused.';
+COMMENT ON COLUMN withdrawal_custom_purposes.name IS 'User-supplied name, matched case- and accent-insensitively within the organization and type after trimming leading and trailing whitespace.';
+
+COMMENT ON TABLE wood_density_levels IS 'The taxonomic level in the at which a wood density measurement is known';
 
 COMMENT ON TABLE seedbank.viability_test_results IS 'Result from a viability test of a batch of seeds. Viability tests can have multiple germinations, e.g., if different seeds germinate on different days.';
 
@@ -289,6 +367,7 @@ COMMENT ON TABLE seedbank.viability_tests IS 'Information about a single batch o
 COMMENT ON TABLE seedbank.withdrawal_purposes IS '(Enum) Reasons that someone can withdraw seeds from a seed bank.';
 
 COMMENT ON TABLE seedbank.withdrawals IS 'Information about seeds that have been withdrawn from a seed bank. Each time someone withdraws seeds, a new row is inserted here.';
+COMMENT ON COLUMN seedbank.withdrawals.custom_purpose_id IS 'Optional organization-wide custom purpose, only allowed when purpose_id is Other.';
 
 
 COMMENT ON TABLE nursery.batch_details_history IS 'Record of changes of user-editable attributes of each nursery batch.';
@@ -301,9 +380,11 @@ COMMENT ON TABLE nursery.batch_photos IS 'Information about photos of batches.';
 COMMENT ON COLUMN nursery.batch_photos.file_id IS 'File ID if the photo exists. Null if the photo has been deleted.';
 
 COMMENT ON TABLE nursery.batch_quantity_history IS 'Record of changes of seedling quantities in each nursery batch.';
+COMMENT ON COLUMN nursery.batch_quantity_history.accession_id IS 'If this change in quantity was due to a transfer of seeds from an accession, the accession''s ID. This may differ from the accession ID of the batch itself if seeds from more than one accession were added to the batch.';
 COMMENT ON COLUMN nursery.batch_quantity_history.batch_id IS 'Which batch''s quantities were changed.';
 COMMENT ON COLUMN nursery.batch_quantity_history.created_by IS 'Which user triggered the change in quantities. "Created" here refers to the history row, not the batch.';
 COMMENT ON COLUMN nursery.batch_quantity_history.created_time IS 'When the change in quantities happened. "Created" here refers to the history row, not the batch.';
+COMMENT ON COLUMN nursery.batch_quantity_history.effective_time IS 'When this change took effect for time-in-stage calculations. Usually the same as `created_time`, but can be earlier for backdated withdrawals, transfers, seeds added from accessions, and batches created with past added dates. Null for history recorded before this was tracked.';
 COMMENT ON COLUMN nursery.batch_quantity_history.germinating_quantity IS 'New number of germinating seedlings in the batch.';
 COMMENT ON COLUMN nursery.batch_quantity_history.hardening_off_quantity IS 'New number of hardening-off seedlings in the batch.';
 COMMENT ON COLUMN nursery.batch_quantity_history.history_type_id IS 'Type of operation that resulted in the change in quantities.';
@@ -312,6 +393,19 @@ COMMENT ON COLUMN nursery.batch_quantity_history.ready_quantity IS 'New number o
 COMMENT ON COLUMN nursery.batch_quantity_history.withdrawal_id IS 'If this change in quantity was due to a withdrawal from the batch, the withdrawal''s ID.';
 
 COMMENT ON TABLE nursery.batch_quantity_history_types IS '(Enum) Types of operations that can result in changes to remaining quantities of seedling batches.';
+
+COMMENT ON TABLE nursery.batch_stage_details IS 'Current inventory and latest observed quantities for each stage of a nursery batch.';
+COMMENT ON COLUMN nursery.batch_stage_details.counted_quantity IS 'Number of seedlings that count toward this stage''s average time in stage: those that completed the stage plus those still in it. Null if time in stage can''t be calculated for the batch.';
+COMMENT ON COLUMN nursery.batch_stage_details.counted_seedling_days IS 'Total days spent in this stage by counted seedlings, as of time_in_stage_as_of. Null if time in stage can''t be calculated for the batch.';
+COMMENT ON COLUMN nursery.batch_stage_details.finished_quantity IS 'Number of seedlings that completed this stage via a stage change or, for Ready, outplanting. Excludes seedlings still in the stage, other withdrawals, and seedlings present at batch creation except in Germinating. May be fractional because departures are split proportionally between starting seedlings and ones that entered the stage later. Null if finished time in stage has not been calculated for the batch.';
+COMMENT ON COLUMN nursery.batch_stage_details.finished_seedling_days IS 'Total days spent in this stage by seedlings that completed it. Null if finished time in stage has not been calculated for the batch.';
+COMMENT ON COLUMN nursery.batch_stage_details.latest_observed_quantity IS 'Latest user-observed number of seedlings in this stage. Withdrawals do not cause this to decrease.';
+COMMENT ON COLUMN nursery.batch_stage_details.open_seedling_days IS 'Total days spent in this stage, as of time_in_stage_as_of, by seedlings that are still in it. Null if time in stage can''t be calculated for the batch.';
+COMMENT ON COLUMN nursery.batch_stage_details.quantity IS 'Number of seedlings currently available in this stage. Withdrawals cause this to decrease.';
+COMMENT ON COLUMN nursery.batch_stage_details.time_in_stage_as_of IS 'Effective time of the latest quantity change; seedlings still in the stage accrue time after this. Null if time in stage can''t be calculated for the batch.';
+COMMENT ON COLUMN nursery.batch_stage_details.time_in_stage_cleared IS 'True if a manual quantity edit changed this stage, making its time in stage unknown. Null if time in stage can''t be calculated for the batch.';
+
+COMMENT ON TABLE nursery.batch_stages IS '(Enum) Growth stages of nursery seedlings.';
 
 COMMENT ON TABLE nursery.batch_sub_locations IS 'Which batches are stored in which sub-locations.';
 
@@ -333,22 +427,14 @@ COMMENT ON COLUMN nursery.batches.batch_number IS 'User-friendly unique (per org
 COMMENT ON COLUMN nursery.batches.created_by IS 'Which user initially created the batch.';
 COMMENT ON COLUMN nursery.batches.created_time IS 'When the batch was initially created.';
 COMMENT ON COLUMN nursery.batches.facility_id IS 'Which nursery contains the batch. Facility must be of type "Nursery" and under the same organization as the species ID (enforced in application code).';
-COMMENT ON COLUMN nursery.batches.germinating_quantity IS 'Number of germinating seedlings currently available in inventory. Withdrawals cause this to decrease.';
 COMMENT ON COLUMN nursery.batches.germination_started_date IS 'Date when sown seeds first started germinating.';
-COMMENT ON COLUMN nursery.batches.hardening_off_quantity IS 'Number of hardening-off seedlings currently available in inventory. Withdrawals cause this to decrease.';
 COMMENT ON COLUMN nursery.batches.id IS 'Globally-unique internal identifier for the batch. Not typically presented to end users; "batch_number" is the user-facing identifier.';
-COMMENT ON COLUMN nursery.batches.latest_observed_germinating_quantity IS 'Latest user-observed number of germinating seedlings currently available in inventory. Withdrawals do not cause this to decrease.';
-COMMENT ON COLUMN nursery.batches.latest_observed_hardening_off_quantity IS 'Latest user-observed number of hardening-off seedlings currently available in inventory. Withdrawals do not cause this to decrease.';
-COMMENT ON COLUMN nursery.batches.latest_observed_active_growth_quantity IS 'Latest user-observed number of active-growth-for-planting seedlings currently available in inventory. Withdrawals do not cause this to decrease.';
-COMMENT ON COLUMN nursery.batches.latest_observed_ready_quantity IS 'Latest user-observed number of ready-for-planting seedlings currently available in inventory. Withdrawals do not cause this to decrease.';
 COMMENT ON COLUMN nursery.batches.latest_observed_time IS 'When the latest user observation of seedling quantities took place.';
 COMMENT ON COLUMN nursery.batches.modified_by IS 'Which user most recently modified the batch, either directly or by creating a withdrawal.';
 COMMENT ON COLUMN nursery.batches.modified_time IS 'When the batch was most recently modified, either directly or by creating a withdrawal.';
 COMMENT ON COLUMN nursery.batches.notes IS 'User-supplied freeform notes about batch.';
-COMMENT ON COLUMN nursery.batches.active_growth_quantity IS 'Number of active-growth-for-planting seedlings currently available in inventory. Withdrawals cause this to decrease.';
 COMMENT ON COLUMN nursery.batches.organization_id IS 'Which organization owns the nursery where this batch is located.';
 COMMENT ON COLUMN nursery.batches.ready_by_date IS 'User-supplied estimate of when the batch will be ready for planting.';
-COMMENT ON COLUMN nursery.batches.ready_quantity IS 'Number of ready-for-planting seedlings currently available in inventory. Withdrawals cause this to decrease.';
 COMMENT ON COLUMN nursery.batches.seeds_sown_date IS 'Date when newly-arrived seeds were first sown.';
 COMMENT ON COLUMN nursery.batches.species_id IS 'Species of the batch''s plants. Must be under the same organization as the facility ID (enforced in application code).';
 COMMENT ON COLUMN nursery.batches.total_germinated IS 'Total number of seedlings that have moved from Germinating to Active Growth status over the lifetime of the batch. This is the numerator for the germination rate calculation.';
@@ -366,15 +452,19 @@ COMMENT ON TABLE nursery.withdrawal_purposes IS '(Enum) Reasons that someone can
 COMMENT ON TABLE nursery.withdrawals IS 'Top-level information about a withdrawal from a nursery. Does not contain withdrawal quantities; those are in the `batch_withdrawals` table.';
 COMMENT ON COLUMN nursery.withdrawals.created_by IS 'Which user created the withdrawal.';
 COMMENT ON COLUMN nursery.withdrawals.created_time IS 'When the withdrawal was created.';
+COMMENT ON COLUMN nursery.withdrawals.custom_purpose_id IS 'Optional organization-wide custom purpose, only allowed when purpose_id is Other.';
 COMMENT ON COLUMN nursery.withdrawals.destination_facility_id IS 'If the withdrawal was a nursery transfer, the facility where the seedlings were sent. May be null if the facility was subsequently deleted.';
 COMMENT ON COLUMN nursery.withdrawals.facility_id IS 'Nursery from which the seedlings were withdrawn.';
 COMMENT ON COLUMN nursery.withdrawals.modified_by IS 'Which user most recently modified the withdrawal.';
 COMMENT ON COLUMN nursery.withdrawals.modified_time IS 'When the withdrawal was most recently modified.';
 COMMENT ON COLUMN nursery.withdrawals.notes IS 'User-supplied freeform text describing the withdrawal.';
+COMMENT ON COLUMN nursery.withdrawals.scheduled_planting_date_request_id IS 'If the withdrawal is being used to fulfill a scheduled planting date request for a planting season.';
+COMMENT ON COLUMN nursery.withdrawals.planting_season_id IS 'Optional planting season for which the seedlings were withdrawn for planting.';
 COMMENT ON COLUMN nursery.withdrawals.purpose_id IS 'Purpose of the withdrawal (nursery transfer, dead seedlings, etc.)';
 COMMENT ON COLUMN nursery.withdrawals.withdrawn_date IS 'User-supplied date when the seedlings were withdrawn.';
 
 COMMENT ON VIEW nursery.withdrawal_summaries IS 'Withdrawal information including aggregated and calculated values that need to be made available as filter and sort keys.';
+COMMENT ON COLUMN nursery.withdrawal_summaries.custom_purpose IS 'Current custom-purpose name, including archived purposes, with deterministic collation to support text search.';
 
 COMMENT ON TABLE tracking.biomass_forest_types IS '(Enum) Types for forest in a biomass observation.';
 
@@ -385,13 +475,22 @@ COMMENT ON COLUMN tracking.deliveries.modified_by IS 'Which user most recently m
 COMMENT ON COLUMN tracking.deliveries.modified_time IS 'When the delivery was most recently modified.';
 COMMENT ON COLUMN tracking.deliveries.planting_site_id IS 'Which planting site received the delivery.';
 COMMENT ON COLUMN tracking.deliveries.reassigned_by IS 'Which user recorded the reassignment of plants in this delivery. Null if this delivery has no reassignment.';
+COMMENT ON COLUMN tracking.deliveries.reassigned_from_delivery_id IS 'If this delivery was created by reassigning plants from a delivery at another planting site, the ID of that delivery.';
 COMMENT ON COLUMN tracking.deliveries.reassigned_time IS 'When the reassignment was recorded. Null if this delivery has no reassignment.';
 COMMENT ON COLUMN tracking.deliveries.withdrawal_id IS 'Which nursery withdrawal the plants came from.';
 
+COMMENT ON TABLE tracking.draft_planting_site_types IS '(Enum) Whether a draft planting site is a simple site with only a boundary or a detailed one with strata and substrata.';
+
 COMMENT ON TABLE tracking.draft_planting_sites IS 'Details of planting sites that are in the process of being defined.';
-COMMENT ON COLUMN tracking.draft_planting_sites.data IS 'Client-defined state of the definition of the planting site. This may include a mix of map data and application state and is treated as opaque by the server.';
-COMMENT ON COLUMN tracking.draft_planting_sites.num_substrata is 'Number of substrata defined so far.';
-COMMENT ON COLUMN tracking.draft_planting_sites.num_strata is 'Number of strata defined so far.';
+COMMENT ON COLUMN tracking.draft_planting_sites.boundary IS 'Boundary of the planting site as defined so far. Null if the user has not drawn or uploaded a boundary yet.';
+COMMENT ON COLUMN tracking.draft_planting_sites.boundary_source IS 'Client-defined indicator of how the boundary was created, e.g., drawn or uploaded. Opaque to the server.';
+COMMENT ON COLUMN tracking.draft_planting_sites.exclusion IS 'Areas inside the boundary that are excluded from the planting site.';
+COMMENT ON COLUMN tracking.draft_planting_sites.site_edit_step IS 'Client-defined identifier of the step of the site creation process the user is on. Opaque to the server.';
+
+COMMENT ON TABLE tracking.draft_strata IS 'Strata of draft planting sites. Only detailed drafts have strata.';
+COMMENT ON COLUMN tracking.draft_strata.initial_planting_density IS 'Planned planting density in plants per hectare.';
+
+COMMENT ON TABLE tracking.draft_substrata IS 'Substrata of the strata of draft planting sites.';
 
 COMMENT ON TABLE tracking.mangrove_tides IS '(Enum) High/Low tide at a mangrove during an observation.';
 
@@ -410,11 +509,17 @@ COMMENT ON COLUMN tracking.monitoring_plots.created_time IS 'When the monitoring
 COMMENT ON COLUMN tracking.monitoring_plots.modified_by IS 'Which user most recently modified the monitoring plot.';
 COMMENT ON COLUMN tracking.monitoring_plots.modified_time IS 'When the monitoring plot was most recently modified.';
 COMMENT ON COLUMN tracking.monitoring_plots.permanent_index IS 'If this plot is a candidate to be a permanent monitoring plot, its position in the randomized list of plots for the stratum. Starts at 1 for each stratum. If null, this plot is not currently a candidate for selection as a permanent plot but may still be chosen as a temporary plot.';
-COMMENT ON COLUMN tracking.monitoring_plots.substratum_id IS 'Which substratum this monitoring plot is currently part of, if any. May be null if the substratum was edited or removed after the plot was created, or if the plot was created outside the site boundary.';
+COMMENT ON COLUMN tracking.monitoring_plots.substratum_id IS 'Which substratum this monitoring plot is currently part of, if any. Ad-hoc plots are part of the substratum they overlap the most. May be null if the substratum was edited or removed after the plot was created, or if the plot is outside every substratum.';
 COMMENT ON COLUMN tracking.monitoring_plots.plot_number IS 'User-visible identifier of this plot. Plot numbers are sequential and start at 1 for each organization.';
 COMMENT ON COLUMN tracking.monitoring_plots.size_meters IS 'Length in meters of one side of the monitoring plot. Plots are always squares, so for a 30x30m plot, this would be 30.';
 
 COMMENT ON TABLE tracking.observable_conditions IS '(Enum) Conditions that can be observed in a monitoring plot.';
+
+COMMENT ON TABLE tracking.observation_dependent_substrata IS 'For a completed observation and each substratum in its geometry snapshot, the prior (or same) observation whose substratum results should be rolled forward. A materialization of the "latest observation at or before this one that observed the substratum" relationship. A substratum observed in the observation itself is stored as a self-reference.';
+COMMENT ON COLUMN tracking.observation_dependent_substrata.observation_id IS 'The consuming observation whose rolled-up results use the depended-on data.';
+COMMENT ON COLUMN tracking.observation_dependent_substrata.substratum_history_id IS 'The substratum''s history in the consuming observation''s snapshot.';
+COMMENT ON COLUMN tracking.observation_dependent_substrata.depends_on_observation_id IS 'The observation whose substratum results are rolled forward; equals observation_id when the substratum was observed in the consuming observation.';
+COMMENT ON COLUMN tracking.observation_dependent_substrata.depends_on_substratum_history_id IS 'The substratum''s history in the depended-on observation''s snapshot.';
 
 COMMENT ON TABLE tracking.observation_media_files IS 'Observation-specific details about a photo or video of a monitoring plot. Generic metadata is in the `files` table.';
 COMMENT ON COLUMN tracking.observation_media_files.is_original IS 'If true, this photo was uploaded as part of the original observation data. If false, this photo was added after the observation.';
@@ -425,6 +530,22 @@ COMMENT ON TABLE tracking.observation_plot_conditions IS 'List of conditions obs
 
 COMMENT ON TABLE tracking.observation_plot_positions IS '(Enum) Positions in a monitoring plot where users can take photos or record coordinates.';
 
+COMMENT ON TABLE tracking.observation_plot_results IS 'Observation results for a monitoring plot.';
+COMMENT ON COLUMN tracking.observation_plot_results.max_tree_dbh_cm IS 'Largest diameter at breast height of a live tree in the plot, in centimeters, rounded to 1 decimal place. Each trunk of a multi-trunk tree counts separately. Only set for biomass observations.';
+COMMENT ON COLUMN tracking.observation_plot_results.max_tree_height_m IS 'Height of the tallest live tree in the plot, in meters, rounded to 1 decimal place. Each trunk of a multi-trunk tree counts separately. Only set for biomass observations.';
+COMMENT ON COLUMN tracking.observation_plot_results.mean_tree_dbh_cm IS 'Mean diameter at breast height of the live trees in the plot, in centimeters, rounded to 1 decimal place. Each trunk of a multi-trunk tree counts separately. Only set for biomass observations.';
+COMMENT ON COLUMN tracking.observation_plot_results.mean_tree_height_m IS 'Mean height of the live trees in the plot, in meters, rounded to 1 decimal place. Each trunk of a multi-trunk tree counts separately. Only set for biomass observations.';
+COMMENT ON COLUMN tracking.observation_plot_results.min_tree_dbh_cm IS 'Smallest diameter at breast height of a live tree in the plot, in centimeters, rounded to 1 decimal place. Each trunk of a multi-trunk tree counts separately. Only set for biomass observations.';
+COMMENT ON COLUMN tracking.observation_plot_results.min_tree_height_m IS 'Height of the shortest live tree in the plot, in meters, rounded to 1 decimal place. Each trunk of a multi-trunk tree counts separately. Only set for biomass observations.';
+COMMENT ON COLUMN tracking.observation_plot_results.needs_recalculation IS 'If true, this row and the species totals for the same observation and scope are stale and will be rebuilt by the observation results recalculation job. Existing values are the last computed ones.';
+COMMENT ON COLUMN tracking.observation_plot_results.num_large_trees IS 'Number of live trees in the plot with diameter at breast height of at least 70 cm. A multi-trunk tree counts as one large tree if any of its live trunks has diameter at breast height of at least 70 cm. Only set for biomass observations.';
+COMMENT ON COLUMN tracking.observation_plot_results.num_shrub_species IS 'Number of distinct biomass species among the live shrubs in the plot. Only set for biomass observations.';
+COMMENT ON COLUMN tracking.observation_plot_results.num_shrubs IS 'Number of live shrubs in the plot. Only set for biomass observations.';
+COMMENT ON COLUMN tracking.observation_plot_results.num_tree_species IS 'Number of distinct biomass species among the live trees in the plot. Only set for biomass observations.';
+COMMENT ON COLUMN tracking.observation_plot_results.num_trees IS 'Number of live trees in the plot. A multi-trunk tree counts as one tree if any of its trunks is live. Only set for biomass observations.';
+COMMENT ON COLUMN tracking.observation_plot_results.shrubs_per_hectare IS 'Number of live shrubs in the plot divided by the plot''s area in hectares, rounded to 1 decimal place. Only set for biomass observations.';
+COMMENT ON COLUMN tracking.observation_plot_results.trees_per_hectare IS 'Number of live trees in the plot divided by the plot''s area in hectares, rounded to 1 decimal place. A multi-trunk tree counts as one tree if any of its trunks is live. Only set for biomass observations.';
+
 COMMENT ON TABLE tracking.observation_plots IS 'Information about monitoring plots that are required to be surveyed as part of observations. This is not populated until the scheduled start time of the observation.';
 COMMENT ON COLUMN tracking.observation_plots.completed_time IS 'Server-generated completion date and time. This is the time the observation was submitted to the server, not the time it was performed in the field.';
 COMMENT ON COLUMN tracking.observation_plots.is_permanent IS 'If true, this plot was selected for observation as a permanent monitoring plot. If false, this plot was selected as a temporary monitoring plot.';
@@ -432,7 +553,48 @@ COMMENT ON COLUMN tracking.observation_plots.observed_time IS 'Client-supplied o
 
 COMMENT ON TABLE tracking.observation_requested_substrata IS 'If an observation should only cover a specific set of substrata, the substratum IDs are stored here. If an observation is of the entire site (the default), there will be no rows for that observation in this table.';
 
+COMMENT ON TABLE tracking.observation_site_results IS 'Observation results for a planting site.';
+COMMENT ON COLUMN tracking.observation_site_results.needs_recalculation IS 'If true, this row and the species totals for the same observation and scope are stale and will be rebuilt by the observation results recalculation job. Existing values are the last computed ones.';
+COMMENT ON COLUMN tracking.observation_site_results.observed_density IS 'Plant density (plants per hectare) based only on the plots observed in this observation, without carrying forward last-observed data for substrata that were not observed.';
+COMMENT ON COLUMN tracking.observation_site_results.survival_rate_area IS 'Total area in hectares of substrata whose observation results contributed to the survival rate.';
+
 COMMENT ON TABLE tracking.observation_states IS '(Enum) Where in the observation lifecycle a particular observation is.';
+
+COMMENT ON TABLE tracking.observation_stratum_results IS 'Observation results for a stratum.';
+COMMENT ON COLUMN tracking.observation_stratum_results.max_tree_dbh_cm IS 'Maximum diameter at breast height in centimeters of a live tree in the stratum''s observed plots, rounded to 1 decimal place. Only set for non-ad-hoc biomass observations once the observation is completed or ended.';
+COMMENT ON COLUMN tracking.observation_stratum_results.max_tree_height_m IS 'Maximum height in meters of a live tree in the stratum''s observed plots, rounded to 1 decimal place. Only set for non-ad-hoc biomass observations once the observation is completed or ended.';
+COMMENT ON COLUMN tracking.observation_stratum_results.mean_herbaceous_cover_percent IS 'Mean of the observed plots'' herbaceous cover percentages, skipping plots with no recorded herbaceous cover, rounded to 1 decimal place. Only set for non-ad-hoc biomass observations once the observation is completed or ended.';
+COMMENT ON COLUMN tracking.observation_stratum_results.mean_tree_dbh_cm IS 'Mean of the observed plots'' mean tree diameters at breast height in centimeters, skipping plots with no measured live trees, rounded to 1 decimal place. Only set for non-ad-hoc biomass observations once the observation is completed or ended.';
+COMMENT ON COLUMN tracking.observation_stratum_results.mean_tree_height_m IS 'Mean of the observed plots'' mean tree heights in meters, skipping plots with no measured live trees, rounded to 1 decimal place. Only set for non-ad-hoc biomass observations once the observation is completed or ended.';
+COMMENT ON COLUMN tracking.observation_stratum_results.min_tree_dbh_cm IS 'Minimum diameter at breast height in centimeters of a live tree in the stratum''s observed plots, rounded to 1 decimal place. Only set for non-ad-hoc biomass observations once the observation is completed or ended.';
+COMMENT ON COLUMN tracking.observation_stratum_results.min_tree_height_m IS 'Minimum height in meters of a live tree in the stratum''s observed plots, rounded to 1 decimal place. Only set for non-ad-hoc biomass observations once the observation is completed or ended.';
+COMMENT ON COLUMN tracking.observation_stratum_results.needs_recalculation IS 'If true, this row and the species totals for the same observation and scope are stale and will be rebuilt by the observation results recalculation job. Existing values are the last computed ones.';
+COMMENT ON COLUMN tracking.observation_stratum_results.num_large_trees IS 'Number of live trees in the stratum''s observed plots with diameter at breast height of at least 70 cm. A multi-trunk tree counts as one large tree if any of its live trunks has diameter at breast height of at least 70 cm. Only set for non-ad-hoc biomass observations once the observation is completed or ended.';
+COMMENT ON COLUMN tracking.observation_stratum_results.num_plots_observed IS 'Number of the stratum''s plots that were observed (completed) in the observation. Only set for non-ad-hoc biomass observations once the observation is completed or ended.';
+COMMENT ON COLUMN tracking.observation_stratum_results.num_shrub_species IS 'Number of distinct biomass species among the live shrubs in the stratum''s observed plots. Only set for non-ad-hoc biomass observations once the observation is completed or ended.';
+COMMENT ON COLUMN tracking.observation_stratum_results.num_shrubs IS 'Number of live shrubs in the stratum''s observed plots. Only set for non-ad-hoc biomass observations once the observation is completed or ended.';
+COMMENT ON COLUMN tracking.observation_stratum_results.num_tree_species IS 'Number of distinct biomass species among the live trees in the stratum''s observed plots. Only set for non-ad-hoc biomass observations once the observation is completed or ended.';
+COMMENT ON COLUMN tracking.observation_stratum_results.num_trees IS 'Number of live trees in the stratum''s observed plots. A multi-trunk tree counts as one tree if any of its trunks is live. Only set for non-ad-hoc biomass observations once the observation is completed or ended.';
+COMMENT ON COLUMN tracking.observation_stratum_results.observed_density IS 'Plant density (plants per hectare) based only on the plots observed in this observation, without carrying forward last-observed data for substrata that were not observed.';
+COMMENT ON COLUMN tracking.observation_stratum_results.shrubs_per_hectare IS 'Mean of the observed plots'' shrubs per hectare values, including plots with zero, rounded to 1 decimal place. Only set for non-ad-hoc biomass observations once the observation is completed or ended.';
+COMMENT ON COLUMN tracking.observation_stratum_results.survival_rate_area IS 'Total area in hectares of substrata whose observation results contributed to the survival rate.';
+COMMENT ON COLUMN tracking.observation_stratum_results.trees_per_hectare IS 'Mean of the observed plots'' trees per hectare values, including plots with zero, rounded to 1 decimal place. A multi-trunk tree counts as one tree if any of its trunks is live. Only set for non-ad-hoc biomass observations once the observation is completed or ended.';
+
+COMMENT ON TABLE tracking.observation_stratum_variability IS 'Measured variability and plot count estimates for a stratum as of completion of a plant monitoring observation.';
+COMMENT ON COLUMN tracking.observation_stratum_variability.configured_plot_count_at_completion IS 'Configured permanent plus temporary plot count when the observation completed.';
+COMMENT ON COLUMN tracking.observation_stratum_variability.estimated_plot_count_best IS 'Deployable plot count estimated from the measured variability.';
+COMMENT ON COLUMN tracking.observation_stratum_variability.measured_variability IS 'Sample standard deviation of live plant density divided by its mean, as a percentage. Null for fewer than two measured plots or mean density zero.';
+COMMENT ON COLUMN tracking.observation_stratum_variability.plausible_variability_high IS 'Upper endpoint of the 90% interval for true variability, as a percentage.';
+COMMENT ON COLUMN tracking.observation_stratum_variability.plausible_variability_low IS 'Lower endpoint of the 90% interval for true variability, as a percentage.';
+COMMENT ON COLUMN tracking.observation_stratum_variability.recommendation_resolution_id IS 'Resolution of this snapshot recommendation: accepted, dismissed, or cleared by changed settings; null while unresolved.';
+COMMENT ON COLUMN tracking.observation_stratum_variability.recommended_plot_count IS 'Recommended deployable plot count, or null if there is no recommendation.';
+COMMENT ON COLUMN tracking.observation_stratum_variability.resolved_by IS 'User who accepted or dismissed the recommendation, or changed its Monitoring settings.';
+COMMENT ON COLUMN tracking.observation_stratum_variability.resolved_time IS 'Time the recommendation was accepted, dismissed, or cleared by changed Monitoring settings.';
+COMMENT ON COLUMN tracking.observation_stratum_variability.sampled_plot_count IS 'Number of completed assigned plots included in the measurement, including those with zero live plants.';
+
+COMMENT ON TABLE tracking.observation_substratum_results IS 'Observation results for a substratum.';
+COMMENT ON COLUMN tracking.observation_substratum_results.needs_recalculation IS 'If true, this row and the species totals for the same observation and scope are stale and will be rebuilt by the observation results recalculation job. Existing values are the last computed ones.';
+COMMENT ON COLUMN tracking.observation_substratum_results.survival_rate_area IS 'This substratum''s area in hectares at the time of the observation.';
 
 COMMENT ON TABLE tracking.observation_types IS '(Enum) Type of observation, currently only used for ad hoc observations.';
 
@@ -443,14 +605,17 @@ COMMENT ON COLUMN tracking.observations.planting_site_history_id IS 'Which versi
 COMMENT ON COLUMN tracking.observations.start_date IS 'First day of the observation. This is either the first day of the month following the end of the planting season, or 6 months after that day.';
 COMMENT ON COLUMN tracking.observations.upcoming_notification_sent_time IS 'When the notification that the observation is starting in 1 month was sent. Null if the notification has not been sent yet.';
 
-COMMENT ON TABLE tracking.observation_biomass_details IS 'Recorded data for a biomass observation.';
-COMMENT ON COLUMN tracking.observation_biomass_details.ph IS 'Acidity of water in pH. Must only exists if forest type is "Mangrove".';
-COMMENT ON COLUMN tracking.observation_biomass_details.salinity_ppt IS 'Salinity of water in parts per thousand (ppt). Must be non-null if forest type is "Mangrove".';
-COMMENT ON COLUMN tracking.observation_biomass_details.tide_id IS 'High/low tide during observation. Must be non-null if forest type is "Mangrove".';
-COMMENT ON COLUMN tracking.observation_biomass_details.tide_time IS 'Time when the tide is recorded. Must be non-null if forest type is "Mangrove".';
-COMMENT ON COLUMN tracking.observation_biomass_details.water_depth_cm IS 'Depth of water in centimeters (cm). Must be non-null if forest type is "Mangrove".';
+COMMENT ON TABLE tracking.observation_biomass_additional_species IS 'Species that were seen in a monitoring plot during a biomass observation but that have no recorded trees or quadrat measurements in the plot.';
 
-COMMENT ON TABLE tracking.observation_biomass_species IS 'Herbaceous and tree species data for a biomass observation.';
+COMMENT ON TABLE tracking.observation_biomass_details IS 'Recorded data for a biomass observation.';
+COMMENT ON COLUMN tracking.observation_biomass_details.next_tree_number IS 'Number to assign to the next tree recorded in this observation plot. Never decreases, so numbers of deleted trees are not reused.';
+COMMENT ON COLUMN tracking.observation_biomass_details.ph IS 'Acidity of water in pH. Only allowed if forest type is "Mangrove". Null value indicates no water in monitoring plot.';
+COMMENT ON COLUMN tracking.observation_biomass_details.salinity_ppt IS 'Salinity of water in parts per thousand (ppt). Only allowed if forest type is "Mangrove". Null value indicates no water in monitoring plot.';
+COMMENT ON COLUMN tracking.observation_biomass_details.tide_id IS 'High/low tide during observation. Only allowed if forest type is "Mangrove". Null value indicates no water in monitoring plot.';
+COMMENT ON COLUMN tracking.observation_biomass_details.tide_time IS 'Time when the tide is recorded. Only allowed if forest type is "Mangrove". Null value indicates no water in monitoring plot.';
+COMMENT ON COLUMN tracking.observation_biomass_details.water_depth_cm IS 'Depth of water in centimeters (cm). Only allowed if forest type is "Mangrove". Null value indicates no water in monitoring plot.';
+
+COMMENT ON TABLE tracking.observation_biomass_species IS 'Herbaceous and tree species data for a biomass observation. Shared by all the monitoring plots in the observation.';
 COMMENT ON COLUMN tracking.observation_biomass_species.common_name IS 'The user-supplied common name of the plant''s species. Null if ID is known.';
 COMMENT ON COLUMN tracking.observation_biomass_species.scientific_name IS 'The user-supplied scientific name of the plant''s species. Must be provided if ID is null. Null if ID is known.';
 COMMENT ON COLUMN tracking.observation_biomass_species.species_id IS 'The ID of the plant''s species, if known.';
@@ -462,29 +627,45 @@ COMMENT ON TABLE tracking.observation_biomass_quadrat_species IS 'Herbaceous spe
 COMMENT ON TABLE tracking.observed_plot_coordinates IS 'Observed GPS coordinates in monitoring plots. Does not include photo coordinates or coordinates of recorded plants.';
 
 COMMENT ON TABLE tracking.observed_plot_species_totals IS 'Aggregated per-monitoring-plot, per-species totals of plants recorded during observations.';
-COMMENT ON COLUMN tracking.observed_plot_species_totals.permanent_live IS 'If this is a permanent monitoring plot, the number of live and existing plants observed. 0 otherwise.';
+COMMENT ON COLUMN tracking.observed_plot_species_totals.biomass_species_id IS 'Species identity for biomass totals. Null for plant monitoring totals.';
+COMMENT ON COLUMN tracking.observed_plot_species_totals.permanent_live IS 'If this is a permanent monitoring plot, the number of live plants observed, not including existing plants. 0 otherwise.';
 COMMENT ON COLUMN tracking.observed_plot_species_totals.survival_rate IS 'If this is a permanent monitoring plot, percentage of plants of the species observed in this plot, in either this observation or in previous ones, that have survived since the t0 point. Null if this is not a permanent monitoring plot in the current observation.';
 
 COMMENT ON TABLE tracking.observation_plot_statuses IS '(Enum) The status of an observation plot.';
 
 COMMENT ON TABLE tracking.observed_site_species_totals IS 'Aggregated per-planting-site, per-species totals of plants recorded during observations.';
-COMMENT ON COLUMN tracking.observed_site_species_totals.permanent_live IS 'The number of live and existing plants observed in permanent monitoring plots.';
+COMMENT ON COLUMN tracking.observed_site_species_totals.biomass_species_id IS 'Species identity for biomass totals. Null for plant monitoring totals.';
+COMMENT ON COLUMN tracking.observed_site_species_totals.permanent_live IS 'The number of live plants observed in permanent monitoring plots, not including existing plants.';
 COMMENT ON COLUMN tracking.observed_site_species_totals.survival_rate IS 'Percentage of plants of the species observed in permanent monitoring plots in the planting site, in either this observation or in previous ones, that have survived since the t0 point.';
 
 COMMENT ON TABLE tracking.observed_substratum_species_totals IS 'Aggregated per-substratum, per-species totals of plants recorded during observations.';
-COMMENT ON COLUMN tracking.observed_substratum_species_totals.permanent_live IS 'The number of live and existing plants observed in permanent monitoring plots.';
+COMMENT ON COLUMN tracking.observed_substratum_species_totals.biomass_species_id IS 'Species identity for biomass totals. Null for plant monitoring totals.';
+COMMENT ON COLUMN tracking.observed_substratum_species_totals.permanent_live IS 'The number of live plants observed in permanent monitoring plots, not including existing plants.';
 COMMENT ON COLUMN tracking.observed_substratum_species_totals.survival_rate IS 'Percentage of plants of the species observed in permanent monitoring plots in the substratum, in either the current observation or in previous ones, that have survived since the t0 point.';
 
 COMMENT ON TABLE tracking.observed_stratum_species_totals IS 'Aggregated per-stratum, per-species totals of plants recorded during observations.';
-COMMENT ON COLUMN tracking.observed_stratum_species_totals.permanent_live IS 'The number of live and existing plants observed in permanent monitoring plots.';
+COMMENT ON COLUMN tracking.observed_stratum_species_totals.biomass_species_id IS 'Species identity for biomass totals. Null for plant monitoring totals.';
+COMMENT ON COLUMN tracking.observed_stratum_species_totals.permanent_live IS 'The number of live plants observed in permanent monitoring plots, not including existing plants.';
 COMMENT ON COLUMN tracking.observed_stratum_species_totals.survival_rate IS 'Percentage of plants of the species observed in permanent monitoring plots in the stratum, in either the current observation or in previous ones, that have survived since the t0 point.';
 
-COMMENT ON TABLE tracking.planting_seasons IS 'Start and end dates of planting seasons for planting sites.';
-COMMENT ON COLUMN tracking.planting_seasons.end_date IS 'What day the planting season ends. This is the last day of the season, not the day after the season, that is, if the planting season is the month of January, this will be January 31, not February 1.';
-COMMENT ON COLUMN tracking.planting_seasons.end_time IS 'When the planting season will be finished. This is midnight on the day after `end_date` in the planting site''s time zone.';
-COMMENT ON COLUMN tracking.planting_seasons.is_active IS 'True if the planting season is currently in progress. Only one planting season can be active at a time for a planting site.';
-COMMENT ON COLUMN tracking.planting_seasons.start_date IS 'What day the planting season starts.';
-COMMENT ON COLUMN tracking.planting_seasons.start_time IS 'When the planting season will start. This is midnight on `start_date` in the planting site''s time zone.';
+COMMENT ON TABLE tracking.planting_date_request_statuses IS '(Enum) Possible statuses of a planting date request.';
+
+COMMENT ON TABLE tracking.planting_date_requests IS 'Requested planting date for a planting season.';
+COMMENT ON COLUMN tracking.planting_date_requests.manually_fulfilled IS 'Whether the request was marked fulfilled manually rather than by nursery withdrawals.';
+
+COMMENT ON TABLE tracking.planting_date_request_species IS 'Quantities of each species requested for a planting date.';
+
+COMMENT ON TABLE tracking.planting_season_notification_pages IS '(Enum) UI pages on which planting season notifications can be displayed and dismissed.';
+
+COMMENT ON TABLE tracking.planting_season_notifications IS 'Stores the last dismissed event log id for each planting season and notification page in order to look up all events since.';
+
+COMMENT ON TABLE tracking.planting_season_allocated_species IS 'Quantities of each species allocated for a planting season.';
+
+COMMENT ON TABLE tracking.planting_season_species_targets IS 'Target quantities of each species to plant in each substratum for a planting season.';
+
+COMMENT ON TABLE tracking.planting_season_statuses IS '(Enum) Possible statuses of a planting season.';
+
+COMMENT ON TABLE tracking.planting_seasons IS 'Named planting seasons for planting sites, with start and end dates.';
 
 COMMENT ON TABLE tracking.planting_site_histories IS 'Versions of planting site maps over time. Each time a planting site map changes, the new map is inserted into this table and its child tables.';
 COMMENT ON COLUMN tracking.planting_site_histories.created_time IS 'When the site map was created or updated. You can determine which map was active for a site at a particular time by looking for the maximum `created_time` less than or equal to the time in question.';
@@ -494,7 +675,10 @@ COMMENT ON COLUMN tracking.planting_site_notifications.notification_number IS 'N
 
 COMMENT ON TABLE tracking.planting_site_populations IS 'Total number of plants of each species in each planting site.';
 
+COMMENT ON TABLE tracking.planting_site_species_targets IS 'Which species are intended to be planted at each planting site.';
+
 COMMENT ON TABLE tracking.planting_sites IS 'Top-level information about entire planting sites. Every planting site has at least one stratum.';
+COMMENT ON COLUMN tracking.planting_sites.default_plot_precision_level_id IS 'Default precision level copied to each observation type in new strata. Changing this does not change existing strata.';
 COMMENT ON COLUMN tracking.planting_sites.boundary IS 'Boundary of the entire planting site. strata will generally fall inside this boundary. This will typically be a single polygon but may be multiple polygons if a planting site has several disjoint areas. Coordinates always use SRID 4326 (WGS 84 latitude/longitude).';
 COMMENT ON COLUMN tracking.planting_sites.exclusion IS 'Optional area to exclude from a site. No monitoring plots will be located in this area.';
 COMMENT ON COLUMN tracking.planting_sites.created_by IS 'Which user created the planting site.';
@@ -507,6 +691,24 @@ COMMENT ON COLUMN tracking.planting_sites.name IS 'Short name of this planting s
 COMMENT ON COLUMN tracking.planting_sites.organization_id IS 'Which organization owns this planting site.';
 
 COMMENT ON TABLE tracking.planting_types IS '(Enum) Type of planting associated with a delivery. Different planting types distinguish reassignments from initial plantings.';
+
+COMMENT ON TABLE tracking.scheduled_planting_dates IS 'Planned planting dates within a planting season.';
+
+COMMENT ON TABLE tracking.scheduled_planting_date_species IS 'Species and substratum quantities planned for a scheduled planting date.';
+
+COMMENT ON TABLE tracking.simplified_planting_site_histories IS 'Simplified boundary geometries for planting site versions.';
+
+COMMENT ON TABLE tracking.simplified_planting_sites IS 'Simplified boundary geometries for planting sites.';
+
+COMMENT ON TABLE tracking.simplified_strata IS 'Simplified boundary geometries for strata.';
+
+COMMENT ON TABLE tracking.simplified_stratum_histories IS 'Simplified boundary geometries for stratum versions.';
+
+COMMENT ON TABLE tracking.simplified_substrata IS 'Simplified boundary geometries for substrata.';
+
+COMMENT ON TABLE tracking.simplified_substratum_histories IS 'Simplified boundary geometries for substratum versions.';
+
+COMMENT ON TABLE tracking.soil_types IS '(Enum) Types of soil that can be noted in observations.';
 
 COMMENT ON TABLE tracking.substratum_histories IS 'Versions of substratum maps over time. Each time a planting site map changes, its substrata'' maps are inserted into this table.';
 
@@ -526,7 +728,18 @@ COMMENT ON COLUMN tracking.substrata.stable_id IS 'Substratum identifier that do
 
 COMMENT ON TABLE tracking.stratum_histories IS 'Versions of stratum maps over time. Each time a planting site map changes, its strata'' maps are inserted into this table.';
 
+COMMENT ON TABLE tracking.stratum_plot_selection_parameters IS 'Plot selection parameters for each observation type in a stratum.';
+COMMENT ON COLUMN tracking.stratum_plot_selection_parameters.plot_selection_mode_id IS 'How the plot selection parameters are configured: precision level, custom statistical inputs, or direct plot counts.';
+COMMENT ON COLUMN tracking.stratum_plot_selection_parameters.plot_precision_level_id IS 'Precision level for this observation type in Precision Level mode. Null for Custom and Direct modes.';
+COMMENT ON COLUMN tracking.stratum_plot_selection_parameters.error_margin IS 'Error margin for the plot count statistical formula.';
+COMMENT ON COLUMN tracking.stratum_plot_selection_parameters.num_permanent_plots IS 'Number of permanent plots to assign to the next observation, typically derived from a statistical formula. Zero for baseline surveys.';
+COMMENT ON COLUMN tracking.stratum_plot_selection_parameters.num_temporary_plots IS 'Number of temporary plots to assign to the next observation. For baseline surveys, includes any permanent plots from the statistical formula.';
+COMMENT ON COLUMN tracking.stratum_plot_selection_parameters.students_t IS 'Student''s t value for the plot count statistical formula.';
+COMMENT ON COLUMN tracking.stratum_plot_selection_parameters.variance IS 'Variance for the plot count statistical formula.';
+
 COMMENT ON TABLE tracking.stratum_populations IS 'Total number of plants of each species in each stratum.';
+
+COMMENT ON TABLE tracking.stratum_species_targets IS 'Which species are intended to be planted in each stratum.';
 
 COMMENT ON TABLE tracking.stratum_t0_temp_densities IS 'Density for a stratum per species, in plants per hectare. Only applies to temporary plots and only if survival_rate_includes_temp_plots is set to true for the stratum''s planting site.';
 
@@ -536,12 +749,13 @@ COMMENT ON COLUMN tracking.strata.boundary_modified_by IS 'Which user most recen
 COMMENT ON COLUMN tracking.strata.boundary_modified_time IS 'When the stratum''s boundary was most recently modified.';
 COMMENT ON COLUMN tracking.strata.created_by IS 'Which user created the stratum.';
 COMMENT ON COLUMN tracking.strata.created_time IS 'When the stratum was originally created.';
+COMMENT ON COLUMN tracking.strata.initial_planting_density IS 'Number of plants per hectare that should be planted in the stratum initially.';
 COMMENT ON COLUMN tracking.strata.modified_by IS 'Which user most recently modified the stratum.';
 COMMENT ON COLUMN tracking.strata.modified_time IS 'When the stratum was most recently modified.';
 COMMENT ON COLUMN tracking.strata.name IS 'Short name of this stratum. This is often just a single letter. Must be unique within a planting site.';
-COMMENT ON COLUMN tracking.strata.num_permanent_plots IS 'Number of permanent plots to assign to the next observation. This is typically derived from a statistical formula.';
 COMMENT ON COLUMN tracking.strata.planting_site_id IS 'Which planting site this stratum is part of.';
 COMMENT ON COLUMN tracking.strata.stable_id IS 'Stratum identifier that doesn''t change even if the stratum is renamed or edited. Defaults to the stratum name.';
+COMMENT ON COLUMN tracking.strata.target_plant_density IS 'Number of plants per hectare that the stratum should have after planting is fully completed. This may be less than the initial planting density to account for seedlings not surviving.';
 
 COMMENT ON TABLE tracking.plantings IS 'Details about plants that were planted or reassigned as part of a delivery. There is one plantings row per species in a delivery.';
 COMMENT ON COLUMN tracking.plantings.created_by IS 'Which user created the planting.';
@@ -554,7 +768,15 @@ COMMENT ON COLUMN tracking.plantings.planting_type_id IS 'Whether this is the pl
 COMMENT ON COLUMN tracking.plantings.substratum_id IS 'Which plot this planting affected, if any. Must be a plot at the planting site referenced by `planting_site_id`. Null if the planting site does not have plot information. For reassignments, this is the original plot if `num_plants` is negative, or the new plot if `num_plants` is positive.';
 COMMENT ON COLUMN tracking.plantings.species_id IS 'Which species was planted.';
 
+COMMENT ON TABLE tracking.plot_count_recommendation_resolutions IS '(Enum) Ways a plot count recommendation has been resolved.';
+
+COMMENT ON TABLE tracking.plot_precision_levels IS '(Enum) Precision levels for plot selection.';
+COMMENT ON COLUMN tracking.plot_precision_levels.target_margin_of_error IS 'Target margin of error as a percentage for this precision level.';
+
+COMMENT ON TABLE tracking.plot_selection_modes IS '(Enum) Ways to configure plot selection parameters.';
+
 COMMENT ON TABLE tracking.plot_t0_densities IS 'Density for a plot per species, in plants per hectare.';
+
 COMMENT ON TABLE tracking.plot_t0_observations IS 'Which observation to use to determine t0 plot density.';
 
 COMMENT ON TABLE tracking.recorded_plant_statuses IS '(Enum) Possible statuses of a plant recorded during observation of a monitoring plot.';
@@ -564,8 +786,8 @@ COMMENT ON COLUMN tracking.recorded_plants.species_id IS 'If certainty is "Known
 COMMENT ON COLUMN tracking.recorded_plants.species_name IS 'If certainty is "Other," the user-supplied name of the plant''s species. Null for other certainty values.';
 
 COMMENT ON TABLE tracking.recorded_trees IS 'Recorded trees or shrubs of a biomass observation.';
-COMMENT ON COLUMN tracking.recorded_trees.tree_number IS 'A unique incremental number per observation starting at 1 for accounting trees at a biomass observation.';
-COMMENT ON COLUMN tracking.recorded_trees.tree_number IS 'A unique incremental number starting at 1 for accounting trunks at a biomass observation. Defaults to 1 for Trees/Shrubs.';
+COMMENT ON COLUMN tracking.recorded_trees.tree_number IS 'A unique incremental number per observation plot starting at 1 for accounting trees at a biomass observation.';
+COMMENT ON COLUMN tracking.recorded_trees.trunk_number IS 'A unique incremental number starting at 1 for accounting trunks at a biomass observation. Defaults to 1 for Trees/Shrubs.';
 
 COMMENT ON TABLE tracking.recorded_species_certainties IS '(Enum) Levels of certainty about the identity of a species recorded in a monitoring plot observation.';
 
@@ -573,13 +795,17 @@ COMMENT ON TABLE tracking.tree_growth_forms IS '(Enum) Growth form of each speci
 
 COMMENT ON CONSTRAINT num_plants_sign_consistent_with_type ON tracking.plantings IS 'If the planting represents the "from" side of a reassignment or an undo of a withdrawal, the number of plants must be negative. Otherwise it must be positive.';
 
-COMMENT ON VIEW accelerator.accelerator_projects IS 'All projects that are in the accelerator, by any of the definitions. The 3 definitions at the time of creation were: having an application, having a cohort, or the project''s org having an internal tag of "Accelerator".';
+COMMENT ON TABLE accelerator.accelerator_phases IS '(Enum) Phases that accelerator projects go through.';
+
+COMMENT ON VIEW accelerator.accelerator_projects IS 'All projects that are in the accelerator, due to either having an application or being in an accelerator phase.';
 
 COMMENT ON TABLE accelerator.activities IS 'User-supplied descriptions of project activities.';
 
 COMMENT ON TABLE accelerator.activity_media_files IS 'Information about activity-related media such as photos and videos.';
 
 COMMENT ON TABLE accelerator.activity_media_types IS '(Enum) Types of media that can be associated with entries in the activity log.';
+
+COMMENT ON TABLE accelerator.activity_observations IS 'Defines which observations are associated with which activities.';
 
 COMMENT ON TABLE accelerator.activity_statuses IS '(Enum) Statuses of entries in the activity log.';
 
@@ -595,12 +821,13 @@ COMMENT ON TABLE accelerator.application_statuses IS '(Enum) Possible statuses f
 
 COMMENT ON TABLE accelerator.applications IS 'Information about projects that are applying for the accelerator program.';
 
-COMMENT ON TABLE accelerator.cohorts IS 'Accelerator cohort details.';
+COMMENT ON TABLE accelerator.auto_calculated_indicator_targets IS 'Project-level baseline and end-of-project target values for auto-calculated indicators.';
 
-COMMENT ON TABLE accelerator.cohort_modules IS 'Which modules are assigned to which cohorts.';
-COMMENT ON COLUMN accelerator.cohort_modules.title IS 'The title for the module for the cohort. For example "Module 3A" for Module 3A: Title';
+COMMENT ON TABLE accelerator.auto_calculated_indicators IS '(Enum) Accelerator report auto-calculated indicators, for which data are collected from Terraware.';
 
-COMMENT ON TABLE accelerator.cohort_phases IS '(Enum) Available cohort phases';
+COMMENT ON TABLE accelerator.common_indicator_targets IS 'Project-level baseline and end-of-project target values for common indicators.';
+
+COMMENT ON TABLE accelerator.common_indicators IS 'Standard non-system indicators for every project to measure in accelerator reports.';
 
 COMMENT ON TABLE accelerator.deal_stages IS '(Enum) Stages in the deal workflow that a project progresses through.';
 
@@ -608,8 +835,6 @@ COMMENT ON TABLE accelerator.default_voters IS 'Users to automatically be assign
 
 COMMENT ON TABLE accelerator.deliverable_categories IS '(Enum) High-level groups for organizing deliverables.';
 COMMENT ON COLUMN accelerator.deliverable_categories.internal_interest_id IS 'Internal interest enum that the deliverable category corresponds to.';
-
-COMMENT ON TABLE accelerator.deliverable_cohort_due_dates IS 'Deliverable due dates overrides for cohorts. Can be overridden at the project level.';
 
 COMMENT ON TABLE accelerator.deliverable_documents IS 'Information about expected deliverables of type Document that isn''t relevant for other deliverable types.';
 
@@ -635,13 +860,17 @@ COMMENT ON TABLE accelerator.events IS 'Events with meeting links and time withi
 
 COMMENT ON TABLE accelerator.hubspot_token IS 'If the server has been authorized to make HubSpot API requests, the refresh token to use to generate new access tokens.';
 
+COMMENT ON TABLE accelerator.indicator_categories IS '(Enum) Categories of indicators for reports.';
+
+COMMENT ON TABLE accelerator.indicator_classes IS '(Enum) Classes of accelerator project report indicators.';
+
+COMMENT ON TABLE accelerator.indicator_frequencies IS '(Enum) Reporting frequencies of accelerator project report indicators.';
+
+COMMENT ON TABLE accelerator.indicator_levels IS '(Enum) Levels of indicators for reports.';
+
 COMMENT ON TABLE accelerator.internal_interests IS '(Enum) Types of notification categories for internal users.';
 
-COMMENT ON TABLE accelerator.metric_components IS '(Enum) Components of metrics for reports.';
-
-COMMENT ON TABLE accelerator.metric_types IS '(Enum) Types of metrics for reports.';
-
-COMMENT ON TABLE accelerator.modules IS 'Possible steps in the workflow of a cohort phase.';
+COMMENT ON TABLE accelerator.modules IS 'Possible steps in the workflow of an accelerator phase.';
 COMMENT ON COLUMN accelerator.modules.position IS 'This model''s ordinal position in the modules spreadsheet. This can be used to present modules in the same order they appear in the spreadsheet.';
 
 COMMENT ON TABLE accelerator.participant_project_species IS 'Species that are associated to a participant project';
@@ -652,9 +881,18 @@ COMMENT ON TABLE accelerator.project_accelerator_details IS 'Details about proje
 COMMENT ON COLUMN accelerator.project_accelerator_details.file_naming IS 'Identifier that is included in generated filenames. This is often, but not necessarily, the same as the project name.';
 COMMENT ON COLUMN accelerator.project_accelerator_details.logframe_url IS 'Link to the project logical framework, monitoring and evaluation plan, and operational work plan.';
 
+COMMENT ON TABLE accelerator.project_auto_calculated_indicators IS 'Per-project settings for auto-calculated indicators.';
+
+COMMENT ON TABLE accelerator.project_common_indicators IS 'Per-project settings for common indicators.';
+
 COMMENT ON VIEW accelerator.project_deliverables IS 'Deliverable information for projects including submission status and due dates.';
 
-COMMENT ON TABLE accelerator.project_metrics IS 'Metrics specific to one project to report on.';
+COMMENT ON TABLE accelerator.project_indicator_targets IS 'Project-level baseline and end-of-project target values for project-specific indicators.';
+
+COMMENT ON TABLE accelerator.project_indicators IS 'Indicators specific to one project to report on.';
+
+COMMENT ON TABLE accelerator.project_modules IS 'Which modules are assigned to which projects.';
+COMMENT ON COLUMN accelerator.project_modules.title IS 'The title for the module for the project. This is shown above the module name in the module timeline.';
 
 COMMENT ON TABLE accelerator.project_overall_scores IS 'Overall scores assigned to project by scorers.';
 
@@ -674,35 +912,36 @@ COMMENT ON TABLE accelerator.project_vote_decisions IS 'Calculated vote decision
 
 COMMENT ON TABLE accelerator.report_achievements IS 'List of achievements for accelerator project reports.';
 
+COMMENT ON TABLE accelerator.report_auto_calculated_indicator_targets IS 'Project targets for auto-calculated indicators by year';
+
+COMMENT ON TABLE accelerator.report_auto_calculated_indicators IS 'Report entries of targets and values for auto-calculated indicators.';
+COMMENT ON COLUMN accelerator.report_auto_calculated_indicators.override_value IS 'Value inputted by accelerator admin to override system value. Null for no overrides.';
+COMMENT ON COLUMN accelerator.report_auto_calculated_indicators.system_time IS 'System value recorded time. If null, the value is not recorded yet and a live query of Terraware data should be used instead.';
+COMMENT ON COLUMN accelerator.report_auto_calculated_indicators.system_value IS 'Value collected via Terraware data. Null before value is submitted.';
+
 COMMENT ON TABLE accelerator.report_challenges IS 'List of challenges and mitigation plans for accelerator project reports.';
 
-COMMENT ON TABLE accelerator.report_frequencies IS '(Enum) Frequencies of accelerator project reports. Acts as the report type as well.';
+COMMENT ON TABLE accelerator.report_common_indicator_targets IS 'Project targets for standard indicators by year';
 
-COMMENT ON TABLE accelerator.report_metric_statuses IS '(Enum) Statuses of accelerator project report metrics.';
+COMMENT ON TABLE accelerator.report_common_indicators IS 'Report entries of targets and values for standard indicators.';
+
+COMMENT ON TABLE accelerator.report_indicator_statuses IS '(Enum) Statuses of accelerator project report indicators.';
 
 COMMENT ON TABLE accelerator.report_photos IS 'Photos for the accelerator project report.';
 COMMENT ON COLUMN accelerator.report_photos.deleted IS 'Flag for photos to be deleted in the next publishing.';
 
-COMMENT ON TABLE accelerator.report_project_metrics IS 'Report entries of targets and values for project metrics.';
+COMMENT ON TABLE accelerator.report_project_indicator_targets IS 'Project targets for project-specific indicators by year';
+
+COMMENT ON TABLE accelerator.report_project_indicators IS 'Report entries of targets and values for project indicators.';
 
 COMMENT ON TABLE accelerator.report_quarters IS '(Enum) Quarters of accelerator project reports.';
 
-COMMENT ON TABLE accelerator.report_standard_metrics IS 'Report entries of targets and values for standard metrics.';
-
 COMMENT ON TABLE accelerator.report_statuses IS '(Enum) Statuses of accelerator project reports.';
 
-COMMENT ON TABLE accelerator.report_system_metrics IS 'Report entries of targets and values for system metrics.';
-COMMENT ON COLUMN accelerator.report_system_metrics.override_value IS 'Value inputted by accelerator admin to override system value. Null for no overrides.';
-COMMENT ON COLUMN accelerator.report_system_metrics.system_time IS 'System value recorded time. If null, the value is not recorded yet and a live query of Terraware data should be used instead.';
-COMMENT ON COLUMN accelerator.report_system_metrics.system_value IS 'Value collected via Terraware data. Null before value is submitted.';
-
 COMMENT ON TABLE accelerator.reports IS 'Accelerator project reports.';
-COMMENT ON COLUMN accelerator.reports.report_frequency_id IS 'Frequency of the report, that can determine report data. Must match with frequency of the configuration.';
 COMMENT ON COLUMN accelerator.reports.report_quarter_id IS 'Quarter of the report. Must be non-null for quarterly reports and null otherwise.';
 
 COMMENT ON TABLE accelerator.score_categories IS '(Enum) Project score categories.';
-
-COMMENT ON TABLE accelerator.standard_metrics IS 'Standard non-system metrics for every project to measure in accelerator reports.';
 
 COMMENT ON TABLE accelerator.submission_documents IS 'Information about documents uploaded by users to satisfy deliverables. A deliverable can have multiple documents.';
 COMMENT ON COLUMN accelerator.submission_documents.name IS 'System-generated filename. The file is stored using this name in the document store. This includes several elements such as the date and description.';
@@ -714,8 +953,6 @@ COMMENT ON TABLE accelerator.submission_snapshots IS 'Snapshot files associated 
 COMMENT ON TABLE accelerator.submission_statuses IS '(Enum) Statuses of submissions of deliverables by specific projects.';
 
 COMMENT ON TABLE accelerator.submissions IS 'Information about the current states of the information supplied by specific projects in response to deliverables.';
-
-COMMENT ON TABLE accelerator.system_metrics IS '(Enum) Accelerator report metrics, for which data are collected from Terraware.';
 
 COMMENT ON TABLE accelerator.user_internal_interests IS 'Which internal interest categories are assigned to which internal users. This affects things like which accelerator admins are notified.';
 
@@ -793,29 +1030,50 @@ COMMENT ON COLUMN docprod.variable_workflow_history.max_variable_value_id IS 'Th
 COMMENT ON TABLE docprod.variable_workflow_statuses IS '(Enum) Workflow statuses of variables in projects. The list of valid statuses depends on the variable type.';
 
 COMMENT ON TABLE funder.funding_entities IS 'Top-level information about Funding Entities for Funders.';
+
 COMMENT ON TABLE funder.funding_entity_projects IS 'Which funding entities are associated with which projects.';
+
 COMMENT ON TABLE funder.funding_entity_users IS 'Funding Entity membership.';
 
 COMMENT ON TABLE funder.published_activities IS 'Published project activities visible to funders.';
 
 COMMENT ON TABLE funder.published_activity_media_files IS 'Media files for published project activities visible to funders. It is possible for a file to continue to appear here after it has been removed from the activity if the removal has not been published yet.';
 
+COMMENT ON TABLE funder.published_activity_observation_media_files IS 'Observation-specific details about media files in published activities.';
+
+COMMENT ON TABLE funder.published_activity_observations IS 'Which published activities represent which observations. Top-level observation results are copied here as well since the underlying results could change after publication.';
+
+COMMENT ON TABLE funder.published_auto_calculated_indicator_baselines IS 'Published project-level baseline and end-of-project target values for auto-calculated indicators.';
+
+COMMENT ON TABLE funder.published_auto_calculated_indicator_targets IS 'Published project targets for auto-calculated indicators by year';
+
+COMMENT ON TABLE funder.published_common_indicator_baselines IS 'Published project-level baseline and end-of-project target values for common indicators.';
+
+COMMENT ON TABLE funder.published_common_indicator_targets IS 'Published project targets for standard indicators by year';
+
 COMMENT ON TABLE funder.published_project_carbon_certs IS 'Carbon Certifications for published projects.';
+
 COMMENT ON TABLE funder.published_project_details IS 'Published Project Data visible to funders.';
+
+COMMENT ON TABLE funder.published_project_indicator_baselines IS 'Published project-level baseline and end-of-project target values for project-specific indicators.';
+
+COMMENT ON TABLE funder.published_project_indicator_targets IS 'Published project targets for project-specific indicators by year';
+
 COMMENT ON TABLE funder.published_project_land_use IS 'Land Use Model Types and hectares of each for published projects.';
+
 COMMENT ON TABLE funder.published_project_sdg IS 'Sustainable Development Goals for published projects.';
 
 COMMENT ON TABLE funder.published_report_achievements IS 'Achievements of published reports.';
 
+COMMENT ON TABLE funder.published_report_auto_calculated_indicators IS 'Auto-calculated indicators of published reports.';
+
 COMMENT ON TABLE funder.published_report_challenges IS 'Challenges and mitigation plans of published reports.';
+
+COMMENT ON TABLE funder.published_report_common_indicators IS 'Standard indicators of published reports.';
 
 COMMENT ON TABLE funder.published_report_photos IS 'Photos for the published accelerator project report.';
 
-COMMENT ON TABLE funder.published_report_project_metrics IS 'Project-specific metrics of published reports.';
-
-COMMENT ON TABLE funder.published_report_standard_metrics IS 'Standard metrics of published reports.';
-
-COMMENT ON TABLE funder.published_report_system_metrics IS 'System metrics of published reports.';
+COMMENT ON TABLE funder.published_report_project_indicators IS 'Project-specific indicators of published reports.';
 
 COMMENT ON TABLE funder.published_reports IS 'Published reports visible to funders.';
 

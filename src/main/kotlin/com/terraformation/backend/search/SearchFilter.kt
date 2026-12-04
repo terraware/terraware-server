@@ -6,8 +6,9 @@ import org.jooq.impl.DSL
 
 enum class SearchFilterType {
   Exact,
-  ExactOrFuzzy,
   Fuzzy,
+  Partial,
+  PartialOrFuzzy,
   PhraseMatch,
   Range,
 }
@@ -16,13 +17,19 @@ interface SearchNode {
   fun toCondition(): Condition
 
   /**
-   * Converts this node and all its descendents from exact-or-fuzzy to exact filtering. If this node
-   * does not currently contain any exact-or-fuzzy filter criteria, this method _must_ return an
-   * object that tests equal to `this` (e.g., by just returning `this`).
+   * Converts this node and all its descendents from partial-or-fuzzy to partial filtering. If this
+   * node does not currently contain any partial-or-fuzzy filter criteria, this method _must_ return
+   * an object that tests equal to `this` (e.g., by just returning `this`).
    */
-  fun toExactSearch(): SearchNode
+  fun toPartialSearch(): SearchNode
 
-  fun referencedSublists(): Set<SublistField>
+  fun referencedSublists(): Set<ReferencedSublist>
+
+  /**
+   * Returns a copy of this node with all its field paths resolved against a different root prefix.
+   * The copy is recursive; child nodes are also reparented.
+   */
+  fun withRoot(newRoot: SearchFieldPrefix): SearchNode
 }
 
 data class OrNode(private val children: List<SearchNode>) : SearchNode {
@@ -31,19 +38,21 @@ data class OrNode(private val children: List<SearchNode>) : SearchNode {
     return if (conditions.size == 1) conditions[0] else DSL.or(conditions)
   }
 
-  override fun toExactSearch(): OrNode {
-    val exactChildren = children.map { it.toExactSearch() }
+  override fun toPartialSearch(): OrNode {
+    val partialChildren = children.map { it.toPartialSearch() }
 
-    return if (exactChildren != children) {
-      OrNode(exactChildren)
+    return if (partialChildren != children) {
+      OrNode(partialChildren)
     } else {
       this
     }
   }
 
-  override fun referencedSublists(): Set<SublistField> {
+  override fun referencedSublists(): Set<ReferencedSublist> {
     return children.flatMap { it.referencedSublists() }.toSet()
   }
+
+  override fun withRoot(newRoot: SearchFieldPrefix) = OrNode(children.map { it.withRoot(newRoot) })
 
   override fun toString(): String {
     return "OrNode(${children.joinToString()})"
@@ -56,19 +65,21 @@ data class AndNode(private val children: List<SearchNode>) : SearchNode {
     return if (conditions.size == 1) conditions[0] else DSL.and(conditions)
   }
 
-  override fun toExactSearch(): AndNode {
-    val exactChildren = children.map { it.toExactSearch() }
+  override fun toPartialSearch(): AndNode {
+    val partialChildren = children.map { it.toPartialSearch() }
 
-    return if (exactChildren != children) {
-      AndNode(exactChildren)
+    return if (partialChildren != children) {
+      AndNode(partialChildren)
     } else {
       this
     }
   }
 
-  override fun referencedSublists(): Set<SublistField> {
+  override fun referencedSublists(): Set<ReferencedSublist> {
     return children.flatMap { it.referencedSublists() }.toSet()
   }
+
+  override fun withRoot(newRoot: SearchFieldPrefix) = AndNode(children.map { it.withRoot(newRoot) })
 
   override fun toString(): String {
     return "AndNode(${children.joinToString()})"
@@ -80,19 +91,21 @@ data class NotNode(val child: SearchNode) : SearchNode {
     return DSL.not(child.toCondition())
   }
 
-  override fun toExactSearch(): NotNode {
-    val exactChild = child.toExactSearch()
+  override fun toPartialSearch(): NotNode {
+    val partialChild = child.toPartialSearch()
 
-    return if (exactChild != child) {
-      NotNode(exactChild)
+    return if (partialChild != child) {
+      NotNode(partialChild)
     } else {
       this
     }
   }
 
-  override fun referencedSublists(): Set<SublistField> {
+  override fun referencedSublists(): Set<ReferencedSublist> {
     return child.referencedSublists()
   }
+
+  override fun withRoot(newRoot: SearchFieldPrefix) = NotNode(child.withRoot(newRoot))
 
   override fun toString(): String {
     return "NotNode($child)"
@@ -119,18 +132,22 @@ data class FieldNode(
     }
   }
 
-  override fun referencedSublists(): Set<SublistField> {
+  override fun referencedSublists(): Set<ReferencedSublist> {
     return when {
       isFuzzySearchForNull -> emptySet()
       field.searchField is AliasField ->
-          field.sublists.toSet() + field.searchField.targetPath.sublists.toSet()
-      else -> field.sublists.toSet()
+          field.prefix.referencedSublists().toSet() +
+              field.searchField.targetPath.prefix.referencedSublists().toSet()
+      else -> field.prefix.referencedSublists().toSet()
     }
   }
 
-  override fun toExactSearch(): FieldNode {
-    return if (type == SearchFilterType.ExactOrFuzzy && values.any { it != null }) {
-      FieldNode(field, values.filterNotNull())
+  override fun withRoot(newRoot: SearchFieldPrefix) =
+      FieldNode(field.withRoot(newRoot), values, type)
+
+  override fun toPartialSearch(): FieldNode {
+    return if (type == SearchFilterType.PartialOrFuzzy && values.any { it != null }) {
+      FieldNode(field, values.filterNotNull(), SearchFilterType.Partial)
     } else {
       this
     }
@@ -149,13 +166,15 @@ class NoConditionNode : SearchNode {
     return DSL.noCondition()
   }
 
-  override fun toExactSearch(): NoConditionNode {
+  override fun toPartialSearch(): NoConditionNode {
     return this
   }
 
-  override fun referencedSublists(): Set<SublistField> {
+  override fun referencedSublists(): Set<ReferencedSublist> {
     return emptySet()
   }
+
+  override fun withRoot(newRoot: SearchFieldPrefix) = this
 
   override fun equals(other: Any?): Boolean {
     return other is NoConditionNode

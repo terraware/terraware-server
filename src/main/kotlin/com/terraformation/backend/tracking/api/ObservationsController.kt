@@ -17,8 +17,11 @@ import com.terraformation.backend.api.getFilename
 import com.terraformation.backend.api.getPlainContentType
 import com.terraformation.backend.api.gpxResponse
 import com.terraformation.backend.api.toResponseEntity
+import com.terraformation.backend.db.SRID
+import com.terraformation.backend.db.default_schema.FileBatchId
 import com.terraformation.backend.db.default_schema.FileId
 import com.terraformation.backend.db.default_schema.OrganizationId
+import com.terraformation.backend.db.default_schema.ProjectId
 import com.terraformation.backend.db.default_schema.SpeciesId
 import com.terraformation.backend.db.default_schema.UserId
 import com.terraformation.backend.db.tracking.MonitoringPlotId
@@ -36,16 +39,19 @@ import com.terraformation.backend.db.tracking.RecordedSpeciesCertainty
 import com.terraformation.backend.db.tracking.SubstratumId
 import com.terraformation.backend.db.tracking.tables.pojos.ObservationMediaFilesRow
 import com.terraformation.backend.db.tracking.tables.pojos.RecordedPlantsRow
-import com.terraformation.backend.file.SUPPORTED_MEDIA_TYPES
+import com.terraformation.backend.file.SUPPORTED_ADDITIONAL_MEDIA_TYPES
 import com.terraformation.backend.file.SUPPORTED_PHOTO_TYPES
 import com.terraformation.backend.file.api.GetMuxStreamResponsePayload
 import com.terraformation.backend.file.model.FileMetadata
 import com.terraformation.backend.i18n.Messages
 import com.terraformation.backend.tracking.ObservationService
 import com.terraformation.backend.tracking.db.BiomassStore
-import com.terraformation.backend.tracking.db.ObservationResultsStore
+import com.terraformation.backend.tracking.db.ObservationPlotStore
+import com.terraformation.backend.tracking.db.ObservationResultsStoreV2
 import com.terraformation.backend.tracking.db.ObservationStore
 import com.terraformation.backend.tracking.db.PlantingSiteStore
+import com.terraformation.backend.tracking.model.AffectedUpcomingObservation
+import com.terraformation.backend.tracking.model.AffectedUpcomingObservationOutcome
 import com.terraformation.backend.tracking.model.AssignedPlotDetails
 import com.terraformation.backend.tracking.model.ExistingObservationModel
 import com.terraformation.backend.tracking.model.ExistingPlantingSiteModel
@@ -57,6 +63,7 @@ import com.terraformation.backend.tracking.model.ObservedPlotCoordinatesModel
 import com.terraformation.backend.tracking.model.PlantingSiteDepth
 import com.terraformation.backend.tracking.model.RecordedPlantModel
 import com.terraformation.backend.tracking.model.ReplacementDuration
+import com.terraformation.backend.tracking.model.ReplacementPreview
 import com.terraformation.backend.tracking.model.ReplacementResult
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
@@ -70,8 +77,11 @@ import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import org.locationtech.jts.geom.Coordinate
 import org.locationtech.jts.geom.Geometry
+import org.locationtech.jts.geom.GeometryFactory
 import org.locationtech.jts.geom.Point
+import org.locationtech.jts.geom.PrecisionModel
 import org.springframework.core.io.InputStreamResource
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
@@ -96,10 +106,13 @@ class ObservationsController(
     private val biomassStore: BiomassStore,
     private val messages: Messages,
     private val observationService: ObservationService,
+    private val observationPlotStore: ObservationPlotStore,
     private val observationStore: ObservationStore,
-    private val observationResultsStore: ObservationResultsStore,
+    private val observationResultsStoreV2: ObservationResultsStoreV2,
     private val plantingSiteStore: PlantingSiteStore,
 ) {
+  private val geometryFactory = GeometryFactory(PrecisionModel(), SRID.LONG_LAT)
+
   @GetMapping
   @Operation(summary = "Gets a list of observations of planting sites.")
   fun listObservations(
@@ -117,36 +130,63 @@ class ObservationsController(
                   "organizationId is not specified."
       )
       plantingSiteId: PlantingSiteId? = null,
+      @RequestParam(defaultValue = "false")
+      @Parameter(description = "If true, return ad-hoc observations instead of scheduled ones.")
+      isAdHoc: Boolean = false,
+      @RequestParam
+      @ArraySchema(
+          arraySchema =
+              Schema(
+                  description =
+                      "Observation type to list. May be specified more than once to list " +
+                          "multiple observation types.",
+                  defaultValue = "Monitoring",
+              ),
+      )
+      observationType: List<ObservationType>? = null,
   ): ListObservationsResponsePayload {
     val observations: Collection<ExistingObservationModel>
     val plantingSites: Map<PlantingSiteId, ExistingPlantingSiteModel>
     val plotCounts: Map<ObservationId, ObservationPlotCounts>
 
+    // For backward compatibility with old mobile app versions, this endpoint needs to return
+    // only plant monitoring observations by default.
+    val observationTypes = observationType ?: listOf(ObservationType.Monitoring)
+
     if (plantingSiteId != null) {
-      observations = observationStore.fetchObservationsByPlantingSite(plantingSiteId)
+      observations =
+          observationStore.fetchObservationsByPlantingSite(
+              plantingSiteId,
+              isAdHoc,
+              observationTypes,
+          )
       plantingSites =
           mapOf(
               plantingSiteId to
                   plantingSiteStore.fetchSiteById(plantingSiteId, PlantingSiteDepth.Site)
           )
-      plotCounts = observationStore.countPlots(plantingSiteId)
+      plotCounts = observationPlotStore.countPlots(plantingSiteId, isAdHoc, observationTypes)
     } else if (organizationId != null) {
-      observations = observationStore.fetchObservationsByOrganization(organizationId)
+      observations =
+          observationStore.fetchObservationsByOrganization(
+              organizationId,
+              isAdHoc,
+              observationTypes,
+          )
       plantingSites =
           plantingSiteStore.fetchSitesByOrganizationId(organizationId).associateBy { it.id }
-      plotCounts = observationStore.countPlots(organizationId)
+      plotCounts = observationPlotStore.countPlots(organizationId, isAdHoc, observationTypes)
     } else {
       throw BadRequestException("Must specify organizationId or plantingSiteId")
     }
 
-    val payloads =
-        observations.map { observation ->
-          ObservationPayload(
-              observation,
-              plotCounts[observation.id],
-              plantingSites[observation.plantingSiteId]!!.name,
-          )
-        }
+    val payloads = observations.map { observation ->
+      ObservationPayload(
+          observation,
+          plotCounts[observation.id],
+          plantingSites[observation.plantingSiteId]!!.name,
+      )
+    }
 
     return ListObservationsResponsePayload(
         observations = payloads,
@@ -160,8 +200,10 @@ class ObservationsController(
   fun listObservationResults(
       @RequestParam organizationId: OrganizationId?,
       @RequestParam plantingSiteId: PlantingSiteId?,
-      @Parameter(description = "Whether to include plants in the results. Default to false")
-      includePlants: Boolean? = null,
+      @RequestParam(defaultValue = "Plot")
+      depth: ObservationResultsDepth = ObservationResultsDepth.Plot,
+      @RequestParam("state", required = false) //
+      states: Set<ObservationState>?,
       @Parameter(
           description =
               "Maximum number of results to return. Results are always returned in order of " +
@@ -169,41 +211,58 @@ class ObservationsController(
                   "of the most recently completed observation."
       )
       limit: Int? = null,
+      @RequestParam(defaultValue = "false")
+      @Parameter(
+          description = "If true, return results of ad-hoc observations instead of scheduled ones."
+      )
+      isAdHoc: Boolean = false,
   ): ListObservationResultsResponsePayload {
-    val depth =
-        if (includePlants == true) {
-          ObservationResultsDepth.Plant
-        } else {
-          ObservationResultsDepth.Plot
-        }
     val results =
         when {
           plantingSiteId != null ->
-              observationResultsStore.fetchByPlantingSiteId(plantingSiteId, depth, limit)
+              observationResultsStoreV2.fetchByPlantingSiteId(
+                  plantingSiteId,
+                  depth,
+                  limit,
+                  isAdHoc = isAdHoc,
+                  states = states,
+              )
           organizationId != null ->
-              observationResultsStore.fetchByOrganizationId(organizationId, depth, limit)
+              observationResultsStoreV2.fetchByOrganizationId(
+                  organizationId,
+                  depth,
+                  limit,
+                  isAdHoc = isAdHoc,
+                  states = states,
+              )
           else -> throw BadRequestException("Must specify a search criterion")
         }
 
     return ListObservationResultsResponsePayload(results.map { ObservationResultsPayload(it) })
   }
 
-  @GetMapping("/results/summaries")
-  @Operation(summary = "Gets the rollup observation summaries of a planting site")
-  fun listObservationSummaries(
-      @RequestParam plantingSiteId: PlantingSiteId,
-      @Parameter(
+  @GetMapping("/results/stats")
+  @Operation(summary = "Gets the latest observation statistics for planting sites.")
+  fun getObservationStats(
+      @RequestParam
+      @Schema(description = "Limit results to a single planting site.")
+      plantingSiteId: PlantingSiteId? = null,
+      @RequestParam
+      @Schema(
           description =
-              "Maximum number of results to return. Results are always returned in order of " +
-                  "observations completion time, newest first, so setting this to 1 will return the " +
-                  "summaries including the most recently completed observation."
+              "Limit results to the planting sites of a project. Ignored if plantingSiteId is " +
+                  "specified."
       )
-      limit: Int? = null,
-  ): ListObservationSummariesResponsePayload {
-    val results = observationResultsStore.fetchSummariesForPlantingSite(plantingSiteId, limit)
-    return ListObservationSummariesResponsePayload(
-        results.map { PlantingSiteObservationSummaryPayload(it) }
-    )
+      projectId: ProjectId? = null,
+  ): GetObservationStatsResponsePayload {
+    val stats =
+        when {
+          plantingSiteId != null -> observationResultsStoreV2.fetchStatsForSite(plantingSiteId)
+          projectId != null -> observationResultsStoreV2.fetchStatsForProject(projectId)
+          else -> throw BadRequestException("Must specify either plantingSiteId or projectId")
+        }
+
+    return GetObservationStatsResponsePayload(stats.map { ObservationSiteStatsPayload(it) })
   }
 
   @GetMapping("/{observationId}")
@@ -212,7 +271,7 @@ class ObservationsController(
     val observation = observationStore.fetchObservationById(observationId)
     val platingSite =
         plantingSiteStore.fetchSiteById(observation.plantingSiteId, PlantingSiteDepth.Site)
-    val plotCounts = observationStore.countPlots(observationId)
+    val plotCounts = observationPlotStore.countPlots(observationId)
 
     return GetObservationResponsePayload(
         ObservationPayload(observation, plotCounts, platingSite.name)
@@ -237,7 +296,9 @@ class ObservationsController(
       @PathVariable observationId: ObservationId
   ): ListAssignedPlotsResponsePayload {
     val payloads =
-        observationStore.fetchObservationPlotDetails(observationId).map { AssignedPlotPayload(it) }
+        observationPlotStore.fetchObservationPlotDetails(observationId).map {
+          AssignedPlotPayload(it)
+        }
 
     return ListAssignedPlotsResponsePayload(payloads)
   }
@@ -256,7 +317,7 @@ class ObservationsController(
   @Operation(summary = "Exports monitoring plots assigned to an observation as a GPX file.")
   fun exportAssignedPlots(@PathVariable observationId: ObservationId): ResponseEntity<ByteArray> {
     val observation = observationStore.fetchObservationById(observationId)
-    val observations = observationStore.fetchObservationPlotDetails(observationId)
+    val observations = observationPlotStore.fetchObservationPlotDetails(observationId)
     val plantingSite =
         plantingSiteStore.fetchSiteById(observation.plantingSiteId, PlantingSiteDepth.Site)
     val waypoints = observations.flatMap { it.gpxWaypoints(messages) }
@@ -276,22 +337,18 @@ class ObservationsController(
   )
   fun getObservationResults(
       @PathVariable observationId: ObservationId,
-      @Parameter(description = "Whether to include plants in the results. Default to false")
-      includePlants: Boolean? = null,
+      @RequestParam(defaultValue = "Plot")
+      depth: ObservationResultsDepth = ObservationResultsDepth.Plot,
   ): GetObservationResultsResponsePayload {
-    val depth =
-        if (includePlants == true) {
-          ObservationResultsDepth.Plant
-        } else {
-          ObservationResultsDepth.Plot
-        }
-    val results = observationResultsStore.fetchOneById(observationId, depth)
+    val results = observationResultsStoreV2.fetchOneById(observationId, depth)
 
     return GetObservationResultsResponsePayload(ObservationResultsPayload(results))
   }
 
   @ApiResponseSimpleSuccess
-  @ApiResponse409("The observation of the plot was already completed.")
+  @ApiResponse409(
+      "The observation of the plot was already completed, or the observation has not started yet."
+  )
   @Operation(summary = "Stores the results of a completed observation of a plot.")
   @PostMapping("/{observationId}/plots/{plotId}")
   fun completePlotObservation(
@@ -299,13 +356,14 @@ class ObservationsController(
       @PathVariable plotId: MonitoringPlotId,
       @RequestBody payload: CompletePlotObservationRequestPayload,
   ): SimpleSuccessResponsePayload {
-    observationStore.completePlot(
-        observationId,
-        plotId,
-        payload.conditions,
-        payload.notes,
-        payload.observedTime,
-        payload.plants.map { it.toRow() },
+    observationService.completePlot(
+        observationId = observationId,
+        monitoringPlotId = plotId,
+        biomassDetails = payload.biomassMeasurements?.toModel(),
+        conditions = payload.conditions,
+        notes = payload.notes,
+        observedTime = payload.observedTime,
+        plants = payload.plants?.map { plantPayloadToRow(it, payload.lngFirst ?: false) },
     )
 
     return SimpleSuccessResponsePayload()
@@ -317,7 +375,7 @@ class ObservationsController(
       @PathVariable observationId: ObservationId,
       @PathVariable plotId: MonitoringPlotId,
   ): GetOneAssignedPlotResponsePayload {
-    val details = observationStore.fetchOneObservationPlotDetails(observationId, plotId)
+    val details = observationPlotStore.fetchOneObservationPlotDetails(observationId, plotId)
 
     return GetOneAssignedPlotResponsePayload(AssignedPlotPayload(details))
   }
@@ -335,11 +393,38 @@ class ObservationsController(
       @RequestBody payload: UpdateObservationRequestPayload,
   ): SimpleSuccessResponsePayload {
     val includesQuantityUpdates =
-        payload.updates.any { it is MonitoringSpeciesUpdateOperationPayload }
+        payload.updates.any {
+          it is CreateRecordedTreeOperationPayload ||
+              it is CreateQuadratSpeciesOperationPayload ||
+              it is CreateBiomassSpeciesOperationPayload ||
+              it is DeleteBiomassSpeciesOperationPayload ||
+              it is DeleteQuadratSpeciesOperationPayload ||
+              it is DeleteRecordedTreeOperationPayload ||
+              (it is RecordedTreeUpdateOperationPayload &&
+                  (it.speciesId != null || it.scientificName != null)) ||
+              it is MonitoringSpeciesUpdateOperationPayload
+        }
 
     observationService.updateCompletedPlot(observationId, plotId, includesQuantityUpdates) {
       payload.updates.forEach { element ->
         when (element) {
+          is CreateBiomassSpeciesOperationPayload ->
+              biomassStore.createBiomassSpecies(
+                  observationId,
+                  plotId,
+                  element.speciesId,
+                  element.scientificName,
+                  element.commonName,
+                  element.isInvasive,
+                  element.isThreatened,
+              )
+          is DeleteBiomassSpeciesOperationPayload ->
+              biomassStore.deleteBiomassSpecies(
+                  observationId,
+                  plotId,
+                  element.speciesId,
+                  element.scientificName,
+              )
           is BiomassSpeciesUpdateOperationPayload ->
               biomassStore.updateBiomassSpecies(
                   observationId,
@@ -350,6 +435,27 @@ class ObservationsController(
               )
           is BiomassUpdateOperationPayload ->
               biomassStore.updateBiomassDetails(observationId, plotId, element::applyTo)
+          is CreateRecordedTreeOperationPayload ->
+              biomassStore.createRecordedTree(observationId, plotId, element.toModel())
+          is CreateQuadratSpeciesOperationPayload ->
+              biomassStore.createBiomassQuadratSpecies(
+                  observationId,
+                  plotId,
+                  element.position,
+                  element.speciesId,
+                  element.scientificName,
+                  element.abundance,
+              )
+          is DeleteQuadratSpeciesOperationPayload ->
+              biomassStore.deleteBiomassQuadratSpecies(
+                  observationId,
+                  plotId,
+                  element.position,
+                  element.speciesId,
+                  element.scientificName,
+              )
+          is DeleteRecordedTreeOperationPayload ->
+              biomassStore.deleteRecordedTree(observationId, plotId, element.recordedTreeId)
           is MonitoringSpeciesUpdateOperationPayload ->
               observationStore.updateMonitoringSpecies(
                   observationId,
@@ -377,12 +483,22 @@ class ObservationsController(
                   element.position,
                   element::applyTo,
               )
-          is RecordedTreeUpdateOperationPayload ->
-              biomassStore.updateRecordedTree(
+          is RecordedTreeUpdateOperationPayload -> {
+            biomassStore.updateRecordedTree(
+                observationId,
+                element.recordedTreeId,
+                element::applyTo,
+            )
+            if (element.speciesId != null || element.scientificName != null) {
+              biomassStore.changeRecordedTreeSpecies(
                   observationId,
+                  plotId,
                   element.recordedTreeId,
-                  element::applyTo,
+                  element.speciesId,
+                  element.scientificName,
               )
+            }
+          }
         }
       }
     }
@@ -431,6 +547,28 @@ class ObservationsController(
         )
 
     return ReplaceObservationPlotResponsePayload(result)
+  }
+
+  @ApiResponse200
+  @ApiResponse404("The observation does not exist or does not have the requested monitoring plot.")
+  @Operation(
+      summary = "Lists the other observations that replacing a monitoring plot would affect.",
+      description =
+          "A long-term replacement makes the plot unavailable, so upcoming observations that " +
+              "include it are given new plots, or deleted if no new plots can be found. The " +
+              "outcomes are predictions; in rare cases the actual outcome may differ. Temporary " +
+              "replacements don't affect other observations.",
+  )
+  @PostMapping("/{observationId}/plots/{plotId}/replace/preview")
+  fun previewReplaceObservationPlot(
+      @PathVariable observationId: ObservationId,
+      @PathVariable plotId: MonitoringPlotId,
+      @RequestBody payload: PreviewReplaceObservationPlotRequestPayload,
+  ): PreviewReplaceObservationPlotResponsePayload {
+    val preview =
+        observationService.previewReplaceMonitoringPlot(observationId, plotId, payload.duration)
+
+    return PreviewReplaceObservationPlotResponsePayload(preview)
   }
 
   @ApiResponse200Photo
@@ -530,6 +668,8 @@ class ObservationsController(
     return SimpleSuccessResponsePayload()
   }
 
+  @ApiResponse200
+  @ApiResponse409("The observation has not started yet.")
   @Operation(
       summary = "Uploads a photo of a monitoring plot as part of the observation.",
       description =
@@ -546,9 +686,10 @@ class ObservationsController(
       @PathVariable plotId: MonitoringPlotId,
       @RequestPart("file") file: MultipartFile,
       @RequestPart("payload") payload: UploadPlotPhotoRequestPayload,
-  ): UploadPlotPhotoResponsePayload {
+  ): UploadPlotMediaResponsePayload {
     val contentType = file.getPlainContentType(SUPPORTED_PHOTO_TYPES)
     val filename = file.getFilename("photo")
+    val point = createPoint(payload.gpsCoordinates, payload.lngFirst ?: false)
 
     val fileId =
         observationService.storeMediaFile(
@@ -556,15 +697,20 @@ class ObservationsController(
             monitoringPlotId = plotId,
             position = payload.position,
             data = file.inputStream,
-            metadata = FileMetadata.of(contentType, filename, file.size, payload.gpsCoordinates),
+            metadata = FileMetadata.of(contentType, filename, file.size, point),
             caption = payload.caption,
             isOriginal = true,
             type = payload.type ?: ObservationMediaType.Plot,
         )
-    return UploadPlotPhotoResponsePayload(fileId)
+    return UploadPlotMediaResponsePayload(fileId)
   }
 
-  @Operation(summary = "Adds a photo of a monitoring plot after an observation is complete.")
+  @ApiResponse200
+  @ApiResponse409("The observation has not started yet.")
+  @Operation(
+      summary =
+          "Adds a photo, video, or data file of a monitoring plot after an observation is complete."
+  )
   @PostMapping(
       "/{observationId}/plots/{plotId}/otherMedia",
       consumes = [MediaType.MULTIPART_FORM_DATA_VALUE],
@@ -574,26 +720,34 @@ class ObservationsController(
       @PathVariable observationId: ObservationId,
       @PathVariable plotId: MonitoringPlotId,
       @RequestPart("file") file: MultipartFile,
-      @RequestPart("payload") payload: UploadPlotMediaRequestPayload,
-  ): UploadPlotPhotoResponsePayload {
-    val contentType = file.getPlainContentType(SUPPORTED_MEDIA_TYPES)
+      @RequestPart("payload") payload: UploadPlotMediaRequestPayload?,
+      @RequestParam caption: String?,
+      @RequestParam fileBatchId: FileBatchId?,
+      @RequestParam isOriginal: Boolean?,
+      @RequestParam position: ObservationPlotPosition?,
+      @RequestParam type: ObservationMediaType?,
+  ): UploadPlotMediaResponsePayload {
+    val contentType = file.getPlainContentType(SUPPORTED_ADDITIONAL_MEDIA_TYPES)
     val filename = file.getFilename("photo")
 
     val fileId =
         observationService.storeMediaFile(
             observationId = observationId,
             monitoringPlotId = plotId,
-            position = payload.position,
+            position = payload?.position ?: position,
             data = file.inputStream,
             metadata = FileMetadata.of(contentType, filename, file.size),
-            caption = payload.caption,
-            isOriginal = false,
-            type = payload.type ?: ObservationMediaType.Plot,
+            caption = payload?.caption ?: caption,
+            isOriginal = payload?.isOriginal ?: isOriginal ?: true,
+            type = payload?.type ?: type ?: ObservationMediaType.Plot,
+            fileBatchId = payload?.fileBatchId ?: fileBatchId,
         )
-    return UploadPlotPhotoResponsePayload(fileId)
+    return UploadPlotMediaResponsePayload(fileId)
   }
 
-  @ApiResponse409("The plot is already claimed by someone else.")
+  @ApiResponse409(
+      "The plot is already claimed by someone else, or the observation has not started yet."
+  )
   @ApiResponseSimpleSuccess
   @Operation(
       summary = "Claims a monitoring plot.",
@@ -604,7 +758,7 @@ class ObservationsController(
       @PathVariable observationId: ObservationId,
       @PathVariable plotId: MonitoringPlotId,
   ): SimpleSuccessResponsePayload {
-    observationStore.claimPlot(observationId, plotId)
+    observationPlotStore.claimPlot(observationId, plotId)
 
     return SimpleSuccessResponsePayload()
   }
@@ -617,64 +771,9 @@ class ObservationsController(
       @PathVariable observationId: ObservationId,
       @PathVariable plotId: MonitoringPlotId,
   ): SimpleSuccessResponsePayload {
-    observationStore.releasePlot(observationId, plotId)
+    observationPlotStore.releasePlot(observationId, plotId)
 
     return SimpleSuccessResponsePayload()
-  }
-
-  @GetMapping("/adHoc")
-  @Operation(summary = "Gets a list of ad-hoc observations of planting sites.")
-  fun listAdHocObservations(
-      @RequestParam
-      @Schema(
-          description =
-              "Limit results to observations of planting sites in a specific organization. " +
-                  "Ignored if plantingSiteId is specified."
-      )
-      organizationId: OrganizationId? = null,
-      @RequestParam
-      @Schema(
-          description =
-              "Limit results to observations of a specific planting site. Required if " +
-                  "organizationId is not specified."
-      )
-      plantingSiteId: PlantingSiteId? = null,
-  ): ListAdHocObservationsResponsePayload {
-    val observations: Collection<ExistingObservationModel>
-    val plantingSites: Map<PlantingSiteId, ExistingPlantingSiteModel>
-    val plotCounts: Map<ObservationId, ObservationPlotCounts>
-
-    if (plantingSiteId != null) {
-      observations =
-          observationStore.fetchObservationsByPlantingSite(plantingSiteId, isAdHoc = true)
-      plantingSites =
-          mapOf(
-              plantingSiteId to
-                  plantingSiteStore.fetchSiteById(plantingSiteId, PlantingSiteDepth.Site)
-          )
-      plotCounts = observationStore.countPlots(plantingSiteId, true)
-    } else if (organizationId != null) {
-      observations =
-          observationStore.fetchObservationsByOrganization(organizationId, isAdHoc = true)
-      plantingSites =
-          plantingSiteStore.fetchSitesByOrganizationId(organizationId).associateBy { it.id }
-      plotCounts = observationStore.countPlots(organizationId, true)
-    } else {
-      throw BadRequestException("Must specify organizationId or plantingSiteId")
-    }
-
-    val payloads =
-        observations.map { observation ->
-          ObservationPayload(
-              observation,
-              plotCounts[observation.id],
-              plantingSites[observation.plantingSiteId]!!.name,
-          )
-        }
-
-    return ListAdHocObservationsResponsePayload(
-        observations = payloads,
-    )
   }
 
   @Operation(summary = "Records a new completed ad-hoc observation.")
@@ -690,57 +789,14 @@ class ObservationsController(
             payload.observedTime,
             payload.observationType,
             payload.plantingSiteId,
-            payload.plants?.map { it.toRow() } ?: emptyList(),
+            payload.plants?.map { plantPayloadToRow(it, payload.lngFirst ?: false) } ?: emptyList(),
             payload.swCorner,
         )
 
     return CompleteAdHocObservationResponsePayload(observationId, plotId)
   }
 
-  @GetMapping("/adHoc/results")
-  @Operation(summary = "Gets a list of the results of ad-hoc observations.")
-  fun listAdHocObservationResults(
-      @RequestParam organizationId: OrganizationId?,
-      @RequestParam plantingSiteId: PlantingSiteId?,
-      @Parameter(description = "Whether to include plants in the results. Default to false")
-      includePlants: Boolean? = null,
-      @Parameter(
-          description =
-              "Maximum number of results to return. Results are always returned in order of " +
-                  "completion time, newest first, so setting this to 1 will return the results " +
-                  "of the most recently completed observation."
-      )
-      limit: Int? = null,
-  ): ListAdHocObservationResultsResponsePayload {
-    val depth =
-        if (includePlants == true) {
-          ObservationResultsDepth.Plant
-        } else {
-          ObservationResultsDepth.Plot
-        }
-    val results =
-        when {
-          plantingSiteId != null ->
-              observationResultsStore.fetchByPlantingSiteId(
-                  plantingSiteId,
-                  depth,
-                  limit,
-                  isAdHoc = true,
-              )
-          organizationId != null ->
-              observationResultsStore.fetchByOrganizationId(
-                  organizationId,
-                  depth,
-                  limit,
-                  isAdHoc = true,
-              )
-          else -> throw BadRequestException("Must specify a search criterion")
-        }
-
-    return ListAdHocObservationResultsResponsePayload(results.map { ObservationResultsPayload(it) })
-  }
-
-  @Operation(summary = "Schedules a new observation.")
+  @Operation(summary = "Schedules a new observation and assigns monitoring plots.")
   @PostMapping
   fun scheduleObservation(
       @RequestBody @Valid payload: ScheduleObservationRequestPayload
@@ -774,6 +830,38 @@ class ObservationsController(
     observationService.mergeOtherSpecies(observationId, payload.otherSpeciesName, payload.speciesId)
 
     return SimpleSuccessResponsePayload()
+  }
+
+  private fun createPoint(point: Point, lngFirst: Boolean): Point {
+    val (lng, lat) =
+        if (lngFirst) {
+          point.x to point.y
+        } else {
+          point.y to point.x
+        }
+
+    if (lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+      throw IllegalArgumentException("Invalid coordinate ($lng, $lat)")
+    }
+
+    return geometryFactory.createPoint(Coordinate(lng, lat))
+  }
+
+  private fun plantPayloadToRow(
+      payload: RecordedPlantPayload,
+      lngFirst: Boolean,
+  ): RecordedPlantsRow {
+    val point = createPoint(payload.gpsCoordinates, lngFirst)
+
+    return RecordedPlantsRow(
+        certaintyId = payload.certainty,
+        gpsCoordinates = point,
+        speciesId =
+            if (payload.certainty == RecordedSpeciesCertainty.Known) payload.speciesId else null,
+        speciesName =
+            if (payload.certainty == RecordedSpeciesCertainty.Other) payload.speciesName else null,
+        statusId = payload.status,
+    )
   }
 }
 
@@ -873,8 +961,8 @@ data class AssignedPlotPayload(
     val isPermanent: Boolean,
     val observationId: ObservationId,
     val substratumId: SubstratumId?,
-    val substratumName: String,
-    val stratumName: String,
+    val substratumName: String?,
+    val stratumName: String?,
     val plotId: MonitoringPlotId,
     val plotName: String,
     val plotNumber: Long,
@@ -908,11 +996,11 @@ data class AssignedPlotPayload(
     get() = substratumId
 
   @Deprecated("Use substratumName instead")
-  val plantingSubzoneName: String
+  val plantingSubzoneName: String?
     get() = substratumName
 
   @Deprecated("Use stratumName instead")
-  val plantingZoneName: String
+  val plantingZoneName: String?
     get() = stratumName
 }
 
@@ -943,16 +1031,6 @@ data class RecordedPlantPayload(
       speciesName = model.speciesName,
       status = model.status,
   )
-
-  fun toRow(): RecordedPlantsRow {
-    return RecordedPlantsRow(
-        certaintyId = certainty,
-        gpsCoordinates = gpsCoordinates,
-        speciesId = if (certainty == RecordedSpeciesCertainty.Known) speciesId else null,
-        speciesName = if (certainty == RecordedSpeciesCertainty.Other) speciesName else null,
-        statusId = status,
-    )
-  }
 }
 
 data class ObservationMonitoringPlotCoordinatesPayload(
@@ -968,6 +1046,8 @@ data class CompleteAdHocObservationRequestPayload(
     @Schema(description = "Biomass Measurements. Required for biomass measurement observations")
     val biomassMeasurements: NewBiomassMeasurementPayload?,
     val conditions: Set<ObservableCondition>,
+    @Schema(description = "Use longitude first in coordinate system. Defaults to false.")
+    val lngFirst: Boolean?,
     val notes: String?,
     @Schema(description = "Date and time the observation was performed in the field.")
     val observedTime: Instant,
@@ -987,26 +1067,32 @@ data class CompleteAdHocObservationResponsePayload(
 ) : SuccessResponsePayload
 
 data class CompletePlotObservationRequestPayload(
+    @Schema(
+        description =
+            "Biomass measurements. Required for biomass observations; omitted for monitoring observations."
+    )
+    val biomassMeasurements: NewBiomassMeasurementPayload? = null,
     val conditions: Set<ObservableCondition>,
+    @Schema(description = "Use longitude first in coordinate system. Defaults to false.")
+    val lngFirst: Boolean?,
     val notes: String?,
     @Schema(description = "Date and time the observation was performed in the field.")
     val observedTime: Instant,
-    val plants: List<RecordedPlantPayload>,
+    @Schema(
+        description =
+            "Recorded plants. Required for monitoring observations; omitted or empty for biomass observations."
+    )
+    val plants: List<RecordedPlantPayload>?,
 )
 
 data class GetObservationResultsResponsePayload(val observation: ObservationResultsPayload) :
     SuccessResponsePayload
 
+data class GetObservationStatsResponsePayload(val stats: List<ObservationSiteStatsPayload>) :
+    SuccessResponsePayload
+
 data class GetOneAssignedPlotResponsePayload(
     val plot: AssignedPlotPayload,
-) : SuccessResponsePayload
-
-data class ListAdHocObservationsResponsePayload(
-    val observations: List<ObservationPayload>,
-) : SuccessResponsePayload
-
-data class ListAdHocObservationResultsResponsePayload(
-    val observations: List<ObservationResultsPayload>
 ) : SuccessResponsePayload
 
 data class ListAssignedPlotsResponsePayload(
@@ -1015,15 +1101,6 @@ data class ListAssignedPlotsResponsePayload(
 
 data class ListObservationResultsResponsePayload(
     val observations: List<ObservationResultsPayload>
-) : SuccessResponsePayload
-
-data class ListObservationSummariesResponsePayload(
-    @Schema(
-        description =
-            "History of rollup summaries of planting site observations in order of observation " +
-                "time, latest first. "
-    )
-    val summaries: List<PlantingSiteObservationSummaryPayload>,
 ) : SuccessResponsePayload
 
 data class MergeOtherSpeciesRequestPayload(
@@ -1060,12 +1137,86 @@ data class ReplaceObservationPlotResponsePayload(
                 "couldn't be satisfied."
     )
     val removedMonitoringPlotIds: Set<MonitoringPlotId>,
+    @Schema(
+        description =
+            "IDs of other upcoming observations that included the plot and were given new plots " +
+                "because it was replaced long-term."
+    )
+    val reassignedObservationIds: Set<ObservationId>,
+    @Schema(
+        description =
+            "IDs of other upcoming observations that included the plot and were deleted because " +
+                "it was replaced long-term and they couldn't be given new plots."
+    )
+    val deletedObservationIds: Set<ObservationId>,
+    @Schema(
+        description =
+            "True if the observation was deleted because the plot was its only plot and no " +
+                "replacement plot could be found."
+    )
+    val observationDeleted: Boolean,
+    @Schema(
+        description =
+            "True if the observation was completed because the plot was its last incomplete plot " +
+                "and no replacement plot could be found."
+    )
+    val observationCompleted: Boolean,
 ) : SuccessResponsePayload {
   constructor(
       result: ReplacementResult
   ) : this(
       addedMonitoringPlotIds = result.addedMonitoringPlotIds,
       removedMonitoringPlotIds = result.removedMonitoringPlotIds,
+      reassignedObservationIds = result.reassignedObservationIds,
+      deletedObservationIds = result.deletedObservationIds,
+      observationDeleted = result.isObservationDeleted,
+      observationCompleted = result.isObservationCompleted,
+  )
+}
+
+data class PreviewReplaceObservationPlotRequestPayload(
+    val duration: ReplacementDuration,
+)
+
+data class AffectedUpcomingObservationPayload(
+    val observationId: ObservationId,
+    val observationType: ObservationType,
+    val startDate: LocalDate,
+    @Schema(description = "What would happen to the observation if the plot were replaced.")
+    val outcome: AffectedUpcomingObservationOutcome,
+) {
+  constructor(
+      model: AffectedUpcomingObservation
+  ) : this(
+      observationId = model.observationId,
+      observationType = model.observationType,
+      startDate = model.startDate,
+      outcome = model.outcome,
+  )
+}
+
+data class PreviewReplaceObservationPlotResponsePayload(
+    @Schema(
+        description =
+            "Upcoming observations, other than the one whose plot would be replaced, that would " +
+                "be affected by the replacement. Empty if no other observations would be affected."
+    )
+    val affectedObservations: List<AffectedUpcomingObservationPayload>,
+    @Schema(
+        description =
+            "True if the observation will be deleted if no replacement plot can be found. " +
+                "This is the case if the plot is the only plot in an observation that has " +
+                "started. Upcoming observations are not deleted; they are given new plots when " +
+                "they start."
+    )
+    val mayDeleteObservation: Boolean,
+) : SuccessResponsePayload {
+  constructor(
+      model: ReplacementPreview
+  ) : this(
+      affectedObservations =
+          model.affectedObservations.map { AffectedUpcomingObservationPayload(it) },
+      mayDeleteObservation = model.mayDeleteObservation,
   )
 }
 
@@ -1088,6 +1239,8 @@ data class ScheduleObservationRequestPayload(
             "The end date for this observation, should be limited to 2 months from the start date."
     )
     val endDate: LocalDate,
+    @Schema(description = "Which type of observation to schedule.", defaultValue = "Monitoring")
+    val observationType: ObservationType? = null,
     @Schema(description = "Which planting site this observation needs to be scheduled for.")
     val plantingSiteId: PlantingSiteId,
     @Schema(description = "Use requestedSubstratumIds instead", deprecated = true)
@@ -1111,7 +1264,7 @@ data class ScheduleObservationRequestPayload(
           endDate = endDate,
           id = null,
           isAdHoc = false,
-          observationType = ObservationType.Monitoring,
+          observationType = observationType ?: ObservationType.Monitoring,
           plantingSiteId = plantingSiteId,
           requestedSubstratumIds =
               requestedSubstratumIds
@@ -1153,14 +1306,22 @@ data class UpdatePlotPhotoRequestPayload(
 
 data class UploadPlotMediaRequestPayload(
     val caption: String?,
+    @Schema(
+        description = "If false, this file is not considered part of the original observation.",
+        defaultValue = "true",
+    )
+    val isOriginal: Boolean?,
     val position: ObservationPlotPosition?,
     @Schema(description = "Type of subject the uploaded file depicts.", defaultValue = "Plot")
     val type: ObservationMediaType?,
+    val fileBatchId: FileBatchId? = null,
 )
 
 data class UploadPlotPhotoRequestPayload(
     val caption: String?,
     val gpsCoordinates: Point,
+    @Schema(description = "Use longitude first in coordinate system. Defaults to false.")
+    val lngFirst: Boolean?,
     val position: ObservationPlotPosition?,
     @Schema(
         description = "Type of observation plot photo.",
@@ -1169,4 +1330,4 @@ data class UploadPlotPhotoRequestPayload(
     val type: ObservationMediaType?,
 )
 
-data class UploadPlotPhotoResponsePayload(val fileId: FileId) : SuccessResponsePayload
+data class UploadPlotMediaResponsePayload(val fileId: FileId) : SuccessResponsePayload

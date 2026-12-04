@@ -8,6 +8,7 @@ import com.terraformation.backend.db.accelerator.ActivityId
 import com.terraformation.backend.db.accelerator.ActivityStatus
 import com.terraformation.backend.db.accelerator.tables.references.ACTIVITIES
 import com.terraformation.backend.db.accelerator.tables.references.ACTIVITY_MEDIA_FILES
+import com.terraformation.backend.db.accelerator.tables.references.ACTIVITY_OBSERVATIONS
 import com.terraformation.backend.db.asNonNullable
 import com.terraformation.backend.db.default_schema.FileId
 import com.terraformation.backend.db.default_schema.OrganizationId
@@ -16,6 +17,13 @@ import com.terraformation.backend.db.default_schema.tables.references.FILES
 import com.terraformation.backend.db.forMultiset
 import com.terraformation.backend.db.funder.tables.references.PUBLISHED_ACTIVITIES
 import com.terraformation.backend.db.funder.tables.references.PUBLISHED_ACTIVITY_MEDIA_FILES
+import com.terraformation.backend.db.funder.tables.references.PUBLISHED_ACTIVITY_OBSERVATIONS
+import com.terraformation.backend.db.funder.tables.references.PUBLISHED_ACTIVITY_OBSERVATION_MEDIA_FILES
+import com.terraformation.backend.db.tracking.tables.references.MONITORING_PLOTS
+import com.terraformation.backend.db.tracking.tables.references.OBSERVATIONS
+import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_MEDIA_FILES
+import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_PLOTS
+import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_SITE_RESULTS
 import com.terraformation.backend.file.event.FileReferenceDeletedEvent
 import com.terraformation.backend.funder.model.PublishedActivityMediaModel
 import com.terraformation.backend.funder.model.PublishedActivityModel
@@ -38,6 +46,7 @@ class PublishedActivityStore(
     ensureVerified(activityId)
 
     dslContext.transaction { _ ->
+      ensureObservationResultsReady(activityId)
       publishActivityDetails(activityId)
       publishMediaFileDeletions(activityId)
       publishCurrentMediaFiles(activityId)
@@ -117,10 +126,21 @@ class PublishedActivityStore(
                         FILES.CAPTURED_LOCAL_TIME,
                         FILES.STORAGE_URL,
                         geolocationField,
+                        MONITORING_PLOTS.PLOT_NUMBER,
+                        PUBLISHED_ACTIVITY_OBSERVATION_MEDIA_FILES.POSITION_ID,
+                        PUBLISHED_ACTIVITY_OBSERVATION_MEDIA_FILES.TYPE_ID,
                     )
                     .from(PUBLISHED_ACTIVITY_MEDIA_FILES)
                     .join(FILES)
                     .on(PUBLISHED_ACTIVITY_MEDIA_FILES.FILE_ID.eq(FILES.ID))
+                    .leftJoin(PUBLISHED_ACTIVITY_OBSERVATION_MEDIA_FILES)
+                    .on(FILE_ID.eq(PUBLISHED_ACTIVITY_OBSERVATION_MEDIA_FILES.FILE_ID))
+                    .leftJoin(MONITORING_PLOTS)
+                    .on(
+                        PUBLISHED_ACTIVITY_OBSERVATION_MEDIA_FILES.MONITORING_PLOT_ID.eq(
+                            MONITORING_PLOTS.ID
+                        )
+                    )
                     .where(ACTIVITY_ID.eq(PUBLISHED_ACTIVITIES.ACTIVITY_ID))
                     .orderBy(LIST_POSITION)
             )
@@ -133,20 +153,55 @@ class PublishedActivityStore(
       condition: Condition,
       includeMedia: Boolean,
   ): List<PublishedActivityModel> {
+    val monitoringPlotNumberField =
+        DSL.field(
+            DSL.select(MONITORING_PLOTS.PLOT_NUMBER)
+                .from(MONITORING_PLOTS)
+                .join(OBSERVATION_PLOTS)
+                .on(MONITORING_PLOTS.ID.eq(OBSERVATION_PLOTS.MONITORING_PLOT_ID))
+                .where(OBSERVATIONS.IS_AD_HOC)
+                .and(OBSERVATIONS.ID.eq(OBSERVATION_PLOTS.OBSERVATION_ID))
+                .limit(1)
+        )
+
     return with(PUBLISHED_ACTIVITIES) {
       if (includeMedia) {
         dslContext
-            .select(asterisk(), mediaMultiset)
+            .select(
+                asterisk(),
+                PUBLISHED_ACTIVITY_OBSERVATIONS.asterisk(),
+                OBSERVATIONS.COMPLETED_TIME,
+                OBSERVATIONS.IS_AD_HOC,
+                OBSERVATIONS.OBSERVATION_TYPE_ID,
+                mediaMultiset,
+                monitoringPlotNumberField,
+            )
             .from(PUBLISHED_ACTIVITIES)
+            .leftJoin(PUBLISHED_ACTIVITY_OBSERVATIONS)
+            .on(ACTIVITY_ID.eq(PUBLISHED_ACTIVITY_OBSERVATIONS.ACTIVITY_ID))
+            .leftJoin(OBSERVATIONS)
+            .on(PUBLISHED_ACTIVITY_OBSERVATIONS.OBSERVATION_ID.eq(OBSERVATIONS.ID))
             .where(condition)
             .orderBy(ACTIVITY_DATE, ACTIVITY_ID)
-            .fetch { PublishedActivityModel.of(it, mediaMultiset) }
+            .fetch { PublishedActivityModel.of(it, mediaMultiset, monitoringPlotNumberField) }
       } else {
         dslContext
-            .selectFrom(PUBLISHED_ACTIVITIES)
+            .select(
+                asterisk(),
+                PUBLISHED_ACTIVITY_OBSERVATIONS.asterisk(),
+                OBSERVATIONS.COMPLETED_TIME,
+                OBSERVATIONS.IS_AD_HOC,
+                OBSERVATIONS.OBSERVATION_TYPE_ID,
+                monitoringPlotNumberField,
+            )
+            .from(PUBLISHED_ACTIVITIES)
+            .leftJoin(PUBLISHED_ACTIVITY_OBSERVATIONS)
+            .on(ACTIVITY_ID.eq(PUBLISHED_ACTIVITY_OBSERVATIONS.ACTIVITY_ID))
+            .leftJoin(OBSERVATIONS)
+            .on(PUBLISHED_ACTIVITY_OBSERVATIONS.OBSERVATION_ID.eq(OBSERVATIONS.ID))
             .where(condition)
             .orderBy(ACTIVITY_DATE, ACTIVITY_ID)
-            .fetch { PublishedActivityModel.of(it, null) }
+            .fetch { PublishedActivityModel.of(it, null, monitoringPlotNumberField) }
       }
     }
   }
@@ -186,6 +241,40 @@ class PublishedActivityStore(
           .set(IS_HIGHLIGHT, DSL.excluded(IS_HIGHLIGHT))
           .set(PUBLISHED_BY, DSL.excluded(PUBLISHED_BY))
           .set(PUBLISHED_TIME, DSL.excluded(PUBLISHED_TIME))
+          .execute()
+    }
+
+    with(PUBLISHED_ACTIVITY_OBSERVATIONS) {
+      dslContext
+          .insertInto(
+              PUBLISHED_ACTIVITY_OBSERVATIONS,
+              ACTIVITY_ID,
+              OBSERVATION_ID,
+              LIVE_PLANTS,
+              PLANT_DENSITY,
+              SURVIVAL_RATE,
+          )
+          .select(
+              DSL.select(
+                      ACTIVITY_OBSERVATIONS.ACTIVITY_ID,
+                      ACTIVITY_OBSERVATIONS.OBSERVATION_ID,
+                      OBSERVATION_SITE_RESULTS.TOTAL_LIVE,
+                      OBSERVATION_SITE_RESULTS.PLANT_DENSITY,
+                      OBSERVATION_SITE_RESULTS.SURVIVAL_RATE,
+                  )
+                  .from(ACTIVITY_OBSERVATIONS)
+                  .leftJoin(OBSERVATION_SITE_RESULTS)
+                  .on(
+                      ACTIVITY_OBSERVATIONS.OBSERVATION_ID.eq(
+                          OBSERVATION_SITE_RESULTS.OBSERVATION_ID
+                      )
+                  )
+                  .where(ACTIVITY_OBSERVATIONS.ACTIVITY_ID.eq(activityId))
+          )
+          .onDuplicateKeyUpdate()
+          .set(LIVE_PLANTS, DSL.excluded(LIVE_PLANTS))
+          .set(PLANT_DENSITY, DSL.excluded(PLANT_DENSITY))
+          .set(SURVIVAL_RATE, DSL.excluded(SURVIVAL_RATE))
           .execute()
     }
   }
@@ -242,10 +331,47 @@ class PublishedActivityStore(
           .set(LIST_POSITION, DSL.excluded(LIST_POSITION))
           .execute()
     }
+
+    with(PUBLISHED_ACTIVITY_OBSERVATION_MEDIA_FILES) {
+      dslContext
+          .insertInto(
+              PUBLISHED_ACTIVITY_OBSERVATION_MEDIA_FILES,
+              ACTIVITY_ID,
+              FILE_ID,
+              MONITORING_PLOT_ID,
+              POSITION_ID,
+              TYPE_ID,
+          )
+          .select(
+              DSL.select(
+                      ACTIVITY_MEDIA_FILES.ACTIVITY_ID,
+                      ACTIVITY_MEDIA_FILES.FILE_ID,
+                      OBSERVATION_MEDIA_FILES.MONITORING_PLOT_ID,
+                      OBSERVATION_MEDIA_FILES.POSITION_ID,
+                      OBSERVATION_MEDIA_FILES.TYPE_ID,
+                  )
+                  .from(ACTIVITY_MEDIA_FILES)
+                  .join(OBSERVATION_MEDIA_FILES)
+                  .on(ACTIVITY_MEDIA_FILES.FILE_ID.eq(OBSERVATION_MEDIA_FILES.FILE_ID))
+                  .where(ACTIVITY_MEDIA_FILES.ACTIVITY_ID.eq(activityId))
+          )
+          .onConflict(FILE_ID)
+          .doNothing() // None of the properties is editable, so no point updating them.
+          .execute()
+    }
   }
 
   private fun deletePublishedMediaFiles(condition: Condition) {
     with(PUBLISHED_ACTIVITY_MEDIA_FILES) {
+      dslContext
+          .deleteFrom(PUBLISHED_ACTIVITY_OBSERVATION_MEDIA_FILES)
+          .where(
+              PUBLISHED_ACTIVITY_OBSERVATION_MEDIA_FILES.FILE_ID.`in`(
+                  DSL.select(FILE_ID).from(PUBLISHED_ACTIVITY_MEDIA_FILES).where(condition)
+              )
+          )
+          .execute()
+
       val deletedFileIds =
           dslContext
               .deleteFrom(PUBLISHED_ACTIVITY_MEDIA_FILES)
@@ -256,6 +382,29 @@ class PublishedActivityStore(
       deletedFileIds.forEach { fileId ->
         eventPublisher.publishEvent(FileReferenceDeletedEvent(fileId))
       }
+    }
+  }
+
+  /**
+   * Throws if any of the activity's observations have results waiting to be recalculated, since
+   * those results may be incomplete. Locks the results rows so their flags can't change before the
+   * activity is published.
+   */
+  private fun ensureObservationResultsReady(activityId: ActivityId) {
+    val anyPending =
+        dslContext
+            .select(OBSERVATION_SITE_RESULTS.NEEDS_RECALCULATION)
+            .from(ACTIVITY_OBSERVATIONS)
+            .join(OBSERVATION_SITE_RESULTS)
+            .on(ACTIVITY_OBSERVATIONS.OBSERVATION_ID.eq(OBSERVATION_SITE_RESULTS.OBSERVATION_ID))
+            .where(ACTIVITY_OBSERVATIONS.ACTIVITY_ID.eq(activityId))
+            .forShare()
+            .of(OBSERVATION_SITE_RESULTS)
+            .fetch(OBSERVATION_SITE_RESULTS.NEEDS_RECALCULATION)
+            .any { it == true }
+
+    if (anyPending) {
+      throw ObservationResultsPendingException(activityId)
     }
   }
 

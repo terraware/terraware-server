@@ -8,10 +8,12 @@
   "license": "UNLICENSED",
   "private": true,
   "devDependencies": {
-    "html-minifier-next": "^4.0.0",
+    "html-minifier-next": "^9.1.2",
     "llm-autotranslate": "^1.0.0",
-    "mjml": "4.18.0",
-    "mjml-bullet-list": "^1.2.2"
+    "mjml": "5.4.1",
+    "mjml-bullet-list": "^1.2.2",
+    "mjml-core": "5.4.1",
+    "mjml-validator": "5.4.1"
   },
   "scripts": {
     "mjml": "node scripts/render-mjml.mjs",

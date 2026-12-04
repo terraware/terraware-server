@@ -30,6 +30,7 @@ class EventLogPayloadContext(
 
   private val biomassSpeciesNames = mutableMapOf<BiomassSpeciesId, BiomassSpecies>()
   private val speciesNames = mutableMapOf<ObservationStore.RecordedSpeciesKey, String>()
+  private val speciesScientificNames = mutableMapOf<SpeciesId, String>()
 
   /**
    * Returns the name of a biomass species, possibly looking it up from the database the first time
@@ -37,15 +38,13 @@ class EventLogPayloadContext(
    */
   fun getBiomassSpecies(biomassSpeciesId: BiomassSpeciesId): BiomassSpecies {
     return biomassSpeciesNames.getOrPut(biomassSpeciesId) {
-      // If this is an "Other" species with no species ID, and we have its creation event at hand,
-      // we can avoid having to hit the database.
       val createEvent =
           firstOrNull<BiomassSpeciesCreatedEvent> { it.biomassSpeciesId == biomassSpeciesId }
-      if (createEvent != null && createEvent.scientificName != null) {
+      if (createEvent != null) {
         BiomassSpecies(
+            createEvent.speciesName,
             createEvent.scientificName,
-            createEvent.scientificName,
-            null,
+            createEvent.speciesId,
         )
       } else {
         dslContext
@@ -87,6 +86,16 @@ class EventLogPayloadContext(
     }
   }
 
+  /**
+   * Returns the scientific name of a species, possibly looking it up from the database the first
+   * time it's requested. Used by subjects whose entities reference a [SpeciesId] directly. Returns
+   * the species ID as a string if the species can't be found (e.g., it was hard-deleted).
+   */
+  fun getSpeciesScientificName(speciesId: SpeciesId): String =
+      speciesScientificNames.getOrPut(speciesId) {
+        dslContext.fetchValue(SPECIES.SCIENTIFIC_NAME, SPECIES.ID.eq(speciesId)) ?: "$speciesId"
+      }
+
   /** Returns the localized short text for a subject. */
   fun subjectShortText(kClass: KClass<out EventSubjectPayload>, args: Array<out Any>) =
       messages.eventSubjectShortText(kClass, *args)
@@ -103,14 +112,15 @@ class EventLogPayloadContext(
   inline fun <reified T : EventSubjectPayload> subjectFullText(vararg args: Any) =
       subjectFullText(T::class, args)
 
-  /** Returns all the events of a given class that were fetched from the database. */
+  /** Returns all the events of a given class [T] that were fetched from the database. */
   fun <T : PersistentEvent> getEvents(kClass: KClass<T>): List<T> {
     @Suppress("UNCHECKED_CAST")
     return (eventsByClass[kClass] as? List<T>) ?: emptyList()
   }
 
   /**
-   * Returns the first event of a given class that matches a condition, or null if no events match.
+   * Returns the first event of a given class [T] that matches [predicate], or null if no events
+   * match.
    */
   inline fun <reified T : PersistentEvent> firstOrNull(predicate: (T) -> Boolean): T? =
       getEvents(T::class).firstOrNull { predicate(it) }
@@ -123,9 +133,9 @@ class EventLogPayloadContext(
           )
 
   /**
-   * Returns the first event of a given class that matches a condition and that was published before
-   * the specified event, or null if no matching events were published before the specified one.
-   * This can be used to find, e.g., the most recent rename event.
+   * Returns the first event of a given class [kClass] that matches [predicate] and that was
+   * published before the specified event [event], or null if no matching events were published
+   * before the specified one. This can be used to find, e.g., the most recent rename event.
    */
   @Suppress("UNCHECKED_CAST")
   fun <T : PersistentEvent> lastEventBefore(
@@ -148,9 +158,9 @@ class EventLogPayloadContext(
   }
 
   /**
-   * Returns the first event of a given class that matches a condition and that was published before
-   * the specified event, or null if no matching events were published before the specified one.
-   * This can be used to find, e.g., the most recent rename event.
+   * Returns the first event of a given class [T] that matches [predicate] and that was published
+   * before the specified event [event], or null if no matching events were published before the
+   * specified one. This can be used to find, e.g., the most recent rename event.
    */
   inline fun <reified T : PersistentEvent> lastEventBefore(
       event: Any,
@@ -158,6 +168,21 @@ class EventLogPayloadContext(
   ): T? {
     return lastEventBefore(event, T::class, predicate)
   }
+
+  /**
+   * Returns the last event of a given class [kClass] that matches [predicate], or null if no events
+   * match.
+   */
+  @Suppress("UNCHECKED_CAST")
+  fun <T : PersistentEvent> lastEvent(kClass: KClass<T>, predicate: (T) -> Boolean): T? =
+      entries.lastOrNull { kClass.isInstance(it.event) && predicate(it.event as T) }?.event as T?
+
+  /**
+   * Returns the last event of a given class [T] that matches [predicate], or null if no events
+   * match.
+   */
+  inline fun <reified T : PersistentEvent> lastEvent(noinline predicate: (T) -> Boolean): T? =
+      lastEvent(T::class, predicate)
 
   data class BiomassSpecies(
       val displayName: String,

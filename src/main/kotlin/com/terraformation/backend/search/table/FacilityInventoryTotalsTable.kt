@@ -8,9 +8,11 @@ import com.terraformation.backend.db.nursery.tables.references.FACILITY_INVENTOR
 import com.terraformation.backend.search.SearchTable
 import com.terraformation.backend.search.SublistField
 import com.terraformation.backend.search.field.SearchField
+import com.terraformation.backend.search.field.column
 import org.jooq.Condition
 import org.jooq.OrderField
 import org.jooq.Record
+import org.jooq.Table
 import org.jooq.TableField
 
 class FacilityInventoryTotalsTable(private val tables: SearchTables) : SearchTable() {
@@ -25,15 +27,18 @@ class FacilityInventoryTotalsTable(private val tables: SearchTables) : SearchTab
       listOf(
           facilities.asSingleValueSublist(
               "facility",
-              FACILITY_INVENTORY_TOTALS.FACILITY_ID.eq(FACILITIES.ID),
+              FACILITY_INVENTORY_TOTALS.FACILITY_ID,
+              FACILITIES.ID,
           ),
           facilityInventories.asMultiValueSublist(
               "facilityInventories",
-              FACILITY_INVENTORY_TOTALS.FACILITY_ID.eq(FACILITY_INVENTORIES.FACILITY_ID),
+              FACILITY_INVENTORY_TOTALS.FACILITY_ID,
+              FACILITY_INVENTORIES.FACILITY_ID,
           ),
           organizations.asSingleValueSublist(
               "organization",
-              FACILITY_INVENTORY_TOTALS.ORGANIZATION_ID.eq(ORGANIZATIONS.ID),
+              FACILITY_INVENTORY_TOTALS.ORGANIZATION_ID,
+              ORGANIZATIONS.ID,
           ),
       )
     }
@@ -66,7 +71,9 @@ class FacilityInventoryTotalsTable(private val tables: SearchTables) : SearchTab
           longField("totalSpecies", FACILITY_INVENTORY_TOTALS.TOTAL_SPECIES, nullable = false),
       )
 
-  override fun conditionForVisibility(): Condition {
-    return FACILITY_INVENTORY_TOTALS.ORGANIZATION_ID.`in`(currentUser().organizationRoles.keys)
+  override fun conditionForVisibility(table: Table<*>): Condition {
+    return table
+        .column(FACILITY_INVENTORY_TOTALS.ORGANIZATION_ID)
+        .`in`(currentUser().organizationRoles.keys)
   }
 }

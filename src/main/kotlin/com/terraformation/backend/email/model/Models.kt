@@ -2,21 +2,24 @@ package com.terraformation.backend.email.model
 
 import com.terraformation.backend.accelerator.model.DeliverableSubmissionModel
 import com.terraformation.backend.config.TerrawareServerConfig
-import com.terraformation.backend.customer.model.AutomationModel
 import com.terraformation.backend.customer.model.FacilityModel
 import com.terraformation.backend.customer.model.IndividualUser
 import com.terraformation.backend.customer.model.OrganizationModel
 import com.terraformation.backend.customer.model.TerrawareUser
 import com.terraformation.backend.db.LocalizableEnum
 import com.terraformation.backend.db.accelerator.ActivityType
+import com.terraformation.backend.db.default_schema.EmailNotificationCategory
 import com.terraformation.backend.db.default_schema.OrganizationId
-import com.terraformation.backend.db.default_schema.tables.pojos.DevicesRow
 import com.terraformation.backend.db.tracking.MonitoringPlotId
 import com.terraformation.backend.db.tracking.ObservationId
+import com.terraformation.backend.db.tracking.ObservationType
 import com.terraformation.backend.db.tracking.PlantingSiteId
 import com.terraformation.backend.db.tracking.RecordedPlantStatus
 import com.terraformation.backend.i18n.FormattingResourceBundleModel
 import com.terraformation.backend.i18n.currentLocale
+import com.terraformation.backend.i18n.observationStringsPrefix
+import com.terraformation.backend.tracking.event.ObservationPlotsUnderallocatedEvent
+import com.terraformation.backend.tracking.model.DensityChangedEventModel
 import com.terraformation.backend.tracking.model.PlotT0DensityChangedEventModel
 import com.terraformation.backend.tracking.model.ReplacementDuration
 import com.terraformation.backend.tracking.model.StratumT0DensityChangedEventModel
@@ -75,6 +78,13 @@ abstract class EmailTemplateModel(config: TerrawareServerConfig) {
    */
   abstract val templateDir: String
 
+  /**
+   * Categories of email notifications; opting into any one enables this email. Empty if the email
+   * is only subject to the user's overall email notification setting.
+   */
+  open val emailNotificationCategories: Set<EmailNotificationCategory>
+    get() = emptySet()
+
   /** Renders a localizable string that contains embedded links. */
   fun link(key: String, vararg urls: String): TemplateModel {
     val htmlWithLeftBrackets =
@@ -116,6 +126,9 @@ class FacilityAlertRequested(
 ) : EmailTemplateModel(config) {
   override val templateDir: String
     get() = "facility/alert"
+
+  override val emailNotificationCategories: Set<EmailNotificationCategory>
+    get() = setOf(EmailNotificationCategory.SeedBank)
 }
 
 class FacilityIdle(
@@ -125,54 +138,15 @@ class FacilityIdle(
 ) : EmailTemplateModel(config) {
   override val templateDir: String
     get() = "facility/idle"
-}
 
-class SensorBoundsAlert(
-    config: TerrawareServerConfig,
-    val automation: AutomationModel,
-    val device: DevicesRow,
-    val facility: FacilityModel,
-    val value: Any,
-    val facilityMonitoringUrl: String,
-) : EmailTemplateModel(config) {
-  override val templateDir: String
-    get() {
-      return when {
-        device.deviceType == "BMU" && automation.timeseriesName == "relative_state_of_charge" ->
-            "device/lowPower"
-        device.deviceType == "sensor" && automation.timeseriesName == "humidity" ->
-            "device/humidity"
-        device.deviceType == "sensor" && automation.timeseriesName == "temperature" ->
-            "device/temperature"
-        else -> "device/sensorBounds"
-      }
-    }
-}
-
-class UnknownAutomationTriggered(
-    config: TerrawareServerConfig,
-    val automation: AutomationModel,
-    val facility: FacilityModel,
-    val message: String?,
-    val facilityMonitoringUrl: String,
-) : EmailTemplateModel(config) {
-  override val templateDir: String
-    get() = "device/unknownAutomation"
-}
-
-class DeviceUnresponsive(
-    config: TerrawareServerConfig,
-    val device: DevicesRow,
-    val facility: FacilityModel,
-    val facilityMonitoringUrl: String,
-) : EmailTemplateModel(config) {
-  override val templateDir: String
-    get() = "device/unresponsive"
+  override val emailNotificationCategories: Set<EmailNotificationCategory>
+    get() = setOf(EmailNotificationCategory.SeedBank)
 }
 
 class UserAddedToOrganization(
     config: TerrawareServerConfig,
     val admin: IndividualUser,
+    val learnMoreUrl: String,
     val organization: OrganizationModel,
     val organizationHomeUrl: String,
     val user: IndividualUser,
@@ -184,8 +158,10 @@ class UserAddedToOrganization(
 class UserAddedToTerraware(
     config: TerrawareServerConfig,
     val admin: IndividualUser,
+    val learnMoreUrl: String,
     val organization: OrganizationModel,
     val terrawareRegistrationUrl: String,
+    val user: IndividualUser,
 ) : EmailTemplateModel(config) {
   override val templateDir: String
     get() = "user/addedToTerraware"
@@ -199,6 +175,9 @@ class AccessionDryingEnd(
 ) : EmailTemplateModel(config) {
   override val templateDir: String
     get() = "accession/dryingEnd"
+
+  override val emailNotificationCategories: Set<EmailNotificationCategory>
+    get() = setOf(EmailNotificationCategory.SeedBank)
 }
 
 class NurserySeedlingBatchReady(
@@ -209,6 +188,9 @@ class NurserySeedlingBatchReady(
 ) : EmailTemplateModel(config) {
   override val templateDir: String
     get() = "nursery/seedlingBatchReady"
+
+  override val emailNotificationCategories: Set<EmailNotificationCategory>
+    get() = setOf(EmailNotificationCategory.Nursery)
 }
 
 class SeedFundReportCreated(
@@ -226,18 +208,82 @@ class SeedFundReportCreated(
 
   override val templateDir: String
     get() = "seedFundReport/created"
+
+  override val emailNotificationCategories: Set<EmailNotificationCategory>
+    get() = setOf(EmailNotificationCategory.SeedBank)
 }
 
 class ObservationStarted(
     config: TerrawareServerConfig,
     val observationsUrl: String,
+    val observationType: ObservationType,
+    val plantingSiteName: String,
 ) : EmailTemplateModel(config) {
+  val stringsPrefix: String
+    get() =
+        if (observationType == ObservationType.BaselineSurvey) {
+          "notification.observation.started.baseline"
+        } else {
+          "notification.observation.started"
+        }
+
   override val templateDir: String
     get() = "observation/started"
+
+  override val emailNotificationCategories: Set<EmailNotificationCategory>
+    get() = setOf(EmailNotificationCategory.PlantingAndObservations)
+}
+
+class ObservationPlotsReassigned(
+    config: TerrawareServerConfig,
+    val observationType: ObservationType,
+    val observationUrl: String,
+    val plantingSiteName: String,
+    val startDate: LocalDate,
+    /** If false, the observation has already started, so the email uses different wording. */
+    val isUpcoming: Boolean,
+) : EmailTemplateModel(config) {
+  override val templateDir: String
+    get() = "observation/plotsReassigned"
+
+  val stringsPrefix: String
+    get() =
+        observationStringsPrefix(
+            if (isUpcoming) {
+              "notification.observation.plotsReassigned"
+            } else {
+              "notification.observation.plotsReassigned.inProgress"
+            },
+            observationType,
+        )
+
+  override val emailNotificationCategories: Set<EmailNotificationCategory>
+    get() = setOf(EmailNotificationCategory.PlantingAndObservations)
+
+  val startDateString: String
+    get() = dateString(startDate)
+}
+
+class ObservationPlotsUnderallocated(
+    config: TerrawareServerConfig,
+    val observationType: ObservationType,
+    val observationUrl: String,
+    val plantingSiteName: String,
+    val shortfalls: List<ObservationPlotsUnderallocatedEvent.Shortfall>,
+) : EmailTemplateModel(config) {
+  override val templateDir: String
+    get() = "observation/underallocated"
+
+  val stringsPrefix: String
+    get() = observationStringsPrefix("notification.observation.underallocated", observationType)
+
+  override val emailNotificationCategories: Set<EmailNotificationCategory>
+    get() = setOf(EmailNotificationCategory.PlantingAndObservations)
 }
 
 class ObservationUpcoming(
     config: TerrawareServerConfig,
+    val observationType: ObservationType,
     val plantingSiteName: String,
     val startDate: LocalDate,
     val observationsUrl: String,
@@ -247,12 +293,19 @@ class ObservationUpcoming(
   override val templateDir: String
     get() = "observation/upcoming"
 
+  val stringsPrefix: String
+    get() = observationStringsPrefix("notification.observation.upcoming", observationType)
+
+  override val emailNotificationCategories: Set<EmailNotificationCategory>
+    get() = setOf(EmailNotificationCategory.PlantingAndObservations)
+
   val startDateString: String
     get() = dateString(startDate)
 }
 
 class ObservationScheduled(
     config: TerrawareServerConfig,
+    val observationType: ObservationType,
     val organizationName: String,
     val plantingSiteName: String,
     val startDate: LocalDate,
@@ -260,6 +313,9 @@ class ObservationScheduled(
 ) : EmailTemplateModel(config) {
   override val templateDir: String
     get() = "observation/scheduled"
+
+  val stringsPrefix: String
+    get() = observationStringsPrefix("notification.observation.scheduled", observationType)
 
   val startDateString: String
     get() = dateString(startDate)
@@ -270,6 +326,7 @@ class ObservationScheduled(
 
 class ObservationRescheduled(
     config: TerrawareServerConfig,
+    val observationType: ObservationType,
     val organizationName: String,
     val plantingSiteName: String,
     val originalStartDate: LocalDate,
@@ -279,6 +336,9 @@ class ObservationRescheduled(
 ) : EmailTemplateModel(config) {
   override val templateDir: String
     get() = "observation/rescheduled"
+
+  val stringsPrefix: String
+    get() = observationStringsPrefix("notification.observation.rescheduled", observationType)
 
   val originalStartDateString: String
     get() = dateString(originalStartDate)
@@ -302,6 +362,9 @@ class ScheduleObservation(
 ) : EmailTemplateModel(config) {
   override val templateDir: String
     get() = "observation/schedule"
+
+  override val emailNotificationCategories: Set<EmailNotificationCategory>
+    get() = setOf(EmailNotificationCategory.PlantingAndObservations)
 }
 
 class ScheduleObservationReminder(
@@ -313,6 +376,9 @@ class ScheduleObservationReminder(
 ) : EmailTemplateModel(config) {
   override val templateDir: String
     get() = "observation/scheduleReminder"
+
+  override val emailNotificationCategories: Set<EmailNotificationCategory>
+    get() = setOf(EmailNotificationCategory.PlantingAndObservations)
 }
 
 class ObservationNotScheduled(
@@ -326,11 +392,18 @@ class ObservationNotScheduled(
 
 class ObservationNotStarted(
     config: TerrawareServerConfig,
+    val observationType: ObservationType,
     val plantingSiteName: String,
     val contactUsUrl: String,
 ) : EmailTemplateModel(config) {
   override val templateDir: String
     get() = "observation/notStarted"
+
+  val stringsPrefix: String
+    get() = observationStringsPrefix("notification.observation.notStarted", observationType)
+
+  override val emailNotificationCategories: Set<EmailNotificationCategory>
+    get() = setOf(EmailNotificationCategory.PlantingAndObservations)
 }
 
 class ObservationPlotReplaced(
@@ -384,6 +457,67 @@ class PlantingSeasonStarted(
 ) : EmailTemplateModel(config) {
   override val templateDir: String
     get() = "plantingSeason/started"
+
+  override val emailNotificationCategories: Set<EmailNotificationCategory>
+    get() = setOf(EmailNotificationCategory.PlantingAndObservations)
+}
+
+class PlantingDateWithdrawalRequested(
+    config: TerrawareServerConfig,
+    val plantingDate: LocalDate,
+    val plantingSeasonName: String,
+    val withdrawalRequestsUrl: String,
+) : EmailTemplateModel(config) {
+  override val templateDir: String
+    get() = "plantingSeason/withdrawalRequested"
+
+  override val emailNotificationCategories: Set<EmailNotificationCategory>
+    get() =
+        setOf(EmailNotificationCategory.Nursery, EmailNotificationCategory.PlantingAndObservations)
+}
+
+class PlantingSeasonAllocationQuantitiesChanged(
+    config: TerrawareServerConfig,
+    val changes: List<Change>,
+    val plantingSeasonName: String,
+    val plantingSeasonUrl: String,
+    val plantingSiteName: String,
+) : EmailTemplateModel(config) {
+  class Change(
+      val newQuantity: Int,
+      val oldQuantity: Int,
+      val speciesName: String,
+  )
+
+  override val templateDir: String
+    get() = "plantingSeason/allocationQuantitiesChanged"
+
+  override val emailNotificationCategories: Set<EmailNotificationCategory>
+    get() =
+        setOf(EmailNotificationCategory.Nursery, EmailNotificationCategory.PlantingAndObservations)
+}
+
+class PlantingSeasonTargetQuantitiesChanged(
+    config: TerrawareServerConfig,
+    val changes: List<Change>,
+    val plantingSeasonName: String,
+    val plantingSeasonUrl: String,
+    val plantingSiteName: String,
+) : EmailTemplateModel(config) {
+  class Change(
+      val newQuantity: Int,
+      val oldQuantity: Int,
+      val speciesName: String,
+      val stratumName: String,
+      val substratumName: String,
+  )
+
+  override val templateDir: String
+    get() = "plantingSeason/targetQuantitiesChanged"
+
+  override val emailNotificationCategories: Set<EmailNotificationCategory>
+    get() =
+        setOf(EmailNotificationCategory.Nursery, EmailNotificationCategory.PlantingAndObservations)
 }
 
 class PlantingSeasonNotScheduled(
@@ -394,6 +528,9 @@ class PlantingSeasonNotScheduled(
 ) : EmailTemplateModel(config) {
   override val templateDir: String
     get() = "plantingSeason/notScheduled"
+
+  override val emailNotificationCategories: Set<EmailNotificationCategory>
+    get() = setOf(EmailNotificationCategory.PlantingAndObservations)
 }
 
 class PlantingSeasonNotScheduledSupport(
@@ -451,6 +588,9 @@ class DeliverableStatusUpdated(
 ) : EmailTemplateModel(config) {
   override val templateDir: String
     get() = "deliverable/statusUpdated"
+
+  override val emailNotificationCategories: Set<EmailNotificationCategory>
+    get() = setOf(EmailNotificationCategory.Accelerator)
 }
 
 class SupportRequestSubmitted(
@@ -466,13 +606,24 @@ class SupportRequestSubmitted(
 
 class PlantingSiteMapEdited(
     config: TerrawareServerConfig,
-    val addedToOrRemovedFrom: String,
-    val areaHaDifference: String,
+    val areaDifferenceMessage: String,
+    val organizationName: String,
+    val plantingSiteName: String,
+    val plantingSiteUrl: String,
+) : EmailTemplateModel(config) {
+  override val templateDir: String
+    get() = "plantingSite/mapEdited"
+}
+
+class StratumDensityUpdated(
+    config: TerrawareServerConfig,
+    val densityChanges: List<DensityChangedEventModel>,
+    val goalsUrl: String,
     val organizationName: String,
     val plantingSiteName: String,
 ) : EmailTemplateModel(config) {
   override val templateDir: String
-    get() = "plantingSite/mapEdited"
+    get() = "plantingSite/stratumDensityUpdated"
 }
 
 class CompletedSectionVariableUpdated(
@@ -495,6 +646,14 @@ class FunderAddedToFundingEntity(
     get() = "funder/addedToFundingEntity"
 }
 
+class AcceleratorAdminInvited(
+    config: TerrawareServerConfig,
+    val acceleratorConsoleRegistrationUrl: String,
+) : EmailTemplateModel(config) {
+  override val templateDir: String
+    get() = "acceleratorAdmin/invited"
+}
+
 class AcceleratorReportUpcoming(
     config: TerrawareServerConfig,
     val reportPrefix: String,
@@ -502,6 +661,9 @@ class AcceleratorReportUpcoming(
 ) : EmailTemplateModel(config) {
   override val templateDir: String
     get() = "acceleratorReport/upcoming"
+
+  override val emailNotificationCategories: Set<EmailNotificationCategory>
+    get() = setOf(EmailNotificationCategory.Accelerator)
 }
 
 class AcceleratorReportSubmitted(
@@ -522,6 +684,9 @@ class AcceleratorReportPublished(
 ) : EmailTemplateModel(config) {
   override val templateDir: String
     get() = "acceleratorReport/published"
+
+  override val emailNotificationCategories: Set<EmailNotificationCategory>
+    get() = setOf(EmailNotificationCategory.Accelerator)
 }
 
 class ActivityCreated(
@@ -582,4 +747,54 @@ class GenericEmail(
 ) : EmailTemplateModel(config) {
   override val templateDir: String
     get() = "generic"
+}
+
+class SplatGenerationCompleted(
+    config: TerrawareServerConfig,
+    val walkthroughUrl: String,
+) : EmailTemplateModel(config) {
+  override val templateDir: String
+    get() = "splat/generationCompleted"
+
+  override val emailNotificationCategories: Set<EmailNotificationCategory>
+    get() = setOf(EmailNotificationCategory.PlantingAndObservations)
+}
+
+class SplatGenerationFailed(
+    config: TerrawareServerConfig,
+    val uploadDate: LocalDate,
+    val walkthroughUrl: String,
+) : EmailTemplateModel(config) {
+  override val templateDir: String
+    get() = "splat/generationFailed"
+
+  override val emailNotificationCategories: Set<EmailNotificationCategory>
+    get() = setOf(EmailNotificationCategory.PlantingAndObservations)
+
+  val uploadDateString: String
+    get() = uploadDate.toString()
+}
+
+class SplatMarkedNeedsAttention(
+    config: TerrawareServerConfig,
+    val uploadDate: LocalDate,
+    val markedByEmail: String,
+    val walkthroughUrl: String,
+) : EmailTemplateModel(config) {
+  override val templateDir: String
+    get() = "splat/markedNeedsAttention"
+
+  override val emailNotificationCategories: Set<EmailNotificationCategory>
+    get() = setOf(EmailNotificationCategory.PlantingAndObservations)
+
+  val uploadDateString: String
+    get() = uploadDate.toString()
+}
+
+class WelcomeToTerraware(
+    config: TerrawareServerConfig,
+    val user: IndividualUser,
+) : EmailTemplateModel(config) {
+  override val templateDir: String
+    get() = "user/welcomeToTerraware"
 }

@@ -1,9 +1,6 @@
 package com.terraformation.backend.report
 
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule
-import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.terraformation.backend.RunsAsUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.TestEventPublisher
 import com.terraformation.backend.TestSingletons
 import com.terraformation.backend.accelerator.model.SustainableDevelopmentGoal
@@ -11,8 +8,9 @@ import com.terraformation.backend.assertIsEventListener
 import com.terraformation.backend.assertJsonEquals
 import com.terraformation.backend.customer.db.FacilityStore
 import com.terraformation.backend.customer.db.OrganizationStore
-import com.terraformation.backend.customer.db.ParentStore
+import com.terraformation.backend.customer.db.ParentFetcher
 import com.terraformation.backend.customer.db.ProjectStore
+import com.terraformation.backend.customer.db.WithdrawalCustomPurposeHelper
 import com.terraformation.backend.customer.event.OrganizationDeletionStartedEvent
 import com.terraformation.backend.customer.event.ProjectDeletionStartedEvent
 import com.terraformation.backend.customer.event.ProjectRenamedEvent
@@ -21,6 +19,7 @@ import com.terraformation.backend.customer.model.InternalTagIds
 import com.terraformation.backend.customer.model.SystemUser
 import com.terraformation.backend.daily.DailyTaskTimeArrivedEvent
 import com.terraformation.backend.db.DatabaseTest
+import com.terraformation.backend.db.EntityLocker
 import com.terraformation.backend.db.IdentifierGenerator
 import com.terraformation.backend.db.SeedFundReportAlreadySubmittedException
 import com.terraformation.backend.db.SeedFundReportLockedException
@@ -42,6 +41,7 @@ import com.terraformation.backend.file.GoogleDriveWriter
 import com.terraformation.backend.i18n.Messages
 import com.terraformation.backend.mockUser
 import com.terraformation.backend.nursery.db.BatchStore
+import com.terraformation.backend.plantingmanagement.db.SeasonHelper
 import com.terraformation.backend.report.db.SeedFundReportStore
 import com.terraformation.backend.report.model.SeedFundReportBodyModelV1
 import com.terraformation.backend.report.model.SeedFundReportMetadata
@@ -50,6 +50,7 @@ import com.terraformation.backend.report.render.SeedFundReportRenderer
 import com.terraformation.backend.seedbank.db.AccessionStore
 import com.terraformation.backend.species.db.SpeciesStore
 import com.terraformation.backend.tracking.db.PlantingSiteStore
+import com.terraformation.backend.util.GeometrySimplifier
 import io.mockk.every
 import io.mockk.mockk
 import java.math.BigDecimal
@@ -66,16 +67,17 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import tools.jackson.module.kotlin.jacksonObjectMapper
 
 class SeedFundReportServiceTest : DatabaseTest(), RunsAsUser {
   override val user = mockUser()
 
-  private val clock = TestClock()
   private val googleDriveWriter: GoogleDriveWriter = mockk()
   private val messages = Messages()
-  private val objectMapper = jacksonObjectMapper().registerModule(JavaTimeModule())
+  private val objectMapper = jacksonObjectMapper()
   private val publisher = TestEventPublisher()
-  private val parentStore by lazy { ParentStore(dslContext) }
+  private val mockGeometrySimplifier = mockk<GeometrySimplifier>()
+  private val parentFetcher by lazy { ParentFetcher(dslContext) }
   private val seedFundReportRenderer: SeedFundReportRenderer = mockk()
   private val seedFundReportStore by lazy {
     SeedFundReportStore(
@@ -84,7 +86,7 @@ class SeedFundReportServiceTest : DatabaseTest(), RunsAsUser {
         publisher,
         facilitiesDao,
         objectMapper,
-        parentStore,
+        parentFetcher,
         projectsDao,
         seedFundReportsDao,
     )
@@ -94,12 +96,13 @@ class SeedFundReportServiceTest : DatabaseTest(), RunsAsUser {
   private val service by lazy {
     SeedFundReportService(
         AccessionStore(
+            mockk(),
             dslContext,
             mockk(),
             mockk(),
             mockk(),
             mockk(),
-            parentStore,
+            parentFetcher,
             mockk(),
             clock,
             publisher,
@@ -117,9 +120,11 @@ class SeedFundReportServiceTest : DatabaseTest(), RunsAsUser {
             publisher,
             facilitiesDao,
             mockk(),
-            parentStore,
+            parentFetcher,
             projectsDao,
+            SeasonHelper(dslContext),
             subLocationsDao,
+            WithdrawalCustomPurposeHelper(clock, dslContext, ParentFetcher(dslContext)),
             nurseryWithdrawalsDao,
         ),
         clock,
@@ -140,23 +145,25 @@ class SeedFundReportServiceTest : DatabaseTest(), RunsAsUser {
             clock,
             TestSingletons.countryDetector,
             dslContext,
+            EntityLocker(dslContext),
             publisher,
+            mockGeometrySimplifier,
             IdentifierGenerator(clock, dslContext),
             monitoringPlotsDao,
-            parentStore,
-            plantingSeasonsDao,
+            parentFetcher,
             plantingSitesDao,
             publisher,
             strataDao,
             substrataDao,
         ),
-        ProjectStore(clock, dslContext, publisher, parentStore, projectsDao),
+        ProjectStore(clock, dslContext, publisher, parentFetcher, projectsDao),
         seedFundReportRenderer,
         seedFundReportStore,
         scheduler,
         SpeciesStore(
             clock,
             dslContext,
+            publisher,
             speciesDao,
             speciesEcosystemTypesDao,
             speciesGrowthFormsDao,
@@ -170,6 +177,8 @@ class SeedFundReportServiceTest : DatabaseTest(), RunsAsUser {
 
   @BeforeEach
   fun setUp() {
+    every { mockGeometrySimplifier.simplify(any(), any()) } answers { firstArg() }
+
     organizationId = insertOrganization()
 
     every { user.canCreateSeedFundReport(any()) } returns true

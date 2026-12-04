@@ -2,8 +2,6 @@ package com.terraformation.backend.accelerator
 
 import com.terraformation.backend.accelerator.model.AcceleratorProjectModel
 import com.terraformation.backend.customer.model.requirePermissions
-import com.terraformation.backend.db.AcceleratorProjectNotFoundException
-import com.terraformation.backend.db.accelerator.tables.references.COHORTS
 import com.terraformation.backend.db.accelerator.tables.references.PROJECT_VOTE_DECISIONS
 import com.terraformation.backend.db.asNonNullable
 import com.terraformation.backend.db.default_schema.ProjectId
@@ -17,11 +15,16 @@ import org.jooq.impl.DSL
 class AcceleratorProjectService(
     private val dslContext: DSLContext,
 ) {
-  fun fetchOneById(projectId: ProjectId): AcceleratorProjectModel {
-    requirePermissions { readProjectAcceleratorDetails(projectId) }
+  fun fetchByIds(projectIds: Collection<ProjectId>): Map<ProjectId, AcceleratorProjectModel> {
+    requirePermissions {
+      projectIds.forEach { readProjectAcceleratorDetails(it) }
+    }
 
-    return fetch(PROJECTS.ID.eq(projectId)).singleOrNull()
-        ?: throw AcceleratorProjectNotFoundException(projectId)
+    return if (projectIds.isEmpty()) {
+      emptyMap()
+    } else {
+      fetch(PROJECTS.ID.`in`(projectIds)).associateBy { it.projectId }
+    }
   }
 
   fun listAcceleratorProjects(): List<AcceleratorProjectModel> {
@@ -45,18 +48,15 @@ class AcceleratorProjectService(
 
     return dslContext
         .select(
-            COHORTS.ID,
-            COHORTS.NAME,
-            COHORTS.PHASE_ID,
             PROJECTS.ID,
             PROJECTS.NAME,
+            PROJECTS.PHASE_ID,
             decisionsMultiset,
         )
         .from(PROJECTS)
-        .join(COHORTS)
-        .on(PROJECTS.COHORT_ID.eq(COHORTS.ID))
         .where(condition)
-        .orderBy(COHORTS.ID, PROJECTS.ID)
+        .and(PROJECTS.PHASE_ID.isNotNull)
+        .orderBy(PROJECTS.ID)
         .fetch { AcceleratorProjectModel.of(it, decisionsMultiset) }
   }
 }

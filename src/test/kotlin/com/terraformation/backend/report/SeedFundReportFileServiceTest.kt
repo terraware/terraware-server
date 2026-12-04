@@ -1,11 +1,9 @@
 package com.terraformation.backend.report
 
-import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.terraformation.backend.RunsAsUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.TestEventPublisher
 import com.terraformation.backend.assertIsEventListener
-import com.terraformation.backend.customer.db.ParentStore
+import com.terraformation.backend.customer.db.ParentFetcher
 import com.terraformation.backend.db.DatabaseTest
 import com.terraformation.backend.db.FileNotFoundException
 import com.terraformation.backend.db.SeedFundReportNotFoundException
@@ -42,11 +40,11 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.http.MediaType
 import org.springframework.security.access.AccessDeniedException
+import tools.jackson.module.kotlin.jacksonObjectMapper
 
 class SeedFundReportFileServiceTest : DatabaseTest(), RunsAsUser {
   override val user = mockUser()
 
-  private val clock = TestClock()
   private val eventPublisher = TestEventPublisher()
   private val fileStore: FileStore = mockk()
   private val fileService: FileService by lazy {
@@ -59,7 +57,7 @@ class SeedFundReportFileServiceTest : DatabaseTest(), RunsAsUser {
         eventPublisher,
         facilitiesDao,
         jacksonObjectMapper(),
-        ParentStore(dslContext),
+        ParentFetcher(dslContext),
         projectsDao,
         seedFundReportsDao,
     )
@@ -87,7 +85,7 @@ class SeedFundReportFileServiceTest : DatabaseTest(), RunsAsUser {
     seedFundReportId = insertSeedFundReport()
 
     every { fileStore.delete(any()) } just Runs
-    every { fileStore.newUrl(any(), any(), any()) } answers { URI("${++storageUrlCount}") }
+    every { fileStore.newUrl(any(), any(), any(), any()) } answers { URI("${++storageUrlCount}") }
     every { fileStore.write(any(), any()) } just Runs
     every { user.canReadSeedFundReport(any()) } returns true
     every { user.canUpdateSeedFundReport(any()) } returns true
@@ -97,7 +95,7 @@ class SeedFundReportFileServiceTest : DatabaseTest(), RunsAsUser {
   inner class DeleteReport {
     @Test
     fun `report deletion triggers file and photo deletion`() {
-      excludeRecords { fileStore.newUrl(any(), any(), any()) }
+      excludeRecords { fileStore.newUrl(any(), any(), any(), any()) }
       excludeRecords { fileStore.write(any(), any()) }
 
       val fileId1 = storeFile(filename = "a.txt")

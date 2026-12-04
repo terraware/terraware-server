@@ -7,13 +7,12 @@ import java.time.Instant
 import java.time.format.DateTimeParseException
 import java.util.EnumSet
 import org.jooq.Condition
-import org.jooq.TableField
 import org.jooq.impl.DSL
 
 /** Search field for columns that have full timestamps. */
 class TimestampField(
     override val fieldName: String,
-    override val databaseField: TableField<*, Instant?>,
+    override val getDatabaseField: DatabaseFieldSupplier<Instant>,
     override val table: SearchTable,
 ) : SingleColumnSearchField<Instant>() {
   override val localize: Boolean
@@ -41,7 +40,9 @@ class TimestampField(
                   if (fieldNode.values.any { it == null }) databaseField.isNull else null,
               )
           )
-      SearchFilterType.ExactOrFuzzy,
+      SearchFilterType.Partial ->
+          throw IllegalArgumentException("Partial search not supported for timestamps")
+      SearchFilterType.PartialOrFuzzy,
       SearchFilterType.Fuzzy ->
           throw IllegalArgumentException("Fuzzy search not supported for timestamps")
       SearchFilterType.PhraseMatch ->
@@ -52,4 +53,8 @@ class TimestampField(
 
   // Timestamp values are always machine-readable.
   override fun raw(): SearchField? = null
+
+  override fun withTable(newTable: SearchTable): SearchField {
+    return TimestampField(fieldName, getDatabaseField, newTable)
+  }
 }

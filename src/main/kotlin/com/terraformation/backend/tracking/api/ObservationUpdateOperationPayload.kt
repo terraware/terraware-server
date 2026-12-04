@@ -9,6 +9,8 @@ import com.terraformation.backend.db.tracking.ObservableCondition
 import com.terraformation.backend.db.tracking.ObservationPlotPosition
 import com.terraformation.backend.db.tracking.RecordedSpeciesCertainty
 import com.terraformation.backend.db.tracking.RecordedTreeId
+import com.terraformation.backend.db.tracking.SoilType
+import com.terraformation.backend.db.tracking.TreeGrowthForm
 import com.terraformation.backend.tracking.model.EditableBiomassDetailsModel
 import com.terraformation.backend.tracking.model.EditableBiomassQuadratDetailsModel
 import com.terraformation.backend.tracking.model.EditableBiomassQuadratSpeciesModel
@@ -16,6 +18,7 @@ import com.terraformation.backend.tracking.model.EditableBiomassSpeciesModel
 import com.terraformation.backend.tracking.model.EditableMonitoringSpeciesModel
 import com.terraformation.backend.tracking.model.EditableObservationPlotDetailsModel
 import com.terraformation.backend.tracking.model.ExistingRecordedTreeModel
+import com.terraformation.backend.tracking.model.NewRecordedTreeModel
 import com.terraformation.backend.util.patchNullable
 import io.swagger.v3.oas.annotations.media.Schema
 import java.math.BigDecimal
@@ -40,6 +43,37 @@ data class QuadratSpeciesUpdateOperationPayload(
     )
   }
 }
+
+@JsonTypeName("CreateQuadratSpecies")
+data class CreateQuadratSpeciesOperationPayload(
+    @Schema(description = "Abundance count, from 0 through 25.", minimum = "0", maximum = "25")
+    val abundance: Int,
+    val position: ObservationPlotPosition,
+    @Schema(
+        description =
+            "ID of species to add. Exactly one of this or scientificName must be specified."
+    )
+    val speciesId: SpeciesId?,
+    @Schema(
+        description = "Name of species to add. Exactly one of this or speciesId must be specified."
+    )
+    val scientificName: String?,
+) : ObservationUpdateOperationPayload
+
+@JsonTypeName("DeleteQuadratSpecies")
+data class DeleteQuadratSpeciesOperationPayload(
+    val position: ObservationPlotPosition,
+    @Schema(
+        description =
+            "ID of species to delete. Exactly one of this or scientificName must be specified."
+    )
+    val speciesId: SpeciesId?,
+    @Schema(
+        description =
+            "Name of species to delete. Exactly one of this or speciesId must be specified."
+    )
+    val scientificName: String?,
+) : ObservationUpdateOperationPayload
 
 @JsonTypeName("Quadrat")
 data class QuadratUpdateOperationPayload(
@@ -70,6 +104,40 @@ data class BiomassSpeciesUpdateOperationPayload(
   }
 }
 
+@JsonTypeName("CreateBiomassSpecies")
+data class CreateBiomassSpeciesOperationPayload(
+    @Schema(
+        description =
+            "ID of species to add. Exactly one of this or scientificName must be specified."
+    )
+    val speciesId: SpeciesId?,
+    @Schema(
+        description =
+            "Scientific name of species to add. Exactly one of this or speciesId must be specified."
+    )
+    val scientificName: String?,
+    @Schema(description = "Common name of the species.") //
+    val commonName: String?,
+    @Schema(description = "Whether the species is invasive.") //
+    val isInvasive: Boolean,
+    @Schema(description = "Whether the species is threatened.") //
+    val isThreatened: Boolean,
+) : ObservationUpdateOperationPayload
+
+@JsonTypeName("DeleteBiomassSpecies")
+data class DeleteBiomassSpeciesOperationPayload(
+    @Schema(
+        description =
+            "ID of species to delete. Exactly one of this or scientificName must be specified."
+    )
+    val speciesId: SpeciesId?,
+    @Schema(
+        description =
+            "Name of species to delete. Exactly one of this or speciesId must be specified."
+    )
+    val scientificName: String?,
+) : ObservationUpdateOperationPayload
+
 @JsonTypeName("Biomass")
 data class BiomassUpdateOperationPayload(
     val description: Optional<String>?,
@@ -80,6 +148,7 @@ data class BiomassUpdateOperationPayload(
     val smallTreeCountLow: Int?,
     val smallTreeCountHigh: Int?,
     val soilAssessment: String?,
+    val soilType: Optional<SoilType>?,
     val tide: Optional<MangroveTide>?,
     val tideTime: Optional<Instant>?,
     val waterDepth: Optional<Int>?,
@@ -95,6 +164,7 @@ data class BiomassUpdateOperationPayload(
             (smallTreeCountLow ?: model.smallTreeCountRange.first) to
                 (smallTreeCountHigh ?: model.smallTreeCountRange.second),
         soilAssessment = soilAssessment ?: model.soilAssessment,
+        soilType = soilType.patchNullable(model.soilType),
         tide = tide.patchNullable(model.tide),
         tideTime = tideTime.patchNullable(model.tideTime),
         waterDepthCm = waterDepth.patchNullable(model.waterDepthCm),
@@ -141,6 +211,7 @@ data class ObservationPlotUpdateOperationPayload(
 
 @JsonTypeName("RecordedTree")
 data class RecordedTreeUpdateOperationPayload(
+    val boleHeight: Optional<BigDecimal>?,
     val description: Optional<String>?,
     @Schema(description = "Only valid for Tree and Trunk growth forms.") //
     val diameterAtBreastHeight: BigDecimal?,
@@ -149,19 +220,106 @@ data class RecordedTreeUpdateOperationPayload(
     val isDead: Boolean?,
     @Schema(description = "ID of tree to update.") //
     val recordedTreeId: RecordedTreeId,
+    @Schema(
+        description =
+            "Optional. If set, changes the species of every trunk of this tree. At most one of speciesId and scientificName may be specified."
+    )
+    val speciesId: SpeciesId? = null,
+    @Schema(
+        description =
+            "Optional. If set, changes the species of every trunk of this tree. At most one of speciesId and scientificName may be specified."
+    )
+    val scientificName: String? = null,
     @Schema(description = "Only valid for Tree and Trunk growth forms.") //
     val pointOfMeasurement: BigDecimal?,
     @Schema(description = "Only valid for Shrub growth form.") //
     val shrubDiameter: Int?,
+    @Schema(description = "Only valid for Tree and Trunk growth forms.") //
+    val treeCrownDiameter: Int?,
 ) : ObservationUpdateOperationPayload {
+  init {
+    require(speciesId == null || scientificName == null) {
+      "At most one of species ID and scientific name may be specified"
+    }
+  }
+
   fun applyTo(model: ExistingRecordedTreeModel): ExistingRecordedTreeModel {
     return model.copy(
+        boleHeightM = boleHeight.patchNullable(model.boleHeightM),
         description = description.patchNullable(model.description),
         diameterAtBreastHeightCm = diameterAtBreastHeight ?: model.diameterAtBreastHeightCm,
         heightM = height ?: model.heightM,
         isDead = isDead ?: model.isDead,
         pointOfMeasurementM = pointOfMeasurement ?: model.pointOfMeasurementM,
         shrubDiameterCm = shrubDiameter ?: model.shrubDiameterCm,
+        treeCrownDiameterCm = treeCrownDiameter ?: model.treeCrownDiameterCm,
     )
   }
 }
+
+@JsonTypeName("CreateRecordedTree")
+@Schema(
+    description =
+        "Creates a recorded tree. The server assigns the recorded-tree ID and tree number."
+)
+data class CreateRecordedTreeOperationPayload(
+    @Schema(description = "Exactly one of speciesId and scientificName must be specified.")
+    val speciesId: SpeciesId?,
+    @Schema(description = "Exactly one of speciesId and scientificName must be specified.")
+    val scientificName: String?,
+    @Schema(
+        description = "Only Tree and Shrub growth forms are allowed.",
+        allowableValues = ["Tree", "Shrub"],
+        implementation = String::class,
+    )
+    val treeGrowthForm: TreeGrowthForm,
+    @Schema(description = "Whether the recorded tree is dead.") //
+    val isDead: Boolean,
+    @Schema(
+        description =
+            "Measured in centimeters. Required for Tree growth forms; not allowed for Shrubs."
+    )
+    val diameterAtBreastHeight: BigDecimal?,
+    @Schema(
+        description = "Measured in meters. Required for Tree growth forms; not allowed for Shrubs."
+    )
+    val pointOfMeasurement: BigDecimal?,
+    @Schema(
+        description = "Measured in meters. Required for Tree growth forms; not allowed for Shrubs."
+    )
+    val height: BigDecimal?,
+    @Schema(description = "Measured in centimeters. Required for Shrubs; not allowed for Trees.")
+    val shrubDiameter: Int?,
+    @Schema(description = "Measured in centimeters. Only valid for Tree growth forms.") //
+    val treeCrownDiameter: Int?,
+    @Schema(description = "Measured in meters. Not allowed for Shrubs.") //
+    val boleHeight: BigDecimal?,
+    @Schema(description = "Additional notes about the recorded tree.") //
+    val description: String?,
+) : ObservationUpdateOperationPayload {
+  fun toModel(): NewRecordedTreeModel =
+      NewRecordedTreeModel(
+          id = null,
+          boleHeightM = boleHeight,
+          description = description,
+          diameterAtBreastHeightCm = diameterAtBreastHeight,
+          gpsCoordinates = null,
+          heightM = height,
+          isDead = isDead,
+          pointOfMeasurementM = pointOfMeasurement,
+          shrubDiameterCm = shrubDiameter,
+          speciesId = speciesId,
+          speciesName = scientificName,
+          treeCrownDiameterCm = treeCrownDiameter,
+          treeGrowthForm = treeGrowthForm,
+          treeNumber = 1,
+          trunkNumber = 1,
+      )
+}
+
+@JsonTypeName("DeleteRecordedTree")
+@Schema(description = "Deletes one recorded-tree record, which represents one trunk.")
+data class DeleteRecordedTreeOperationPayload(
+    @Schema(description = "ID of the recorded-tree record to delete.")
+    val recordedTreeId: RecordedTreeId
+) : ObservationUpdateOperationPayload

@@ -2,10 +2,10 @@ package com.terraformation.backend.accelerator.db
 
 import com.terraformation.backend.db.EntityNotFoundException
 import com.terraformation.backend.db.MismatchedStateException
+import com.terraformation.backend.db.accelerator.AcceleratorPhase
 import com.terraformation.backend.db.accelerator.ActivityId
 import com.terraformation.backend.db.accelerator.ApplicationId
-import com.terraformation.backend.db.accelerator.CohortId
-import com.terraformation.backend.db.accelerator.CohortPhase
+import com.terraformation.backend.db.accelerator.AutoCalculatedIndicator
 import com.terraformation.backend.db.accelerator.DeliverableId
 import com.terraformation.backend.db.accelerator.ModuleId
 import com.terraformation.backend.db.accelerator.ParticipantProjectSpeciesId
@@ -14,20 +14,29 @@ import com.terraformation.backend.db.accelerator.SubmissionId
 import com.terraformation.backend.db.default_schema.ProjectId
 import com.terraformation.backend.db.default_schema.UserId
 
+class ProjectAutoCalculatedIndicatorNotFoundException(
+    projectId: ProjectId,
+    indicatorId: AutoCalculatedIndicator,
+) :
+    EntityNotFoundException(
+        "Auto-calculated indicator $indicatorId not found for project $projectId"
+    )
+
 class ActivityNotFoundException(id: ActivityId) : EntityNotFoundException("Activity $id not found")
 
 class ApplicationNotFoundException(id: ApplicationId) :
     EntityNotFoundException("Application $id not found")
+
+class CannotDeleteObservationActivityMediaException(activityId: ActivityId) :
+    MismatchedStateException(
+        "Activity $activityId is an observation; media files can only be deleted from the observation"
+    )
 
 class CannotDeletePublishedActivityException(activityId: ActivityId) :
     MismatchedStateException("Activity $activityId has been published and cannot be deleted")
 
 class CannotUpdatePublishedActivityException(activityId: ActivityId) :
     MismatchedStateException("Activity $activityId has been published and cannot be updated")
-
-class CohortHasProjectsException(id: CohortId) : MismatchedStateException("Cohort $id has projects")
-
-class CohortNotFoundException(id: CohortId) : EntityNotFoundException("Cohort $id not found")
 
 class DeliverableNotFoundException(id: DeliverableId) :
     EntityNotFoundException("Deliverable $id not found")
@@ -65,23 +74,22 @@ class ProjectDocumentSettingsNotConfiguredException(id: ProjectId) :
 class ProjectModuleNotFoundException(projectId: ProjectId, moduleId: ModuleId) :
     MismatchedStateException("Project $projectId is not associated with module $moduleId")
 
-class ProjectNotInCohortException(id: ProjectId) :
-    MismatchedStateException("Project $id is not assigned to any cohorts")
-
-class ProjectNotInCohortPhaseException(id: ProjectId, phase: CohortPhase) :
-    MismatchedStateException("Project $id is not currently in $phase")
+class ProjectNotInAcceleratorPhaseException(
+    id: ProjectId,
+    expectedPhase: AcceleratorPhase? = null,
+) :
+    MismatchedStateException(
+        "Project $id is not currently in ${expectedPhase ?: "an accelerator phase"}"
+    )
 
 class ProjectVoteNotFoundException(
     projectId: ProjectId,
-    phase: CohortPhase? = null,
+    phase: AcceleratorPhase? = null,
     userId: UserId? = null,
 ) :
     EntityNotFoundException(
         "Vote not found for project $projectId, phase ${phase?.id}, user $userId"
     )
-
-class SpeciesDeliverableNotFoundException(id: ProjectId) :
-    EntityNotFoundException("Species Deliverable for project $id not found")
 
 class SubmissionDocumentNotFoundException(id: SubmissionDocumentId) :
     EntityNotFoundException("Submission document $id not found")

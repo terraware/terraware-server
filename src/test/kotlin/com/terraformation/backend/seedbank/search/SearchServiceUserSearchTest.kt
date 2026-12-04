@@ -1,7 +1,7 @@
 package com.terraformation.backend.seedbank.search
 
 import com.terraformation.backend.assertJsonEquals
-import com.terraformation.backend.customer.model.InternalTagIds
+import com.terraformation.backend.db.accelerator.AcceleratorPhase
 import com.terraformation.backend.db.default_schema.OrganizationId
 import com.terraformation.backend.db.default_schema.ProjectInternalRole
 import com.terraformation.backend.db.default_schema.Role
@@ -49,7 +49,7 @@ internal class SearchServiceUserSearchTest : SearchServiceTest() {
     val userOrganizationIdField =
         organizationsPrefix.resolve("members.user.organizationMemberships.organization.id")
 
-    val fields = listOf(userIdField, userOrganizationIdField, roleField)
+    val fields = listOf(roleField, userIdField, userOrganizationIdField)
     val sortOrder = fields.map { SearchSortField(it) }
 
     val expected =
@@ -59,10 +59,10 @@ internal class SearchServiceUserSearchTest : SearchServiceTest() {
                     "members" to
                         listOf(
                             mapOf(
-                                "roleName" to "Manager",
+                                "roleName" to "Admin",
                                 "user" to
                                     mapOf(
-                                        "id" to "${user.userId}",
+                                        "id" to "$bothOrgsUserId",
                                         "organizationMemberships" to
                                             listOf(
                                                 mapOf(
@@ -73,10 +73,10 @@ internal class SearchServiceUserSearchTest : SearchServiceTest() {
                                     ),
                             ),
                             mapOf(
-                                "roleName" to "Admin",
+                                "roleName" to "Manager",
                                 "user" to
                                     mapOf(
-                                        "id" to "$bothOrgsUserId",
+                                        "id" to "${user.userId}",
                                         "organizationMemberships" to
                                             listOf(
                                                 mapOf(
@@ -197,11 +197,8 @@ internal class SearchServiceUserSearchTest : SearchServiceTest() {
   fun `should be able to retrieve internal users that are not in the same org`() {
     every { user.canReadAllAcceleratorDetails() } returns true
 
-    val projectId = insertProject(organizationId = organizationId)
-    insertOrganizationInternalTag(
-        organizationId = organizationId,
-        tagId = InternalTagIds.Accelerator,
-    )
+    val projectId =
+        insertProject(organizationId = organizationId, phase = AcceleratorPhase.Phase0DueDiligence)
     insertProjectInternalUser(userId = bothOrgsUserId, role = ProjectInternalRole.RegionalExpert)
     insertProjectInternalUser(userId = otherOrgUserId, role = ProjectInternalRole.GISLead)
 

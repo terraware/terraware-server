@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonInclude
 import com.fasterxml.jackson.annotation.JsonSubTypes
 import com.fasterxml.jackson.annotation.JsonTypeInfo
 import com.fasterxml.jackson.annotation.JsonTypeName
+import com.terraformation.backend.api.SuccessResponsePayload
 import com.terraformation.backend.search.AndNode
 import com.terraformation.backend.search.FieldNode
 import com.terraformation.backend.search.NoConditionNode
@@ -16,6 +17,7 @@ import com.terraformation.backend.search.SearchFilterType
 import com.terraformation.backend.search.SearchNode
 import com.terraformation.backend.search.SearchResults
 import com.terraformation.backend.search.SearchSortField
+import com.terraformation.backend.search.SearchValuesResult
 import io.swagger.v3.oas.annotations.media.ArraySchema
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.constraints.NotEmpty
@@ -85,13 +87,6 @@ data class SearchSortOrderElement(
         "A search criterion. The search will return results that match this criterion. The " +
             "criterion can be composed of other search criteria to form arbitrary Boolean " +
             "search expressions. TYPESCRIPT-OVERRIDE-TYPE-WITH-ANY",
-    oneOf =
-        [
-            AndNodePayload::class,
-            FieldNodePayload::class,
-            NotNodePayload::class,
-            OrNodePayload::class,
-        ],
 )
 sealed interface SearchNodePayload {
   fun toSearchNode(prefix: SearchFieldPrefix): SearchNode
@@ -166,7 +161,8 @@ data class FieldNodePayload(
     )
     @NotEmpty
     val values: List<String?>,
-    @Schema(defaultValue = "Exact") val type: SearchFilterType = SearchFilterType.Exact,
+    @Schema(defaultValue = "Exact") //
+    val type: SearchFilterType = SearchFilterType.Exact,
 ) : SearchNodePayload {
   override fun toSearchNode(prefix: SearchFieldPrefix): SearchNode {
     return FieldNode(prefix.resolve(field), values, type)
@@ -174,12 +170,14 @@ data class FieldNodePayload(
 }
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
-data class SearchResponsePayload(val results: List<Map<String, Any>>, val cursor: String?) {
+data class SearchResponsePayload(val results: List<Map<String, Any>>, val cursor: String?) :
+    SuccessResponsePayload {
   constructor(searchResults: SearchResults) : this(searchResults.results, searchResults.cursor)
 }
 
 data class FieldValuesPayload(
     @ArraySchema(
+        schema = Schema(nullable = true),
         arraySchema =
             Schema(
                 description =
@@ -187,7 +185,7 @@ data class FieldValuesPayload(
                         "accessions have them. For fields that allow the user to enter arbitrary " +
                         "values, this is equivalent to querying the list of values without any " +
                         "filter criteria, that is, it's a list of all the user-entered values."
-            )
+            ),
     )
     val values: List<String?>,
     @Schema(
@@ -196,8 +194,33 @@ data class FieldValuesPayload(
                 "a partial list."
     )
     val partial: Boolean,
-)
+    @ArraySchema(
+        arraySchema =
+            Schema(
+                description =
+                    "The values of the fields specified in the sortOrder of the request. Each " +
+                        "element of this list corresponds to the element at the same position in " +
+                        "the `values` list. Each element of the list is a list of values in the " +
+                        "same order as the `sortOrder` list from the request."
+            )
+    )
+    val sortValues: List<List<String?>>?,
+) {
+  constructor(
+      partial: Boolean,
+      searchValuesResults: List<SearchValuesResult>,
+  ) : this(
+      searchValuesResults.map { it.value },
+      partial,
+      if (searchValuesResults.any { it.sortValues.isNotEmpty() }) {
+        searchValuesResults.map { it.sortValues }
+      } else {
+        null
+      },
+  )
+}
 
-data class SearchValuesResponsePayload(val results: Map<String, FieldValuesPayload>)
+data class SearchValuesResponsePayload(val results: Map<String, FieldValuesPayload>) :
+    SuccessResponsePayload
 
-data class SearchCountResponsePayload(val count: Long)
+data class SearchCountResponsePayload(val count: Long) : SuccessResponsePayload

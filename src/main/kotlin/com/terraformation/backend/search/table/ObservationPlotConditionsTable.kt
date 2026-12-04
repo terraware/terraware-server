@@ -9,7 +9,6 @@ import com.terraformation.backend.search.SublistField
 import com.terraformation.backend.search.field.SearchField
 import org.jooq.OrderField
 import org.jooq.Record
-import org.jooq.SelectJoinStep
 import org.jooq.TableField
 
 class ObservationPlotConditionsTable(private val tables: SearchTables) : SearchTable() {
@@ -21,17 +20,18 @@ class ObservationPlotConditionsTable(private val tables: SearchTables) : SearchT
       listOf(
           monitoringPlots.asSingleValueSublist(
               "monitoringPlot",
-              OBSERVATION_PLOT_CONDITIONS.MONITORING_PLOT_ID.eq(MONITORING_PLOTS.ID),
+              OBSERVATION_PLOT_CONDITIONS.MONITORING_PLOT_ID,
+              MONITORING_PLOTS.ID,
           ),
           observationPlots.asSingleValueSublist(
               "observationPlot",
-              OBSERVATION_PLOT_CONDITIONS.OBSERVATION_PLOT_ID.eq(
-                  OBSERVATION_PLOTS.OBSERVATION_PLOT_ID
-              ),
+              OBSERVATION_PLOT_CONDITIONS.OBSERVATION_PLOT_ID,
+              OBSERVATION_PLOTS.OBSERVATION_PLOT_ID,
           ),
           observations.asSingleValueSublist(
               "observation",
-              OBSERVATION_PLOT_CONDITIONS.OBSERVATION_ID.eq(OBSERVATIONS.ID),
+              OBSERVATION_PLOT_CONDITIONS.OBSERVATION_ID,
+              OBSERVATIONS.ID,
           ),
       )
     }
@@ -49,12 +49,6 @@ class ObservationPlotConditionsTable(private val tables: SearchTables) : SearchT
             OBSERVATION_PLOT_CONDITIONS.MONITORING_PLOT_ID,
         )
 
-  override val inheritsVisibilityFrom: SearchTable
-    get() = tables.observations
-
-  override fun <T : Record> joinForVisibility(query: SelectJoinStep<T>): SelectJoinStep<T> {
-    return query
-        .join(OBSERVATIONS)
-        .on(OBSERVATION_PLOT_CONDITIONS.OBSERVATION_ID.eq(OBSERVATIONS.ID))
-  }
+  override val visibilitySublistName: String
+    get() = "observation"
 }

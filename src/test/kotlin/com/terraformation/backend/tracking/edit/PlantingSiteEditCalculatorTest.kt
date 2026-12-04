@@ -11,6 +11,7 @@ import com.terraformation.backend.tracking.model.PlantingSiteBuilder.Companion.n
 import java.math.BigDecimal
 import org.junit.jupiter.api.Assertions.assertDoesNotThrow
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertAll
@@ -18,18 +19,62 @@ import org.junit.jupiter.api.assertThrows
 
 class PlantingSiteEditCalculatorTest {
   @Test
+  fun `detects baseline count changes without adding permanent plots`() {
+    val existing = existingSite { stratum(plantNumPermanent = 1) { substratum { permanent() } } }
+    val desired =
+        existing.copy(
+            strata =
+                existing.strata.map {
+                  it.copy(baselinePlotCounts = it.baselinePlotCounts.copy(numTemporaryPlots = 50))
+                }
+        )
+
+    val edit = calculateSiteEdit(existing, desired).stratumEdits.single()
+
+    assertEquals(desired.strata.single(), edit.desiredModel)
+    assertFalse(edit.isNoOp(), "Baseline count change is not a no-op")
+    assertEquals(emptyList<MonitoringPlotEdit.Create>(), edit.monitoringPlotEdits)
+  }
+
+  @Test
+  fun `does not treat metadata-only changes as affecting strata`() {
+    val existing = existingSite { stratum(plantNumPermanent = 1) { substratum { permanent() } } }
+    val desired =
+        existing.copy(
+            strata =
+                existing.strata.map { stratum ->
+                  stratum.copy(
+                      initialPlantingDensity = stratum.initialPlantingDensity + BigDecimal.ONE,
+                      name = "Renamed",
+                      substrata =
+                          stratum.substrata.map {
+                            it.copy(fullName = "Renamed-${it.name}-x", name = "${it.name}-x")
+                          },
+                  )
+                }
+        )
+
+    val siteEdit = calculateSiteEdit(existing, desired)
+
+    assertFalse(siteEdit.stratumEdits.single().isNoOp(), "Metadata change is not a no-op")
+    assertEquals(emptySet<Any>(), siteEdit.affectedStrata.stratumIds, "Affected strata")
+  }
+
+  @Test
   fun `returns create edits for newly added stratum and substratum`() {
     val existing =
-        existingSite(width = 500) { stratum(numPermanent = 1) { substratum { permanent() } } }
+        existingSite(width = 500) {
+          stratum(plantNumPermanent = 1) { substratum { permanent() } }
+        }
     val desired =
         newSite(width = 750) {
-          stratum(width = 500, numPermanent = 1)
-          stratum(width = 250, numPermanent = 1)
+          stratum(width = 500, plantNumPermanent = 1)
+          stratum(width = 250, plantNumPermanent = 1)
         }
 
     assertEditResult(
         PlantingSiteEdit(
-            areaHaDifference = BigDecimal("12.5"),
+            areaHaDifference = BigDecimal("12.500"),
             desiredModel = desired,
             existingModel = existing,
             stratumEdits =
@@ -42,7 +87,27 @@ class PlantingSiteEditCalculatorTest {
                             listOf(
                                 SubstratumEdit.Create(desiredModel = desired.strata[1].substrata[0])
                             ),
-                    )
+                    ),
+                    StratumEdit.Update(
+                        addedRegion = rectangle(0),
+                        areaHaDifference = BigDecimal.ZERO,
+                        desiredModel = desired.strata[0],
+                        existingModel = existing.strata[0],
+                        monitoringPlotEdits = emptyList(),
+                        substratumEdits =
+                            listOf(
+                                SubstratumEdit.Update(
+                                    addedRegion = rectangle(0),
+                                    areaHaDifference = BigDecimal.ZERO,
+                                    desiredModel = desired.strata[0].substrata[0],
+                                    existingModel = existing.strata[0].substrata[0],
+                                    monitoringPlotEdits =
+                                        listOf(MonitoringPlotEdit.Accept(MonitoringPlotId(1), 1)),
+                                    removedRegion = rectangle(0),
+                                )
+                            ),
+                        removedRegion = rectangle(0),
+                    ),
                 ),
         ),
         existing,
@@ -67,7 +132,7 @@ class PlantingSiteEditCalculatorTest {
     val existingBoundary = existing.boundary!!
     val desired =
         newSite(width = 750) {
-          stratum(numPermanent = 6) {
+          stratum(plantNumPermanent = 6) {
             substratum(width = 500)
             substratum()
           }
@@ -75,14 +140,14 @@ class PlantingSiteEditCalculatorTest {
 
     assertEditResult(
         PlantingSiteEdit(
-            areaHaDifference = BigDecimal("12.5"),
+            areaHaDifference = BigDecimal("12.500"),
             desiredModel = desired,
             existingModel = existing,
             stratumEdits =
                 listOf(
                     StratumEdit.Update(
                         addedRegion = newSubstratumBoundary,
-                        areaHaDifference = BigDecimal("12.5"),
+                        areaHaDifference = BigDecimal("12.500"),
                         desiredModel = desired.strata[0],
                         existingModel = existing.strata[0],
                         monitoringPlotEdits =
@@ -110,6 +175,7 @@ class PlantingSiteEditCalculatorTest {
                                     existingModel = existing.strata[0].substrata[0],
                                     monitoringPlotEdits =
                                         listOf(
+                                            MonitoringPlotEdit.Accept(MonitoringPlotId(1), 1),
                                             MonitoringPlotEdit.Adopt(MonitoringPlotId(2), 3),
                                         ),
                                     removedRegion = rectangle(0),
@@ -126,18 +192,22 @@ class PlantingSiteEditCalculatorTest {
 
   @Test
   fun `returns stratum update for settings change`() {
-    val newErrorMargin = BigDecimal(101)
-    val newStudentsT = BigDecimal("1.646")
-    val newTargetPlantingDensity = BigDecimal(1100)
-    val newVariance = BigDecimal(40001)
+    val newPlantErrorMargin = BigDecimal(101)
+    val newInitialPlantingDensity = BigDecimal(1100)
+    val newPlantStudentsT = BigDecimal("1.646")
+    val newPlantVariance = BigDecimal(40001)
 
-    val existing = existingSite { stratum { substratum { repeat(8) { permanent() } } } }
+    val existing = existingSite {
+      stratum(plantNumPermanent = 8, plantNumTemporary = 3) {
+        substratum { repeat(8) { permanent() } }
+      }
+    }
     val desired = newSite {
-      stratum {
-        errorMargin = newErrorMargin
-        studentsT = newStudentsT
-        targetPlantingDensity = newTargetPlantingDensity
-        variance = newVariance
+      stratum(plantNumPermanent = 8, plantNumTemporary = 3) {
+        plantErrorMargin = newPlantErrorMargin
+        initialPlantingDensity = newInitialPlantingDensity
+        plantStudentsT = newPlantStudentsT
+        plantVariance = newPlantVariance
       }
     }
 
@@ -154,7 +224,27 @@ class PlantingSiteEditCalculatorTest {
                         desiredModel = desired.strata[0],
                         existingModel = existing.strata[0],
                         monitoringPlotEdits = emptyList(),
-                        substratumEdits = emptyList(),
+                        substratumEdits =
+                            listOf(
+                                SubstratumEdit.Update(
+                                    addedRegion = rectangle(0),
+                                    areaHaDifference = BigDecimal.ZERO,
+                                    desiredModel = desired.strata[0].substrata[0],
+                                    existingModel = existing.strata[0].substrata[0],
+                                    monitoringPlotEdits =
+                                        listOf(
+                                            MonitoringPlotEdit.Accept(MonitoringPlotId(1), 1),
+                                            MonitoringPlotEdit.Accept(MonitoringPlotId(2), 2),
+                                            MonitoringPlotEdit.Accept(MonitoringPlotId(3), 3),
+                                            MonitoringPlotEdit.Accept(MonitoringPlotId(4), 4),
+                                            MonitoringPlotEdit.Accept(MonitoringPlotId(5), 5),
+                                            MonitoringPlotEdit.Accept(MonitoringPlotId(6), 6),
+                                            MonitoringPlotEdit.Accept(MonitoringPlotId(7), 7),
+                                            MonitoringPlotEdit.Accept(MonitoringPlotId(8), 8),
+                                        ),
+                                    removedRegion = rectangle(0),
+                                )
+                            ),
                         removedRegion = rectangle(0),
                     )
                 ),
@@ -167,18 +257,18 @@ class PlantingSiteEditCalculatorTest {
   @Test
   fun `returns updates with both added and removed regions if boundary change was not a simple expansion`() {
     val existing = existingSite(x = 0, width = 500, height = 500)
-    val desired = newSite(x = 100, width = 600, height = 500) { stratum(numPermanent = 1) }
+    val desired = newSite(x = 100, width = 600, height = 500) { stratum(plantNumPermanent = 1) }
 
     assertEditResult(
         PlantingSiteEdit(
-            areaHaDifference = BigDecimal("5.0"),
+            areaHaDifference = BigDecimal("5.000"),
             desiredModel = desired,
             existingModel = existing,
             stratumEdits =
                 listOf(
                     StratumEdit.Update(
                         addedRegion = rectangle(x = 500, width = 200, height = 500),
-                        areaHaDifference = BigDecimal("5.0"),
+                        areaHaDifference = BigDecimal("5.000"),
                         desiredModel = desired.strata[0],
                         existingModel = existing.strata[0],
                         monitoringPlotEdits =
@@ -192,7 +282,7 @@ class PlantingSiteEditCalculatorTest {
                             listOf(
                                 SubstratumEdit.Update(
                                     addedRegion = rectangle(x = 500, width = 200, height = 500),
-                                    areaHaDifference = BigDecimal("5.0"),
+                                    areaHaDifference = BigDecimal("5.000"),
                                     desiredModel = desired.strata[0].substrata[0],
                                     existingModel = existing.strata[0].substrata[0],
                                     removedRegion = rectangle(x = 0, width = 100, height = 500),
@@ -216,8 +306,8 @@ class PlantingSiteEditCalculatorTest {
         }
     val desired =
         newSite(width = 1000, height = 500) {
-          stratum(name = "B", width = 500, numPermanent = 1) { substratum(name = "B-1") }
-          stratum(name = "A", width = 500, numPermanent = 1) { substratum(name = "A-1") }
+          stratum(name = "B", width = 500, plantNumPermanent = 1) { substratum(name = "B-1") }
+          stratum(name = "A", width = 500, plantNumPermanent = 1) { substratum(name = "A-1") }
         }
 
     assertEditResult(
@@ -230,7 +320,7 @@ class PlantingSiteEditCalculatorTest {
                     // Stratum B moves to west edge of site and grows from 200m to 500m wide
                     StratumEdit.Update(
                         addedRegion = rectangle(x = 0, width = 500, height = 500),
-                        areaHaDifference = BigDecimal(15),
+                        areaHaDifference = BigDecimal("15.000"),
                         desiredModel = desired.strata[0],
                         existingModel = existing.strata[1],
                         monitoringPlotEdits = emptyList(),
@@ -238,7 +328,7 @@ class PlantingSiteEditCalculatorTest {
                             listOf(
                                 SubstratumEdit.Update(
                                     addedRegion = rectangle(x = 0, width = 500, height = 500),
-                                    areaHaDifference = BigDecimal(15),
+                                    areaHaDifference = BigDecimal("15.000"),
                                     desiredModel = desired.strata[0].substrata[0],
                                     existingModel = existing.strata[1].substrata[0],
                                     monitoringPlotEdits =
@@ -253,7 +343,7 @@ class PlantingSiteEditCalculatorTest {
                     // Stratum A moves to east edge of site and shrinks from 800m to 500m wide
                     StratumEdit.Update(
                         addedRegion = rectangle(x = 800, width = 200, height = 500),
-                        areaHaDifference = BigDecimal(-15),
+                        areaHaDifference = BigDecimal("-15.000"),
                         desiredModel = desired.strata[1],
                         existingModel = existing.strata[0],
                         monitoringPlotEdits =
@@ -269,7 +359,7 @@ class PlantingSiteEditCalculatorTest {
                             listOf(
                                 SubstratumEdit.Update(
                                     addedRegion = rectangle(x = 800, width = 200, height = 500),
-                                    areaHaDifference = BigDecimal(-15),
+                                    areaHaDifference = BigDecimal("-15.000"),
                                     desiredModel = desired.strata[1].substrata[0],
                                     existingModel = existing.strata[0].substrata[0],
                                     monitoringPlotEdits =
@@ -295,15 +385,17 @@ class PlantingSiteEditCalculatorTest {
   @Test
   fun `moves existing substrata to new strata`() {
     val existing = existingSite {
-      stratum(name = "A", numPermanent = 2) {
+      stratum(name = "A", plantNumPermanent = 2) {
         substratum(name = "Substratum 1", width = 250) { permanent() }
         substratum(name = "Substratum 2", width = 250) { permanent() }
       }
     }
 
     val desired = newSite {
-      stratum(name = "A", numPermanent = 1, width = 250) { substratum(name = "Substratum 1") }
-      stratum(name = "B", numPermanent = 2, width = 250) {
+      stratum(name = "A", plantNumPermanent = 1, width = 250) {
+        substratum(name = "Substratum 1")
+      }
+      stratum(name = "B", plantNumPermanent = 2, width = 250) {
         substratum(name = "Substratum 2", stableId = StableId("A-Substratum 2"))
       }
     }
@@ -340,11 +432,22 @@ class PlantingSiteEditCalculatorTest {
                     // Stratum A shrinks
                     StratumEdit.Update(
                         addedRegion = rectangle(0),
-                        areaHaDifference = BigDecimal("-12.5"),
+                        areaHaDifference = BigDecimal("-12.500"),
                         desiredModel = desired.strata[0],
                         existingModel = existing.strata[0],
                         monitoringPlotEdits = emptyList(),
-                        substratumEdits = emptyList(),
+                        substratumEdits =
+                            listOf(
+                                SubstratumEdit.Update(
+                                    addedRegion = rectangle(0),
+                                    areaHaDifference = BigDecimal.ZERO,
+                                    desiredModel = desired.strata[0].substrata[0],
+                                    existingModel = existing.strata[0].substrata[0],
+                                    monitoringPlotEdits =
+                                        listOf(MonitoringPlotEdit.Accept(MonitoringPlotId(1), 1)),
+                                    removedRegion = rectangle(0),
+                                )
+                            ),
                         removedRegion = rectangle(x = 250, width = 250, height = 500),
                     ),
                 ),
@@ -358,24 +461,24 @@ class PlantingSiteEditCalculatorTest {
   fun `moves existing substrata between existing strata`() {
     val existing =
         existingSite(width = 750) {
-          stratum(name = "A", width = 500, numPermanent = 3) {
+          stratum(name = "A", width = 500, plantNumPermanent = 3) {
             substratum(name = "Substratum 1", width = 250) { permanent() }
             substratum(name = "Substratum 2", width = 250) {
               permanent()
               permanent()
             }
           }
-          stratum(name = "B", width = 250, numPermanent = 1) {
+          stratum(name = "B", width = 250, plantNumPermanent = 1) {
             substratum(name = "Substratum 3", width = 250) { permanent() }
           }
         }
 
     val desired =
         newSite(width = 750) {
-          stratum(name = "A", numPermanent = 1, width = 250) {
+          stratum(name = "A", plantNumPermanent = 1, width = 250) {
             substratum(name = "Substratum 1", width = 250)
           }
-          stratum(name = "B", numPermanent = 2, width = 500) {
+          stratum(name = "B", plantNumPermanent = 2, width = 500) {
             substratum(name = "Substratum 2", stableId = StableId("A-Substratum 2"), width = 250)
             substratum(name = "Substratum 3", width = 250)
           }
@@ -391,16 +494,27 @@ class PlantingSiteEditCalculatorTest {
                     // Stratum A shrinks
                     StratumEdit.Update(
                         addedRegion = rectangle(0),
-                        areaHaDifference = BigDecimal("-12.5"),
+                        areaHaDifference = BigDecimal("-12.500"),
                         desiredModel = desired.strata[0],
                         existingModel = existing.strata[0],
                         monitoringPlotEdits = emptyList(),
-                        substratumEdits = emptyList(),
+                        substratumEdits =
+                            listOf(
+                                SubstratumEdit.Update(
+                                    addedRegion = rectangle(0),
+                                    areaHaDifference = BigDecimal.ZERO,
+                                    desiredModel = desired.strata[0].substrata[0],
+                                    existingModel = existing.strata[0].substrata[0],
+                                    monitoringPlotEdits =
+                                        listOf(MonitoringPlotEdit.Accept(MonitoringPlotId(1), 1)),
+                                    removedRegion = rectangle(0),
+                                )
+                            ),
                         removedRegion = rectangle(x = 250, width = 250, height = 500),
                     ),
                     StratumEdit.Update(
                         addedRegion = rectangle(x = 250, width = 250, height = 500),
-                        areaHaDifference = BigDecimal("12.5"),
+                        areaHaDifference = BigDecimal("12.500"),
                         desiredModel = desired.strata[1],
                         existingModel = existing.strata[1],
                         monitoringPlotEdits = emptyList(),
@@ -412,7 +526,19 @@ class PlantingSiteEditCalculatorTest {
                                     desiredModel = desired.strata[1].substrata[0],
                                     existingModel = existing.strata[0].substrata[1],
                                     monitoringPlotEdits =
-                                        listOf(MonitoringPlotEdit.Adopt(MonitoringPlotId(3), null)),
+                                        listOf(
+                                            MonitoringPlotEdit.Accept(MonitoringPlotId(2), 2),
+                                            MonitoringPlotEdit.Adopt(MonitoringPlotId(3), null),
+                                        ),
+                                    removedRegion = rectangle(0),
+                                ),
+                                SubstratumEdit.Update(
+                                    addedRegion = rectangle(0),
+                                    areaHaDifference = BigDecimal.ZERO,
+                                    desiredModel = desired.strata[1].substrata[1],
+                                    existingModel = existing.strata[1].substrata[0],
+                                    monitoringPlotEdits =
+                                        listOf(MonitoringPlotEdit.Accept(MonitoringPlotId(4), 1)),
                                     removedRegion = rectangle(0),
                                 ),
                             ),
@@ -439,8 +565,8 @@ class PlantingSiteEditCalculatorTest {
         }
     val desired =
         newSite(width = 1000, height = 500) {
-          stratum(name = "A", width = 500, numPermanent = 1) { substratum(name = "A-1") }
-          stratum(name = "B", width = 500, numPermanent = 1) { substratum(name = "B-1") }
+          stratum(name = "A", width = 500, plantNumPermanent = 1) { substratum(name = "A-1") }
+          stratum(name = "B", width = 500, plantNumPermanent = 1) { substratum(name = "B-1") }
         }
 
     assertEditResult(
@@ -475,7 +601,7 @@ class PlantingSiteEditCalculatorTest {
                     ),
                     StratumEdit.Update(
                         addedRegion = rectangle(0),
-                        areaHaDifference = BigDecimal(-25),
+                        areaHaDifference = BigDecimal("-25.000"),
                         desiredModel = desired.strata[0],
                         existingModel = existing.strata[0],
                         monitoringPlotEdits =
@@ -489,7 +615,7 @@ class PlantingSiteEditCalculatorTest {
                             listOf(
                                 SubstratumEdit.Update(
                                     addedRegion = rectangle(0),
-                                    areaHaDifference = BigDecimal(-25),
+                                    areaHaDifference = BigDecimal("-25.000"),
                                     desiredModel = desired.strata[0].substrata[0],
                                     existingModel = existing.strata[0].substrata[0],
                                     monitoringPlotEdits = emptyList(),
@@ -532,11 +658,13 @@ class PlantingSiteEditCalculatorTest {
 
     // 44% overlaps with old stratum A, 56% doesn't.
     val desired =
-        newSite(x = 280, width = 500) { stratum(name = "A", numPermanent = 11, numTemporary = 3) }
+        newSite(x = 280, width = 500) {
+          stratum(name = "A", plantNumPermanent = 11, plantNumTemporary = 3)
+        }
 
     assertEditResult(
         PlantingSiteEdit(
-            areaHaDifference = BigDecimal("-25.0"),
+            areaHaDifference = BigDecimal("-25.000"),
             desiredModel = desired,
             existingModel = existing,
             stratumEdits =
@@ -632,18 +760,18 @@ class PlantingSiteEditCalculatorTest {
   @Test
   fun `adopts existing exterior plots when site expands to cover them`() {
     val existing = existingSite(width = 100) { exteriorPlot(x = 500) }
-    val desired = newSite(width = 600) { stratum(numPermanent = 1) }
+    val desired = newSite(width = 600) { stratum(plantNumPermanent = 1) }
 
     assertEditResult(
         PlantingSiteEdit(
-            areaHaDifference = BigDecimal(25),
+            areaHaDifference = BigDecimal("25.000"),
             desiredModel = desired,
             existingModel = existing,
             stratumEdits =
                 listOf(
                     StratumEdit.Update(
                         addedRegion = rectangle(x = 100, width = 500, height = 500),
-                        areaHaDifference = BigDecimal(25),
+                        areaHaDifference = BigDecimal("25.000"),
                         desiredModel = desired.strata[0],
                         existingModel = existing.strata[0],
                         monitoringPlotEdits = emptyList(),
@@ -651,7 +779,7 @@ class PlantingSiteEditCalculatorTest {
                             listOf(
                                 SubstratumEdit.Update(
                                     addedRegion = rectangle(x = 100, width = 500, height = 500),
-                                    areaHaDifference = BigDecimal(25),
+                                    areaHaDifference = BigDecimal("25.000"),
                                     desiredModel = desired.strata[0].substrata[0],
                                     existingModel = existing.strata[0].substrata[0],
                                     monitoringPlotEdits =
@@ -685,17 +813,17 @@ class PlantingSiteEditCalculatorTest {
             }
           }
         }
-    val desired = newSite(width = 500) { stratum(numPermanent = 1) }
+    val desired = newSite(width = 500) { stratum(plantNumPermanent = 1) }
 
     assertEditResult(
         PlantingSiteEdit(
-            areaHaDifference = BigDecimal(5),
+            areaHaDifference = BigDecimal("5.000"),
             desiredModel = desired,
             existingModel = existing,
             stratumEdits =
                 listOf(
                     StratumEdit.Update(
-                        areaHaDifference = BigDecimal(5),
+                        areaHaDifference = BigDecimal("5.000"),
                         addedRegion = rectangle(x = 400, width = 100, height = 500),
                         desiredModel = desired.strata[0],
                         existingModel = existing.strata[0],
@@ -707,13 +835,15 @@ class PlantingSiteEditCalculatorTest {
                             listOf(
                                 SubstratumEdit.Update(
                                     addedRegion = rectangle(x = 400, width = 100, height = 500),
-                                    areaHaDifference = BigDecimal(5),
+                                    areaHaDifference = BigDecimal("5.000"),
                                     desiredModel = desired.strata[0].substrata[0],
                                     existingModel = existing.strata[0].substrata[0],
-                                    // The unqualified plots are already in the correct substratum
-                                    // and already have null permanent indexes, so no need to update
-                                    // any of them.
-                                    monitoringPlotEdits = emptyList(),
+                                    monitoringPlotEdits =
+                                        listOf(
+                                            MonitoringPlotEdit.Accept(MonitoringPlotId(1), null),
+                                            MonitoringPlotEdit.Accept(MonitoringPlotId(2), null),
+                                            MonitoringPlotEdit.Accept(MonitoringPlotId(3), null),
+                                        ),
                                     removedRegion = rectangle(0),
                                 ),
                             ),
@@ -735,21 +865,21 @@ class PlantingSiteEditCalculatorTest {
     val desired =
         newSite(width = 1000, height = 500) {
           exclusion = rectangle(width = 100, height = 500)
-          stratum(numPermanent = 10)
+          stratum(plantNumPermanent = 10)
         }
     val addedRegion = rectangle(x = 100, width = 200, height = 500)
     val existingRegion = rectangle(x = 300, width = 700, height = 500)
 
     assertEditResult(
         PlantingSiteEdit(
-            areaHaDifference = BigDecimal("10.0"),
+            areaHaDifference = BigDecimal("10.000"),
             desiredModel = desired,
             existingModel = existing,
             stratumEdits =
                 listOf(
                     StratumEdit.Update(
                         addedRegion = addedRegion,
-                        areaHaDifference = BigDecimal("10.0"),
+                        areaHaDifference = BigDecimal("10.000"),
                         desiredModel = desired.strata[0],
                         existingModel = existing.strata[0],
                         monitoringPlotEdits =
@@ -772,7 +902,7 @@ class PlantingSiteEditCalculatorTest {
                             listOf(
                                 SubstratumEdit.Update(
                                     addedRegion = addedRegion,
-                                    areaHaDifference = BigDecimal("10.0"),
+                                    areaHaDifference = BigDecimal("10.000"),
                                     desiredModel = desired.strata[0].substrata[0],
                                     existingModel = existing.strata[0].substrata[0],
                                     monitoringPlotEdits = emptyList(),
@@ -791,14 +921,14 @@ class PlantingSiteEditCalculatorTest {
   @Test
   fun `increases number of permanent plots even if geometry stayed the same`() {
     val existing = existingSite {
-      stratum(numPermanent = 2) {
+      stratum(plantNumPermanent = 2) {
         substratum {
           permanent()
           permanent()
         }
       }
     }
-    val desired = newSite { stratum(numPermanent = 3) }
+    val desired = newSite { stratum(plantNumPermanent = 3) }
 
     assertEditResult(
         PlantingSiteEdit(
@@ -814,7 +944,73 @@ class PlantingSiteEditCalculatorTest {
                         existingModel = existing.strata[0],
                         monitoringPlotEdits =
                             listOf(MonitoringPlotEdit.Create(existing.boundary!!, 3)),
-                        substratumEdits = emptyList(),
+                        substratumEdits =
+                            listOf(
+                                SubstratumEdit.Update(
+                                    addedRegion = rectangle(0),
+                                    areaHaDifference = BigDecimal.ZERO,
+                                    desiredModel = desired.strata[0].substrata[0],
+                                    existingModel = existing.strata[0].substrata[0],
+                                    monitoringPlotEdits =
+                                        listOf(
+                                            MonitoringPlotEdit.Accept(MonitoringPlotId(1), 1),
+                                            MonitoringPlotEdit.Accept(MonitoringPlotId(2), 2),
+                                        ),
+                                    removedRegion = rectangle(0),
+                                )
+                            ),
+                        removedRegion = rectangle(0),
+                    )
+                ),
+        ),
+        existing,
+        desired,
+    )
+  }
+
+  @Test
+  fun `increases number of permanent plots to the larger of the two plot counts`() {
+    val existing = existingSite {
+      stratum(plantNumPermanent = 3, biomassNumPermanent = 3) {
+        substratum {
+          permanent()
+          permanent()
+          permanent()
+        }
+      }
+    }
+    val desired = newSite { stratum(plantNumPermanent = 2, biomassNumPermanent = 4) }
+
+    assertEditResult(
+        PlantingSiteEdit(
+            areaHaDifference = BigDecimal.ZERO,
+            desiredModel = desired,
+            existingModel = existing,
+            stratumEdits =
+                listOf(
+                    StratumEdit.Update(
+                        addedRegion = rectangle(0),
+                        areaHaDifference = BigDecimal.ZERO,
+                        desiredModel = desired.strata[0],
+                        existingModel = existing.strata[0],
+                        monitoringPlotEdits =
+                            listOf(MonitoringPlotEdit.Create(existing.boundary!!, 4)),
+                        substratumEdits =
+                            listOf(
+                                SubstratumEdit.Update(
+                                    addedRegion = rectangle(0),
+                                    areaHaDifference = BigDecimal.ZERO,
+                                    desiredModel = desired.strata[0].substrata[0],
+                                    existingModel = existing.strata[0].substrata[0],
+                                    monitoringPlotEdits =
+                                        listOf(
+                                            MonitoringPlotEdit.Accept(MonitoringPlotId(1), 1),
+                                            MonitoringPlotEdit.Accept(MonitoringPlotId(2), 2),
+                                            MonitoringPlotEdit.Accept(MonitoringPlotId(3), 3),
+                                        ),
+                                    removedRegion = rectangle(0),
+                                )
+                            ),
                         removedRegion = rectangle(0),
                     )
                 ),
@@ -827,7 +1023,7 @@ class PlantingSiteEditCalculatorTest {
   @Test
   fun `reduces number of permanent plots even if geometry stayed the same`() {
     val existing = existingSite {
-      stratum(numPermanent = 3) {
+      stratum(plantNumPermanent = 3) {
         substratum {
           permanent()
           permanent()
@@ -835,7 +1031,7 @@ class PlantingSiteEditCalculatorTest {
         }
       }
     }
-    val desired = newSite { stratum(numPermanent = 2) }
+    val desired = newSite { stratum(plantNumPermanent = 2) }
 
     assertEditResult(
         PlantingSiteEdit(
@@ -858,7 +1054,11 @@ class PlantingSiteEditCalculatorTest {
                                     desiredModel = desired.strata[0].substrata[0],
                                     existingModel = existing.strata[0].substrata[0],
                                     monitoringPlotEdits =
-                                        listOf(MonitoringPlotEdit.Adopt(MonitoringPlotId(3), null)),
+                                        listOf(
+                                            MonitoringPlotEdit.Accept(MonitoringPlotId(1), 1),
+                                            MonitoringPlotEdit.Accept(MonitoringPlotId(2), 2),
+                                            MonitoringPlotEdit.Adopt(MonitoringPlotId(3), null),
+                                        ),
                                     removedRegion = rectangle(0),
                                 )
                             ),
@@ -875,18 +1075,38 @@ class PlantingSiteEditCalculatorTest {
   fun `returns deletion of stratum that no longer exists`() {
     val existing =
         existingSite(width = 1000) {
-          stratum(width = 750, numPermanent = 1) { substratum { permanent() } }
-          stratum(width = 250, numPermanent = 1) { substratum { permanent() } }
+          stratum(width = 750, plantNumPermanent = 1) { substratum { permanent() } }
+          stratum(width = 250, plantNumPermanent = 1) { substratum { permanent() } }
         }
-    val desired = newSite(width = 750) { stratum(numPermanent = 1) }
+    val desired = newSite(width = 750) { stratum(plantNumPermanent = 1) }
 
     assertEditResult(
         PlantingSiteEdit(
-            areaHaDifference = BigDecimal("-12.5"),
+            areaHaDifference = BigDecimal("-12.500"),
             desiredModel = desired,
             existingModel = existing,
             stratumEdits =
                 listOf(
+                    StratumEdit.Update(
+                        addedRegion = rectangle(0),
+                        areaHaDifference = BigDecimal.ZERO,
+                        desiredModel = desired.strata[0],
+                        existingModel = existing.strata[0],
+                        monitoringPlotEdits = emptyList(),
+                        substratumEdits =
+                            listOf(
+                                SubstratumEdit.Update(
+                                    addedRegion = rectangle(0),
+                                    areaHaDifference = BigDecimal.ZERO,
+                                    desiredModel = desired.strata[0].substrata[0],
+                                    existingModel = existing.strata[0].substrata[0],
+                                    monitoringPlotEdits =
+                                        listOf(MonitoringPlotEdit.Accept(MonitoringPlotId(1), 1)),
+                                    removedRegion = rectangle(0),
+                                )
+                            ),
+                        removedRegion = rectangle(0),
+                    ),
                     StratumEdit.Delete(
                         existingModel = existing.strata[1],
                         substratumEdits =
@@ -897,7 +1117,7 @@ class PlantingSiteEditCalculatorTest {
                                         listOf(MonitoringPlotEdit.Eject(MonitoringPlotId(2))),
                                 )
                             ),
-                    )
+                    ),
                 ),
         ),
         existing,
@@ -914,18 +1134,18 @@ class PlantingSiteEditCalculatorTest {
             substratum(width = 500)
           }
         }
-    val desired = newSite(width = 500) { stratum(numPermanent = 1) }
+    val desired = newSite(width = 500) { stratum(plantNumPermanent = 1) }
 
     assertEditResult(
         PlantingSiteEdit(
-            areaHaDifference = BigDecimal(-25),
+            areaHaDifference = BigDecimal("-25.000"),
             desiredModel = desired,
             existingModel = existing,
             stratumEdits =
                 listOf(
                     StratumEdit.Update(
                         addedRegion = rectangle(0),
-                        areaHaDifference = BigDecimal(-25),
+                        areaHaDifference = BigDecimal("-25.000"),
                         desiredModel = desired.strata[0],
                         existingModel = existing.strata[0],
                         monitoringPlotEdits =
@@ -949,10 +1169,10 @@ class PlantingSiteEditCalculatorTest {
   fun `detects renames of strata and substrata`() {
     val existing =
         existingSite(width = 1000) {
-          stratum(name = "A", width = 500, numPermanent = 1) {
+          stratum(name = "A", width = 500, plantNumPermanent = 1) {
             substratum(name = "1") { permanent() }
           }
-          stratum(name = "B", width = 500, numPermanent = 1) {
+          stratum(name = "B", width = 500, plantNumPermanent = 1) {
             substratum(name = "2") { permanent() }
           }
         }
@@ -960,10 +1180,10 @@ class PlantingSiteEditCalculatorTest {
     // Swap the names; the substrata should stay in their original strata.
     val desired =
         newSite(width = 1000) {
-          stratum(name = "B", stableId = StableId("A"), width = 500, numPermanent = 1) {
+          stratum(name = "B", stableId = StableId("A"), width = 500, plantNumPermanent = 1) {
             substratum(name = "2", stableId = StableId("A-1"))
           }
-          stratum(name = "A", stableId = StableId("B"), width = 500, numPermanent = 1) {
+          stratum(name = "A", stableId = StableId("B"), width = 500, plantNumPermanent = 1) {
             substratum(name = "1", stableId = StableId("B-2"))
           }
         }
@@ -989,7 +1209,8 @@ class PlantingSiteEditCalculatorTest {
                                     areaHaDifference = BigDecimal.ZERO,
                                     desiredModel = desired.strata[0].substrata[0],
                                     existingModel = existing.strata[0].substrata[0],
-                                    monitoringPlotEdits = emptyList(),
+                                    monitoringPlotEdits =
+                                        listOf(MonitoringPlotEdit.Accept(MonitoringPlotId(1), 1)),
                                     removedRegion = rectangle(0),
                                 )
                             ),
@@ -1008,7 +1229,8 @@ class PlantingSiteEditCalculatorTest {
                                     areaHaDifference = BigDecimal.ZERO,
                                     desiredModel = desired.strata[1].substrata[0],
                                     existingModel = existing.strata[1].substrata[0],
-                                    monitoringPlotEdits = emptyList(),
+                                    monitoringPlotEdits =
+                                        listOf(MonitoringPlotEdit.Accept(MonitoringPlotId(2), 1)),
                                     removedRegion = rectangle(0),
                                 )
                             ),
@@ -1024,19 +1246,19 @@ class PlantingSiteEditCalculatorTest {
   fun `updates existing substratum if original stratum is deleted and new stratum has a substratum with its stable ID`() {
     val existing =
         existingSite(width = 1000) {
-          stratum(name = "A", width = 500, numPermanent = 1) {
+          stratum(name = "A", width = 500, plantNumPermanent = 1) {
             substratum(name = "1") { permanent() }
           }
-          stratum(name = "B", width = 500, numPermanent = 1) {
+          stratum(name = "B", width = 500, plantNumPermanent = 1) {
             substratum(name = "2") { permanent() }
           }
         }
     val desired =
         newSite(width = 1000) {
-          stratum(name = "C", width = 500, numPermanent = 1) {
+          stratum(name = "C", width = 500, plantNumPermanent = 1) {
             substratum(name = "1", stableId = StableId("A-1"))
           }
-          stratum(name = "B", width = 500, numPermanent = 1) { substratum(name = "2") }
+          stratum(name = "B", width = 500, plantNumPermanent = 1) { substratum(name = "2") }
         }
 
     assertEditResult(
@@ -1056,10 +1278,31 @@ class PlantingSiteEditCalculatorTest {
                                     areaHaDifference = BigDecimal.ZERO,
                                     desiredModel = desired.strata[0].substrata[0],
                                     existingModel = existing.strata[0].substrata[0],
-                                    monitoringPlotEdits = emptyList(),
+                                    monitoringPlotEdits =
+                                        listOf(MonitoringPlotEdit.Accept(MonitoringPlotId(1), 1)),
                                     removedRegion = rectangle(0),
                                 )
                             ),
+                    ),
+                    StratumEdit.Update(
+                        addedRegion = rectangle(0),
+                        areaHaDifference = BigDecimal.ZERO,
+                        desiredModel = desired.strata[1],
+                        existingModel = existing.strata[1],
+                        monitoringPlotEdits = emptyList(),
+                        substratumEdits =
+                            listOf(
+                                SubstratumEdit.Update(
+                                    addedRegion = rectangle(0),
+                                    areaHaDifference = BigDecimal.ZERO,
+                                    desiredModel = desired.strata[1].substrata[0],
+                                    existingModel = existing.strata[1].substrata[0],
+                                    monitoringPlotEdits =
+                                        listOf(MonitoringPlotEdit.Accept(MonitoringPlotId(2), 1)),
+                                    removedRegion = rectangle(0),
+                                )
+                            ),
+                        removedRegion = rectangle(0),
                     ),
                     StratumEdit.Delete(existing.strata[0], emptyList()),
                 ),
@@ -1081,19 +1324,19 @@ class PlantingSiteEditCalculatorTest {
     }
     val desired = newSite {
       exclusion = rectangle(25)
-      stratum(numPermanent = 1)
+      stratum(plantNumPermanent = 1)
     }
 
     assertEditResult(
         PlantingSiteEdit(
-            areaHaDifference = BigDecimal("-0.1"),
+            areaHaDifference = BigDecimal("-0.063"),
             desiredModel = desired,
             existingModel = existing,
             stratumEdits =
                 listOf(
                     StratumEdit.Update(
                         addedRegion = rectangle(0),
-                        areaHaDifference = BigDecimal("-0.1"),
+                        areaHaDifference = BigDecimal("-0.063"),
                         desiredModel = desired.strata[0],
                         existingModel = existing.strata[0],
                         monitoringPlotEdits = emptyList(),
@@ -1101,14 +1344,13 @@ class PlantingSiteEditCalculatorTest {
                             listOf(
                                 SubstratumEdit.Update(
                                     addedRegion = rectangle(0),
-                                    areaHaDifference = BigDecimal("-0.1"),
+                                    areaHaDifference = BigDecimal("-0.063"),
                                     desiredModel = desired.strata[0].substrata[0],
                                     existingModel = existing.strata[0].substrata[0],
                                     monitoringPlotEdits =
                                         listOf(
                                             MonitoringPlotEdit.Eject(MonitoringPlotId(1)),
-                                            // Plot ID 2 is already in the correct substratum with
-                                            // the correct permanent index.
+                                            MonitoringPlotEdit.Accept(MonitoringPlotId(2), 1),
                                         ),
                                     removedRegion = rectangle(25),
                                 ),
@@ -1125,14 +1367,14 @@ class PlantingSiteEditCalculatorTest {
   @Test
   fun `ejects monitoring plots that no longer lie in site`() {
     val existing = existingSite {
-      stratum(numPermanent = 1) {
+      stratum(plantNumPermanent = 1) {
         substratum {
           plot(permanentIndex = 1)
           plot(permanentIndex = 2)
         }
       }
     }
-    val desired = newSite(x = 10) { stratum(numPermanent = 1) }
+    val desired = newSite(x = 10) { stratum(plantNumPermanent = 1) }
 
     assertEditResult(
         PlantingSiteEdit(
@@ -1172,8 +1414,10 @@ class PlantingSiteEditCalculatorTest {
   }
 
   @Test
-  fun `returns empty list of edits if nothing changed`() {
-    val existing = existingSite { stratum(numPermanent = 1) { substratum { permanent() } } }
+  fun `accepts existing monitoring plots if nothing changed`() {
+    val existing = existingSite {
+      stratum(plantNumPermanent = 1) { substratum { permanent() } }
+    }
     val desired = existing.toNew()
 
     assertEditResult(
@@ -1181,7 +1425,29 @@ class PlantingSiteEditCalculatorTest {
             areaHaDifference = BigDecimal("0.0"),
             desiredModel = desired,
             existingModel = existing,
-            stratumEdits = emptyList(),
+            stratumEdits =
+                listOf(
+                    StratumEdit.Update(
+                        addedRegion = rectangle(0),
+                        areaHaDifference = BigDecimal.ZERO,
+                        desiredModel = desired.strata[0],
+                        existingModel = existing.strata[0],
+                        monitoringPlotEdits = emptyList(),
+                        substratumEdits =
+                            listOf(
+                                SubstratumEdit.Update(
+                                    addedRegion = rectangle(0),
+                                    areaHaDifference = BigDecimal.ZERO,
+                                    desiredModel = desired.strata[0].substrata[0],
+                                    existingModel = existing.strata[0].substrata[0],
+                                    monitoringPlotEdits =
+                                        listOf(MonitoringPlotEdit.Accept(MonitoringPlotId(1), 1)),
+                                    removedRegion = rectangle(0),
+                                )
+                            ),
+                        removedRegion = rectangle(0),
+                    )
+                ),
         ),
         existing,
         desired,

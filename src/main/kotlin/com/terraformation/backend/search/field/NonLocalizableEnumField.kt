@@ -8,7 +8,6 @@ import java.util.EnumSet
 import org.jooq.Condition
 import org.jooq.Field
 import org.jooq.Record
-import org.jooq.TableField
 import org.jooq.impl.DSL
 
 /**
@@ -21,12 +20,13 @@ import org.jooq.impl.DSL
  */
 class NonLocalizableEnumField<T : EnumFromReferenceTable<*, T>>(
     override val fieldName: String,
-    override val databaseField: TableField<*, T?>,
+    override val getDatabaseField: DatabaseFieldSupplier<T>,
     override val table: SearchTable,
     private val enumClass: Class<T>,
     override val exportable: Boolean = true,
 ) : SingleColumnSearchField<T>() {
   private val byName = enumClass.enumConstants!!.associateBy { it.jsonValue }
+  private val valuesInSortOrder = enumClass.enumConstants.sortedBy { it.jsonValue.lowercase() }
 
   override val supportedFilterTypes: Set<SearchFilterType>
     get() = EnumSet.of(SearchFilterType.Exact)
@@ -56,11 +56,8 @@ class NonLocalizableEnumField<T : EnumFromReferenceTable<*, T>>(
    * display name.
    */
   override val orderByField: Field<Int> by lazy {
-    val valueToPosition =
-        enumClass.enumConstants
-            .sortedBy { it.jsonValue.lowercase() }
-            .mapIndexed { index, value -> value to index }
-            .toMap()
+    val valueToPosition: Map<T?, Int> =
+        valuesInSortOrder.mapIndexed { index, value -> value to index }.toMap()
 
     DSL.case_(databaseField).mapValues(valueToPosition)
   }
@@ -68,4 +65,8 @@ class NonLocalizableEnumField<T : EnumFromReferenceTable<*, T>>(
   override fun computeValue(record: Record) = record[databaseField]?.jsonValue
 
   override fun raw(): SearchField? = null
+
+  override fun withTable(newTable: SearchTable): SearchField {
+    return NonLocalizableEnumField(fieldName, getDatabaseField, newTable, enumClass, exportable)
+  }
 }

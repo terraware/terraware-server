@@ -1,7 +1,6 @@
 package com.terraformation.backend.documentproducer.db
 
 import com.terraformation.backend.RunsAsDatabaseUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.TestEventPublisher
 import com.terraformation.backend.customer.model.TerrawareUser
 import com.terraformation.backend.db.DatabaseTest
@@ -14,7 +13,7 @@ import com.terraformation.backend.documentproducer.event.QuestionsDeliverableRev
 import com.terraformation.backend.documentproducer.model.ExistingVariableWorkflowHistoryModel
 import java.time.Instant
 import java.util.UUID
-import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
@@ -24,7 +23,6 @@ import org.springframework.security.access.AccessDeniedException
 class VariableWorkflowStoreTest : DatabaseTest(), RunsAsDatabaseUser {
   override lateinit var user: TerrawareUser
 
-  private val clock = TestClock()
   private val eventPublisher = TestEventPublisher()
   private val store by lazy { VariableWorkflowStore(clock, dslContext, eventPublisher) }
 

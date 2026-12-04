@@ -1,0 +1,611 @@
+<!DOCTYPE HTML>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{/admin/header :: head}">
+    <style th:fragment="additionalStyle">
+        td {
+            vertical-align: top;
+        }
+
+        td input {
+            margin-top: 0;
+        }
+    </style>
+</head>
+<body>
+
+<span th:replace="~{/admin/header :: top}"/>
+
+<a href="/admin/">Home</a>
+
+<h2>Splats</h2>
+
+<p>
+    Here you can send a request to the splatter service to generate a 3D Gaussian splatting model
+    from an already-uploaded observation video. You can adjust various processing settings.
+</p>
+
+<form method="POST" action="/admin/splats/process">
+    <table>
+        <thead>
+        <tr>
+            <th>Step</th>
+            <th>Setting</th>
+            <th/>
+            <th>Explanation</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr>
+            <td rowspan="3"></td>
+            <td>Observation&nbsp;ID</td>
+            <td colspan="2"><input type="text" name="observationId"
+                                   th:value="${observationId}"/></td>
+        </tr>
+        <tr>
+            <td>Organization&nbsp;ID</td>
+            <td colspan="2"><input type="text" name="organizationId"
+                                   th:value="${organizationId}"/></td>
+        </tr>
+        <tr>
+            <td>File ID</td>
+            <td colspan="2"><input type="text" name="fileId" required th:value="${fileId}"/></td>
+        </tr>
+        </tbody>
+
+        <tr>
+            <td colspan="4">
+                <hr/>
+            </td>
+        </tr>
+
+        <tbody>
+        <tr>
+            <td rowspan="3">extract</td>
+            <td>FPS</td>
+            <td><input type="text" name="fps" placeholder="5" th:value="${fps}"/></td>
+            <td>
+                Frames per second to extract from the video.
+            </td>
+        </tr>
+        <tr>
+            <td>Max Size</td>
+            <td><input type="text" name="maxSize" placeholder="1600" th:value="${maxSize}"/></td>
+            <td>
+                Downscale video frames to fit within a square this many pixels tall and wide.
+            </td>
+        </tr>
+        <tr>
+            <td>Other Args</td>
+            <td><input type="text" name="stepArgs[extract]" th:value="${stepArgs['extract']}"/></td>
+            <td>
+                Additional space-separated arguments to pass to extract.
+            </td>
+        </tr>
+        </tbody>
+
+        <tr>
+            <td colspan="4">
+                <hr/>
+            </td>
+        </tr>
+
+        <tbody>
+        <tr>
+            <td rowspan="2">filter-blurry</td>
+            <td>Keep %</td>
+            <td><input type="text" name="keepPercent" placeholder="100" th:value="${keepPercent}"/>
+            </td>
+            <td>
+                Percentage of frames to keep after checking for blurriness. If this is 90, the
+                blurriest 10% of frames will be dropped. A value of 100 will skip the filter-blurry
+                step.
+            </td>
+        </tr>
+        <tr>
+            <td>Other Args</td>
+            <td><input type="text" name="stepArgs[filter-blurry]"
+                       th:value="${stepArgs['filter-blurry']}"/></td>
+            <td>
+                Additional space-separated arguments to pass to filter-blurry.
+            </td>
+        </tr>
+        </tbody>
+
+        <tr>
+            <td colspan="4">
+                <hr/>
+            </td>
+        </tr>
+
+        <tbody>
+        <tr>
+            <td>sky-segment</td>
+            <td>Other Args</td>
+            <td><input type="text" name="stepArgs[sky-segment]"
+                       th:value="${stepArgs['sky-segment']}"/></td>
+            <td>
+                Additional space-separated arguments to pass to sky-segment.
+            </td>
+        </tr>
+        </tbody>
+
+        <tr>
+            <td colspan="4">
+                <hr/>
+            </td>
+        </tr>
+
+        <tbody>
+        <tr>
+            <td>feature-extractor</td>
+            <td>Other Args</td>
+            <td><input type="text" name="stepArgs[feature-extractor]"
+                       th:value="${stepArgs['feature-extractor']}"/></td>
+            <td>
+                Additional space-separated arguments to pass to colmap feature-extractor.
+            </td>
+        </tr>
+        </tbody>
+
+        <tr>
+            <td colspan="4">
+                <hr/>
+            </td>
+        </tr>
+
+        <tbody>
+        <tr>
+            <td>pose-priors</td>
+            <td>Other Args</td>
+            <td><input type="text" name="stepArgs[pose-priors]"
+                       th:value="${stepArgs['pose-priors']}"/></td>
+            <td>
+                Additional space-separated arguments to pass to pose-priors.
+            </td>
+        </tr>
+        </tbody>
+
+        <tr>
+            <td colspan="4">
+                <hr/>
+            </td>
+        </tr>
+
+        <tbody>
+        <tr>
+            <td rowspan="3">feature-matcher</td>
+            <td>Subcommand</td>
+            <td>
+                <input type="text" name="featureMatcherSubcommand"
+                       placeholder="lightglue" th:value="${featureMatcherSubcommand}"/>
+            </td>
+            <td>
+                Which colmap subcommand to use for feature matching.
+            </td>
+        </tr>
+        <tr>
+            <td>Matching Mode</td>
+            <td>
+                <select name="matchingMode">
+                    <option value=""
+                            th:selected="${matchingMode == null or matchingMode == ''}">
+                        Default (sequential)
+                    </option>
+                    <option value="sequential"
+                            th:selected="${matchingMode == 'sequential'}">
+                        Sequential
+                    </option>
+                    <option value="exhaustive"
+                            th:selected="${matchingMode == 'exhaustive'}">
+                        Exhaustive
+                    </option>
+                </select>
+            </td>
+            <td>
+                Pair selection strategy.
+            </td>
+        </tr>
+        <tr>
+            <td>Other Args</td>
+            <td><input type="text" name="stepArgs[feature-matcher]"
+                       th:value="${stepArgs['feature-matcher']}"/></td>
+            <td>
+                Additional space-separated arguments to pass to colmap feature-matcher.
+            </td>
+        </tr>
+        </tbody>
+
+        <tr>
+            <td colspan="4">
+                <hr/>
+            </td>
+        </tr>
+
+        <tbody>
+        <tr>
+            <td>colmap</td>
+            <td>Other Args</td>
+            <td><input type="text" name="stepArgs[colmap]" th:value="${stepArgs['colmap']}"/></td>
+            <td>
+                Additional space-separated arguments to pass to colmap.
+            </td>
+        </tr>
+        </tbody>
+
+        <tr>
+            <td colspan="4">
+                <hr/>
+            </td>
+        </tr>
+
+        <tbody>
+        <tr>
+            <td>biggest-subdir-1</td>
+            <td>Other Args</td>
+            <td><input type="text" name="stepArgs[biggest-subdir-1]"
+                       th:value="${stepArgs['biggest-subdir-1']}"/></td>
+            <td>
+                Additional space-separated arguments to pass to the first invocation of
+                biggest-subdir.
+            </td>
+        </tr>
+        </tbody>
+
+        <tr>
+            <td colspan="4">
+                <hr/>
+            </td>
+        </tr>
+
+        <tbody>
+        <tr>
+            <td>check-1</td>
+            <td>Other Args</td>
+            <td><input type="text" name="stepArgs[check-1]" th:value="${stepArgs['check-1']}"/></td>
+            <td>
+                Additional space-separated arguments to pass to the first invocation of
+                check_reconstruction.py.
+            </td>
+        </tr>
+        </tbody>
+
+        <tr>
+            <td colspan="4">
+                <hr/>
+            </td>
+        </tr>
+
+        <tbody>
+        <tr>
+            <td>prune-spikes</td>
+            <td>Other Args</td>
+            <td><input type="text" name="stepArgs[prune-spikes]"
+                       th:value="${stepArgs['prune-spikes']}"/></td>
+            <td>
+                Additional space-separated arguments to pass to prune_spikes.py if it is run.
+            </td>
+        </tr>
+        </tbody>
+
+        <tr>
+            <td colspan="4">
+                <hr/>
+            </td>
+        </tr>
+
+        <tbody>
+        <tr>
+            <td>check-2</td>
+            <td>Other Args</td>
+            <td><input type="text" name="stepArgs[check-2]" th:value="${stepArgs['check-2']}"/></td>
+            <td>
+                Additional space-separated arguments to pass to the second invocation of
+                check_reconstruction.py, after prune-spikes.
+            </td>
+        </tr>
+        </tbody>
+
+        <tr>
+            <td colspan="4">
+                <hr/>
+            </td>
+        </tr>
+
+
+        <tbody>
+        <tr>
+            <td>view-graph-calibrator</td>
+            <td>Other Args</td>
+            <td><input type="text" name="stepArgs[view-graph-calibrator]"
+                       th:value="${stepArgs['view-graph-calibrator']}"/></td>
+            <td>
+                Additional space-separated arguments to pass to view-graph-calibrator if check-2
+                fails.
+            </td>
+        </tr>
+        </tbody>
+
+        <tr>
+            <td colspan="4">
+                <hr/>
+            </td>
+        </tr>
+
+        <tbody>
+        <tr>
+            <td>glomap</td>
+            <td>Other Args</td>
+            <td><input type="text" name="stepArgs[glomap]" th:value="${stepArgs['glomap']}"/></td>
+            <td>
+                Additional space-separated arguments to pass to glomap if check-2 fails.
+            </td>
+        </tr>
+        </tbody>
+
+        <tr>
+            <td colspan="4">
+                <hr/>
+            </td>
+        </tr>
+
+        <tbody>
+        <tr>
+            <td>biggest-subdir-2</td>
+            <td>Other Args</td>
+            <td><input type="text" name="stepArgs[biggest-subdir-2]"
+                       th:value="${stepArgs['biggest-subdir-2']}"/></td>
+            <td>
+                Additional space-separated arguments to pass to biggest-subdir-2.
+            </td>
+        </tr>
+        </tbody>
+
+        <tr>
+            <td colspan="4">
+                <hr/>
+            </td>
+        </tr>
+
+        <tbody>
+        <tr>
+            <td>check-3</td>
+            <td>Other Args</td>
+            <td><input type="text" name="stepArgs[check-3]" th:value="${stepArgs['check-3']}"/></td>
+            <td>
+                Additional space-separated arguments to pass to the third invocation of
+                check_reconstruction.py, after glomap.
+            </td>
+        </tr>
+        </tbody>
+
+        <tr>
+            <td colspan="4">
+                <hr/>
+            </td>
+        </tr>
+
+        <tbody>
+        <tr>
+            <td rowspan="2">prune-tail</td>
+            <td>Tail Pruning</td>
+            <td>
+                <select name="tailPruning">
+                    <option value="" th:selected="${tailPruning == null}">Default</option>
+                    <option value="true" th:selected="${tailPruning != null and tailPruning}">
+                        Enable
+                    </option>
+                    <option value="false" th:selected="${tailPruning != null and !tailPruning}">
+                        Disable
+                    </option>
+                </select>
+            </td>
+            <td>
+                Enable or disable tail pruning. Default is enabled. Tail pruning is not run if
+                check-3 succeeds, regardless of this setting.
+            </td>
+        </tr>
+        <tr>
+            <td>Other Args</td>
+            <td><input type="text" name="stepArgs[prune-tail]"
+                       th:value="${stepArgs['prune-tail']}"/></td>
+            <td>
+                Additional space-separated arguments to pass to prune_tail.py.
+            </td>
+        </tr>
+        </tbody>
+
+        <tr>
+            <td colspan="4">
+                <hr/>
+            </td>
+        </tr>
+
+        <tbody>
+        <tr>
+            <td>link-images</td>
+            <td>Other Args</td>
+            <td><input type="text" name="stepArgs[link-images]"
+                       th:value="${stepArgs['link-images']}"/></td>
+            <td>
+                Additional space-separated arguments to pass to link-images.
+            </td>
+        </tr>
+        </tbody>
+
+        <tr>
+            <td colspan="4">
+                <hr/>
+            </td>
+        </tr>
+
+        <tbody>
+        <tr>
+            <td rowspan="5">gsplat</td>
+            <td>Densification Strategy</td>
+            <td>
+                <select name="densStrategy">
+                    <option value="default"
+                            th:selected="${densStrategy == null or densStrategy == 'default'}">
+                        Default
+                    </option>
+                    <option value="mcmc" th:selected="${densStrategy == 'mcmc'}">MCMC</option>
+                </select>
+            </td>
+            <td>
+                Densification Strategy to use by gsplat simple_trainer script. Default is the same
+                as the <a target="_blank" href="https://arxiv.org/abs/2308.04079">original Gaussian
+                Splatting paper</a>, MCMC is from the
+                <a target="_blank" href="https://arxiv.org/abs/2404.09591">Markov Chain Monte Carlo
+                    paper</a>.
+            </td>
+        </tr>
+        <tr>
+            <td>Data Factor</td>
+            <td><input type="text" name="dataFactor" placeholder="1" th:value="${dataFactor}"/></td>
+            <td>
+                Downscale frames by this factor during model training. You will probably want
+                to adjust Max Size rather than this.
+            </td>
+        </tr>
+        <tr>
+            <td>Max Steps</td>
+            <td><input type="text" name="maxSteps" placeholder="30000" th:value="${maxSteps}"/></td>
+            <td>
+                Number of training steps to run.
+            </td>
+        </tr>
+        <tr>
+            <td>SSIM Lambda</td>
+            <td><input type="text" name="ssimLambda" placeholder="0.2" th:value="${ssimLambda}"/>
+            </td>
+            <td>
+                Controls how much the training loss emphasizes structural similarity (SSIM) versus
+                raw pixel accuracy. Higher values tend to produce smoother, more visually
+                consistent results, while lower values prioritize sharper pixel-level detail.
+                Higher values also tend to produce larger model files.
+            </td>
+        </tr>
+        <tr>
+            <td>Other Args</td>
+            <td><input type="text" name="stepArgs[gsplat]" th:value="${stepArgs['gsplat']}"/></td>
+            <td>
+                Additional space-separated arguments to pass to simple_trainer.py.
+            </td>
+        </tr>
+        </tbody>
+
+        <tr>
+            <td colspan="4">
+                <hr/>
+            </td>
+        </tr>
+
+        <tbody>
+        <tr>
+            <td>splat-transform</td>
+            <td>Other Args</td>
+            <td><input type="text" name="stepArgs[splat-transform]"
+                       th:value="${stepArgs['splat-transform']}"/></td>
+            <td>
+                Additional space-separated arguments to pass to splat-transform.
+            </td>
+        </tr>
+        </tbody>
+
+        <tr>
+            <td colspan="4">
+                <hr/>
+            </td>
+        </tr>
+
+        <tbody>
+        <tr>
+            <td>splat-transform-streamed</td>
+            <td>Other Args</td>
+            <td><input type="text" name="stepArgs[splat-transform-streamed]"
+                       th:value="${stepArgs['splat-transform-streamed']}"/></td>
+            <td>
+                Additional space-separated arguments to pass to splat-transform when it generates
+                the streamed version of the model.
+            </td>
+        </tr>
+        </tbody>
+
+        <tr>
+            <td colspan="4">
+                <hr/>
+            </td>
+        </tr>
+
+        <tbody>
+        <tr>
+            <td>ply-metadata</td>
+            <td>Other Args</td>
+            <td><input type="text" name="stepArgs[ply-metadata]"
+                       th:value="${stepArgs['ply-metadata']}"/></td>
+            <td>
+                Additional space-separated arguments to pass to the ply-metadata step.
+            </td>
+        </tr>
+        </tbody>
+
+        <tr>
+            <td colspan="4">
+                <hr/>
+            </td>
+        </tr>
+
+        <tbody>
+        <tr>
+            <td rowspan="4"></td>
+            <td>Abort After</td>
+            <td><input type="text" name="abortAfter" th:value="${abortAfter}"/></td>
+            <td>
+                Abort the processing run after this step. Step names are the same as the
+                names in the left column of this table.
+            </td>
+        </tr>
+        <tr>
+            <td>Restart At</td>
+            <td><input type="text" name="restartAt" th:value="${restartAt}"/></td>
+            <td>
+                Restart the processing run at this step, using the files in the archived job
+                directory. Step names are the same as the names in the left column of this
+                table.
+            </td>
+        </tr>
+
+        </tbody>
+
+        <tr>
+            <td colspan="4">
+                <hr/>
+            </td>
+        </tr>
+
+        <tbody>
+        <tr>
+            <td rowspan="2">birdnet</td>
+            <td>Run BirdNET</td>
+            <td><input type="checkbox" id="runBirdNet" name="runBirdNet"
+                       th:checked="${runBirdNet}"/></td>
+            <td>
+                Enable BirdNET
+            </td>
+        </tr>
+        </tbody>
+
+        <tr>
+            <td colspan="4">
+                <hr/>
+            </td>
+        </tr>
+
+        <tr>
+            <td colspan="2"/>
+            <td colspan="2"><input type="submit" value="Process Video"/></td>
+        </tr>
+    </table>
+</form>
+
+</body>

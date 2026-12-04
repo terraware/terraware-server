@@ -9,6 +9,7 @@ import com.terraformation.backend.search.SublistField
 import com.terraformation.backend.search.field.SearchField
 import org.jooq.Condition
 import org.jooq.Record
+import org.jooq.Table
 import org.jooq.TableField
 import org.jooq.impl.DSL
 
@@ -21,11 +22,13 @@ class OrganizationInternalTagsTable(tables: SearchTables) : SearchTable() {
       listOf(
           organizations.asSingleValueSublist(
               "organization",
-              ORGANIZATION_INTERNAL_TAGS.ORGANIZATION_ID.eq(ORGANIZATIONS.ID),
+              ORGANIZATION_INTERNAL_TAGS.ORGANIZATION_ID,
+              ORGANIZATIONS.ID,
           ),
           internalTags.asSingleValueSublist(
               "internalTag",
-              ORGANIZATION_INTERNAL_TAGS.INTERNAL_TAG_ID.eq(INTERNAL_TAGS.ID),
+              ORGANIZATION_INTERNAL_TAGS.INTERNAL_TAG_ID,
+              INTERNAL_TAGS.ID,
           ),
       )
     }
@@ -37,7 +40,7 @@ class OrganizationInternalTagsTable(tables: SearchTables) : SearchTable() {
     )
   }
 
-  override fun conditionForVisibility(): Condition {
+  override fun conditionForVisibility(table: Table<*>): Condition {
     return if (currentUser().canReadInternalTags()) {
       DSL.trueCondition()
     } else {

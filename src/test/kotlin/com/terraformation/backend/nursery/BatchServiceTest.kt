@@ -1,20 +1,23 @@
 package com.terraformation.backend.nursery
 
 import com.terraformation.backend.RunsAsUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.TestEventPublisher
-import com.terraformation.backend.customer.db.ParentStore
+import com.terraformation.backend.customer.db.ParentFetcher
+import com.terraformation.backend.customer.db.WithdrawalCustomPurposeHelper
 import com.terraformation.backend.db.DatabaseTest
 import com.terraformation.backend.db.IdentifierGenerator
 import com.terraformation.backend.db.default_schema.FacilityId
 import com.terraformation.backend.db.default_schema.FacilityType
+import com.terraformation.backend.db.nursery.BatchStage
 import com.terraformation.backend.db.nursery.WithdrawalPurpose
+import com.terraformation.backend.db.nursery.tables.records.BatchStageDetailsRecord
 import com.terraformation.backend.db.tracking.PlantingType
 import com.terraformation.backend.mockUser
 import com.terraformation.backend.nursery.db.BatchStore
 import com.terraformation.backend.nursery.db.batchStore.BatchStoreTest
 import com.terraformation.backend.nursery.model.BatchWithdrawalModel
 import com.terraformation.backend.nursery.model.NewWithdrawalModel
+import com.terraformation.backend.plantingmanagement.db.SeasonHelper
 import com.terraformation.backend.tracking.db.DeliveryStore
 import com.terraformation.backend.tracking.db.DeliveryStoreTest
 import io.mockk.every
@@ -32,9 +35,8 @@ import org.junit.jupiter.api.assertThrows
 internal class BatchServiceTest : DatabaseTest(), RunsAsUser {
   override val user = mockUser()
 
-  private val clock = TestClock()
   private val service: BatchService by lazy {
-    val parentStore = ParentStore(dslContext)
+    val parentFetcher = ParentFetcher(dslContext)
     BatchService(
         BatchStore(
             batchDetailsHistoryDao,
@@ -47,12 +49,14 @@ internal class BatchServiceTest : DatabaseTest(), RunsAsUser {
             TestEventPublisher(),
             facilitiesDao,
             IdentifierGenerator(clock, dslContext),
-            parentStore,
+            parentFetcher,
             projectsDao,
+            SeasonHelper(dslContext),
             subLocationsDao,
+            WithdrawalCustomPurposeHelper(clock, dslContext, ParentFetcher(dslContext)),
             nurseryWithdrawalsDao,
         ),
-        DeliveryStore(clock, deliveriesDao, dslContext, parentStore, plantingsDao),
+        DeliveryStore(clock, deliveriesDao, dslContext, parentFetcher, plantingsDao),
         dslContext,
     )
   }
@@ -283,16 +287,34 @@ internal class BatchServiceTest : DatabaseTest(), RunsAsUser {
       assertEquals(WithdrawalPurpose.Undo, undoWithdrawal.purpose, "Undo withdrawal purpose")
       assertNull(undoWithdrawal.deliveryId, "Should not have created delivery")
 
-      val batchesRow = batchesDao.fetchOneById(batchId)!!
-      assertEquals(
-          listOf(10, 20, 30, 40),
+      assertTableEquals(
           listOf(
-              batchesRow.germinatingQuantity,
-              batchesRow.activeGrowthQuantity,
-              batchesRow.hardeningOffQuantity,
-              batchesRow.readyQuantity,
+              BatchStageDetailsRecord(
+                  batchId = batchId,
+                  stageId = BatchStage.Germinating,
+                  quantity = 10,
+                  latestObservedQuantity = 10,
+              ),
+              BatchStageDetailsRecord(
+                  batchId = batchId,
+                  stageId = BatchStage.ActiveGrowth,
+                  quantity = 20,
+                  latestObservedQuantity = 20,
+              ),
+              BatchStageDetailsRecord(
+                  batchId = batchId,
+                  stageId = BatchStage.HardeningOff,
+                  quantity = 30,
+                  latestObservedQuantity = 30,
+              ),
+              BatchStageDetailsRecord(
+                  batchId = batchId,
+                  stageId = BatchStage.Ready,
+                  quantity = 40,
+                  latestObservedQuantity = 40,
+              ),
           ),
-          "Batch quantities after withdrawal",
+          message = "Batch quantities after withdrawal",
       )
     }
   }

@@ -1,4 +1,4 @@
-FROM amazoncorretto:25.0.1-al2023-headless
+FROM amazoncorretto:27.0.1-al2023-headless
 
 ARG USER_ID=1001
 
@@ -9,18 +9,13 @@ WORKDIR /app
 # application code. This way, pulling a new version of the application when the
 # dependencies haven't changed will be able to reuse the existing image layer from
 # the previous version.
-COPY --chown=$USER_ID dependencies/ ./
-COPY --chown=$USER_ID spring-boot-loader/ ./
-COPY --chown=$USER_ID snapshot-dependencies/ ./
-COPY --chown=$USER_ID application/ ./
+COPY --chown=$USER_ID --chmod=755 start.sh ./
+COPY --chown=$USER_ID org ./org
+COPY --chown=$USER_ID BOOT-INF/lib ./lib
+COPY --chown=$USER_ID META-INF ./META-INF
+COPY --chown=$USER_ID BOOT-INF/classes ./
 
 EXPOSE 8080
 
 USER $USER_ID
-CMD [ \
-    "java", \
-        "-Djava.locale.providers=SPI,CLDR", \
-        "--sun-misc-unsafe-memory-access=allow", \
-        "--enable-native-access=ALL-UNNAMED", \
-        "org.springframework.boot.loader.launch.JarLauncher" \
-]
+CMD [ "/bin/bash", "start.sh" ]

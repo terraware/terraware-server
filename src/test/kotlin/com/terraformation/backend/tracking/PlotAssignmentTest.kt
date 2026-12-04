@@ -1,50 +1,64 @@
 package com.terraformation.backend.tracking
 
 import com.terraformation.backend.RunsAsUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.TestEventPublisher
 import com.terraformation.backend.TestSingletons
-import com.terraformation.backend.customer.db.ParentStore
+import com.terraformation.backend.customer.db.ParentFetcher
 import com.terraformation.backend.customer.model.SystemUser
 import com.terraformation.backend.db.DatabaseTest
+import com.terraformation.backend.db.EntityLocker
 import com.terraformation.backend.db.IdentifierGenerator
 import com.terraformation.backend.db.default_schema.OrganizationId
 import com.terraformation.backend.db.tracking.ObservationState
+import com.terraformation.backend.db.tracking.ObservationType
 import com.terraformation.backend.mockUser
-import com.terraformation.backend.tracking.db.ObservationLocker
+import com.terraformation.backend.tracking.db.ObservationPlotStore
+import com.terraformation.backend.tracking.db.ObservationResultsInvalidator
 import com.terraformation.backend.tracking.db.ObservationStore
 import com.terraformation.backend.tracking.db.PlantingSiteImporter
+import com.terraformation.backend.tracking.db.PlantingSiteNotificationStore
 import com.terraformation.backend.tracking.db.PlantingSiteStore
+import com.terraformation.backend.tracking.event.ObservationNotStartedEvent
+import com.terraformation.backend.tracking.event.ObservationPlotsUnderallocatedEvent
 import com.terraformation.backend.tracking.model.ExistingPlantingSiteModel
 import com.terraformation.backend.tracking.model.PlantingSiteDepth
 import com.terraformation.backend.tracking.model.Shapefile
 import com.terraformation.backend.tracking.model.ShapefileFeature
+import com.terraformation.backend.util.GeometrySimplifier
 import com.terraformation.backend.util.nearlyCoveredBy
 import io.mockk.every
 import io.mockk.mockk
+import org.jobrunr.scheduling.JobScheduler
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.RepeatedTest
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.fail
 
 class PlotAssignmentTest : DatabaseTest(), RunsAsUser {
   override val user = mockUser()
 
-  private val clock = TestClock()
+  private val entityLocker: EntityLocker by lazy { EntityLocker(dslContext) }
   private val eventPublisher = TestEventPublisher()
-  private val parentStore: ParentStore by lazy { ParentStore(dslContext) }
-  private val observationLocker: ObservationLocker by lazy { ObservationLocker(dslContext) }
+  private val mockGeometrySimplifier = mockk<GeometrySimplifier>()
+  private val parentFetcher: ParentFetcher by lazy { ParentFetcher(dslContext) }
+  private val jobScheduler: JobScheduler = mockk()
+  private val systemUser: SystemUser by lazy { SystemUser(usersDao) }
+  private val observationPlotStore: ObservationPlotStore by lazy {
+    ObservationPlotStore(clock, dslContext, entityLocker, eventPublisher, parentFetcher)
+  }
   private val observationStore: ObservationStore by lazy {
     ObservationStore(
         clock,
         dslContext,
+        entityLocker,
         eventPublisher,
-        observationLocker,
+        ObservationResultsInvalidator(dslContext),
         observationsDao,
         observationPlotConditionsDao,
         observationPlotsDao,
         observationRequestedSubstrataDao,
-        parentStore,
+        parentFetcher,
     )
   }
   private val plantingSiteStore: PlantingSiteStore by lazy {
@@ -52,11 +66,12 @@ class PlotAssignmentTest : DatabaseTest(), RunsAsUser {
         clock,
         TestSingletons.countryDetector,
         dslContext,
+        entityLocker,
         eventPublisher,
+        mockGeometrySimplifier,
         IdentifierGenerator(clock, dslContext),
         monitoringPlotsDao,
-        parentStore,
-        plantingSeasonsDao,
+        parentFetcher,
         plantingSitesDao,
         eventPublisher,
         strataDao,
@@ -71,15 +86,18 @@ class PlotAssignmentTest : DatabaseTest(), RunsAsUser {
         mockk(),
         clock,
         dslContext,
+        entityLocker,
         eventPublisher,
         mockk(),
         monitoringPlotsDao,
         mockk(),
         observationMediaFilesDao,
-        observationLocker,
+        observationPlotStore,
+        ObservationResultsInvalidator(dslContext),
         observationStore,
+        PlantingSiteNotificationStore(clock, dslContext),
         plantingSiteStore,
-        parentStore,
+        parentFetcher,
         eventPublisher,
         SystemUser(usersDao),
         mockk(),
@@ -92,6 +110,8 @@ class PlotAssignmentTest : DatabaseTest(), RunsAsUser {
 
   @BeforeEach
   fun setUp() {
+    every { mockGeometrySimplifier.simplify(any(), any()) } answers { firstArg() }
+
     organizationId = insertOrganization()
 
     every { user.canCreatePlantingSite(any()) } returns true
@@ -103,6 +123,101 @@ class PlotAssignmentTest : DatabaseTest(), RunsAsUser {
     every { user.canReadSubstratum(any()) } returns true
     every { user.canUpdateObservation(any()) } returns true
     every { user.canUpdatePlantingSite(any()) } returns true
+  }
+
+  @Test
+  fun `publishes event when not all configured plots fit in a stratum`() {
+    val smallBoundary = gen.multiRectangle(0 to 0, 91 to 31)
+    val smallFeature =
+        gen.substratumFeature(
+            smallBoundary,
+            name = "Sub1",
+            stratum = "S1",
+            permanentPlots = 6,
+            temporaryPlots = 2,
+        )
+
+    val largeBoundary = gen.multiRectangle(200 to 0, 531 to 121)
+    val largeFeature =
+        gen.substratumFeature(
+            largeBoundary,
+            name = "Sub2",
+            stratum = "S2",
+            permanentPlots = 2,
+            temporaryPlots = 2,
+        )
+
+    val plantingSite = importSite(listOf(smallFeature, largeFeature))
+    val smallStratum = plantingSite.strata.first { it.name == "S1" }
+    val largeStratum = plantingSite.strata.first { it.name == "S2" }
+    val smallSubstratum = smallStratum.substrata.first { it.name == "Sub1" }
+    val largeSubstratum = largeStratum.substrata.first { it.name == "Sub2" }
+
+    val observationId =
+        insertObservation(plantingSiteId = plantingSite.id, state = ObservationState.Upcoming)
+    insertObservationRequestedSubstratum(substratumId = smallSubstratum.id)
+    insertObservationRequestedSubstratum(substratumId = largeSubstratum.id)
+
+    observationService.startObservation(observationId)
+
+    val observationPlots = observationPlotStore.fetchObservationPlotDetails(observationId)
+
+    assertEquals(7, observationPlots.size, "Total plots in observation")
+    assertEquals(
+        4, // 2 in S1, 2 in S2
+        observationPlots.count { it.model.isPermanent },
+        "Permanent plots in observation",
+    )
+
+    eventPublisher.assertEventPublished(
+        ObservationPlotsUnderallocatedEvent(
+            observationId,
+            ObservationType.Monitoring,
+            plantingSite.id,
+            listOf(
+                ObservationPlotsUnderallocatedEvent.Shortfall(
+                    numAllocated = 3,
+                    numConfigured = 8,
+                    stratumId = smallStratum.id,
+                    stratumName = smallStratum.name,
+                )
+            ),
+        )
+    )
+  }
+
+  @Test
+  fun `abandons the observation when a stratum has no room for any plots at all`() {
+    val substratumBoundary = gen.multiRectangle(0 to 0, 91 to 31)
+    val feature =
+        gen.substratumFeature(
+            substratumBoundary,
+            stratum = "S1",
+            permanentPlots = 6,
+            temporaryPlots = 2,
+        )
+
+    val plantingSite = importSite(listOf(feature))
+    val substratum = plantingSite.strata.single().substrata.single()
+
+    // Fill the substratum with unavailable plots.
+    plantingSiteStore.ensurePermanentPlotsExist(plantingSite.id, ObservationType.Monitoring)
+    monitoringPlotsDao.findAll().forEach { plantingSiteStore.makePlotUnavailable(it.id!!) }
+
+    val observationId =
+        insertObservation(plantingSiteId = plantingSite.id, state = ObservationState.Upcoming)
+    insertObservationRequestedSubstratum(substratumId = substratum.id)
+
+    observationService.startObservation(observationId)
+
+    eventPublisher.assertEventPublished(
+        ObservationNotStartedEvent(observationId, ObservationType.Monitoring, plantingSite.id)
+    )
+    assertEquals(
+        emptyList<Any>(),
+        observationPlotStore.fetchObservationPlotDetails(observationId),
+        "Abandoned observation should have no plots",
+    )
   }
 
   // Run test 10 times to exercise different random selections. 10 is somewhat arbitrary but given
@@ -151,7 +266,7 @@ class PlotAssignmentTest : DatabaseTest(), RunsAsUser {
     insertObservationRequestedSubstratum(substratumId = substratum1.id)
     observationService.startObservation(observationId)
 
-    val observationPlots = observationStore.fetchObservationPlotDetails(observationId)
+    val observationPlots = observationPlotStore.fetchObservationPlotDetails(observationId)
 
     observationPlots.forEach { plot ->
       assertEquals(substratum1.fullName, plot.substratumName, "Plot in unexpected substratum")
@@ -195,6 +310,8 @@ class PlotAssignmentTest : DatabaseTest(), RunsAsUser {
         assertEquals("between 0 and 2", "$numPermanentPlots", "Number of permanent plots")
       }
     }
+
+    eventPublisher.assertEventNotPublished<ObservationPlotsUnderallocatedEvent>()
   }
 
   /**

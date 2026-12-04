@@ -1,27 +1,30 @@
 package com.terraformation.backend.db
 
+import com.terraformation.backend.db.accelerator.CommonIndicatorId
 import com.terraformation.backend.db.accelerator.EventId
-import com.terraformation.backend.db.accelerator.ProjectMetricId
+import com.terraformation.backend.db.accelerator.ProjectIndicatorId
 import com.terraformation.backend.db.accelerator.ProjectReportConfigId
 import com.terraformation.backend.db.accelerator.ReportId
-import com.terraformation.backend.db.accelerator.StandardMetricId
 import com.terraformation.backend.db.default_schema.AutomationId
 import com.terraformation.backend.db.default_schema.DeviceId
 import com.terraformation.backend.db.default_schema.DeviceManagerId
 import com.terraformation.backend.db.default_schema.DisclaimerId
 import com.terraformation.backend.db.default_schema.FacilityId
 import com.terraformation.backend.db.default_schema.FacilityType
+import com.terraformation.backend.db.default_schema.FileBatchId
 import com.terraformation.backend.db.default_schema.FileId
 import com.terraformation.backend.db.default_schema.InternalTagId
 import com.terraformation.backend.db.default_schema.NotificationId
 import com.terraformation.backend.db.default_schema.OrganizationId
 import com.terraformation.backend.db.default_schema.ProjectId
+import com.terraformation.backend.db.default_schema.SavedTableViewId
 import com.terraformation.backend.db.default_schema.SeedFundReportId
 import com.terraformation.backend.db.default_schema.SpeciesId
 import com.terraformation.backend.db.default_schema.SpeciesProblemId
 import com.terraformation.backend.db.default_schema.SubLocationId
 import com.terraformation.backend.db.default_schema.UploadId
 import com.terraformation.backend.db.default_schema.UserId
+import com.terraformation.backend.db.default_schema.WithdrawalCustomPurposeId
 import com.terraformation.backend.db.seedbank.AccessionId
 import com.terraformation.backend.db.seedbank.ViabilityTestId
 import com.terraformation.backend.db.seedbank.WithdrawalId
@@ -72,9 +75,6 @@ abstract class MismatchedStateException(message: String) : RuntimeException(mess
     get() = super.message!!
 }
 
-class AcceleratorProjectNotFoundException(val projectId: ProjectId) :
-    EntityNotFoundException("Project $projectId not found or not in accelerator")
-
 class AccessionNotFoundException(val accessionId: AccessionId) :
     EntityNotFoundException("Accession $accessionId not found")
 
@@ -88,6 +88,9 @@ class AutomationNotFoundException(val automationId: AutomationId) :
 
 class CannotRemoveLastOwnerException(val organizationId: OrganizationId) :
     RuntimeException("Cannot remove last owner of organization $organizationId")
+
+class CommonIndicatorNotFoundException(val indicatorId: CommonIndicatorId) :
+    EntityNotFoundException("Common Indicator $indicatorId not found")
 
 class CountryNotFoundException(val countryCode: String) :
     EntityNotFoundException("Country $countryCode not found")
@@ -112,6 +115,9 @@ class FacilityNotFoundException(val facilityId: FacilityId) :
 
 class FacilityTypeMismatchException(val facilityId: FacilityId, val requiredType: FacilityType) :
     MismatchedStateException("Facility $facilityId is not of type ${requiredType.jsonValue}")
+
+class FileBatchNotFoundException(val fileBatchId: FileBatchId) :
+    EntityNotFoundException("File batch $fileBatchId not found")
 
 class FileNotFoundException(val fileId: FileId) : EntityNotFoundException("File $fileId not found")
 
@@ -149,11 +155,14 @@ class OrganizationHasOtherUsersException(val organizationId: OrganizationId) :
 class OrganizationNotFoundException(val organizationId: OrganizationId) :
     EntityNotFoundException("Organization $organizationId not found")
 
+class PlantingSiteHasNoBoundaryException(val plantingSiteId: PlantingSiteId) :
+    MismatchedStateException("Planting site $plantingSiteId has no boundary")
+
 class PlantingSiteInUseException(val plantingSiteId: PlantingSiteId) :
     MismatchedStateException("Planting site $plantingSiteId is in use")
 
-class ProjectMetricNotFoundException(val metricId: ProjectMetricId) :
-    EntityNotFoundException("Project Metric $metricId not found")
+class ProjectIndicatorNotFoundException(val indicatorId: ProjectIndicatorId) :
+    EntityNotFoundException("Project Indicator $indicatorId not found")
 
 class ProjectNameInUseException(val name: String) :
     DuplicateEntityException("Project name $name already in use")
@@ -169,6 +178,12 @@ class ReportConfigNotFoundException(val configId: ProjectReportConfigId) :
 
 class ReportNotFoundException(val reportId: ReportId) :
     EntityNotFoundException("Report $reportId not found")
+
+class SavedTableViewNameExistsException(val name: String) :
+    DuplicateEntityException("Saved table view $name already exists")
+
+class SavedTableViewNotFoundException(val savedTableViewId: SavedTableViewId) :
+    EntityNotFoundException("Saved table view $savedTableViewId not found")
 
 class ScientificNameExistsException(val name: String?) :
     DuplicateEntityException("Scientific name $name already exists")
@@ -201,9 +216,6 @@ class SpeciesProblemNotFoundException(val speciesProblemId: SpeciesProblemId) :
 
 class SpeciesProblemHasNoSuggestionException(val speciesProblemId: SpeciesProblemId) :
     MismatchedStateException("Species problem $speciesProblemId has no suggested value")
-
-class StandardMetricNotFoundException(val metricId: StandardMetricId) :
-    EntityNotFoundException("Standard Metric $metricId not found")
 
 class SubLocationNameExistsException(val name: String) :
     DuplicateEntityException("Sub-location $name already exists at facility")
@@ -250,3 +262,6 @@ class WithdrawalNotFoundException(val withdrawalId: WithdrawalId) :
 
 class NotificationNotFoundException(val notificationId: NotificationId) :
     EntityNotFoundException("Notification $notificationId not found")
+
+class WithdrawalCustomPurposeNotFoundException(val customPurposeId: WithdrawalCustomPurposeId) :
+    EntityNotFoundException("Withdrawal custom purpose $customPurposeId not found")

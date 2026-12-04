@@ -16,6 +16,7 @@ import java.time.Instant
 import org.locationtech.jts.geom.GeometryFactory
 import org.locationtech.jts.geom.MultiPolygon
 import org.locationtech.jts.geom.Point
+import org.locationtech.jts.geom.Polygon
 import org.locationtech.jts.geom.PrecisionModel
 
 /**
@@ -142,8 +143,11 @@ private constructor(
       width: Int = this.width - (x - this.x),
       height: Int = this.height - (y - this.y),
       name: String = "S$currentStratumId",
-      numPermanent: Int = StratumModel.DEFAULT_NUM_PERMANENT_PLOTS,
-      numTemporary: Int = StratumModel.DEFAULT_NUM_TEMPORARY_PLOTS,
+      plantNumPermanent: Int = StratumModel.DEFAULT_NUM_PERMANENT_PLOTS,
+      plantNumTemporary: Int = StratumModel.DEFAULT_NUM_TEMPORARY_PLOTS,
+      baselineNumTemporary: Int = plantNumPermanent + plantNumTemporary,
+      biomassNumPermanent: Int = plantNumPermanent,
+      biomassNumTemporary: Int = plantNumTemporary,
       stableId: StableId = StableId(name),
       func: StratumBuilder.() -> Unit = {},
   ): ExistingStratumModel {
@@ -156,8 +160,11 @@ private constructor(
             width = width,
             height = height,
             name = name,
-            numPermanentPlots = numPermanent,
-            numTemporaryPlots = numTemporary,
+            plantNumPermanentPlots = plantNumPermanent,
+            plantNumTemporaryPlots = plantNumTemporary,
+            baselineNumTemporaryPlots = baselineNumTemporary,
+            biomassNumPermanentPlots = biomassNumPermanent,
+            biomassNumTemporaryPlots = biomassNumTemporary,
             stableId = stableId,
         )
     builder.func()
@@ -204,16 +211,19 @@ private constructor(
       private val width: Int,
       private val height: Int,
       private val name: String,
-      private val numPermanentPlots: Int = StratumModel.DEFAULT_NUM_PERMANENT_PLOTS,
-      private val numTemporaryPlots: Int = StratumModel.DEFAULT_NUM_TEMPORARY_PLOTS,
+      private val plantNumPermanentPlots: Int = StratumModel.DEFAULT_NUM_PERMANENT_PLOTS,
+      private val plantNumTemporaryPlots: Int = StratumModel.DEFAULT_NUM_TEMPORARY_PLOTS,
+      private val baselineNumTemporaryPlots: Int = plantNumPermanentPlots + plantNumTemporaryPlots,
+      private val biomassNumPermanentPlots: Int = plantNumPermanentPlots,
+      private val biomassNumTemporaryPlots: Int = plantNumTemporaryPlots,
       private val stableId: StableId = StableId(name),
   ) {
-    var errorMargin: BigDecimal = StratumModel.DEFAULT_ERROR_MARGIN
-    var studentsT: BigDecimal = StratumModel.DEFAULT_STUDENTS_T
-    var targetPlantingDensity: BigDecimal = StratumModel.DEFAULT_TARGET_PLANTING_DENSITY
-    var variance: BigDecimal = StratumModel.DEFAULT_VARIANCE
+    var boundary: MultiPolygon = rectangle(width, height, x, y)
+    var plantErrorMargin: BigDecimal = StratumModel.DEFAULT_ERROR_MARGIN
+    var initialPlantingDensity: BigDecimal = StratumModel.DEFAULT_INITIAL_PLANTING_DENSITY
+    var plantStudentsT: BigDecimal = StratumModel.DEFAULT_STUDENTS_T
+    var plantVariance: BigDecimal = StratumModel.DEFAULT_VARIANCE
 
-    private val boundary: MultiPolygon = rectangle(width, height, x, y)
     private var nextPermanentIndex = 1
     private var nextSubstratumX = x
     private val substrata = mutableListOf<ExistingSubstratumModel>()
@@ -221,18 +231,37 @@ private constructor(
     fun build(): ExistingStratumModel {
       return ExistingStratumModel(
           areaHa = boundary.differenceNullable(exclusion).calculateAreaHectares(),
+          baselinePlotCounts =
+              StratumPlotCounts(
+                  errorMargin = plantErrorMargin,
+                  numPermanentPlots = 0,
+                  numTemporaryPlots = baselineNumTemporaryPlots,
+                  studentsT = plantStudentsT,
+                  variance = plantVariance,
+              ),
+          biomassPlotCounts =
+              StratumPlotCounts(
+                  errorMargin = plantErrorMargin,
+                  numPermanentPlots = biomassNumPermanentPlots,
+                  numTemporaryPlots = biomassNumTemporaryPlots,
+                  studentsT = plantStudentsT,
+                  variance = plantVariance,
+              ),
           boundary = boundary,
           boundaryModifiedTime = Instant.EPOCH,
-          errorMargin = errorMargin,
           id = StratumId(currentStratumId),
+          initialPlantingDensity = initialPlantingDensity,
           name = name,
-          numPermanentPlots = numPermanentPlots,
-          numTemporaryPlots = numTemporaryPlots,
+          plantPlotCounts =
+              StratumPlotCounts(
+                  errorMargin = plantErrorMargin,
+                  numPermanentPlots = plantNumPermanentPlots,
+                  numTemporaryPlots = plantNumTemporaryPlots,
+                  studentsT = plantStudentsT,
+                  variance = plantVariance,
+              ),
           substrata = substrata.ifEmpty { listOf(substratum()) },
           stableId = stableId,
-          studentsT = studentsT,
-          targetPlantingDensity = targetPlantingDensity,
-          variance = variance,
       )
     }
 
@@ -267,12 +296,12 @@ private constructor(
         private val fullName: String,
         private val stableId: StableId = StableId(fullName),
     ) {
-      private val boundary: MultiPolygon = rectangle(width, height, x, y)
+      var boundary: MultiPolygon = rectangle(width, height, x, y)
+      var plantingCompletedTime: Instant? = null
+
       private var lastIndex: Int? = null
       private val monitoringPlots = mutableListOf<MonitoringPlotModel>()
       private var nextMonitoringPlotX: Int = x
-
-      var plantingCompletedTime: Instant? = null
 
       fun build(): ExistingSubstratumModel {
         return ExistingSubstratumModel(
@@ -296,13 +325,14 @@ private constructor(
           isAvailable: Boolean = true,
           size: Int = MONITORING_PLOT_SIZE_INT,
           plotNumber: Long = nextPlotNumber,
+          boundary: Polygon = rectanglePolygon(size, size, x, y),
       ): MonitoringPlotModel {
         lastIndex = permanentIndex
         nextMonitoringPlotX = x + size
 
         val plot =
             MonitoringPlotModel(
-                boundary = rectanglePolygon(size, size, x, y),
+                boundary = boundary,
                 elevationMeters = elevationMeters,
                 id = MonitoringPlotId(plotNumber),
                 isAdHoc = isAdHoc,

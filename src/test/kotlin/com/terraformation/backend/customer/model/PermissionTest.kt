@@ -2,13 +2,13 @@ package com.terraformation.backend.customer.model
 
 import com.terraformation.backend.auth.InMemoryKeycloakAdminClient
 import com.terraformation.backend.config.TerrawareServerConfig
-import com.terraformation.backend.customer.db.ParentStore
+import com.terraformation.backend.customer.db.ParentFetcher
 import com.terraformation.backend.customer.db.PermissionStore
 import com.terraformation.backend.customer.db.UserStore
 import com.terraformation.backend.db.DatabaseTest
+import com.terraformation.backend.db.accelerator.AcceleratorPhase
 import com.terraformation.backend.db.accelerator.ActivityId
 import com.terraformation.backend.db.accelerator.ApplicationId
-import com.terraformation.backend.db.accelerator.CohortId
 import com.terraformation.backend.db.accelerator.DeliverableId
 import com.terraformation.backend.db.accelerator.EventId
 import com.terraformation.backend.db.accelerator.ModuleId
@@ -32,6 +32,7 @@ import com.terraformation.backend.db.default_schema.SpeciesId
 import com.terraformation.backend.db.default_schema.SubLocationId
 import com.terraformation.backend.db.default_schema.UserId
 import com.terraformation.backend.db.default_schema.UserType
+import com.terraformation.backend.db.default_schema.WithdrawalCustomPurposeId
 import com.terraformation.backend.db.default_schema.tables.pojos.DeviceManagersRow
 import com.terraformation.backend.db.default_schema.tables.references.AUTOMATIONS
 import com.terraformation.backend.db.default_schema.tables.references.DEVICES
@@ -64,6 +65,7 @@ import com.terraformation.backend.db.tracking.MonitoringPlotId
 import com.terraformation.backend.db.tracking.ObservationId
 import com.terraformation.backend.db.tracking.ObservationState
 import com.terraformation.backend.db.tracking.PlantingId
+import com.terraformation.backend.db.tracking.PlantingSeasonId
 import com.terraformation.backend.db.tracking.PlantingSiteId
 import com.terraformation.backend.db.tracking.StratumId
 import com.terraformation.backend.db.tracking.SubstratumId
@@ -73,9 +75,7 @@ import com.terraformation.backend.db.tracking.tables.references.PLANTING_SITES
 import com.terraformation.backend.db.tracking.tables.references.STRATA
 import com.terraformation.backend.dummyKeycloakInfo
 import io.mockk.mockk
-import java.time.Clock
 import java.time.Instant
-import java.time.ZoneOffset
 import java.util.UUID
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -97,15 +97,15 @@ import org.springframework.beans.factory.annotation.Autowired
  * Organization 1 - Two of everything
  *   Facility 1000
  *   Facility 1001
- *   Project 1000
+ *   Project 1000 - In phase 1
  *   Project 1001
  *
  * Organization 2 - No facilities or planting sites or application
  *
- * Organization 3 - One of everything, but current user isn't a member
+ * Organization 3 - One of everything, project in phase 1, but current user isn't a member
  *
- * Organization 4 - Has the Accelerator internal tag
- *   Project 4000
+ * Organization 4
+ *   Project 4000 - In phase 1
  *
  * Upload 1 - created by the test's default user ID
  * ```
@@ -126,13 +126,11 @@ import org.springframework.beans.factory.annotation.Autowired
  *    permissions other than the ones the test specifically said they should.
  */
 internal class PermissionTest : DatabaseTest() {
-  private lateinit var parentStore: ParentStore
+  private lateinit var parentFetcher: ParentFetcher
   private lateinit var permissionStore: PermissionStore
   private lateinit var userStore: UserStore
 
   @Autowired private lateinit var config: TerrawareServerConfig
-
-  private val clock = Clock.fixed(Instant.EPOCH, ZoneOffset.UTC)!!
 
   private lateinit var userId: UserId
   private val user: TerrawareUser by lazy { fetchUser() }
@@ -143,6 +141,7 @@ internal class PermissionTest : DatabaseTest() {
   private val org1Id = OrganizationId(1)
   private val organizationIds =
       listOf(org1Id, OrganizationId(2), OrganizationId(3), OrganizationId(4))
+  private val customPurposeIds = organizationIds.map { WithdrawalCustomPurposeId(it.value) }
 
   // Org 2 is empty (no reports or species)
   private val seedFundReportIds = listOf(SeedFundReportId(1), SeedFundReportId(3))
@@ -173,6 +172,7 @@ internal class PermissionTest : DatabaseTest() {
 
   private val deliveryIds = plantingSiteIds.map { DeliveryId(it.value) }
   private val plantingIds = plantingSiteIds.map { PlantingId(it.value) }
+  private val plantingSeasonIds = plantingSiteIds.map { PlantingSeasonId(it.value) }
 
   private val userFundingEntityId = FundingEntityId(1000)
   private val otherFundingEntityId = FundingEntityId(2000)
@@ -184,21 +184,23 @@ internal class PermissionTest : DatabaseTest() {
   private lateinit var sameOrgUserId: UserId
   private lateinit var otherUserIds: Map<OrganizationId, UserId>
 
-  private val cohortIds = listOf(1, 3, 4).map { CohortId(it.toLong()) }
   private val globalRoles = setOf(GlobalRole.SuperAdmin)
 
   private val applicationIds = listOf(1000, 1001, 3000).map { ApplicationId(it.toLong()) }
   private val moduleIds = listOf(1000, 1001, 3000, 4000).map { ModuleId(it.toLong()) }
   private val deliverableIds = listOf(DeliverableId(1000))
   private val submissionIds = projectIds.map { SubmissionId(it.value) }
-  private val participantProjectSpeciesIds =
-      projectIds.map { ParticipantProjectSpeciesId(it.value) }
+  private val participantProjectSpeciesIds = projectIds.map {
+    ParticipantProjectSpeciesId(it.value)
+  }
 
   private inline fun <reified T> List<T>.filterToArray(func: (T) -> Boolean): Array<T> =
       filter(func).toTypedArray()
 
-  private inline fun <reified T> List<T>.filterStartsWith(prefix: String): Array<T> =
-      filter { "$it".startsWith(prefix) }.toTypedArray()
+  private inline fun <reified T> List<T>.filterStartsWith(prefix: String): Array<T> = filter {
+    "$it".startsWith(prefix)
+  }
+      .toTypedArray()
 
   private inline fun <reified T> List<T>.forOrg1() = filterStartsWith("1")
 
@@ -212,7 +214,7 @@ internal class PermissionTest : DatabaseTest() {
 
   @BeforeEach
   fun setUp() {
-    parentStore = ParentStore(dslContext)
+    parentFetcher = ParentFetcher(dslContext)
     permissionStore = PermissionStore(dslContext)
     userStore =
         UserStore(
@@ -223,7 +225,7 @@ internal class PermissionTest : DatabaseTest() {
             InMemoryKeycloakAdminClient(),
             dummyKeycloakInfo(),
             mockk(),
-            parentStore,
+            parentFetcher,
             permissionStore,
             mockk(),
             usersDao,
@@ -239,13 +241,14 @@ internal class PermissionTest : DatabaseTest() {
     organizationIds.forEach { organizationId ->
       putDatabaseId(organizationId, insertOrganization(createdBy = userId))
       putDatabaseId(SpeciesId(organizationId.value), insertSpecies(createdBy = userId))
+      putDatabaseId(
+          WithdrawalCustomPurposeId(organizationId.value),
+          insertWithdrawalCustomPurpose(
+              createdBy = userId,
+              organizationId = getDatabaseId(organizationId),
+          ),
+      )
     }
-
-    insertOrganizationInternalTag(
-        getDatabaseId(OrganizationId(4)),
-        InternalTagIds.Accelerator,
-        createdBy = userId,
-    )
 
     otherUserIds =
         mapOf(
@@ -259,15 +262,13 @@ internal class PermissionTest : DatabaseTest() {
       insertOrganizationUser(otherUserId, getDatabaseId(organizationId), createdBy = userId)
     }
 
-    cohortIds.forEach { cohortId -> putDatabaseId(cohortId, insertCohort(createdBy = userId)) }
-
     projectIds.forEach { projectId ->
       putDatabaseId(
           projectId,
           insertProject(
-              cohortId = getDatabaseId(CohortId(projectId.value / 1000)),
               createdBy = userId,
               organizationId = getDatabaseId(OrganizationId(projectId.value / 1000)),
+              phase = AcceleratorPhase.Phase1FeasibilityStudy,
           ),
       )
     }
@@ -330,14 +331,14 @@ internal class PermissionTest : DatabaseTest() {
       val facilityId = FacilityId(deviceManagerId.value)
       val deviceManagersRow =
           DeviceManagersRow(
-              balenaId = BalenaDeviceId(deviceManagerId.value),
+              balenaId = BalenaDeviceId(nextIdSuffix.getAndIncrement()),
               balenaUuid = UUID.randomUUID().toString(),
               balenaModifiedTime = Instant.EPOCH,
               deviceName = "$deviceManagerId",
               isOnline = true,
               createdTime = Instant.EPOCH,
               refreshedTime = Instant.EPOCH,
-              sensorKitId = "$deviceManagerId",
+              sensorKitId = "${nextIdSuffix.getAndIncrement()}",
               facilityId = if (facilityId in facilityIds) getDatabaseId(facilityId) else null,
               userId = if (facilityId in facilityIds) sameOrgUserId else null,
           )
@@ -367,6 +368,13 @@ internal class PermissionTest : DatabaseTest() {
           insertPlanting(
               createdBy = userId,
               speciesId = getDatabaseId(SpeciesId(plantingSiteId.value / 1000)),
+          ),
+      )
+      putDatabaseId(
+          PlantingSeasonId(plantingSiteId.value),
+          insertPlantingSeason(
+              createdBy = userId,
+              plantingSiteId = getDatabaseId(plantingSiteId),
           ),
       )
     }
@@ -434,7 +442,7 @@ internal class PermissionTest : DatabaseTest() {
     moduleIds.forEach { moduleId ->
       putDatabaseId(moduleId, insertModule(createdBy = userId))
 
-      insertCohortModule(getDatabaseId(CohortId(moduleId.value / 1000)), inserted.moduleId)
+      insertProjectModule(getDatabaseId(ProjectId(moduleId.value)), inserted.moduleId)
     }
 
     deliverableIds.forEach { deliverableId ->
@@ -486,7 +494,6 @@ internal class PermissionTest : DatabaseTest() {
           applicationId,
           insertApplication(
               createdBy = userId,
-              internalName = "XXX_$applicationId",
               projectId = getDatabaseId(ProjectId(applicationId.value)),
           ),
       )
@@ -509,25 +516,37 @@ internal class PermissionTest : DatabaseTest() {
     val permissions = PermissionsTracker()
 
     permissions.expect(
+        WithdrawalCustomPurposeId(1),
+        updateWithdrawalCustomPurpose = true,
+    )
+
+    permissions.expect(
         org1Id,
         addOrganizationUser = true,
         createDraftPlantingSite = true,
         createFacility = true,
+        createOrganizationMedia = true,
         createPlantingSite = true,
         createProject = true,
         createSpecies = true,
+        createWithdrawalCustomPurpose = true,
         deleteOrganization = true,
+        deleteOrganizationMedia = true,
         listFacilities = true,
         listOrganizationUsers = true,
         listReports = true,
         readOrganization = true,
         readOrganizationDeliverables = true,
         readOrganizationFeatures = true,
+        readOrganizationMedia = true,
         readOrganizationSelf = true,
         readOrganizationUser = true,
+        readWithdrawalCustomPurposes = true,
         removeOrganizationSelf = true,
         removeOrganizationUser = true,
         updateOrganization = true,
+        updateOrganizationLocation = true,
+        updateOrganizationMedia = true,
     )
 
     permissions.expect(
@@ -610,9 +629,17 @@ internal class PermissionTest : DatabaseTest() {
     )
 
     permissions.expect(
+        *plantingSeasonIds.forOrg1(),
+        deletePlantingSeason = true,
+        readPlantingSeason = true,
+        updatePlantingSeason = true,
+    )
+
+    permissions.expect(
         *plantingSiteIds.forOrg1(),
         createDelivery = true,
         createObservation = true,
+        createPlantingSeason = true,
         deletePlantingSite = true,
         readPlantingSite = true,
         scheduleAdHocObservation = true,
@@ -703,8 +730,11 @@ internal class PermissionTest : DatabaseTest() {
         listPublishedActivities = true,
         readProject = true,
         readProjectDeliverables = true,
+        readProjectIndicators = true,
         readProjectModules = true,
+        readProjectReports = true,
         updateProject = true,
+        updateProjectLocation = true,
         updateProjectReports = true,
     )
 
@@ -737,7 +767,6 @@ internal class PermissionTest : DatabaseTest() {
 
     permissions.expect(
         deleteSelf = true,
-        readCohort = true,
     )
 
     permissions.andNothingElse()
@@ -750,25 +779,37 @@ internal class PermissionTest : DatabaseTest() {
     val permissions = PermissionsTracker()
 
     permissions.expect(
+        WithdrawalCustomPurposeId(2),
+        updateWithdrawalCustomPurpose = true,
+    )
+
+    permissions.expect(
         OrganizationId(2),
         addOrganizationUser = true,
         createDraftPlantingSite = true,
         createFacility = true,
+        createOrganizationMedia = true,
         createPlantingSite = true,
         createProject = true,
         createSpecies = true,
+        createWithdrawalCustomPurpose = true,
         deleteOrganization = true,
+        deleteOrganizationMedia = true,
         listFacilities = true,
         listOrganizationUsers = true,
         listReports = true,
         readOrganization = true,
         readOrganizationDeliverables = true,
         readOrganizationFeatures = true,
+        readOrganizationMedia = true,
         readOrganizationSelf = true,
         readOrganizationUser = true,
+        readWithdrawalCustomPurposes = true,
         removeOrganizationSelf = true,
         removeOrganizationUser = true,
         updateOrganization = true,
+        updateOrganizationLocation = true,
+        updateOrganizationMedia = true,
     )
 
     permissions.expect(
@@ -800,24 +841,36 @@ internal class PermissionTest : DatabaseTest() {
     val permissions = PermissionsTracker()
 
     permissions.expect(
+        WithdrawalCustomPurposeId(1),
+        updateWithdrawalCustomPurpose = true,
+    )
+
+    permissions.expect(
         org1Id,
         addOrganizationUser = true,
         createDraftPlantingSite = true,
         createFacility = true,
+        createOrganizationMedia = true,
         createPlantingSite = true,
         createProject = true,
         createSpecies = true,
+        createWithdrawalCustomPurpose = true,
+        deleteOrganizationMedia = true,
         listFacilities = true,
         listOrganizationUsers = true,
         listReports = true,
         readOrganization = true,
         readOrganizationDeliverables = true,
         readOrganizationFeatures = true,
+        readOrganizationMedia = true,
         readOrganizationSelf = true,
         readOrganizationUser = true,
+        readWithdrawalCustomPurposes = true,
         removeOrganizationSelf = true,
         removeOrganizationUser = true,
         updateOrganization = true,
+        updateOrganizationLocation = true,
+        updateOrganizationMedia = true,
     )
 
     permissions.expect(
@@ -900,9 +953,17 @@ internal class PermissionTest : DatabaseTest() {
     )
 
     permissions.expect(
+        *plantingSeasonIds.forOrg1(),
+        deletePlantingSeason = true,
+        readPlantingSeason = true,
+        updatePlantingSeason = true,
+    )
+
+    permissions.expect(
         *plantingSiteIds.forOrg1(),
         createDelivery = true,
         createObservation = true,
+        createPlantingSeason = true,
         deletePlantingSite = true,
         readPlantingSite = true,
         scheduleAdHocObservation = true,
@@ -987,8 +1048,11 @@ internal class PermissionTest : DatabaseTest() {
         listPublishedActivities = true,
         readProject = true,
         readProjectDeliverables = true,
+        readProjectIndicators = true,
         readProjectModules = true,
+        readProjectReports = true,
         updateProject = true,
+        updateProjectLocation = true,
         updateProjectReports = true,
     )
 
@@ -1021,7 +1085,6 @@ internal class PermissionTest : DatabaseTest() {
 
     permissions.expect(
         deleteSelf = true,
-        readCohort = true,
     )
 
     permissions.andNothingElse()
@@ -1035,15 +1098,22 @@ internal class PermissionTest : DatabaseTest() {
 
     permissions.expect(
         org1Id,
+        createOrganizationMedia = true,
         createSpecies = true,
+        createWithdrawalCustomPurpose = true,
+        deleteOrganizationMedia = true,
         listFacilities = true,
         listOrganizationUsers = true,
         readOrganization = true,
         readOrganizationDeliverables = true,
         readOrganizationFeatures = true,
+        readOrganizationMedia = true,
         readOrganizationSelf = true,
         readOrganizationUser = true,
+        readWithdrawalCustomPurposes = true,
         removeOrganizationSelf = true,
+        updateOrganizationLocation = true,
+        updateOrganizationMedia = true,
     )
 
     permissions.expect(
@@ -1112,9 +1182,17 @@ internal class PermissionTest : DatabaseTest() {
     )
 
     permissions.expect(
+        *plantingSeasonIds.forOrg1(),
+        deletePlantingSeason = true,
+        readPlantingSeason = true,
+        updatePlantingSeason = true,
+    )
+
+    permissions.expect(
         *plantingSiteIds.forOrg1(),
         createDelivery = true,
         createObservation = true,
+        createPlantingSeason = true,
         readPlantingSite = true,
         scheduleAdHocObservation = true,
         updatePlantingSiteProject = true,
@@ -1136,11 +1214,6 @@ internal class PermissionTest : DatabaseTest() {
         *monitoringPlotIds.forOrg1(),
         readMonitoringPlot = true,
         updateT0 = true,
-    )
-
-    permissions.expect(
-        *draftPlantingSiteIds.forOrg1(),
-        readDraftPlantingSite = true,
     )
 
     permissions.expect(
@@ -1185,8 +1258,10 @@ internal class PermissionTest : DatabaseTest() {
         listActivities = true,
         listPublishedActivities = true,
         readProject = true,
+        updateProjectLocation = true,
         readProjectDeliverables = true,
         readProjectModules = true,
+        readProjectReports = true,
     )
 
     permissions.expect(
@@ -1208,7 +1283,6 @@ internal class PermissionTest : DatabaseTest() {
 
     permissions.expect(
         deleteSelf = true,
-        readCohort = true,
     )
 
     permissions.andNothingElse()
@@ -1222,12 +1296,19 @@ internal class PermissionTest : DatabaseTest() {
 
     permissions.expect(
         org1Id,
+        createOrganizationMedia = true,
+        createWithdrawalCustomPurpose = true,
+        deleteOrganizationMedia = true,
         listFacilities = true,
         listOrganizationUsers = true,
         readOrganization = true,
+        readOrganizationFeatures = true,
+        readOrganizationMedia = true,
         readOrganizationSelf = true,
         readOrganizationUser = true,
+        readWithdrawalCustomPurposes = true,
         removeOrganizationSelf = true,
+        updateOrganizationMedia = true,
     )
 
     permissions.expect(
@@ -1293,6 +1374,11 @@ internal class PermissionTest : DatabaseTest() {
     )
 
     permissions.expect(
+        *plantingSeasonIds.forOrg1(),
+        readPlantingSeason = true,
+    )
+
+    permissions.expect(
         *plantingSiteIds.forOrg1(),
         readPlantingSite = true,
         scheduleAdHocObservation = true,
@@ -1360,7 +1446,6 @@ internal class PermissionTest : DatabaseTest() {
 
     permissions.expect(
         deleteSelf = true,
-        readCohort = true,
     )
 
     permissions.andNothingElse()
@@ -1429,28 +1514,40 @@ internal class PermissionTest : DatabaseTest() {
     val permissions = PermissionsTracker()
 
     permissions.expect(
+        *customPurposeIds.toTypedArray(),
+        updateWithdrawalCustomPurpose = true,
+    )
+
+    permissions.expect(
         *organizationIds.toTypedArray(),
         addOrganizationUser = true,
         addTerraformationContact = true,
         createDraftPlantingSite = true,
         createFacility = true,
+        createOrganizationMedia = true,
         createPlantingSite = true,
         createProject = true,
         createReport = true,
         createSpecies = true,
+        createWithdrawalCustomPurpose = true,
         deleteOrganization = true,
+        deleteOrganizationMedia = true,
         listFacilities = true,
         listOrganizationUsers = true,
         listReports = true,
         readOrganization = true,
         readOrganizationDeliverables = true,
         readOrganizationFeatures = true,
+        readOrganizationMedia = true,
         readOrganizationSelf = true,
         readOrganizationUser = true,
+        readWithdrawalCustomPurposes = true,
         removeOrganizationSelf = true,
         removeOrganizationUser = true,
         removeTerraformationContact = true,
         updateOrganization = true,
+        updateOrganizationLocation = true,
+        updateOrganizationMedia = true,
     )
 
     permissions.expect(
@@ -1534,12 +1631,7 @@ internal class PermissionTest : DatabaseTest() {
 
     permissions.expect(
         addAnyOrganizationUser = true,
-        addCohortProject = true,
-        createCohort = true,
-        createCohortModule = true,
         createDeviceManager = true,
-        deleteCohort = true,
-        deleteCohortProject = true,
         deleteSupportIssue = true,
         manageDisclaimers = true,
         manageModuleEventStatuses = true,
@@ -1551,29 +1643,33 @@ internal class PermissionTest : DatabaseTest() {
         publishReports = true,
         readAllAcceleratorDetails = true,
         readAllDeliverables = true,
-        readCohort = true,
-        readCohortProjects = true,
-        readCohorts = true,
         readCurrentDisclaimer = true,
         readGlobalRoles = true,
-        readModuleEventParticipants = true,
         readInternalTags = true,
+        readModuleEventParticipants = true,
         readProjectReportConfigs = true,
         readPublishedProjects = true,
         readReportInternalComments = true,
         reviewReports = true,
         setTestClock = true,
         updateAppVersions = true,
-        updateCohort = true,
         updateDeviceTemplates = true,
         updateGlobalRoles = true,
         updateSpecificGlobalRoles = true,
     )
 
     permissions.expect(
+        *plantingSeasonIds.toTypedArray(),
+        deletePlantingSeason = true,
+        readPlantingSeason = true,
+        updatePlantingSeason = true,
+    )
+
+    permissions.expect(
         *plantingSiteIds.toTypedArray(),
         createDelivery = true,
         createObservation = true,
+        createPlantingSeason = true,
         deletePlantingSite = true,
         movePlantingSiteToAnyOrg = true,
         readPlantingSite = true,
@@ -1670,13 +1766,16 @@ internal class PermissionTest : DatabaseTest() {
         readProjectAcceleratorDetails = true,
         readProjectDeliverables = true,
         readProjectFunderDetails = true,
+        readProjectIndicators = true,
         readProjectModules = true,
+        readProjectReports = true,
         readProjectScores = true,
         readProjectVotes = true,
         readPublishedReports = true,
         updateDefaultVoters = true,
         updateInternalVariableWorkflowDetails = true,
         updateProject = true,
+        updateProjectLocation = true,
         updateProjectAcceleratorDetails = true,
         updateProjectInternalUsers = true,
         updateProjectReports = true,
@@ -1771,33 +1870,59 @@ internal class PermissionTest : DatabaseTest() {
     val permissions = PermissionsTracker()
 
     permissions.expect(
+        WithdrawalCustomPurposeId(1),
+        updateWithdrawalCustomPurpose = true,
+    )
+
+    permissions.expect(
+        WithdrawalCustomPurposeId(2),
+        WithdrawalCustomPurposeId(3),
+        WithdrawalCustomPurposeId(4),
+    )
+
+    permissions.expect(
         *organizationIds.forOrg1(),
         addOrganizationUser = true,
         addTerraformationContact = true,
         createDraftPlantingSite = true,
         createFacility = true,
+        createOrganizationMedia = true,
         createPlantingSite = true,
         createProject = true,
         createReport = true,
         createSpecies = true,
+        createWithdrawalCustomPurpose = true,
+        deleteOrganizationMedia = true,
         listFacilities = true,
         listOrganizationUsers = true,
         listReports = true,
         readOrganization = true,
         readOrganizationDeliverables = true,
         readOrganizationFeatures = true,
+        readOrganizationMedia = true,
         readOrganizationSelf = true,
         readOrganizationUser = true,
+        readWithdrawalCustomPurposes = true,
         removeOrganizationSelf = true,
         removeOrganizationUser = true,
         removeTerraformationContact = true,
         updateOrganization = true,
+        updateOrganizationLocation = true,
+        updateOrganizationMedia = true,
+    )
+
+    permissions.expect(
+        *plantingSeasonIds.forOrg1(),
+        deletePlantingSeason = true,
+        readPlantingSeason = true,
+        updatePlantingSeason = true,
     )
 
     permissions.expect(
         *plantingSiteIds.forOrg1(),
         createDelivery = true,
         createObservation = true,
+        createPlantingSeason = true,
         deletePlantingSite = true,
         movePlantingSiteToAnyOrg = true,
         readPlantingSite = true,
@@ -1839,13 +1964,16 @@ internal class PermissionTest : DatabaseTest() {
         readProjectAcceleratorDetails = true,
         readProjectDeliverables = true,
         readProjectFunderDetails = true,
+        readProjectIndicators = true,
         readProjectModules = true,
+        readProjectReports = true,
         readProjectScores = true,
         readProjectVotes = true,
         readPublishedReports = true,
         updateDefaultVoters = true,
         updateInternalVariableWorkflowDetails = true,
         updateProject = true,
+        updateProjectLocation = true,
         updateProjectAcceleratorDetails = true,
         updateProjectDocumentSettings = true,
         updateProjectInternalUsers = true,
@@ -1866,6 +1994,7 @@ internal class PermissionTest : DatabaseTest() {
         readOrganization = true,
         readOrganizationDeliverables = true,
         readOrganizationUser = true,
+        readWithdrawalCustomPurposes = true,
         removeOrganizationSelf = true,
         removeOrganizationUser = true,
         removeTerraformationContact = true,
@@ -1886,16 +2015,20 @@ internal class PermissionTest : DatabaseTest() {
         readProjectAcceleratorDetails = true,
         readProjectDeliverables = true,
         readProjectFunderDetails = true,
+        readProjectIndicators = true,
         readProjectModules = true,
+        readProjectReports = true,
         readProjectScores = true,
         readProjectVotes = true,
         readPublishedReports = true,
         updateDefaultVoters = true,
         updateInternalVariableWorkflowDetails = true,
         updateProject = true,
+        updateProjectLocation = true,
         updateProjectAcceleratorDetails = true,
         updateProjectDocumentSettings = true,
         updateProjectInternalUsers = true,
+        updateProjectReports = true,
         updateProjectScores = true,
         updateProjectVotes = true,
         updateSubmissionStatus = true,
@@ -1987,12 +2120,7 @@ internal class PermissionTest : DatabaseTest() {
 
     permissions.expect(
         addAnyOrganizationUser = true,
-        addCohortProject = true,
-        createCohort = true,
-        createCohortModule = true,
         createDeviceManager = true,
-        deleteCohort = true,
-        deleteCohortProject = true,
         deleteSelf = true,
         deleteUsers = true,
         importGlobalSpeciesData = true,
@@ -2007,9 +2135,6 @@ internal class PermissionTest : DatabaseTest() {
         publishReports = true,
         readAllAcceleratorDetails = true,
         readAllDeliverables = true,
-        readCohort = true,
-        readCohortProjects = true,
-        readCohorts = true,
         readCurrentDisclaimer = true,
         readGlobalRoles = true,
         readInternalTags = true,
@@ -2021,7 +2146,6 @@ internal class PermissionTest : DatabaseTest() {
         reviewReports = true,
         setTestClock = true,
         updateAppVersions = true,
-        updateCohort = true,
         updateDeviceTemplates = true,
         updateGlobalRoles = true,
         updateSpecificGlobalRoles = true,
@@ -2043,32 +2167,65 @@ internal class PermissionTest : DatabaseTest() {
     val permissions = PermissionsTracker()
 
     permissions.expect(
+        WithdrawalCustomPurposeId(1),
+        updateWithdrawalCustomPurpose = true,
+    )
+
+    permissions.expect(
+        WithdrawalCustomPurposeId(2),
+        WithdrawalCustomPurposeId(3),
+        WithdrawalCustomPurposeId(4),
+    )
+
+    permissions.expect(
+        OrganizationId(2),
+        addTerraformationContact = true,
+        readOrganizationDeliverables = true,
+        removeTerraformationContact = true,
+    )
+
+    permissions.expect(
         org1Id,
         addOrganizationUser = true,
         addTerraformationContact = true,
         createDraftPlantingSite = true,
         createFacility = true,
+        createOrganizationMedia = true,
         createPlantingSite = true,
         createProject = true,
         createSpecies = true,
+        createWithdrawalCustomPurpose = true,
+        deleteOrganizationMedia = true,
         listFacilities = true,
         listOrganizationUsers = true,
         listReports = true,
         readOrganization = true,
         readOrganizationDeliverables = true,
         readOrganizationFeatures = true,
+        readOrganizationMedia = true,
         readOrganizationSelf = true,
         readOrganizationUser = true,
+        readWithdrawalCustomPurposes = true,
         removeOrganizationSelf = true,
         removeOrganizationUser = true,
         removeTerraformationContact = true,
         updateOrganization = true,
+        updateOrganizationLocation = true,
+        updateOrganizationMedia = true,
+    )
+
+    permissions.expect(
+        *plantingSeasonIds.forOrg1(),
+        deletePlantingSeason = true,
+        readPlantingSeason = true,
+        updatePlantingSeason = true,
     )
 
     permissions.expect(
         *plantingSiteIds.forOrg1(),
         createDelivery = true,
         createObservation = true,
+        createPlantingSeason = true,
         deletePlantingSite = true,
         movePlantingSiteToAnyOrg = false,
         readPlantingSite = true,
@@ -2110,13 +2267,16 @@ internal class PermissionTest : DatabaseTest() {
         readProjectAcceleratorDetails = true,
         readProjectDeliverables = true,
         readProjectFunderDetails = true,
+        readProjectIndicators = true,
         readProjectModules = true,
+        readProjectReports = true,
         readProjectScores = true,
         readProjectVotes = true,
         readPublishedReports = true,
         updateDefaultVoters = true,
         updateInternalVariableWorkflowDetails = true,
         updateProject = true,
+        updateProjectLocation = true,
         updateProjectAcceleratorDetails = true,
         updateProjectDocumentSettings = true,
         updateProjectInternalUsers = true,
@@ -2135,6 +2295,7 @@ internal class PermissionTest : DatabaseTest() {
         readOrganization = true,
         readOrganizationUser = true,
         readOrganizationDeliverables = true,
+        readWithdrawalCustomPurposes = true,
         removeTerraformationContact = true,
     )
 
@@ -2147,6 +2308,7 @@ internal class PermissionTest : DatabaseTest() {
         readOrganization = true,
         readOrganizationDeliverables = true,
         readOrganizationUser = true,
+        readWithdrawalCustomPurposes = true,
         removeTerraformationContact = true,
     )
 
@@ -2164,16 +2326,20 @@ internal class PermissionTest : DatabaseTest() {
         readProjectAcceleratorDetails = true,
         readProjectDeliverables = true,
         readProjectFunderDetails = true,
+        readProjectIndicators = true,
         readProjectModules = true,
+        readProjectReports = true,
         readProjectScores = true,
         readProjectVotes = true,
         readPublishedReports = true,
         updateDefaultVoters = true,
         updateInternalVariableWorkflowDetails = true,
         updateProject = true,
+        updateProjectLocation = true,
         updateProjectAcceleratorDetails = true,
         updateProjectDocumentSettings = true,
         updateProjectInternalUsers = true,
+        updateProjectReports = true,
         updateProjectScores = true,
         updateProjectVotes = true,
         updateSubmissionStatus = true,
@@ -2263,17 +2429,8 @@ internal class PermissionTest : DatabaseTest() {
     )
 
     permissions.expect(
-        addAnyOrganizationUser = false,
-        addCohortProject = true,
-        createCohort = true,
-        createCohortModule = true,
-        createDeviceManager = false,
-        deleteCohort = true,
-        deleteCohortProject = true,
         deleteSelf = true,
-        importGlobalSpeciesData = false,
         manageDeliverables = true,
-        manageInternalTags = false,
         manageModuleEvents = true,
         manageModules = true,
         manageProjectReportConfigs = true,
@@ -2282,22 +2439,13 @@ internal class PermissionTest : DatabaseTest() {
         publishReports = true,
         readAllAcceleratorDetails = true,
         readAllDeliverables = true,
-        readCohort = true,
-        readCohortProjects = true,
-        readCohorts = true,
         readGlobalRoles = true,
         readInternalTags = true,
         readModuleEventParticipants = true,
         readProjectReportConfigs = true,
         readPublishedProjects = true,
         readReportInternalComments = true,
-        regenerateAllDeviceManagerTokens = false,
         reviewReports = true,
-        setTestClock = false,
-        updateAppVersions = false,
-        updateCohort = true,
-        updateDeviceTemplates = false,
-        updateGlobalRoles = false,
     )
 
     // Accelerator admin can apply all global roles to a user except super admin
@@ -2316,32 +2464,65 @@ internal class PermissionTest : DatabaseTest() {
     val permissions = PermissionsTracker()
 
     permissions.expect(
+        WithdrawalCustomPurposeId(1),
+        updateWithdrawalCustomPurpose = true,
+    )
+
+    permissions.expect(
+        WithdrawalCustomPurposeId(2),
+        WithdrawalCustomPurposeId(3),
+        WithdrawalCustomPurposeId(4),
+    )
+
+    permissions.expect(
+        OrganizationId(2),
+        addTerraformationContact = true,
+        readOrganizationDeliverables = true,
+        removeTerraformationContact = true,
+    )
+
+    permissions.expect(
         org1Id,
         addOrganizationUser = true,
         addTerraformationContact = true,
         createDraftPlantingSite = true,
         createFacility = true,
+        createOrganizationMedia = true,
         createPlantingSite = true,
         createProject = true,
         createSpecies = true,
+        createWithdrawalCustomPurpose = true,
+        deleteOrganizationMedia = true,
         listFacilities = true,
         listOrganizationUsers = true,
         listReports = true,
         readOrganization = true,
         readOrganizationDeliverables = true,
         readOrganizationFeatures = true,
+        readOrganizationMedia = true,
         readOrganizationSelf = true,
         readOrganizationUser = true,
+        readWithdrawalCustomPurposes = true,
         removeOrganizationSelf = true,
         removeOrganizationUser = true,
         removeTerraformationContact = true,
         updateOrganization = true,
+        updateOrganizationLocation = true,
+        updateOrganizationMedia = true,
+    )
+
+    permissions.expect(
+        *plantingSeasonIds.forOrg1(),
+        deletePlantingSeason = true,
+        readPlantingSeason = true,
+        updatePlantingSeason = true,
     )
 
     permissions.expect(
         *plantingSiteIds.forOrg1(),
         createDelivery = true,
         createObservation = true,
+        createPlantingSeason = true,
         deletePlantingSite = true,
         movePlantingSiteToAnyOrg = false,
         readPlantingSite = true,
@@ -2390,12 +2571,15 @@ internal class PermissionTest : DatabaseTest() {
         readProjectAcceleratorDetails = true,
         readProjectDeliverables = true,
         readProjectFunderDetails = true,
+        readProjectIndicators = true,
         readProjectModules = true,
+        readProjectReports = true,
         readProjectScores = true,
         readProjectVotes = true,
         readPublishedReports = true,
         updateInternalVariableWorkflowDetails = true,
         updateProject = true,
+        updateProjectLocation = true,
         updateProjectAcceleratorDetails = true,
         updateProjectInternalUsers = true,
         updateProjectReports = true,
@@ -2421,6 +2605,7 @@ internal class PermissionTest : DatabaseTest() {
 
     // Not an admin of this org but can still access accelerator-related functions.
     permissions.expect(
+        OrganizationId(3),
         OrganizationId(4),
         addTerraformationContact = true,
         listFacilities = true,
@@ -2428,6 +2613,7 @@ internal class PermissionTest : DatabaseTest() {
         readOrganization = true,
         readOrganizationDeliverables = true,
         readOrganizationUser = true,
+        readWithdrawalCustomPurposes = true,
         removeTerraformationContact = true,
     )
 
@@ -2444,14 +2630,18 @@ internal class PermissionTest : DatabaseTest() {
         readProjectAcceleratorDetails = true,
         readProjectDeliverables = true,
         readProjectFunderDetails = true,
+        readProjectIndicators = true,
         readProjectModules = true,
+        readProjectReports = true,
         readProjectScores = true,
         readProjectVotes = true,
         readPublishedReports = true,
         updateInternalVariableWorkflowDetails = true,
         updateProject = true,
+        updateProjectLocation = true,
         updateProjectAcceleratorDetails = true,
         updateProjectInternalUsers = true,
+        updateProjectReports = true,
         updateProjectScores = true,
         updateProjectVotes = true,
         updateSubmissionStatus = true,
@@ -2533,35 +2723,17 @@ internal class PermissionTest : DatabaseTest() {
     )
 
     permissions.expect(
-        addAnyOrganizationUser = false,
-        addCohortProject = false,
-        createCohort = false,
-        createCohortModule = false,
-        createDeviceManager = false,
-        deleteCohort = false,
-        deleteCohortProject = false,
         deleteSelf = true,
-        importGlobalSpeciesData = false,
-        manageInternalTags = false,
         proxyGeoServerGetRequests = true,
         readAllAcceleratorDetails = true,
         readAllDeliverables = true,
-        readCohort = true,
-        readCohortProjects = true,
-        readCohorts = true,
         readGlobalRoles = true,
-        readModuleEventParticipants = true,
         readInternalTags = true,
+        readModuleEventParticipants = true,
         readProjectReportConfigs = true,
         readPublishedProjects = true,
         readReportInternalComments = true,
-        regenerateAllDeviceManagerTokens = false,
         reviewReports = true,
-        setTestClock = false,
-        updateAppVersions = false,
-        updateCohort = false,
-        updateDeviceTemplates = false,
-        updateGlobalRoles = false,
     )
 
     // TF Expert can't apply any global roles to a user
@@ -2582,13 +2754,20 @@ internal class PermissionTest : DatabaseTest() {
 
     permissions.expect(
         org1Id,
+        createOrganizationMedia = true,
+        createWithdrawalCustomPurpose = true,
+        deleteOrganizationMedia = true,
         listFacilities = true,
         listOrganizationUsers = true,
         readOrganization = true,
         readOrganizationDeliverables = true,
+        readOrganizationFeatures = true,
+        readOrganizationMedia = true,
         readOrganizationSelf = true,
         readOrganizationUser = true,
+        readWithdrawalCustomPurposes = true,
         removeOrganizationSelf = true,
+        updateOrganizationMedia = true,
     )
 
     permissions.expect(
@@ -2603,6 +2782,12 @@ internal class PermissionTest : DatabaseTest() {
         readOrganization = true,
         readOrganizationDeliverables = true,
         readOrganizationUser = true,
+        readWithdrawalCustomPurposes = true,
+    )
+
+    permissions.expect(
+        *plantingSeasonIds.forOrg1(),
+        readPlantingSeason = true,
     )
 
     permissions.expect(
@@ -2625,6 +2810,7 @@ internal class PermissionTest : DatabaseTest() {
         readOrganization = true,
         readOrganizationDeliverables = true,
         readOrganizationUser = true,
+        readWithdrawalCustomPurposes = true,
     )
 
     permissions.expect(
@@ -2674,7 +2860,9 @@ internal class PermissionTest : DatabaseTest() {
         readProjectAcceleratorDetails = true,
         readProjectDeliverables = true,
         readProjectFunderDetails = true,
+        readProjectIndicators = true,
         readProjectModules = true,
+        readProjectReports = true,
         readProjectScores = true,
         readProjectVotes = true,
         readPublishedReports = true,
@@ -2689,7 +2877,9 @@ internal class PermissionTest : DatabaseTest() {
         readProjectAcceleratorDetails = true,
         readProjectDeliverables = true,
         readProjectFunderDetails = true,
+        readProjectIndicators = true,
         readProjectModules = true,
+        readProjectReports = true,
         readProjectScores = true,
         readProjectVotes = true,
         readPublishedReports = true,
@@ -2706,7 +2896,9 @@ internal class PermissionTest : DatabaseTest() {
         readProjectAcceleratorDetails = true,
         readProjectDeliverables = true,
         readProjectFunderDetails = true,
+        readProjectIndicators = true,
         readProjectModules = true,
+        readProjectReports = true,
         readProjectScores = true,
         readProjectVotes = true,
         readPublishedReports = true,
@@ -2904,34 +3096,15 @@ internal class PermissionTest : DatabaseTest() {
     )
 
     permissions.expect(
-        addAnyOrganizationUser = false,
-        addCohortProject = false,
-        createCohort = false,
-        createCohortModule = false,
-        createDeviceManager = false,
-        deleteCohort = false,
-        deleteCohortProject = false,
         deleteSelf = true,
-        importGlobalSpeciesData = false,
-        manageInternalTags = false,
         proxyGeoServerGetRequests = true,
         readAllAcceleratorDetails = true,
         readAllDeliverables = true,
-        readCohort = true,
-        readCohortProjects = true,
-        readCohorts = true,
-        readGlobalRoles = false,
-        readModuleEventParticipants = true,
         readInternalTags = true,
+        readModuleEventParticipants = true,
         readProjectReportConfigs = true,
         readPublishedProjects = true,
         readReportInternalComments = true,
-        regenerateAllDeviceManagerTokens = false,
-        setTestClock = false,
-        updateAppVersions = false,
-        updateCohort = false,
-        updateDeviceTemplates = false,
-        updateGlobalRoles = false,
     )
     permissions.andNothingElse()
 
@@ -3024,15 +3197,37 @@ internal class PermissionTest : DatabaseTest() {
   }
 
   @Test
-  fun `admin user can read but not write draft planting sites of other users in same org`() {
+  fun `user can finish uploading their own file batch`() {
+    val fileBatchId = insertFileBatch(createdBy = userId)
+
+    assertTrue(user.canFinishUploadingFileBatch(fileBatchId), "Can finish uploading file batch")
+  }
+
+  @Test
+  fun `user cannot finish uploading file batch of other users`() {
+    val fileBatchId = insertFileBatch(createdBy = sameOrgUserId)
+
+    assertFalse(user.canFinishUploadingFileBatch(fileBatchId), "Can finish uploading file batch")
+  }
+
+  @Test
+  fun `super admin can finish uploading file batch of other users`() {
+    insertUserGlobalRole(userId, GlobalRole.SuperAdmin)
+    val fileBatchId = insertFileBatch(createdBy = sameOrgUserId)
+
+    assertTrue(user.canFinishUploadingFileBatch(fileBatchId), "Can finish uploading file batch")
+  }
+
+  @Test
+  fun `admin user can read and write draft planting sites of other users in same org`() {
     val otherUserDraftSiteId =
         insertDraftPlantingSite(createdBy = sameOrgUserId, organizationId = getDatabaseId(org1Id))
 
     givenRole(org1Id, Role.Admin)
 
     assertTrue(user.canReadDraftPlantingSite(otherUserDraftSiteId), "Can read draft site")
-    assertFalse(user.canDeleteDraftPlantingSite(otherUserDraftSiteId), "Can delete draft site")
-    assertFalse(user.canUpdateDraftPlantingSite(otherUserDraftSiteId), "Can update draft site")
+    assertTrue(user.canDeleteDraftPlantingSite(otherUserDraftSiteId), "Can delete draft site")
+    assertTrue(user.canUpdateDraftPlantingSite(otherUserDraftSiteId), "Can update draft site")
   }
 
   @Suppress("UNCHECKED_CAST")
@@ -3119,6 +3314,7 @@ internal class PermissionTest : DatabaseTest() {
     private val uncheckedApplications = applicationIds.toMutableSet()
     private val uncheckedAutomations = automationIds.toMutableSet()
     private val uncheckedBatches = batchIds.toMutableSet()
+    private val uncheckedCustomPurposes = customPurposeIds.toMutableSet()
     private val uncheckedDeliveries = deliveryIds.toMutableSet()
     private val uncheckedDeviceManagers = deviceManagerIds.toMutableSet()
     private val uncheckedDevices = deviceIds.toMutableSet()
@@ -3133,6 +3329,7 @@ internal class PermissionTest : DatabaseTest() {
     private val uncheckedOrgs = organizationIds.toMutableSet()
     private val uncheckedParticipantProjectSpecies = participantProjectSpeciesIds.toMutableSet()
     private val uncheckedPlantings = plantingIds.toMutableSet()
+    private val uncheckedPlantingSeasons = plantingSeasonIds.toMutableSet()
     private val uncheckedPlantingSites = plantingSiteIds.toMutableSet()
     private val uncheckedProjects = projectIds.toMutableSet()
     private val uncheckedReports = reportIds.toMutableSet()
@@ -3155,23 +3352,30 @@ internal class PermissionTest : DatabaseTest() {
         addTerraformationContact: Boolean = false,
         createDraftPlantingSite: Boolean = false,
         createFacility: Boolean = false,
+        createOrganizationMedia: Boolean = false,
         createPlantingSite: Boolean = false,
         createProject: Boolean = false,
         createReport: Boolean = false,
         createSpecies: Boolean = false,
+        createWithdrawalCustomPurpose: Boolean = false,
         deleteOrganization: Boolean = false,
+        deleteOrganizationMedia: Boolean = false,
         listFacilities: Boolean = false,
         listOrganizationUsers: Boolean = false,
         listReports: Boolean = false,
         readOrganization: Boolean = false,
         readOrganizationDeliverables: Boolean = false,
         readOrganizationFeatures: Boolean = false,
+        readOrganizationMedia: Boolean = false,
         readOrganizationSelf: Boolean = false,
         readOrganizationUser: Boolean = false,
+        readWithdrawalCustomPurposes: Boolean = false,
         removeOrganizationSelf: Boolean = false,
         removeOrganizationUser: Boolean = false,
         removeTerraformationContact: Boolean = false,
         updateOrganization: Boolean = false,
+        updateOrganizationLocation: Boolean = false,
+        updateOrganizationMedia: Boolean = false,
     ) {
       organizations.forEach { organizationId ->
         val idInDatabase = getDatabaseId(organizationId)
@@ -3196,6 +3400,11 @@ internal class PermissionTest : DatabaseTest() {
             "Can create facility in organization $organizationId",
         )
         assertEquals(
+            createOrganizationMedia,
+            user.canCreateOrganizationMedia(idInDatabase),
+            "Can create media in organization $organizationId",
+        )
+        assertEquals(
             createPlantingSite,
             user.canCreatePlantingSite(idInDatabase),
             "Can create planting site in organization $organizationId",
@@ -3216,9 +3425,19 @@ internal class PermissionTest : DatabaseTest() {
             "Can create species in organization $organizationId",
         )
         assertEquals(
+            createWithdrawalCustomPurpose,
+            user.canCreateWithdrawalCustomPurpose(idInDatabase),
+            "Can create withdrawal custom purpose in organization $organizationId",
+        )
+        assertEquals(
             deleteOrganization,
             user.canDeleteOrganization(idInDatabase),
             "Can delete organization $organizationId",
+        )
+        assertEquals(
+            deleteOrganizationMedia,
+            user.canDeleteOrganizationMedia(idInDatabase),
+            "Can delete media in organization $organizationId",
         )
         assertEquals(
             listFacilities,
@@ -3251,6 +3470,11 @@ internal class PermissionTest : DatabaseTest() {
             "Can read features for organization $organizationId",
         )
         assertEquals(
+            readOrganizationMedia,
+            user.canReadOrganizationMedia(idInDatabase),
+            "Can read media in organization $organizationId",
+        )
+        assertEquals(
             readOrganizationSelf,
             user.canReadOrganizationUser(idInDatabase, userId),
             "Can read self in organization $organizationId",
@@ -3259,6 +3483,11 @@ internal class PermissionTest : DatabaseTest() {
             readOrganizationUser,
             user.canReadOrganizationUser(idInDatabase, otherUserIds[organizationId]!!),
             "Can read user in organization $organizationId",
+        )
+        assertEquals(
+            readWithdrawalCustomPurposes,
+            user.canReadWithdrawalCustomPurposes(idInDatabase),
+            "Can read withdrawal custom purposes in organization $organizationId",
         )
         assertEquals(
             removeOrganizationSelf,
@@ -3279,6 +3508,16 @@ internal class PermissionTest : DatabaseTest() {
             updateOrganization,
             user.canUpdateOrganization(idInDatabase),
             "Can update organization $organizationId",
+        )
+        assertEquals(
+            updateOrganizationLocation,
+            user.canUpdateOrganizationLocation(idInDatabase),
+            "Can update organization location",
+        )
+        assertEquals(
+            updateOrganizationMedia,
+            user.canUpdateOrganizationMedia(idInDatabase),
+            "Can update media in organization $organizationId",
         )
 
         uncheckedOrgs.remove(organizationId)
@@ -3550,12 +3789,7 @@ internal class PermissionTest : DatabaseTest() {
     fun expect(
         acceptCurrentDisclaimer: Boolean = false,
         addAnyOrganizationUser: Boolean = false,
-        addCohortProject: Boolean = false,
-        createCohort: Boolean = false,
-        createCohortModule: Boolean = false,
         createDeviceManager: Boolean = false,
-        deleteCohort: Boolean = false,
-        deleteCohortProject: Boolean = false,
         deleteSelf: Boolean = false,
         deleteSupportIssue: Boolean = false,
         deleteUsers: Boolean = false,
@@ -3574,9 +3808,6 @@ internal class PermissionTest : DatabaseTest() {
         publishReports: Boolean = false,
         readAllAcceleratorDetails: Boolean = false,
         readAllDeliverables: Boolean = false,
-        readCohort: Boolean = false,
-        readCohortProjects: Boolean = false,
-        readCohorts: Boolean = false,
         readCurrentDisclaimer: Boolean = false,
         readGlobalRoles: Boolean = false,
         readInternalTags: Boolean = false,
@@ -3588,14 +3819,10 @@ internal class PermissionTest : DatabaseTest() {
         reviewReports: Boolean = false,
         setTestClock: Boolean = false,
         updateAppVersions: Boolean = false,
-        updateCohort: Boolean = false,
         updateDeviceTemplates: Boolean = false,
         updateGlobalRoles: Boolean = false,
         updateSpecificGlobalRoles: Boolean = false,
     ) {
-      val cohortId = getDatabaseId(cohortIds[0])
-      val projectId = getDatabaseId(projectIds[0])
-
       assertEquals(
           acceptCurrentDisclaimer,
           user.canAcceptCurrentDisclaimer(),
@@ -3606,20 +3833,7 @@ internal class PermissionTest : DatabaseTest() {
           user.canAddAnyOrganizationUser(),
           "Can add any organization user",
       )
-      assertEquals(
-          addCohortProject,
-          user.canAddCohortProject(cohortId, projectId),
-          "Can add cohort project",
-      )
-      assertEquals(createCohort, user.canCreateCohort(), "Can create cohort")
-      assertEquals(createCohortModule, user.canCreateCohortModule(), "Can create cohort module")
       assertEquals(createDeviceManager, user.canCreateDeviceManager(), "Can create device manager")
-      assertEquals(deleteCohort, user.canDeleteCohort(cohortId), "Can delete cohort")
-      assertEquals(
-          deleteCohortProject,
-          user.canDeleteCohortProject(cohortId, projectId),
-          "Can delete cohort project",
-      )
       assertEquals(deleteSelf, user.canDeleteSelf(), "Can delete self")
       assertEquals(deleteSupportIssue, user.canDeleteSupportIssue(), "Can delete support issue")
       assertEquals(deleteUsers, user.canDeleteUsers(), "Can delete users")
@@ -3666,13 +3880,6 @@ internal class PermissionTest : DatabaseTest() {
           "Can read all accelerator details",
       )
       assertEquals(readAllDeliverables, user.canReadAllDeliverables(), "Can read all deliverables")
-      assertEquals(readCohort, user.canReadCohort(cohortId), "Can read cohort")
-      assertEquals(
-          readCohortProjects,
-          user.canReadCohortProjects(cohortId),
-          "Can read cohort projects",
-      )
-      assertEquals(readCohorts, user.canReadCohorts(), "Can read all cohorts")
       assertEquals(
           readCurrentDisclaimer,
           user.canReadCurrentDisclaimer(),
@@ -3708,7 +3915,6 @@ internal class PermissionTest : DatabaseTest() {
       assertEquals(reviewReports, user.canReviewReports(), "Can review reports")
       assertEquals(setTestClock, user.canSetTestClock(), "Can set test clock")
       assertEquals(updateAppVersions, user.canUpdateAppVersions(), "Can update app versions")
-      assertEquals(updateCohort, user.canUpdateCohort(cohortId), "Can update cohort")
       assertEquals(
           updateDeviceTemplates,
           user.canUpdateDeviceTemplates(),
@@ -3782,9 +3988,39 @@ internal class PermissionTest : DatabaseTest() {
     }
 
     fun expect(
+        vararg plantingSeasonIds: PlantingSeasonId,
+        deletePlantingSeason: Boolean = false,
+        readPlantingSeason: Boolean = false,
+        updatePlantingSeason: Boolean = false,
+    ) {
+      plantingSeasonIds.forEach { plantingSeasonId ->
+        val idInDatabase = getDatabaseId(plantingSeasonId)
+
+        assertEquals(
+            deletePlantingSeason,
+            user.canDeletePlantingSeason(idInDatabase),
+            "Can delete planting season $plantingSeasonId",
+        )
+        assertEquals(
+            readPlantingSeason,
+            user.canReadPlantingSeason(idInDatabase),
+            "Can read planting season $plantingSeasonId",
+        )
+        assertEquals(
+            updatePlantingSeason,
+            user.canUpdatePlantingSeason(idInDatabase),
+            "Can update planting season $plantingSeasonId",
+        )
+
+        uncheckedPlantingSeasons.remove(plantingSeasonId)
+      }
+    }
+
+    fun expect(
         vararg plantingSiteIds: PlantingSiteId,
         createDelivery: Boolean = false,
         createObservation: Boolean = false,
+        createPlantingSeason: Boolean = false,
         deletePlantingSite: Boolean = false,
         movePlantingSiteToAnyOrg: Boolean = false,
         readPlantingSite: Boolean = false,
@@ -3805,6 +4041,11 @@ internal class PermissionTest : DatabaseTest() {
             createObservation,
             user.canCreateObservation(idInDatabase),
             "Can create observation of planting site $plantingSiteId",
+        )
+        assertEquals(
+            createPlantingSeason,
+            user.canCreatePlantingSeason(idInDatabase),
+            "Can create planting season at planting site $plantingSiteId",
         )
         assertEquals(
             deletePlantingSite,
@@ -4087,13 +4328,16 @@ internal class PermissionTest : DatabaseTest() {
         readProjectAcceleratorDetails: Boolean = false,
         readProjectDeliverables: Boolean = false,
         readProjectFunderDetails: Boolean = false,
+        readProjectIndicators: Boolean = false,
         readProjectModules: Boolean = false,
+        readProjectReports: Boolean = false,
         readProjectScores: Boolean = false,
         readProjectVotes: Boolean = false,
         readPublishedReports: Boolean = false,
         updateDefaultVoters: Boolean = false,
         updateInternalVariableWorkflowDetails: Boolean = false,
         updateProject: Boolean = false,
+        updateProjectLocation: Boolean = false,
         updateProjectAcceleratorDetails: Boolean = false,
         updateProjectDocumentSettings: Boolean = false,
         updateProjectInternalUsers: Boolean = false,
@@ -4168,6 +4412,16 @@ internal class PermissionTest : DatabaseTest() {
             "Can read project funder details for project $projectId",
         )
         assertEquals(
+            readProjectIndicators,
+            user.canReadProjectIndicators(idInDatabase),
+            "Can read indicators for project $projectId",
+        )
+        assertEquals(
+            readProjectReports,
+            user.canReadProjectReports(idInDatabase),
+            "Can read reports for project $projectId",
+        )
+        assertEquals(
             readProjectScores,
             user.canReadProjectScores(idInDatabase),
             "Can read scores for project $projectId",
@@ -4196,6 +4450,11 @@ internal class PermissionTest : DatabaseTest() {
             updateProject,
             user.canUpdateProject(idInDatabase),
             "Can update project $projectId",
+        )
+        assertEquals(
+            updateProjectLocation,
+            user.canUpdateProjectLocation(idInDatabase),
+            "Can update project location",
         )
         assertEquals(
             updateProjectAcceleratorDetails,
@@ -4545,12 +4804,30 @@ internal class PermissionTest : DatabaseTest() {
           }
     }
 
+    fun expect(
+        vararg customPurposeIds: WithdrawalCustomPurposeId,
+        updateWithdrawalCustomPurpose: Boolean = false,
+    ) {
+      customPurposeIds.forEach { customPurposeId ->
+        val idInDatabase = getDatabaseId(customPurposeId)
+
+        assertEquals(
+            updateWithdrawalCustomPurpose,
+            user.canUpdateWithdrawalCustomPurpose(idInDatabase),
+            "Can update withdrawal custom purpose $customPurposeId",
+        )
+
+        uncheckedCustomPurposes.remove(customPurposeId)
+      }
+    }
+
     fun andNothingElse() {
       expect(*uncheckedAccessions.toTypedArray())
       expect(*uncheckedActivities.toTypedArray())
       expect(*uncheckedApplications.toTypedArray())
       expect(*uncheckedAutomations.toTypedArray())
       expect(*uncheckedBatches.toTypedArray())
+      expect(*uncheckedCustomPurposes.toTypedArray())
       expect(*uncheckedDeliveries.toTypedArray())
       expect(*uncheckedDeviceManagers.toTypedArray())
       expect(*uncheckedDevices.toTypedArray())
@@ -4565,6 +4842,7 @@ internal class PermissionTest : DatabaseTest() {
       expect(*uncheckedOrgs.toTypedArray())
       expect(*uncheckedParticipantProjectSpecies.toTypedArray())
       expect(*uncheckedPlantings.toTypedArray())
+      expect(*uncheckedPlantingSeasons.toTypedArray())
       expect(*uncheckedPlantingSites.toTypedArray())
       expect(*uncheckedSubstrata.toTypedArray())
       expect(*uncheckedStrata.toTypedArray())

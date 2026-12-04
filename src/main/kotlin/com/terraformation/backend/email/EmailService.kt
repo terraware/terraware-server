@@ -1,13 +1,15 @@
 package com.terraformation.backend.email
 
 import com.terraformation.backend.config.TerrawareServerConfig
-import com.terraformation.backend.customer.db.ParentStore
+import com.terraformation.backend.customer.db.EmailNotificationSettingsStore
+import com.terraformation.backend.customer.db.ParentFetcher
 import com.terraformation.backend.customer.db.UserStore
 import com.terraformation.backend.customer.model.TerrawareUser
 import com.terraformation.backend.db.FacilityNotFoundException
 import com.terraformation.backend.db.default_schema.FacilityId
 import com.terraformation.backend.db.default_schema.OrganizationId
 import com.terraformation.backend.db.default_schema.Role
+import com.terraformation.backend.db.default_schema.UserId
 import com.terraformation.backend.db.funder.FundingEntityId
 import com.terraformation.backend.email.model.EmailTemplateModel
 import com.terraformation.backend.i18n.use
@@ -34,8 +36,9 @@ import org.springframework.mail.javamail.MimeMessageHelper
 @Named
 class EmailService(
     private val config: TerrawareServerConfig,
+    private val emailNotificationSettingsStore: EmailNotificationSettingsStore,
     private val freeMarkerConfig: Configuration,
-    private val parentStore: ParentStore,
+    private val parentFetcher: ParentFetcher,
     private val sender: EmailSender,
     private val userStore: UserStore,
 ) {
@@ -62,7 +65,7 @@ class EmailService(
       requireOptIn: Boolean = true,
   ) {
     val organizationId =
-        parentStore.getOrganizationId(facilityId) ?: throw FacilityNotFoundException(facilityId)
+        parentFetcher.getOrganizationId(facilityId) ?: throw FacilityNotFoundException(facilityId)
 
     sendOrganizationNotification(organizationId, model, requireOptIn)
   }
@@ -101,8 +104,23 @@ class EmailService(
       model: EmailTemplateModel,
       requireOptIn: Boolean = true,
       roles: Set<Role> = defaultOrgRolesForNotification,
+      additionalUserIds: Set<UserId> = emptySet(),
   ) {
-    userStore.fetchByOrganizationId(organizationId, requireOptIn, roles).forEach { user ->
+    val roleUsers = userStore.fetchByOrganizationId(organizationId, requireOptIn, roles)
+
+    val additionalUsers =
+        if (additionalUserIds.isEmpty()) {
+          emptyList()
+        } else {
+          val roleUserIds = roleUsers.map { it.userId }.toSet()
+          if (additionalUserIds.all { it in roleUserIds }) {
+            emptyList()
+          } else {
+            userStore.fetchManyById(additionalUserIds - roleUserIds)
+          }
+        }
+
+    (roleUsers + additionalUsers).forEach { user ->
       sendUserNotification(user, model, requireOptIn)
     }
   }
@@ -112,17 +130,15 @@ class EmailService(
    *
    * @param [model] Model object containing values that can be referenced by the template.
    * @param [requireOptIn] If false, send the notification even if the user has not opted into email
-   *   notifications. The default is to obey the user's notification preference, which is the
-   *   correct thing to do in the majority of cases.
+   *   notifications or into the email's notification category. The default is to obey the user's
+   *   notification preferences, which is the correct thing to do in the majority of cases.
    */
   fun sendUserNotification(
       user: TerrawareUser,
       model: EmailTemplateModel,
       requireOptIn: Boolean = true,
   ) {
-    if (requireOptIn && !user.emailNotificationsEnabled) {
-      log.info("Skipping email notification for user ${user.userId} because they didn't enable it")
-    } else {
+    if (!requireOptIn || isOptedIn(user, model)) {
       sendLocaleEmails(model, listOf(user.email), user.locale)
     }
   }
@@ -132,8 +148,8 @@ class EmailService(
    *
    * @param [model] Model object containing values that can be referenced by the template.
    * @param [requireOptIn] If false, send the notification even if the user has not opted into email
-   *   notifications. The default is to obey the user's notification preference, which is the
-   *   correct thing to do in the majority of cases.
+   *   notifications or into the email's notification category. The default is to obey the user's
+   *   notification preferences, which is the correct thing to do in the majority of cases.
    */
   fun sendAllUsersNotification(
       model: EmailTemplateModel,
@@ -142,20 +158,13 @@ class EmailService(
     val allUsers = userStore.fetchUsers(requireOptIn)
     allUsers.forEach { user ->
       try {
-        sendLocaleEmails(model, listOf(user.email), user.locale)
+        if (!requireOptIn || isOptedIn(user, model)) {
+          sendLocaleEmails(model, listOf(user.email), user.locale)
+        }
       } catch (e: Exception) {
         log.error("Failed to send email to user ${user.userId}: ${e.message}")
       }
     }
-  }
-
-  /**
-   * Sends an email notification to a support email if configured.
-   *
-   * @param [model] Model object containing values that can be referenced by the template.
-   */
-  fun sendSupportNotification(model: EmailTemplateModel) {
-    config.support.email?.let { supportEmail -> sendLocaleEmails(model, listOf(supportEmail)) }
   }
 
   /**
@@ -172,6 +181,30 @@ class EmailService(
   ) {
     val finalLocale = initialLocale ?: Locale.ENGLISH
     finalLocale.use { send(model, recipients) }
+  }
+
+  /**
+   * Returns true if a user has enabled email notifications and, if the email has notification
+   * categories, has opted into any of those categories.
+   */
+  private fun isOptedIn(user: TerrawareUser, model: EmailTemplateModel): Boolean {
+    val categories = model.emailNotificationCategories
+    val optedIn = emailNotificationSettingsStore.isOptedIn(user.userId, categories)
+
+    if (!optedIn) {
+      if (categories.isNotEmpty()) {
+        log.info(
+            "Skipping email notification for user ${user.userId} because they didn't enable " +
+                "email notifications or opt into any category in $categories"
+        )
+      } else {
+        log.info(
+            "Skipping email notification for user ${user.userId} because they didn't enable it"
+        )
+      }
+    }
+
+    return optedIn
   }
 
   /** Renders a Freemarker template if it exists. Returns null if the template doesn't exist. */
@@ -207,11 +240,9 @@ class EmailService(
     }
 
     val subject = renderRequiredTemplate("email/$templateDir/subject.ftl", model).trim()
-    val textBody = renderOptionalTemplate("email/$templateDir/body.txt.ftl", model)
-    val htmlBody = renderOptionalTemplate("email/$templateDir/body.ftlh", model)
+    val htmlBody = renderRequiredTemplate("email/$templateDir/body.ftlh", model)
 
-    val multipart = textBody != null && htmlBody != null
-    val helper = MimeMessageHelper(sender.createMimeMessage(), multipart)
+    val helper = MimeMessageHelper(sender.createMimeMessage())
 
     if (config.email.subjectPrefix != null) {
       helper.setSubject("${config.email.subjectPrefix} $subject")
@@ -219,12 +250,7 @@ class EmailService(
       helper.setSubject(subject)
     }
 
-    when {
-      textBody != null && htmlBody != null -> helper.setText(textBody, htmlBody)
-      textBody != null -> helper.setText(textBody, false)
-      htmlBody != null -> helper.setText(htmlBody, true)
-      else -> throw IllegalStateException("No email templates found in $templateDir")
-    }
+    helper.setText(htmlBody, true)
 
     recipients.forEach { recipient ->
       try {

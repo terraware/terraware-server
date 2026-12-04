@@ -2,7 +2,6 @@ package com.terraformation.backend.customer.model
 
 import com.terraformation.backend.accelerator.db.ActivityNotFoundException
 import com.terraformation.backend.accelerator.db.ApplicationNotFoundException
-import com.terraformation.backend.accelerator.db.CohortNotFoundException
 import com.terraformation.backend.accelerator.db.ModuleNotFoundException
 import com.terraformation.backend.accelerator.db.ParticipantProjectSpeciesNotFoundException
 import com.terraformation.backend.accelerator.db.SubmissionDocumentNotFoundException
@@ -14,6 +13,7 @@ import com.terraformation.backend.db.DeviceNotFoundException
 import com.terraformation.backend.db.EntityNotFoundException
 import com.terraformation.backend.db.EventNotFoundException
 import com.terraformation.backend.db.FacilityNotFoundException
+import com.terraformation.backend.db.FileBatchNotFoundException
 import com.terraformation.backend.db.NotificationNotFoundException
 import com.terraformation.backend.db.OrganizationNotFoundException
 import com.terraformation.backend.db.ProjectNotFoundException
@@ -25,9 +25,9 @@ import com.terraformation.backend.db.TimeseriesNotFoundException
 import com.terraformation.backend.db.UploadNotFoundException
 import com.terraformation.backend.db.UserNotFoundException
 import com.terraformation.backend.db.ViabilityTestNotFoundException
+import com.terraformation.backend.db.WithdrawalCustomPurposeNotFoundException
 import com.terraformation.backend.db.accelerator.ActivityId
 import com.terraformation.backend.db.accelerator.ApplicationId
-import com.terraformation.backend.db.accelerator.CohortId
 import com.terraformation.backend.db.accelerator.DeliverableId
 import com.terraformation.backend.db.accelerator.EventId
 import com.terraformation.backend.db.accelerator.ModuleId
@@ -39,6 +39,7 @@ import com.terraformation.backend.db.default_schema.AutomationId
 import com.terraformation.backend.db.default_schema.DeviceId
 import com.terraformation.backend.db.default_schema.DeviceManagerId
 import com.terraformation.backend.db.default_schema.FacilityId
+import com.terraformation.backend.db.default_schema.FileBatchId
 import com.terraformation.backend.db.default_schema.GlobalRole
 import com.terraformation.backend.db.default_schema.NotificationId
 import com.terraformation.backend.db.default_schema.OrganizationId
@@ -49,6 +50,7 @@ import com.terraformation.backend.db.default_schema.SpeciesId
 import com.terraformation.backend.db.default_schema.SubLocationId
 import com.terraformation.backend.db.default_schema.UploadId
 import com.terraformation.backend.db.default_schema.UserId
+import com.terraformation.backend.db.default_schema.WithdrawalCustomPurposeId
 import com.terraformation.backend.db.docprod.DocumentId
 import com.terraformation.backend.db.funder.FundingEntityId
 import com.terraformation.backend.db.nursery.BatchId
@@ -60,6 +62,7 @@ import com.terraformation.backend.db.tracking.DraftPlantingSiteId
 import com.terraformation.backend.db.tracking.MonitoringPlotId
 import com.terraformation.backend.db.tracking.ObservationId
 import com.terraformation.backend.db.tracking.PlantingId
+import com.terraformation.backend.db.tracking.PlantingSeasonId
 import com.terraformation.backend.db.tracking.PlantingSiteId
 import com.terraformation.backend.db.tracking.StratumId
 import com.terraformation.backend.db.tracking.SubstratumId
@@ -67,6 +70,7 @@ import com.terraformation.backend.documentproducer.db.DocumentNotFoundException
 import com.terraformation.backend.funder.db.FundingEntityNotFoundException
 import com.terraformation.backend.nursery.db.BatchNotFoundException
 import com.terraformation.backend.nursery.db.WithdrawalNotFoundException
+import com.terraformation.backend.plantingmanagement.db.PlantingSeasonNotFoundException
 import com.terraformation.backend.tracking.db.DeliveryNotFoundException
 import com.terraformation.backend.tracking.db.DraftPlantingSiteNotFoundException
 import com.terraformation.backend.tracking.db.ObservationNotFoundException
@@ -131,16 +135,6 @@ class PermissionRequirements(private val user: TerrawareUser) {
     user.recordPermissionChecks {
       if (!user.canAcceptCurrentDisclaimer()) {
         throw AccessDeniedException("No permission to accept current disclaimer")
-      }
-    }
-  }
-
-  fun addCohortProject(cohortId: CohortId, projectId: ProjectId) {
-    user.recordPermissionChecks {
-      if (!user.canAddCohortProject(cohortId, projectId)) {
-        readCohort(cohortId)
-        readProject(projectId)
-        throw AccessDeniedException("No permission to add project $projectId to cohort $cohortId")
       }
     }
   }
@@ -229,22 +223,6 @@ class PermissionRequirements(private val user: TerrawareUser) {
     }
   }
 
-  fun createCohort() {
-    user.recordPermissionChecks {
-      if (!user.canCreateCohort()) {
-        throw AccessDeniedException("No permission to create cohort")
-      }
-    }
-  }
-
-  fun createCohortModule() {
-    user.recordPermissionChecks {
-      if (!user.canCreateCohortModule()) {
-        throw AccessDeniedException("No permission to create cohort module")
-      }
-    }
-  }
-
   fun createDelivery(plantingSiteId: PlantingSiteId) {
     user.recordPermissionChecks {
       if (!user.canCreateDelivery(plantingSiteId)) {
@@ -321,8 +299,11 @@ class PermissionRequirements(private val user: TerrawareUser) {
   }
 
   fun createNotification(userId: UserId) {
-    if (!user.canCreateNotification(userId)) {
-      throw AccessDeniedException("No permission to create notification")
+    user.recordPermissionChecks {
+      if (!user.canCreateNotification(userId)) {
+        readUser(userId)
+        throw AccessDeniedException("No permission to create notification")
+      }
     }
   }
 
@@ -335,10 +316,31 @@ class PermissionRequirements(private val user: TerrawareUser) {
     }
   }
 
+  fun createOrganizationMedia(organizationId: OrganizationId) {
+    user.recordPermissionChecks {
+      if (!user.canCreateOrganizationMedia(organizationId)) {
+        readOrganization(organizationId)
+        throw AccessDeniedException("No permission to create media in organization $organizationId")
+      }
+    }
+  }
+
   fun createParticipantProjectSpecies(projectId: ProjectId) {
     user.recordPermissionChecks {
       if (!user.canCreateParticipantProjectSpecies(projectId)) {
+        readProject(projectId)
         throw AccessDeniedException("No permission to create participant project species")
+      }
+    }
+  }
+
+  fun createPlantingSeason(plantingSiteId: PlantingSiteId) {
+    user.recordPermissionChecks {
+      if (!user.canCreatePlantingSeason(plantingSiteId)) {
+        readPlantingSite(plantingSiteId)
+        throw AccessDeniedException(
+            "No permission to create planting seasons in planting site $plantingSiteId"
+        )
       }
     }
   }
@@ -368,6 +370,7 @@ class PermissionRequirements(private val user: TerrawareUser) {
   fun createSavedVersion(documentId: DocumentId) {
     user.recordPermissionChecks {
       if (!user.canCreateSavedVersion(documentId)) {
+        readDocument(documentId)
         throw AccessDeniedException("No permission to create saved versions")
       }
     }
@@ -428,6 +431,15 @@ class PermissionRequirements(private val user: TerrawareUser) {
     }
   }
 
+  fun createWithdrawalCustomPurpose(organizationId: OrganizationId) {
+    user.recordPermissionChecks {
+      if (!user.canCreateWithdrawalCustomPurpose(organizationId)) {
+        readOrganization(organizationId)
+        throw AccessDeniedException("No permission to create withdrawal custom purpose")
+      }
+    }
+  }
+
   fun createWithdrawalPhoto(withdrawalId: WithdrawalId) {
     user.recordPermissionChecks {
       if (!user.canCreateWithdrawalPhoto(withdrawalId)) {
@@ -473,25 +485,6 @@ class PermissionRequirements(private val user: TerrawareUser) {
     }
   }
 
-  fun deleteCohort(cohortId: CohortId) {
-    user.recordPermissionChecks {
-      if (!user.canDeleteCohort(cohortId)) {
-        readCohort(cohortId)
-        throw AccessDeniedException("No permission to delete cohort $cohortId")
-      }
-    }
-  }
-
-  fun deleteCohortProject(cohortId: CohortId, projectId: ProjectId) {
-    user.recordPermissionChecks {
-      if (!user.canDeleteCohortProject(cohortId, projectId)) {
-        readCohort(cohortId)
-        readProject(projectId)
-        throw AccessDeniedException("No permission to delete project from cohort $cohortId")
-      }
-    }
-  }
-
   fun deleteDraftPlantingSite(draftPlantingSiteId: DraftPlantingSiteId) {
     user.recordPermissionChecks {
       if (!user.canDeleteDraftPlantingSite(draftPlantingSiteId)) {
@@ -506,6 +499,7 @@ class PermissionRequirements(private val user: TerrawareUser) {
   fun deleteFunder(userId: UserId) {
     user.recordPermissionChecks {
       if (!user.canDeleteFunder(userId)) {
+        readUser(userId)
         throw AccessDeniedException("No permission to delete funder $userId")
       }
     }
@@ -528,6 +522,15 @@ class PermissionRequirements(private val user: TerrawareUser) {
     }
   }
 
+  fun deleteOrganizationMedia(organizationId: OrganizationId) {
+    user.recordPermissionChecks {
+      if (!user.canDeleteOrganizationMedia(organizationId)) {
+        readOrganization(organizationId)
+        throw AccessDeniedException("No permission to delete media in organization $organizationId")
+      }
+    }
+  }
+
   fun deleteParticipantProjectSpecies(participantProjectSpeciesId: ParticipantProjectSpeciesId) {
     user.recordPermissionChecks {
       if (!user.canDeleteParticipantProjectSpecies(participantProjectSpeciesId)) {
@@ -535,6 +538,15 @@ class PermissionRequirements(private val user: TerrawareUser) {
         throw AccessDeniedException(
             "No permission to delete participant project species $participantProjectSpeciesId"
         )
+      }
+    }
+  }
+
+  fun deletePlantingSeason(plantingSeasonId: PlantingSeasonId) {
+    user.recordPermissionChecks {
+      if (!user.canDeletePlantingSeason(plantingSeasonId)) {
+        readPlantingSeason(plantingSeasonId)
+        throw AccessDeniedException("No permission to delete planting season $plantingSeasonId")
       }
     }
   }
@@ -613,6 +625,14 @@ class PermissionRequirements(private val user: TerrawareUser) {
     user.recordPermissionChecks {
       if (!user.canDeleteUsers()) {
         throw AccessDeniedException("No permission to delete users")
+      }
+    }
+  }
+
+  fun finishUploadingFileBatch(fileBatchId: FileBatchId) {
+    user.recordPermissionChecks {
+      if (!user.canFinishUploadingFileBatch(fileBatchId)) {
+        throw FileBatchNotFoundException(fileBatchId)
       }
     }
   }
@@ -768,6 +788,15 @@ class PermissionRequirements(private val user: TerrawareUser) {
     }
   }
 
+  fun manageProjectIndicators(projectId: ProjectId) {
+    user.recordPermissionChecks {
+      if (!user.canManageProjectIndicators(projectId)) {
+        readProject(projectId)
+        throw AccessDeniedException("No permission to manage indicators for project $projectId")
+      }
+    }
+  }
+
   fun manageProjectReportConfigs() {
     user.recordPermissionChecks {
       if (!user.canManageProjectReportConfigs()) {
@@ -869,31 +898,6 @@ class PermissionRequirements(private val user: TerrawareUser) {
     user.recordPermissionChecks {
       if (!user.canReadBatch(batchId)) {
         throw BatchNotFoundException(batchId)
-      }
-    }
-  }
-
-  fun readCohort(cohortId: CohortId) {
-    user.recordPermissionChecks {
-      if (!user.canReadCohort(cohortId)) {
-        throw CohortNotFoundException(cohortId)
-      }
-    }
-  }
-
-  fun readCohortProjects(cohortId: CohortId) {
-    user.recordPermissionChecks {
-      if (!user.canReadCohortProjects(cohortId)) {
-        readCohort(cohortId)
-        throw AccessDeniedException("No permission to read projects for cohort $cohortId")
-      }
-    }
-  }
-
-  fun readCohorts() {
-    user.recordPermissionChecks {
-      if (!user.canReadCohorts()) {
-        throw AccessDeniedException("No permission to read cohorts")
       }
     }
   }
@@ -1089,6 +1093,15 @@ class PermissionRequirements(private val user: TerrawareUser) {
     }
   }
 
+  fun readOrganizationMedia(organizationId: OrganizationId) {
+    user.recordPermissionChecks {
+      if (!user.canReadOrganizationMedia(organizationId)) {
+        readOrganization(organizationId)
+        throw AccessDeniedException("No permission to read media in organization $organizationId")
+      }
+    }
+  }
+
   fun readOrganizationUser(organizationId: OrganizationId, userId: UserId) {
     user.recordPermissionChecks {
       if (!user.canReadOrganizationUser(organizationId, userId)) {
@@ -1110,6 +1123,14 @@ class PermissionRequirements(private val user: TerrawareUser) {
     user.recordPermissionChecks {
       if (!user.canReadPlanting(plantingId)) {
         throw PlantingNotFoundException(plantingId)
+      }
+    }
+  }
+
+  fun readPlantingSeason(plantingSeasonId: PlantingSeasonId) {
+    user.recordPermissionChecks {
+      if (!user.canReadPlantingSeason(plantingSeasonId)) {
+        throw PlantingSeasonNotFoundException(plantingSeasonId)
       }
     }
   }
@@ -1159,6 +1180,14 @@ class PermissionRequirements(private val user: TerrawareUser) {
     }
   }
 
+  fun readProjectIndicators(projectId: ProjectId) {
+    user.recordPermissionChecks {
+      if (!user.canReadProjectIndicators(projectId)) {
+        throw AccessDeniedException("No permission to read project indicators")
+      }
+    }
+  }
+
   fun readProjectModules(projectId: ProjectId) {
     user.recordPermissionChecks {
       if (!user.canReadProjectModules(projectId)) {
@@ -1168,10 +1197,19 @@ class PermissionRequirements(private val user: TerrawareUser) {
     }
   }
 
-  fun readProjectReportConfigs() {
+  fun readProjectReportConfigs(projectId: ProjectId? = null) {
     user.recordPermissionChecks {
-      if (!user.canReadProjectReportConfigs()) {
+      if (!user.canReadProjectReportConfigs(projectId)) {
         throw AccessDeniedException("No permission to read project report configurations")
+      }
+    }
+  }
+
+  fun readProjectReports(projectId: ProjectId) {
+    user.recordPermissionChecks {
+      if (!user.canReadProjectReports(projectId)) {
+        readProject(projectId)
+        throw AccessDeniedException("No permission to view reports for project $projectId")
       }
     }
   }
@@ -1346,6 +1384,14 @@ class PermissionRequirements(private val user: TerrawareUser) {
     user.recordPermissionChecks {
       if (!user.canReadWithdrawal(withdrawalId)) {
         throw WithdrawalNotFoundException(withdrawalId)
+      }
+    }
+  }
+
+  fun readWithdrawalCustomPurposes(organizationId: OrganizationId) {
+    user.recordPermissionChecks {
+      if (!user.canReadWithdrawalCustomPurposes(organizationId)) {
+        throw OrganizationNotFoundException(organizationId)
       }
     }
   }
@@ -1571,15 +1617,6 @@ class PermissionRequirements(private val user: TerrawareUser) {
     }
   }
 
-  fun updateCohort(cohortId: CohortId) {
-    user.recordPermissionChecks {
-      if (!user.canUpdateCohort(cohortId)) {
-        readCohort(cohortId)
-        throw AccessDeniedException("No permission to update cohort $cohortId")
-      }
-    }
-  }
-
   fun updateDefaultVoters() {
     user.recordPermissionChecks {
       if (!user.canUpdateDefaultVoters()) {
@@ -1626,6 +1663,7 @@ class PermissionRequirements(private val user: TerrawareUser) {
   fun updateDocument(documentId: DocumentId) {
     user.recordPermissionChecks {
       if (!user.canUpdateDocument(documentId)) {
+        readDocument(documentId)
         throw AccessDeniedException("No permission to update document")
       }
     }
@@ -1670,6 +1708,7 @@ class PermissionRequirements(private val user: TerrawareUser) {
   fun updateFundingEntityUsers(fundingEntityId: FundingEntityId) {
     user.recordPermissionChecks {
       if (!user.canUpdateFundingEntityUsers(fundingEntityId)) {
+        readFundingEntity(fundingEntityId)
         throw AccessDeniedException("No permission to update funding entity users")
       }
     }
@@ -1739,6 +1778,26 @@ class PermissionRequirements(private val user: TerrawareUser) {
     }
   }
 
+  fun updateOrganizationLocation(organizationId: OrganizationId) {
+    user.recordPermissionChecks {
+      if (!user.canUpdateOrganizationLocation(organizationId)) {
+        readOrganization(organizationId)
+        throw AccessDeniedException(
+            "No permission to update location of organization $organizationId"
+        )
+      }
+    }
+  }
+
+  fun updateOrganizationMedia(organizationId: OrganizationId) {
+    user.recordPermissionChecks {
+      if (!user.canUpdateOrganizationMedia(organizationId)) {
+        readOrganization(organizationId)
+        throw AccessDeniedException("No permission to update media in organization $organizationId")
+      }
+    }
+  }
+
   fun updateParticipantProjectSpecies(participantProjectSpeciesId: ParticipantProjectSpeciesId) {
     user.recordPermissionChecks {
       if (!user.canUpdateParticipantProjectSpecies(participantProjectSpeciesId)) {
@@ -1746,6 +1805,15 @@ class PermissionRequirements(private val user: TerrawareUser) {
         throw AccessDeniedException(
             "No permission to update participant project species $participantProjectSpeciesId"
         )
+      }
+    }
+  }
+
+  fun updatePlantingSeason(plantingSeasonId: PlantingSeasonId) {
+    user.recordPermissionChecks {
+      if (!user.canUpdatePlantingSeason(plantingSeasonId)) {
+        readPlantingSeason(plantingSeasonId)
+        throw AccessDeniedException("No permission to update planting season $plantingSeasonId")
       }
     }
   }
@@ -1775,6 +1843,15 @@ class PermissionRequirements(private val user: TerrawareUser) {
       if (!user.canUpdateProject(projectId)) {
         readProject(projectId)
         throw AccessDeniedException("No permission to update project $projectId")
+      }
+    }
+  }
+
+  fun updateProjectLocation(projectId: ProjectId) {
+    user.recordPermissionChecks {
+      if (!user.canUpdateProjectLocation(projectId)) {
+        readProject(projectId)
+        throw AccessDeniedException("No permission to update location of project $projectId")
       }
     }
   }
@@ -1968,6 +2045,20 @@ class PermissionRequirements(private val user: TerrawareUser) {
       if (!user.canUpdateUserInternalInterests(userId)) {
         readUser(userId)
         throw AccessDeniedException("No permission to update internal interests for user $userId")
+      }
+    }
+  }
+
+  fun updateWithdrawalCustomPurpose(
+      customPurposeId: WithdrawalCustomPurposeId,
+      organizationId: OrganizationId,
+  ) {
+    user.recordPermissionChecks {
+      if (!user.canUpdateWithdrawalCustomPurpose(customPurposeId)) {
+        if (!user.canReadWithdrawalCustomPurposes(organizationId)) {
+          throw WithdrawalCustomPurposeNotFoundException(customPurposeId)
+        }
+        throw AccessDeniedException("No permission to update custom purpose $customPurposeId")
       }
     }
   }

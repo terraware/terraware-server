@@ -3,12 +3,14 @@ package com.terraformation.backend.tracking.model
 import com.terraformation.backend.db.StableId
 import com.terraformation.backend.db.tracking.MonitoringPlotId
 import com.terraformation.backend.db.tracking.ObservationId
+import com.terraformation.backend.db.tracking.ObservationState
 import com.terraformation.backend.db.tracking.SubstratumId
 import com.terraformation.backend.util.calculateAreaHectares
 import com.terraformation.backend.util.differenceNullable
 import com.terraformation.backend.util.equalsIgnoreScale
 import java.math.BigDecimal
 import java.time.Instant
+import java.time.LocalDate
 import org.locationtech.jts.geom.MultiPolygon
 
 data class SubstratumModel<SSID : SubstratumId?>(
@@ -16,10 +18,17 @@ data class SubstratumModel<SSID : SubstratumId?>(
     val boundary: MultiPolygon,
     val id: SSID,
     val fullName: String,
+    val latestBaselineSurveyDate: LocalDate? = null,
+    val latestBaselineSurveyId: ObservationId? = null,
+    val latestBaselineSurveyStatus: ObservationState? = null,
     /** The time of the latest observation, if the substratum has completed observations */
     val latestObservationCompletedTime: Instant? = null,
     /** The ID of the latest observation, if the substratum has completed observations */
     val latestObservationId: ObservationId? = null,
+    /**
+     * The number of plots in the latest observation, if the substratum has completed observations
+     */
+    val latestObservationNumPlots: Int? = null,
     val monitoringPlots: List<MonitoringPlotModel> = emptyList(),
     val name: String,
     val observedTime: Instant? = null,
@@ -27,7 +36,9 @@ data class SubstratumModel<SSID : SubstratumId?>(
     val stableId: StableId,
 ) {
   fun findMonitoringPlot(monitoringPlotId: MonitoringPlotId): MonitoringPlotModel? =
-      monitoringPlots.find { it.id == monitoringPlotId }
+      monitoringPlots.find {
+        it.id == monitoringPlotId
+      }
 
   fun equals(other: Any?, tolerance: Double): Boolean {
     return other is SubstratumModel<*> &&

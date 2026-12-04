@@ -1,11 +1,11 @@
 package com.terraformation.backend.nursery.db
 
 import com.terraformation.backend.RunsAsUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.TestEventPublisher
 import com.terraformation.backend.assertJsonEquals
-import com.terraformation.backend.customer.db.ParentStore
+import com.terraformation.backend.customer.db.ParentFetcher
 import com.terraformation.backend.customer.db.UserStore
+import com.terraformation.backend.customer.db.WithdrawalCustomPurposeHelper
 import com.terraformation.backend.db.DatabaseTest
 import com.terraformation.backend.db.IdentifierGenerator
 import com.terraformation.backend.db.default_schema.FacilityId
@@ -19,9 +19,13 @@ import com.terraformation.backend.db.default_schema.UploadStatus
 import com.terraformation.backend.db.default_schema.UploadType
 import com.terraformation.backend.db.default_schema.tables.pojos.SpeciesRow
 import com.terraformation.backend.db.default_schema.tables.records.UploadProblemsRecord
+import com.terraformation.backend.db.default_schema.tables.references.FACILITIES
 import com.terraformation.backend.db.nursery.BatchId
+import com.terraformation.backend.db.nursery.BatchStage
+import com.terraformation.backend.db.nursery.tables.pojos.BatchStageDetailsRow
 import com.terraformation.backend.db.nursery.tables.pojos.BatchSubLocationsRow
 import com.terraformation.backend.db.nursery.tables.pojos.BatchesRow
+import com.terraformation.backend.db.nursery.tables.records.BatchStageDetailsRecord
 import com.terraformation.backend.db.nursery.tables.references.BATCHES
 import com.terraformation.backend.file.FileStore
 import com.terraformation.backend.file.SizedInputStream
@@ -32,13 +36,16 @@ import com.terraformation.backend.i18n.Messages
 import com.terraformation.backend.i18n.use
 import com.terraformation.backend.mapTo1IndexedIds
 import com.terraformation.backend.mockUser
+import com.terraformation.backend.plantingmanagement.db.SeasonHelper
 import com.terraformation.backend.species.db.SpeciesStore
 import io.mockk.CapturingSlot
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.ZoneOffset
+import java.time.ZonedDateTime
 import java.util.Locale
 import java.util.UUID
 import org.jobrunr.jobs.JobId
@@ -51,7 +58,7 @@ import org.junit.jupiter.api.Test
 internal class BatchImporterTest : DatabaseTest(), RunsAsUser {
   override val user = mockUser()
 
-  private val clock = TestClock()
+  private val eventPublisher = TestEventPublisher()
   private val fileStore: FileStore = mockk()
   private val scheduler: JobScheduler = mockk()
   private val uploadService: UploadService = mockk()
@@ -66,21 +73,24 @@ internal class BatchImporterTest : DatabaseTest(), RunsAsUser {
         batchWithdrawalsDao,
         clock,
         dslContext,
-        TestEventPublisher(),
+        eventPublisher,
         facilitiesDao,
         IdentifierGenerator(clock, dslContext),
-        parentStore,
+        parentFetcher,
         projectsDao,
+        SeasonHelper(dslContext),
         subLocationsDao,
+        WithdrawalCustomPurposeHelper(clock, dslContext, ParentFetcher(dslContext)),
         nurseryWithdrawalsDao,
     )
   }
   private val messages = Messages()
-  private val parentStore: ParentStore by lazy { ParentStore(dslContext) }
+  private val parentFetcher: ParentFetcher by lazy { ParentFetcher(dslContext) }
   private val speciesStore: SpeciesStore by lazy {
     SpeciesStore(
         clock,
         dslContext,
+        eventPublisher,
         speciesDao,
         speciesEcosystemTypesDao,
         speciesGrowthFormsDao,
@@ -94,10 +104,11 @@ internal class BatchImporterTest : DatabaseTest(), RunsAsUser {
   private val importer: BatchImporter by lazy {
     BatchImporter(
         batchStore,
+        clock,
         dslContext,
         fileStore,
         messages,
-        parentStore,
+        parentFetcher,
         scheduler,
         speciesStore,
         subLocationsDao,
@@ -164,76 +175,130 @@ internal class BatchImporterTest : DatabaseTest(), RunsAsUser {
             ),
         ),
         listOf(
-            BatchesRow(
+            (BatchesRow(
                 addedDate = LocalDate.of(2022, 1, 1),
-                activeGrowthQuantity = 2,
                 batchNumber = "23-2-1-001",
                 createdBy = user.userId,
                 createdTime = clock.instant,
                 facilityId = facilityId,
-                germinatingQuantity = 1,
-                hardeningOffQuantity = 0,
                 id = BatchId(1),
-                latestObservedActiveGrowthQuantity = 2,
-                latestObservedGerminatingQuantity = 1,
-                latestObservedHardeningOffQuantity = 0,
-                latestObservedReadyQuantity = 4,
                 latestObservedTime =
                     LocalDate.of(2022, 1, 1).atStartOfDay(ZoneOffset.UTC).toInstant(),
                 lossRate = 0,
                 modifiedBy = user.userId,
                 modifiedTime = clock.instant,
                 organizationId = organizationId,
-                readyQuantity = 4,
                 speciesId = SpeciesId(1),
                 version = 1,
-            ),
-            BatchesRow(
+            ) to
+                listOf(
+                    BatchStageDetailsRow(
+                        batchId = BatchId(1),
+                        stageId = BatchStage.Germinating,
+                        quantity = 1,
+                        latestObservedQuantity = 1,
+                    ),
+                    BatchStageDetailsRow(
+                        batchId = BatchId(1),
+                        stageId = BatchStage.ActiveGrowth,
+                        quantity = 2,
+                        latestObservedQuantity = 2,
+                    ),
+                    BatchStageDetailsRow(
+                        batchId = BatchId(1),
+                        stageId = BatchStage.HardeningOff,
+                        quantity = 0,
+                        latestObservedQuantity = 0,
+                    ),
+                    BatchStageDetailsRow(
+                        batchId = BatchId(1),
+                        stageId = BatchStage.Ready,
+                        quantity = 4,
+                        latestObservedQuantity = 4,
+                    ),
+                )),
+            (BatchesRow(
                 addedDate = LocalDate.of(2022, 1, 2),
-                activeGrowthQuantity = 0,
                 batchNumber = "23-2-1-002",
                 createdBy = user.userId,
                 createdTime = clock.instant,
                 facilityId = facilityId,
-                germinatingQuantity = 0,
-                hardeningOffQuantity = 0,
                 id = BatchId(2),
-                latestObservedActiveGrowthQuantity = 0,
-                latestObservedGerminatingQuantity = 0,
-                latestObservedHardeningOffQuantity = 0,
-                latestObservedReadyQuantity = 0,
                 latestObservedTime =
                     LocalDate.of(2022, 1, 2).atStartOfDay(ZoneOffset.UTC).toInstant(),
                 modifiedBy = user.userId,
                 modifiedTime = clock.instant,
                 organizationId = organizationId,
-                readyQuantity = 0,
                 speciesId = SpeciesId(2),
                 version = 1,
-            ),
-            BatchesRow(
+            ) to
+                listOf(
+                    BatchStageDetailsRow(
+                        batchId = BatchId(2),
+                        stageId = BatchStage.Germinating,
+                        quantity = 0,
+                        latestObservedQuantity = 0,
+                    ),
+                    BatchStageDetailsRow(
+                        batchId = BatchId(2),
+                        stageId = BatchStage.ActiveGrowth,
+                        quantity = 0,
+                        latestObservedQuantity = 0,
+                    ),
+                    BatchStageDetailsRow(
+                        batchId = BatchId(2),
+                        stageId = BatchStage.HardeningOff,
+                        quantity = 0,
+                        latestObservedQuantity = 0,
+                    ),
+                    BatchStageDetailsRow(
+                        batchId = BatchId(2),
+                        stageId = BatchStage.Ready,
+                        quantity = 0,
+                        latestObservedQuantity = 0,
+                    ),
+                )),
+            (BatchesRow(
                 addedDate = LocalDate.of(2022, 1, 3),
-                activeGrowthQuantity = 0,
                 batchNumber = "23-2-1-003",
                 createdBy = user.userId,
                 createdTime = clock.instant,
                 facilityId = facilityId,
-                germinatingQuantity = 0,
-                hardeningOffQuantity = 0,
                 id = BatchId(3),
-                latestObservedActiveGrowthQuantity = 0,
-                latestObservedGerminatingQuantity = 0,
-                latestObservedHardeningOffQuantity = 0,
-                latestObservedReadyQuantity = 0,
                 latestObservedTime =
                     LocalDate.of(2022, 1, 3).atStartOfDay(ZoneOffset.UTC).toInstant(),
                 modifiedBy = user.userId,
                 modifiedTime = clock.instant,
                 organizationId = organizationId,
-                readyQuantity = 0,
                 speciesId = SpeciesId(1),
                 version = 1,
-            ),
+            ) to
+                listOf(
+                    BatchStageDetailsRow(
+                        batchId = BatchId(3),
+                        stageId = BatchStage.Germinating,
+                        quantity = 0,
+                        latestObservedQuantity = 0,
+                    ),
+                    BatchStageDetailsRow(
+                        batchId = BatchId(3),
+                        stageId = BatchStage.ActiveGrowth,
+                        quantity = 0,
+                        latestObservedQuantity = 0,
+                    ),
+                    BatchStageDetailsRow(
+                        batchId = BatchId(3),
+                        stageId = BatchStage.HardeningOff,
+                        quantity = 0,
+                        latestObservedQuantity = 0,
+                    ),
+                    BatchStageDetailsRow(
+                        batchId = BatchId(3),
+                        stageId = BatchStage.Ready,
+                        quantity = 0,
+                        latestObservedQuantity = 0,
+                    ),
+                )),
         ),
         listOf(
             BatchSubLocationsRow(
@@ -269,30 +334,48 @@ internal class BatchImporterTest : DatabaseTest(), RunsAsUser {
             ),
         ),
         listOf(
-            BatchesRow(
+            (BatchesRow(
                 addedDate = LocalDate.of(2022, 1, 1),
-                activeGrowthQuantity = 2,
                 batchNumber = "23-2-1-001",
                 createdBy = user.userId,
                 createdTime = clock.instant,
                 facilityId = facilityId,
-                germinatingQuantity = 123456,
-                hardeningOffQuantity = 0,
                 id = BatchId(1),
-                latestObservedActiveGrowthQuantity = 2,
-                latestObservedGerminatingQuantity = 123456,
-                latestObservedHardeningOffQuantity = 0,
-                latestObservedReadyQuantity = 3,
                 latestObservedTime =
                     LocalDate.of(2022, 1, 1).atStartOfDay(ZoneOffset.UTC).toInstant(),
                 lossRate = 0,
                 modifiedBy = user.userId,
                 modifiedTime = clock.instant,
                 organizationId = organizationId,
-                readyQuantity = 3,
                 speciesId = SpeciesId(1),
                 version = 1,
-            ),
+            ) to
+                listOf(
+                    BatchStageDetailsRow(
+                        batchId = BatchId(1),
+                        stageId = BatchStage.Germinating,
+                        quantity = 123456,
+                        latestObservedQuantity = 123456,
+                    ),
+                    BatchStageDetailsRow(
+                        batchId = BatchId(1),
+                        stageId = BatchStage.ActiveGrowth,
+                        quantity = 2,
+                        latestObservedQuantity = 2,
+                    ),
+                    BatchStageDetailsRow(
+                        batchId = BatchId(1),
+                        stageId = BatchStage.HardeningOff,
+                        quantity = 0,
+                        latestObservedQuantity = 0,
+                    ),
+                    BatchStageDetailsRow(
+                        batchId = BatchId(1),
+                        stageId = BatchStage.Ready,
+                        quantity = 3,
+                        latestObservedQuantity = 3,
+                    ),
+                )),
         ),
         listOf(
             BatchSubLocationsRow(
@@ -330,6 +413,40 @@ internal class BatchImporterTest : DatabaseTest(), RunsAsUser {
   }
 
   @Test
+  fun `uses nursery time zone to determine if added date is in the future`() {
+    // It's 2023-01-01 on the server but 2023-01-02 at the nursery.
+    dslContext.update(FACILITIES).set(FACILITIES.TIME_ZONE, ZoneId.of("Asia/Tokyo")).execute()
+
+    clock.instant = ZonedDateTime.of(2023, 1, 1, 19, 0, 0, 0, ZoneOffset.UTC).toInstant()
+
+    val uploadId =
+        insertBatchUpload(
+            headerAnd(
+                "Species name,,1,1,1,2023-01-01,\n" +
+                    "Species name,,1,1,1,2023-01-02,\n" +
+                    "Species name,,1,1,1,2023-01-03,\n"
+            ),
+            UploadStatus.AwaitingValidation,
+        )
+
+    importer.validateCsv(uploadId)
+
+    assertTableEquals(
+        UploadProblemsRecord(
+            isError = true,
+            field = "Date Added",
+            message = messages.csvDateAddedInFuture(),
+            position = 4,
+            typeId = UploadProblemType.MalformedValue,
+            uploadId = uploadId,
+            value = "2023-01-03",
+        )
+    )
+
+    assertStatus(UploadStatus.Invalid)
+  }
+
+  @Test
   fun `uses new name if a species has been renamed`() {
     val speciesId = insertSpecies(scientificName = "New name", initialScientificName = "Old name")
     val uploadId = insertBatchUpload(headerAnd("Old name,,,,,2022-01-01,"))
@@ -358,7 +475,7 @@ internal class BatchImporterTest : DatabaseTest(), RunsAsUser {
       filename: String,
       locale: Locale,
       expectedSpecies: List<SpeciesRow>,
-      expectedBatches: List<BatchesRow>,
+      expectedBatches: List<Pair<BatchesRow, List<BatchStageDetailsRow>>>,
       expectedSubLocations: List<BatchSubLocationsRow> = emptyList(),
   ) {
     val csvContent =
@@ -405,9 +522,31 @@ internal class BatchImporterTest : DatabaseTest(), RunsAsUser {
     )
 
     assertJsonEquals(
-        expectedBatches.map { it.copy(id = null, speciesId = mappedSpeciesIds[it.speciesId]) },
+        expectedBatches.map { (batch, _) ->
+          batch.copy(id = null, speciesId = mappedSpeciesIds[batch.speciesId])
+        },
         actualBatches.map { it.copy(id = null) },
         "Imported batches",
+    )
+
+    assertTableEquals(
+        expectedBatches.flatMap { (batch, quantities) ->
+          quantities.map {
+            BatchStageDetailsRecord(
+                it.copy(
+                    batchId = mappedBatchIds[it.batchId],
+                    countedQuantity = if (it.stageId == BatchStage.ActiveGrowth) 0 else it.quantity,
+                    countedSeedlingDays = 0.0,
+                    finishedQuantity = 0.0,
+                    finishedSeedlingDays = 0.0,
+                    openSeedlingDays = 0.0,
+                    timeInStageAsOf = batch.addedDate!!.atStartOfDay(ZoneOffset.UTC).toInstant(),
+                    timeInStageCleared = false,
+                )
+            )
+          }
+        },
+        message = "Imported stage quantities",
     )
 
     assertJsonEquals(

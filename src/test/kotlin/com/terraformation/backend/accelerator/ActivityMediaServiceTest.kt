@@ -1,15 +1,15 @@
 package com.terraformation.backend.accelerator
 
 import com.terraformation.backend.RunsAsDatabaseUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.TestEventPublisher
 import com.terraformation.backend.accelerator.db.ActivityMediaStore
 import com.terraformation.backend.accelerator.db.ActivityNotFoundException
+import com.terraformation.backend.accelerator.db.CannotDeleteObservationActivityMediaException
 import com.terraformation.backend.accelerator.event.ActivityDeletionStartedEvent
 import com.terraformation.backend.assertGeometryEquals
 import com.terraformation.backend.assertIsEventListener
 import com.terraformation.backend.assertSetEquals
-import com.terraformation.backend.customer.db.ParentStore
+import com.terraformation.backend.customer.db.ParentFetcher
 import com.terraformation.backend.customer.event.OrganizationDeletionStartedEvent
 import com.terraformation.backend.customer.event.ProjectDeletionStartedEvent
 import com.terraformation.backend.customer.model.TerrawareUser
@@ -24,7 +24,6 @@ import com.terraformation.backend.db.default_schema.FileId
 import com.terraformation.backend.db.default_schema.OrganizationId
 import com.terraformation.backend.db.default_schema.ProjectId
 import com.terraformation.backend.db.default_schema.Role
-import com.terraformation.backend.db.default_schema.UserId
 import com.terraformation.backend.file.FileService
 import com.terraformation.backend.file.InMemoryFileStore
 import com.terraformation.backend.file.SizedInputStream
@@ -55,7 +54,6 @@ import org.locationtech.jts.geom.Point
 internal class ActivityMediaServiceTest : DatabaseTest(), RunsAsDatabaseUser {
   override lateinit var user: TerrawareUser
 
-  private val clock = TestClock()
   private val eventPublisher = TestEventPublisher()
   private val fileStore = InMemoryFileStore()
   private val muxService: MuxService = mockk()
@@ -76,9 +74,10 @@ internal class ActivityMediaServiceTest : DatabaseTest(), RunsAsDatabaseUser {
     ActivityMediaService(
         ActivityMediaStore(clock, dslContext, eventPublisher),
         clock,
+        dslContext,
         fileService,
         muxService,
-        ParentStore(dslContext),
+        ParentFetcher(dslContext),
         thumbnailService,
     )
   }
@@ -88,16 +87,14 @@ internal class ActivityMediaServiceTest : DatabaseTest(), RunsAsDatabaseUser {
   private val pngMetadata = NewFileMetadata("image/png", "test.png", null, 95L, null)
 
   private lateinit var activityId: ActivityId
-  private lateinit var createdBy: UserId
   private lateinit var organizationId: OrganizationId
   private lateinit var projectId: ProjectId
 
   @BeforeEach
   fun setUp() {
-    createdBy = insertUser()
     organizationId = insertOrganization()
     projectId = insertProject(organizationId)
-    activityId = insertActivity(createdBy = createdBy, projectId = projectId)
+    activityId = insertActivity(projectId = projectId)
 
     insertOrganizationUser(role = Role.Admin)
   }
@@ -372,6 +369,24 @@ internal class ActivityMediaServiceTest : DatabaseTest(), RunsAsDatabaseUser {
       val fileId = storeMedia("pixel.png", pngMetadata)
 
       assertThrows<FileNotFoundException> { service.deleteMedia(otherActivityId, fileId) }
+    }
+
+    @Test
+    fun `throws exception if activity is an observation`() {
+      insertPlantingSite()
+      insertStratum()
+      insertSubstratum()
+      insertMonitoringPlot()
+      insertObservation()
+      insertObservationPlot()
+      insertActivityObservation()
+      val fileId = insertFile()
+      insertActivityMediaFile()
+      insertObservationMediaFile()
+
+      assertThrows<CannotDeleteObservationActivityMediaException> {
+        service.deleteMedia(activityId, fileId)
+      }
     }
 
     @Test

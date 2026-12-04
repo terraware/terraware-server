@@ -1,19 +1,25 @@
 package com.terraformation.backend.tracking.db
 
 import com.terraformation.backend.RunsAsUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.TestEventPublisher
 import com.terraformation.backend.TestSingletons
-import com.terraformation.backend.customer.db.ParentStore
+import com.terraformation.backend.customer.db.ParentFetcher
 import com.terraformation.backend.db.DatabaseTest
+import com.terraformation.backend.db.EntityLocker
 import com.terraformation.backend.db.IdentifierGenerator
 import com.terraformation.backend.db.default_schema.OrganizationId
+import com.terraformation.backend.db.tracking.ObservationType
+import com.terraformation.backend.db.tracking.PlotSelectionMode
+import com.terraformation.backend.db.tracking.tables.records.StratumPlotSelectionParametersRecord
+import com.terraformation.backend.db.tracking.tables.references.STRATUM_PLOT_SELECTION_PARAMETERS
 import com.terraformation.backend.mockUser
 import com.terraformation.backend.tracking.ShapefileGenerator
 import com.terraformation.backend.tracking.model.MONITORING_PLOT_SIZE_INT
 import com.terraformation.backend.tracking.model.PlantingSiteValidationFailure
 import com.terraformation.backend.tracking.model.Shapefile
+import com.terraformation.backend.util.GeometrySimplifier
 import io.mockk.every
+import io.mockk.mockk
 import java.math.BigDecimal
 import kotlin.io.path.Path
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -30,19 +36,20 @@ import org.springframework.security.access.AccessDeniedException
 internal class PlantingSiteImporterTest : DatabaseTest(), RunsAsUser {
   override val user = mockUser()
 
-  private val clock = TestClock()
   private val eventPublisher = TestEventPublisher()
+  private val mockGeometrySimplifier = mockk<GeometrySimplifier>()
   private val importer: PlantingSiteImporter by lazy {
     PlantingSiteImporter(
         PlantingSiteStore(
             clock,
             TestSingletons.countryDetector,
             dslContext,
+            EntityLocker(dslContext),
             eventPublisher,
+            mockGeometrySimplifier,
             IdentifierGenerator(clock, dslContext),
             monitoringPlotsDao,
-            ParentStore(dslContext),
-            plantingSeasonsDao,
+            ParentFetcher(dslContext),
             plantingSitesDao,
             eventPublisher,
             strataDao,
@@ -57,6 +64,8 @@ internal class PlantingSiteImporterTest : DatabaseTest(), RunsAsUser {
 
   @BeforeEach
   fun setUp() {
+    every { mockGeometrySimplifier.simplify(any(), any()) } answers { firstArg() }
+
     every { user.canCreatePlantingSite(any()) } returns true
     every { user.canReadPlantingSite(any()) } returns true
 
@@ -109,9 +118,71 @@ internal class PlantingSiteImporterTest : DatabaseTest(), RunsAsUser {
 
       importer.import("site", null, organizationId, listOf(Shapefile(listOf(substratumFeature))))
 
-      val strataRow = strataDao.findAll().first()
-      assertEquals(expectedPermanent, strataRow.numPermanentPlots, "Permanent plots")
-      assertEquals(expectedTemporary, strataRow.numTemporaryPlots, "Temporary plots")
+      val counts =
+          dslContext
+              .selectFrom(STRATUM_PLOT_SELECTION_PARAMETERS)
+              .fetchMap(STRATUM_PLOT_SELECTION_PARAMETERS.OBSERVATION_TYPE_ID)
+      assertEquals(
+          expectedPermanent,
+          counts.getValue(ObservationType.Monitoring).numPermanentPlots,
+          "Permanent plots",
+      )
+      assertEquals(
+          expectedTemporary,
+          counts.getValue(ObservationType.Monitoring).numTemporaryPlots,
+          "Temporary plots",
+      )
+      assertEquals(
+          expectedPermanent + expectedTemporary,
+          counts.getValue(ObservationType.BaselineSurvey).numTemporaryPlots,
+          "Baseline temporary plots",
+      )
+    }
+
+    @CsvSource("15,4,19", "5,,15", "15,,25", ",4,36", ",0,32", ",,42")
+    @ParameterizedTest
+    fun `baseline plots use total explicit counts or calculated defaults`(
+        permanent: Int?,
+        temporary: Int?,
+        expected: Int,
+    ) {
+      val gen = ShapefileGenerator()
+      val feature =
+          gen.substratumFeature(
+              gen.multiRectangle(0 to 0, 100 to 100),
+              errorMargin = BigDecimal(70),
+              studentsT = BigDecimal("1.7"),
+              variance = BigDecimal(70000),
+              permanentPlots = permanent,
+              temporaryPlots = temporary,
+          )
+
+      val shapefiles = listOf(Shapefile(listOf(feature)))
+      val site = importer.shapefilesToModel(shapefiles, "site", null, organizationId)
+      importer.import("site", null, organizationId, shapefiles)
+
+      assertEquals(
+          expected,
+          dslContext
+              .fetchSingle(
+                  STRATUM_PLOT_SELECTION_PARAMETERS,
+                  STRATUM_PLOT_SELECTION_PARAMETERS.OBSERVATION_TYPE_ID.eq(
+                      ObservationType.BaselineSurvey
+                  ),
+              )
+              .numTemporaryPlots,
+          "Persisted baseline temporary plots",
+      )
+      assertEquals(
+          0,
+          site.strata.single().baselinePlotCounts.numPermanentPlots,
+          "Baseline permanent plots",
+      )
+      assertEquals(
+          expected,
+          site.strata.single().baselinePlotCounts.numTemporaryPlots,
+          "Baseline temporary plots",
+      )
     }
 
     @Test
@@ -141,9 +212,13 @@ internal class PlantingSiteImporterTest : DatabaseTest(), RunsAsUser {
 
       importer.import("site", null, organizationId, listOf(Shapefile(substratumFeatures)))
 
-      val strataRow = strataDao.findAll().first()
-      assertEquals(32, strataRow.numPermanentPlots, "Permanent plots")
-      assertEquals(10, strataRow.numTemporaryPlots, "Temporary plots")
+      val counts =
+          dslContext.fetchSingle(
+              STRATUM_PLOT_SELECTION_PARAMETERS,
+              STRATUM_PLOT_SELECTION_PARAMETERS.OBSERVATION_TYPE_ID.eq(ObservationType.Monitoring),
+          )
+      assertEquals(32, counts.numPermanentPlots, "Permanent plots")
+      assertEquals(10, counts.numTemporaryPlots, "Temporary plots")
     }
 
     @Test
@@ -163,9 +238,21 @@ internal class PlantingSiteImporterTest : DatabaseTest(), RunsAsUser {
 
       importer.import("site", null, organizationId, listOf(Shapefile(substratumFeatures)))
 
-      val strataRow = strataDao.findAll().first()
-      assertEquals(15, strataRow.numPermanentPlots, "Permanent plots")
-      assertEquals(4, strataRow.numTemporaryPlots, "Temporary plots")
+      val stratumId = strataDao.findAll().single().id!!
+      assertTableEquals(
+          ObservationType.entries.map { type ->
+            StratumPlotSelectionParametersRecord(
+                stratumId = stratumId,
+                observationTypeId = type,
+                plotSelectionModeId = PlotSelectionMode.Custom,
+                errorMargin = BigDecimal(70),
+                numPermanentPlots = if (type == ObservationType.BaselineSurvey) 0 else 15,
+                numTemporaryPlots = if (type == ObservationType.BaselineSurvey) 19 else 4,
+                studentsT = BigDecimal(1.7),
+                variance = BigDecimal(70000),
+            )
+          }
+      )
     }
   }
 

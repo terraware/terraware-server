@@ -8,6 +8,7 @@ import com.terraformation.backend.api.ApiResponse404
 import com.terraformation.backend.api.ApiResponse409
 import com.terraformation.backend.api.SeedBankAppEndpoint
 import com.terraformation.backend.api.SuccessResponsePayload
+import com.terraformation.backend.api.UtcDefaultInstantDeserializer
 import com.terraformation.backend.customer.db.FacilityStore
 import com.terraformation.backend.db.default_schema.FacilityId
 import com.terraformation.backend.db.default_schema.ProjectId
@@ -37,6 +38,7 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
+import tools.jackson.databind.annotation.JsonDeserialize
 
 @RequestMapping("/api/v2/seedbank/accessions")
 @RestController
@@ -169,6 +171,8 @@ data class AccessionPayloadV2(
     val active: AccessionActive,
     val bagNumbers: Set<String>?,
     val collectedDate: LocalDate?,
+    @Schema(description = "Date and time the seeds were collected.") //
+    val collectedTime: Instant?,
     val collectionSiteCity: String? = null,
     val collectionSiteCoordinates: Set<Geolocation>?,
     val collectionSiteCountryCode: String? = null,
@@ -185,7 +189,7 @@ data class AccessionPayloadV2(
             "Estimated number of seeds remaining. Absent if there isn't enough " +
                 "information to calculate an estimate."
     )
-    val estimatedCount: Int?,
+    val estimatedCount: Long?,
     @Schema(
         description =
             "Estimated weight of seeds remaining. Absent if there isn't enough " +
@@ -257,7 +261,7 @@ data class AccessionPayloadV2(
             "Total number of seeds withdrawn. If withdrawals are measured by weight, this is an " +
                 "estimate based on the accession's subset count and weight."
     )
-    val totalWithdrawnCount: Int?,
+    val totalWithdrawnCount: Long?,
     @Schema(
         description =
             "Total weight of seeds withdrawn. If withdrawals are measured by seed " +
@@ -277,6 +281,7 @@ data class AccessionPayloadV2(
       active = model.active,
       bagNumbers = model.bagNumbers.orNull(),
       collectedDate = model.collectedDate,
+      collectedTime = model.collectedTime,
       collectionSiteCity = model.collectionSiteCity,
       collectionSiteCoordinates = model.geolocations.orNull(),
       collectionSiteCountryCode = model.collectionSiteCountryCode,
@@ -322,8 +327,12 @@ data class AccessionPayloadV2(
 // Mark all fields as write-only in the schema
 @JsonAutoDetect(getterVisibility = JsonAutoDetect.Visibility.NONE)
 data class CreateAccessionRequestPayloadV2(
-    val bagNumbers: Set<String>? = null,
+    val bagNumbers: Set<String?>? = null,
+    @Schema(description = "Will be derived from collectedTime if present.", deprecated = true)
     val collectedDate: LocalDate? = null,
+    @JsonDeserialize(using = UtcDefaultInstantDeserializer::class)
+    @Schema(description = "Date and time the seeds were collected.")
+    val collectedTime: Instant? = null,
     val collectionSiteCity: String? = null,
     val collectionSiteCoordinates: Set<Geolocation>? = null,
     val collectionSiteCountryCode: String? = null,
@@ -347,9 +356,10 @@ data class CreateAccessionRequestPayloadV2(
 ) {
   fun toModel(clock: Clock): AccessionModel {
     return AccessionModel(
-        bagNumbers = bagNumbers.orEmpty(),
+        bagNumbers = bagNumbers.orEmpty().filterNotNull().toSet(),
         clock = clock,
         collectedDate = collectedDate,
+        collectedTime = collectedTime,
         collectionSiteCity = collectionSiteCity,
         collectionSiteCountryCode = collectionSiteCountryCode,
         collectionSiteCountrySubdivision = collectionSiteCountrySubdivision,
@@ -375,8 +385,11 @@ data class CreateAccessionRequestPayloadV2(
 
 @JsonAutoDetect(getterVisibility = JsonAutoDetect.Visibility.NONE)
 data class UpdateAccessionRequestPayloadV2(
-    val bagNumbers: Set<String>? = null,
+    val bagNumbers: Set<String?>? = null,
+    @Schema(description = "Will be derived from collectedTime if present.", deprecated = true)
     val collectedDate: LocalDate? = null,
+    @Schema(description = "Date and time the seeds were collected.")
+    val collectedTime: Instant? = null,
     val collectionSiteCity: String? = null,
     val collectionSiteCoordinates: Set<Geolocation>? = null,
     val collectionSiteCountryCode: String? = null,
@@ -416,8 +429,9 @@ data class UpdateAccessionRequestPayloadV2(
 ) {
   fun applyToModel(model: AccessionModel): AccessionModel =
       model.copy(
-          bagNumbers = bagNumbers.orEmpty(),
+          bagNumbers = bagNumbers.orEmpty().filterNotNull().toSet(),
           collectedDate = collectedDate,
+          collectedTime = collectedTime,
           collectionSiteCity = collectionSiteCity,
           collectionSiteCountryCode = collectionSiteCountryCode,
           collectionSiteCountrySubdivision = collectionSiteCountrySubdivision,

@@ -1,10 +1,7 @@
 package com.terraformation.backend.customer.db
 
 import com.terraformation.backend.RunsAsDatabaseUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.TestEventPublisher
-import com.terraformation.backend.accelerator.event.CohortProjectAddedEvent
-import com.terraformation.backend.accelerator.event.CohortProjectRemovedEvent
 import com.terraformation.backend.customer.event.ProjectCreatedEvent
 import com.terraformation.backend.customer.event.ProjectDeletedEvent
 import com.terraformation.backend.customer.event.ProjectDeletionStartedEvent
@@ -12,6 +9,8 @@ import com.terraformation.backend.customer.event.ProjectInternalUserAddedEvent
 import com.terraformation.backend.customer.event.ProjectInternalUserRemovedEvent
 import com.terraformation.backend.customer.event.ProjectRenamedEvent
 import com.terraformation.backend.customer.event.ProjectRenamedEventValues
+import com.terraformation.backend.customer.event.ProjectUpdatedEvent
+import com.terraformation.backend.customer.event.ProjectUpdatedEventValues
 import com.terraformation.backend.customer.model.ExistingProjectModel
 import com.terraformation.backend.customer.model.NewProjectModel
 import com.terraformation.backend.customer.model.ProjectInternalUserModel
@@ -30,6 +29,9 @@ import com.terraformation.backend.db.default_schema.tables.pojos.ProjectInternal
 import com.terraformation.backend.db.default_schema.tables.pojos.ProjectsRow
 import com.terraformation.backend.db.default_schema.tables.records.OrganizationUsersRecord
 import com.terraformation.backend.db.default_schema.tables.records.ProjectInternalUsersRecord
+import com.terraformation.backend.db.default_schema.tables.records.ProjectsRecord
+import com.terraformation.backend.db.default_schema.tables.references.ORGANIZATIONS
+import com.terraformation.backend.db.default_schema.tables.references.PROJECTS
 import com.terraformation.backend.db.default_schema.tables.references.PROJECT_INTERNAL_USERS
 import java.time.Instant
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -44,15 +46,14 @@ import org.springframework.security.access.AccessDeniedException
 class ProjectStoreTest : DatabaseTest(), RunsAsDatabaseUser {
   override lateinit var user: TerrawareUser
 
-  private val clock = TestClock()
   private val eventPublisher = TestEventPublisher()
-  private val parentStore: ParentStore by lazy { ParentStore(dslContext) }
+  private val parentFetcher: ParentFetcher by lazy { ParentFetcher(dslContext) }
   private val store: ProjectStore by lazy {
     ProjectStore(
         clock,
         dslContext,
         eventPublisher,
-        parentStore,
+        parentFetcher,
         projectsDao,
     )
   }
@@ -72,10 +73,14 @@ class ProjectStoreTest : DatabaseTest(), RunsAsDatabaseUser {
   inner class Create {
     @Test
     fun `creates project`() {
+      val botanicalCountryCode = insertBotanicalCountry()
       clock.instant = Instant.ofEpochSecond(123)
+
       val newProjectId =
           store.create(
               NewProjectModel(
+                  botanicalCountryCode = botanicalCountryCode,
+                  countryCode = "US",
                   description = "Project description",
                   id = null,
                   name = "Project name",
@@ -85,6 +90,8 @@ class ProjectStoreTest : DatabaseTest(), RunsAsDatabaseUser {
 
       val expected =
           ProjectsRow(
+              botanicalCountryCode = botanicalCountryCode,
+              countryCode = "US",
               createdBy = user.userId,
               createdTime = clock.instant,
               description = "Project description",
@@ -100,9 +107,60 @@ class ProjectStoreTest : DatabaseTest(), RunsAsDatabaseUser {
 
       eventPublisher.assertEventPublished(
           ProjectCreatedEvent(
+              botanicalCountryCode = botanicalCountryCode,
+              countryCode = "US",
               name = "Project name",
               organizationId = organizationId,
               projectId = newProjectId,
+          )
+      )
+    }
+
+    @Test
+    fun `first project inherits org location when second project created`() {
+      val newBotanicalCountryCode = insertBotanicalCountry()
+
+      dslContext
+          .fetchSingle(ORGANIZATIONS)
+          .apply {
+            botanicalCountryCode = newBotanicalCountryCode
+            countryCode = "US"
+          }
+          .update()
+
+      val projectId1 = insertProject()
+
+      val projectId2 =
+          store.create(
+              NewProjectModel(
+                  id = null,
+                  name = "Second project",
+                  organizationId = organizationId,
+              )
+          )
+
+      assertTableEquals(
+          listOf(
+              ProjectsRecord(
+                  botanicalCountryCode = newBotanicalCountryCode,
+                  countryCode = "US",
+                  createdBy = user.userId,
+                  createdTime = Instant.EPOCH,
+                  id = projectId1,
+                  modifiedBy = user.userId,
+                  modifiedTime = Instant.EPOCH,
+                  name = "Project 1",
+                  organizationId = organizationId,
+              ),
+              ProjectsRecord(
+                  createdBy = user.userId,
+                  createdTime = Instant.EPOCH,
+                  id = projectId2,
+                  modifiedBy = user.userId,
+                  modifiedTime = Instant.EPOCH,
+                  name = "Second project",
+                  organizationId = organizationId,
+              ),
           )
       )
     }
@@ -123,6 +181,20 @@ class ProjectStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       assertThrows<ProjectNameInUseException> {
         store.create(
             NewProjectModel(id = null, name = "Project 1", organizationId = organizationId)
+        )
+      }
+    }
+
+    @Test
+    fun `throws exception on bad botanical country code`() {
+      assertThrows<IllegalArgumentException> {
+        store.create(
+            NewProjectModel(
+                botanicalCountryCode = "XXX",
+                id = null,
+                name = "Project 1",
+                organizationId = organizationId,
+            )
         )
       }
     }
@@ -209,6 +281,7 @@ class ProjectStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     @Test
     fun `fetches projects across organizations`() {
       val currentUserId = user.userId
+      val botanicalCountryCode = insertBotanicalCountry()
       val otherUserOrganizationId = insertOrganization()
       val nonMemberOrganizationId = insertOrganization()
 
@@ -217,7 +290,12 @@ class ProjectStoreTest : DatabaseTest(), RunsAsDatabaseUser {
 
       val projectId1 = insertProject(name = "Project 1", organizationId = organizationId)
       val projectId2 = insertProject(name = "Project 2", organizationId = organizationId)
-      val projectId3 = insertProject(name = "Project 3", organizationId = otherUserOrganizationId)
+      val projectId3 =
+          insertProject(
+              botanicalCountryCode = botanicalCountryCode,
+              name = "Project 3",
+              organizationId = otherUserOrganizationId,
+          )
       insertProject(organizationId = nonMemberOrganizationId)
 
       val expected =
@@ -241,6 +319,7 @@ class ProjectStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   organizationId = organizationId,
               ),
               ExistingProjectModel(
+                  botanicalCountryCode = botanicalCountryCode,
                   createdBy = currentUserId,
                   createdTime = Instant.EPOCH,
                   id = projectId3,
@@ -258,9 +337,112 @@ class ProjectStoreTest : DatabaseTest(), RunsAsDatabaseUser {
   }
 
   @Nested
+  inner class UpdateLocation {
+    @BeforeEach
+    fun setUp() {
+      insertOrganizationUser(role = Role.Manager)
+      insertProject(countryCode = "US", description = "Keep description")
+    }
+
+    @Test
+    fun `updates location and publishes event`() {
+      val botanicalCode = insertBotanicalCountry()
+      val before = dslContext.fetchSingle(PROJECTS)
+      clock.instant = Instant.ofEpochSecond(123)
+
+      store.updateLocation(inserted.projectId, "AU", botanicalCode)
+
+      assertTableEquals(
+          before.apply {
+            botanicalCountryCode = botanicalCode
+            countryCode = "AU"
+            modifiedBy = user.userId
+            modifiedTime = clock.instant
+          }
+      )
+      eventPublisher.assertEventPublished(
+          ProjectUpdatedEvent(
+              changedFrom = ProjectUpdatedEventValues(countryCode = "US"),
+              changedTo =
+                  ProjectUpdatedEventValues(
+                      botanicalCountryCode = botanicalCode,
+                      countryCode = "AU",
+                  ),
+              organizationId = inserted.organizationId,
+              projectId = inserted.projectId,
+          )
+      )
+    }
+
+    @Test
+    fun `uppercases country code`() {
+      val before = dslContext.fetchSingle(PROJECTS)
+
+      store.updateLocation(inserted.projectId, "au", null)
+
+      assertTableEquals(before.apply { countryCode = "AU" })
+    }
+
+    @Test
+    fun `null clears location`() {
+      val botanicalCode = insertBotanicalCountry()
+      store.updateLocation(inserted.projectId, "US", botanicalCode)
+      val before = dslContext.fetchSingle(PROJECTS)
+
+      store.updateLocation(inserted.projectId, null, null)
+
+      assertTableEquals(
+          before.apply {
+            botanicalCountryCode = null
+            countryCode = null
+          }
+      )
+      eventPublisher.assertEventPublished(
+          ProjectUpdatedEvent(
+              changedFrom =
+                  ProjectUpdatedEventValues(
+                      botanicalCountryCode = botanicalCode,
+                      countryCode = "US",
+                  ),
+              changedTo = ProjectUpdatedEventValues(),
+              organizationId = inserted.organizationId,
+              projectId = inserted.projectId,
+          )
+      )
+    }
+
+    @Test
+    fun `unchanged location does not publish event`() {
+      val before = dslContext.fetchSingle(PROJECTS)
+
+      store.updateLocation(inserted.projectId, "US", null)
+
+      assertTableEquals(before)
+      eventPublisher.assertEventNotPublished<ProjectUpdatedEvent>()
+    }
+
+    @Test
+    fun `rejects invalid country codes`() {
+      val before = dslContext.fetchSingle(PROJECTS)
+
+      assertThrows<IllegalArgumentException>("Invalid botanical country code") {
+        store.updateLocation(inserted.projectId, "AU", "XXX")
+      }
+
+      assertThrows<IllegalArgumentException>("Invalid country code") {
+        store.updateLocation(inserted.projectId, "XX", null)
+      }
+
+      assertTableEquals(before)
+      eventPublisher.assertNoEventsPublished()
+    }
+  }
+
+  @Nested
   inner class Update {
     @Test
     fun `updates editable fields`() {
+      val botanicalCountryCode = insertBotanicalCountry()
       clock.instant = Instant.ofEpochSecond(123)
       val currentUserId = user.userId
 
@@ -268,6 +450,8 @@ class ProjectStoreTest : DatabaseTest(), RunsAsDatabaseUser {
 
       store.update(projectId) {
         ExistingProjectModel(
+            botanicalCountryCode = botanicalCountryCode,
+            countryCode = "AU",
             description = "New description",
             id = ProjectId(-1),
             name = "New name",
@@ -277,8 +461,10 @@ class ProjectStoreTest : DatabaseTest(), RunsAsDatabaseUser {
 
       val expected =
           before.copy(
+              botanicalCountryCode = botanicalCountryCode,
+              countryCode = "AU",
               createdBy = currentUserId,
-              createdTime = Instant.EPOCH,
+              createdTime = clock.instant,
               description = "New description",
               modifiedBy = currentUserId,
               modifiedTime = clock.instant,
@@ -296,6 +482,20 @@ class ProjectStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               projectId = projectId,
           )
       )
+
+      eventPublisher.assertEventPublished(
+          ProjectUpdatedEvent(
+              changedFrom = ProjectUpdatedEventValues(description = "Description 1"),
+              changedTo =
+                  ProjectUpdatedEventValues(
+                      botanicalCountryCode = botanicalCountryCode,
+                      countryCode = "AU",
+                      description = "New description",
+                  ),
+              organizationId = organizationId,
+              projectId = projectId,
+          )
+      )
     }
 
     @Test
@@ -303,6 +503,13 @@ class ProjectStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       store.update(projectId) { it.copy(description = "New description") }
 
       eventPublisher.assertEventNotPublished<ProjectRenamedEvent>()
+    }
+
+    @Test
+    fun `does not publish ProjectUpdatedEvent if non-name information does not change`() {
+      store.update(projectId) { it.copy(name = "New name") }
+
+      eventPublisher.assertEventNotPublished<ProjectUpdatedEvent>()
     }
 
     @Test
@@ -319,6 +526,15 @@ class ProjectStoreTest : DatabaseTest(), RunsAsDatabaseUser {
 
       assertThrows<ProjectNameInUseException> {
         store.update(projectId2) { it.copy(name = "Existing name") }
+      }
+    }
+
+    @Test
+    fun `throws exception on bad botanical country code`() {
+      val projectId = insertProject()
+
+      assertThrows<IllegalArgumentException> {
+        store.update(projectId) { it.copy(botanicalCountryCode = "XXX") }
       }
     }
   }
@@ -587,7 +803,11 @@ class ProjectStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       assertEquals(
           listOf(
               createProjectInternalRow(role = ProjectInternalRole.ProjectLead),
-              createProjectInternalRow(userId = userId2, roleName = "Rock Star"),
+              createProjectInternalRow(
+                  userId = userId2,
+                  roleName = "Rock Star",
+                  createdBy = userId2,
+              ),
           ),
           store.fetchInternalUsers(projectId),
           "Should have 2 internal users",
@@ -603,62 +823,15 @@ class ProjectStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       insertProjectInternalUser(roleName = "Rock Star")
 
       assertEquals(
-          listOf(createProjectInternalRow(userId = userId2, role = ProjectInternalRole.CarbonLead)),
+          listOf(
+              createProjectInternalRow(
+                  userId = userId2,
+                  role = ProjectInternalRole.CarbonLead,
+                  createdBy = userId2,
+              )
+          ),
           store.fetchInternalUsers(projectId, ProjectInternalRole.CarbonLead),
       )
-    }
-  }
-
-  @Nested
-  inner class UpdateCohort {
-    @Test
-    fun `sets cohort`() {
-      val cohortId = insertCohort()
-
-      insertUserGlobalRole(role = GlobalRole.AcceleratorAdmin)
-
-      store.updateCohort(projectId, cohortId)
-
-      assertEquals(
-          cohortId,
-          projectsDao.fetchOneById(projectId)!!.cohortId,
-          "Cohort ID",
-      )
-      eventPublisher.assertEventPublished(CohortProjectAddedEvent(user.userId, cohortId, projectId))
-    }
-
-    @Test
-    fun `clears cohort`() {
-      val cohortId = insertCohort()
-      val projectIdWithParticipant = insertProject(cohortId = cohortId)
-
-      insertUserGlobalRole(role = GlobalRole.AcceleratorAdmin)
-
-      store.updateCohort(projectIdWithParticipant, null)
-
-      assertNull(projectsDao.fetchOneById(projectIdWithParticipant)!!.cohortId, "Cohort ID")
-      eventPublisher.assertEventPublished(
-          CohortProjectRemovedEvent(cohortId, projectIdWithParticipant, user.userId)
-      )
-    }
-
-    @Test
-    fun `throws exception if no permission to set cohort`() {
-      val cohortId = insertCohort()
-
-      insertUserGlobalRole(role = GlobalRole.TFExpert)
-
-      assertThrows<AccessDeniedException> { store.updateCohort(projectId, cohortId) }
-    }
-
-    @Test
-    fun `throws exception if no permission to clear cohort`() {
-      val cohortId = insertCohort()
-      val projectIdWithCohort = insertProject(cohortId = cohortId)
-
-      insertUserGlobalRole(role = GlobalRole.TFExpert)
-
-      assertThrows<AccessDeniedException> { store.updateCohort(projectIdWithCohort, null) }
     }
   }
 
@@ -673,21 +846,35 @@ class ProjectStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       eventPublisher.assertEventPublished(ProjectDeletionStartedEvent(projectId))
       eventPublisher.assertEventPublished(ProjectDeletedEvent(organizationId, projectId))
     }
+
+    @Test
+    fun `clears project ID on draft planting sites`() {
+      val projectId = insertProject()
+      val draftPlantingSiteId = insertDraftPlantingSite(projectId = projectId)
+
+      store.delete(projectId)
+
+      val draft = draftPlantingSitesDao.fetchOneById(draftPlantingSiteId)!!
+      assertEquals(organizationId, draft.organizationId, "Organization ID")
+      assertNull(draft.projectId, "Project ID")
+    }
   }
 
   private fun createProjectInternalRow(
       role: ProjectInternalRole? = null,
       roleName: String? = null,
       userId: UserId = user.userId,
+      createdBy: UserId = user.userId,
+      modifiedBy: UserId = createdBy,
   ) =
       ProjectInternalUsersRow(
           projectId = projectId,
           projectInternalRoleId = role,
           roleName = roleName,
           userId = userId,
-          createdBy = user.userId,
+          createdBy = createdBy,
           createdTime = clock.instant,
-          modifiedBy = user.userId,
+          modifiedBy = modifiedBy,
           modifiedTime = clock.instant,
       )
 

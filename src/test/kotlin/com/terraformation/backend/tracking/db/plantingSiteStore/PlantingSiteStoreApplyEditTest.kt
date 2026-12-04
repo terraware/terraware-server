@@ -1,23 +1,40 @@
 package com.terraformation.backend.tracking.db.plantingSiteStore
 
+import com.terraformation.backend.assertGeometryEquals
+import com.terraformation.backend.customer.db.ParentFetcher
 import com.terraformation.backend.db.NumericIdentifierType
 import com.terraformation.backend.db.StableId
+import com.terraformation.backend.db.tracking.MonitoringPlotId
+import com.terraformation.backend.db.tracking.ObservationType
 import com.terraformation.backend.db.tracking.StratumId
+import com.terraformation.backend.db.tracking.SubstratumHistoryId
 import com.terraformation.backend.db.tracking.SubstratumId
 import com.terraformation.backend.db.tracking.tables.pojos.PlantingSiteHistoriesRow
 import com.terraformation.backend.db.tracking.tables.pojos.StratumHistoriesRow
 import com.terraformation.backend.db.tracking.tables.records.MonitoringPlotHistoriesRecord
 import com.terraformation.backend.db.tracking.tables.records.SubstratumHistoriesRecord
 import com.terraformation.backend.db.tracking.tables.references.MONITORING_PLOT_HISTORIES
+import com.terraformation.backend.db.tracking.tables.references.PLANTING_SITE_HISTORIES
+import com.terraformation.backend.db.tracking.tables.references.STRATA
+import com.terraformation.backend.db.tracking.tables.references.SUBSTRATA
 import com.terraformation.backend.db.tracking.tables.references.SUBSTRATUM_HISTORIES
+import com.terraformation.backend.plantingmanagement.db.PlantingSeasonScheduledDatesStore
+import com.terraformation.backend.plantingmanagement.db.SeasonHelper
+import com.terraformation.backend.plantingmanagement.event.PlantingSeasonScheduledDateSpeciesDeletedEvent
 import com.terraformation.backend.point
 import com.terraformation.backend.rectangle
+import com.terraformation.backend.rectanglePolygon
 import com.terraformation.backend.tracking.edit.MonitoringPlotEdit
 import com.terraformation.backend.tracking.edit.PlantingSiteEdit
 import com.terraformation.backend.tracking.edit.PlantingSiteEditCalculator
 import com.terraformation.backend.tracking.edit.PlantingSiteEditCalculatorTest
 import com.terraformation.backend.tracking.edit.StratumEdit
+import com.terraformation.backend.tracking.event.PlantingSiteHistoryCreatedEvent
 import com.terraformation.backend.tracking.event.PlantingSiteMapEditedEvent
+import com.terraformation.backend.tracking.event.StratumPlotSelectionSettingsChangedEvent
+import com.terraformation.backend.tracking.event.StratumPlotSelectionSettingsChangedEventSource
+import com.terraformation.backend.tracking.event.StratumPlotSelectionSettingsChangedEventValues
+import com.terraformation.backend.tracking.event.SubstratumDeletionStartedEvent
 import com.terraformation.backend.tracking.model.AnyPlantingSiteModel
 import com.terraformation.backend.tracking.model.ExistingPlantingSiteModel
 import com.terraformation.backend.tracking.model.NewPlantingSiteModel
@@ -28,12 +45,16 @@ import com.terraformation.backend.util.nearlyCoveredBy
 import io.mockk.every
 import java.math.BigDecimal
 import java.time.Instant
+import org.jooq.impl.DSL
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.fail
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.locationtech.jts.geom.Geometry
 import org.springframework.security.access.AccessDeniedException
 
@@ -48,6 +69,97 @@ internal class PlantingSiteStoreApplyEditTest : BasePlantingSiteStoreTest() {
 
   @Nested
   inner class ApplyPlantingSiteEdit {
+    @ParameterizedTest
+    @ValueSource(ints = [0, 16])
+    fun `stores baseline temporary total unchanged on map edit`(temporaryTotal: Int) {
+      val existing = createSite(newSite())
+      val initial = existing.strata.single()
+      val requested =
+          initial.baselinePlotCounts.copy(numPermanentPlots = 0, numTemporaryPlots = temporaryTotal)
+      val desired = existing.copy(strata = listOf(initial.copy(baselinePlotCounts = requested)))
+      eventPublisher.clear()
+
+      store.applyPlantingSiteEdit(calculateSiteEdit(existing, desired))
+
+      val actual = store.fetchSiteById(existing.id, PlantingSiteDepth.Stratum).strata.single()
+      assertEquals(requested, actual.baselinePlotCounts, "Baseline counts")
+      assertEquals(initial.plantPlotCounts, actual.plantPlotCounts, "Plant counts")
+      assertEquals(initial.biomassPlotCounts, actual.biomassPlotCounts, "Biomass counts")
+      eventPublisher.assertEventPublished { it is PlantingSiteMapEditedEvent }
+      eventPublisher.assertEventPublished(
+          StratumPlotSelectionSettingsChangedEvent(
+              organizationId = organizationId,
+              plantingSiteId = existing.id,
+              stratumId = initial.id,
+              stratumName = initial.name,
+              source = StratumPlotSelectionSettingsChangedEventSource.Terraformation,
+              observationType = ObservationType.BaselineSurvey,
+              changedFrom =
+                  StratumPlotSelectionSettingsChangedEventValues(
+                      numTemporaryPlots = initial.baselinePlotCounts.numTemporaryPlots,
+                      expectedPrecision = initial.baselinePlotCounts.expectedPrecision,
+                  ),
+              changedTo =
+                  StratumPlotSelectionSettingsChangedEventValues(
+                      numTemporaryPlots = temporaryTotal,
+                      expectedPrecision = requested.expectedPrecision,
+                  ),
+              numPermanentPlots = 0,
+              numTemporaryPlots = temporaryTotal,
+          )
+      )
+    }
+
+    @Test
+    fun `rejects nonzero baseline permanent plots on map edit`() {
+      val existing = createSite(newSite())
+      val initial = existing.strata.single()
+      val desired =
+          existing.copy(
+              strata =
+                  listOf(
+                      initial.copy(
+                          baselinePlotCounts =
+                              initial.baselinePlotCounts.copy(numPermanentPlots = 7)
+                      )
+                  )
+          )
+      val initialRows = dslContext.selectFrom(STRATA).fetch()
+
+      val exception =
+          assertThrows<IllegalArgumentException> {
+            store.applyPlantingSiteEdit(calculateSiteEdit(existing, desired))
+          }
+
+      assertEquals("Baseline surveys must have zero permanent plots", exception.message, "Error")
+      assertTableEquals(STRATA, initialRows)
+    }
+
+    @Test
+    fun `adds map to site that has no map yet`() {
+      val desired = newSite()
+      val existing =
+          createSite(
+              desired.copy(
+                  areaHa = null,
+                  boundary = null,
+                  gridOrigin = null,
+                  strata = emptyList(),
+              )
+          )
+
+      val edited = store.applyPlantingSiteEdit(calculateSiteEdit(existing, desired))
+
+      assertEquals(desired.areaHa, edited.areaHa, "Area")
+      assertGeometryEquals(desired.boundary, edited.boundary, "Boundary")
+      assertGeometryEquals(desired.gridOrigin, edited.gridOrigin, "Grid origin")
+      assertEquals(1, edited.strata.single().substrata.size, "Substrata")
+
+      val history = plantingSiteHistoriesDao.fetchByPlantingSiteId(existing.id).single()
+      assertGeometryEquals(edited.boundary, history.boundary, "History boundary")
+      assertGeometryEquals(edited.gridOrigin, history.gridOrigin, "History grid origin")
+    }
+
     @Test
     fun `updates existing boundaries`() {
       val (edited, existing) =
@@ -84,10 +196,10 @@ internal class PlantingSiteStoreApplyEditTest : BasePlantingSiteStoreTest() {
 
     @Test
     fun `updates settings`() {
-      val newErrorMargin = BigDecimal(101)
-      val newStudentsT = BigDecimal("1.646")
-      val newTargetPlantingDensity = BigDecimal(1100)
-      val newVariance = BigDecimal(40001)
+      val newPlantErrorMargin = BigDecimal(101)
+      val newInitialPlantingDensity = BigDecimal(1100)
+      val newPlantStudentsT = BigDecimal("1.646")
+      val newPlantVariance = BigDecimal(40001)
 
       val (edited) =
           runScenario(
@@ -95,32 +207,51 @@ internal class PlantingSiteStoreApplyEditTest : BasePlantingSiteStoreTest() {
               desired =
                   newSite {
                     stratum {
-                      errorMargin = newErrorMargin
-                      studentsT = newStudentsT
-                      targetPlantingDensity = newTargetPlantingDensity
-                      variance = newVariance
+                      plantErrorMargin = newPlantErrorMargin
+                      initialPlantingDensity = newInitialPlantingDensity
+                      plantStudentsT = newPlantStudentsT
+                      plantVariance = newPlantVariance
                     }
                   },
           )
 
-      assertEquals(newErrorMargin, edited.strata[0].errorMargin, "Error margin")
-      assertEquals(newStudentsT, edited.strata[0].studentsT, "Student's t")
       assertEquals(
-          newTargetPlantingDensity,
-          edited.strata[0].targetPlantingDensity,
+          newPlantErrorMargin,
+          edited.strata[0].plantPlotCounts.errorMargin,
+          "Error margin",
+      )
+      assertEquals(newPlantStudentsT, edited.strata[0].plantPlotCounts.studentsT, "Student's t")
+      assertEquals(
+          newInitialPlantingDensity,
+          edited.strata[0].initialPlantingDensity,
           "Target planting density",
       )
-      assertEquals(newVariance, edited.strata[0].variance, "Variance")
+      assertEquals(newPlantVariance, edited.strata[0].plantPlotCounts.variance, "Variance")
     }
 
     @Test
     fun `creates new strata`() {
-      runScenario(
-          newSite(width = 500),
-          newSite(width = 750) {
-            stratum(width = 500)
-            stratum()
-          },
+      val (edited, existing) =
+          runScenario(
+              newSite(width = 500),
+              newSite(width = 750) {
+                stratum(width = 500)
+                stratum()
+              },
+          )
+      val added = edited.strata.single { stratum -> existing.strata.none { it.id == stratum.id } }
+      eventPublisher.assertEventsPublished(
+          ObservationType.entries.map { type ->
+            StratumPlotSelectionSettingsChangedEvent.of(
+                organizationId = organizationId,
+                plantingSiteId = edited.id,
+                stratumId = added.id,
+                stratumName = added.name,
+                source = StratumPlotSelectionSettingsChangedEventSource.Terraformation,
+                observationType = type,
+                counts = added.plotCounts(type),
+            )
+          }
       )
     }
 
@@ -151,6 +282,92 @@ internal class PlantingSiteStoreApplyEditTest : BasePlantingSiteStoreTest() {
     }
 
     @Test
+    fun `publishes species deleted events when substratum has scheduled date species`() {
+      val plantingSeasonScheduledDatesStore =
+          PlantingSeasonScheduledDatesStore(
+              clock,
+              dslContext,
+              eventPublisher,
+              ParentFetcher(dslContext),
+              SeasonHelper(dslContext),
+          )
+      eventPublisher.register<SubstratumDeletionStartedEvent> {
+        plantingSeasonScheduledDatesStore.publishSpeciesDeletedEvents(it.substratumId)
+      }
+
+      val initial =
+          newSite(width = 750) {
+            stratum(width = 750) {
+              substratum(width = 500)
+              substratum()
+            }
+          }
+      val desired = newSite(width = 500)
+
+      val existing = createSite(initial)
+      val deletedSubstratum = existing.strata[0].substrata[1]
+      val deletedSubstratumId = deletedSubstratum.id
+
+      val speciesId = insertSpecies()
+      val plantingSeasonId = insertPlantingSeason(plantingSiteId = existing.id)
+      val scheduledDateId = insertPlantingSeasonScheduledDate(plantingSeasonId = plantingSeasonId)
+      insertScheduledPlantingDateSpecies(
+          quantity = 42,
+          scheduledPlantingDateId = scheduledDateId,
+          speciesId = speciesId,
+          substratumId = deletedSubstratumId,
+      )
+
+      val (stratumName, substratumName, substratumHistoryId) =
+          substratumInfoFromDb(deletedSubstratumId)
+
+      val plantingSiteEdit = calculateSiteEdit(existing, desired)
+
+      clock.instant = editTime
+      store.applyPlantingSiteEdit(plantingSiteEdit)
+
+      eventPublisher.assertEventPublished(
+          PlantingSeasonScheduledDateSpeciesDeletedEvent(
+              organizationId = existing.organizationId,
+              plantingSeasonId = plantingSeasonId,
+              plantingSiteId = existing.id,
+              scheduledPlantingDateId = scheduledDateId,
+              speciesId = speciesId,
+              stratumName = stratumName,
+              substratumHistoryId = substratumHistoryId,
+              substratumId = deletedSubstratumId,
+              substratumName = substratumName,
+          )
+      )
+    }
+
+    private fun substratumInfoFromDb(
+        substratumId: SubstratumId
+    ): Triple<String, String, SubstratumHistoryId> {
+      val sub =
+          dslContext
+              .select(SUBSTRATA.NAME, SUBSTRATA.STRATUM_ID)
+              .from(SUBSTRATA)
+              .where(SUBSTRATA.ID.eq(substratumId))
+              .fetchOne()!!
+      val stratumName =
+          dslContext
+              .select(STRATA.NAME)
+              .from(STRATA)
+              .where(STRATA.ID.eq(sub[SUBSTRATA.STRATUM_ID]!!))
+              .fetchOne(STRATA.NAME)!!
+      val historyId =
+          dslContext
+              .select(SUBSTRATUM_HISTORIES.ID)
+              .from(SUBSTRATUM_HISTORIES)
+              .where(SUBSTRATUM_HISTORIES.SUBSTRATUM_ID.eq(substratumId))
+              .orderBy(SUBSTRATUM_HISTORIES.ID.desc())
+              .limit(1)
+              .fetchOne(SUBSTRATUM_HISTORIES.ID)!!
+      return Triple(stratumName, sub[SUBSTRATA.NAME]!!, historyId)
+    }
+
+    @Test
     fun `updates plantable area totals when exclusion geometry changes`() {
       val (edited, existing) =
           runScenario(
@@ -158,19 +375,41 @@ internal class PlantingSiteStoreApplyEditTest : BasePlantingSiteStoreTest() {
               newSite { exclusion = rectangle(width = 200, height = 500) },
           )
 
-      assertEquals(BigDecimal("20.0"), existing.areaHa, "Site area before edit")
-      assertEquals(BigDecimal("15.0"), edited.areaHa, "Site area after edit")
-      assertEquals(BigDecimal("20.0"), existing.strata[0].areaHa, "Stratum area before edit")
-      assertEquals(BigDecimal("15.0"), edited.strata[0].areaHa, "Stratum area after edit")
+      assertEquals(BigDecimal("20.000"), existing.areaHa, "Site area before edit")
+      assertEquals(BigDecimal("15.000"), edited.areaHa, "Site area after edit")
+      assertEquals(BigDecimal("20.000"), existing.strata[0].areaHa, "Stratum area before edit")
+      assertEquals(BigDecimal("15.000"), edited.strata[0].areaHa, "Stratum area after edit")
       assertEquals(
-          BigDecimal("20.0"),
+          BigDecimal("20.000"),
           existing.strata[0].substrata[0].areaHa,
           "Substratum area before edit",
       )
       assertEquals(
-          BigDecimal("15.0"),
+          BigDecimal("15.000"),
           edited.strata[0].substrata[0].areaHa,
           "Substratum area after edit",
+      )
+    }
+
+    @Test
+    fun `updates plot count settings`() {
+      runScenario(
+          initial =
+              newSite {
+                stratum(plantNumPermanent = 10, plantNumTemporary = 5) {
+                  plantErrorMargin = BigDecimal(11)
+                  plantStudentsT = BigDecimal(12)
+                  plantVariance = BigDecimal(13)
+                }
+              },
+          desired =
+              newSite {
+                stratum(plantNumPermanent = 20, plantNumTemporary = 9) {
+                  plantErrorMargin = BigDecimal(14)
+                  plantStudentsT = BigDecimal(15)
+                  plantVariance = BigDecimal(16)
+                }
+              },
       )
     }
 
@@ -179,7 +418,7 @@ internal class PlantingSiteStoreApplyEditTest : BasePlantingSiteStoreTest() {
       runScenario(
           initial =
               newSite {
-                stratum(numPermanent = 1) {
+                stratum(plantNumPermanent = 1) {
                   substratum(width = 250) {
                     plantingCompletedTime = Instant.EPOCH
                     permanent()
@@ -189,14 +428,14 @@ internal class PlantingSiteStoreApplyEditTest : BasePlantingSiteStoreTest() {
               },
           desired =
               newSite(height = 600) {
-                stratum(numPermanent = 1) {
+                stratum(plantNumPermanent = 1) {
                   substratum(width = 250)
                   substratum(width = 250)
                 }
               },
           expected =
               newSite(height = 600) {
-                stratum(numPermanent = 1) {
+                stratum(plantNumPermanent = 1) {
                   substratum(width = 250) { plantingCompletedTime = Instant.EPOCH }
                   substratum(width = 250) { plantingCompletedTime = null }
                 }
@@ -249,10 +488,21 @@ internal class PlantingSiteStoreApplyEditTest : BasePlantingSiteStoreTest() {
     }
 
     @Test
+    fun `reshaping a stratum without changing settings does not record settings history`() {
+      val existing = createSite(newSite())
+      eventPublisher.clear()
+
+      store.applyPlantingSiteEdit(calculateSiteEdit(existing, newSite(width = 600)))
+
+      eventPublisher.assertEventPublished { it is PlantingSiteMapEditedEvent }
+      eventPublisher.assertEventNotPublished<StratumPlotSelectionSettingsChangedEvent>()
+    }
+
+    @Test
     fun `does not publish event if edit was a no-op`() {
       runScenario(
-          initial = newSite { stratum(numPermanent = 1) { substratum { permanent() } } },
-          desired = newSite { stratum(numPermanent = 1) },
+          initial = newSite { stratum(plantNumPermanent = 1) { substratum { permanent() } } },
+          desired = newSite { stratum(plantNumPermanent = 1) },
       )
 
       eventPublisher.assertEventNotPublished<PlantingSiteMapEditedEvent>()
@@ -305,7 +555,7 @@ internal class PlantingSiteStoreApplyEditTest : BasePlantingSiteStoreTest() {
     @Test
     fun `creates new monitoring plots in requested regions`() {
       val initial = newSite(width = 501)
-      val expected = newSite(width = 1000) { stratum(numPermanent = 4) }
+      val expected = newSite(width = 1000) { stratum(plantNumPermanent = 4) }
       val existingArea = initial.boundary!!
       val newArea = rectangle(x = 500, width = 500, height = 500)
 
@@ -340,7 +590,7 @@ internal class PlantingSiteStoreApplyEditTest : BasePlantingSiteStoreTest() {
         }
       }
       val expected = newSite {
-        stratum(numPermanent = 4) {
+        stratum(plantNumPermanent = 4) {
           substratum(width = 250)
           substratum(width = 250)
         }
@@ -360,7 +610,7 @@ internal class PlantingSiteStoreApplyEditTest : BasePlantingSiteStoreTest() {
       // PlantingSiteEditCalculatorV2Test.
       val initial =
           newSite(x = 0, width = 1000) {
-            stratum(name = "A", x = 0, width = 500) {
+            stratum(name = "A", x = 0, width = 500, plantNumPermanent = 8, plantNumTemporary = 3) {
               substratum {
                 permanent(plotNumber = 1, x = 300, y = 0)
                 permanent(plotNumber = 2, x = 300, y = 30)
@@ -368,7 +618,13 @@ internal class PlantingSiteStoreApplyEditTest : BasePlantingSiteStoreTest() {
                 permanent(plotNumber = 7, x = 300, y = 90)
               }
             }
-            stratum(name = "B", x = 500, width = 500) {
+            stratum(
+                name = "B",
+                x = 500,
+                width = 500,
+                plantNumPermanent = 8,
+                plantNumTemporary = 3,
+            ) {
               substratum {
                 permanent(plotNumber = 16, x = 600, y = 0)
                 permanent(plotNumber = 18, x = 600, y = 30)
@@ -385,7 +641,7 @@ internal class PlantingSiteStoreApplyEditTest : BasePlantingSiteStoreTest() {
       val desired =
           newSite(x = 280, width = 500) {
             gridOrigin = point(1)
-            stratum(name = "A", numPermanent = 11, numTemporary = 3) {}
+            stratum(name = "A", plantNumPermanent = 11, plantNumTemporary = 3) {}
           }
 
       runScenario(initial = initial, desired = desired)
@@ -422,8 +678,8 @@ internal class PlantingSiteStoreApplyEditTest : BasePlantingSiteStoreTest() {
       }
 
       val desired = newSite {
-        stratum(width = 300, name = "A", numPermanent = 1)
-        stratum(name = "B", numPermanent = 1)
+        stratum(width = 300, name = "A", plantNumPermanent = 1)
+        stratum(name = "B", plantNumPermanent = 1)
       }
 
       val (edited) = runScenario(initial = initial, desired = desired)
@@ -435,15 +691,19 @@ internal class PlantingSiteStoreApplyEditTest : BasePlantingSiteStoreTest() {
     @Test
     fun `retains stratum and substratum IDs on rename`() {
       val initial = newSite {
-        stratum(name = "A", numPermanent = 1, width = 250) { substratum(name = "Substratum") }
-        stratum(name = "B", numPermanent = 1, width = 250) { substratum(name = "Substratum") }
+        stratum(name = "A", plantNumPermanent = 1, width = 250) {
+          substratum(name = "Substratum")
+        }
+        stratum(name = "B", plantNumPermanent = 1, width = 250) {
+          substratum(name = "Substratum")
+        }
       }
 
       val desired = newSite {
-        stratum(name = "C", stableId = StableId("A"), numPermanent = 1, width = 250) {
+        stratum(name = "C", stableId = StableId("A"), plantNumPermanent = 1, width = 250) {
           substratum(name = "Substratum", stableId = StableId("A-Substratum"))
         }
-        stratum(name = "D", stableId = StableId("B"), numPermanent = 1, width = 250) {
+        stratum(name = "D", stableId = StableId("B"), plantNumPermanent = 1, width = 250) {
           substratum(name = "Substratum", stableId = StableId("B-Substratum"))
         }
       }
@@ -475,10 +735,22 @@ internal class PlantingSiteStoreApplyEditTest : BasePlantingSiteStoreTest() {
       }
 
       val desired = newSite {
-        stratum(name = "A", stableId = StableId("B"), x = 250, width = 250) {
+        stratum(
+            name = "A",
+            stableId = StableId("B"),
+            x = 250,
+            width = 250,
+            plantNumPermanent = 3,
+        ) {
           substratum(stableId = StableId("B-S2"))
         }
-        stratum(name = "B", stableId = StableId("A"), x = 0, width = 250) {
+        stratum(
+            name = "B",
+            stableId = StableId("A"),
+            x = 0,
+            width = 250,
+            plantNumPermanent = 4,
+        ) {
           substratum(stableId = StableId("A-S1"))
         }
       }
@@ -494,6 +766,14 @@ internal class PlantingSiteStoreApplyEditTest : BasePlantingSiteStoreTest() {
           existing.strata.associate { it.stableId to it.id },
           edited.strata.associate { it.stableId to it.id },
           "Stratum IDs by stable ID after name swap",
+      )
+
+      assertEquals(
+          mapOf("A" to 3, "B" to 4),
+          edited.strata.associate { stratum ->
+            stratum.name to stratum.substrata.sumOf { it.monitoringPlots.size }
+          },
+          "Monitoring plots in each stratum",
       )
     }
 
@@ -528,17 +808,50 @@ internal class PlantingSiteStoreApplyEditTest : BasePlantingSiteStoreTest() {
     }
 
     @Test
+    fun `can create stratum with same name as deleted stratum`() {
+      val initial = newSite { stratum(name = "Z1", stableId = StableId("old")) }
+      val desired = newSite { stratum(name = "Z1", stableId = StableId("new")) }
+
+      val (edited, existing) = runScenario(initial, desired)
+
+      assertEquals(StableId("new"), edited.strata.single().stableId, "Stable ID")
+      assertNotEquals(existing.strata.single().id, edited.strata.single().id, "Stratum ID")
+    }
+
+    @Test
+    fun `can create substratum with same name as deleted substratum`() {
+      val initial = newSite {
+        stratum { substratum(name = "Sub1", stableId = StableId("old")) }
+      }
+      val desired = newSite {
+        stratum { substratum(name = "Sub1", stableId = StableId("new")) }
+      }
+
+      val (edited, existing) = runScenario(initial, desired)
+
+      val editedSubstratum = edited.strata.single().substrata.single()
+      assertEquals(StableId("new"), editedSubstratum.stableId, "Stable ID")
+      assertNotEquals(
+          existing.strata.single().substrata.single().id,
+          editedSubstratum.id,
+          "Substratum ID",
+      )
+    }
+
+    @Test
     fun `moves existing substrata between strata`() {
       val initial = newSite {
-        stratum(name = "A", numPermanent = 2) {
+        stratum(name = "A", plantNumPermanent = 2) {
           substratum(name = "Substratum 1", width = 250) { permanent() }
           substratum(name = "Substratum 2", width = 250) { permanent() }
         }
       }
 
       val desired = newSite {
-        stratum(name = "A", numPermanent = 1, width = 250) { substratum(name = "Substratum 1") }
-        stratum(name = "B", numPermanent = 1, width = 250) {
+        stratum(name = "A", plantNumPermanent = 1, width = 250) {
+          substratum(name = "Substratum 1")
+        }
+        stratum(name = "B", plantNumPermanent = 1, width = 250) {
           substratum(name = "Substratum 2", stableId = StableId("A-Substratum 2"))
         }
       }
@@ -559,11 +872,13 @@ internal class PlantingSiteStoreApplyEditTest : BasePlantingSiteStoreTest() {
     @Test
     fun `moves substratum from deleted stratum to new one, perhaps because the stratum was renamed`() {
       val initial = newSite {
-        stratum(name = "A", numPermanent = 1) { substratum(name = "Substratum") { permanent() } }
+        stratum(name = "A", plantNumPermanent = 1) {
+          substratum(name = "Substratum") { permanent() }
+        }
       }
 
       val desired = newSite {
-        stratum(name = "B", numPermanent = 1) {
+        stratum(name = "B", plantNumPermanent = 1) {
           substratum(name = "Substratum", stableId = StableId("A-Substratum"))
         }
       }
@@ -579,6 +894,136 @@ internal class PlantingSiteStoreApplyEditTest : BasePlantingSiteStoreTest() {
           editedSubstratum.monitoringPlots[0],
           "Monitoring plot in moved substratum",
       )
+    }
+
+    @Nested
+    inner class AdHocPlots {
+      @Test
+      fun `moves ad-hoc plot to the substratum it overlaps after an edit`() {
+        val existing = createSite(newSite { stratum { substratum() } })
+        val adHocPlotId =
+            insertAdHocPlot(existing, x = 300, substratumId = existing.strata[0].substrata[0].id)
+
+        val edited =
+            store.applyPlantingSiteEdit(
+                calculateSiteEdit(
+                    existing,
+                    newSite {
+                      stratum {
+                        substratum(width = 250)
+                        substratum()
+                      }
+                    },
+                )
+            )
+
+        val sub2Id = edited.strata.single().substrata.single { it.name == "Sub2" }.id
+        assertAdHocPlotSubstratum(adHocPlotId, sub2Id)
+        assertNull(monitoringPlotsDao.fetchOneById(adHocPlotId)!!.permanentIndex, "Permanent index")
+        assertEquals(
+            emptyList<Any>(),
+            edited.strata
+                .flatMap { it.substrata }
+                .flatMap { it.monitoringPlots }
+                .filter { it.id == adHocPlotId },
+            "Ad-hoc plot should not be in site model",
+        )
+      }
+
+      @Test
+      fun `points ad-hoc plot history at new substratum history when substratum is unchanged`() {
+        val existing = createSite(newSite(width = 500) { stratum { substratum() } })
+        val substratumId = existing.strata[0].substrata[0].id
+        val adHocPlotId = insertAdHocPlot(existing, x = 30, substratumId = substratumId)
+
+        store.applyPlantingSiteEdit(
+            calculateSiteEdit(existing, newSite(width = 600) { stratum { substratum() } })
+        )
+
+        assertAdHocPlotSubstratum(adHocPlotId, substratumId)
+      }
+
+      @Test
+      fun `removes ad-hoc plot from deleted substratum`() {
+        val existing =
+            createSite(
+                newSite(width = 750) {
+                  stratum(width = 750) {
+                    substratum(width = 500)
+                    substratum()
+                  }
+                }
+            )
+        val adHocPlotId =
+            insertAdHocPlot(existing, x = 600, substratumId = existing.strata[0].substrata[1].id)
+
+        store.applyPlantingSiteEdit(calculateSiteEdit(existing, newSite(width = 500)))
+
+        assertAdHocPlotSubstratum(adHocPlotId, null)
+      }
+
+      @Test
+      fun `adds ad-hoc plot to substratum when site expands to cover it`() {
+        val existing = createSite(newSite(width = 500))
+        val adHocPlotId = insertAdHocPlot(existing, x = 600, substratumId = null)
+
+        val edited = store.applyPlantingSiteEdit(calculateSiteEdit(existing, newSite(width = 750)))
+
+        assertAdHocPlotSubstratum(adHocPlotId, edited.strata.single().substrata.single().id)
+      }
+
+      private fun insertAdHocPlot(
+          site: ExistingPlantingSiteModel,
+          x: Int,
+          substratumId: SubstratumId?,
+      ): MonitoringPlotId =
+          insertMonitoringPlot(
+              boundary = rectanglePolygon(30, 30, x, 0),
+              isAdHoc = true,
+              isAvailable = false,
+              plantingSiteId = site.id,
+              substratumId = substratumId,
+          )
+
+      private fun assertAdHocPlotSubstratum(
+          monitoringPlotId: MonitoringPlotId,
+          expectedSubstratumId: SubstratumId?,
+      ) {
+        val plantingSiteId = monitoringPlotsDao.fetchOneById(monitoringPlotId)!!.plantingSiteId!!
+        val latestSiteHistoryId =
+            dslContext
+                .select(DSL.max(PLANTING_SITE_HISTORIES.ID))
+                .from(PLANTING_SITE_HISTORIES)
+                .where(PLANTING_SITE_HISTORIES.PLANTING_SITE_ID.eq(plantingSiteId))
+                .fetchSingle()
+                .value1()
+        val expectedSubstratumHistoryId = expectedSubstratumId?.let {
+          dslContext
+              .select(DSL.max(SUBSTRATUM_HISTORIES.ID))
+              .from(SUBSTRATUM_HISTORIES)
+              .where(SUBSTRATUM_HISTORIES.SUBSTRATUM_ID.eq(it))
+              .fetchSingle()
+              .value1()
+        }
+        val history =
+            dslContext
+                .selectFrom(MONITORING_PLOT_HISTORIES)
+                .where(MONITORING_PLOT_HISTORIES.MONITORING_PLOT_ID.eq(monitoringPlotId))
+                .and(MONITORING_PLOT_HISTORIES.PLANTING_SITE_HISTORY_ID.eq(latestSiteHistoryId))
+                .fetchSingle()
+
+        assertEquals(
+            expectedSubstratumId,
+            monitoringPlotsDao.fetchOneById(monitoringPlotId)!!.substratumId,
+            "Current substratum ID",
+        )
+        assertEquals(expectedSubstratumId, history.substratumId, "History substratum ID")
+        assertEquals(
+            expectedSubstratumHistoryId,
+            history.substratumHistoryId,
+            "Substratum history ID",
+        )
+      }
     }
 
     private fun createSite(initial: NewPlantingSiteModel): ExistingPlantingSiteModel {
@@ -684,10 +1129,9 @@ internal class PlantingSiteStoreApplyEditTest : BasePlantingSiteStoreTest() {
           }
 
       if (expectedPlotCounts != null) {
-        val actualPlotCounts =
-            expectedPlotCounts.map { (boundary, _) ->
-              boundary to editedMonitoringPlots.count { it.boundary.nearlyCoveredBy(boundary) }
-            }
+        val actualPlotCounts = expectedPlotCounts.map { (boundary, _) ->
+          boundary to editedMonitoringPlots.count { it.boundary.nearlyCoveredBy(boundary) }
+        }
 
         assertEquals(
             expectedPlotCounts,
@@ -696,7 +1140,7 @@ internal class PlantingSiteStoreApplyEditTest : BasePlantingSiteStoreTest() {
         )
       }
 
-      if (plantingSiteEdit.stratumEdits.isNotEmpty()) {
+      if (plantingSiteEdit.stratumEdits.any { !it.isNoOp() }) {
         assertHistories(existing, edited)
       }
 
@@ -857,6 +1301,14 @@ internal class PlantingSiteStoreApplyEditTest : BasePlantingSiteStoreTest() {
             where = MONITORING_PLOT_HISTORIES.PLANTING_SITE_HISTORY_ID.eq(editedSiteHistory.id),
         )
       }
+
+      eventPublisher.assertEventPublished(
+          PlantingSiteHistoryCreatedEvent(
+              plantingSiteId = existing.id,
+              plantingSiteHistoryId = editedSiteHistory.id!!,
+          ),
+          "Published new planting site history event",
+      )
     }
   }
 

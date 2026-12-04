@@ -6,7 +6,6 @@ import com.terraformation.backend.search.SearchTable
 import com.terraformation.backend.search.SublistField
 import com.terraformation.backend.search.field.SearchField
 import org.jooq.Record
-import org.jooq.SelectJoinStep
 import org.jooq.TableField
 
 class AccessionCollectorsTable(private val tables: SearchTables) : SearchTable() {
@@ -18,7 +17,8 @@ class AccessionCollectorsTable(private val tables: SearchTables) : SearchTable()
       listOf(
           accessions.asSingleValueSublist(
               "accession",
-              ACCESSION_COLLECTORS.ACCESSION_ID.eq(ACCESSIONS.ID),
+              ACCESSION_COLLECTORS.ACCESSION_ID,
+              ACCESSIONS.ID,
           ),
       )
     }
@@ -26,14 +26,10 @@ class AccessionCollectorsTable(private val tables: SearchTables) : SearchTable()
 
   override val fields: List<SearchField> =
       listOf(
-          textField("name", ACCESSION_COLLECTORS.NAME),
+          textField("name", ACCESSION_COLLECTORS.NAME, collation = "en-x-icu"),
           integerField("position", ACCESSION_COLLECTORS.POSITION, localize = false),
       )
 
-  override val inheritsVisibilityFrom: SearchTable
-    get() = tables.accessions
-
-  override fun <T : Record> joinForVisibility(query: SelectJoinStep<T>): SelectJoinStep<T> {
-    return query.join(ACCESSIONS).on(ACCESSION_COLLECTORS.ACCESSION_ID.eq(ACCESSIONS.ID))
-  }
+  override val visibilitySublistName: String
+    get() = "accession"
 }

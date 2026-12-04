@@ -7,6 +7,7 @@ import com.terraformation.backend.db.default_schema.SeedTreatment
 import com.terraformation.backend.db.default_schema.SpeciesId
 import com.terraformation.backend.db.default_schema.SubLocationId
 import com.terraformation.backend.db.nursery.BatchId
+import com.terraformation.backend.db.nursery.BatchStage
 import com.terraformation.backend.db.nursery.BatchSubstrate
 import com.terraformation.backend.db.nursery.tables.pojos.BatchesRow
 import com.terraformation.backend.db.seedbank.AccessionId
@@ -41,22 +42,14 @@ data class NewBatchModel(
   fun toRow() =
       BatchesRow(
           accessionId = accessionId,
-          activeGrowthQuantity = activeGrowthQuantity,
           addedDate = addedDate,
           batchNumber = batchNumber,
           facilityId = facilityId,
-          germinatingQuantity = germinatingQuantity,
           germinationStartedDate = germinationStartedDate,
-          hardeningOffQuantity = hardeningOffQuantity,
           initialBatchId = initialBatchId,
-          latestObservedActiveGrowthQuantity = activeGrowthQuantity,
-          latestObservedGerminatingQuantity = germinatingQuantity,
-          latestObservedHardeningOffQuantity = hardeningOffQuantity,
-          latestObservedReadyQuantity = readyQuantity,
           notes = notes,
           projectId = projectId,
           readyByDate = readyByDate,
-          readyQuantity = readyQuantity,
           seedsSownDate = seedsSownDate,
           speciesId = speciesId,
           substrateId = substrate,
@@ -67,8 +60,7 @@ data class NewBatchModel(
 }
 
 data class ExistingBatchModel(
-    val accessionId: AccessionId? = null,
-    val accessionNumber: String? = null,
+    val accessionNumbers: Map<AccessionId, String>,
     val activeGrowthQuantity: Int,
     val addedDate: LocalDate,
     val batchNumber: String,
@@ -95,6 +87,7 @@ data class ExistingBatchModel(
     val subLocationIds: Set<SubLocationId> = emptySet(),
     val substrate: BatchSubstrate? = null,
     val substrateNotes: String? = null,
+    val timeInStage: Map<BatchStage, StageTimeStats> = emptyMap(),
     val totalWithdrawn: Int,
     val treatment: SeedTreatment? = null,
     val treatmentNotes: String? = null,
@@ -104,36 +97,45 @@ data class ExistingBatchModel(
       row: BatchesRow,
       subLocationIds: Set<SubLocationId> = emptySet(),
       totalWithdrawn: Int,
-      accessionNumber: String? = null,
+      accessionNumbers: Map<AccessionId, String> = emptyMap(),
+      quantities: Map<BatchStage, BatchStageDetailsModel>,
   ) : this(
-      accessionId = row.accessionId,
-      accessionNumber = accessionNumber,
+      accessionNumbers = accessionNumbers,
+      activeGrowthQuantity = quantities.getValue(BatchStage.ActiveGrowth).quantity,
       addedDate = row.addedDate!!,
       batchNumber = row.batchNumber!!,
       facilityId = row.facilityId!!,
-      germinatingQuantity = row.germinatingQuantity!!,
+      germinatingQuantity = quantities.getValue(BatchStage.Germinating).quantity,
       germinationRate = row.germinationRate,
       germinationStartedDate = row.germinationStartedDate,
-      hardeningOffQuantity = row.hardeningOffQuantity!!,
+      hardeningOffQuantity = quantities.getValue(BatchStage.HardeningOff).quantity,
       id = row.id!!,
       initialBatchId = row.initialBatchId,
-      latestObservedActiveGrowthQuantity = row.latestObservedActiveGrowthQuantity!!,
-      latestObservedGerminatingQuantity = row.latestObservedGerminatingQuantity!!,
-      latestObservedHardeningOffQuantity = row.latestObservedHardeningOffQuantity!!,
-      latestObservedReadyQuantity = row.latestObservedReadyQuantity!!,
+      latestObservedActiveGrowthQuantity =
+          quantities.getValue(BatchStage.ActiveGrowth).latestObservedQuantity,
+      latestObservedGerminatingQuantity =
+          quantities.getValue(BatchStage.Germinating).latestObservedQuantity,
+      latestObservedHardeningOffQuantity =
+          quantities.getValue(BatchStage.HardeningOff).latestObservedQuantity,
+      latestObservedReadyQuantity = quantities.getValue(BatchStage.Ready).latestObservedQuantity,
       latestObservedTime = row.latestObservedTime!!,
       lossRate = row.lossRate,
       notes = row.notes,
-      activeGrowthQuantity = row.activeGrowthQuantity!!,
       organizationId = row.organizationId!!,
       projectId = row.projectId,
       readyByDate = row.readyByDate,
-      readyQuantity = row.readyQuantity!!,
+      readyQuantity = quantities.getValue(BatchStage.Ready).quantity,
       seedsSownDate = row.seedsSownDate,
       speciesId = row.speciesId!!,
       subLocationIds = subLocationIds,
       substrate = row.substrateId,
       substrateNotes = row.substrateNotes,
+      timeInStage =
+          quantities
+              .mapNotNull { (stage, details) ->
+                details.timeInStage?.let { stats -> stage to stats }
+              }
+              .toMap(),
       totalWithdrawn = totalWithdrawn,
       treatment = row.treatmentId,
       treatmentNotes = row.treatmentNotes,

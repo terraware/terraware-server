@@ -1,15 +1,17 @@
 package com.terraformation.backend.search.table
 
+import com.terraformation.backend.db.default_schema.tables.references.PROJECTS
 import com.terraformation.backend.db.nursery.tables.references.BATCHES
 import com.terraformation.backend.db.nursery.tables.references.BATCH_WITHDRAWALS
 import com.terraformation.backend.db.nursery.tables.references.WITHDRAWAL_SUMMARIES
 import com.terraformation.backend.search.SearchTable
 import com.terraformation.backend.search.SublistField
 import com.terraformation.backend.search.field.SearchField
+import com.terraformation.backend.search.field.column
 import org.jooq.OrderField
 import org.jooq.Record
-import org.jooq.SelectJoinStep
 import org.jooq.TableField
+import org.jooq.impl.DSL
 
 class BatchWithdrawalsTable(private val tables: SearchTables) : SearchTable() {
   override val primaryKey: TableField<out Record, out Any?>
@@ -18,15 +20,16 @@ class BatchWithdrawalsTable(private val tables: SearchTables) : SearchTable() {
   override val sublists: List<SublistField> by lazy {
     with(tables) {
       listOf(
-          batches.asSingleValueSublist("batch", BATCH_WITHDRAWALS.BATCH_ID.eq(BATCHES.ID)),
+          batches.asSingleValueSublist("batch", BATCH_WITHDRAWALS.BATCH_ID, BATCHES.ID),
           batches.asSingleValueSublist(
               "destinationBatch",
-              BATCH_WITHDRAWALS.DESTINATION_BATCH_ID.eq(BATCHES.ID),
-              isRequired = false,
+              BATCH_WITHDRAWALS.DESTINATION_BATCH_ID,
+              BATCHES.ID,
           ),
           nurseryWithdrawals.asSingleValueSublist(
               "withdrawal",
-              BATCH_WITHDRAWALS.WITHDRAWAL_ID.eq(WITHDRAWAL_SUMMARIES.ID),
+              BATCH_WITHDRAWALS.WITHDRAWAL_ID,
+              WITHDRAWAL_SUMMARIES.ID,
           ),
       )
     }
@@ -38,6 +41,15 @@ class BatchWithdrawalsTable(private val tables: SearchTables) : SearchTable() {
             "activeGrowthQuantityWithdrawn",
             BATCH_WITHDRAWALS.ACTIVE_GROWTH_QUANTITY_WITHDRAWN,
         ),
+        textField("destinationBatchProjectName") { table ->
+          DSL.field(
+              DSL.select(PROJECTS.NAME)
+                  .from(BATCHES)
+                  .leftJoin(PROJECTS)
+                  .on(BATCHES.PROJECT_ID.eq(PROJECTS.ID))
+                  .where(BATCHES.ID.eq(table.column(BATCH_WITHDRAWALS.DESTINATION_BATCH_ID)))
+          )
+        },
         integerField(
             "germinatingQuantityWithdrawn",
             BATCH_WITHDRAWALS.GERMINATING_QUANTITY_WITHDRAWN,
@@ -54,12 +66,8 @@ class BatchWithdrawalsTable(private val tables: SearchTables) : SearchTable() {
     )
   }
 
-  override val inheritsVisibilityFrom: SearchTable
-    get() = tables.batches
-
-  override fun <T : Record> joinForVisibility(query: SelectJoinStep<T>): SelectJoinStep<T> {
-    return query.join(BATCHES).on(BATCH_WITHDRAWALS.BATCH_ID.eq(BATCHES.ID))
-  }
+  override val visibilitySublistName: String
+    get() = "batch"
 
   override val defaultOrderFields: List<OrderField<*>> =
       listOf(BATCH_WITHDRAWALS.BATCH_ID, BATCH_WITHDRAWALS.WITHDRAWAL_ID)

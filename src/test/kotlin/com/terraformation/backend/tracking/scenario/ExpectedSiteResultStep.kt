@@ -1,39 +1,65 @@
 package com.terraformation.backend.tracking.scenario
 
+import com.terraformation.backend.tracking.model.BiomassStatsModel
 import com.terraformation.backend.tracking.model.ObservationMonitoringPlotResultsModel
+import com.terraformation.backend.tracking.model.ObservationResultsDepth
 import com.terraformation.backend.tracking.model.ObservationResultsModel
 import com.terraformation.backend.tracking.model.ObservationStratumResultsModel
 import com.terraformation.backend.tracking.model.ObservationSubstratumResultsModel
 import org.junit.jupiter.api.assertAll
 import org.junit.jupiter.api.assertNull
 
+/**
+ * Expected results up to [depth]. Initializers for deeper scopes are not run, and their parents'
+ * actual child collections must be empty.
+ */
 class ExpectedSiteResultStep(
     scenario: ObservationScenario,
     val observation: Int,
     actualResult: ObservationResultsModel,
     survivalRate: Int? = null,
     baseline: ExpectedSiteResultStep? = null,
+    val depth: ObservationResultsDepth = ObservationResultsDepth.Plant,
 ) :
-    ExpectedObservationResult<ObservationResultsModel, ExpectedSiteResultStep>(
+    ExpectedAggregatedResult<ObservationResultsModel, ExpectedSiteResultStep>(
         "Site",
         scenario,
         actualResult,
         survivalRate,
         baseline,
         mutableListOf(),
+        observation,
     ) {
   val strata = mutableListOf<Stratum>()
 
-  fun stratum(number: Int, survivalRate: Int? = null, init: Stratum.() -> Unit) =
-      initAndAppend(
-          Stratum(
-              number,
-              survivalRate,
-              baseline?.strata?.firstOrNull { it.number == number },
-          ),
-          strata,
-          init,
-      )
+  fun pending(expected: Boolean) = expect("pending", expected) { it.pending }
+
+  fun strataExactly(vararg numbers: Int) =
+      expect(
+          "strata",
+          if (depth >= ObservationResultsDepth.Stratum) {
+            numbers.map { "$it" }.sorted()
+          } else {
+            emptyList()
+          },
+      ) { result ->
+        result.strata.map { it.name }.sorted()
+      }
+
+  fun stratum(number: Int, survivalRate: Int? = null, init: Stratum.() -> Unit): Stratum? {
+    if (depth < ObservationResultsDepth.Stratum) {
+      return null
+    }
+    return initAndAppend(
+        Stratum(
+            number,
+            survivalRate,
+            baseline?.strata?.firstOrNull { it.number == number },
+        ),
+        strata,
+        init,
+    )
+  }
 
   fun noResultForStratum(number: Int) {
     assertions.add {
@@ -45,9 +71,11 @@ class ExpectedSiteResultStep(
   }
 
   override fun finish() {
+    if (depth < ObservationResultsDepth.Stratum) {
+      strataExactly()
+    }
+    super.finish()
     if (baseline != null) {
-      mergeBaselineRates()
-
       val stratumNumbers = strata.map { it.number }.toSet()
       baseline.strata.filter { it.number !in stratumNumbers }.forEach { stratum(it.number) {} }
     }
@@ -56,26 +84,52 @@ class ExpectedSiteResultStep(
   }
 
   inner class Stratum(val number: Int, survivalRate: Int? = null, baseline: Stratum?) :
-      ExpectedObservationResult<ObservationStratumResultsModel, Stratum>(
+      ExpectedAggregatedResult<ObservationStratumResultsModel, Stratum>(
           "Stratum $number",
           scenario,
           actualResult.strata.first { it.name == "$number" },
           survivalRate,
           baseline,
           assertions,
+          observation,
       ) {
     val substrata = mutableListOf<Substratum>()
 
-    fun substratum(number: Int, survivalRate: Int? = null, init: Substratum.() -> Unit) =
-        initAndAppend(
-            Substratum(
-                number,
-                survivalRate,
-                baseline?.substrata?.firstOrNull { it.number == number },
-            ),
-            substrata,
-            init,
-        )
+    fun biomassStats(expected: BiomassStatsModel?) =
+        expect("biomass stats", expected) { it.biomassStats }
+
+    fun pending(expected: Boolean) = expect("pending", expected) { it.pending }
+
+    fun substrataExactly(vararg numbers: Int) =
+        expect(
+            "substrata",
+            if (depth >= ObservationResultsDepth.Substratum) {
+              numbers.map { "$it" }.sorted()
+            } else {
+              emptyList()
+            },
+        ) { result ->
+          result.substrata.map { it.name }.sorted()
+        }
+
+    fun substratum(
+        number: Int,
+        survivalRate: Int? = null,
+        init: Substratum.() -> Unit,
+    ): Substratum? {
+      if (depth < ObservationResultsDepth.Substratum) {
+        return null
+      }
+      return initAndAppend(
+          Substratum(
+              number,
+              survivalRate,
+              baseline?.substrata?.firstOrNull { it.number == number },
+          ),
+          substrata,
+          init,
+      )
+    }
 
     fun noResultForSubstratum(number: Int) {
       assertions.add {
@@ -87,9 +141,11 @@ class ExpectedSiteResultStep(
     }
 
     override fun finish() {
+      if (depth < ObservationResultsDepth.Substratum) {
+        substrataExactly()
+      }
+      super.finish()
       if (baseline != null) {
-        mergeBaselineRates()
-
         val ourSubstratumNumbers = substrata.map { it.number }.toSet()
         baseline.substrata
             .filter { it.number !in ourSubstratumNumbers }
@@ -98,32 +154,49 @@ class ExpectedSiteResultStep(
     }
 
     inner class Substratum(val number: Int, survivalRate: Int?, baseline: Substratum?) :
-        ExpectedObservationResult<ObservationSubstratumResultsModel, Substratum>(
+        ExpectedAggregatedResult<ObservationSubstratumResultsModel, Substratum>(
             "$name substratum $number",
             scenario,
             actualResult.substrata.first { it.name == "$number" },
             survivalRate,
             baseline,
             assertions,
+            observation,
         ) {
       val plots = mutableListOf<Plot>()
 
-      fun plot(number: Long, survivalRate: Int? = null, init: Plot.() -> Unit) =
-          initAndAppend(
-              Plot(
-                  number,
-                  resultForPlot(number),
-                  survivalRate,
-                  baseline?.plots?.firstOrNull { it.number == number },
-              ),
-              plots,
-              init,
-          )
+      fun pending(expected: Boolean) = expect("pending", expected) { it.pending }
+
+      fun plotsExactly(vararg numbers: Long) =
+          expect(
+              "plots",
+              if (depth >= ObservationResultsDepth.Plot) numbers.sorted() else emptyList(),
+          ) { result ->
+            result.monitoringPlots.map { it.monitoringPlotNumber }.sorted()
+          }
+
+      fun plot(number: Long, survivalRate: Int? = null, init: Plot.() -> Unit): Plot? {
+        if (depth < ObservationResultsDepth.Plot) {
+          return null
+        }
+        return initAndAppend(
+            Plot(
+                number,
+                resultForPlot(number),
+                survivalRate,
+                baseline?.plots?.firstOrNull { it.number == number },
+            ),
+            plots,
+            init,
+        )
+      }
 
       override fun finish() {
+        if (depth < ObservationResultsDepth.Plot) {
+          plotsExactly()
+        }
+        super.finish()
         if (baseline != null) {
-          mergeBaselineRates()
-
           val ourPlotNumbers = plots.map { it.number }.toSet()
           baseline.plots.filter { it.number !in ourPlotNumbers }.forEach { plot(it.number) {} }
         }
@@ -154,10 +227,12 @@ class ExpectedSiteResultStep(
               survivalRate,
               baseline,
               assertions,
+              observation,
           ) {
-        override fun finish() {
-          mergeBaselineRates()
-        }
+        fun biomassStats(expected: BiomassStatsModel?) =
+            expect("biomass stats", expected) { it.biomassStats }
+
+        fun pending(expected: Boolean) = expect("pending", expected) { it.pending }
       }
     }
   }

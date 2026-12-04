@@ -5,13 +5,25 @@ import com.terraformation.backend.customer.model.TerrawareUser
 import com.terraformation.backend.db.DatabaseTest
 import com.terraformation.backend.db.default_schema.EventLogId
 import com.terraformation.backend.db.default_schema.tables.references.SPECIES
+import com.terraformation.backend.db.tracking.ObservationPlotPosition
+import com.terraformation.backend.db.tracking.RecordedTreeId
+import com.terraformation.backend.db.tracking.TreeGrowthForm
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_BIOMASS_SPECIES
+import com.terraformation.backend.eventlog.api.BiomassQuadratSpeciesSubjectPayload
+import com.terraformation.backend.eventlog.api.BiomassSpeciesSubjectPayload
+import com.terraformation.backend.eventlog.api.RecordedTreeSubjectPayload
 import com.terraformation.backend.eventlog.model.EventLogEntry
 import com.terraformation.backend.i18n.Messages
 import com.terraformation.backend.polygon
+import com.terraformation.backend.tracking.event.BiomassQuadratSpeciesCreatedEvent
+import com.terraformation.backend.tracking.event.BiomassQuadratSpeciesDeletedEvent
+import com.terraformation.backend.tracking.event.BiomassQuadratSpeciesUpdatedEventV2
 import com.terraformation.backend.tracking.event.BiomassSpeciesCreatedEvent
+import com.terraformation.backend.tracking.event.RecordedTreeDeletedEvent
 import java.time.Instant
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
@@ -37,72 +49,168 @@ class EventLogPayloadContextTest : DatabaseTest(), RunsAsDatabaseUser {
     }
 
     @Test
-    fun `looks up species name from species ID`() {
-      val biomassSpeciesId = insertObservationBiomassSpecies(speciesId = inserted.speciesId)
-
+    fun `looks up known and Other species names`() {
+      val knownId = insertObservationBiomassSpecies(speciesId = inserted.speciesId)
+      val otherId = insertObservationBiomassSpecies(scientificName = "Other species")
       val context = EventLogPayloadContext(dslContext, emptyList(), messages)
 
-      val expected = EventLogPayloadContext.BiomassSpecies("Species name", null, inserted.speciesId)
-
-      assertEquals(expected, context.getBiomassSpecies(biomassSpeciesId), "Lookup from database")
-
-      dslContext.update(SPECIES).set(SPECIES.SCIENTIFIC_NAME, "New name").execute()
-
-      assertEquals(expected, context.getBiomassSpecies(biomassSpeciesId), "Lookup from cache")
-    }
-
-    @Test
-    fun `looks up scientific name of Other species`() {
-      val biomassSpeciesId = insertObservationBiomassSpecies(scientificName = "Other species")
-
-      val context = EventLogPayloadContext(dslContext, emptyList(), messages)
-
-      val expected = EventLogPayloadContext.BiomassSpecies("Other species", "Other species", null)
-
-      assertEquals(expected, context.getBiomassSpecies(biomassSpeciesId), "Lookup from database")
-
+      assertEquals(
+          EventLogPayloadContext.BiomassSpecies("Species name", null, inserted.speciesId),
+          context.getBiomassSpecies(knownId),
+      )
+      assertEquals(
+          EventLogPayloadContext.BiomassSpecies("Other species", "Other species", null),
+          context.getBiomassSpecies(otherId),
+      )
+      dslContext.update(SPECIES).set(SPECIES.SCIENTIFIC_NAME, "Changed").execute()
       dslContext
           .update(OBSERVATION_BIOMASS_SPECIES)
-          .set(OBSERVATION_BIOMASS_SPECIES.SCIENTIFIC_NAME, "New name")
+          .set(OBSERVATION_BIOMASS_SPECIES.SCIENTIFIC_NAME, "Changed")
+          .where(OBSERVATION_BIOMASS_SPECIES.ID.eq(otherId))
           .execute()
-
-      assertEquals(expected, context.getBiomassSpecies(biomassSpeciesId), "Lookup from cache")
+      assertEquals("Species name", context.getBiomassSpecies(knownId).displayName)
+      assertEquals("Other species", context.getBiomassSpecies(otherId).displayName)
     }
 
     @Test
-    fun `uses name from creation event if available`() {
-      val biomassSpeciesId = insertObservationBiomassSpecies(scientificName = "Other species")
-
+    fun `uses created event name when biomass species row is deleted`() {
+      val biomassSpeciesId = insertObservationBiomassSpecies(speciesId = inserted.speciesId)
+      val createdEvent =
+          BiomassSpeciesCreatedEvent(
+              biomassSpeciesId = biomassSpeciesId,
+              commonName = null,
+              isInvasive = false,
+              isThreatened = false,
+              monitoringPlotId = inserted.monitoringPlotId,
+              observationId = inserted.observationId,
+              organizationId = inserted.organizationId,
+              plantingSiteId = inserted.plantingSiteId,
+              scientificName = null,
+              speciesId = inserted.speciesId,
+              speciesName = "Name from created event",
+          )
       val context =
           EventLogPayloadContext(
               dslContext,
-              listOf(
-                  eventLogEntry(
-                      BiomassSpeciesCreatedEvent(
-                          biomassSpeciesId,
-                          null,
-                          false,
-                          false,
-                          inserted.monitoringPlotId,
-                          inserted.observationId,
-                          inserted.organizationId,
-                          inserted.plantingSiteId,
-                          "Name from created event",
-                          null,
-                      )
-                  )
+              listOf(eventLogEntry(createdEvent)),
+              messages,
+          )
+      dslContext
+          .deleteFrom(OBSERVATION_BIOMASS_SPECIES)
+          .where(OBSERVATION_BIOMASS_SPECIES.ID.eq(biomassSpeciesId))
+          .execute()
+
+      assertEquals(
+          "Name from created event",
+          context.getBiomassSpecies(biomassSpeciesId).displayName,
+          "Biomass species display name",
+      )
+
+      val payload = BiomassSpeciesSubjectPayload.forEvent(createdEvent, context)
+
+      assertEquals(inserted.speciesId, payload.speciesId, "Biomass species ID")
+      assertTrue(
+          payload.fullText.contains("Name from created event"),
+          "Biomass species full text",
+      )
+      val quadratSpeciesPayload =
+          BiomassQuadratSpeciesSubjectPayload.forEvent(
+              BiomassQuadratSpeciesUpdatedEventV2(
+                  changedFrom = BiomassQuadratSpeciesUpdatedEventV2.Values(1),
+                  changedTo = BiomassQuadratSpeciesUpdatedEventV2.Values(2),
+                  biomassSpeciesId = biomassSpeciesId,
+                  monitoringPlotId = inserted.monitoringPlotId,
+                  observationId = inserted.observationId,
+                  organizationId = inserted.organizationId,
+                  plantingSiteId = inserted.plantingSiteId,
+                  position = ObservationPlotPosition.SouthwestCorner,
+                  speciesId = null,
+                  speciesName = "Other name from event",
               ),
+              context,
+          )
+      assertNull(quadratSpeciesPayload.speciesId, "Quadrat species ID")
+      assertEquals(
+          "Other name from event",
+          quadratSpeciesPayload.scientificName,
+          "Quadrat species name",
+      )
+      assertTrue(
+          quadratSpeciesPayload.fullText.contains("Other name from event"),
+          "Quadrat species full text",
+      )
+    }
+
+    @Test
+    fun `renders deleted tree subjects from events`() {
+      val biomassSpeciesId = insertObservationBiomassSpecies(speciesId = inserted.speciesId)
+      val treeEvent =
+          RecordedTreeDeletedEvent(
+              biomassSpeciesId = biomassSpeciesId,
+              monitoringPlotId = inserted.monitoringPlotId,
+              observationId = inserted.observationId,
+              organizationId = inserted.organizationId,
+              plantingSiteId = inserted.plantingSiteId,
+              recordedTreeId = RecordedTreeId(6),
+              speciesId = null,
+              speciesName = "Other species",
+              treeGrowthForm = TreeGrowthForm.Trunk,
+              treeNumber = 7,
+              trunkNumber = 8,
+          )
+      val context =
+          EventLogPayloadContext(
+              dslContext,
+              listOf(eventLogEntry(treeEvent)),
               messages,
           )
 
-      val expected =
-          EventLogPayloadContext.BiomassSpecies(
-              "Name from created event",
-              "Name from created event",
-              null,
-          )
+      val treePayload = RecordedTreeSubjectPayload.forEvent(treeEvent, context)
 
-      assertEquals(expected, context.getBiomassSpecies(biomassSpeciesId))
+      assertTrue(treePayload.deleted == true, "Deleted flag")
+      assertEquals(TreeGrowthForm.Trunk, treePayload.treeGrowthForm, "Growth form")
+      assertEquals(7, treePayload.treeNumber, "Tree number")
+      assertEquals(8, treePayload.trunkNumber, "Trunk number")
+    }
+
+    @Test
+    fun `does not mark quadrat species as deleted if it was created again`() {
+      val biomassSpeciesId = insertObservationBiomassSpecies(speciesId = inserted.speciesId)
+      val createdEvent =
+          BiomassQuadratSpeciesCreatedEvent(
+              abundance = 4,
+              biomassSpeciesId = biomassSpeciesId,
+              monitoringPlotId = inserted.monitoringPlotId,
+              observationId = inserted.observationId,
+              organizationId = inserted.organizationId,
+              plantingSiteId = inserted.plantingSiteId,
+              position = ObservationPlotPosition.SouthwestCorner,
+              speciesId = inserted.speciesId,
+              speciesName = "Species name from event",
+          )
+      val deletedEvent =
+          BiomassQuadratSpeciesDeletedEvent(
+              biomassSpeciesId = biomassSpeciesId,
+              monitoringPlotId = inserted.monitoringPlotId,
+              observationId = inserted.observationId,
+              organizationId = inserted.organizationId,
+              plantingSiteId = inserted.plantingSiteId,
+              position = ObservationPlotPosition.SouthwestCorner,
+              speciesId = inserted.speciesId,
+              speciesName = "Species name from event",
+          )
+      listOf(
+              listOf(createdEvent, deletedEvent) to true,
+              listOf(deletedEvent, createdEvent) to null,
+          )
+          .forEach { (events, expectedDeleted) ->
+            val context = EventLogPayloadContext(dslContext, events.map(::eventLogEntry), messages)
+            assertEquals(
+                listOf(expectedDeleted, expectedDeleted),
+                events.map { BiomassQuadratSpeciesSubjectPayload.forEvent(it, context).deleted },
+                "Deletion state for events $events",
+            )
+          }
     }
   }
 

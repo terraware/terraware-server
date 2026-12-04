@@ -1,8 +1,7 @@
 package com.terraformation.backend.seedbank
 
 import com.terraformation.backend.RunsAsUser
-import com.terraformation.backend.TestClock
-import com.terraformation.backend.customer.db.ParentStore
+import com.terraformation.backend.customer.db.ParentFetcher
 import com.terraformation.backend.customer.model.TerrawareUser
 import com.terraformation.backend.db.DatabaseTest
 import com.terraformation.backend.db.WithdrawalNotFoundException
@@ -15,6 +14,8 @@ import com.terraformation.backend.db.seedbank.AccessionState
 import com.terraformation.backend.db.seedbank.ViabilityTestType
 import com.terraformation.backend.db.seedbank.WithdrawalId
 import com.terraformation.backend.mockUser
+import com.terraformation.backend.nursery.db.BatchAtWrongFacilityException
+import com.terraformation.backend.nursery.db.BatchSpeciesMismatchException
 import com.terraformation.backend.nursery.db.BatchStore
 import com.terraformation.backend.nursery.db.CrossOrganizationNurseryTransferNotAllowedException
 import com.terraformation.backend.nursery.model.ExistingBatchModel
@@ -49,8 +50,7 @@ internal class AccessionServiceTest : DatabaseTest(), RunsAsUser {
 
   private val accessionStore: AccessionStore = mockk()
   private val batchStore: BatchStore = mockk()
-  private val clock = TestClock()
-  private val parentStore: ParentStore = mockk()
+  private val parentFetcher: ParentFetcher = mockk()
   private val photoRepository: PhotoRepository = mockk()
 
   private val service: AccessionService by lazy {
@@ -58,7 +58,7 @@ internal class AccessionServiceTest : DatabaseTest(), RunsAsUser {
         accessionStore,
         batchStore,
         dslContext,
-        parentStore,
+        parentFetcher,
         photoRepository,
         mockk(),
         SearchTables(clock),
@@ -240,6 +240,7 @@ internal class AccessionServiceTest : DatabaseTest(), RunsAsUser {
 
     private val accession =
         AccessionModel(
+            accessionNumber = "26-1-1-001",
             clock = clock,
             id = accessionId,
             facilityId = seedBankFacilityId,
@@ -249,8 +250,22 @@ internal class AccessionServiceTest : DatabaseTest(), RunsAsUser {
             speciesId = SpeciesId(1),
         )
 
+    private val existingBatchId = BatchId(2)
+    private val existingBatchAccessionId = AccessionId(2)
+
     private val accessionSlot: CapturingSlot<AccessionModel> = slot()
     private val batchSlot: CapturingSlot<NewBatchModel> = slot()
+
+    private val transferredBatch =
+        NewBatchModel(
+            addedDate = LocalDate.EPOCH.plusDays(1),
+            facilityId = nurseryFacilityId,
+            germinatingQuantity = 10,
+            activeGrowthQuantity = 0,
+            readyQuantity = 0,
+            hardeningOffQuantity = 0,
+            speciesId = null,
+        )
 
     @BeforeEach
     fun setUp() {
@@ -262,7 +277,8 @@ internal class AccessionServiceTest : DatabaseTest(), RunsAsUser {
       every { batchStore.create(capture(batchSlot)) } answers
           {
             ExistingBatchModel(
-                accessionId = batchSlot.captured.accessionId,
+                accessionNumbers =
+                    batchSlot.captured.accessionId?.let { mapOf(it to "dummy") } ?: emptyMap(),
                 addedDate = batchSlot.captured.addedDate,
                 batchNumber = "1",
                 facilityId = batchSlot.captured.facilityId,
@@ -284,11 +300,12 @@ internal class AccessionServiceTest : DatabaseTest(), RunsAsUser {
                 version = 1,
             )
           }
-      every { parentStore.getOrganizationId(seedBankFacilityId) } returns organizationId
-      every { parentStore.getOrganizationId(nurseryFacilityId) } returns organizationId
+      every { parentFetcher.getOrganizationId(seedBankFacilityId) } returns organizationId
+      every { parentFetcher.getOrganizationId(nurseryFacilityId) } returns organizationId
 
       every { user.canCreateBatch(nurseryFacilityId) } returns true
       every { user.canReadFacility(nurseryFacilityId) } returns true
+      every { user.canUpdateBatch(existingBatchId) } returns true
     }
 
     @Test
@@ -337,7 +354,7 @@ internal class AccessionServiceTest : DatabaseTest(), RunsAsUser {
       val (accession, batch) = service.createNurseryTransfer(accessionId, newBatch)
 
       // Verify that the accession values were propagated correctly
-      assertEquals(accessionId, batch.accessionId)
+      assertEquals(mapOf(accessionId to accession.accessionNumber), batch.accessionNumbers)
       assertEquals(accession.projectId, batch.projectId)
       assertEquals(accession.speciesId, batch.speciesId)
 
@@ -382,6 +399,78 @@ internal class AccessionServiceTest : DatabaseTest(), RunsAsUser {
     }
 
     @Test
+    fun `adds seeds to existing batch if batch ID is specified`() {
+      val existingBatch = makeExistingBatch()
+      val updatedBatch =
+          existingBatch.copy(
+              accessionNumbers =
+                  mapOf(
+                      existingBatchAccessionId to "dummy",
+                      accessionId to accession.accessionNumber!!,
+                  ),
+              germinatingQuantity = 11,
+              activeGrowthQuantity = 22,
+              hardeningOffQuantity = 44,
+              readyQuantity = 33,
+              version = 2,
+          )
+
+      every { batchStore.fetchOneById(existingBatchId) } returns existingBatch
+      every {
+        batchStore.addToExistingBatch(
+            accessionId = accessionId,
+            addedDate = transferredBatch.addedDate,
+            batchId = existingBatchId,
+            germinatingQuantity = 10,
+        )
+      } returns updatedBatch
+
+      val (updatedAccession, batch) =
+          service.createNurseryTransfer(accessionId, transferredBatch, batchId = existingBatchId)
+
+      assertEquals(updatedBatch, batch, "Returned batch")
+      assertEquals(
+          mapOf(existingBatchAccessionId to "dummy", accession.id to accession.accessionNumber),
+          batch.accessionNumbers,
+          "New accession ID/number should have been added to batch",
+      )
+      assertEquals(seeds(0), updatedAccession.remaining, "Seeds remaining")
+      assertEquals(existingBatchId, updatedAccession.withdrawals.single().batchId, "Batch ID")
+
+      verify(exactly = 0) { batchStore.create(any()) }
+    }
+
+    @Test
+    fun `throws exception if existing batch is at a different facility`() {
+      every { batchStore.fetchOneById(existingBatchId) } returns
+          makeExistingBatch(facilityId = FacilityId(3))
+
+      assertThrows<BatchAtWrongFacilityException> {
+        service.createNurseryTransfer(accessionId, transferredBatch, batchId = existingBatchId)
+      }
+    }
+
+    @Test
+    fun `throws exception if existing batch is of a different species`() {
+      every { batchStore.fetchOneById(existingBatchId) } returns
+          makeExistingBatch(speciesId = SpeciesId(1000))
+
+      assertThrows<BatchSpeciesMismatchException> {
+        service.createNurseryTransfer(accessionId, transferredBatch, batchId = existingBatchId)
+      }
+    }
+
+    @Test
+    fun `throws exception if no permission to update existing batch`() {
+      every { user.canReadBatch(existingBatchId) } returns true
+      every { user.canUpdateBatch(existingBatchId) } returns false
+
+      assertThrows<AccessDeniedException> {
+        service.createNurseryTransfer(accessionId, transferredBatch, batchId = existingBatchId)
+      }
+    }
+
+    @Test
     fun `throws exception if no permission to create batch in nursery`() {
       every { user.canCreateBatch(nurseryFacilityId) } returns false
 
@@ -403,7 +492,7 @@ internal class AccessionServiceTest : DatabaseTest(), RunsAsUser {
 
     @Test
     fun `throws exception if seed bank and nursery are in different organizations`() {
-      every { parentStore.getOrganizationId(nurseryFacilityId) } returns OrganizationId(1000)
+      every { parentFetcher.getOrganizationId(nurseryFacilityId) } returns OrganizationId(1000)
 
       assertThrows<CrossOrganizationNurseryTransferNotAllowedException> {
         service.createNurseryTransfer(
@@ -479,5 +568,30 @@ internal class AccessionServiceTest : DatabaseTest(), RunsAsUser {
         )
       }
     }
+
+    private fun makeExistingBatch(
+        facilityId: FacilityId = nurseryFacilityId,
+        speciesId: SpeciesId = accession.speciesId!!,
+    ) =
+        ExistingBatchModel(
+            accessionNumbers = mapOf(existingBatchAccessionId to "dummy"),
+            activeGrowthQuantity = 20,
+            addedDate = LocalDate.EPOCH,
+            batchNumber = "2",
+            facilityId = facilityId,
+            germinatingQuantity = 10,
+            hardeningOffQuantity = 40,
+            id = existingBatchId,
+            latestObservedActiveGrowthQuantity = 20,
+            latestObservedGerminatingQuantity = 10,
+            latestObservedHardeningOffQuantity = 40,
+            latestObservedReadyQuantity = 30,
+            latestObservedTime = Instant.EPOCH,
+            organizationId = organizationId,
+            readyQuantity = 30,
+            speciesId = speciesId,
+            totalWithdrawn = 0,
+            version = 1,
+        )
   }
 }

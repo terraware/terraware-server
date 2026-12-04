@@ -1,8 +1,8 @@
 package com.terraformation.backend.seedbank.search
 
 import com.terraformation.backend.RunsAsUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.TestEventPublisher
+import com.terraformation.backend.customer.db.ParentFetcher
 import com.terraformation.backend.customer.model.TerrawareUser
 import com.terraformation.backend.db.DatabaseTest
 import com.terraformation.backend.db.default_schema.Role
@@ -15,6 +15,7 @@ import com.terraformation.backend.search.SearchFilterType
 import com.terraformation.backend.search.SearchService
 import com.terraformation.backend.search.table.SearchTables
 import com.terraformation.backend.seedbank.AccessionService
+import com.terraformation.backend.seedbank.db.AccessionHelper
 import com.terraformation.backend.seedbank.db.AccessionStore
 import com.terraformation.backend.seedbank.model.AccessionSummaryStatistics
 import io.mockk.every
@@ -30,6 +31,7 @@ internal class AccessionServiceSearchSummaryTest : DatabaseTest(), RunsAsUser {
 
   private val accessionStore: AccessionStore by lazy {
     AccessionStore(
+        AccessionHelper(ParentFetcher(dslContext)),
         dslContext,
         mockk(),
         mockk(),
@@ -43,7 +45,6 @@ internal class AccessionServiceSearchSummaryTest : DatabaseTest(), RunsAsUser {
         mockk(),
     )
   }
-  private val clock = TestClock()
   private val searchService: SearchService by lazy { SearchService(dslContext) }
   private val searchTables: SearchTables by lazy { SearchTables(clock) }
 
@@ -92,9 +93,9 @@ internal class AccessionServiceSearchSummaryTest : DatabaseTest(), RunsAsUser {
     val accessionNumberField =
         SearchFieldPrefix(root = searchTables.accessions).resolve("accessionNumber")
     val criteriaWithExactMatch =
-        FieldNode(accessionNumberField, listOf("22-1-001"), SearchFilterType.ExactOrFuzzy)
+        FieldNode(accessionNumberField, listOf("22-1-001"), SearchFilterType.PartialOrFuzzy)
     val criteriaWithoutExactMatch =
-        FieldNode(accessionNumberField, listOf("22-1-000"), SearchFilterType.ExactOrFuzzy)
+        FieldNode(accessionNumberField, listOf("22-1-000"), SearchFilterType.PartialOrFuzzy)
 
     assertAll(
         {

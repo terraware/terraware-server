@@ -1,19 +1,17 @@
 package com.terraformation.backend.funder.db
 
 import com.terraformation.backend.RunsAsDatabaseUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.TestEventPublisher
 import com.terraformation.backend.accelerator.model.CarbonCertification
-import com.terraformation.backend.accelerator.model.MetricProgressModel
+import com.terraformation.backend.accelerator.model.IndicatorProgressModel
 import com.terraformation.backend.accelerator.model.SustainableDevelopmentGoal
 import com.terraformation.backend.customer.model.TerrawareUser
 import com.terraformation.backend.db.DatabaseTest
 import com.terraformation.backend.db.StableId
-import com.terraformation.backend.db.accelerator.SystemMetric
+import com.terraformation.backend.db.accelerator.AutoCalculatedIndicator
 import com.terraformation.backend.db.default_schema.LandUseModelType
 import com.terraformation.backend.db.default_schema.ProjectId
 import com.terraformation.backend.db.docprod.VariableId
-import com.terraformation.backend.db.funder.tables.pojos.PublishedProjectDetailsRow
 import com.terraformation.backend.documentproducer.model.StableIds
 import com.terraformation.backend.file.InMemoryFileStore
 import com.terraformation.backend.file.PathGenerator
@@ -24,7 +22,8 @@ import java.math.BigDecimal
 import java.net.URI
 import java.time.ZoneOffset
 import kotlin.random.Random
-import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
@@ -33,7 +32,6 @@ import org.junit.jupiter.api.assertThrows
 class PublishedProjectDetailsStoreTest : DatabaseTest(), RunsAsDatabaseUser {
   override lateinit var user: TerrawareUser
 
-  private val clock = TestClock()
   private val eventPublisher = TestEventPublisher()
   private val random: Random = mockk()
   private val pathGenerator: PathGenerator by lazy { PathGenerator(random) }
@@ -126,53 +124,72 @@ class PublishedProjectDetailsStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       val zoneFigureValueId =
           insertImageValue(variableIdsByStableId[StableIds.projectZoneFigure]!!, zoneFileId)
 
-      val publishedProjectDetailsRow =
-          PublishedProjectDetailsRow(
-              projectId = projectId,
-              accumulationRate = BigDecimal(1),
-              annualCarbon = BigDecimal(2),
-              countryCode = "US",
-              dealDescription = "description",
-              dealName = "name",
-              methodologyNumber = "methodology",
-              minProjectArea = BigDecimal(3),
-              numNativeSpecies = 4,
-              perHectareEstimatedBudget = BigDecimal(5),
-              projectArea = BigDecimal(6),
-              projectHighlightPhotoValueId = highlightValueId.value,
-              projectZoneFigureValueId = zoneFigureValueId.value,
-              standard = "standard",
-              tfReforestableLand = BigDecimal(7),
-              totalExpansionPotential = BigDecimal(8),
-              totalVcu = BigDecimal(9),
-              verraLink = "https://verraLink",
-          )
       val carbonCerts = setOf(CarbonCertification.CcbVerraStandard)
       val sdgList =
           setOf(SustainableDevelopmentGoal.CleanWater, SustainableDevelopmentGoal.ClimateAction)
       val landUsages =
           mapOf(LandUseModelType.Mangroves to BigDecimal(10), LandUseModelType.NativeForest to null)
       insertPublishedProjectDetails(
-          publishedProjectDetailsRow,
+          accumulationRate = BigDecimal(1),
+          annualCarbon = BigDecimal(2),
           carbonCertifications = carbonCerts,
-          sdgList = sdgList,
+          countryCode = "US",
+          dealDescription = "description",
+          dealName = "name",
           landUseModelHectares = landUsages,
+          methodologyNumber = "methodology",
+          minProjectArea = BigDecimal(3),
+          numNativeSpecies = 4,
+          perHectareEstimatedBudget = BigDecimal(5),
+          projectArea = BigDecimal(6),
+          projectHighlightPhotoValueId = highlightValueId,
+          projectZoneFigureValueId = zoneFigureValueId,
+          sdgList = sdgList,
+          standard = "standard",
+          tfReforestableLand = BigDecimal(7),
+          totalExpansionPotential = BigDecimal(8),
+          totalVcu = BigDecimal(9),
+          verraLink = "https://verraLink",
       )
 
       insertProjectReportConfig()
       insertReport()
       insertPublishedReport()
-      insertPublishedReportSystemMetric(metric = SystemMetric.HectaresPlanted, value = 100)
-      insertPublishedReportSystemMetric(metric = SystemMetric.TreesPlanted, value = 10)
-      insertPublishedReportSystemMetric(metric = SystemMetric.SeedsCollected, value = 1000)
-      insertPublishedReportSystemMetric(metric = SystemMetric.SpeciesPlanted, value = 1)
+      insertPublishedReportAutoCalculatedIndicator(
+          indicator = AutoCalculatedIndicator.HectaresPlanted,
+          value = BigDecimal(100),
+      )
+      insertPublishedReportAutoCalculatedIndicator(
+          indicator = AutoCalculatedIndicator.TreesPlanted,
+          value = BigDecimal(10),
+      )
+      insertPublishedReportAutoCalculatedIndicator(
+          indicator = AutoCalculatedIndicator.SeedsCollected,
+          value = BigDecimal(1000),
+      )
+      insertPublishedReportAutoCalculatedIndicator(
+          indicator = AutoCalculatedIndicator.SpeciesPlanted,
+          value = BigDecimal(1),
+      )
 
       insertReport()
       insertPublishedReport()
-      insertPublishedReportSystemMetric(metric = SystemMetric.HectaresPlanted, value = 200)
-      insertPublishedReportSystemMetric(metric = SystemMetric.TreesPlanted, value = 20)
-      insertPublishedReportSystemMetric(metric = SystemMetric.SeedsCollected, value = 2000)
-      insertPublishedReportSystemMetric(metric = SystemMetric.SpeciesPlanted, value = 2)
+      insertPublishedReportAutoCalculatedIndicator(
+          indicator = AutoCalculatedIndicator.HectaresPlanted,
+          value = BigDecimal(200),
+      )
+      insertPublishedReportAutoCalculatedIndicator(
+          indicator = AutoCalculatedIndicator.TreesPlanted,
+          value = BigDecimal(20),
+      )
+      insertPublishedReportAutoCalculatedIndicator(
+          indicator = AutoCalculatedIndicator.SeedsCollected,
+          value = BigDecimal(2000),
+      )
+      insertPublishedReportAutoCalculatedIndicator(
+          indicator = AutoCalculatedIndicator.SpeciesPlanted,
+          value = BigDecimal(2),
+      )
 
       val expected =
           FunderProjectDetailsModel(
@@ -183,13 +200,22 @@ class PublishedProjectDetailsStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               dealDescription = "description",
               dealName = "name",
               methodologyNumber = "methodology",
-              metricProgress =
+              indicatorProgress =
                   listOf(
-                      MetricProgressModel(metric = SystemMetric.TreesPlanted, 30),
-                      // Species Planted utilitze max instead of sum
-                      MetricProgressModel(metric = SystemMetric.SpeciesPlanted, 2),
-                      MetricProgressModel(metric = SystemMetric.HectaresPlanted, 300),
-                      // Seeds Collected and other metric progress is not tracked
+                      IndicatorProgressModel(
+                          indicator = AutoCalculatedIndicator.TreesPlanted,
+                          BigDecimal(30),
+                      ),
+                      // Species Planted utilize max instead of sum
+                      IndicatorProgressModel(
+                          indicator = AutoCalculatedIndicator.SpeciesPlanted,
+                          BigDecimal(2),
+                      ),
+                      IndicatorProgressModel(
+                          indicator = AutoCalculatedIndicator.HectaresPlanted,
+                          BigDecimal(300),
+                      ),
+                      // Seeds Collected and other indicator progress is not tracked
                   ),
               minProjectArea = BigDecimal(3),
               numNativeSpecies = 4,
@@ -316,37 +342,32 @@ class PublishedProjectDetailsStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       val zoneFigureValueId =
           insertImageValue(variableIdsByStableId[StableIds.projectZoneFigure]!!, zoneFileId)
 
-      val publishedProjectDetailsRow =
-          PublishedProjectDetailsRow(
-              projectId = projectId,
-              accumulationRate = BigDecimal(1),
-              annualCarbon = BigDecimal(2),
-              countryCode = "US",
-              dealDescription = "description",
-              dealName = "name",
-              methodologyNumber = "methodology",
-              minProjectArea = BigDecimal(3),
-              numNativeSpecies = 4,
-              perHectareEstimatedBudget = BigDecimal(5),
-              projectArea = BigDecimal(6),
-              projectHighlightPhotoValueId = highlightValueId.value,
-              projectZoneFigureValueId = zoneFigureValueId.value,
-              standard = "standard",
-              tfReforestableLand = BigDecimal(7),
-              totalExpansionPotential = BigDecimal(8),
-              totalVcu = BigDecimal(9),
-              verraLink = "https://verraLink",
-          )
       val carbonCerts = setOf(CarbonCertification.CcbVerraStandard)
       val sdgList =
           setOf(SustainableDevelopmentGoal.CleanWater, SustainableDevelopmentGoal.ClimateAction)
       val landUsages =
           mapOf(LandUseModelType.Mangroves to BigDecimal(10), LandUseModelType.NativeForest to null)
       insertPublishedProjectDetails(
-          publishedProjectDetailsRow,
+          accumulationRate = BigDecimal(1),
+          annualCarbon = BigDecimal(2),
           carbonCertifications = carbonCerts,
-          sdgList = sdgList,
+          countryCode = "US",
+          dealDescription = "description",
+          dealName = "name",
           landUseModelHectares = landUsages,
+          methodologyNumber = "methodology",
+          minProjectArea = BigDecimal(3),
+          numNativeSpecies = 4,
+          perHectareEstimatedBudget = BigDecimal(5),
+          projectArea = BigDecimal(6),
+          projectHighlightPhotoValueId = highlightValueId,
+          projectZoneFigureValueId = zoneFigureValueId,
+          sdgList = sdgList,
+          standard = "standard",
+          tfReforestableLand = BigDecimal(7),
+          totalExpansionPotential = BigDecimal(8),
+          totalVcu = BigDecimal(9),
+          verraLink = "https://verraLink",
       )
 
       val newLandUsages =

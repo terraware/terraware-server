@@ -9,8 +9,10 @@ import com.terraformation.backend.db.tracking.ObservationPlotPosition
 import com.terraformation.backend.db.tracking.ObservationType
 import com.terraformation.backend.db.tracking.StratumId
 import com.terraformation.backend.db.tracking.TreeGrowthForm
+import com.terraformation.backend.db.tracking.tables.records.ObservationBiomassAdditionalSpeciesRecord
 import com.terraformation.backend.db.tracking.tables.records.ObservationBiomassQuadratSpeciesRecord
 import com.terraformation.backend.db.tracking.tables.records.ObservationBiomassSpeciesRecord
+import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_BIOMASS_ADDITIONAL_SPECIES
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_BIOMASS_QUADRAT_SPECIES
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_BIOMASS_SPECIES
 import com.terraformation.backend.db.tracking.tables.references.RECORDED_TREES
@@ -63,20 +65,20 @@ class BiomassStoreMergeOtherSpeciesTest : BaseBiomassStoreTest() {
                             species =
                                 setOf(
                                     BiomassQuadratSpeciesModel(
-                                        abundancePercent = 1,
+                                        abundanceCount = 1,
                                         speciesId = speciesId1,
                                     ),
                                     BiomassQuadratSpeciesModel(
-                                        abundancePercent = 2,
+                                        abundanceCount = 2,
                                         speciesId = speciesId2,
                                     ),
                                     // This will be merged with the speciesId1 entry
                                     BiomassQuadratSpeciesModel(
-                                        abundancePercent = 4,
+                                        abundanceCount = 4,
                                         speciesName = "Other 1",
                                     ),
                                     BiomassQuadratSpeciesModel(
-                                        abundancePercent = 8,
+                                        abundanceCount = 8,
                                         speciesName = "Other 2",
                                     ),
                                 ),
@@ -86,12 +88,12 @@ class BiomassStoreMergeOtherSpeciesTest : BaseBiomassStoreTest() {
                             species =
                                 setOf(
                                     BiomassQuadratSpeciesModel(
-                                        abundancePercent = 16,
+                                        abundanceCount = 16,
                                         speciesId = speciesId1,
                                     ),
                                     // This will be merged with the speciesId1 entry
                                     BiomassQuadratSpeciesModel(
-                                        abundancePercent = 32,
+                                        abundanceCount = 17,
                                         speciesName = "Other 1",
                                     ),
                                 ),
@@ -101,11 +103,11 @@ class BiomassStoreMergeOtherSpeciesTest : BaseBiomassStoreTest() {
                             species =
                                 setOf(
                                     BiomassQuadratSpeciesModel(
-                                        abundancePercent = 51,
+                                        abundanceCount = 18,
                                         speciesId = speciesId1,
                                     ),
                                     BiomassQuadratSpeciesModel(
-                                        abundancePercent = 52,
+                                        abundanceCount = 19,
                                         speciesName = "Other 2",
                                     ),
                                 ),
@@ -116,7 +118,7 @@ class BiomassStoreMergeOtherSpeciesTest : BaseBiomassStoreTest() {
                                 setOf(
                                     // This should turn into a speciesId1 entry
                                     BiomassQuadratSpeciesModel(
-                                        abundancePercent = 53,
+                                        abundanceCount = 20,
                                         speciesName = "Other 1",
                                     ),
                                 ),
@@ -225,19 +227,18 @@ class BiomassStoreMergeOtherSpeciesTest : BaseBiomassStoreTest() {
 
     assertTableEquals(
         setOf(
-            // Abundance percent is 5 because we are combining the original speciesId1 entry's 1
-            // with the "Other 1" entry's 4.
+            // Abundance count is 5 because we are combining the original speciesId1 entry's 1 with
+            // the "Other 1" entry's 4.
             quadratSpeciesRecord(ObservationPlotPosition.NortheastCorner, biomassSpeciesId1, 5),
             quadratSpeciesRecord(ObservationPlotPosition.NortheastCorner, biomassSpeciesId2, 2),
             quadratSpeciesRecord(ObservationPlotPosition.NortheastCorner, biomassOtherId2, 8),
-            // And this one combines entries with abundances of 16 and 32 (to test that we aren't
-            // combining the values from the wrong quadrats).
-            quadratSpeciesRecord(ObservationPlotPosition.NorthwestCorner, biomassSpeciesId1, 48),
-            // There's no "Other 1" in the southeast corner, so the abundance percent stays the same
-            quadratSpeciesRecord(ObservationPlotPosition.SoutheastCorner, biomassSpeciesId1, 51),
-            quadratSpeciesRecord(ObservationPlotPosition.SoutheastCorner, biomassOtherId2, 52),
+            // And this one combines entries with abundances of 16 and 17. It hits the cap of 25.
+            quadratSpeciesRecord(ObservationPlotPosition.NorthwestCorner, biomassSpeciesId1, 25),
+            // There's no "Other 1" in the southeast corner, so the abundance count stays the same
+            quadratSpeciesRecord(ObservationPlotPosition.SoutheastCorner, biomassSpeciesId1, 18),
+            quadratSpeciesRecord(ObservationPlotPosition.SoutheastCorner, biomassOtherId2, 19),
             // This started out as an "Other 1" entry.
-            quadratSpeciesRecord(ObservationPlotPosition.SouthwestCorner, biomassSpeciesId1, 53),
+            quadratSpeciesRecord(ObservationPlotPosition.SouthwestCorner, biomassSpeciesId1, 20),
         )
     )
 
@@ -267,6 +268,81 @@ class BiomassStoreMergeOtherSpeciesTest : BaseBiomassStoreTest() {
   }
 
   @Test
+  fun `does not combine quadrat counts from different plots`() {
+    observationId =
+        insertObservation(isAdHoc = true, observationType = ObservationType.BiomassMeasurements)
+    val firstPlotId = insertMonitoringPlot(substratumId = null, isAdHoc = true)
+    monitoringPlotId = firstPlotId
+    insertObservationPlot(claimedBy = user.userId, isPermanent = false)
+    insertObservationBiomassDetails()
+
+    val targetSpeciesId = insertSpecies()
+    val targetBiomassSpeciesId = insertObservationBiomassSpecies(speciesId = targetSpeciesId)
+    val otherBiomassSpeciesId = insertObservationBiomassSpecies(scientificName = "Other")
+    val position = ObservationPlotPosition.NortheastCorner
+    insertObservationBiomassQuadratDetails(position = position)
+    insertObservationBiomassQuadratSpecies(
+        monitoringPlotId = firstPlotId,
+        position = position,
+        biomassSpeciesId = otherBiomassSpeciesId,
+        abundanceCount = 5,
+    )
+
+    val secondPlotId = insertMonitoringPlot(substratumId = null, isAdHoc = true)
+    monitoringPlotId = secondPlotId
+    insertObservationPlot(claimedBy = user.userId, isPermanent = false)
+    insertObservationBiomassDetails()
+    insertObservationBiomassQuadratDetails(position = position)
+    insertObservationBiomassQuadratSpecies(
+        monitoringPlotId = secondPlotId,
+        position = position,
+        biomassSpeciesId = targetBiomassSpeciesId,
+        abundanceCount = 7,
+    )
+
+    val quadratSpeciesBeforeMerge =
+        setOf(
+            ObservationBiomassQuadratSpeciesRecord(
+                observationId = observationId,
+                monitoringPlotId = firstPlotId,
+                positionId = position,
+                biomassSpeciesId = otherBiomassSpeciesId,
+                abundanceCount = 5,
+            ),
+            ObservationBiomassQuadratSpeciesRecord(
+                observationId = observationId,
+                monitoringPlotId = secondPlotId,
+                positionId = position,
+                biomassSpeciesId = targetBiomassSpeciesId,
+                abundanceCount = 7,
+            ),
+        )
+    assertTableEquals(quadratSpeciesBeforeMerge, "Quadrat species before merge")
+
+    store.mergeOtherSpecies(observationId, "Other", targetSpeciesId)
+
+    assertTableEquals(
+        setOf(
+            ObservationBiomassQuadratSpeciesRecord(
+                observationId = observationId,
+                monitoringPlotId = firstPlotId,
+                positionId = position,
+                biomassSpeciesId = targetBiomassSpeciesId,
+                abundanceCount = 5,
+            ),
+            ObservationBiomassQuadratSpeciesRecord(
+                observationId = observationId,
+                monitoringPlotId = secondPlotId,
+                positionId = position,
+                biomassSpeciesId = targetBiomassSpeciesId,
+                abundanceCount = 7,
+            ),
+        ),
+        "Quadrat species after merge",
+    )
+  }
+
+  @Test
   fun `makes biomass species refer to target species ID if target was not already in observation`() {
     val observationId =
         insertObservation(isAdHoc = true, observationType = ObservationType.BiomassMeasurements)
@@ -288,7 +364,7 @@ class BiomassStoreMergeOtherSpeciesTest : BaseBiomassStoreTest() {
                             species =
                                 setOf(
                                     BiomassQuadratSpeciesModel(
-                                        abundancePercent = 1,
+                                        abundanceCount = 1,
                                         speciesName = "Other",
                                     )
                                 )
@@ -332,7 +408,6 @@ class BiomassStoreMergeOtherSpeciesTest : BaseBiomassStoreTest() {
         ObservationBiomassSpeciesRecord(
             isInvasive = true,
             isThreatened = false,
-            monitoringPlotId = monitoringPlotId,
             observationId = observationId,
             scientificName = null,
             speciesId = speciesId,
@@ -347,14 +422,14 @@ class BiomassStoreMergeOtherSpeciesTest : BaseBiomassStoreTest() {
   private fun quadratSpeciesRecord(
       position: ObservationPlotPosition,
       biomassSpeciesId: BiomassSpeciesId,
-      abundancePercent: Int,
+      abundanceCount: Int,
   ) =
       ObservationBiomassQuadratSpeciesRecord(
           observationId,
           monitoringPlotId,
           position,
           biomassSpeciesId,
-          abundancePercent,
+          abundanceCount,
       )
 
   private fun observationSpeciesRecord(
@@ -367,10 +442,53 @@ class BiomassStoreMergeOtherSpeciesTest : BaseBiomassStoreTest() {
       ObservationBiomassSpeciesRecord(
           id = id,
           observationId = observationId,
-          monitoringPlotId = monitoringPlotId,
           speciesId = speciesId,
           scientificName = speciesName,
           isInvasive = isInvasive,
           isThreatened = isThreatened,
       )
+
+  @Test
+  fun `keeps target species additional if both versions of the species were additional`() {
+    observationId =
+        insertObservation(isAdHoc = true, observationType = ObservationType.BiomassMeasurements)
+    monitoringPlotId = insertMonitoringPlot(substratumId = null, isAdHoc = true)
+    insertObservationPlot(claimedBy = user.userId, isPermanent = false)
+    insertObservationBiomassDetails()
+    val speciesId = insertSpecies()
+    val targetBiomassSpeciesId = insertObservationBiomassSpecies(speciesId = speciesId)
+    insertObservationBiomassAdditionalSpecies()
+    insertObservationBiomassSpecies(scientificName = "Other")
+    insertObservationBiomassAdditionalSpecies()
+
+    store.mergeOtherSpecies(observationId, "Other", speciesId)
+
+    assertTableEquals(
+        ObservationBiomassAdditionalSpeciesRecord(
+            biomassSpeciesId = targetBiomassSpeciesId,
+            monitoringPlotId = monitoringPlotId,
+            observationId = observationId,
+        ),
+        "Additional species after merge",
+    )
+  }
+
+  @Test
+  fun `does not make target species additional if it was measured`() {
+    observationId =
+        insertObservation(isAdHoc = true, observationType = ObservationType.BiomassMeasurements)
+    monitoringPlotId = insertMonitoringPlot(substratumId = null, isAdHoc = true)
+    insertObservationPlot(claimedBy = user.userId, isPermanent = false)
+    insertObservationBiomassDetails()
+    val speciesId = insertSpecies()
+    insertObservationBiomassSpecies(speciesId = speciesId)
+    insertObservationBiomassQuadratDetails()
+    insertObservationBiomassQuadratSpecies()
+    insertObservationBiomassSpecies(scientificName = "Other")
+    insertObservationBiomassAdditionalSpecies()
+
+    store.mergeOtherSpecies(observationId, "Other", speciesId)
+
+    assertTableEmpty(OBSERVATION_BIOMASS_ADDITIONAL_SPECIES, "Additional species after merge")
+  }
 }

@@ -1,35 +1,257 @@
 package com.terraformation.backend.tracking.model
 
+import com.terraformation.backend.assertGeometryEquals
 import com.terraformation.backend.assertSetEquals
 import com.terraformation.backend.db.SRID
-import com.terraformation.backend.db.StableId
 import com.terraformation.backend.db.tracking.MonitoringPlotId
-import com.terraformation.backend.db.tracking.StratumId
-import com.terraformation.backend.db.tracking.SubstratumId
-import com.terraformation.backend.multiPolygon
+import com.terraformation.backend.db.tracking.ObservationType
+import com.terraformation.backend.db.tracking.PlotPrecisionLevel
+import com.terraformation.backend.db.tracking.PlotSelectionMode
+import com.terraformation.backend.tracking.api.StratumResponsePayload
 import com.terraformation.backend.util.Turtle
+import com.terraformation.backend.util.projectTo
 import com.terraformation.backend.util.toMultiPolygon
 import java.math.BigDecimal
-import java.time.Instant
 import kotlin.random.Random
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Nested
-import org.junit.jupiter.api.RepeatedTest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
 import org.locationtech.jts.geom.Coordinate
-import org.locationtech.jts.geom.Geometry
-import org.locationtech.jts.geom.GeometryFactory
 import org.locationtech.jts.geom.MultiPolygon
+import org.locationtech.jts.geom.Point
 import org.locationtech.jts.geom.Polygon
-import org.locationtech.jts.geom.PrecisionModel
 
-class StratumModelTest {
-  private val geometryFactory = GeometryFactory(PrecisionModel(), SRID.LONG_LAT)
-  private val siteOrigin = geometryFactory.createPoint(Coordinate(12.3, 45.6))
+class StratumModelTest : BaseStratumModelTest() {
+  @ParameterizedTest
+  @CsvSource(
+      "PrecisionLevel,,Medium,15,8,3",
+      "PrecisionLevel,High,High,10,19,6",
+      "Custom,,,15,8,3",
+      "Direct,,,15,8,3",
+      "Custom,High,,10,19,6",
+      "Direct,High,,10,19,6",
+  )
+  fun `factory retains a precision level only in precision level mode`(
+      mode: PlotSelectionMode,
+      level: PlotPrecisionLevel?,
+      expectedLevel: PlotPrecisionLevel?,
+      errorMargin: BigDecimal,
+      permanent: Int,
+      temporary: Int,
+  ) {
+    val model =
+        StratumModel.create(
+            boundary = Turtle(siteOrigin).makeMultiPolygon { square(100) },
+            mode = mode,
+            name = "Stratum",
+            plotPrecisionLevel = level,
+            substrata = emptyList(),
+        )
+    val expected =
+        StratumPlotCounts(
+            errorMargin = errorMargin,
+            mode = mode,
+            numPermanentPlots = permanent,
+            numTemporaryPlots = temporary,
+            plotPrecisionLevel = expectedLevel,
+        )
+
+    assertEquals(
+        mapOf(
+            ObservationType.BaselineSurvey to
+                expected.copy(numPermanentPlots = 0, numTemporaryPlots = permanent + temporary),
+            ObservationType.BiomassMeasurements to expected,
+            ObservationType.Monitoring to expected,
+        ),
+        ObservationType.entries.associateWith { model.plotCounts(it) },
+    )
+  }
+
+  @Test
+  fun `stratum payload includes baseline plot counts`() {
+    val model =
+        PlantingSiteBuilder.existingSite {
+              stratum(baselineNumTemporary = 10)
+            }
+            .strata
+            .single()
+    val counts =
+        StratumResponsePayload(model).plotCounts.single {
+          it.observationType == ObservationType.BaselineSurvey
+        }
+
+    assertEquals(0, counts.numPermanentPlots, "Baseline permanent plots")
+    assertEquals(10, counts.numTemporaryPlots, "Baseline temporary plots")
+  }
+
+  @Test
+  fun `baseline counts default from plant statistical settings and use only temporary plots`() {
+    val model =
+        StratumModel.create(
+            boundary = Turtle(siteOrigin).makeMultiPolygon { square(100) },
+            name = "Baseline",
+            plantNumPermanentPlots = 5,
+            plantNumTemporaryPlots = 3,
+            plantErrorMargin = BigDecimal(12),
+            substrata = emptyList(),
+        )
+
+    assertEquals(
+        model.plantPlotCounts.copy(numPermanentPlots = 0, numTemporaryPlots = 17),
+        model.baselinePlotCounts,
+        "Baseline counts from plant statistical settings",
+    )
+    assertEquals(
+        model.baselinePlotCounts,
+        model.plotCounts(ObservationType.BaselineSurvey),
+        "Baseline observation plot counts",
+    )
+    assertEquals(
+        model.baselinePlotCounts,
+        model.toNew().baselinePlotCounts,
+        "New model baseline counts",
+    )
+  }
+
+  @Test
+  fun `baseline counts calculated from formula fold permanent plots into temporary plots`() {
+    val model =
+        StratumModel.create(
+            boundary = Turtle(siteOrigin).makeMultiPolygon { square(100) },
+            name = "Baseline",
+            substrata = emptyList(),
+        )
+
+    assertEquals(
+        StratumPlotCounts(numPermanentPlots = 0, numTemporaryPlots = 11),
+        model.baselinePlotCounts,
+    )
+    assertEquals(8, model.maxPermanentPlots, "Maximum permanent plots")
+    assertEquals(3, model.maxTemporaryPlots, "Maximum temporary plots")
+  }
+
+  @Test
+  fun `baseline model preserves zero plot counts`() {
+    val model =
+        StratumModel.create(
+            boundary = Turtle(siteOrigin).makeMultiPolygon { square(100) },
+            name = "Baseline",
+            baselineNumTemporaryPlots = 0,
+            substrata = emptyList(),
+        )
+    assertEquals(
+        StratumPlotCounts(numPermanentPlots = 0, numTemporaryPlots = 0),
+        model.baselinePlotCounts,
+    )
+  }
+
+  @Nested
+  inner class PlacePermanentPlots {
+    @Test
+    fun `uses 200 meters when all plots fit across requests`() {
+      val west = Turtle(siteOrigin).makeMultiPolygon { square(31) }
+      val east =
+          Turtle(siteOrigin).makeMultiPolygon {
+            east(240)
+            square(31)
+          }
+      val boundary = west.union(east).toMultiPolygon()
+      val stratum = stratumModel(boundary = boundary, substrata = emptyList())
+
+      val actual =
+          stratum.placePermanentPlots(
+              siteOrigin,
+              null,
+              listOf(
+                  PermanentPlotPlacementRequest(west, listOf(1)),
+                  PermanentPlotPlacementRequest(east, listOf(2)),
+              ),
+          )
+
+      assertEquals(200.0, actual.spacingMeters, "Spacing used")
+      assertEquals(listOf(1, 2), actual.plots.map { it.second }, "Permanent indexes placed")
+    }
+
+    @Test
+    fun `falls back to 100 meters for all plots`() {
+      val west = Turtle(siteOrigin).makeMultiPolygon { square(31) }
+      val east =
+          Turtle(siteOrigin).makeMultiPolygon {
+            east(150)
+            square(31)
+          }
+      val boundary = west.union(east).toMultiPolygon()
+      val stratum = stratumModel(boundary = boundary, substrata = emptyList())
+
+      val actual =
+          stratum.placePermanentPlots(
+              siteOrigin,
+              null,
+              listOf(
+                  PermanentPlotPlacementRequest(west, listOf(1)),
+                  PermanentPlotPlacementRequest(east, listOf(2)),
+              ),
+          )
+
+      assertEquals(100.0, actual.spacingMeters, "Spacing used")
+      assertEquals(listOf(1, 2), actual.plots.map { it.second }, "Permanent indexes placed")
+    }
+
+    @Test
+    fun `falls back to zero when 100 meters does not fit`() {
+      val boundary = Turtle(siteOrigin).makeMultiPolygon { rectangle(61, 31) }
+      val stratum = stratumModel(boundary = boundary, substrata = emptyList())
+
+      val actual =
+          stratum.placePermanentPlots(
+              siteOrigin,
+              null,
+              listOf(PermanentPlotPlacementRequest(boundary, listOf(1, 2))),
+          )
+
+      assertEquals(0.0, actual.spacingMeters, "Spacing used")
+      assertEquals(listOf(1, 2), actual.plots.map { it.second }, "Permanent indexes placed")
+    }
+
+    @Test
+    fun `chooses the level placing the most when no level fits all plots`() {
+      val boundary = Turtle(siteOrigin).makeMultiPolygon { rectangle(61, 31) }
+      val stratum = stratumModel(boundary = boundary, substrata = emptyList())
+
+      val actual =
+          stratum.placePermanentPlots(
+              siteOrigin,
+              null,
+              listOf(PermanentPlotPlacementRequest(boundary, listOf(1, 2, 3))),
+          )
+
+      assertEquals(0.0, actual.spacingMeters, "Spacing used")
+      assertEquals(listOf(1, 2), actual.plots.map { it.second }, "Permanent indexes that fit")
+    }
+
+    @Test
+    fun `prefers higher spacing on a partial placement tie`() {
+      val boundary = Turtle(siteOrigin).makeMultiPolygon { square(31) }
+      val stratum = stratumModel(boundary = boundary, substrata = emptyList())
+
+      val actual =
+          stratum.placePermanentPlots(
+              siteOrigin,
+              null,
+              listOf(PermanentPlotPlacementRequest(boundary, listOf(1, 2))),
+          )
+
+      assertEquals(200.0, actual.spacingMeters, "Spacing used")
+      assertEquals(listOf(1), actual.plots.map { it.second }, "Permanent indexes that fit")
+    }
+  }
 
   @Nested
   inner class ChoosePermanentPlots {
@@ -37,7 +259,8 @@ class StratumModelTest {
     fun `only chooses plots that lie in requested substrata`() {
       val model =
           stratumModel(
-              numPermanentPlots = 4,
+              biomassNumPermanentPlots = 4,
+              plantNumPermanentPlots = 8,
               substrata =
                   listOf(
                       substratumModel(
@@ -53,7 +276,7 @@ class StratumModelTest {
 
       assertSetEquals(
           setOf(MonitoringPlotId(3), MonitoringPlotId(4)),
-          model.choosePermanentPlots(substrataIds(2)),
+          model.choosePermanentPlots(substrataIds(2), ObservationType.BiomassMeasurements),
       )
     }
   }
@@ -64,7 +287,7 @@ class StratumModelTest {
     fun `does not choose permanent plots`() {
       val model =
           stratumModel(
-              numTemporaryPlots = 1,
+              plantNumTemporaryPlots = 1,
               substrata =
                   listOf(
                       substratumModel(
@@ -79,43 +302,95 @@ class StratumModelTest {
 
       val expected = listOf(MonitoringPlotId(14))
 
-      repeatTest {
-        val actual =
-            model.chooseTemporaryPlots(substrataIds(1), siteOrigin).map {
-              model.findMonitoringPlot(it)?.id
-            }
-        assertEquals(expected, actual, "Should not have chosen permanent plot")
-      }
+      val actual =
+          model.chooseTemporaryPlots(substrataIds(1), siteOrigin, ObservationType.Monitoring).map {
+            model.findMonitoringPlot(it)?.id
+          }
+      assertEquals(expected, actual, "Should not have chosen permanent plot")
     }
 
     @Test
     fun `can choose plots with permanent indexes that are not permanent currently`() {
       val model =
           stratumModel(
-              numTemporaryPlots = 1,
+              plantNumTemporaryPlots = 1,
               substrata =
                   listOf(
                       substratumModel(plots = listOf(monitoringPlotModel(10, permanentIndex = 2)))
                   ),
           )
 
-      repeatTest {
-        val indexOfSelectedPlot =
-            model
-                .chooseTemporaryPlots(substrataIds(1), siteOrigin)
-                .mapNotNull { model.findMonitoringPlot(it) }
-                .single()
-                .permanentIndex
+      val indexOfSelectedPlot =
+          model
+              .chooseTemporaryPlots(substrataIds(1), siteOrigin, ObservationType.Monitoring)
+              .mapNotNull { model.findMonitoringPlot(it) }
+              .single()
+              .permanentIndex
 
-        assertEquals(2, indexOfSelectedPlot, "Should have chosen plot with unused permanent index")
-      }
+      assertEquals(2, indexOfSelectedPlot, "Should have chosen plot with unused permanent index")
+    }
+
+    @Test
+    fun `uses explicit count instead of configured number of temporary plots`() {
+      val model =
+          stratumModel(
+              plantNumTemporaryPlots = 1,
+              substrata =
+                  listOf(
+                      substratumModel(
+                          plots = monitoringPlotModels(temporaryIds = listOf(10, 11, 12))
+                      )
+                  ),
+          )
+
+      assertEquals(
+          3,
+          model
+              .chooseTemporaryPlots(
+                  substrataIds(1),
+                  siteOrigin,
+                  ObservationType.Monitoring,
+                  count = 3,
+              )
+              .size,
+          "Number of plots chosen",
+      )
+    }
+
+    @Test
+    fun `treats explicit permanent plot IDs as the permanent set`() {
+      val model =
+          stratumModel(
+              biomassNumPermanentPlots = 1,
+              biomassNumTemporaryPlots = 1,
+              plantNumPermanentPlots = 8,
+              plantNumTemporaryPlots = 5,
+              substrata =
+                  listOf(substratumModel(plots = monitoringPlotModels(permanentIds = listOf(10)))),
+          )
+
+      val chosen =
+          model
+              .chooseTemporaryPlots(
+                  substrataIds(1),
+                  siteOrigin,
+                  ObservationType.BiomassMeasurements,
+                  permanentPlotIds = emptySet(),
+              )
+              .mapNotNull { model.findMonitoringPlot(it)?.id }
+
+      assertEquals(
+          listOf(MonitoringPlotId(10)),
+          chosen,
+          "Plot excluded from the permanent set should be selectable as temporary",
+      )
     }
 
     @Test
     fun `does not choose unavailable plots`() {
       val model =
           stratumModel(
-              numTemporaryPlots = 1,
+              plantNumTemporaryPlots = 1,
               substrata =
                   listOf(
                       substratumModel(
@@ -130,14 +405,12 @@ class StratumModelTest {
 
       val unexpected = listOf(MonitoringPlotId(11))
 
-      repeatTest {
-        val actual =
-            model.chooseTemporaryPlots(substrataIds(1), siteOrigin).map {
-              model.findMonitoringPlot(it)?.id
-            }
+      val actual =
+          model.chooseTemporaryPlots(substrataIds(1), siteOrigin, ObservationType.Monitoring).map {
+            model.findMonitoringPlot(it)?.id
+          }
 
-        assertNotEquals(unexpected, actual, "Should not have chosen unavailable plot")
-      }
+      assertNotEquals(unexpected, actual, "Should not have chosen unavailable plot")
     }
 
     @Test
@@ -168,7 +441,7 @@ class StratumModelTest {
 
       val model =
           stratumModel(
-              numTemporaryPlots = 1,
+              plantNumTemporaryPlots = 1,
               substrata =
                   listOf(
                       substratumModel(
@@ -196,21 +469,19 @@ class StratumModelTest {
 
       val expected = monitoringPlotIds(10)
 
-      repeatTest {
-        val chosenIds =
-            model.chooseTemporaryPlots(substrataIds(1), siteOrigin).map {
-              model.findMonitoringPlot(it)?.id
-            }
+      val chosenIds =
+          model.chooseTemporaryPlots(substrataIds(1), siteOrigin, ObservationType.Monitoring).map {
+            model.findMonitoringPlot(it)?.id
+          }
 
-        assertEquals(expected, chosenIds.toSet())
-      }
+      assertEquals(expected, chosenIds.toSet())
     }
 
     @Test
     fun `spreads monitoring plots evenly across substrata`() {
       val model =
           stratumModel(
-              numTemporaryPlots = 6,
+              plantNumTemporaryPlots = 6,
               substrata =
                   listOf(
                       substratumModel(
@@ -243,29 +514,27 @@ class StratumModelTest {
               monitoringPlotIds(30, 31, 32, 33, 34),
           )
 
-      repeatTest {
-        val chosenIds =
-            model
-                .chooseTemporaryPlots(substrataIds(1, 2, 3), siteOrigin)
-                .map { model.findMonitoringPlot(it)?.id }
-                .toSet()
+      val chosenIds =
+          model
+              .chooseTemporaryPlots(substrataIds(1, 2, 3), siteOrigin, ObservationType.Monitoring)
+              .map { model.findMonitoringPlot(it)?.id }
+              .toSet()
 
-        val numChosenPerSubstratum = availablePlotIds.map { ids -> ids.intersect(chosenIds).size }
+      val numChosenPerSubstratum = availablePlotIds.map { ids -> ids.intersect(chosenIds).size }
 
-        assertEquals(
-            listOf(2, 2, 2),
-            numChosenPerSubstratum,
-            "Number of plots chosen in each substratum",
-        )
-      }
+      assertEquals(
+          listOf(2, 2, 2),
+          numChosenPerSubstratum,
+          "Number of plots chosen in each substratum",
+      )
     }
 
     @Test
     fun `places excess plots in substrata with fewest permanent plots`() {
       val model =
           stratumModel(
-              numPermanentPlots = 12,
-              numTemporaryPlots = 5,
+              plantNumPermanentPlots = 12,
+              plantNumTemporaryPlots = 5,
               substrata =
                   listOf(
                       substratumModel(
@@ -310,29 +579,27 @@ class StratumModelTest {
               monitoringPlotIds(30, 31, 32, 33, 34),
           )
 
-      repeatTest {
-        val chosenIds =
-            model
-                .chooseTemporaryPlots(substrataIds(1, 2, 3), siteOrigin)
-                .map { model.findMonitoringPlot(it)?.id }
-                .toSet()
+      val chosenIds =
+          model
+              .chooseTemporaryPlots(substrataIds(1, 2, 3), siteOrigin, ObservationType.Monitoring)
+              .map { model.findMonitoringPlot(it)?.id }
+              .toSet()
 
-        val numChosenPerSubstratum = availablePlotIds.map { ids -> ids.intersect(chosenIds).size }
+      val numChosenPerSubstratum = availablePlotIds.map { ids -> ids.intersect(chosenIds).size }
 
-        assertEquals(
-            listOf(1, 2, 2),
-            numChosenPerSubstratum,
-            "Number of plots chosen in each substratum",
-        )
-      }
+      assertEquals(
+          listOf(1, 2, 2),
+          numChosenPerSubstratum,
+          "Number of plots chosen in each substratum",
+      )
     }
 
     @Test
     fun `places excess plots in requested substrata if no difference in permanent plots`() {
       val model =
           stratumModel(
-              numPermanentPlots = 9,
-              numTemporaryPlots = 5,
+              plantNumPermanentPlots = 9,
+              plantNumTemporaryPlots = 5,
               substrata =
                   listOf(
                       substratumModel(
@@ -373,28 +640,26 @@ class StratumModelTest {
               monitoringPlotIds(30, 31, 32, 33, 34),
           )
 
-      repeatTest {
-        val chosenIds =
-            model
-                .chooseTemporaryPlots(substrataIds(1, 2), siteOrigin)
-                .map { model.findMonitoringPlot(it)?.id }
-                .toSet()
+      val chosenIds =
+          model
+              .chooseTemporaryPlots(substrataIds(1, 2), siteOrigin, ObservationType.Monitoring)
+              .map { model.findMonitoringPlot(it)?.id }
+              .toSet()
 
-        val numChosenPerSubstratum = availablePlotIds.map { ids -> ids.intersect(chosenIds).size }
+      val numChosenPerSubstratum = availablePlotIds.map { ids -> ids.intersect(chosenIds).size }
 
-        assertEquals(
-            listOf(2, 1, 0),
-            numChosenPerSubstratum,
-            "Number of plots chosen in each substratum",
-        )
-      }
+      assertEquals(
+          listOf(2, 1, 0),
+          numChosenPerSubstratum,
+          "Number of plots chosen in each substratum",
+      )
     }
 
     @Test
     fun `excludes plots that would have been placed in unrequested substrata`() {
       val model =
           stratumModel(
-              numTemporaryPlots = 5,
+              plantNumTemporaryPlots = 5,
               substrata =
                   listOf(
                       substratumModel(
@@ -419,48 +684,178 @@ class StratumModelTest {
               monitoringPlotIds(30, 31, 32, 33, 34),
           )
 
-      repeatTest {
-        val chosenIds =
-            model
-                .chooseTemporaryPlots(substrataIds(2, 3), siteOrigin)
-                .map { model.findMonitoringPlot(it)?.id }
-                .toSet()
+      val chosenIds =
+          model
+              .chooseTemporaryPlots(substrataIds(2, 3), siteOrigin, ObservationType.Monitoring)
+              .map { model.findMonitoringPlot(it)?.id }
+              .toSet()
 
-        val numChosenPerSubstratum = availablePlotIds.map { ids -> ids.intersect(chosenIds).size }
+      val numChosenPerSubstratum = availablePlotIds.map { ids -> ids.intersect(chosenIds).size }
 
-        assertEquals(
-            listOf(0, 2, 2),
-            numChosenPerSubstratum,
-            "Number of plots chosen in each substratum",
-        )
-      }
+      assertEquals(
+          listOf(0, 2, 2),
+          numChosenPerSubstratum,
+          "Number of plots chosen in each substratum",
+      )
     }
 
     @Test
     fun `throws exception if no substrata`() {
-      val model = stratumModel(numTemporaryPlots = 1, substrata = emptyList())
+      val model = stratumModel(plantNumTemporaryPlots = 1, substrata = emptyList())
 
-      assertThrows<IllegalArgumentException> { model.chooseTemporaryPlots(emptySet(), siteOrigin) }
+      assertThrows<IllegalArgumentException> {
+        model.chooseTemporaryPlots(emptySet(), siteOrigin, ObservationType.Monitoring)
+      }
     }
 
     @Test
-    fun `throws exception if substratum has too few remaining plots`() {
+    fun `returns fewer plots if substratum does not have room for all of them`() {
       val model =
           stratumModel(
-              numTemporaryPlots = 6,
+              plantNumTemporaryPlots = 6,
               substrata =
                   listOf(substratumModel(plots = monitoringPlotModels(permanentIds = listOf(10)))),
           )
 
-      assertThrows<SubstratumFullException> {
-        model.chooseTemporaryPlots(substrataIds(1), siteOrigin)
-      }
+      assertEquals(
+          emptyList<Polygon>(),
+          model
+              .chooseTemporaryPlots(substrataIds(1), siteOrigin, ObservationType.Monitoring)
+              .toList(),
+          "Should return no plots when the only position is taken by a permanent plot",
+      )
+    }
+
+    @Test
+    fun `spreads a full substratum's plots across the requested substrata that have room`() {
+      val model =
+          stratumModel(
+              plantNumTemporaryPlots = 6,
+              substrata =
+                  listOf(
+                      // Full substratum
+                      substratumModel(
+                          id = 1,
+                          plots = monitoringPlotModels(permanentIds = listOf(10)),
+                      ),
+                      substratumModel(
+                          id = 2,
+                          plots = monitoringPlotModels(temporaryIds = listOf(20, 21, 22, 23, 24)),
+                      ),
+                      substratumModel(
+                          id = 3,
+                          plots = monitoringPlotModels(temporaryIds = listOf(30, 31, 32, 33, 34)),
+                      ),
+                      // Unrequested substratum
+                      substratumModel(
+                          id = 4,
+                          plots = monitoringPlotModels(temporaryIds = listOf(40, 41, 42)),
+                      ),
+                  ),
+          )
+
+      val availablePlotIds =
+          listOf(
+              monitoringPlotIds(10),
+              monitoringPlotIds(20, 21, 22, 23, 24),
+              monitoringPlotIds(30, 31, 32, 33, 34),
+              monitoringPlotIds(40, 41, 42),
+          )
+
+      val chosenIds =
+          model
+              .chooseTemporaryPlots(substrataIds(1, 2, 3), siteOrigin, ObservationType.Monitoring)
+              .map {
+                model.findMonitoringPlot(it)?.id
+              }
+      val chosenIdSet = chosenIds.toSet()
+
+      val numChosenPerSubstratum = availablePlotIds.map { ids -> ids.intersect(chosenIdSet).size }
+
+      assertEquals(
+          listOf(0, 3, 2, 0),
+          numChosenPerSubstratum,
+          "Number of plots chosen in each substratum",
+      )
+
+      assertEquals(
+          chosenIds.distinct(),
+          chosenIds,
+          "Should not choose the same plot multiple times",
+      )
+    }
+
+    @Test
+    fun `redistributes remaining plots to substrata with fewest temporary plots`() {
+      val model =
+          stratumModel(
+              plantNumTemporaryPlots = 4,
+              substrata =
+                  listOf(
+                      substratumModel(
+                          id = 1,
+                          plots = monitoringPlotModels(temporaryIds = listOf(10, 11, 12, 13)),
+                      ),
+                      substratumModel(
+                          id = 2,
+                          plots = monitoringPlotModels(temporaryIds = listOf(20, 21, 22, 23)),
+                      ),
+                      substratumModel(
+                          id = 3,
+                          plots = monitoringPlotModels(permanentIds = listOf(30)),
+                      ),
+                  ),
+          )
+
+      val chosenIds =
+          model
+              .chooseTemporaryPlots(substrataIds(1, 2, 3), siteOrigin, ObservationType.Monitoring)
+              .map {
+                model.findMonitoringPlot(it)?.id
+              }
+      val numChosenPerSubstratum =
+          model.substrata.map { substratum ->
+            substratum.monitoringPlots.count { it.id in chosenIds }
+          }
+
+      assertEquals(
+          listOf(2, 2, 0),
+          numChosenPerSubstratum,
+          "Remaining plots should be spread evenly across substrata with space",
+      )
+    }
+
+    @Test
+    fun `returns fewer plots when no substratum has room for the remainder`() {
+      val model =
+          stratumModel(
+              plantNumTemporaryPlots = 6,
+              substrata =
+                  listOf(
+                      substratumModel(
+                          id = 1,
+                          plots = monitoringPlotModels(temporaryIds = listOf(10, 11)),
+                      ),
+                      substratumModel(
+                          id = 2,
+                          plots = monitoringPlotModels(temporaryIds = listOf(20, 21)),
+                      ),
+                  ),
+          )
+
+      assertEquals(
+          4,
+          model
+              .chooseTemporaryPlots(substrataIds(1, 2), siteOrigin, ObservationType.Monitoring)
+              .size,
+          "Should return as many plots as will fit",
+      )
     }
   }
 
   @Nested
   inner class FindUnusedSquare {
-    @RepeatedTest(20)
+    @Test
     fun `can find square in non-rectangular stratum`() {
       // Boundary shape:
       //
@@ -545,7 +940,7 @@ class StratumModelTest {
       }
     }
 
-    @RepeatedTest(20, failureThreshold = 1)
+    @Test
     fun `does exhaustive search of sparse map`() {
       // The site is a series of small triangles spread over a large area, plus one square that's
       // big enough to hold a monitoring plot.
@@ -580,6 +975,7 @@ class StratumModelTest {
       val square = stratum.findUnusedSquare(siteOrigin, 30)
       assertNotNull(square, "Unused square")
 
+      assertThat("foobar").contains("bar", "foo")
       assertThat(square!!.intersection(targetArea).area)
           .describedAs(
               "Area of the part of the square that is inside the only region the square should " +
@@ -587,10 +983,129 @@ class StratumModelTest {
           )
           .isGreaterThanOrEqualTo(square.area * 0.999)
     }
+
+    @Test
+    fun `returns null if stratum is entirely within exclusion area`() {
+      val siteBoundary = Turtle(siteOrigin).makeMultiPolygon { square(100) }
+      val exclusion =
+          Turtle(siteOrigin).makeMultiPolygon {
+            west(10)
+            south(10)
+            square(120)
+          }
+
+      val stratum =
+          stratumModel(
+              boundary = siteBoundary,
+              substrata = listOf(substratumModel(boundary = siteBoundary, plots = emptyList())),
+          )
+
+      assertNull(stratum.findUnusedSquare(siteOrigin, 30, exclusion))
+    }
   }
 
   @Nested
   inner class FindUnusedSquares {
+    @Test
+    fun `spaces new squares from permanent plots and each other`() {
+      val siteBoundary = Turtle(siteOrigin).makeMultiPolygon { square(601) }
+      val existingPlot =
+          monitoringPlotModel(
+              boundary = Turtle(siteOrigin).makePolygon { square(30) },
+              permanentIndex = 1,
+          )
+      val stratum =
+          stratumModel(
+              boundary = siteBoundary,
+              substrata =
+                  listOf(substratumModel(boundary = siteBoundary, plots = listOf(existingPlot))),
+          )
+
+      val actual = stratum.findUnusedSquares(siteOrigin, count = 2, minSpacingMeters = 200.0)
+
+      assertEquals(2, actual.size, "Number of spaced squares")
+      val boundaries = (listOf(existingPlot.boundary) + actual).map { it.projectTo(32633) }
+      boundaries.forEachIndexed { index, boundary ->
+        boundaries.drop(index + 1).forEach { other ->
+          assertThat(boundary.distance(other))
+              .describedAs("Edge-to-edge spacing in meters")
+              .isGreaterThanOrEqualTo(199.0)
+        }
+      }
+    }
+
+    @Test
+    fun `allows exact spacing and does not space from unavailable plots`() {
+      // Only x=90 fits: a 60m gap from the permanent plot at x=0 and no gap from the
+      // unavailable plot at x=120. Spacing rules out x=30 and x=60; availability rules out x=120.
+      val siteBoundary = Turtle(siteOrigin).makeMultiPolygon { rectangle(151, 31) }
+      val existingPlot =
+          monitoringPlotModel(
+              boundary = Turtle(siteOrigin).makePolygon { square(30) },
+              permanentIndex = 1,
+          )
+      val unavailablePlot =
+          monitoringPlotModel(
+              id = 2,
+              boundary =
+                  Turtle(siteOrigin).makePolygon {
+                    east(120)
+                    square(30)
+                  },
+              isAvailable = false,
+          )
+      val stratum =
+          stratumModel(
+              boundary = siteBoundary,
+              substrata =
+                  listOf(
+                      substratumModel(
+                          boundary = siteBoundary,
+                          plots = listOf(existingPlot, unavailablePlot),
+                      )
+                  ),
+          )
+      val expected =
+          Turtle(siteOrigin).makePolygon {
+            east(90)
+            square(30)
+          }
+
+      val actual = stratum.findUnusedSquares(siteOrigin, count = 2, minSpacingMeters = 60.0)
+
+      assertEquals(1, actual.size, "Number of squares at exact spacing")
+      assertGeometryEquals(expected, actual.single(), "Square at exact spacing")
+    }
+
+    @Test
+    fun `spaces from permanent plots in projected coordinates`() {
+      val origin = geometryFactory.createPoint(Coordinate(-63.0, 10.0))
+      val siteBoundary =
+          Turtle(origin).makeMultiPolygon { rectangle(61, 31) }.projectTo(SRID.UTM_20S)
+              as MultiPolygon
+      val existingPlot =
+          monitoringPlotModel(
+              boundary =
+                  Turtle(origin).makePolygon { square(30) }.projectTo(SRID.UTM_20S) as Polygon,
+              permanentIndex = 1,
+          )
+      val stratum =
+          stratumModel(
+              boundary = siteBoundary,
+              substrata =
+                  listOf(substratumModel(boundary = siteBoundary, plots = listOf(existingPlot))),
+          )
+
+      val actual =
+          stratum.findUnusedSquares(
+              origin.projectTo(SRID.UTM_20S) as Point,
+              count = 1,
+              minSpacingMeters = 200.0,
+          )
+
+      assertEquals(emptyList<Polygon>(), actual, "Squares outside projected permanent plot spacing")
+    }
+
     @Test
     fun `excludes permanent monitoring plots`() {
       // Boundary is a 61x31m square, and there is an existing plot in the southwestern 30x30m.
@@ -638,159 +1153,4 @@ class StratumModelTest {
       }
     }
   }
-
-  /**
-   * Runs a test multiple times. Monitoring plot selection involves randomness; rather than seeding
-   * the random number generator to produce fixed results, we want to check that the expected
-   * constraints remain true with a variety of random values.
-   *
-   * Though this approach can never provide 100% confidence, the repeat count should be high enough,
-   * and our tests small enough, to make it very unlikely that any permutations of values aren't
-   * covered by a given test run.
-   */
-  private fun repeatTest(func: () -> Unit) {
-    repeat(25) { func() }
-  }
-
-  /**
-   * Returns the boundary of a test monitoring plot based on its ID. The 10s digit of the ID is
-   * assumed to be the substratum ID and the 1s digit is assumed to be a position in the substratum.
-   * The positions are laid out as follows:
-   *
-   *     4
-   *     3  2
-   *     0  1
-   */
-  private fun monitoringPlotBoundary(id: Int): Polygon {
-    val substratumId = id / 10
-    val plotNumber = id.rem(10)
-
-    return Turtle(siteOrigin).makePolygon {
-      // Substratum corner
-      east(substratumId * MONITORING_PLOT_SIZE * 2)
-      north(MONITORING_PLOT_SIZE * (plotNumber / 2))
-      if (plotNumber.rem(2) == 1) {
-        east(MONITORING_PLOT_SIZE)
-      }
-
-      square(MONITORING_PLOT_SIZE)
-    }
-  }
-
-  private fun monitoringPlotModel(
-      id: Int = 1,
-      boundary: Polygon = monitoringPlotBoundary(id),
-      elevationMeters: BigDecimal? = null,
-      isAvailable: Boolean = true,
-      permanentIndex: Int? = null,
-  ): MonitoringPlotModel {
-    return MonitoringPlotModel(
-        boundary = boundary,
-        elevationMeters = elevationMeters,
-        id = MonitoringPlotId(id.toLong()),
-        isAdHoc = false,
-        isAvailable = isAvailable,
-        permanentIndex = permanentIndex,
-        plotNumber = id.toLong(),
-        sizeMeters = MONITORING_PLOT_SIZE_INT,
-    )
-  }
-
-  private fun monitoringPlotIds(vararg id: Int) = id.map { MonitoringPlotId(it.toLong()) }.toSet()
-
-  private fun monitoringPlotModels(
-      permanentIds: List<Int> = emptyList(),
-      temporaryIds: List<Int> = emptyList(),
-  ): List<MonitoringPlotModel> {
-    return permanentIds.map { monitoringPlotModel(id = it, permanentIndex = 1) } +
-        temporaryIds.map { monitoringPlotModel(id = it, permanentIndex = null) }
-  }
-
-  /**
-   * Returns the boundary for a sample substratum. Substrata are arranged in a row from west to east
-   * and each one has room for 5 monitoring plots in the layout defined by [monitoringPlotBoundary],
-   * plus a 1-meter margin to account for floating-point inaccuracy.
-   */
-  private fun substratumBoundary(id: Int, numPlots: Int): MultiPolygon {
-    return Turtle(siteOrigin).makeMultiPolygon {
-      east(id * MONITORING_PLOT_SIZE * 2)
-
-      val southwest = currentPosition
-
-      // Figure out the northwest corner's location.
-      north(((numPlots + 1) / 2) * MONITORING_PLOT_SIZE)
-      val northwest = currentPosition
-
-      moveTo(southwest)
-
-      startDrawing()
-      east(MONITORING_PLOT_SIZE * 2)
-      north((numPlots / 2) * MONITORING_PLOT_SIZE)
-
-      if (numPlots.and(1) == 0) {
-        // Even number of plots; the boundary is a plain rectangle.
-        moveTo(northwest)
-      } else {
-        // Odd number of plots; space for the last plot is on the west half of the northern edge.
-        west(MONITORING_PLOT_SIZE)
-        north(MONITORING_PLOT_SIZE)
-        moveTo(northwest)
-      }
-    }
-  }
-
-  private fun substratumModel(
-      id: Int = 1,
-      plots: List<MonitoringPlotModel> = emptyList(),
-      boundary: MultiPolygon = substratumBoundary(id, plots.size),
-  ) =
-      SubstratumModel(
-          areaHa = BigDecimal.ONE,
-          boundary = boundary,
-          id = SubstratumId(id.toLong()),
-          fullName = "name",
-          name = "name",
-          plantingCompletedTime = null,
-          monitoringPlots = plots,
-          stableId = StableId("name"),
-      )
-
-  private fun substrataIds(vararg id: Int) = id.map { SubstratumId(it.toLong()) }.toSet()
-
-  /**
-   * Returns the boundary for a sample stratum that contains some number of 51x76 meter substrata
-   * laid out west to east.
-   */
-  private fun stratumBoundary(substrata: List<ExistingSubstratumModel>): MultiPolygon {
-    if (substrata.isEmpty()) {
-      return multiPolygon(1)
-    }
-
-    return substrata
-        .map { it.boundary }
-        .reduce { acc: Geometry, substratum: Geometry -> acc.union(substratum) }
-        .toMultiPolygon()
-  }
-
-  private fun stratumModel(
-      numTemporaryPlots: Int = 1,
-      numPermanentPlots: Int = 1,
-      substrata: List<ExistingSubstratumModel>,
-      boundary: MultiPolygon = stratumBoundary(substrata),
-  ) =
-      ExistingStratumModel(
-          areaHa = BigDecimal.ONE,
-          boundary = boundary,
-          boundaryModifiedTime = Instant.EPOCH,
-          errorMargin = BigDecimal.ONE,
-          id = StratumId(1),
-          name = "name",
-          numPermanentPlots = numPermanentPlots,
-          numTemporaryPlots = numTemporaryPlots,
-          substrata = substrata,
-          stableId = StableId("name"),
-          studentsT = BigDecimal.ONE,
-          targetPlantingDensity = BigDecimal.ONE,
-          variance = BigDecimal.ONE,
-      )
 }

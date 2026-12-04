@@ -1,23 +1,27 @@
 package com.terraformation.backend.accelerator.db
 
 import com.terraformation.backend.accelerator.event.ParticipantProjectFileNamingUpdatedEvent
-import com.terraformation.backend.accelerator.model.MetricProgressModel
+import com.terraformation.backend.accelerator.event.ProjectPhaseUpdatedEvent
+import com.terraformation.backend.accelerator.model.IndicatorProgressModel
 import com.terraformation.backend.accelerator.model.ProjectAcceleratorDetailsModel
 import com.terraformation.backend.accelerator.model.ProjectAcceleratorVariableValuesModel
-import com.terraformation.backend.accelerator.model.TRACKED_ACCUMULATED_METRICS
+import com.terraformation.backend.accelerator.model.TRACKED_ACCUMULATED_INDICATORS
 import com.terraformation.backend.auth.currentUser
+import com.terraformation.backend.customer.db.ParentFetcher
+import com.terraformation.backend.customer.event.ProjectUpdatedEvent
+import com.terraformation.backend.customer.event.ProjectUpdatedEventValues
 import com.terraformation.backend.customer.model.requirePermissions
 import com.terraformation.backend.db.ProjectNotFoundException
-import com.terraformation.backend.db.accelerator.SystemMetric
-import com.terraformation.backend.db.accelerator.tables.references.COHORTS
+import com.terraformation.backend.db.accelerator.AutoCalculatedIndicator
 import com.terraformation.backend.db.accelerator.tables.references.PROJECT_ACCELERATOR_DETAILS
 import com.terraformation.backend.db.default_schema.ProjectId
 import com.terraformation.backend.db.default_schema.tables.records.ProjectLandUseModelTypesRecord
 import com.terraformation.backend.db.default_schema.tables.references.PROJECTS
 import com.terraformation.backend.db.default_schema.tables.references.PROJECT_LAND_USE_MODEL_TYPES
 import com.terraformation.backend.db.funder.tables.references.PUBLISHED_REPORTS
-import com.terraformation.backend.db.funder.tables.references.PUBLISHED_REPORT_SYSTEM_METRICS
+import com.terraformation.backend.db.funder.tables.references.PUBLISHED_REPORT_AUTO_CALCULATED_INDICATORS
 import jakarta.inject.Named
+import java.math.BigDecimal
 import java.net.URI
 import java.time.InstantSource
 import org.jooq.Condition
@@ -31,6 +35,7 @@ class ProjectAcceleratorDetailsStore(
     private val clock: InstantSource,
     private val dslContext: DSLContext,
     private val eventPublisher: ApplicationEventPublisher,
+    private val parentFetcher: ParentFetcher,
 ) {
   /**
    * Returns the accelerator details for a project. If the project doesn't have any details yet,
@@ -61,16 +66,12 @@ class ProjectAcceleratorDetailsStore(
         .select(
             PROJECT_ACCELERATOR_DETAILS.asterisk(),
             PROJECTS.ID,
-            COHORTS.ID,
-            COHORTS.NAME,
-            COHORTS.PHASE_ID,
+            PROJECTS.PHASE_ID,
             projectProgressMultiset,
         )
         .from(PROJECTS)
         .leftJoin(PROJECT_ACCELERATOR_DETAILS)
         .on(PROJECTS.ID.eq(PROJECT_ACCELERATOR_DETAILS.PROJECT_ID))
-        .leftJoin(COHORTS)
-        .on(COHORTS.ID.eq(PROJECTS.COHORT_ID))
         .where(condition)
         .filter { filterFn(it[PROJECTS.ID]!!) }
         .map {
@@ -91,6 +92,15 @@ class ProjectAcceleratorDetailsStore(
 
     val existing = fetchOneById(projectId, variableValues)
     val updated = applyFunc(existing)
+
+    require(
+        updated.phase == null ||
+            (updated.fileNaming != null &&
+                updated.dropboxFolderPath != null &&
+                updated.googleFolderUrl != null)
+    ) {
+      "If phase is selected, file naming, dropbox folder path, and Google folder URL must be set."
+    }
 
     val dropboxFolderPath: String?
     val googleFolderUrl: URI?
@@ -167,8 +177,26 @@ class ProjectAcceleratorDetailsStore(
             .set(COUNTRY_CODE, updated.countryCode)
             .set(MODIFIED_BY, currentUser().userId)
             .set(MODIFIED_TIME, clock.instant())
+            .set(PHASE_ID, updated.phase)
             .where(ID.eq(projectId))
             .execute()
+      }
+
+      if (existing.phase != updated.phase) {
+        eventPublisher.publishEvent(ProjectPhaseUpdatedEvent(projectId, updated.phase))
+      }
+
+      if (existing.countryCode != updated.countryCode) {
+        eventPublisher.publishEvent(
+            ProjectUpdatedEvent(
+                changedFrom = ProjectUpdatedEventValues(countryCode = existing.countryCode),
+                changedTo = ProjectUpdatedEventValues(countryCode = updated.countryCode),
+                organizationId =
+                    parentFetcher.getOrganizationId(projectId)
+                        ?: throw ProjectNotFoundException(projectId),
+                projectId = projectId,
+            )
+        )
       }
 
       if (existing.landUseModelTypes != updated.landUseModelTypes) {
@@ -195,36 +223,46 @@ class ProjectAcceleratorDetailsStore(
     return fetch(PROJECTS.ID.eq(projectId)) { variableValues }.firstOrNull()
   }
 
-  private val projectProgressMultiset: Field<List<MetricProgressModel>>
+  private val projectProgressMultiset: Field<List<IndicatorProgressModel>>
     get() {
       val progressField =
           DSL.if_(
-              PUBLISHED_REPORT_SYSTEM_METRICS.SYSTEM_METRIC_ID.eq(SystemMetric.SpeciesPlanted),
-              DSL.max(PUBLISHED_REPORT_SYSTEM_METRICS.VALUE),
-              DSL.sum(PUBLISHED_REPORT_SYSTEM_METRICS.VALUE).cast(Int::class.java),
+              PUBLISHED_REPORT_AUTO_CALCULATED_INDICATORS.AUTO_CALCULATED_INDICATOR_ID.eq(
+                  AutoCalculatedIndicator.SpeciesPlanted
+              ),
+              DSL.max(PUBLISHED_REPORT_AUTO_CALCULATED_INDICATORS.VALUE),
+              DSL.sum(PUBLISHED_REPORT_AUTO_CALCULATED_INDICATORS.VALUE)
+                  .cast(BigDecimal::class.java),
           )
       return DSL.multiset(
               DSL.select(
-                      PUBLISHED_REPORT_SYSTEM_METRICS.SYSTEM_METRIC_ID,
+                      PUBLISHED_REPORT_AUTO_CALCULATED_INDICATORS.AUTO_CALCULATED_INDICATOR_ID,
                       progressField,
                   )
-                  .from(PUBLISHED_REPORT_SYSTEM_METRICS)
+                  .from(PUBLISHED_REPORT_AUTO_CALCULATED_INDICATORS)
                   .join(PUBLISHED_REPORTS)
-                  .on(PUBLISHED_REPORT_SYSTEM_METRICS.REPORT_ID.eq(PUBLISHED_REPORTS.REPORT_ID))
-                  .where(PUBLISHED_REPORTS.PROJECT_ID.eq(PROJECTS.ID))
-                  .and(
-                      PUBLISHED_REPORT_SYSTEM_METRICS.SYSTEM_METRIC_ID.`in`(
-                          TRACKED_ACCUMULATED_METRICS
+                  .on(
+                      PUBLISHED_REPORT_AUTO_CALCULATED_INDICATORS.REPORT_ID.eq(
+                          PUBLISHED_REPORTS.REPORT_ID
                       )
                   )
-                  .groupBy(PUBLISHED_REPORT_SYSTEM_METRICS.SYSTEM_METRIC_ID)
-                  .orderBy(PUBLISHED_REPORT_SYSTEM_METRICS.SYSTEM_METRIC_ID)
+                  .where(PUBLISHED_REPORTS.PROJECT_ID.eq(PROJECTS.ID))
+                  .and(
+                      PUBLISHED_REPORT_AUTO_CALCULATED_INDICATORS.AUTO_CALCULATED_INDICATOR_ID.`in`(
+                          TRACKED_ACCUMULATED_INDICATORS
+                      )
+                  )
+                  .groupBy(PUBLISHED_REPORT_AUTO_CALCULATED_INDICATORS.AUTO_CALCULATED_INDICATOR_ID)
+                  .orderBy(PUBLISHED_REPORT_AUTO_CALCULATED_INDICATORS.AUTO_CALCULATED_INDICATOR_ID)
           )
           .convertFrom { results ->
             results.map { record ->
-              MetricProgressModel(
-                  metric = record[PUBLISHED_REPORT_SYSTEM_METRICS.SYSTEM_METRIC_ID]!!,
-                  progress = record[progressField] ?: 0,
+              IndicatorProgressModel(
+                  indicator =
+                      record[
+                          PUBLISHED_REPORT_AUTO_CALCULATED_INDICATORS
+                              .AUTO_CALCULATED_INDICATOR_ID]!!,
+                  progress = record[progressField] ?: BigDecimal.ZERO,
               )
             }
           }

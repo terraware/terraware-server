@@ -1,9 +1,9 @@
 package com.terraformation.backend.seedbank.db.accessionStore
 
 import com.terraformation.backend.RunsAsDatabaseUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.TestEventPublisher
-import com.terraformation.backend.customer.db.ParentStore
+import com.terraformation.backend.customer.db.ParentFetcher
+import com.terraformation.backend.customer.db.WithdrawalCustomPurposeHelper
 import com.terraformation.backend.customer.model.TerrawareUser
 import com.terraformation.backend.db.DatabaseTest
 import com.terraformation.backend.db.IdentifierGenerator
@@ -16,6 +16,7 @@ import com.terraformation.backend.db.seedbank.AccessionState
 import com.terraformation.backend.db.seedbank.DataSource
 import com.terraformation.backend.db.seedbank.ViabilityTestType
 import com.terraformation.backend.i18n.Messages
+import com.terraformation.backend.seedbank.db.AccessionHelper
 import com.terraformation.backend.seedbank.db.AccessionStore
 import com.terraformation.backend.seedbank.db.BagStore
 import com.terraformation.backend.seedbank.db.GeolocationStore
@@ -36,11 +37,10 @@ import org.junit.jupiter.api.BeforeEach
 internal abstract class AccessionStoreTest : DatabaseTest(), RunsAsDatabaseUser {
   override lateinit var user: TerrawareUser
 
-  protected val clock = TestClock()
   protected val publisher = TestEventPublisher()
 
   protected lateinit var store: AccessionStore
-  protected lateinit var parentStore: ParentStore
+  protected lateinit var parentFetcher: ParentFetcher
   protected lateinit var speciesStore: SpeciesStore
 
   protected lateinit var facilityId: FacilityId
@@ -52,19 +52,27 @@ internal abstract class AccessionStoreTest : DatabaseTest(), RunsAsDatabaseUser 
     facilityId = insertFacility()
     insertOrganizationUser(role = Role.Admin)
 
-    parentStore = ParentStore(dslContext)
+    parentFetcher = ParentFetcher(dslContext)
 
     val messages = Messages()
 
     store =
         AccessionStore(
+            AccessionHelper(parentFetcher),
             dslContext,
             BagStore(dslContext),
             facilitiesDao,
             GeolocationStore(dslContext, clock),
-            ViabilityTestStore(dslContext),
-            parentStore,
-            WithdrawalStore(dslContext, clock, messages, parentStore),
+            ViabilityTestStore(dslContext, parentFetcher, publisher),
+            parentFetcher,
+            WithdrawalStore(
+                dslContext,
+                clock,
+                messages,
+                parentFetcher,
+                publisher,
+                WithdrawalCustomPurposeHelper(clock, dslContext, parentFetcher),
+            ),
             clock,
             publisher,
             messages,
@@ -75,6 +83,7 @@ internal abstract class AccessionStoreTest : DatabaseTest(), RunsAsDatabaseUser 
         SpeciesStore(
             clock,
             dslContext,
+            publisher,
             speciesDao,
             speciesEcosystemTypesDao,
             speciesGrowthFormsDao,

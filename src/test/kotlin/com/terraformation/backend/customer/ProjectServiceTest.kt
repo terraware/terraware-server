@@ -1,19 +1,20 @@
 package com.terraformation.backend.customer
 
 import com.terraformation.backend.RunsAsUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.TestEventPublisher
 import com.terraformation.backend.TestSingletons
 import com.terraformation.backend.assertSetEquals
 import com.terraformation.backend.auth.InMemoryKeycloakAdminClient
 import com.terraformation.backend.config.TerrawareServerConfig
-import com.terraformation.backend.customer.db.ParentStore
+import com.terraformation.backend.customer.db.ParentFetcher
 import com.terraformation.backend.customer.db.PermissionStore
 import com.terraformation.backend.customer.db.ProjectStore
 import com.terraformation.backend.customer.db.UserStore
+import com.terraformation.backend.customer.db.WithdrawalCustomPurposeHelper
 import com.terraformation.backend.customer.model.ProjectInternalUserModel
 import com.terraformation.backend.customer.model.TerrawareUser
 import com.terraformation.backend.db.DatabaseTest
+import com.terraformation.backend.db.EntityLocker
 import com.terraformation.backend.db.IdentifierGenerator
 import com.terraformation.backend.db.ProjectInDifferentOrganizationException
 import com.terraformation.backend.db.ProjectNotFoundException
@@ -25,12 +26,15 @@ import com.terraformation.backend.dummyKeycloakInfo
 import com.terraformation.backend.i18n.Messages
 import com.terraformation.backend.mockUser
 import com.terraformation.backend.nursery.db.BatchStore
+import com.terraformation.backend.plantingmanagement.db.SeasonHelper
+import com.terraformation.backend.seedbank.db.AccessionHelper
 import com.terraformation.backend.seedbank.db.AccessionStore
 import com.terraformation.backend.seedbank.db.BagStore
 import com.terraformation.backend.seedbank.db.GeolocationStore
 import com.terraformation.backend.seedbank.db.ViabilityTestStore
 import com.terraformation.backend.seedbank.db.WithdrawalStore
 import com.terraformation.backend.tracking.db.PlantingSiteStore
+import com.terraformation.backend.util.GeometrySimplifier
 import io.mockk.every
 import io.mockk.mockk
 import org.junit.jupiter.api.BeforeEach
@@ -45,24 +49,32 @@ class ProjectServiceTest : DatabaseTest(), RunsAsUser {
 
   @Autowired private lateinit var config: TerrawareServerConfig
 
-  private val clock = TestClock()
   private val identifierGenerator: IdentifierGenerator by lazy {
     IdentifierGenerator(clock, dslContext)
   }
   private val messages = Messages()
-  private val parentStore: ParentStore by lazy { ParentStore(dslContext) }
+  private val parentFetcher: ParentFetcher by lazy { ParentFetcher(dslContext) }
   private val publisher = TestEventPublisher()
+  private val mockGeometrySimplifier = mockk<GeometrySimplifier>()
 
   private val service: ProjectService by lazy {
     ProjectService(
         AccessionStore(
+            AccessionHelper(parentFetcher),
             dslContext,
             BagStore(dslContext),
             facilitiesDao,
             GeolocationStore(dslContext, clock),
-            ViabilityTestStore(dslContext),
-            parentStore,
-            WithdrawalStore(dslContext, clock, messages, parentStore),
+            ViabilityTestStore(dslContext, parentFetcher, publisher),
+            parentFetcher,
+            WithdrawalStore(
+                dslContext,
+                clock,
+                messages,
+                parentFetcher,
+                publisher,
+                WithdrawalCustomPurposeHelper(clock, dslContext, parentFetcher),
+            ),
             clock,
             publisher,
             messages,
@@ -79,9 +91,11 @@ class ProjectServiceTest : DatabaseTest(), RunsAsUser {
             publisher,
             facilitiesDao,
             identifierGenerator,
-            parentStore,
+            parentFetcher,
             projectsDao,
+            SeasonHelper(dslContext),
             subLocationsDao,
+            WithdrawalCustomPurposeHelper(clock, dslContext, ParentFetcher(dslContext)),
             nurseryWithdrawalsDao,
         ),
         dslContext,
@@ -89,17 +103,18 @@ class ProjectServiceTest : DatabaseTest(), RunsAsUser {
             clock,
             TestSingletons.countryDetector,
             dslContext,
+            EntityLocker(dslContext),
             publisher,
+            mockGeometrySimplifier,
             IdentifierGenerator(clock, dslContext),
             monitoringPlotsDao,
-            parentStore,
-            plantingSeasonsDao,
+            parentFetcher,
             plantingSitesDao,
             publisher,
             strataDao,
             substrataDao,
         ),
-        ProjectStore(clock, dslContext, publisher, parentStore, projectsDao),
+        ProjectStore(clock, dslContext, publisher, parentFetcher, projectsDao),
         UserStore(
             clock,
             config,
@@ -108,7 +123,7 @@ class ProjectServiceTest : DatabaseTest(), RunsAsUser {
             InMemoryKeycloakAdminClient(),
             dummyKeycloakInfo(),
             mockk(),
-            parentStore,
+            parentFetcher,
             PermissionStore(dslContext),
             publisher,
             usersDao,
@@ -154,6 +169,8 @@ class ProjectServiceTest : DatabaseTest(), RunsAsUser {
 
   @BeforeEach
   fun setUp() {
+    every { mockGeometrySimplifier.simplify(any(), any()) } answers { firstArg() }
+
     every { user.canReadAccession(any()) } returns true
     every { user.canReadBatch(any()) } returns true
     every { user.canReadPlantingSite(any()) } returns true
@@ -346,9 +363,9 @@ class ProjectServiceTest : DatabaseTest(), RunsAsUser {
                   projectId = projectId,
                   userId = userToKeep,
                   projectInternalRoleId = ProjectInternalRole.ProjectFinanceLead,
-                  createdBy = user.userId,
+                  createdBy = userToKeep,
                   createdTime = clock.instant,
-                  modifiedBy = user.userId,
+                  modifiedBy = userToKeep,
                   modifiedTime = clock.instant,
               ),
               ProjectInternalUsersRecord(

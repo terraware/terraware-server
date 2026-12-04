@@ -1,5 +1,6 @@
 package com.terraformation.backend.db
 
+import com.github.dockerjava.api.model.ContainerNetwork
 import com.terraformation.backend.assertSetEquals
 import com.terraformation.backend.db.SchemaDocsGenerator.Slice.ACCELERATOR
 import com.terraformation.backend.db.SchemaDocsGenerator.Slice.ALL
@@ -26,11 +27,13 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import org.opentest4j.TestAbortedException
+import org.testcontainers.DockerClientFactory
 import org.testcontainers.containers.BindMode
 import org.testcontainers.containers.GenericContainer
-import org.testcontainers.containers.PostgreSQLContainer
+import org.testcontainers.containers.Network
 import org.testcontainers.containers.output.Slf4jLogConsumer
 import org.testcontainers.containers.startupcheck.OneShotStartupCheckStrategy
+import org.testcontainers.postgresql.PostgreSQLContainer
 import org.testcontainers.utility.DockerImageName
 
 /**
@@ -79,7 +82,7 @@ import org.testcontainers.utility.DockerImageName
  */
 class SchemaDocsGenerator : DatabaseTest() {
   /** Docker image to use to generate docs. */
-  private val schemaSpyDockerImage = DockerImageName.parse("schemaspy/schemaspy:6.2.4")
+  private val schemaSpyDockerImage = DockerImageName.parse("schemaspy/schemaspy:7.0.2")
 
   /**
    * Name of environment variable specifying where the schema subdirectories should live. If not
@@ -132,9 +135,11 @@ class SchemaDocsGenerator : DatabaseTest() {
       mapOf(
           "accelerator" to
               mapOf(
+                  "accelerator_phases" to setOf(ALL, ACCELERATOR),
                   "activities" to setOf(ALL, ACCELERATOR),
                   "activity_media_files" to setOf(ALL, ACCELERATOR),
                   "activity_media_types" to setOf(ALL, ACCELERATOR),
+                  "activity_observations" to setOf(ALL, ACCELERATOR),
                   "activity_statuses" to setOf(ALL, ACCELERATOR),
                   "activity_types" to setOf(ALL, ACCELERATOR),
                   "application_histories" to setOf(ALL, ACCELERATOR),
@@ -142,13 +147,13 @@ class SchemaDocsGenerator : DatabaseTest() {
                   "application_modules" to setOf(ALL, ACCELERATOR),
                   "application_statuses" to setOf(ALL, ACCELERATOR),
                   "applications" to setOf(ALL, ACCELERATOR),
-                  "cohorts" to setOf(ALL, ACCELERATOR),
-                  "cohort_modules" to setOf(ALL, ACCELERATOR),
-                  "cohort_phases" to setOf(ALL, ACCELERATOR),
+                  "auto_calculated_indicator_targets" to setOf(ALL, ACCELERATOR),
+                  "auto_calculated_indicators" to setOf(ALL, ACCELERATOR),
+                  "common_indicator_targets" to setOf(ALL, ACCELERATOR),
+                  "common_indicators" to setOf(ALL, ACCELERATOR),
                   "deal_stages" to setOf(ALL, ACCELERATOR),
                   "default_voters" to setOf(ALL, ACCELERATOR),
                   "deliverable_categories" to setOf(ALL, ACCELERATOR),
-                  "deliverable_cohort_due_dates" to setOf(ALL, ACCELERATOR),
                   "deliverable_documents" to setOf(ALL, ACCELERATOR),
                   "deliverable_project_due_dates" to setOf(ALL, ACCELERATOR),
                   "deliverable_types" to setOf(ALL, ACCELERATOR),
@@ -160,37 +165,43 @@ class SchemaDocsGenerator : DatabaseTest() {
                   "event_statuses" to setOf(ALL, ACCELERATOR),
                   "event_types" to setOf(ALL, ACCELERATOR),
                   "hubspot_token" to setOf(ALL, ACCELERATOR),
+                  "indicator_categories" to setOf(ALL, ACCELERATOR),
+                  "indicator_classes" to setOf(ALL, ACCELERATOR),
+                  "indicator_frequencies" to setOf(ALL, ACCELERATOR),
+                  "indicator_levels" to setOf(ALL, ACCELERATOR),
                   "internal_interests" to setOf(ALL, ACCELERATOR),
-                  "metric_components" to setOf(ALL, ACCELERATOR),
-                  "metric_types" to setOf(ALL, ACCELERATOR),
                   "modules" to setOf(ALL, ACCELERATOR),
                   "pipelines" to setOf(ALL, ACCELERATOR),
                   "participant_project_species" to setOf(ALL, ACCELERATOR),
                   "project_accelerator_details" to setOf(ALL, ACCELERATOR),
-                  "project_metrics" to setOf(ALL, ACCELERATOR),
+                  "project_auto_calculated_indicators" to setOf(ALL, ACCELERATOR),
+                  "project_common_indicators" to setOf(ALL, ACCELERATOR),
+                  "project_indicator_targets" to setOf(ALL, ACCELERATOR),
+                  "project_indicators" to setOf(ALL, ACCELERATOR),
+                  "project_modules" to setOf(ALL, Slice.ACCELERATOR),
                   "project_overall_scores" to setOf(ALL, ACCELERATOR),
                   "project_report_configs" to setOf(ALL, ACCELERATOR),
                   "project_scores" to setOf(ALL, ACCELERATOR),
                   "project_votes" to setOf(ALL, ACCELERATOR),
                   "project_vote_decisions" to setOf(ALL, ACCELERATOR),
                   "report_achievements" to setOf(ALL, ACCELERATOR),
+                  "report_auto_calculated_indicator_targets" to setOf(ALL, ACCELERATOR),
+                  "report_auto_calculated_indicators" to setOf(ALL, ACCELERATOR),
                   "report_challenges" to setOf(ALL, ACCELERATOR),
-                  "report_frequencies" to setOf(ALL, ACCELERATOR),
-                  "report_metric_statuses" to setOf(ALL, ACCELERATOR),
-                  "report_standard_metrics" to setOf(ALL, ACCELERATOR),
-                  "report_system_metrics" to setOf(ALL, ACCELERATOR),
+                  "report_common_indicator_targets" to setOf(ALL, ACCELERATOR),
+                  "report_common_indicators" to setOf(ALL, ACCELERATOR),
+                  "report_indicator_statuses" to setOf(ALL, ACCELERATOR),
                   "report_photos" to setOf(ALL, ACCELERATOR),
-                  "report_project_metrics" to setOf(ALL, ACCELERATOR),
+                  "report_project_indicator_targets" to setOf(ALL, ACCELERATOR),
+                  "report_project_indicators" to setOf(ALL, ACCELERATOR),
                   "report_quarters" to setOf(ALL, ACCELERATOR),
                   "report_statuses" to setOf(ALL, ACCELERATOR),
                   "reports" to setOf(ALL, ACCELERATOR),
                   "score_categories" to setOf(ALL, ACCELERATOR),
-                  "standard_metrics" to setOf(ALL, ACCELERATOR),
                   "submission_documents" to setOf(ALL, ACCELERATOR),
                   "submission_snapshots" to setOf(ALL, ACCELERATOR),
                   "submission_statuses" to setOf(ALL, ACCELERATOR),
                   "submissions" to setOf(ALL, ACCELERATOR),
-                  "system_metrics" to setOf(ALL, ACCELERATOR),
                   "user_internal_interests" to setOf(ALL, ACCELERATOR),
                   "vote_options" to setOf(ALL, ACCELERATOR),
               ),
@@ -235,16 +246,24 @@ class SchemaDocsGenerator : DatabaseTest() {
                   "funding_entity_projects" to setOf(ALL, FUNDER),
                   "published_activities" to setOf(ALL, FUNDER),
                   "published_activity_media_files" to setOf(ALL, FUNDER),
+                  "published_activity_observation_media_files" to setOf(ALL, FUNDER),
+                  "published_activity_observations" to setOf(ALL, FUNDER),
+                  "published_auto_calculated_indicator_baselines" to setOf(ALL, FUNDER),
+                  "published_auto_calculated_indicator_targets" to setOf(ALL, FUNDER),
+                  "published_common_indicator_baselines" to setOf(ALL, FUNDER),
+                  "published_common_indicator_targets" to setOf(ALL, FUNDER),
                   "published_project_carbon_certs" to setOf(ALL, FUNDER),
+                  "published_project_indicator_baselines" to setOf(ALL, FUNDER),
                   "published_project_land_use" to setOf(ALL, FUNDER),
+                  "published_project_indicator_targets" to setOf(ALL, FUNDER),
                   "published_project_sdg" to setOf(ALL, FUNDER),
                   "published_project_details" to setOf(ALL, FUNDER),
                   "published_report_achievements" to setOf(ALL, FUNDER),
+                  "published_report_auto_calculated_indicators" to setOf(ALL, FUNDER),
                   "published_report_challenges" to setOf(ALL, FUNDER),
+                  "published_report_common_indicators" to setOf(ALL, FUNDER),
                   "published_report_photos" to setOf(ALL, FUNDER),
-                  "published_report_project_metrics" to setOf(ALL, FUNDER),
-                  "published_report_standard_metrics" to setOf(ALL, FUNDER),
-                  "published_report_system_metrics" to setOf(ALL, FUNDER),
+                  "published_report_project_indicators" to setOf(ALL, FUNDER),
                   "published_reports" to setOf(ALL, FUNDER),
               ),
           "nursery" to
@@ -255,6 +274,8 @@ class SchemaDocsGenerator : DatabaseTest() {
                   "batch_photos" to setOf(ALL, NURSERY),
                   "batch_quantity_history" to setOf(ALL, NURSERY),
                   "batch_quantity_history_types" to setOf(ALL, NURSERY),
+                  "batch_stage_details" to setOf(ALL, NURSERY),
+                  "batch_stages" to setOf(ALL, NURSERY),
                   "batch_sub_locations" to setOf(ALL, NURSERY),
                   "batch_substrates" to setOf(ALL, NURSERY),
                   "batch_withdrawals" to setOf(ALL, NURSERY),
@@ -265,12 +286,13 @@ class SchemaDocsGenerator : DatabaseTest() {
           "public" to
               mapOf(
                   "app_versions" to setOf(ALL, CUSTOMER),
+                  "asset_statuses" to setOf(ALL),
                   "automations" to setOf(ALL, DEVICE),
-                  "chat_memory_conversations" to setOf(ALL, ACCELERATOR),
-                  "chat_memory_message_types" to setOf(ALL, ACCELERATOR),
-                  "chat_memory_messages" to setOf(ALL, ACCELERATOR),
+                  "birdnet_results" to setOf(ALL),
+                  "botanical_countries" to setOf(ALL, SPECIES),
                   "conservation_categories" to setOf(ALL, SPECIES),
                   "countries" to setOf(ALL, CUSTOMER),
+                  "country_botanical_countries" to setOf(ALL, SPECIES),
                   "country_subdivisions" to setOf(ALL, CUSTOMER),
                   "devices" to setOf(ALL, DEVICE),
                   "device_managers" to setOf(ALL, CUSTOMER, DEVICE),
@@ -278,11 +300,17 @@ class SchemaDocsGenerator : DatabaseTest() {
                   "device_templates" to setOf(ALL, DEVICE),
                   "disclaimers" to setOf(ALL, CUSTOMER),
                   "ecosystem_types" to setOf(ALL, SPECIES),
+                  "email_notification_categories" to setOf(ALL, CUSTOMER),
                   "event_log" to setOf(ALL),
+                  "external_dataset_imports" to setOf(ALL, SPECIES),
+                  "external_dataset_types" to setOf(ALL, SPECIES),
                   "facilities" to setOf(ALL, CUSTOMER, DEVICE, SEEDBANK),
                   "facility_connection_states" to setOf(ALL, CUSTOMER, DEVICE),
                   "facility_types" to setOf(ALL, CUSTOMER),
                   "file_access_tokens" to setOf(ALL),
+                  "file_batch_statuses" to setOf(ALL),
+                  "file_batch_types" to setOf(ALL),
+                  "file_batches" to setOf(ALL),
                   "files" to setOf(ALL, ACCELERATOR, CUSTOMER, NURSERY, SEEDBANK),
                   "gbif_distributions" to setOf(SPECIES),
                   "gbif_names" to setOf(SPECIES),
@@ -290,19 +318,20 @@ class SchemaDocsGenerator : DatabaseTest() {
                   "gbif_taxa" to setOf(SPECIES),
                   "gbif_vernacular_names" to setOf(SPECIES),
                   "global_roles" to setOf(ALL, CUSTOMER),
+                  "griis_resources" to setOf(ALL, SPECIES),
+                  "griis_taxa" to setOf(ALL, SPECIES),
                   "growth_forms" to setOf(ALL, SEEDBANK),
                   "identifier_sequences" to setOf(ALL, SEEDBANK, NURSERY),
                   "internal_tags" to setOf(ALL, CUSTOMER),
                   "land_use_model_types" to setOf(ALL, ACCELERATOR, CUSTOMER),
                   "managed_location_types" to setOf(ALL, CUSTOMER),
-                  "mux_asset_statuses" to setOf(ALL),
                   "mux_assets" to setOf(ALL),
-                  "species_native_categories" to setOf(ALL, SPECIES),
                   "notification_criticalities" to setOf(ALL, CUSTOMER),
                   "notification_types" to setOf(ALL, CUSTOMER),
                   "notifications" to setOf(ALL, CUSTOMER),
                   "organization_internal_tags" to setOf(ALL, CUSTOMER),
                   "organization_managed_location_types" to setOf(ALL, CUSTOMER),
+                  "organization_media_files" to setOf(ALL, CUSTOMER),
                   "organization_report_settings" to setOf(ALL, CUSTOMER),
                   "organization_types" to setOf(ALL, CUSTOMER),
                   "organization_users" to setOf(ALL, CUSTOMER),
@@ -312,10 +341,14 @@ class SchemaDocsGenerator : DatabaseTest() {
                   "project_land_use_model_types" to setOf(ALL, ACCELERATOR, CUSTOMER),
                   "project_report_settings" to setOf(ALL, CUSTOMER),
                   "project_internal_roles" to setOf(ALL, CUSTOMER),
+                  "project_species" to setOf(ALL, SPECIES),
                   "projects" to setOf(ALL, ACCELERATOR, CUSTOMER),
                   "rate_limited_events" to setOf(ALL),
                   "regions" to setOf(ALL, CUSTOMER),
+                  "restore_credential_challenges" to setOf(ALL, CUSTOMER),
+                  "restore_credentials" to setOf(ALL, CUSTOMER),
                   "roles" to setOf(ALL, CUSTOMER),
+                  "saved_table_views" to setOf(ALL, CUSTOMER),
                   "seed_fund_report_files" to setOf(ALL, CUSTOMER),
                   "seed_fund_report_photos" to setOf(ALL, CUSTOMER),
                   "seed_fund_report_statuses" to setOf(ALL, CUSTOMER),
@@ -325,11 +358,17 @@ class SchemaDocsGenerator : DatabaseTest() {
                   "species" to setOf(ALL, SEEDBANK, SPECIES),
                   "species_ecosystem_types" to setOf(ALL, SPECIES),
                   "species_growth_forms" to setOf(ALL, SPECIES),
+                  "species_native_categories" to setOf(ALL, SPECIES),
+                  "species_nativities" to setOf(ALL, SPECIES),
                   "species_plant_material_sourcing_methods" to setOf(ALL, SPECIES),
                   "species_problem_fields" to setOf(ALL, SPECIES),
                   "species_problem_types" to setOf(ALL, SPECIES),
                   "species_problems" to setOf(ALL, SPECIES),
                   "species_successional_groups" to setOf(ALL, SPECIES),
+                  "splat_additional_files" to setOf(ALL),
+                  "splat_annotation_media" to setOf(ALL),
+                  "splat_annotations" to setOf(ALL),
+                  "splats" to setOf(ALL),
                   "sub_locations" to setOf(ALL, SEEDBANK),
                   "successional_groups" to setOf(ALL, SPECIES),
                   "test_clock" to setOf(ALL),
@@ -343,12 +382,16 @@ class SchemaDocsGenerator : DatabaseTest() {
                   "upload_problem_types" to setOf(ALL, CUSTOMER),
                   "upload_statuses" to setOf(ALL, CUSTOMER),
                   "upload_types" to setOf(ALL, CUSTOMER),
+                  "user_email_notification_categories" to setOf(ALL, CUSTOMER),
                   "user_global_roles" to setOf(ALL, CUSTOMER),
                   "user_preferences" to setOf(ALL, CUSTOMER),
                   "user_types" to setOf(ALL, CUSTOMER),
                   "users" to setOf(ALL, CUSTOMER),
+                  "withdrawal_custom_purpose_types" to setOf(ALL, CUSTOMER, NURSERY, SEEDBANK),
+                  "withdrawal_custom_purposes" to setOf(ALL, CUSTOMER, NURSERY, SEEDBANK),
                   "user_disclaimers" to setOf(ALL, CUSTOMER),
-                  "vector_store" to setOf(ALL, ACCELERATOR),
+                  "wcvp_distributions" to setOf(ALL, SPECIES),
+                  "wcvp_taxa" to setOf(ALL, SPECIES),
                   "wood_density_levels" to setOf(ALL, SPECIES),
               ),
           "seedbank" to
@@ -377,24 +420,34 @@ class SchemaDocsGenerator : DatabaseTest() {
               mapOf(
                   "biomass_forest_types" to setOf(ALL, TRACKING),
                   "deliveries" to setOf(ALL, TRACKING),
+                  "draft_planting_site_types" to setOf(ALL, TRACKING),
                   "draft_planting_sites" to setOf(ALL, TRACKING),
+                  "draft_strata" to setOf(ALL, TRACKING),
+                  "draft_substrata" to setOf(ALL, TRACKING),
                   "mangrove_tides" to setOf(ALL, TRACKING),
                   "monitoring_plot_histories" to setOf(ALL, TRACKING),
                   "monitoring_plot_overlaps" to setOf(ALL, TRACKING),
                   "monitoring_plots" to setOf(ALL, TRACKING),
+                  "observation_biomass_additional_species" to setOf(ALL, TRACKING),
                   "observation_biomass_details" to setOf(ALL, TRACKING),
                   "observation_biomass_quadrat_details" to setOf(ALL, TRACKING),
                   "observation_biomass_quadrat_species" to setOf(ALL, TRACKING),
                   "observation_biomass_species" to setOf(ALL, TRACKING),
+                  "observation_dependent_substrata" to setOf(ALL, TRACKING),
                   "observable_conditions" to setOf(ALL, TRACKING),
                   "observation_media_files" to setOf(ALL, TRACKING),
                   "observation_media_types" to setOf(ALL, TRACKING),
                   "observation_plot_conditions" to setOf(ALL, TRACKING),
                   "observation_plot_positions" to setOf(ALL, TRACKING),
+                  "observation_plot_results" to setOf(ALL, TRACKING),
                   "observation_plot_statuses" to setOf(ALL, TRACKING),
                   "observation_plots" to setOf(ALL, TRACKING),
                   "observation_requested_substrata" to setOf(ALL, TRACKING),
+                  "observation_site_results" to setOf(ALL, TRACKING),
                   "observation_states" to setOf(ALL, TRACKING),
+                  "observation_stratum_results" to setOf(ALL, TRACKING),
+                  "observation_stratum_variability" to setOf(ALL, TRACKING),
+                  "observation_substratum_results" to setOf(ALL, TRACKING),
                   "observation_types" to setOf(ALL, TRACKING),
                   "observations" to setOf(ALL, TRACKING),
                   "observed_plot_coordinates" to setOf(ALL, TRACKING),
@@ -402,22 +455,45 @@ class SchemaDocsGenerator : DatabaseTest() {
                   "observed_site_species_totals" to setOf(ALL, TRACKING),
                   "observed_stratum_species_totals" to setOf(ALL, TRACKING),
                   "observed_substratum_species_totals" to setOf(ALL, TRACKING),
-                  "planting_types" to setOf(ALL, TRACKING),
+                  "planting_date_request_species" to setOf(ALL, TRACKING),
+                  "planting_date_request_statuses" to setOf(ALL, TRACKING),
+                  "planting_date_requests" to setOf(ALL, TRACKING),
+                  "planting_season_allocated_species" to setOf(ALL, TRACKING),
+                  "planting_season_notification_pages" to setOf(ALL, TRACKING),
+                  "planting_season_notifications" to setOf(ALL, TRACKING),
+                  "planting_season_statuses" to setOf(ALL, TRACKING),
                   "planting_seasons" to setOf(ALL, TRACKING),
+                  "planting_season_species_targets" to setOf(ALL, TRACKING),
                   "planting_site_histories" to setOf(ALL, TRACKING),
                   "planting_site_notifications" to setOf(ALL, TRACKING),
                   "planting_site_populations" to setOf(ALL, TRACKING),
+                  "planting_site_species_targets" to setOf(ALL, TRACKING),
                   "planting_sites" to setOf(ALL, TRACKING),
+                  "planting_types" to setOf(ALL, TRACKING),
                   "plantings" to setOf(ALL, TRACKING),
+                  "plot_precision_levels" to setOf(ALL, TRACKING),
+                  "plot_count_recommendation_resolutions" to setOf(ALL, TRACKING),
+                  "plot_selection_modes" to setOf(ALL, TRACKING),
                   "plot_t0_densities" to setOf(ALL, TRACKING),
                   "plot_t0_observations" to setOf(ALL, TRACKING),
                   "recorded_plant_statuses" to setOf(ALL, TRACKING),
                   "recorded_plants" to setOf(ALL, TRACKING),
                   "recorded_species_certainties" to setOf(ALL, TRACKING),
                   "recorded_trees" to setOf(ALL, TRACKING),
+                  "scheduled_planting_date_species" to setOf(ALL, TRACKING),
+                  "scheduled_planting_dates" to setOf(ALL, TRACKING),
+                  "simplified_planting_site_histories" to setOf(ALL, TRACKING),
+                  "simplified_planting_sites" to setOf(ALL, TRACKING),
+                  "simplified_strata" to setOf(ALL, TRACKING),
+                  "simplified_stratum_histories" to setOf(ALL, TRACKING),
+                  "simplified_substrata" to setOf(ALL, TRACKING),
+                  "simplified_substratum_histories" to setOf(ALL, TRACKING),
+                  "soil_types" to setOf(ALL, TRACKING),
                   "strata" to setOf(ALL, TRACKING),
                   "stratum_histories" to setOf(ALL, TRACKING),
+                  "stratum_plot_selection_parameters" to setOf(ALL, TRACKING),
                   "stratum_populations" to setOf(ALL, TRACKING),
+                  "stratum_species_targets" to setOf(ALL, TRACKING),
                   "stratum_t0_temp_densities" to setOf(ALL, TRACKING),
                   "substrata" to setOf(ALL, TRACKING),
                   "substratum_histories" to setOf(ALL, TRACKING),
@@ -471,6 +547,18 @@ class SchemaDocsGenerator : DatabaseTest() {
     Files.createDirectories(sliceDir)
     Files.setPosixFilePermissions(sliceDir, PosixFilePermissions.fromString("rwxrwxrwx"))
 
+    // The database container isn't attached to a network by default, so that its configuration is
+    // the same across test runs and it can be reused. Attach it to a network for the duration of
+    // this test so the SchemaSpy container can reach it.
+    val network = Network.newNetwork()
+    val dockerClient = DockerClientFactory.lazyClient()
+    dockerClient
+        .connectToNetworkCmd()
+        .withNetworkId(network.id)
+        .withContainerId(TestDatabaseContainer.container.containerId)
+        .withContainerNetwork(ContainerNetwork().withAliases(POSTGRES_NETWORK_ALIAS))
+        .exec()
+
     try {
       log.info("Writing output to $sliceDir")
 
@@ -481,20 +569,21 @@ class SchemaDocsGenerator : DatabaseTest() {
                   "-t",
                   "pgsql11",
                   "-host",
-                  postgresContainer.networkAliases.first(),
+                  POSTGRES_NETWORK_ALIAS,
                   "-port",
                   PostgreSQLContainer.POSTGRESQL_PORT.toString(),
                   "-u",
-                  postgresContainer.username,
+                  TestDatabaseContainer.container.username,
                   "-p",
-                  postgresContainer.password,
+                  TestDatabaseContainer.container.password,
                   "-db",
-                  postgresContainer.databaseName,
+                  TestDatabaseContainer.databaseName,
                   // Output all diagrams as SVG (default is PNG which generates huge image files)
                   "-imageformat",
                   "svg",
                   // Disable a useless feature that warns when tables have similar column names
                   "-noimplied",
+                  "--include-routine-definition",
                   // Restrict the doc to the tables that should be shown in this slice
                   "-i",
                   tableRegex,
@@ -504,7 +593,7 @@ class SchemaDocsGenerator : DatabaseTest() {
               .withFileSystemBind(sliceDir.toString(), "/output", BindMode.READ_WRITE)
               // Log stdout as INFO and stderr as ERROR
               .withLogConsumer(Slf4jLogConsumer(log).withSeparateOutputStreams())
-              .withNetwork(postgresContainer.network)
+              .withNetwork(network)
               // Wait for the container to exit with exit code 0 when it's started
               .withStartupCheckStrategy(OneShotStartupCheckStrategy().withTimeout(timeout))
 
@@ -514,6 +603,13 @@ class SchemaDocsGenerator : DatabaseTest() {
     } finally {
       // Don't leave a world-writable directory sitting around.
       Files.setPosixFilePermissions(sliceDir, PosixFilePermissions.fromString("rwxr-xr-x"))
+
+      dockerClient
+          .disconnectFromNetworkCmd()
+          .withNetworkId(network.id)
+          .withContainerId(TestDatabaseContainer.container.containerId)
+          .exec()
+      network.close()
     }
   }
 
@@ -589,5 +685,8 @@ class SchemaDocsGenerator : DatabaseTest() {
 
     /** Name of JDBC table metadata column that holds the table comment. */
     private const val TABLE_COMMENT = "REMARKS"
+
+    /** Hostname the SchemaSpy container uses to connect to the database container. */
+    private const val POSTGRES_NETWORK_ALIAS = "postgres"
   }
 }

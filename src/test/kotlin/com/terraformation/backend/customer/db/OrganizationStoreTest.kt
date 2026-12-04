@@ -1,10 +1,10 @@
 package com.terraformation.backend.customer.db
 
 import com.terraformation.backend.RunsAsUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.TestEventPublisher
 import com.terraformation.backend.auth.currentUser
 import com.terraformation.backend.customer.event.OrganizationAbandonedEvent
+import com.terraformation.backend.customer.event.OrganizationLocationUpdatedEvent
 import com.terraformation.backend.customer.event.OrganizationRenamedEvent
 import com.terraformation.backend.customer.event.OrganizationRenamedEventValues
 import com.terraformation.backend.customer.event.OrganizationTimeZoneChangedEvent
@@ -19,6 +19,7 @@ import com.terraformation.backend.db.InvalidTerraformationContactEmail
 import com.terraformation.backend.db.OrganizationNotFoundException
 import com.terraformation.backend.db.UserAlreadyInOrganizationException
 import com.terraformation.backend.db.UserNotFoundException
+import com.terraformation.backend.db.accelerator.AcceleratorPhase
 import com.terraformation.backend.db.default_schema.FacilityConnectionState
 import com.terraformation.backend.db.default_schema.FacilityId
 import com.terraformation.backend.db.default_schema.FacilityType
@@ -31,8 +32,10 @@ import com.terraformation.backend.db.default_schema.UserType
 import com.terraformation.backend.db.default_schema.tables.pojos.OrganizationsRow
 import com.terraformation.backend.db.default_schema.tables.pojos.UserPreferencesRow
 import com.terraformation.backend.db.default_schema.tables.records.OrganizationManagedLocationTypesRecord
+import com.terraformation.backend.db.default_schema.tables.references.ORGANIZATIONS
 import com.terraformation.backend.db.default_schema.tables.references.USER_PREFERENCES
 import com.terraformation.backend.mockUser
+import com.terraformation.backend.point
 import io.mockk.every
 import java.time.Instant
 import java.time.ZoneId
@@ -49,7 +52,6 @@ import org.springframework.security.access.AccessDeniedException
 internal class OrganizationStoreTest : DatabaseTest(), RunsAsUser {
   override val user: TerrawareUser = mockUser()
 
-  private val clock = TestClock()
   private lateinit var permissionStore: PermissionStore
   private val publisher = TestEventPublisher()
   private lateinit var store: OrganizationStore
@@ -62,6 +64,7 @@ internal class OrganizationStoreTest : DatabaseTest(), RunsAsUser {
         description = "Description 1",
         facilityNumber = 1,
         id = facilityId,
+        location = point(1),
         modifiedTime = Instant.EPOCH,
         name = "Facility 1",
         organizationId = organizationId,
@@ -76,6 +79,7 @@ internal class OrganizationStoreTest : DatabaseTest(), RunsAsUser {
     OrganizationModel(
         id = organizationId,
         name = "Organization 1",
+        botanicalCountryCode = null,
         countryCode = "US",
         countrySubdivisionCode = "US-HI",
         createdTime = Instant.EPOCH,
@@ -96,11 +100,12 @@ internal class OrganizationStoreTest : DatabaseTest(), RunsAsUser {
 
     organizationId = insertOrganization(countryCode = "US", countrySubdivisionCode = "US-HI")
     insertOrganizationInternalTag(organizationId, InternalTagIds.Reporter)
-    facilityId = insertFacility()
+    facilityId = insertFacility(location = point(1))
 
     every { user.canCreateEntityWithOwner(any()) } returns true
     every { user.canReadOrganization(any()) } returns true
     every { user.canUpdateOrganization(any()) } returns true
+    every { user.canUpdateOrganizationLocation(any()) } returns true
     every { user.canAddOrganizationUser(any()) } returns true
     every { user.canListOrganizationUsers(any()) } returns true
     every { user.canRemoveOrganizationUser(any(), any()) } returns true
@@ -205,8 +210,10 @@ internal class OrganizationStoreTest : DatabaseTest(), RunsAsUser {
 
   @Test
   fun `createWithAdmin populates organization details`() {
+    val botanicalCountryCode = insertBotanicalCountry()
     val row =
         OrganizationsRow(
+            botanicalCountryCode = botanicalCountryCode,
             countryCode = "US",
             countrySubdivisionCode = "US-HI",
             description = "Test description",
@@ -245,6 +252,13 @@ internal class OrganizationStoreTest : DatabaseTest(), RunsAsUser {
 
     assertEquals("US", row.countryCode, "Country code")
     assertEquals("US-HI", row.countrySubdivisionCode, "Subdivision code")
+  }
+
+  @Test
+  fun `createWithAdmin rejects invalid botanical country codes`() {
+    assertThrows<IllegalArgumentException> {
+      store.createWithAdmin(OrganizationsRow(botanicalCountryCode = "XXX", name = "Test Org"))
+    }
   }
 
   @Test
@@ -377,6 +391,7 @@ internal class OrganizationStoreTest : DatabaseTest(), RunsAsUser {
 
   @Test
   fun `update populates organization details`() {
+    val botanicalCountryCode = insertBotanicalCountry()
     val newTime = clock.instant().plusSeconds(1000)
     clock.instant = newTime
 
@@ -387,6 +402,7 @@ internal class OrganizationStoreTest : DatabaseTest(), RunsAsUser {
             id = organizationId,
             name = "New Name",
             description = "New Description",
+            botanicalCountryCode = botanicalCountryCode,
             countryCode = "ZA",
             organizationTypeId = OrganizationType.Academia,
             timeZone = timeZone,
@@ -402,30 +418,36 @@ internal class OrganizationStoreTest : DatabaseTest(), RunsAsUser {
 
     every { user.userId } returns newUserId
 
-    store.update(updates)
+    store.update(organizationId) { updates }
 
     val actual = organizationsDao.fetchOneById(organizationId)!!
 
     assertEquals(expected, actual)
 
-    publisher.assertEventPublished(
-        OrganizationRenamedEvent(
-            changedFrom = OrganizationRenamedEventValues(name = "Organization 1"),
-            changedTo = OrganizationRenamedEventValues(name = "New Name"),
-            organizationId = organizationId,
+    publisher.assertEventsPublished(
+        setOf(
+            OrganizationLocationUpdatedEvent(
+                botanicalCountryCode = botanicalCountryCode,
+                countryCode = "ZA",
+                organizationId = organizationId,
+            ),
+            OrganizationRenamedEvent(
+                changedFrom = OrganizationRenamedEventValues(name = "Organization 1"),
+                changedTo = OrganizationRenamedEventValues(name = "New Name"),
+                organizationId = organizationId,
+            ),
         )
     )
   }
 
   @Test
   fun `update publishes event if time zone is changed`() {
-    val existing = organizationsDao.fetchOneById(organizationId)!!
     val newTimeZone = ZoneId.of("Europe/London")
 
-    store.update(existing)
+    store.update(organizationId) { it }
     publisher.assertEventNotPublished<OrganizationTimeZoneChangedEvent>()
 
-    store.update(existing.copy(timeZone = newTimeZone))
+    store.update(organizationId) { it.copy(timeZone = newTimeZone) }
     publisher.assertEventPublished(
         OrganizationTimeZoneChangedEvent(organizationId, null, newTimeZone)
     )
@@ -436,14 +458,21 @@ internal class OrganizationStoreTest : DatabaseTest(), RunsAsUser {
     every { user.canUpdateOrganization(organizationId) } returns false
 
     assertThrows<AccessDeniedException> {
-      store.update(OrganizationsRow(id = organizationId, name = "New Name"))
+      store.update(organizationId) { it }
+    }
+  }
+
+  @Test
+  fun `update rejects invalid botanical country codes`() {
+    assertThrows<IllegalArgumentException> {
+      store.update(organizationId) { it.copy(name = "X", botanicalCountryCode = "XXX") }
     }
   }
 
   @Test
   fun `update rejects invalid country codes`() {
     assertThrows<IllegalArgumentException> {
-      store.update(OrganizationsRow(id = organizationId, name = "X", countryCode = "XX"))
+      store.update(organizationId) { it.copy(name = "X", countryCode = "XX") }
     }
   }
 
@@ -622,6 +651,16 @@ internal class OrganizationStoreTest : DatabaseTest(), RunsAsUser {
 
   @Test
   fun `fetchTerraformationContacts returns the user id of Terraformation Contact`() {
+    insertProject(organizationId = organizationId, phase = AcceleratorPhase.Phase0DueDiligence)
+    val applicantOrganizationId = insertOrganization()
+    insertApplication(projectId = insertProject(organizationId = applicantOrganizationId))
+    insertOrganization()
+    assertEquals(
+        setOf(organizationId, applicantOrganizationId),
+        store.fetchWithMissingTerraformationContact().map { it.id }.toSet(),
+        "Accelerator and applicant organizations without a Terraformation Contact",
+    )
+
     assertEquals(
         emptyList<UserId>(),
         store.fetchTerraformationContacts(organizationId),
@@ -634,6 +673,11 @@ internal class OrganizationStoreTest : DatabaseTest(), RunsAsUser {
         listOf(tfContact.userId),
         store.fetchTerraformationContacts(organizationId),
         "Should find the Terraformation Contact",
+    )
+    assertEquals(
+        emptyList<OrganizationModel>(),
+        store.fetchWithMissingTerraformationContact(organizationId),
+        "Should not find an organization that now has a Terraformation Contact",
     )
   }
 
@@ -886,6 +930,104 @@ internal class OrganizationStoreTest : DatabaseTest(), RunsAsUser {
     val expectedAfterDeletion = emptyList<ManagedLocationType>()
     val actualAfterDeletion = organizationManagedLocationTypesDao.findAll()
     assertEquals(expectedAfterDeletion, actualAfterDeletion)
+  }
+
+  @Test
+  fun `updateLocation updates location and publishes event`() {
+    val botanicalCode = insertBotanicalCountry()
+    val before = dslContext.fetchSingle(ORGANIZATIONS)
+    clock.instant = Instant.ofEpochSecond(123)
+
+    store.updateLocation(inserted.organizationId, "AU", botanicalCode)
+
+    assertTableEquals(
+        before.apply {
+          botanicalCountryCode = botanicalCode
+          countryCode = "AU"
+          countrySubdivisionCode = null
+          modifiedBy = user.userId
+          modifiedTime = clock.instant
+        }
+    )
+    publisher.assertEventPublished(
+        OrganizationLocationUpdatedEvent(
+            botanicalCountryCode = botanicalCode,
+            countryCode = "AU",
+            organizationId = inserted.organizationId,
+        )
+    )
+  }
+
+  @Test
+  fun `updateLocation uppercases country code and keeps matching subdivision`() {
+    val before = dslContext.fetchSingle(ORGANIZATIONS)
+
+    store.updateLocation(inserted.organizationId, "us", null)
+
+    assertTableEquals(before.apply { countryCode = "US" })
+  }
+
+  @Test
+  fun `updateLocation null clears location`() {
+    val botanicalCode = insertBotanicalCountry()
+    store.updateLocation(inserted.organizationId, "US", botanicalCode)
+    val before = dslContext.fetchSingle(ORGANIZATIONS)
+
+    store.updateLocation(inserted.organizationId, null, null)
+
+    assertTableEquals(
+        before.apply {
+          botanicalCountryCode = null
+          countryCode = null
+          countrySubdivisionCode = null
+        }
+    )
+    publisher.assertEventPublished(
+        OrganizationLocationUpdatedEvent(
+            botanicalCountryCode = null,
+            countryCode = null,
+            organizationId = inserted.organizationId,
+        )
+    )
+  }
+
+  @Test
+  fun `updateLocation unchanged location does not publish event`() {
+    val before = dslContext.fetchSingle(ORGANIZATIONS)
+
+    store.updateLocation(inserted.organizationId, "US", null)
+
+    assertTableEquals(before)
+    publisher.assertEventNotPublished<OrganizationLocationUpdatedEvent>()
+  }
+
+  @Test
+  fun `updateLocation requires permission`() {
+    every { user.canUpdateOrganizationLocation(inserted.organizationId) } returns false
+    val before = dslContext.fetchSingle(ORGANIZATIONS)
+
+    assertThrows<AccessDeniedException> {
+      store.updateLocation(inserted.organizationId, "AU", null)
+    }
+
+    assertTableEquals(before)
+    publisher.assertNoEventsPublished()
+  }
+
+  @Test
+  fun `updateLocation rejects invalid country codes`() {
+    val before = dslContext.fetchSingle(ORGANIZATIONS)
+
+    assertThrows<IllegalArgumentException>("Invalid botanical country code") {
+      store.updateLocation(inserted.organizationId, "AU", "XXX")
+    }
+
+    assertThrows<IllegalArgumentException>("Invalid country code") {
+      store.updateLocation(inserted.organizationId, "XX", null)
+    }
+
+    assertTableEquals(before)
+    publisher.assertNoEventsPublished()
   }
 
   private fun organizationUserModel(

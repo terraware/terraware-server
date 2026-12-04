@@ -10,7 +10,6 @@ import com.terraformation.backend.search.SublistField
 import com.terraformation.backend.search.field.SearchField
 import org.jooq.OrderField
 import org.jooq.Record
-import org.jooq.SelectJoinStep
 import org.jooq.TableField
 
 class StratumHistoriesTable(private val tables: SearchTables) : SearchTable() {
@@ -22,23 +21,28 @@ class StratumHistoriesTable(private val tables: SearchTables) : SearchTable() {
       listOf(
           plantingSiteHistories.asSingleValueSublist(
               "plantingSiteHistory",
-              STRATUM_HISTORIES.PLANTING_SITE_HISTORY_ID.eq(PLANTING_SITE_HISTORIES.ID),
+              STRATUM_HISTORIES.PLANTING_SITE_HISTORY_ID,
+              PLANTING_SITE_HISTORIES.ID,
           ),
           strata.asSingleValueSublist(
               "plantingZone",
-              STRATUM_HISTORIES.STRATUM_ID.eq(STRATA.ID),
+              STRATUM_HISTORIES.STRATUM_ID,
+              STRATA.ID,
           ),
           strata.asSingleValueSublist(
               "stratum",
-              STRATUM_HISTORIES.STRATUM_ID.eq(STRATA.ID),
+              STRATUM_HISTORIES.STRATUM_ID,
+              STRATA.ID,
           ),
           substratumHistories.asMultiValueSublist(
               "plantingSubzoneHistories",
-              STRATUM_HISTORIES.ID.eq(SUBSTRATUM_HISTORIES.STRATUM_HISTORY_ID),
+              STRATUM_HISTORIES.ID,
+              SUBSTRATUM_HISTORIES.STRATUM_HISTORY_ID,
           ),
           substratumHistories.asMultiValueSublist(
               "substratumHistories",
-              STRATUM_HISTORIES.ID.eq(SUBSTRATUM_HISTORIES.STRATUM_HISTORY_ID),
+              STRATUM_HISTORIES.ID,
+              SUBSTRATUM_HISTORIES.STRATUM_HISTORY_ID,
           ),
       )
     }
@@ -51,14 +55,8 @@ class StratumHistoriesTable(private val tables: SearchTables) : SearchTable() {
           textField("name", STRATUM_HISTORIES.NAME),
       )
 
-  override val inheritsVisibilityFrom: SearchTable
-    get() = tables.plantingSiteHistories
-
-  override fun <T : Record> joinForVisibility(query: SelectJoinStep<T>): SelectJoinStep<T> {
-    return query
-        .join(PLANTING_SITE_HISTORIES)
-        .on(STRATUM_HISTORIES.PLANTING_SITE_HISTORY_ID.eq(PLANTING_SITE_HISTORIES.ID))
-  }
+  override val visibilitySublistName: String
+    get() = "plantingSiteHistory"
 
   override val defaultOrderFields: List<OrderField<*>>
     get() = listOf(STRATUM_HISTORIES.ID)

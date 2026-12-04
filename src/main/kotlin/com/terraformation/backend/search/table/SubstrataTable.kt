@@ -11,8 +11,8 @@ import com.terraformation.backend.db.tracking.tables.references.SUBSTRATUM_POPUL
 import com.terraformation.backend.search.SearchTable
 import com.terraformation.backend.search.SublistField
 import com.terraformation.backend.search.field.SearchField
+import com.terraformation.backend.search.field.column
 import org.jooq.Record
-import org.jooq.SelectJoinStep
 import org.jooq.TableField
 import org.jooq.impl.DSL
 
@@ -23,33 +23,41 @@ class SubstrataTable(private val tables: SearchTables) : SearchTable() {
   override val sublists: List<SublistField> by lazy {
     with(tables) {
       listOf(
-          monitoringPlots.asMultiValueSublist(
-              "monitoringPlots",
-              SUBSTRATA.ID.eq(MONITORING_PLOTS.SUBSTRATUM_ID),
-          ),
+          monitoringPlots.asMultiValueSublist("monitoringPlots") { thisTable, otherTable ->
+            thisTable
+                .column(SUBSTRATA.ID)
+                .eq(otherTable.column(MONITORING_PLOTS.SUBSTRATUM_ID))
+                .and(otherTable.column(MONITORING_PLOTS.IS_AD_HOC).isFalse)
+          },
           plantings.asMultiValueSublist(
               "plantings",
-              SUBSTRATA.ID.eq(PLANTINGS.SUBSTRATUM_ID),
+              SUBSTRATA.ID,
+              PLANTINGS.SUBSTRATUM_ID,
           ),
           plantingSites.asSingleValueSublist(
               "plantingSite",
-              SUBSTRATA.PLANTING_SITE_ID.eq(PLANTING_SITE_SUMMARIES.ID),
+              SUBSTRATA.PLANTING_SITE_ID,
+              PLANTING_SITE_SUMMARIES.ID,
           ),
           strata.asSingleValueSublist(
               "plantingZone",
-              SUBSTRATA.STRATUM_ID.eq(STRATA.ID),
+              SUBSTRATA.STRATUM_ID,
+              STRATA.ID,
           ),
           strata.asSingleValueSublist(
               "stratum",
-              SUBSTRATA.STRATUM_ID.eq(STRATA.ID),
+              SUBSTRATA.STRATUM_ID,
+              STRATA.ID,
           ),
           substratumHistories.asMultiValueSublist(
               "histories",
-              SUBSTRATA.ID.eq(SUBSTRATUM_HISTORIES.SUBSTRATUM_ID),
+              SUBSTRATA.ID,
+              SUBSTRATUM_HISTORIES.SUBSTRATUM_ID,
           ),
           substratumPopulations.asMultiValueSublist(
               "populations",
-              SUBSTRATA.ID.eq(SUBSTRATUM_POPULATIONS.SUBSTRATUM_ID),
+              SUBSTRATA.ID,
+              SUBSTRATUM_POPULATIONS.SUBSTRATUM_ID,
           ),
       )
     }
@@ -65,20 +73,15 @@ class SubstrataTable(private val tables: SearchTables) : SearchTable() {
           textField("name", SUBSTRATA.NAME),
           timestampField("observedTime", SUBSTRATA.OBSERVED_TIME),
           timestampField("plantingCompletedTime", SUBSTRATA.PLANTING_COMPLETED_TIME),
-          bigDecimalField(
-              "totalPlants",
-              DSL.field(
-                  DSL.select(DSL.sum(SUBSTRATUM_POPULATIONS.TOTAL_PLANTS))
-                      .from(SUBSTRATUM_POPULATIONS)
-                      .where(SUBSTRATUM_POPULATIONS.SUBSTRATUM_ID.eq(SUBSTRATA.ID))
-              ),
-          ),
+          bigDecimalField("totalPlants") { table ->
+            DSL.field(
+                DSL.select(DSL.sum(SUBSTRATUM_POPULATIONS.TOTAL_PLANTS))
+                    .from(SUBSTRATUM_POPULATIONS)
+                    .where(SUBSTRATUM_POPULATIONS.SUBSTRATUM_ID.eq(table.column(SUBSTRATA.ID)))
+            )
+          },
       )
 
-  override val inheritsVisibilityFrom: SearchTable
-    get() = tables.strata
-
-  override fun <T : Record> joinForVisibility(query: SelectJoinStep<T>): SelectJoinStep<T> {
-    return query.join(STRATA).on(SUBSTRATA.STRATUM_ID.eq(STRATA.ID))
-  }
+  override val visibilitySublistName: String
+    get() = "plantingSite"
 }

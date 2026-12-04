@@ -6,13 +6,12 @@ import com.terraformation.backend.search.SearchTable
 import java.net.URI
 import java.util.EnumSet
 import org.jooq.Condition
-import org.jooq.Field
 import org.jooq.impl.DSL
 
 /** Search field for urls. */
 class UriField(
     override val fieldName: String,
-    override val databaseField: Field<URI?>,
+    override val getDatabaseField: DatabaseFieldSupplier<URI>,
     override val table: SearchTable,
 ) : SingleColumnSearchField<URI>() {
   override val localize: Boolean
@@ -30,7 +29,9 @@ class UriField(
               listOfNotNull(if (fieldNode.values.any { it == null }) databaseField.isNull else null)
                   .plus(nonNullValues.map { databaseField.contains(URI(it)) })
           )
-      SearchFilterType.ExactOrFuzzy,
+      SearchFilterType.Partial ->
+          throw IllegalArgumentException("Partial search is not supported for URI fields")
+      SearchFilterType.PartialOrFuzzy,
       SearchFilterType.Fuzzy ->
           throw IllegalArgumentException("Fuzzy search is not supported for URI fields")
       SearchFilterType.Range ->
@@ -40,4 +41,8 @@ class UriField(
 
   // URI fields are always raw.
   override fun raw(): SearchField? = null
+
+  override fun withTable(newTable: SearchTable): SearchField {
+    return UriField(fieldName, getDatabaseField, newTable)
+  }
 }

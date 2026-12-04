@@ -1,44 +1,56 @@
 package com.terraformation.backend.tracking.db
 
 import com.terraformation.backend.RunsAsUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.assertSetEquals
-import com.terraformation.backend.customer.db.ParentStore
+import com.terraformation.backend.customer.db.ParentFetcher
 import com.terraformation.backend.db.DatabaseTest
 import com.terraformation.backend.db.default_schema.FacilityType
 import com.terraformation.backend.db.nursery.WithdrawalPurpose
 import com.terraformation.backend.db.tracking.DeliveryId
 import com.terraformation.backend.db.tracking.PlantingId
+import com.terraformation.backend.db.tracking.PlantingSiteId
 import com.terraformation.backend.db.tracking.PlantingType
+import com.terraformation.backend.db.tracking.StratumId
 import com.terraformation.backend.db.tracking.SubstratumId
 import com.terraformation.backend.db.tracking.tables.pojos.DeliveriesRow
 import com.terraformation.backend.db.tracking.tables.pojos.PlantingSitePopulationsRow
 import com.terraformation.backend.db.tracking.tables.pojos.PlantingsRow
 import com.terraformation.backend.db.tracking.tables.pojos.StratumPopulationsRow
 import com.terraformation.backend.db.tracking.tables.pojos.SubstratumPopulationsRow
+import com.terraformation.backend.db.tracking.tables.records.DeliveriesRecord
+import com.terraformation.backend.db.tracking.tables.records.PlantingSitePopulationsRecord
+import com.terraformation.backend.db.tracking.tables.records.PlantingsRecord
+import com.terraformation.backend.db.tracking.tables.records.StratumPopulationsRecord
+import com.terraformation.backend.db.tracking.tables.records.SubstratumPopulationsRecord
+import com.terraformation.backend.db.tracking.tables.references.DELIVERIES
+import com.terraformation.backend.db.tracking.tables.references.PLANTINGS
+import com.terraformation.backend.db.tracking.tables.references.PLANTING_SITE_POPULATIONS
+import com.terraformation.backend.db.tracking.tables.references.STRATUM_POPULATIONS
+import com.terraformation.backend.db.tracking.tables.references.SUBSTRATUM_POPULATIONS
 import com.terraformation.backend.mockUser
 import com.terraformation.backend.nursery.db.UndoOfUndoNotAllowedException
 import com.terraformation.backend.tracking.model.DeliveryModel
 import com.terraformation.backend.tracking.model.PlantingModel
 import io.mockk.every
 import java.time.Instant
-import java.time.temporal.ChronoUnit
-import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertAll
 import org.junit.jupiter.api.assertThrows
 import org.springframework.security.access.AccessDeniedException
 
 internal class DeliveryStoreTest : DatabaseTest(), RunsAsUser {
   override val user = mockUser()
 
-  private val clock = TestClock()
   private val store: DeliveryStore by lazy {
-    DeliveryStore(clock, deliveriesDao, dslContext, ParentStore(dslContext), plantingsDao)
+    DeliveryStore(clock, deliveriesDao, dslContext, ParentFetcher(dslContext), plantingsDao)
   }
 
-  private val plantingSiteId by lazy { insertPlantingSite(x = 0) }
+  private val plantingSiteId by lazy { insertPlantingSite() }
   private val stratumId by lazy { insertStratum(plantingSiteId = plantingSiteId) }
   private val substratumId by lazy { insertSubstratum(stratumId = stratumId) }
   private val speciesId1 by lazy { insertSpecies() }
@@ -61,9 +73,9 @@ internal class DeliveryStoreTest : DatabaseTest(), RunsAsUser {
   inner class CreateDelivery {
     @Test
     fun `creates delivery with multiple plantings`() {
-      insertPlantingSitePopulation(plantingSiteId, speciesId1, 6, 5)
-      insertStratumPopulation(stratumId, speciesId1, 4, 3)
-      insertSubstratumPopulation(substratumId, speciesId1, 2, 1)
+      insertPlantingSitePopulation(plantingSiteId, speciesId1, 6)
+      insertStratumPopulation(stratumId, speciesId1, 4)
+      insertSubstratumPopulation(substratumId, speciesId1, 2)
 
       val deliveryId =
           store.createDelivery(
@@ -118,8 +130,8 @@ internal class DeliveryStoreTest : DatabaseTest(), RunsAsUser {
 
       assertSetEquals(
           setOf(
-              PlantingSitePopulationsRow(plantingSiteId, speciesId1, 21, 20),
-              PlantingSitePopulationsRow(plantingSiteId, speciesId2, 20, 20),
+              PlantingSitePopulationsRow(plantingSiteId, speciesId1, 21),
+              PlantingSitePopulationsRow(plantingSiteId, speciesId2, 20),
           ),
           plantingSitePopulationsDao.findAll().toSet(),
           "Planting site populations",
@@ -127,8 +139,8 @@ internal class DeliveryStoreTest : DatabaseTest(), RunsAsUser {
 
       assertSetEquals(
           setOf(
-              StratumPopulationsRow(stratumId, speciesId1, 19, 18),
-              StratumPopulationsRow(stratumId, speciesId2, 20, 20),
+              StratumPopulationsRow(stratumId, speciesId1, 19),
+              StratumPopulationsRow(stratumId, speciesId2, 20),
           ),
           stratumPopulationsDao.findAll().toSet(),
           "Stratum populations",
@@ -136,8 +148,8 @@ internal class DeliveryStoreTest : DatabaseTest(), RunsAsUser {
 
       assertSetEquals(
           setOf(
-              SubstratumPopulationsRow(substratumId, speciesId1, 17, 16),
-              SubstratumPopulationsRow(substratumId, speciesId2, 20, 20),
+              SubstratumPopulationsRow(substratumId, speciesId1, 17),
+              SubstratumPopulationsRow(substratumId, speciesId2, 20),
           ),
           substratumPopulationsDao.findAll().toSet(),
           "Substratum populations",
@@ -193,12 +205,19 @@ internal class DeliveryStoreTest : DatabaseTest(), RunsAsUser {
       plantingsDao.fetchByDeliveryId(deliveryId).first { it.speciesId == speciesId2 }.id!!
     }
     private val otherSubstratumId: SubstratumId by lazy { insertSubstratum(stratumId = stratumId) }
+    private val otherPlantingSiteId: PlantingSiteId by lazy { insertPlantingSite() }
+    private val otherSiteStratumId: StratumId by lazy {
+      insertStratum(plantingSiteId = otherPlantingSiteId)
+    }
+    private val otherSiteSubstratumId: SubstratumId by lazy {
+      insertSubstratum(stratumId = otherSiteStratumId)
+    }
 
     @Test
     fun `creates reassignment plantings`() {
-      insertPlantingSitePopulation(plantingSiteId, speciesId1, 6, 5)
-      insertStratumPopulation(stratumId, speciesId1, 4, 3)
-      insertSubstratumPopulation(substratumId, speciesId1, 2, 1)
+      insertPlantingSitePopulation(plantingSiteId, speciesId1, 6)
+      insertStratumPopulation(stratumId, speciesId1, 4)
+      insertSubstratumPopulation(substratumId, speciesId1, 2)
 
       store.reassignDelivery(
           deliveryId,
@@ -271,8 +290,8 @@ internal class DeliveryStoreTest : DatabaseTest(), RunsAsUser {
 
       assertSetEquals(
           setOf(
-              PlantingSitePopulationsRow(plantingSiteId, speciesId1, 106, 105),
-              PlantingSitePopulationsRow(plantingSiteId, speciesId2, 100, 100),
+              PlantingSitePopulationsRow(plantingSiteId, speciesId1, 106),
+              PlantingSitePopulationsRow(plantingSiteId, speciesId2, 100),
           ),
           plantingSitePopulationsDao.findAll().toSet(),
           "Planting site populations",
@@ -280,8 +299,8 @@ internal class DeliveryStoreTest : DatabaseTest(), RunsAsUser {
 
       assertSetEquals(
           setOf(
-              StratumPopulationsRow(stratumId, speciesId1, 104, 103),
-              StratumPopulationsRow(stratumId, speciesId2, 100, 100),
+              StratumPopulationsRow(stratumId, speciesId1, 104),
+              StratumPopulationsRow(stratumId, speciesId2, 100),
           ),
           stratumPopulationsDao.findAll().toSet(),
           "Stratum populations",
@@ -289,13 +308,142 @@ internal class DeliveryStoreTest : DatabaseTest(), RunsAsUser {
 
       assertSetEquals(
           setOf(
-              SubstratumPopulationsRow(substratumId, speciesId1, 101, 100),
-              SubstratumPopulationsRow(substratumId, speciesId2, 98, 98),
-              SubstratumPopulationsRow(otherSubstratumId, speciesId1, 1, 1),
-              SubstratumPopulationsRow(otherSubstratumId, speciesId2, 2, 2),
+              SubstratumPopulationsRow(substratumId, speciesId1, 101),
+              SubstratumPopulationsRow(substratumId, speciesId2, 98),
+              SubstratumPopulationsRow(otherSubstratumId, speciesId1, 1),
+              SubstratumPopulationsRow(otherSubstratumId, speciesId2, 2),
           ),
           substratumPopulationsDao.findAll().toSet(),
           "Substratum populations",
+      )
+    }
+
+    @Test
+    fun `creates a delivery at the destination site for a cross-site reassignment`() {
+      assertNotNull(species1PlantingId)
+
+      val plantingsBeforeReassignment = dslContext.fetch(PLANTINGS).onEach { it.id = null }
+
+      store.reassignDelivery(
+          deliveryId,
+          listOf(
+              DeliveryStore.Reassignment(
+                  fromPlantingId = species1PlantingId,
+                  numPlants = 30,
+                  notes = "moved sites",
+                  toSubstratumId = otherSiteSubstratumId,
+              )
+          ),
+      )
+
+      assertTableEquals(
+          DeliveriesRecord(
+              createdBy = user.userId,
+              createdTime = clock.instant,
+              modifiedBy = user.userId,
+              modifiedTime = clock.instant,
+              plantingSiteId = otherPlantingSiteId,
+              reassignedFromDeliveryId = deliveryId,
+              withdrawalId = withdrawalId,
+          ),
+          where = DELIVERIES.REASSIGNED_FROM_DELIVERY_ID.eq(deliveryId),
+      )
+
+      val reassignmentDeliveryId =
+          deliveriesDao.fetchByReassignedFromDeliveryId(deliveryId).single().id!!
+
+      assertTableEquals(
+          plantingsBeforeReassignment +
+              listOf(
+                  PlantingsRecord(
+                      createdBy = user.userId,
+                      createdTime = clock.instant,
+                      deliveryId = deliveryId,
+                      numPlants = -30,
+                      plantingSiteId = plantingSiteId,
+                      plantingTypeId = PlantingType.ReassignmentFrom,
+                      speciesId = speciesId1,
+                      substratumId = substratumId,
+                  ),
+                  PlantingsRecord(
+                      createdBy = user.userId,
+                      createdTime = clock.instant,
+                      deliveryId = reassignmentDeliveryId,
+                      notes = "moved sites",
+                      numPlants = 30,
+                      plantingSiteId = otherPlantingSiteId,
+                      plantingTypeId = PlantingType.ReassignmentTo,
+                      speciesId = speciesId1,
+                      substratumId = otherSiteSubstratumId,
+                  ),
+              ),
+      )
+    }
+
+    @Test
+    fun `reuses the destination delivery across two reassignment calls`() {
+      store.reassignDelivery(
+          deliveryId,
+          listOf(
+              DeliveryStore.Reassignment(
+                  fromPlantingId = species1PlantingId,
+                  numPlants = 10,
+                  toSubstratumId = otherSiteSubstratumId,
+              )
+          ),
+      )
+
+      store.reassignDelivery(
+          deliveryId,
+          listOf(
+              DeliveryStore.Reassignment(
+                  fromPlantingId = species2PlantingId,
+                  numPlants = 20,
+                  toSubstratumId = otherSiteSubstratumId,
+              )
+          ),
+      )
+
+      assertEquals(
+          1,
+          deliveriesDao.fetchByReassignedFromDeliveryId(deliveryId).size,
+          "Number of reassignment deliveries",
+      )
+    }
+
+    @Test
+    fun `moves populations between planting sites`() {
+      store.reassignDelivery(
+          deliveryId,
+          listOf(
+              DeliveryStore.Reassignment(
+                  fromPlantingId = species1PlantingId,
+                  numPlants = 30,
+                  toSubstratumId = otherSiteSubstratumId,
+              )
+          ),
+      )
+
+      assertTableEquals(
+          listOf(
+              PlantingSitePopulationsRecord(plantingSiteId, speciesId1, 70),
+              PlantingSitePopulationsRecord(plantingSiteId, speciesId2, 100),
+              PlantingSitePopulationsRecord(otherPlantingSiteId, speciesId1, 30),
+          )
+      )
+      assertTableEquals(
+          listOf(
+              StratumPopulationsRecord(stratumId, speciesId1, 70),
+              StratumPopulationsRecord(stratumId, speciesId2, 100),
+              StratumPopulationsRecord(otherSiteStratumId, speciesId1, 30),
+          )
+      )
+      assertTableEquals(
+          listOf(
+              SubstratumPopulationsRecord(substratumId, speciesId1, 70),
+              SubstratumPopulationsRecord(substratumId, speciesId2, 100),
+              SubstratumPopulationsRecord(otherSiteSubstratumId, speciesId1, 30),
+          )
       )
     }
 
@@ -388,7 +536,7 @@ internal class DeliveryStoreTest : DatabaseTest(), RunsAsUser {
     }
 
     @Test
-    fun `throws exception if reassigning a delivery whose withdrawal has been undone`() {
+    fun `throws exception if reassigning an undone or undo delivery`() {
       // Insert the original delivery and planting.
       assertNotNull(species1PlantingId)
 
@@ -408,35 +556,20 @@ internal class DeliveryStoreTest : DatabaseTest(), RunsAsUser {
               toSubstratumId = otherSubstratumId,
           )
 
-      assertThrows<ReassignmentOfUndoneWithdrawalNotAllowedException> {
-        store.reassignDelivery(deliveryId, listOf(reassignment))
-      }
-    }
-
-    @Test
-    fun `throws exception if reassigning an undo delivery`() {
-      // Insert the original delivery and planting.
-      assertNotNull(species1PlantingId)
-
-      insertNurseryWithdrawal(purpose = WithdrawalPurpose.Undo, undoesWithdrawalId = withdrawalId)
-      insertDelivery(plantingSiteId = plantingSiteId)
-      insertPlanting(
-          speciesId = speciesId1,
-          numPlants = -1,
-          plantingSiteId = plantingSiteId,
-          plantingTypeId = PlantingType.Undo,
+      assertAll(
+          {
+            assertThrows<ReassignmentOfUndoneWithdrawalNotAllowedException>(
+                "Reassigning delivery whose withdrawal was undone"
+            ) {
+              store.reassignDelivery(deliveryId, listOf(reassignment))
+            }
+          },
+          {
+            assertThrows<ReassignmentOfUndoNotAllowedException>("Reassigning undo delivery") {
+              store.reassignDelivery(inserted.deliveryId, listOf(reassignment))
+            }
+          },
       )
-
-      val reassignment =
-          DeliveryStore.Reassignment(
-              fromPlantingId = species1PlantingId,
-              numPlants = 1,
-              toSubstratumId = otherSubstratumId,
-          )
-
-      assertThrows<ReassignmentOfUndoNotAllowedException> {
-        store.reassignDelivery(inserted.deliveryId, listOf(reassignment))
-      }
     }
 
     @Test
@@ -453,6 +586,51 @@ internal class DeliveryStoreTest : DatabaseTest(), RunsAsUser {
                     notes = "notes 1",
                     toSubstratumId = otherSubstratumId,
                 ),
+            ),
+        )
+      }
+    }
+
+    @Test
+    fun `throws exception if destination substratum is in another organization`() {
+      // Force the original delivery's planting site to be created by lazy evaluation
+      assertNotNull(species1PlantingId)
+
+      insertOrganization()
+      insertPlantingSite()
+      insertStratum()
+      val otherOrgSubstratumId = insertSubstratum()
+
+      assertThrows<CrossOrganizationReassignmentNotAllowedException> {
+        store.reassignDelivery(
+            deliveryId,
+            listOf(
+                DeliveryStore.Reassignment(
+                    fromPlantingId = species1PlantingId,
+                    numPlants = 1,
+                    toSubstratumId = otherOrgSubstratumId,
+                )
+            ),
+        )
+      }
+    }
+
+    @Test
+    fun `throws exception if no permission to create deliveries at the destination site`() {
+      // Force the destination planting site to be created by lazy evaluation
+      assertNotNull(otherSiteSubstratumId)
+
+      every { user.canCreateDelivery(otherPlantingSiteId) } returns false
+
+      assertThrows<AccessDeniedException> {
+        store.reassignDelivery(
+            deliveryId,
+            listOf(
+                DeliveryStore.Reassignment(
+                    fromPlantingId = species1PlantingId,
+                    numPlants = 1,
+                    toSubstratumId = otherSiteSubstratumId,
+                )
             ),
         )
       }
@@ -518,6 +696,43 @@ internal class DeliveryStoreTest : DatabaseTest(), RunsAsUser {
 
       assertNull(store.fetchOneByWithdrawalId(withdrawalId))
     }
+
+    @Test
+    fun `returns IDs of deliveries reassigned out of this one`() {
+      val otherPlantingSiteId = insertPlantingSite()
+      val originalDeliveryId =
+          insertDelivery(plantingSiteId = plantingSiteId, withdrawalId = withdrawalId)
+      insertPlanting(substratumId = substratumId, speciesId = speciesId1)
+      val reassignmentDeliveryId =
+          insertDelivery(
+              plantingSiteId = otherPlantingSiteId,
+              reassignedFromDeliveryId = originalDeliveryId,
+          )
+
+      assertEquals(
+          listOf(reassignmentDeliveryId),
+          store.fetchOneById(originalDeliveryId).reassignmentDeliveryIds,
+          "Reassignment delivery IDs on original delivery",
+      )
+      assertEquals(
+          emptyList<DeliveryId>(),
+          store.fetchOneById(reassignmentDeliveryId).reassignmentDeliveryIds,
+          "Reassignment delivery IDs on reassignment delivery",
+      )
+    }
+
+    @Test
+    fun `fetchOneByWithdrawalId returns the original delivery when a withdrawal spans two sites`() {
+      val otherPlantingSiteId = insertPlantingSite()
+      val originalDeliveryId =
+          insertDelivery(plantingSiteId = plantingSiteId, withdrawalId = withdrawalId)
+      insertDelivery(
+          plantingSiteId = otherPlantingSiteId,
+          reassignedFromDeliveryId = originalDeliveryId,
+      )
+
+      assertEquals(originalDeliveryId, store.fetchOneByWithdrawalId(withdrawalId)?.id)
+    }
   }
 
   @Nested
@@ -542,13 +757,13 @@ internal class DeliveryStoreTest : DatabaseTest(), RunsAsUser {
           plantingTypeId = PlantingType.ReassignmentTo,
       )
 
-      insertPlantingSitePopulation(plantingSiteId, speciesId1, 10, 9)
-      insertPlantingSitePopulation(plantingSiteId, speciesId2, 9, 8)
-      insertStratumPopulation(stratumId, speciesId1, 8, 7)
-      insertStratumPopulation(stratumId, speciesId2, 6, 5)
-      insertSubstratumPopulation(substratumId, speciesId1, 7, 6)
-      insertSubstratumPopulation(substratumId, speciesId2, 5, 4)
-      insertSubstratumPopulation(otherSubstratumId, speciesId1, 3, 2)
+      insertPlantingSitePopulation(plantingSiteId, speciesId1, 10)
+      insertPlantingSitePopulation(plantingSiteId, speciesId2, 9)
+      insertStratumPopulation(stratumId, speciesId1, 8)
+      insertStratumPopulation(stratumId, speciesId2, 6)
+      insertSubstratumPopulation(substratumId, speciesId1, 7)
+      insertSubstratumPopulation(substratumId, speciesId2, 5)
+      insertSubstratumPopulation(otherSubstratumId, speciesId1, 3)
 
       val undoWithdrawalId =
           insertNurseryWithdrawal(
@@ -602,8 +817,8 @@ internal class DeliveryStoreTest : DatabaseTest(), RunsAsUser {
 
       assertSetEquals(
           setOf(
-              PlantingSitePopulationsRow(plantingSiteId, speciesId1, 5, 4),
-              PlantingSitePopulationsRow(plantingSiteId, speciesId2, 7, 6),
+              PlantingSitePopulationsRow(plantingSiteId, speciesId1, 5),
+              PlantingSitePopulationsRow(plantingSiteId, speciesId2, 7),
           ),
           plantingSitePopulationsDao.findAll().toSet(),
           "Planting site populations",
@@ -611,8 +826,8 @@ internal class DeliveryStoreTest : DatabaseTest(), RunsAsUser {
 
       assertSetEquals(
           setOf(
-              StratumPopulationsRow(stratumId, speciesId1, 3, 2),
-              StratumPopulationsRow(stratumId, speciesId2, 4, 3),
+              StratumPopulationsRow(stratumId, speciesId1, 3),
+              StratumPopulationsRow(stratumId, speciesId2, 4),
           ),
           stratumPopulationsDao.findAll().toSet(),
           "Stratum populations",
@@ -620,9 +835,9 @@ internal class DeliveryStoreTest : DatabaseTest(), RunsAsUser {
 
       assertSetEquals(
           setOf(
-              SubstratumPopulationsRow(substratumId, speciesId1, 3, 2),
-              SubstratumPopulationsRow(substratumId, speciesId2, 3, 2),
-              SubstratumPopulationsRow(otherSubstratumId, speciesId1, 2, 1),
+              SubstratumPopulationsRow(substratumId, speciesId1, 3),
+              SubstratumPopulationsRow(substratumId, speciesId2, 3),
+              SubstratumPopulationsRow(otherSubstratumId, speciesId1, 2),
           ),
           substratumPopulationsDao.findAll().toSet(),
           "Substratum populations",
@@ -635,8 +850,8 @@ internal class DeliveryStoreTest : DatabaseTest(), RunsAsUser {
       insertPlanting(numPlants = 5, speciesId = speciesId1)
       insertPlanting(numPlants = 2, speciesId = speciesId2)
 
-      insertPlantingSitePopulation(plantingSiteId, speciesId1, 10, 9)
-      insertPlantingSitePopulation(plantingSiteId, speciesId2, 9, 8)
+      insertPlantingSitePopulation(plantingSiteId, speciesId1, 10)
+      insertPlantingSitePopulation(plantingSiteId, speciesId2, 9)
 
       val undoWithdrawalId =
           insertNurseryWithdrawal(
@@ -674,40 +889,8 @@ internal class DeliveryStoreTest : DatabaseTest(), RunsAsUser {
 
       assertSetEquals(
           setOf(
-              PlantingSitePopulationsRow(plantingSiteId, speciesId1, 5, 4),
-              PlantingSitePopulationsRow(plantingSiteId, speciesId2, 7, 6),
-          ),
-          plantingSitePopulationsDao.findAll().toSet(),
-          "Planting site populations",
-      )
-    }
-
-    @Test
-    fun `does not update plants since last observation if undoing withdrawal older than last observation`() {
-      val deliveryId = insertDelivery(plantingSiteId = plantingSiteId, withdrawalId = withdrawalId)
-      insertPlanting(numPlants = 5, speciesId = speciesId1)
-      insertPlanting(numPlants = 2, speciesId = speciesId2)
-
-      insertPlantingSitePopulation(plantingSiteId, speciesId1, 100, 10)
-      insertPlantingSitePopulation(plantingSiteId, speciesId2, 90, 9)
-
-      clock.instant = clock.instant.plus(1, ChronoUnit.DAYS)
-      insertObservation(completedTime = clock.instant)
-
-      clock.instant = clock.instant.plus(1, ChronoUnit.DAYS)
-      val undoWithdrawalId =
-          insertNurseryWithdrawal(
-              createdTime = clock.instant,
-              purpose = WithdrawalPurpose.Undo,
-              undoesWithdrawalId = withdrawalId,
-          )
-
-      store.undoDelivery(deliveryId, undoWithdrawalId)
-
-      assertSetEquals(
-          setOf(
-              PlantingSitePopulationsRow(plantingSiteId, speciesId1, 95, 10),
-              PlantingSitePopulationsRow(plantingSiteId, speciesId2, 88, 9),
+              PlantingSitePopulationsRow(plantingSiteId, speciesId1, 5),
+              PlantingSitePopulationsRow(plantingSiteId, speciesId2, 7),
           ),
           plantingSitePopulationsDao.findAll().toSet(),
           "Planting site populations",
@@ -749,6 +932,65 @@ internal class DeliveryStoreTest : DatabaseTest(), RunsAsUser {
       assertThrows<AccessDeniedException> {
         store.undoDelivery(inserted.deliveryId, inserted.withdrawalId)
       }
+    }
+
+    @Test
+    fun `undoes deliveries at both sites of a cross-site reassignment`() {
+      val otherPlantingSiteId = insertPlantingSite()
+      val otherSiteStratumId = insertStratum(plantingSiteId = otherPlantingSiteId)
+      val otherSiteSubstratumId = insertSubstratum(stratumId = otherSiteStratumId)
+
+      val deliveryId =
+          store.createDelivery(withdrawalId, plantingSiteId, substratumId, mapOf(speciesId1 to 100))
+      val plantingId = plantingsDao.findAll().single().id!!
+
+      store.reassignDelivery(
+          deliveryId,
+          listOf(
+              DeliveryStore.Reassignment(
+                  fromPlantingId = plantingId,
+                  numPlants = 30,
+                  toSubstratumId = otherSiteSubstratumId,
+              )
+          ),
+      )
+
+      val deliveriesBeforeUndo = dslContext.fetch(DELIVERIES).onEach { it.id = null }
+
+      val undoWithdrawalId =
+          insertNurseryWithdrawal(
+              purpose = WithdrawalPurpose.Undo,
+              undoesWithdrawalId = withdrawalId,
+          )
+
+      val undoDeliveryId = store.undoDelivery(deliveryId, undoWithdrawalId)
+
+      assertTableEquals(
+          deliveriesBeforeUndo +
+              listOf(
+                  DeliveriesRecord(
+                      createdBy = user.userId,
+                      createdTime = clock.instant,
+                      modifiedBy = user.userId,
+                      modifiedTime = clock.instant,
+                      plantingSiteId = plantingSiteId,
+                      withdrawalId = undoWithdrawalId,
+                  ),
+                  DeliveriesRecord(
+                      createdBy = user.userId,
+                      createdTime = clock.instant,
+                      modifiedBy = user.userId,
+                      modifiedTime = clock.instant,
+                      plantingSiteId = otherPlantingSiteId,
+                      reassignedFromDeliveryId = undoDeliveryId,
+                      withdrawalId = undoWithdrawalId,
+                  ),
+              ),
+      )
+
+      assertTableEmpty(PLANTING_SITE_POPULATIONS)
+      assertTableEmpty(STRATUM_POPULATIONS)
+      assertTableEmpty(SUBSTRATUM_POPULATIONS)
     }
   }
 }

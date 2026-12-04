@@ -1,66 +1,90 @@
 package com.terraformation.backend.db
 
-import com.fasterxml.jackson.core.JsonParseException
-import com.fasterxml.jackson.core.JsonParser
-import com.fasterxml.jackson.databind.DeserializationContext
-import com.fasterxml.jackson.databind.JsonDeserializer
-import com.fasterxml.jackson.databind.JsonNode
 import org.locationtech.jts.geom.Geometry
 import org.locationtech.jts.geom.GeometryFactory
 import org.locationtech.jts.geom.PrecisionModel
 import org.locationtech.jts.io.ParseException
 import org.locationtech.jts.io.geojson.GeoJsonReader
 import org.locationtech.jts.operation.valid.IsValidOp
+import tools.jackson.core.JsonParser
+import tools.jackson.core.exc.StreamReadException
+import tools.jackson.databind.DeserializationContext
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ValueDeserializer
 
-/** Deserializes GeoJSON strings into JTS [Geometry] objects of the appropriate types. */
-class GeometryDeserializer : JsonDeserializer<Geometry>() {
+/**
+ * Deserializes GeoJSON strings into JTS [Geometry] objects of the appropriate types.
+ *
+ * @param validateTopology If false, accept geometries with invalid topology such as
+ *   self-intersecting rings. Geometries with no coordinates are still rejected unless
+ *   [SKIP_VALIDATION] is set.
+ */
+open class GeometryDeserializer(private val validateTopology: Boolean = true) :
+    ValueDeserializer<Geometry>() {
+  companion object {
+    /**
+     * Deserialization context attribute that, when true, accepts geometries with invalid topology
+     * or no coordinates. For callers that want to report unusable shapes themselves rather than
+     * treat them as parse failures.
+     */
+    const val SKIP_VALIDATION = "GeometryDeserializer.skipValidation"
+  }
+
   private val geoJsonReader =
       GeoJsonReader(GeometryFactory(PrecisionModel(PrecisionModel.FLOATING), SRID.LONG_LAT))
 
   override fun deserialize(jp: JsonParser, ctxt: DeserializationContext): Geometry {
-    return readGeometry(jp, jp.readValueAsTree(), null)
+    return readGeometry(jp, ctxt, jp.readValueAsTree(), null)
   }
 
-  private fun readGeometry(jp: JsonParser, tree: JsonNode, expectedType: String?): Geometry {
+  private fun readGeometry(
+      jp: JsonParser,
+      ctxt: DeserializationContext,
+      tree: JsonNode,
+      expectedType: String?,
+  ): Geometry {
     val type =
-        tree.findValuesAsText("type").getOrNull(0)
-            ?: throw JsonParseException(jp, "Missing geometry type", jp.currentLocation())
+        tree.findValuesAsString("type").getOrNull(0)
+            ?: throw StreamReadException(jp, "Missing geometry type", jp.currentLocation())
     if (expectedType != null && expectedType != type) {
-      throw JsonParseException(jp, "Expected type $expectedType, was $type")
+      throw StreamReadException(jp, "Expected type $expectedType, was $type")
     }
 
     val geometry =
         try {
           geoJsonReader.read(tree.toString())
         } catch (e: ParseException) {
-          throw JsonParseException(jp, e.message, e)
+          throw StreamReadException(jp, e.message, e)
         }
 
-    val validator = IsValidOp(geometry)
-    val error = validator.validationError
-    if (error != null) {
-      throw JsonParseException(jp, error.message)
-    }
+    if (ctxt.getAttribute(SKIP_VALIDATION) != true) {
+      if (validateTopology) {
+        val error = IsValidOp(geometry).validationError
+        if (error != null) {
+          throw StreamReadException(jp, error.message)
+        }
+      }
 
-    if (geometry.isEmpty) {
-      throw JsonParseException(jp, "$type has no coordinates")
+      if (geometry.isEmpty) {
+        throw StreamReadException(jp, "$type has no coordinates")
+      }
     }
 
     return geometry
   }
 
   inner class SubclassDeserializer<T : Geometry>(private val subclass: Class<T>) :
-      JsonDeserializer<T>() {
+      ValueDeserializer<T>() {
     private val expectedType = subclass.simpleName
 
     override fun deserialize(jp: JsonParser, ctxt: DeserializationContext): T {
-      val geom = readGeometry(jp, jp.readValueAsTree(), expectedType)
+      val geom = readGeometry(jp, ctxt, jp.readValueAsTree(), expectedType)
 
       if (subclass.isInstance(geom)) {
         @Suppress("UNCHECKED_CAST")
         return geom as T
       } else {
-        throw JsonParseException(
+        throw StreamReadException(
             jp,
             "Expected geometry type ${subclass.simpleName}, was ${geom.geometryType}",
             jp.currentLocation(),
@@ -72,7 +96,14 @@ class GeometryDeserializer : JsonDeserializer<Geometry>() {
   /** Returns a deserializer for a specific geometry type. */
   inline fun <reified T : Geometry> forSubclass(
       subclass: Class<T> = T::class.java
-  ): JsonDeserializer<T> {
+  ): ValueDeserializer<T> {
     return SubclassDeserializer(subclass)
   }
 }
+
+/**
+ * Deserializes GeoJSON geometries without checking their topology. For request payload fields whose
+ * geometries are reported as validation problems or stored as works in progress rather than
+ * rejected as malformed. Use with `@JsonDeserialize(using = ...)`.
+ */
+class UnvalidatedGeometryDeserializer : GeometryDeserializer(validateTopology = false)

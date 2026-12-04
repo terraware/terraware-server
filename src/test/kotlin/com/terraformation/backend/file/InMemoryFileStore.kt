@@ -11,6 +11,8 @@ import java.nio.file.FileAlreadyExistsException
 import java.nio.file.NoSuchFileException
 import java.nio.file.Path
 import java.time.Instant
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.io.path.Path
 import kotlin.io.path.relativeTo
 import org.junit.jupiter.api.fail
 import org.springframework.http.MediaType
@@ -20,12 +22,6 @@ import org.springframework.http.MediaType
 class InMemoryFileStore(private val pathGenerator: PathGenerator? = null) :
     FileStore, BeanTestDouble {
   private val threadState = ThreadLocal.withInitial { State() }
-
-  private var counter: Int
-    get() = threadState.get().counter
-    set(value) {
-      threadState.get().counter = value
-    }
 
   private val deletedFiles
     get() = threadState.get().deletedFiles
@@ -105,11 +101,20 @@ class InMemoryFileStore(private val pathGenerator: PathGenerator? = null) :
     return URI("file:///$relativePath")
   }
 
-  override fun newUrl(timestamp: Instant, category: String, contentType: String): URI {
+  override fun getPath(url: URI): Path {
+    return Path(url.path.trimStart('/'))
+  }
+
+  override fun newUrl(
+      timestamp: Instant,
+      category: String,
+      contentType: String,
+      filename: String?,
+  ): URI {
     return if (pathGenerator != null) {
-      getUrl(pathGenerator.generatePath(timestamp, category, contentType))
+      getUrl(pathGenerator.generatePath(timestamp, category, contentType, filename))
     } else {
-      URI("file:///$timestamp/$category/${counter++}")
+      URI("file:///$timestamp/$category/${nextUrlNumber.getAndIncrement()}")
     }
   }
 
@@ -126,9 +131,16 @@ class InMemoryFileStore(private val pathGenerator: PathGenerator? = null) :
    * another test running in another thread.
    */
   private class State {
-    var counter = 0
     val deletedFiles = mutableSetOf<URI>()
     val errorFiles = mutableSetOf<URI>()
     val files = mutableMapOf<URI, ByteArray>()
+  }
+
+  companion object {
+    /**
+     * Shared across all instances and threads so concurrently-running tests don't generate the same
+     * URLs, which would make their inserts into the files table wait on each other.
+     */
+    private val nextUrlNumber = AtomicLong()
   }
 }

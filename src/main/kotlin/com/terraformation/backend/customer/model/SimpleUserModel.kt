@@ -33,10 +33,7 @@ data class SimpleUserModel(
             )
         emailIsTf(email) -> SimpleUserModel(userId, messages.terraformationTeam())
         userIsDeleted -> SimpleUserModel(userId, messages.formerUser())
-        else -> {
-          log.error("User {} cannot read name of user {}", currentUser().userId, userId)
-          return SimpleUserModel(userId, messages.inaccessibleUser())
-        }
+        else -> SimpleUserModel(userId, messages.inaccessibleUser())
       }
     }
   }

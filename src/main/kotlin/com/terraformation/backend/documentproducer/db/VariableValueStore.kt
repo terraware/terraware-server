@@ -161,19 +161,7 @@ class VariableValueStore(
       maxValueId: VariableValueId? = null,
       variableIds: Collection<VariableId>? = null,
       includeDeletedValues: Boolean = minValueId != null,
-      includeReplacedVariables: Boolean = true,
   ): List<ExistingValue> {
-    val excludeReplacedCondition =
-        if (includeReplacedVariables) {
-          null
-        } else {
-          DSL.notExists(
-              DSL.selectOne()
-                  .from(VARIABLES)
-                  .where(VARIABLES.REPLACES_VARIABLE_ID.eq(VARIABLE_VALUES.VARIABLE_ID))
-          )
-        }
-
     val conditions =
         listOfNotNull(
             VARIABLE_VALUES.PROJECT_ID.eq(projectId),
@@ -188,7 +176,6 @@ class VariableValueStore(
             minValueId?.let { VARIABLE_VALUES.ID.ge(it) },
             maxValueId?.let { VARIABLE_VALUES.ID.le(it) },
             variableIds?.let { VARIABLE_VALUES.VARIABLE_ID.`in`(it) },
-            excludeReplacedCondition,
         )
 
     return fetchByConditions(conditions, includeDeletedValues)
@@ -507,30 +494,29 @@ class VariableValueStore(
   }
 
   fun upgradeSectionValueVariables(replacements: Map<VariableId, VariableId>) {
-    val sectionOperations =
-        replacements.flatMap { (oldVariableId, newVariableId) ->
-          fetchSectionValuesUsingVariable(oldVariableId).mapNotNull { sectionValue ->
-            val valueVariable = sectionValue.value as? SectionValueVariable
-            valueVariable?.let { sectionValueVariable ->
-              UpdateValueOperation(
-                  ExistingSectionValue(
-                      BaseVariableValueProperties(
-                          sectionValue.id,
-                          sectionValue.projectId,
-                          sectionValue.listPosition,
-                          sectionValue.variableId,
-                          sectionValue.citation,
-                      ),
-                      SectionValueVariable(
-                          newVariableId,
-                          sectionValueVariable.usageType,
-                          sectionValueVariable.displayStyle,
-                      ),
-                  )
+    val sectionOperations = replacements.flatMap { (oldVariableId, newVariableId) ->
+      fetchSectionValuesUsingVariable(oldVariableId).mapNotNull { sectionValue ->
+        val valueVariable = sectionValue.value as? SectionValueVariable
+        valueVariable?.let { sectionValueVariable ->
+          UpdateValueOperation(
+              ExistingSectionValue(
+                  BaseVariableValueProperties(
+                      sectionValue.id,
+                      sectionValue.projectId,
+                      sectionValue.listPosition,
+                      sectionValue.variableId,
+                      sectionValue.citation,
+                  ),
+                  SectionValueVariable(
+                      newVariableId,
+                      sectionValueVariable.usageType,
+                      sectionValueVariable.displayStyle,
+                  ),
               )
-            }
-          }
+          )
         }
+      }
+    }
 
     sectionOperations
         .groupBy { it.projectId }
@@ -597,10 +583,9 @@ class VariableValueStore(
       throw VariableTypeMismatchException(newValue.variableId, newValue.type)
     }
 
-    val result =
-        dslContext.transactionResult { _ ->
-          insertValue(newValue.projectId, newValue.listPosition, newValue.rowValueId, newValue)
-        }
+    val result = dslContext.transactionResult { _ ->
+      insertValue(newValue.projectId, newValue.listPosition, newValue.rowValueId, newValue)
+    }
 
     // notify variable value was updated
     eventPublisher.publishEvent(VariableValueUpdatedEvent(newValue.projectId, newValue.variableId))

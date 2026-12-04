@@ -33,21 +33,10 @@ terraware:
     api-client-id: "api"
 
 spring:
-  ai:
-    openai:
-      embedding:
-        options:
-          model: "text-embedding-3-large"
-
-  autoconfigure:
-    exclude:
-      - org.springframework.ai.model.openai.autoconfigure.OpenAiAudioSpeechAutoConfiguration
-      - org.springframework.ai.model.openai.autoconfigure.OpenAiAudioTranscriptionAutoConfiguration
-      - org.springframework.ai.model.openai.autoconfigure.OpenAiChatAutoConfiguration
-      - org.springframework.ai.model.openai.autoconfigure.OpenAiEmbeddingAutoConfiguration
-      - org.springframework.ai.model.openai.autoconfigure.OpenAiImageAutoConfiguration
-      - org.springframework.ai.model.openai.autoconfigure.OpenAiModerationAutoConfiguration
-      - org.springframework.ai.vectorstore.pgvector.autoconfigure.PgVectorStoreAutoConfiguration
+  cloud:
+    aws:
+      sqs:
+        enabled: false
 
   datasource:
     url: "${DATABASE_URL:jdbc:postgresql://localhost:5432/terraware}"
@@ -57,6 +46,7 @@ spring:
       exception-override-class-name: "software.amazon.jdbc.util.HikariCPSQLException"
 
   flyway:
+    outOfOrder: true
     placeholders:
       jsonColumnType: "JSONB"
       uuidColumnType: "UUID"
@@ -105,6 +95,9 @@ spring:
 
 server:
   tomcat:
+    # Set the keepalive timeout to longer than the load balancer's idle timeout so we don't
+    # close connections out from under the load balancer.
+    keep-alive-timeout: 310s
     # Tomcat only allows limits up to 2GB, so disable Tomcat's limit and rely on Spring's.
     max-http-form-post-size: -1
 
@@ -130,6 +123,7 @@ springdoc:
   # internal data model classes we don't actually expose to clients.
   packages-to-scan:
     - "com.terraformation.backend.accelerator.api"
+    - "com.terraformation.backend.auth.zerotap.api"
     - "com.terraformation.backend.documentproducer.api"
     - "com.terraformation.backend.customer.api"
     - "com.terraformation.backend.device.api"
@@ -140,13 +134,22 @@ springdoc:
     - "com.terraformation.backend.i18n.api"
     - "com.terraformation.backend.nursery.api"
     - "com.terraformation.backend.report.api"
+    - "com.terraformation.backend.plantingmanagement.api"
     - "com.terraformation.backend.search.api"
     - "com.terraformation.backend.seedbank.api"
     - "com.terraformation.backend.species.api"
+    - "com.terraformation.backend.splat.api"
+    - "com.terraformation.backend.statistics.api"
     - "com.terraformation.backend.support.api"
     - "com.terraformation.backend.time.api"
     - "com.terraformation.backend.tracking.api"
   default-produces-media-type: "application/json"
+  model-converters:
+    kotlin-nullable-property-customizer:
+      # We configure Jackson to omit properties with null values, so we don't want the OpenAPI
+      # schema to label optional properties as both nullable: true and required: false, just
+      # the latter.
+      enabled: false
   swagger-ui:
     # Disable the demo API (pet store)
     disable-swagger-default-url: true

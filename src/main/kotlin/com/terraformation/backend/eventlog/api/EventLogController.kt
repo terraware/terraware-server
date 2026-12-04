@@ -3,12 +3,16 @@ package com.terraformation.backend.eventlog.api
 import com.terraformation.backend.api.CustomerEndpoint
 import com.terraformation.backend.api.SuccessResponsePayload
 import com.terraformation.backend.customer.model.requirePermissions
+import com.terraformation.backend.db.default_schema.FacilityId
 import com.terraformation.backend.db.default_schema.FileId
 import com.terraformation.backend.db.default_schema.OrganizationId
 import com.terraformation.backend.db.default_schema.ProjectId
+import com.terraformation.backend.db.seedbank.AccessionId
 import com.terraformation.backend.db.tracking.MonitoringPlotId
 import com.terraformation.backend.db.tracking.ObservationId
+import com.terraformation.backend.db.tracking.PlantingSeasonId
 import com.terraformation.backend.db.tracking.PlantingSiteId
+import com.terraformation.backend.db.tracking.StratumId
 import com.terraformation.backend.eventlog.EventLogPayloadTransformer
 import com.terraformation.backend.eventlog.db.EventLogStore
 import io.swagger.v3.oas.annotations.Operation
@@ -35,12 +39,16 @@ class EventLogController(
     val eventLogEntries =
         eventLogStore.fetchByIds(
             listOfNotNull(
+                payload.accessionId,
+                payload.facilityId,
                 payload.fileId,
                 payload.monitoringPlotId,
                 payload.observationId,
                 payload.organizationId,
+                payload.plantingSeasonId,
                 payload.plantingSiteId,
                 payload.projectId,
+                payload.stratumId,
             ),
             requestedClasses = payload.subjects?.map { it.eventInterface }?.ifEmpty { null },
         )
@@ -61,12 +69,16 @@ class EventLogController(
             "observation. The subjects property may be used to narrow the search further."
 )
 data class ListEventLogEntriesRequestPayload(
+    val accessionId: AccessionId? = null,
+    val facilityId: FacilityId? = null,
     val fileId: FileId? = null,
     val monitoringPlotId: MonitoringPlotId? = null,
     val observationId: ObservationId? = null,
     val organizationId: OrganizationId,
+    val plantingSeasonId: PlantingSeasonId? = null,
     val plantingSiteId: PlantingSiteId? = null,
     val projectId: ProjectId? = null,
+    val stratumId: StratumId? = null,
     @Schema(
         description =
             "If specified, only return event log entries for specific subject types. This can be " +

@@ -4,24 +4,29 @@ import com.terraformation.backend.customer.model.requirePermissions
 import com.terraformation.backend.db.StableId
 import com.terraformation.backend.db.default_schema.OrganizationId
 import com.terraformation.backend.db.tracking.PlantingSiteId
+import com.terraformation.backend.db.tracking.PlotPrecisionLevel
+import com.terraformation.backend.db.tracking.PlotSelectionMode
+import com.terraformation.backend.gis.convertToXY
+import com.terraformation.backend.gis.extractPolygons
+import com.terraformation.backend.gis.mergeToMultiPolygon
 import com.terraformation.backend.tracking.model.NewPlantingSiteModel
 import com.terraformation.backend.tracking.model.NewStratumModel
 import com.terraformation.backend.tracking.model.PlantingSiteModel
 import com.terraformation.backend.tracking.model.Shapefile
 import com.terraformation.backend.tracking.model.StratumModel
 import com.terraformation.backend.tracking.model.SubstratumModel
+import com.terraformation.backend.util.nullIfEquals
 import com.terraformation.backend.util.toMultiPolygon
 import jakarta.inject.Named
-import org.locationtech.jts.geom.Coordinate
-import org.locationtech.jts.geom.CoordinateXY
-import org.locationtech.jts.geom.Geometry
+import java.math.BigDecimal
+import java.util.Collections
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.runBlocking
+import org.geotools.filter.function.StaticGeometry.boundary
 import org.locationtech.jts.geom.MultiPolygon
 import org.locationtech.jts.geom.Point
-import org.locationtech.jts.geom.Polygon
-import org.locationtech.jts.geom.PrecisionModel
-import org.locationtech.jts.geom.util.GeometryEditor
-import org.locationtech.jts.operation.overlay.snap.GeometrySnapper
-import org.locationtech.jts.precision.GeometryPrecisionReducer
 
 @Named
 class PlantingSiteImporter(
@@ -30,7 +35,7 @@ class PlantingSiteImporter(
   companion object {
     val substratumNameProperties = setOf("planting_1", "subzone", "substratum", "substrata")
     val substratumStableIdProperties = setOf("stable_sz", "stable_sub", "stable_ss")
-    val targetPlantingDensityProperties = setOf("plan_dens", "density")
+    val initialPlantingDensityProperties = setOf("plan_dens", "density")
     val stratumNameProperties = setOf("planting_z", "zone", "stratum", "strata")
     val stratumStableIdProperties = setOf("stable_z", "stable_zon", "stable_s", "stable_str")
 
@@ -43,15 +48,6 @@ class PlantingSiteImporter(
     val permanentPlotCountProperties = setOf("permanent")
     val temporaryPlotCountProperties = setOf("temporary")
   }
-
-  /**
-   * When importing, use fixed-precision coordinates with 8 decimal digits rather than the default
-   * floating-point precision. This helps avoid introducing slight errors to calculated geometries
-   * such as when stratum boundaries are derived from substratum boundaries.
-   *
-   * 8 decimal digits works out to a resolution of less than 1 centimeter.
-   */
-  private val precisionReducer = GeometryPrecisionReducer(PrecisionModel(100000000.0))
 
   fun import(
       name: String,
@@ -119,18 +115,28 @@ class PlantingSiteImporter(
       exclusionsFile: Shapefile?,
       gridOrigin: Point? = null,
       requireStableIds: Boolean = false,
+      defaultPlotPrecisionLevel: PlotPrecisionLevel = PlotPrecisionLevel.Medium,
   ): NewPlantingSiteModel {
-    val problems = mutableListOf<String>()
+    val problems = Collections.synchronizedList(mutableListOf<String>())
 
     val exclusion = getExclusion(exclusionsFile, problems)
     val strataWithSubstrata =
-        getStrataWithSubstrata(substrataFile, exclusion, problems, requireStableIds)
+        getStrataWithSubstrata(
+            substrataFile,
+            exclusion,
+            problems,
+            requireStableIds,
+            defaultPlotPrecisionLevel,
+        )
 
     if (problems.isNotEmpty()) {
       throw ShapefilesInvalidException(problems)
     }
 
-    val siteBoundary = mergeToMultiPolygon(strataWithSubstrata.map { it.boundary })
+    val siteBoundary =
+        runBlocking(Dispatchers.Default) {
+          mergeToMultiPolygon(strataWithSubstrata.map { it.boundary })
+        }
 
     val newModel =
         PlantingSiteModel.create(
@@ -141,6 +147,7 @@ class PlantingSiteImporter(
             name = name,
             organizationId = organizationId,
             strata = strataWithSubstrata,
+            defaultPlotPrecisionLevel = defaultPlotPrecisionLevel,
         )
     return newModel
   }
@@ -159,16 +166,11 @@ class PlantingSiteImporter(
 
     val allPolygons =
         exclusionsFile.features
-            .map { convertToXY(it.geometry) }
+            .map { it.geometry.convertToXY() }
             .flatMap { geometry ->
-              when (geometry) {
-                is Polygon -> listOf(geometry)
-                is MultiPolygon ->
-                    (0..<geometry.numGeometries).map { geometry.getGeometryN(it) as Polygon }
-                else -> {
-                  problems.add("Exclusion geometries must all be Polygon or MultiPolygon.")
-                  throw ShapefilesInvalidException(problems)
-                }
+              geometry.extractPolygons {
+                problems.add("Exclusion geometries must all be Polygon or MultiPolygon.")
+                throw ShapefilesInvalidException(problems)
               }
             }
 
@@ -183,6 +185,7 @@ class PlantingSiteImporter(
       exclusion: MultiPolygon?,
       problems: MutableList<String>,
       requireStableIds: Boolean,
+      plotPrecisionLevel: PlotPrecisionLevel,
   ): List<NewStratumModel> {
     val validSubstrata =
         substrataFile.features.filter { feature ->
@@ -260,115 +263,114 @@ class PlantingSiteImporter(
       }
     }
 
-    val substrataByStratum =
-        validSubstrata.groupBy { feature -> feature.getProperty(stratumNameProperties)!! }
-
-    return substrataByStratum.mapNotNull { (stratumName, substratumFeatures) ->
-      val substratumModels =
-          substratumFeatures.map { substratumFeature ->
-            val boundary = convertToXY(substratumFeature.geometry)
-            val name = substratumFeature.getProperty(substratumNameProperties)!!
-            val fullName = "$stratumName-$name"
-            val stableId =
-                StableId(substratumFeature.getProperty(substratumStableIdProperties) ?: fullName)
-
-            SubstratumModel.create(
-                boundary = boundary.toMultiPolygon(),
-                exclusion = exclusion,
-                fullName = fullName,
-                name = name,
-                stableId = stableId,
-            )
-          }
-
-      val stratumBoundary = mergeToMultiPolygon(substratumModels.map { it.boundary })
-
-      // Stratum settings only need to appear on one substratum; take the first valid values we
-      // find.
-      val errorMargin =
-          substratumFeatures
-              .mapNotNull { it.getProperty(errorMarginProperties)?.toBigDecimalOrNull() }
-              .find { it.signum() > 0 }
-      val variance =
-          substratumFeatures
-              .mapNotNull { it.getProperty(varianceProperties)?.toBigDecimalOrNull() }
-              .find { it.signum() > 0 }
-      val studentsT =
-          substratumFeatures
-              .mapNotNull { it.getProperty(studentsTProperties)?.toBigDecimalOrNull() }
-              .find { it.signum() > 0 } ?: StratumModel.DEFAULT_STUDENTS_T
-
-      val numPermanentPlots =
-          substratumFeatures.firstNotNullOfOrNull {
-            it.getProperty(permanentPlotCountProperties)?.toIntOrNull()
-          }
-      val numTemporaryPlots =
-          substratumFeatures.firstNotNullOfOrNull {
-            it.getProperty(temporaryPlotCountProperties)?.toIntOrNull()
-          }
-      val targetPlantingDensity =
-          substratumFeatures.firstNotNullOfOrNull {
-            it.getProperty(targetPlantingDensityProperties)?.toBigDecimalOrNull()
-          } ?: StratumModel.DEFAULT_TARGET_PLANTING_DENSITY
-
-      if (errorMargin != null && variance != null) {
-        StratumModel.create(
-            boundary = stratumBoundary,
-            errorMargin = errorMargin,
-            exclusion = exclusion,
-            name = stratumName,
-            numPermanentPlots = numPermanentPlots,
-            numTemporaryPlots = numTemporaryPlots,
-            substrata = substratumModels,
-            stableId = stableIdsByStratum[stratumName]!!,
-            studentsT = studentsT,
-            targetPlantingDensity = targetPlantingDensity,
-            variance = variance,
-        )
-      } else {
-        if (errorMargin == null) {
-          problems +=
-              "Stratum $stratumName has no substratum with positive value for properties: " +
-                  errorMarginProperties.joinToString()
-        }
-        if (variance == null) {
-          problems +=
-              "Stratum $stratumName has no substratum with positive value for properties: " +
-                  varianceProperties.joinToString()
-        }
-
-        null
-      }
+    val substrataByStratum = validSubstrata.groupBy { feature ->
+      feature.getProperty(stratumNameProperties)!!
     }
-  }
 
-  /**
-   * Merges a set of geometries into a MultiPolygon. If two geometries are adjacent but have a tiny
-   * gap, e.g., due to floating-point precision limitations, the gap is eliminated.
-   */
-  private fun mergeToMultiPolygon(geometries: Collection<Geometry>): MultiPolygon {
-    return geometries
-        .reduce { a, b ->
-          val tolerance = GeometrySnapper.computeOverlaySnapTolerance(a, b)
-          a.union(GeometrySnapper(b).snapTo(a, tolerance))
-        }
-        .toMultiPolygon()
-  }
+    return runBlocking(Dispatchers.Default) {
+      substrataByStratum
+          .map { (stratumName, substratumFeatures) ->
+            async {
+              val substratumModels = substratumFeatures.map { substratumFeature ->
+                val boundary = substratumFeature.geometry.convertToXY()
+                val name = substratumFeature.getProperty(substratumNameProperties)!!
+                val fullName = "$stratumName-$name"
+                val stableId =
+                    StableId(
+                        substratumFeature.getProperty(substratumStableIdProperties) ?: fullName
+                    )
 
-  /**
-   * Converts a geometry's coordinates to XY, stripping the Z and M dimensions if present and using
-   * fixed-precision coordinates for X and Y.
-   */
-  private fun convertToXY(geometry: Geometry): Geometry {
-    return precisionReducer.reduce(
-        GeometryEditor(geometry.factory).edit(geometry, XYEditorOperation)
-    )
-  }
+                SubstratumModel.create(
+                    boundary = boundary.toMultiPolygon(),
+                    exclusion = exclusion,
+                    fullName = fullName,
+                    name = name,
+                    stableId = stableId,
+                )
+              }
 
-  /** Geometry editor operation that converts XYZ or XYZM coordinates to XY ones. */
-  object XYEditorOperation : GeometryEditor.CoordinateOperation() {
-    override fun edit(coordinates: Array<out Coordinate>, geometry: Geometry): Array<Coordinate> {
-      return coordinates.map { it as? CoordinateXY ?: CoordinateXY(it.x, it.y) }.toTypedArray()
+              val stratumBoundary = mergeToMultiPolygon(substratumModels.map { it.boundary })
+
+              // Stratum settings only need to appear on one substratum; take the first valid values
+              // we find.
+              val errorMargin =
+                  substratumFeatures
+                      .mapNotNull { it.getProperty(errorMarginProperties)?.toBigDecimalOrNull() }
+                      .find { it.signum() > 0 }
+              val variance =
+                  substratumFeatures
+                      .mapNotNull { it.getProperty(varianceProperties)?.toBigDecimalOrNull() }
+                      .find { it.signum() > 0 }
+              val studentsT =
+                  substratumFeatures
+                      .mapNotNull { it.getProperty(studentsTProperties)?.toBigDecimalOrNull() }
+                      .find { it.signum() > 0 } ?: StratumModel.DEFAULT_STUDENTS_T
+
+              val numPermanentPlots = substratumFeatures.firstNotNullOfOrNull {
+                it.getProperty(permanentPlotCountProperties)?.toIntOrNull()
+              }
+              val numTemporaryPlots = substratumFeatures.firstNotNullOfOrNull {
+                it.getProperty(temporaryPlotCountProperties)?.toIntOrNull()
+              }
+              val initialPlantingDensity =
+                  substratumFeatures.firstNotNullOfOrNull {
+                    it.getProperty(initialPlantingDensityProperties)
+                        ?.toBigDecimalOrNull()
+                        ?.nullIfEquals(BigDecimal.ZERO)
+                  } ?: StratumModel.DEFAULT_INITIAL_PLANTING_DENSITY
+
+              if (errorMargin != null && variance != null) {
+                val (defaultPermanentPlots, defaultTemporaryPlots) =
+                    StratumModel.calculatePlotCounts(errorMargin, studentsT, variance)
+                StratumModel.create(
+                    plotPrecisionLevel = plotPrecisionLevel,
+                    mode = PlotSelectionMode.Custom,
+                    baselineErrorMargin = errorMargin,
+                    // Baseline temporary counts sum other types' permanent and temporary counts.
+                    baselineNumTemporaryPlots =
+                        if (numPermanentPlots == null && numTemporaryPlots == null) {
+                          null
+                        } else {
+                          (numPermanentPlots ?: defaultPermanentPlots) +
+                              (numTemporaryPlots ?: defaultTemporaryPlots)
+                        },
+                    baselineStudentsT = studentsT,
+                    baselineVariance = variance,
+                    biomassErrorMargin = errorMargin,
+                    biomassNumPermanentPlots = numPermanentPlots,
+                    biomassNumTemporaryPlots = numTemporaryPlots,
+                    biomassStudentsT = studentsT,
+                    biomassVariance = variance,
+                    boundary = stratumBoundary,
+                    exclusion = exclusion,
+                    initialPlantingDensity = initialPlantingDensity,
+                    name = stratumName,
+                    plantErrorMargin = errorMargin,
+                    plantNumPermanentPlots = numPermanentPlots,
+                    plantNumTemporaryPlots = numTemporaryPlots,
+                    plantStudentsT = studentsT,
+                    plantVariance = variance,
+                    stableId = stableIdsByStratum[stratumName]!!,
+                    substrata = substratumModels,
+                )
+              } else {
+                if (errorMargin == null) {
+                  problems +=
+                      "Stratum $stratumName has no substratum with positive value for properties: " +
+                          errorMarginProperties.joinToString()
+                }
+                if (variance == null) {
+                  problems +=
+                      "Stratum $stratumName has no substratum with positive value for properties: " +
+                          varianceProperties.joinToString()
+                }
+
+                null
+              }
+            }
+          }
+          .awaitAll()
+          .filterNotNull()
     }
   }
 }

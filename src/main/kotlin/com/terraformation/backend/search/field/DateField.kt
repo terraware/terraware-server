@@ -7,13 +7,12 @@ import java.time.LocalDate
 import java.time.format.DateTimeParseException
 import java.util.EnumSet
 import org.jooq.Condition
-import org.jooq.Field
 import org.jooq.impl.DSL
 
 /** Search field for columns that have dates without times or timezones. */
 class DateField(
     override val fieldName: String,
-    override val databaseField: Field<LocalDate?>,
+    override val getDatabaseField: DatabaseFieldSupplier<LocalDate>,
     override val table: SearchTable,
 ) : SingleColumnSearchField<LocalDate>() {
   override val supportedFilterTypes: Set<SearchFilterType>
@@ -36,7 +35,9 @@ class DateField(
                   if (fieldNode.values.any { it == null }) databaseField.isNull else null,
               )
           )
-      SearchFilterType.ExactOrFuzzy,
+      SearchFilterType.Partial ->
+          throw IllegalArgumentException("Partial search not supported for dates")
+      SearchFilterType.PartialOrFuzzy,
       SearchFilterType.Fuzzy ->
           throw IllegalArgumentException("Fuzzy search not supported for dates")
       SearchFilterType.PhraseMatch ->
@@ -47,4 +48,8 @@ class DateField(
 
   // Dates are always returned in ISO-8601 format.
   override fun raw(): SearchField? = null
+
+  override fun withTable(newTable: SearchTable): SearchField {
+    return DateField(fieldName, getDatabaseField, newTable)
+  }
 }

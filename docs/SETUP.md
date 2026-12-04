@@ -3,9 +3,9 @@
 ## Prerequisites
 
 * Docker (used by the build process and by automated tests)
-* Java version 20 or higher ([AdoptOpenJDK](https://adoptopenjdk.net/) is a convenient place to get it)
-* PostgreSQL (version 13 or higher recommended)
-* PostGIS (version 3.1 or higher recommended)
+* Java version 27 or higher ([Amazon Corretto](https://aws.amazon.com/corretto/) is a convenient place to get it)
+* PostgreSQL (version 17 or higher)
+* PostGIS (version 3.5 or higher)
 * PGVector (version 0.8.0 or higher)
 
 ## Initial setup
@@ -58,6 +58,14 @@ Mac/Linux: `./gradlew check`
 Windows: `gradlew.bat check`
 
 The `check` target will run the linter as well as the actual tests; to run just the tests themselves, use `test` instead.
+
+### Reusing the test database container
+
+Starting a new PostgreSQL container and applying all the database migrations to it takes several seconds, so when you run tests with Gradle, the container is kept running between test runs. (CI builds always use a new container.)
+
+The first test run will start the container, and later runs will connect to the existing one. Each checkout of the code gets its own database in the container, and a new database is created when the set of migrations changes, so it's safe to switch branches and to run tests in multiple checkouts at the same time.
+
+The container shuts down and is removed after 30 minutes without any database connections, or whenever Docker restarts; the next test run will start a new one. To reset to a clean state, remove it with `docker rm -f $(docker ps -q --filter label=com.terraformation.test-database)`. To use a new container for every test run, set `TESTCONTAINERS_REUSE_ENABLE=false` in your environment. Test runs that don't go through Gradle, such as IntelliJ's built-in test runner, only reuse the container if you add `testcontainers.reuse.enable=true` to `~/.testcontainers.properties`.
 
 # Using the front end
 

@@ -1,3 +1,12 @@
+INSERT INTO accelerator.accelerator_phases (id, name)
+VALUES (0, 'Phase 0 - Due Diligence'),
+       (1, 'Phase 1 - Feasibility Study'),
+       (2, 'Phase 2 - Plan and Scale'),
+       (3, 'Phase 3 - Implement and Monitor'),
+       (100, 'Pre-Screen'),
+       (101, 'Application')
+ON CONFLICT (id) DO UPDATE SET name = excluded.name;
+
 INSERT INTO seedbank.accession_quantity_history_types (id, name)
 VALUES (1, 'Observed'),
        (2, 'Computed')
@@ -61,10 +70,23 @@ VALUES (1, 'Not Submitted'),
        (13, 'Not Eligible')
 ON CONFLICT (id) DO UPDATE SET name = excluded.name;
 
+INSERT INTO asset_statuses (id, name)
+VALUES (1, 'Preparing'),
+       (2, 'Ready'),
+       (3, 'Errored')
+ON CONFLICT (id) DO UPDATE SET name = excluded.name;
+
 INSERT INTO nursery.batch_quantity_history_types (id, name)
 VALUES (1, 'Observed'),
        (2, 'Computed'),
        (3, 'StatusChanged')
+ON CONFLICT (id) DO UPDATE SET name = excluded.name;
+
+INSERT INTO nursery.batch_stages (id, name)
+VALUES (1, 'Germinating'),
+       (2, 'Active Growth'),
+       (3, 'Hardening Off'),
+       (4, 'Ready')
 ON CONFLICT (id) DO UPDATE SET name = excluded.name;
 
 INSERT INTO nursery.batch_substrates (id, name)
@@ -79,22 +101,6 @@ ON CONFLICT (id) DO UPDATE SET name = excluded.name;
 INSERT INTO tracking.biomass_forest_types (id, name)
 VALUES (1, 'Terrestrial'),
        (2, 'Mangrove')
-ON CONFLICT (id) DO UPDATE SET name = excluded.name;
-
-INSERT INTO chat_memory_message_types (id, name)
-VALUES (1, 'Assistant'),
-       (2, 'System'),
-       (3, 'ToolResponse'),
-       (4, 'User')
-ON CONFLICT (id) DO UPDATE SET name = excluded.name;
-
-INSERT INTO accelerator.cohort_phases (id, name)
-VALUES (0, 'Phase 0 - Due Diligence'),
-       (1, 'Phase 1 - Feasibility Study'),
-       (2, 'Phase 2 - Plan and Scale'),
-       (3, 'Phase 3 - Implement and Monitor'),
-       (100, 'Pre-Screen'),
-       (101, 'Application')
 ON CONFLICT (id) DO UPDATE SET name = excluded.name;
 
 INSERT INTO seedbank.collection_sources (id, name)
@@ -120,6 +126,18 @@ INSERT INTO seedbank.data_sources (id, name)
 VALUES (1, 'Web'),
        (2, 'Seed Collector App'),
        (3, 'File Import')
+ON CONFLICT (id) DO UPDATE SET name = excluded.name;
+
+INSERT INTO accelerator.internal_interests (id, name)
+VALUES (1, 'Compliance'),
+       (2, 'Financial Viability'),
+       (3, 'GIS'),
+       (4, 'Carbon Eligibility'),
+       (5, 'Stakeholders and Community Impact'),
+       (6, 'Proposed Restoration Activities'),
+       (7, 'Verra Non-Permanence Risk Tool (NPRT)'),
+       (8, 'Supplemental Files'),
+       (101, 'Sourcing')
 ON CONFLICT (id) DO UPDATE SET name = excluded.name;
 
 INSERT INTO accelerator.deliverable_categories (id, name, internal_interest_id)
@@ -200,6 +218,18 @@ VALUES (1, 'Injection'),
        (2, 'Reference')
 ON CONFLICT (id) DO UPDATE SET name = excluded.name;
 
+INSERT INTO email_notification_categories (id, name)
+VALUES (1, 'SeedBank'),
+       (2, 'Nursery'),
+       (3, 'PlantingAndObservations'),
+       (4, 'Accelerator')
+ON CONFLICT (id) DO UPDATE SET name = excluded.name;
+
+INSERT INTO tracking.draft_planting_site_types (id, name)
+VALUES (1, 'Simple'),
+       (2, 'Detailed')
+ON CONFLICT (id) DO UPDATE SET name = excluded.name;
+
 INSERT INTO ecosystem_types (id, name)
 VALUES (1, 'Boreal forests/Taiga'),
        (2, 'Deserts and xeric shrublands'),
@@ -231,6 +261,14 @@ VALUES (1, 'One-on-One Session'),
        (4, 'Recorded Session')
 ON CONFLICT (id) DO UPDATE SET name = excluded.name;
 
+INSERT INTO external_dataset_types (id, name)
+VALUES (1, 'GBIF'),
+       (2, 'WCVP'),
+       (3, 'GRIIS'),
+       (4, 'RESOLVE'),
+       (5, 'NaturalEarth')
+ON CONFLICT (id) DO UPDATE SET name = excluded.name;
+
 INSERT INTO facility_connection_states (id, name)
 VALUES (1, 'Not Connected'),
        (2, 'Connected'),
@@ -242,6 +280,16 @@ VALUES (1, 'Seed Bank'),
        (2, 'Desalination'),
        (3, 'Reverse Osmosis'),
        (4, 'Nursery')
+ON CONFLICT (id) DO UPDATE SET name = excluded.name;
+
+INSERT INTO file_batch_statuses (id, name)
+VALUES (1, 'Uploading'),
+       (2, 'Upload Complete'),
+       (3, 'Timed Out')
+ON CONFLICT (id) DO UPDATE SET name = excluded.name;
+
+INSERT INTO file_batch_types (id, name)
+VALUES (1, 'Splat')
 ON CONFLICT (id) DO UPDATE SET name = excluded.name;
 
 INSERT INTO global_roles (id, name)
@@ -268,16 +316,18 @@ VALUES (1, 'Tree'),
        (15, 'Herb')
 ON CONFLICT (id) DO UPDATE SET name = excluded.name;
 
-INSERT INTO accelerator.internal_interests (id, name)
-VALUES (1, 'Compliance'),
-       (2, 'Financial Viability'),
-       (3, 'GIS'),
-       (4, 'Carbon Eligibility'),
-       (5, 'Stakeholders and Community Impact'),
-       (6, 'Proposed Restoration Activities'),
-       (7, 'Verra Non-Permanence Risk Tool (NPRT)'),
-       (8, 'Supplemental Files'),
-       (101, 'Sourcing')
+INSERT INTO accelerator.indicator_categories (id, name)
+VALUES (1, 'Project Objectives'),
+       (2, 'Climate'),
+       (3, 'Community'),
+       (4, 'Biodiversity')
+ON CONFLICT (id) DO UPDATE SET name = excluded.name;
+
+INSERT INTO accelerator.indicator_levels (id, name)
+VALUES (1, 'Process'),
+       (2, 'Output'),
+       (3, 'Outcome'),
+       (4, 'Goal')
 ON CONFLICT (id) DO UPDATE SET name = excluded.name;
 
 INSERT INTO land_use_model_types (id, name)
@@ -300,26 +350,6 @@ ON CONFLICT (id) DO UPDATE SET name = excluded.name;
 INSERT INTO tracking.mangrove_tides (id, name)
 VALUES (1, 'Low'),
        (2, 'High')
-ON CONFLICT (id) DO UPDATE SET name = excluded.name;
-
-INSERT INTO accelerator.metric_components (id, name)
-VALUES (1, 'Project Objectives'),
-       (2, 'Climate'),
-       (3, 'Community'),
-       (4, 'Biodiversity')
-ON CONFLICT (id) DO UPDATE SET name = excluded.name;
-
-INSERT INTO accelerator.metric_types (id, name)
-VALUES (1, 'Activity'),
-       (2, 'Output'),
-       (3, 'Outcome'),
-       (4, 'Impact')
-ON CONFLICT (id) DO UPDATE SET name = excluded.name;
-
-INSERT INTO mux_asset_statuses (id, name)
-VALUES (1, 'Preparing'),
-       (2, 'Ready'),
-       (3, 'Errored')
 ON CONFLICT (id) DO UPDATE SET name = excluded.name;
 
 INSERT INTO notification_criticalities (id, name)
@@ -357,7 +387,10 @@ VALUES (1, 'User Added to Organization', 1),
        (32, 'Accelerator Report Submitted', 1),
        (33, 'Accelerator Report Upcoming', 1),
        (34, 'Accelerator Report Published', 1),
-       (35, 'Activity Created', 1)
+       (35, 'Activity Created', 1),
+       (36, 'Splat Generation Completed', 1),
+       (37, 'Splat Generation Failed', 1),
+       (38, 'Splat Marked Needs Attention', 1)
 ON CONFLICT (id) DO UPDATE SET name                        = excluded.name,
                                notification_criticality_id = excluded.notification_criticality_id;
 
@@ -386,7 +419,8 @@ ON CONFLICT (id) DO UPDATE SET name = excluded.name;
 INSERT INTO tracking.observation_media_types (id, name)
 VALUES (1, 'Plot'),
        (2, 'Quadrat'),
-       (3, 'Soil')
+       (3, 'Soil'),
+       (4, 'Explanation')
 ON CONFLICT (id) DO UPDATE SET name = excluded.name;
 
 INSERT INTO tracking.observation_plot_positions (id, name)
@@ -413,7 +447,8 @@ ON CONFLICT (id) DO UPDATE SET name = excluded.name;
 
 INSERT INTO tracking.observation_types (id, name)
 VALUES (1, 'Monitoring'),
-       (2, 'Biomass Measurements')
+       (2, 'Biomass Measurements'),
+       (3, 'Baseline Survey')
 ON CONFLICT (id) DO UPDATE SET name = excluded.name;
 
 INSERT INTO organization_types (id, name)
@@ -441,6 +476,26 @@ VALUES (1, 'Seed collection & germination'),
        (7, 'Other')
 ON CONFLICT (id) DO UPDATE SET name = excluded.name;
 
+INSERT INTO tracking.planting_date_request_statuses (id, name)
+VALUES (1, 'Pending'),
+       (2, 'Partial'),
+       (3, 'Fulfilled')
+ON CONFLICT (id) DO UPDATE SET name = excluded.name;
+
+INSERT INTO tracking.planting_season_notification_pages (id, name)
+VALUES (1, 'InventoryPlanning'),
+       (2, 'PlantingSeasonPlanning'),
+       (3, 'Inventory'),
+       (4, 'Withdrawals')
+ON CONFLICT (id) DO UPDATE SET name = excluded.name;
+
+INSERT INTO tracking.planting_season_statuses (id, name)
+VALUES (1, 'Active'),
+       (2, 'Upcoming'),
+       (3, 'Past End Date'),
+       (4, 'Closed')
+ON CONFLICT (id) DO UPDATE SET name = excluded.name;
+
 INSERT INTO tracking.planting_types (id, name)
 VALUES (1, 'Delivery'),
        (2, 'Reassignment From'),
@@ -462,6 +517,26 @@ VALUES (1, 'Project Lead'),
        (11, 'Consultant')
 ON CONFLICT (id) DO UPDATE SET name = excluded.name;
 
+INSERT INTO tracking.plot_count_recommendation_resolutions (id, name)
+VALUES (1, 'Accepted'),
+       (2, 'Dismissed'),
+       (3, 'Settings Changed')
+ON CONFLICT (id) DO UPDATE SET name = excluded.name;
+
+INSERT INTO tracking.plot_precision_levels (id, name, target_margin_of_error)
+VALUES (1, 'Very Low', 22.5),
+       (2, 'Low', 20),
+       (3, 'Medium', 15),
+       (4, 'High', 10),
+       (5, 'Very High', 7)
+ON CONFLICT (id) DO UPDATE SET name = excluded.name, target_margin_of_error = excluded.target_margin_of_error;
+
+INSERT INTO tracking.plot_selection_modes (id, name)
+VALUES (1, 'Precision Level'),
+       (2, 'Custom'),
+       (3, 'Direct')
+ON CONFLICT (id) DO UPDATE SET name = excluded.name;
+
 INSERT INTO tracking.recorded_plant_statuses (id, name)
 VALUES (1, 'Live'),
        (2, 'Dead'),
@@ -474,27 +549,24 @@ VALUES (1, 'Known'),
        (3, 'Unknown')
 ON CONFLICT (id) DO UPDATE SET name = excluded.name;
 
-INSERT INTO regions (id, name)
-VALUES (1, 'Antarctica'),
-       (2, 'East Asia & Pacific'),
-       (3, 'Europe & Central Asia'),
-       (4, 'Latin America & Caribbean'),
-       (5, 'Middle East & North Africa'),
-       (6, 'North America'),
-       (7, 'Oceania'),
-       (8, 'South Asia'),
-       (9, 'Sub-Saharan Africa')
+INSERT INTO accelerator.indicator_classes (id, name)
+VALUES (1, 'Lifetime Cumulative'),
+       (2, 'Not Cumulative'),
+       (3, 'Yearly Cumulative')
 ON CONFLICT (id) DO UPDATE SET name = excluded.name;
 
-INSERT INTO accelerator.report_frequencies (id, name)
-VALUES (1, 'Quarterly'),
-       (2, 'Annual')
+INSERT INTO accelerator.indicator_frequencies (id, name)
+VALUES (1, 'Annual'),
+       (2, 'Bi-Annual'),
+       (3, 'MRV Cycle'),
+       (4, 'Quarterly')
 ON CONFLICT (id) DO UPDATE SET name = excluded.name;
 
-INSERT INTO accelerator.report_metric_statuses (id, name)
+INSERT INTO accelerator.report_indicator_statuses (id, name)
 VALUES (1, 'Achieved'),
        (2, 'On-Track'),
-       (3, 'Unlikely')
+       (3, 'At Risk'),
+       (4, 'Off-Track')
 ON CONFLICT (id) DO UPDATE SET name = excluded.name;
 
 -- The id must match the quarter number for constraint checking
@@ -536,20 +608,32 @@ VALUES (1, 'Carbon'),
        (12, 'Values Alignment')
 ON CONFLICT (id) DO UPDATE SET name = excluded.name;
 
-INSERT INTO accelerator.system_metrics (id, name, description, type_id, component_id, reference, is_publishable)
-VALUES (1, 'Seeds Collected', 'Total seed count checked-into accessions.', 2, 2, '1.1', false),
-       (2, 'Seedlings', 'Plants in the nursery, including those provided by partners, where available. Not applicable for mangrove projects (input 0).', 2, 2, '1.2', true),
-       (3, 'Trees Planted', 'Total trees (and plants) planted in the field.', 2, 2, '1.3', true),
-       (4, 'Species Planted', 'Total species of the plants/trees planted.', 2, 2, '1.4', true),
-       (6, 'Hectares Planted', 'This is the hectares marked as “Planting Complete” within the Project Area.', 2, 2, '1.1.1.1', true),
-       (7, 'Survival Rate', 'Survival rate of plantings.', 3, 2, '2', true)
+INSERT INTO accelerator.auto_calculated_indicators (id, name, description, class_id, level_id, category_id, ref_id, is_publishable, unit, precision)
+VALUES (1, 'Seeds Collected', 'Total seed count checked-into accessions.', 1, 2, 2, '1.1', false, 'Seeds', 0),
+       (2, 'Seedlings', 'Plants in the nursery, including those provided by partners, where available. Not applicable for mangrove projects (input 0).', 1, 2, 2, '1.2', true, 'Seedlings', 0),
+       (3, 'Trees Planted', 'Total trees (and plants) planted in the field.', 1, 2, 2, '1.3', true, 'Trees', 0),
+       (4, 'Species Planted', 'Total species of the plants/trees planted.', 2, 2, 2, '1.4', true, 'Species', 0),
+       (6, 'Hectares Planted', 'This is the hectares marked as “Planting Complete” within the Project Area.', 1, 2, 2, '1.1.1.1', true, 'Hectares', 2),
+       (7, 'Survival Rate', 'Survival rate of plantings.', 2, 3, 2, '2', true, '%', 0)
 ON CONFLICT (id) DO UPDATE
 SET name = excluded.name,
     description = excluded.description,
-    type_id = excluded.type_id,
-    component_id = excluded.component_id,
-    reference = excluded.reference,
-    is_publishable = excluded.is_publishable;
+    class_id = excluded.class_id,
+    level_id = excluded.level_id,
+    category_id = excluded.category_id,
+    ref_id = excluded.ref_id,
+    is_publishable = excluded.is_publishable,
+    unit = excluded.unit,
+    precision = excluded.precision;
+
+-- If new auto-calculated indicators are added above, we want them to be added to
+-- existing projects automatically.
+INSERT INTO accelerator.project_auto_calculated_indicators (project_id, auto_calculated_indicator_id, ref_id)
+SELECT projects.id, indicators.id, indicators.ref_id
+FROM projects
+         CROSS JOIN accelerator.auto_calculated_indicators indicators
+WHERE EXISTS (SELECT 1 FROM accelerator.project_report_configs configs WHERE configs.project_id = projects.id)
+ON CONFLICT DO NOTHING;
 
 INSERT INTO seed_fund_report_statuses (id, name)
 VALUES (1, 'New'),
@@ -592,9 +676,33 @@ VALUES (1, 'Soak'),
        (6, 'Light')
 ON CONFLICT (id) DO UPDATE SET name = excluded.name;
 
+INSERT INTO tracking.soil_types (id, name)
+VALUES (1, 'Clay'),
+       (2, 'SandyClay'),
+       (3, 'SandyClayLoam'),
+       (4, 'ClayLoam'),
+       (5, 'SiltyClay'),
+       (6, 'SiltyClayLoam'),
+       (7, 'SandyLoam'),
+       (8, 'LoamySand'),
+       (9, 'Sand'),
+       (10, 'Loam'),
+       (11, 'SiltLoam'),
+       (12, 'Silt'),
+       (13, 'Unknown')
+ON CONFLICT (id) DO UPDATE SET name = excluded.name;
+
 INSERT INTO species_native_categories (id, name)
 VALUES (1, 'Native'),
        (2, 'Non-native')
+ON CONFLICT (id) DO UPDATE SET name = excluded.name;
+
+-- These need to be in descending order of precedence.
+INSERT INTO species_nativities (id, name)
+VALUES (1, 'Invasive'),
+       (2, 'Introduced'),
+       (3, 'Native'),
+       (4, 'Unknown')
 ON CONFLICT (id) DO UPDATE SET name = excluded.name;
 
 INSERT INTO species_problem_fields (id, name)
@@ -729,6 +837,11 @@ VALUES (6, 'Other'),
        (9, 'Nursery')
 ON CONFLICT (id) DO UPDATE SET name = excluded.name;
 
+INSERT INTO withdrawal_custom_purpose_types (id, name)
+VALUES (1, 'Nursery'),
+       (2, 'SeedBank')
+ON CONFLICT (id) DO UPDATE SET name = excluded.name;
+
 INSERT INTO wood_density_levels (id, name)
 VALUES (1, 'Species'),
        (2, 'Genus'),
@@ -756,7 +869,13 @@ VALUES (101, 'Phase 0 (Doc Review)', 1),
 ON CONFLICT (id) DO UPDATE SET name = excluded.name,
                                pipeline_id = excluded.pipeline_id;
 
--- Depends on user_types
+-- Auth ID of 'DISABLED' has no special meaning but will never match a Keycloak UUID, meaning it is
+-- impossible to authenticate as this user.
+INSERT INTO users (auth_id, email, first_name, last_name, created_time, modified_time, user_type_id)
+VALUES ('DISABLED', 'system', 'Terraware', 'System', NOW(), NOW(), 4)
+ON CONFLICT (email) DO NOTHING;
+
+-- Depends on user_types, users
 INSERT INTO internal_tags (id, name, description, is_system, created_by, created_time, modified_by, modified_time)
 SELECT t.id, t.name, t.description, TRUE, su.id, NOW(), su.id, NOW()
 FROM (
@@ -768,11 +887,17 @@ FROM (
          VALUES (1, 'Reporter', 'Organization must submit reports to Terraformation.'),
                 (2, 'Internal', 'Terraformation-managed internal organization, not a customer.'),
                 (3, 'Testing', 'Used for internal testing; may contain invalid data.'),
-                (4, 'Accelerator', 'Organization is an accelerator participant.')
+                (4, 'Virtual Walkthrough', 'Organization with Virtual Walkthrough enabled.')
      ) AS t (id, name, description)
 ON CONFLICT (id) DO UPDATE SET name = excluded.name,
                                description = excluded.description;
 
+-- Depends on external_dataset_types
+INSERT INTO external_dataset_imports (external_dataset_type_id, imported_time, last_publication_date)
+VALUES (5, '2024-07-12T16:22:22Z', '2022-06-02')
+ON CONFLICT (external_dataset_type_id) DO UPDATE
+    SET imported_time = excluded.imported_time,
+        last_publication_date = excluded.last_publication_date;
 
 -- When adding new tables, put them in alphabetical (ASCII) order unless they depend on other
 -- tables with alphabetically-greater names.

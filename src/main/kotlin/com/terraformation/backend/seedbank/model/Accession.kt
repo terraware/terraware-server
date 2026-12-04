@@ -13,7 +13,9 @@ import com.terraformation.backend.db.seedbank.SeedQuantityUnits
 import com.terraformation.backend.db.seedbank.ViabilityTestId
 import com.terraformation.backend.db.seedbank.WithdrawalId
 import com.terraformation.backend.db.seedbank.WithdrawalPurpose
+import com.terraformation.backend.util.normalizeWhitespaceOrNull
 import java.math.BigDecimal
+import java.math.RoundingMode
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
@@ -60,6 +62,7 @@ data class AccessionModel(
     val accessionNumber: String? = null,
     val bagNumbers: Set<String> = emptySet(),
     val collectedDate: LocalDate? = null,
+    val collectedTime: Instant? = null,
     val collectionSiteCity: String? = null,
     val collectionSiteCountryCode: String? = null,
     val collectionSiteCountrySubdivision: String? = null,
@@ -70,7 +73,7 @@ data class AccessionModel(
     val collectors: List<String> = emptyList(),
     val createdTime: Instant? = null,
     val dryingEndDate: LocalDate? = null,
-    val estimatedSeedCount: Int? = null,
+    val estimatedSeedCount: Long? = null,
     val estimatedWeight: SeedQuantityModel? = null,
     val facilityId: FacilityId? = null,
     val founderId: String? = null,
@@ -100,7 +103,7 @@ data class AccessionModel(
     val subsetCount: Int? = null,
     val subsetWeightQuantity: SeedQuantityModel? = null,
     val totalViabilityPercent: Int? = null,
-    val totalWithdrawnCount: Int? = null,
+    val totalWithdrawnCount: Long? = null,
     val totalWithdrawnWeight: SeedQuantityModel? = null,
     val viabilityTests: List<ViabilityTestModel> = emptyList(),
     val withdrawals: List<WithdrawalModel> = emptyList(),
@@ -256,7 +259,9 @@ data class AccessionModel(
           if (
               (latestObservedQuantity.units != SeedQuantityUnits.Seeds &&
                   mostRecentWithdrawal?.withdrawn?.units == SeedQuantityUnits.Seeds &&
-                  (mostRecentWithdrawal.withdrawn.quantity.toInt() == existing.estimatedSeedCount ||
+                  (mostRecentWithdrawal.withdrawn.quantity
+                      .setScale(0, RoundingMode.HALF_UP)
+                      .toLong() == existing.estimatedSeedCount ||
                       (state == AccessionState.UsedUp && remaining?.quantity == BigDecimal.ZERO)))
           ) {
             SeedQuantityModel.of(BigDecimal.ZERO, latestObservedQuantity.units)
@@ -280,11 +285,12 @@ data class AccessionModel(
     return newRemaining
   }
 
-  fun calculateEstimatedSeedCount(baseQuantity: SeedQuantityModel?): Int? {
+  fun calculateEstimatedSeedCount(baseQuantity: SeedQuantityModel?): Long? {
     return baseQuantity
         ?.toUnitsOrNull(SeedQuantityUnits.Seeds, subsetWeightQuantity, subsetCount)
         ?.quantity
-        ?.toInt()
+        ?.setScale(0, RoundingMode.HALF_UP)
+        ?.toLong()
   }
 
   private fun calculateEstimatedWeight(baseQuantity: SeedQuantityModel?): SeedQuantityModel? {
@@ -315,24 +321,23 @@ data class AccessionModel(
         existing.withdrawals
             .filter { it.viabilityTestId != null }
             .associateBy { it.viabilityTestId!! }
-    val testWithdrawals =
-        viabilityTests.map { test ->
-          val existingWithdrawal = test.id?.let { existingTestWithdrawals[it] }
-          val withdrawn =
-              test.seedsTested?.let { SeedQuantityModel(BigDecimal(it), SeedQuantityUnits.Seeds) }
+    val testWithdrawals = viabilityTests.map { test ->
+      val existingWithdrawal = test.id?.let { existingTestWithdrawals[it] }
+      val withdrawn =
+          test.seedsTested?.let { SeedQuantityModel(BigDecimal(it), SeedQuantityUnits.Seeds) }
 
-          WithdrawalModel(
-              createdTime = existingWithdrawal?.createdTime,
-              date = test.startDate ?: existingWithdrawal?.date ?: LocalDate.now(clock),
-              id = existingWithdrawal?.id,
-              purpose = WithdrawalPurpose.ViabilityTesting,
-              staffResponsible = test.staffResponsible,
-              viabilityTest = test,
-              viabilityTestId = test.id,
-              withdrawn = withdrawn,
-              withdrawnByUserId = test.withdrawnByUserId ?: existingWithdrawal?.withdrawnByUserId,
-          )
-        }
+      WithdrawalModel(
+          createdTime = existingWithdrawal?.createdTime,
+          date = test.startDate ?: existingWithdrawal?.date ?: LocalDate.now(clock),
+          id = existingWithdrawal?.id,
+          purpose = WithdrawalPurpose.ViabilityTesting,
+          staffResponsible = test.staffResponsible,
+          viabilityTest = test,
+          viabilityTestId = test.id,
+          withdrawn = withdrawn,
+          withdrawnByUserId = test.withdrawnByUserId ?: existingWithdrawal?.withdrawnByUserId,
+      )
+    }
 
     val unsortedWithdrawals = nonTestWithdrawals + testWithdrawals
 
@@ -357,7 +362,7 @@ data class AccessionModel(
     return newWithdrawals.mapNotNull { it.estimatedWeight }.reduceOrNull { a, b -> a + b }
   }
 
-  private fun calculateTotalWithdrawnCount(newWithdrawals: List<WithdrawalModel>): Int? {
+  private fun calculateTotalWithdrawnCount(newWithdrawals: List<WithdrawalModel>): Long? {
     return newWithdrawals.mapNotNull { it.estimatedCount }.reduceOrNull { a, b -> a + b }
   }
 
@@ -368,6 +373,8 @@ data class AccessionModel(
     val newState = existing.getStateTransition(this)?.newState ?: existing.state
 
     return copy(
+        collectionSiteName = collectionSiteName?.normalizeWhitespaceOrNull(),
+        collectors = collectors.mapNotNull { it.normalizeWhitespaceOrNull() },
         estimatedSeedCount = calculateEstimatedSeedCount(newRemaining),
         estimatedWeight = calculateEstimatedWeight(newRemaining),
         latestObservedQuantity = calculateLatestObservedQuantity(existing),

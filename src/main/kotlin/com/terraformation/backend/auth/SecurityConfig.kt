@@ -7,9 +7,9 @@ import com.terraformation.backend.customer.model.DeviceManagerUser
 import com.terraformation.backend.customer.model.IndividualUser
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.http.HttpMethod
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
-import org.springframework.security.authorization.AuthenticatedAuthorizationManager
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity
 import org.springframework.security.config.annotation.web.invoke
@@ -19,10 +19,13 @@ import org.springframework.security.oauth2.client.oidc.web.logout.OidcClientInit
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter
 import org.springframework.security.web.SecurityFilterChain
-import org.springframework.security.web.access.intercept.RequestAuthorizationContext
 import org.springframework.security.web.authentication.HttpStatusEntryPoint
+import org.springframework.security.web.context.SecurityContextHolderFilter
 import org.springframework.security.web.header.writers.StaticHeadersWriter
+import org.springframework.security.web.savedrequest.HttpSessionRequestCache
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher
 import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher
+import org.springframework.security.web.util.matcher.OrRequestMatcher
 import org.springframework.web.cors.CorsConfiguration
 import org.springframework.web.cors.CorsConfigurationSource
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource
@@ -63,10 +66,6 @@ class SecurityConfig(
       http: HttpSecurity,
       clientRegistrationRepository: ClientRegistrationRepository,
   ): SecurityFilterChain {
-    // https://github.com/spring-projects/spring-security/issues/16162
-    val fullyAuthenticated =
-        AuthenticatedAuthorizationManager.fullyAuthenticated<RequestAuthorizationContext>()
-
     http {
       cors {}
       csrf { disable() }
@@ -76,6 +75,12 @@ class SecurityConfig(
 
         // Allow unauthenticated users to check their app versions for compatibility.
         authorize("/api/v1/versions", permitAll)
+
+        // Allow unauthenticated users to fetch aggregate platform statistics.
+        authorize("/api/v1/public/**", permitAll)
+
+        // Allow unauthenticated users of the Android app to sign in using restore credentials.
+        authorize("/api/v1/restoreCredentials/**", permitAll)
 
         // Allow unauthenticated users to fetch OpenAPI docs.
         authorize("/v3/**", permitAll)
@@ -148,6 +153,10 @@ class SecurityConfig(
       // Allow clients to authenticate using JWT-encoded access tokens.
       oauth2ResourceServer { jwt {} }
 
+      // Add request ID to the logging context before any filters that would query the database so
+      // we can tag database queries with request IDs.
+      addFilterBefore<SecurityContextHolderFilter>(RequestIdFilter())
+
       // Add a request handling filter that uses the user ID from the OAuth2 authentication data to
       // look up a TerrawareUser. This needs to come after Spring has had a chance to authenticate
       // the request.
@@ -167,6 +176,21 @@ class SecurityConfig(
         matcher.setIgnoredMediaTypes(setOf(MediaType.ALL))
 
         defaultAuthenticationEntryPointFor(HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED), matcher)
+      }
+
+      requestCache {
+        requestCache =
+            HttpSessionRequestCache().apply {
+              setRequestMatcher(
+                  OrRequestMatcher(
+                      listOf(
+                          PathPatternRequestMatcher.withDefaults()
+                              .matcher(HttpMethod.GET, "/api/v1/login"),
+                          PathPatternRequestMatcher.withDefaults().matcher("/admin/**"),
+                      )
+                  )
+              )
+            }
       }
     }
 

@@ -1,7 +1,9 @@
 package com.terraformation.backend.seedbank.db
 
+import com.terraformation.backend.customer.db.ParentFetcher
 import com.terraformation.backend.customer.event.OrganizationDeletionStartedEvent
 import com.terraformation.backend.customer.model.requirePermissions
+import com.terraformation.backend.db.AccessionNotFoundException
 import com.terraformation.backend.db.asNonNullable
 import com.terraformation.backend.db.default_schema.FileId
 import com.terraformation.backend.db.default_schema.tables.pojos.FilesRow
@@ -18,6 +20,9 @@ import com.terraformation.backend.file.model.ExistingFileMetadata
 import com.terraformation.backend.file.model.FileMetadata
 import com.terraformation.backend.file.model.NewFileMetadata
 import com.terraformation.backend.log.perClassLogger
+import com.terraformation.backend.seedbank.event.AccessionPhotoAddedEvent
+import com.terraformation.backend.seedbank.event.AccessionPhotoDeletedEvent
+import com.terraformation.backend.seedbank.event.AccessionPhotoReplacedEvent
 import jakarta.inject.Named
 import java.io.IOException
 import java.io.InputStream
@@ -33,6 +38,7 @@ class PhotoRepository(
     private val dslContext: DSLContext,
     private val eventPublisher: ApplicationEventPublisher,
     private val fileService: FileService,
+    private val parentFetcher: ParentFetcher,
     private val thumbnailService: ThumbnailService,
 ) {
   private val log = perClassLogger()
@@ -40,6 +46,8 @@ class PhotoRepository(
   @Throws(IOException::class)
   fun storePhoto(accessionId: AccessionId, data: InputStream, metadata: NewFileMetadata): FileId {
     requirePermissions { uploadPhoto(accessionId) }
+
+    val replacedFileId = fetchFilesRows(accessionId, metadata.filename).firstOrNull()?.id
 
     val fileId =
         fileService.storeFile("accession", data, metadata) { (fileId) ->
@@ -52,7 +60,9 @@ class PhotoRepository(
     // the highest ID, which might not be the file we just stored (if there were two uploads in
     // progress at the same time).
     val filename = metadata.filename
-    fetchFilesRows(accessionId, filename)
+    val filesRows = fetchFilesRows(accessionId, filename)
+    val retainedId = filesRows.firstOrNull()?.id
+    filesRows
         .drop(1)
         .mapNotNull { it.id }
         .forEach { oldFileId ->
@@ -61,6 +71,42 @@ class PhotoRepository(
           accessionPhotosDao.deleteById(oldFileId)
           eventPublisher.publishEvent(FileReferenceDeletedEvent(oldFileId))
         }
+
+    // Only the invocation whose file was retained should announce the change; a concurrent upload
+    // that lost the race had its file deleted above and must not publish an event for it. This also
+    // means concurrent same-filename uploads yield a single "old -> winner" replacement rather than
+    // duplicate events.
+    if (retainedId == fileId) {
+      val facilityId =
+          parentFetcher.getFacilityId(accessionId) ?: throw AccessionNotFoundException(accessionId)
+      val organizationId =
+          parentFetcher.getOrganizationId(accessionId)
+              ?: throw AccessionNotFoundException(accessionId)
+
+      if (replacedFileId != null) {
+        eventPublisher.publishEvent(
+            AccessionPhotoReplacedEvent(
+                filename = filename,
+                replacedFileId = replacedFileId,
+                fileId = fileId,
+                accessionId = accessionId,
+                facilityId = facilityId,
+                organizationId = organizationId,
+            )
+        )
+      } else {
+        eventPublisher.publishEvent(
+            AccessionPhotoAddedEvent(
+                filename = filename,
+                contentType = metadata.contentType,
+                fileId = fileId,
+                accessionId = accessionId,
+                facilityId = facilityId,
+                organizationId = organizationId,
+            )
+        )
+      }
+    }
 
     return fileId
   }
@@ -105,11 +151,26 @@ class PhotoRepository(
   fun deletePhoto(accessionId: AccessionId, filename: String) {
     requirePermissions { updateAccession(accessionId) }
 
+    val facilityId =
+        parentFetcher.getFacilityId(accessionId) ?: throw AccessionNotFoundException(accessionId)
+    val organizationId =
+        parentFetcher.getOrganizationId(accessionId)
+            ?: throw AccessionNotFoundException(accessionId)
+
     fetchFilesRows(accessionId, filename)
         .mapNotNull { it.id }
         .forEach { fileId ->
           accessionPhotosDao.deleteById(fileId)
           eventPublisher.publishEvent(FileReferenceDeletedEvent(fileId))
+          eventPublisher.publishEvent(
+              AccessionPhotoDeletedEvent(
+                  filename = filename,
+                  fileId = fileId,
+                  accessionId = accessionId,
+                  facilityId = facilityId,
+                  organizationId = organizationId,
+              )
+          )
         }
   }
 

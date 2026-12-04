@@ -1,7 +1,6 @@
 package com.terraformation.backend.accelerator.variables
 
 import com.terraformation.backend.RunsAsUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.TestEventPublisher
 import com.terraformation.backend.accelerator.model.ApplicationVariableValues
 import com.terraformation.backend.accelerator.model.PreScreenProjectType
@@ -9,7 +8,7 @@ import com.terraformation.backend.customer.model.SystemUser
 import com.terraformation.backend.customer.model.TerrawareUser
 import com.terraformation.backend.db.DatabaseTest
 import com.terraformation.backend.db.StableId
-import com.terraformation.backend.db.accelerator.CohortPhase
+import com.terraformation.backend.db.accelerator.AcceleratorPhase
 import com.terraformation.backend.db.default_schema.LandUseModelType
 import com.terraformation.backend.db.docprod.VariableId
 import com.terraformation.backend.db.docprod.VariableSelectOptionId
@@ -46,7 +45,7 @@ class ApplicationVariableValuesServiceTest : DatabaseTest(), RunsAsUser {
             variableTextsDao,
         ),
         VariableValueStore(
-            TestClock(),
+            clock,
             dslContext,
             TestEventPublisher(),
             variableImageValuesDao,
@@ -72,7 +71,7 @@ class ApplicationVariableValuesServiceTest : DatabaseTest(), RunsAsUser {
   fun setUp() {
     insertOrganization()
     insertProject()
-    insertModule(phase = CohortPhase.PreScreen)
+    insertModule(phase = AcceleratorPhase.PreScreen)
 
     variableIdsByStableId = setupStableIdVariables()
 

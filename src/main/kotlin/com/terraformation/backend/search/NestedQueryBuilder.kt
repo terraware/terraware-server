@@ -4,6 +4,7 @@ import com.terraformation.backend.search.field.AliasField
 import com.terraformation.backend.search.field.SearchField
 import com.terraformation.backend.search.table.AccessionsTable
 import com.terraformation.backend.util.MemoizedValue
+import kotlin.collections.distinctBy
 import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.Field
@@ -11,6 +12,7 @@ import org.jooq.OrderField
 import org.jooq.Record
 import org.jooq.Record1
 import org.jooq.RecordMapper
+import org.jooq.Result
 import org.jooq.Select
 import org.jooq.SelectConditionStep
 import org.jooq.SelectJoinStep
@@ -534,6 +536,8 @@ class NestedQueryBuilder(
      * `viabilityTests.viabilityTestResults`. Must be an absolute path.
      */
     private val prefix: SearchFieldPrefix,
+    /** Include the backing columns needed to render sort values with [SearchField.computeValue]. */
+    private val includeSortValues: Boolean = false,
 ) {
   /**
    * Conditions to include in this query's `WHERE` clause. This includes conditions that are
@@ -560,7 +564,7 @@ class NestedQueryBuilder(
    * example, if the caller asks for `viabilityTests_viabilityTestResults_recordingDate`, this set
    * will include both `viabilityTests` and `viabilityTestResults`.
    */
-  private val flattenedSublists = mutableSetOf<SublistField>()
+  private val flattenedSublists = mutableSetOf<ReferencedSublist>()
 
   /**
    * Zero-indexed position of each field in the `SELECT` clause. Both scalar and sublist fields are
@@ -591,6 +595,9 @@ class NestedQueryBuilder(
    */
   private val sortFieldPositions = mutableMapOf<String, Int>()
 
+  /** Positions of the backing columns needed to render sort fields. */
+  private val sortValuePositions = mutableMapOf<Field<*>, Int>()
+
   /**
    * Zero-indexed position that the next field that's added to the `SELECT` clause will have. Since
    * the `SELECT` clause can ultimately include a mix of raw columns and expressions (see
@@ -611,7 +618,7 @@ class NestedQueryBuilder(
    * scratch on each [toMultiset] call because jOOQ can potentially generate column and table
    * aliases and we don't want those to change from one [toMultiset] call to the next.
    */
-  private val renderedMultiset = MemoizedValue<Field<List<Map<String, Any>>?>>()
+  private val renderedMultiset = MemoizedValue<Field<Result<Record>?>>()
 
   /**
    * Includes a set of fields in the search results.
@@ -655,9 +662,14 @@ class NestedQueryBuilder(
    */
   fun toSelectQuery(distinct: Boolean = false): SelectSeekStepN<Record> {
     return renderedQuery.get {
+      val selectFields = getSelectFields()
+      val distinctFields = if (distinct) getDistinctFields() else emptyList()
       val select =
-          if (distinct) dslContext.selectDistinct(getSelectFields())
-          else dslContext.select(getSelectFields())
+          if (distinct) {
+            dslContext.select(selectFields).distinctOn(distinctFields)
+          } else {
+            dslContext.select(selectFields)
+          }
 
       val selectFrom = select.from(prefix.searchTable.fromTable)
       val selectWithParents = joinFlattenedSublists(selectFrom)
@@ -690,7 +702,16 @@ class NestedQueryBuilder(
             selectWithConditions
           }
 
-      selectWithVisibility.orderBy(getOrderBy(!distinct))
+      val orderBy = getOrderBy(!distinct)
+
+      if (distinct) {
+        dslContext
+            .select(DSL.asterisk())
+            .from(selectWithVisibility.orderBy(distinctFields + orderBy).asTable("distinct_values"))
+            .orderBy(orderBy)
+      } else {
+        selectWithVisibility.orderBy(orderBy)
+      }
     }
   }
 
@@ -719,13 +740,7 @@ class NestedQueryBuilder(
    * that `fetch` will return a list of `Map<String,Any>` instead of the default behavior which is
    * to return a list of `Record`.
    *
-   * It is also used as an
-   * [ad-hoc converter](https://www.jooq.org/doc/3.0/manual/sql-execution/fetching/ad-hoc-converter/)
-   * that's attached to the multisets that are generated for sublists. The same transformation
-   * happens: the result of the subquery inside the multiset is turned into `List<Map<String,Any>>`.
-   * The result of that conversion becomes the value of the multiset field in the parent query. See
-   * the jOOQ docs for a more detailed explanation of how ad-hoc converters and nested queries
-   * interact with each other.
+   * Child query builders apply the same conversion to the records in nested multisets.
    *
    * Returns null rather than an empty map if there were no values in any fields.
    */
@@ -747,7 +762,7 @@ class NestedQueryBuilder(
     val sublistsWithSelectFields = sublistQueryBuilders.filterValues { it.hasSelectFields() }
 
     sublistsWithSelectFields.forEach { (sublistName, queryBuilder) ->
-      val values: List<Map<String, Any>>? = record[getMultiset(sublistName)]
+      val values = record[getMultiset(sublistName)]?.mapNotNull(queryBuilder::convertToMap)
       val firstValue = values?.firstOrNull()
 
       if (firstValue != null) {
@@ -756,6 +771,29 @@ class NestedQueryBuilder(
     }
 
     return fieldValues.ifEmpty { null }
+  }
+
+  /** Returns the values of a list of sort fields. */
+  fun getSortValues(record: Record, fields: List<SearchSortField>): List<String?> {
+    return fields.map { getSortValue(record, it.field) }
+  }
+
+  private fun getSortValue(record: Record, fieldPath: SearchFieldPath): String? {
+    val relativeField = fieldPath.relativeTo(prefix)
+    return if (relativeField.isNested) {
+      val sublistName = getSublistName(relativeField)
+      val firstRecord = record[getMultiset(sublistName)]?.firstOrNull()
+      firstRecord?.let {
+        sublistQueryBuilders.getValue(sublistName).getSortValue(firstRecord, fieldPath)
+      }
+    } else {
+      val field = fieldPath.searchField
+      val fieldRecord = dslContext.newRecord(field.selectFields)
+      fieldRecord.fromArray(
+          *field.selectFields.map { record[sortValuePositions.getValue(it)] }.toTypedArray()
+      )
+      field.computeValue(fieldRecord)
+    }
   }
 
   /**
@@ -781,13 +819,9 @@ class NestedQueryBuilder(
   ) {
     val relativeField = fieldPath.relativeTo(prefix)
 
-    if (relativeField.searchField is AliasField && !relativeField.isNested) {
-      addFlattenedSublists(relativeField.searchField.targetPath.sublists)
-    }
+    addFlattenedSublists(relativeField)
 
     if (relativeField.isFlattened) {
-      addFlattenedSublists(relativeField.sublists)
-
       val searchField = fieldPath.searchField
       val fieldName = "$relativeField"
       scalarFields[fieldName] = searchField
@@ -821,15 +855,11 @@ class NestedQueryBuilder(
   private fun addSortField(sortField: SearchSortField) {
     val relativeField = sortField.field.relativeTo(prefix)
 
-    if (relativeField.searchField is AliasField && !relativeField.isNested) {
-      addFlattenedSublists(relativeField.searchField.targetPath.sublists)
-    }
+    addFlattenedSublists(relativeField)
 
     sortFields.add(sortField)
 
-    if (relativeField.isFlattened) {
-      addFlattenedSublists(relativeField.sublists)
-    } else if (relativeField.isNested) {
+    if (relativeField.isNested) {
       // If we are sorting by field "a.b", then sublist "a" needs to be sorted by "b".
       val sublistName = getSublistName(relativeField)
       getSublistQuery(relativeField).addSortField(sortField)
@@ -837,12 +867,24 @@ class NestedQueryBuilder(
     }
   }
 
-  private fun addFlattenedSublists(sublists: Collection<SublistField>) {
-    sublists.forEach { sublist ->
-      if (sublist.isFlattened) {
-        flattenedSublists.add(sublist)
+  private fun addFlattenedSublists(relativeField: SearchFieldPath) {
+    if (relativeField.isNested) {
+      return
+    }
+
+    val referencedSublists =
+        relativeField.prefix.referencedSublists() +
+            if (relativeField.searchField is AliasField) {
+              relativeField.searchField.targetPath.prefix.referencedSublists()
+            } else {
+              emptyList()
+            }
+
+    referencedSublists.forEach { referencedSublist ->
+      if (referencedSublist.sublist.isFlattened) {
+        flattenedSublists.add(referencedSublist)
       } else {
-        throw IllegalArgumentException("BUG! Sublist $sublist is not flattened")
+        throw IllegalArgumentException("BUG! Sublist ${referencedSublist.sublist} is not flattened")
       }
     }
   }
@@ -865,7 +907,8 @@ class NestedQueryBuilder(
     // Retrieve the sublist query builder by name if it exists. Create it if it doesn't exist. When
     // creating it, if searchCriteria is passed in, then add the filter to sublist query builder.
     return sublistQueryBuilders.computeIfAbsent(sublistName) {
-      val queryBuilder = NestedQueryBuilder(dslContext, prefix.withSublist(sublistName))
+      val queryBuilder =
+          NestedQueryBuilder(dslContext, prefix.withSublist(sublistName), includeSortValues)
       if (criteria != null) {
         queryBuilder.addCondition(
             filterResults(SearchFieldPrefix(relativeField.searchTable), criteria, true)
@@ -901,10 +944,17 @@ class NestedQueryBuilder(
    * rows the user is able to see, since inaccessible projects were filtered out already.
    */
   private fun joinFlattenedSublists(query: SelectJoinStep<Record>): SelectJoinStep<Record> {
-    return flattenedSublists.fold(query) { joinedQuery, sublist ->
+    return flattenedSublists.fold(query) { joinedQuery, (parentTable, sublist) ->
       val sublistVisibilityCondition = sublist.searchTable.conditionForVisibility()
       val joinWithForeignKey =
-          joinedQuery.leftJoin(sublist.searchTable.fromTable).on(sublist.conditionForMultiset)
+          joinedQuery
+              .leftJoin(sublist.searchTable.fromTable)
+              .on(
+                  sublist.getConditionForMultiset(
+                      parentTable.fromTable,
+                      sublist.searchTable.fromTable,
+                  )
+              )
       if (sublistVisibilityCondition != null) {
         joinWithForeignKey.and(sublistVisibilityCondition)
       } else {
@@ -921,9 +971,7 @@ class NestedQueryBuilder(
    *
    * @param includeDefaultFields Add a default set of fields to ensure that results are returned in
    *   a consistent order if the same query is run repeatedly and the caller didn't supply precise
-   *   enough sort criteria. This needs to be `false` if the caller is asking for distinct search
-   *   results, since a SQL `SELECT DISTINCT` query can't be ordered by fields that don't appear in
-   *   the select list.
+   *   enough sort criteria. Default fields are omitted for distinct-value queries.
    */
   private fun getOrderBy(includeDefaultFields: Boolean): List<OrderField<*>> {
     val orderByFields = sortFields.map { getOrderByField(it) }
@@ -976,8 +1024,8 @@ class NestedQueryBuilder(
 
   /**
    * Returns the list of fields to include in the `SELECT` clause of the query. This includes fields
-   * that should be returned to the caller in search results, and also, if this node is a sublist
-   * query, any fields that the parent query will need to be able to use in its `ORDER BY` clause.
+   * returned in search results, sort keys needed for parent queries, and columns used to render
+   * [getSortValues].
    */
   private fun getSelectFields(): List<Field<*>> {
     val fieldsInSelectOrder =
@@ -993,7 +1041,51 @@ class NestedQueryBuilder(
               }
             }
 
-    return fieldsInSelectOrder + getSortFieldsToExposeToParent()
+    val sortValueFields = getSortValueFields(fieldsInSelectOrder)
+    return fieldsInSelectOrder + sortValueFields + getSortFieldsToExposeToParent()
+  }
+
+  /**
+   * Selects the backing columns used by sort field formatters without including them in DISTINCT
+   * ON. Reuses selected columns and aliases extra columns to avoid ambiguous field lookups.
+   */
+  private fun getSortValueFields(selectedFields: List<Field<*>>): List<Field<*>> {
+    if (!includeSortValues) {
+      return emptyList()
+    }
+
+    return sortFields
+        .filter { !it.field.relativeTo(prefix).isNested }
+        .flatMap { it.field.searchField.selectFields }
+        .distinct()
+        .mapNotNull { field ->
+          val selectedPosition = selectedFields.indexOf(field)
+          if (selectedPosition >= 0) {
+            sortValuePositions[field] = selectedPosition
+            null
+          } else {
+            val position = nextSelectFieldPosition++
+            sortValuePositions[field] = position
+            field.`as`("sort_value_$position")
+          }
+        }
+  }
+
+  /**
+   * Returns the positions of result fields, excluding fields used only for sorting. Column
+   * positions let DISTINCT ON and ORDER BY reference the same expressions.
+   */
+  private fun getDistinctFields(): List<Field<Int>> {
+    return selectFieldPositions.flatMap { (name, position) ->
+      val scalarField = scalarFields[name]
+      if (scalarField != null) {
+        scalarField.selectFields.indices.map { DSL.inline(position + it + 1) }
+      } else if (sublistQueryBuilders[name]?.hasSelectFields() == true) {
+        listOf(DSL.inline(position + 1))
+      } else {
+        emptyList()
+      }
+    }
   }
 
   /**
@@ -1002,10 +1094,6 @@ class NestedQueryBuilder(
    */
   private fun getSortFieldsToExposeToParent(): List<Field<*>> {
     return sortFields
-        .filter {
-          val relativeField = it.field.relativeTo(prefix)
-          relativeField.isFlattened || !relativeField.isNested
-        }
         .distinctBy { it.field }
         .mapNotNull { sortField ->
           val field = sortField.field.searchField
@@ -1016,8 +1104,15 @@ class NestedQueryBuilder(
             // If we are selecting and sorting on an enum field, the sortable value will be a CASE
             // expression. We need to make that available in the multiset so the parent can order
             // by it.
-            val selectFieldIndex = selectFieldPositions[relativeName]
-            val orderByField = field.orderByField
+            val selectFieldIndex =
+                selectFieldPositions[relativeName]
+                    ?: if (!relativeField.isNested) sortValuePositions[field.orderByField] else null
+            val orderByField =
+                if (relativeField.isNested) {
+                  getOrderByFieldForSublist(sortField.field)
+                } else {
+                  field.orderByField
+                }
             if (
                 selectFieldIndex != null &&
                     field.selectFields.size == 1 &&
@@ -1026,8 +1121,9 @@ class NestedQueryBuilder(
               sortFieldPositions[relativeName] = selectFieldIndex
               null
             } else {
-              sortFieldPositions[relativeName] = nextSelectFieldPosition++
-              orderByField
+              val position = nextSelectFieldPosition++
+              sortFieldPositions[relativeName] = position
+              orderByField.`as`("sort_$position")
             }
           } else {
             null
@@ -1038,7 +1134,7 @@ class NestedQueryBuilder(
   /**
    * Returns the multiset field for a sublist query, rendering it if it hasn't been rendered before.
    */
-  private fun getMultiset(sublistName: String): Field<List<Map<String, Any>>?> {
+  private fun getMultiset(sublistName: String): Field<Result<Record>?> {
     val queryBuilder =
         sublistQueryBuilders[sublistName]
             ?: throw IllegalStateException("BUG! Sublist $sublistName not found")
@@ -1050,19 +1146,35 @@ class NestedQueryBuilder(
    * use [prefix] as part of its column alias; this is mostly for ease of debugging if a human needs
    * to look at the SQL.
    */
-  private fun toMultiset(): Field<List<Map<String, Any>>?> {
+  private fun toMultiset(): Field<Result<Record>?> {
     return renderedMultiset.get {
       if (isRoot()) {
         throw IllegalStateException("BUG! Root node should never be rendered as a multiset")
       }
 
-      val alias = "$prefix".replace('.', '_').lowercase() + "multiset"
+      // Use a human-readable alias for debugging if possible, but if the alias would exceed the
+      // maximum symbol length, replace the end of it with a hash.
+      val lengthLimit = 63
+      val fullAlias = "$prefix".replace('.', '_').lowercase() + "multiset"
+      val alias =
+          if (fullAlias.length <= lengthLimit) {
+            fullAlias
+          } else {
+            // 32-bit ints can be up to 10 digits long.
+            fullAlias.substring(0, lengthLimit - 10) + (fullAlias.hashCode() and 0x7fffffff)
+          }
 
-      prefix.sublistField?.conditionForMultiset?.let { addCondition(it) }
-
-      DSL.multiset(toSelectQuery()).`as`(alias).convertFrom { result ->
-        result.mapNotNull { record -> convertToMap(record) }
+      val sublistField = prefix.sublistField
+      if (sublistField != null) {
+        addCondition(
+            sublistField.getConditionForMultiset(
+                prefix.parent!!.searchTable.fromTable,
+                sublistField.searchTable.fromTable,
+            )
+        )
       }
+
+      DSL.multiset(toSelectQuery()).`as`(alias)
     }
   }
 
@@ -1170,7 +1282,7 @@ class NestedQueryBuilder(
             rootTable.inheritsVisibilityFrom?.let { conditionForVisibility(it) },
         )
 
-    val primaryKey = rootTable.primaryKey
+    val primaryKeyFields = rootTable.primaryKeyFields
 
     // the criteria for a sublist filter will already be in conditions instead of the secondary
     // table joins since the conditions don't need the table joined
@@ -1178,19 +1290,22 @@ class NestedQueryBuilder(
 
     val subquery =
         joinWithSecondaryTables(
-                DSL.select(primaryKey).from(rootTable.fromTable),
+                DSL.select(primaryKeyFields).from(rootTable.fromTable),
                 rootPrefix,
                 secondaryTablesCriteria,
             )
             .where(conditions)
 
-    // Ideally we'd preserve the type of the primary key column returned by the subquery, but that
-    // would require adding the primary key class as a type parameter in tons of places throughout
-    // the search code. (Try it if you're bored; you'll see it quickly spirals out of control!)
-    // The tiny amount of extra type safety we'd gain isn't worth the amount of boilerplate it'd
-    // require, especially since the primary key type isn't known at compile time anyway.
-    @Suppress("UNCHECKED_CAST")
-    return primaryKey.`in`(subquery as Select<Nothing>)
+    return if (primaryKeyFields.size > 1) {
+      DSL.row(primaryKeyFields).`in`(subquery)
+    } else {
+      // Ideally we'd preserve the type of the primary key column returned by the subquery, but that
+      // would require adding the primary key class as a type parameter in tons of places throughout
+      // the search code. (Try it if you're bored; you'll see it quickly spirals out of control!)
+      // The tiny amount of extra type safety we'd gain isn't worth the amount of boilerplate it'd
+      // require, especially since the primary key type isn't known at compile time anyway.
+      @Suppress("UNCHECKED_CAST") primaryKeyFields[0].`in`(subquery as Select<Nothing>)
+    }
   }
 
   /**
@@ -1212,7 +1327,8 @@ class NestedQueryBuilder(
       referencedTables: Set<SearchTable>,
       searchTable: SearchTable,
   ): SelectJoinStep<T> {
-    val inheritsVisibilityFrom = searchTable.inheritsVisibilityFrom ?: return query
+    val visibilitySublist = searchTable.visibilitySublist ?: return query
+    val inheritsVisibilityFrom = visibilitySublist.searchTable
 
     return if (inheritsVisibilityFrom in referencedTables) {
       // We've already joined with the next table in the chain, so no need to do it again. But we
@@ -1221,8 +1337,19 @@ class NestedQueryBuilder(
     } else {
       // The query doesn't already include the table we need to join with from this one in order to
       // evaluate visibility; join with it and then see if there are additional tables that also
+      // need to be joined.
+      val joinedQuery =
+          query
+              .join(inheritsVisibilityFrom.fromTable)
+              .on(
+                  visibilitySublist.getConditionForMultiset(
+                      searchTable.fromTable,
+                      inheritsVisibilityFrom.fromTable,
+                  )
+              )
+
       joinForVisibility(
-          searchTable.joinForVisibility(query),
+          joinedQuery,
           referencedTables + inheritsVisibilityFrom,
           inheritsVisibilityFrom,
       )
@@ -1251,12 +1378,19 @@ class NestedQueryBuilder(
       rootPrefix: SearchFieldPrefix,
       criteria: SearchNode,
   ): SelectJoinStep<T> {
-    val referencedSublists = criteria.referencedSublists().distinctBy { it.searchTable }
-    val referencedTables = referencedSublists.map { it.searchTable }.toSet()
+    val referencedSublists = criteria.referencedSublists().distinctBy { it.sublist.searchTable }
+    val referencedTables = referencedSublists.map { it.sublist.searchTable }.toSet()
 
     val joinedQuery =
-        referencedSublists.fold(selectFrom) { query, sublist ->
-          query.leftJoin(sublist.searchTable.fromTable).on(sublist.conditionForMultiset)
+        referencedSublists.fold(selectFrom) { query, (parentTable, sublist) ->
+          query
+              .leftJoin(sublist.searchTable.fromTable)
+              .on(
+                  sublist.getConditionForMultiset(
+                      parentTable.fromTable,
+                      sublist.searchTable.fromTable,
+                  )
+              )
         }
 
     return joinForVisibility(joinedQuery, referencedTables, rootPrefix.root)

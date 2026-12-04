@@ -20,9 +20,7 @@ import java.nio.file.NoSuchFileException
 import java.time.Clock
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.TimeoutException
 import javax.imageio.ImageIO
-import kotlin.io.path.Path
 import kotlin.io.path.nameWithoutExtension
 import net.coobird.thumbnailator.Thumbnails
 import net.coobird.thumbnailator.resizers.configurations.ScalingMode
@@ -66,7 +64,7 @@ class ThumbnailStore(
    * thumbnail eats a lot of memory, and we can run the server out of heap space if we try to
    * generate too many of them at once.
    */
-  private val semaphore = Semaphore(2)
+  private val semaphore = Semaphore(4)
 
   /**
    * How long to wait before giving up trying to generate a thumbnail and returning an error to the
@@ -260,7 +258,7 @@ class ThumbnailStore(
         log.debug("Maximum number of thumbnails already being generated; waiting for one to finish")
         if (!semaphore.tryAcquire(thumbnailTimeoutSecs, TimeUnit.SECONDS)) {
           log.error("Timed out waiting for thumbnail generation")
-          throw TimeoutException("No thumbnail generation capacity is available")
+          throw ThumbnailServiceBusyException(fileId)
         }
       }
 
@@ -392,7 +390,7 @@ class ThumbnailStore(
    * Thumbnails are currently always JPEG images, so the file extension is always `.jpg`.
    */
   private fun getThumbnailUrl(photoUrl: URI, width: Int, height: Int): URI {
-    val originalPath = Path(photoUrl.path)
+    val originalPath = fileStore.getPath(photoUrl)
     val originalFilename = originalPath.fileName
     val originalBaseName = originalFilename.nameWithoutExtension
     val thumbPath =

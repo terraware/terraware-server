@@ -1,6 +1,8 @@
 package com.terraformation.backend.api
 
 import com.terraformation.backend.db.default_schema.GlobalRole
+import com.terraformation.backend.file.MEDIA_TYPE_HEIC
+import com.terraformation.backend.file.MEDIA_TYPE_SVG
 import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.Encoding
 import io.swagger.v3.oas.annotations.media.Schema
@@ -61,6 +63,11 @@ annotation class FunderEndpoint
 annotation class InternalEndpoint
 
 @Retention(AnnotationRetention.RUNTIME)
+@Tag(name = "Public")
+@Target(AnnotationTarget.CLASS, AnnotationTarget.FUNCTION)
+annotation class PublicEndpoint
+
+@Retention(AnnotationRetention.RUNTIME)
 @Target(AnnotationTarget.ANNOTATION_CLASS, AnnotationTarget.FUNCTION)
 @ApiResponse(
     content =
@@ -82,6 +89,15 @@ annotation class ApiResponseSimpleError(
 annotation class ApiResponse200(
     @get:AliasFor(annotation = ApiResponse::class, attribute = "description")
     val description: String = "The requested operation succeeded."
+)
+
+@Retention(AnnotationRetention.RUNTIME)
+@Target(AnnotationTarget.FUNCTION)
+@ApiResponse(responseCode = "202")
+annotation class ApiResponse202(
+    @get:AliasFor(annotation = ApiResponse::class, attribute = "description")
+    val description: String =
+        "The requested resource is not available yet, but should become available later."
 )
 
 @Retention(AnnotationRetention.RUNTIME)
@@ -142,6 +158,14 @@ annotation class ApiResponse415(
 
 @Retention(AnnotationRetention.RUNTIME)
 @Target(AnnotationTarget.FUNCTION)
+@ApiResponseSimpleError(responseCode = "422")
+annotation class ApiResponse422(
+    @get:AliasFor(annotation = ApiResponse::class, attribute = "description")
+    val description: String = "The requested content could not be processed."
+)
+
+@Retention(AnnotationRetention.RUNTIME)
+@Target(AnnotationTarget.FUNCTION)
 @ApiResponse(
     responseCode = "200",
     content =
@@ -187,6 +211,15 @@ annotation class ApiResponse200Photo
 
 @Retention(AnnotationRetention.RUNTIME)
 @Target(AnnotationTarget.FUNCTION)
+@ApiResponse(
+    responseCode = "200",
+    description = "The image was successfully generated.",
+    content = [Content(schema = Schema(type = "string"), mediaType = MEDIA_TYPE_SVG)],
+)
+annotation class ApiResponse200Svg
+
+@Retention(AnnotationRetention.RUNTIME)
+@Target(AnnotationTarget.FUNCTION)
 @RequestBody(
     content =
         [
@@ -198,7 +231,7 @@ annotation class ApiResponse200Photo
                             contentType =
                                 "${MediaType.IMAGE_JPEG_VALUE}, " +
                                     "${MediaType.IMAGE_PNG_VALUE}, " +
-                                    "image/heic",
+                                    MEDIA_TYPE_HEIC,
                         )
                     ]
             )
@@ -208,5 +241,5 @@ annotation class RequestBodyPhotoFile
 
 /** Allows payload fields to have blank strings during deserialization */
 @Retention(AnnotationRetention.RUNTIME)
-@Target(AnnotationTarget.FIELD)
+@Target(AnnotationTarget.VALUE_PARAMETER)
 annotation class AllowBlankString

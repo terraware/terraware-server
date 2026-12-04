@@ -5,7 +5,6 @@ import com.terraformation.backend.customer.model.requirePermissions
 import com.terraformation.backend.db.EnumFromReferenceTable
 import com.terraformation.backend.db.ScientificNameExistsException
 import com.terraformation.backend.db.SpeciesNotFoundException
-import com.terraformation.backend.db.SpeciesProblemHasNoSuggestionException
 import com.terraformation.backend.db.SpeciesProblemNotFoundException
 import com.terraformation.backend.db.asNonNullable
 import com.terraformation.backend.db.default_schema.EcosystemType
@@ -13,9 +12,7 @@ import com.terraformation.backend.db.default_schema.GrowthForm
 import com.terraformation.backend.db.default_schema.OrganizationId
 import com.terraformation.backend.db.default_schema.PlantMaterialSourcingMethod
 import com.terraformation.backend.db.default_schema.SpeciesId
-import com.terraformation.backend.db.default_schema.SpeciesProblemField
 import com.terraformation.backend.db.default_schema.SpeciesProblemId
-import com.terraformation.backend.db.default_schema.SpeciesProblemType
 import com.terraformation.backend.db.default_schema.SuccessionalGroup
 import com.terraformation.backend.db.default_schema.tables.daos.SpeciesDao
 import com.terraformation.backend.db.default_schema.tables.daos.SpeciesEcosystemTypesDao
@@ -25,6 +22,7 @@ import com.terraformation.backend.db.default_schema.tables.pojos.SpeciesEcosyste
 import com.terraformation.backend.db.default_schema.tables.pojos.SpeciesGrowthFormsRow
 import com.terraformation.backend.db.default_schema.tables.pojos.SpeciesProblemsRow
 import com.terraformation.backend.db.default_schema.tables.pojos.SpeciesRow
+import com.terraformation.backend.db.default_schema.tables.references.PROJECT_SPECIES
 import com.terraformation.backend.db.default_schema.tables.references.SPECIES
 import com.terraformation.backend.db.default_schema.tables.references.SPECIES_ECOSYSTEM_TYPES
 import com.terraformation.backend.db.default_schema.tables.references.SPECIES_GROWTH_FORMS
@@ -43,7 +41,9 @@ import com.terraformation.backend.db.tracking.tables.references.RECORDED_PLANTS
 import com.terraformation.backend.db.tracking.tables.references.SUBSTRATA
 import com.terraformation.backend.log.perClassLogger
 import com.terraformation.backend.species.SpeciesService
+import com.terraformation.backend.species.event.SpeciesImportedEvent
 import com.terraformation.backend.species.model.ExistingSpeciesModel
+import com.terraformation.backend.species.model.ExistingSpeciesProjectModel
 import com.terraformation.backend.species.model.NewSpeciesModel
 import jakarta.inject.Named
 import java.time.Clock
@@ -53,6 +53,7 @@ import org.jooq.Field
 import org.jooq.TableField
 import org.jooq.TableRecord
 import org.jooq.impl.DSL
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.dao.DuplicateKeyException
 import org.springframework.security.access.AccessDeniedException
 
@@ -60,12 +61,38 @@ import org.springframework.security.access.AccessDeniedException
 class SpeciesStore(
     private val clock: Clock,
     private val dslContext: DSLContext,
+    private val eventPublisher: ApplicationEventPublisher,
     private val speciesDao: SpeciesDao,
     private val speciesEcosystemTypesDao: SpeciesEcosystemTypesDao,
     private val speciesGrowthFormsDao: SpeciesGrowthFormsDao,
     private val speciesProblemsDao: SpeciesProblemsDao,
 ) {
   private val log = perClassLogger()
+
+  private val projectSpeciesMultiset: Field<List<ExistingSpeciesProjectModel>> =
+      with(PROJECT_SPECIES) {
+        DSL.multiset(
+                DSL.select(
+                        CALCULATED_NATIVITY_DATASET_DATE,
+                        CALCULATED_NATIVITY_DATASET_TYPE_ID,
+                        CALCULATED_NATIVITY_ID,
+                        OVERRIDDEN_BY,
+                        OVERRIDDEN_JUSTIFICATION,
+                        OVERRIDDEN_NATIVITY_ID,
+                        OVERRIDDEN_TIME,
+                        PENDING_NATIVITY_DATASET_DATE,
+                        PENDING_NATIVITY_DATASET_TYPE_ID,
+                        PENDING_NATIVITY_ID,
+                        PROJECT_ID,
+                    )
+                    .from(PROJECT_SPECIES)
+                    .where(SPECIES_ID.eq(SPECIES.ID))
+                    .orderBy(PROJECT_ID)
+            )
+            .convertFrom { result ->
+              result.map { record -> ExistingSpeciesProjectModel.of(record) }
+            }
+      }
 
   private val speciesEcosystemTypesMultiset: Field<Set<EcosystemType>> =
       DSL.multiset(
@@ -149,6 +176,7 @@ class SpeciesStore(
     return dslContext
         .select(
             SPECIES.asterisk(),
+            projectSpeciesMultiset,
             speciesEcosystemTypesMultiset,
             speciesGrowthFormsMultiset,
             speciesPlantMaterialSourcingMethodsMultiset,
@@ -163,9 +191,33 @@ class SpeciesStore(
               speciesEcosystemTypesMultiset,
               speciesGrowthFormsMultiset,
               speciesPlantMaterialSourcingMethodsMultiset,
+              projectSpeciesMultiset,
               speciesSuccessionalGroupsMultiset,
           )
         } ?: throw SpeciesNotFoundException(speciesId)
+  }
+
+  /**
+   * Returns the scientific names of the species with the given IDs. Species that are deleted or
+   * that belong to other organizations are omitted.
+   */
+  fun fetchScientificNames(
+      organizationId: OrganizationId,
+      speciesIds: Collection<SpeciesId>,
+  ): Map<SpeciesId, String> {
+    requirePermissions { readOrganization(organizationId) }
+
+    if (speciesIds.isEmpty()) {
+      return emptyMap()
+    }
+
+    return dslContext
+        .select(SPECIES.ID, SPECIES.SCIENTIFIC_NAME)
+        .from(SPECIES)
+        .where(SPECIES.ID.`in`(speciesIds))
+        .and(SPECIES.ORGANIZATION_ID.eq(organizationId))
+        .and(SPECIES.DELETED_TIME.isNull)
+        .fetchMap(SPECIES.ID.asNonNullable(), SPECIES.SCIENTIFIC_NAME.asNonNullable())
   }
 
   fun fetchSpeciesByPlantingSiteId(plantingSiteId: PlantingSiteId): List<ExistingSpeciesModel> {
@@ -174,6 +226,7 @@ class SpeciesStore(
     return dslContext
         .select(
             SPECIES.asterisk(),
+            projectSpeciesMultiset,
             speciesEcosystemTypesMultiset,
             speciesGrowthFormsMultiset,
             speciesPlantMaterialSourcingMethodsMultiset,
@@ -194,6 +247,7 @@ class SpeciesStore(
               speciesEcosystemTypesMultiset,
               speciesGrowthFormsMultiset,
               speciesPlantMaterialSourcingMethodsMultiset,
+              projectSpeciesMultiset,
               speciesSuccessionalGroupsMultiset,
           )
         }
@@ -213,6 +267,7 @@ class SpeciesStore(
     return dslContext
         .select(
             SPECIES.asterisk(),
+            projectSpeciesMultiset,
             speciesEcosystemTypesMultiset,
             speciesGrowthFormsMultiset,
             speciesPlantMaterialSourcingMethodsMultiset,
@@ -248,6 +303,7 @@ class SpeciesStore(
               speciesEcosystemTypesMultiset,
               speciesGrowthFormsMultiset,
               speciesPlantMaterialSourcingMethodsMultiset,
+              projectSpeciesMultiset,
               speciesSuccessionalGroupsMultiset,
           )
         }
@@ -281,6 +337,7 @@ class SpeciesStore(
     return dslContext
         .select(
             SPECIES.asterisk(),
+            projectSpeciesMultiset,
             speciesEcosystemTypesMultiset,
             speciesGrowthFormsMultiset,
             speciesPlantMaterialSourcingMethodsMultiset,
@@ -297,6 +354,7 @@ class SpeciesStore(
               speciesEcosystemTypesMultiset,
               speciesGrowthFormsMultiset,
               speciesPlantMaterialSourcingMethodsMultiset,
+              projectSpeciesMultiset,
               speciesSuccessionalGroupsMultiset,
           )
         }
@@ -310,6 +368,14 @@ class SpeciesStore(
             .from(SPECIES)
             .where(SPECIES.ID.eq(speciesId))
             .and(DSL.or(usedInAccessions, usedInBatches, usedInObservations, usedInPlantings)),
+    )
+  }
+
+  fun exists(organizationId: OrganizationId, scientificName: String): Boolean {
+    return dslContext.fetchExists(
+        SPECIES,
+        SPECIES.ORGANIZATION_ID.eq(organizationId),
+        SPECIES.SCIENTIFIC_NAME.eq(scientificName),
     )
   }
 
@@ -388,6 +454,8 @@ class SpeciesStore(
       val rowWithNewValues =
           existingRow.copy(
               averageWoodDensity = model.averageWoodDensity,
+              commonNameDatasetDate = model.commonNameSource?.datasetDate,
+              commonNameDatasetTypeId = model.commonNameSource?.datasetType,
               commonName = model.commonName,
               conservationCategoryId = model.conservationCategory,
               dbhSource = model.dbhSource,
@@ -396,6 +464,8 @@ class SpeciesStore(
               deletedTime = null,
               ecologicalRoleKnown = model.ecologicalRoleKnown,
               familyName = model.familyName,
+              familyNameDatasetDate = model.familyNameSource?.datasetDate,
+              familyNameDatasetTypeId = model.familyNameSource?.datasetType,
               heightAtMaturitySource = model.heightAtMaturitySource,
               heightAtMaturityValue = model.heightAtMaturityValue,
               localUsesKnown = model.localUsesKnown,
@@ -422,6 +492,8 @@ class SpeciesStore(
               averageWoodDensity = model.averageWoodDensity,
               checkedTime = null,
               commonName = model.commonName,
+              commonNameDatasetDate = model.commonNameSource?.datasetDate,
+              commonNameDatasetTypeId = model.commonNameSource?.datasetType,
               conservationCategoryId = model.conservationCategory,
               createdBy = currentUser().userId,
               createdTime = clock.instant(),
@@ -429,6 +501,8 @@ class SpeciesStore(
               dbhValue = model.dbhValue,
               ecologicalRoleKnown = model.ecologicalRoleKnown,
               familyName = model.familyName,
+              familyNameDatasetDate = model.familyNameSource?.datasetDate,
+              familyNameDatasetTypeId = model.familyNameSource?.datasetType,
               heightAtMaturitySource = model.heightAtMaturitySource,
               heightAtMaturityValue = model.heightAtMaturityValue,
               initialScientificName = model.scientificName,
@@ -520,11 +594,15 @@ class SpeciesStore(
                 .update(SPECIES)
                 .set(AVERAGE_WOOD_DENSITY, model.averageWoodDensity)
                 .set(COMMON_NAME, model.commonName)
+                .set(COMMON_NAME_DATASET_DATE, model.commonNameSource?.datasetDate)
+                .set(COMMON_NAME_DATASET_TYPE_ID, model.commonNameSource?.datasetType)
                 .set(CONSERVATION_CATEGORY_ID, model.conservationCategory)
                 .set(DBH_SOURCE, model.dbhSource)
                 .set(DBH_VALUE, model.dbhValue)
                 .set(ECOLOGICAL_ROLE_KNOWN, model.ecologicalRoleKnown)
                 .set(FAMILY_NAME, model.familyName)
+                .set(FAMILY_NAME_DATASET_DATE, model.familyNameSource?.datasetDate)
+                .set(FAMILY_NAME_DATASET_TYPE_ID, model.familyNameSource?.datasetType)
                 .set(HEIGHT_AT_MATURITY_SOURCE, model.heightAtMaturitySource)
                 .set(HEIGHT_AT_MATURITY_VALUE, model.heightAtMaturityValue)
                 .set(LOCAL_USES_KNOWN, model.localUsesKnown)
@@ -559,9 +637,14 @@ class SpeciesStore(
       val existingIdByCurrentName = existingByCurrentName?.get(ID)
 
       if (existingIdByCurrentName != null) {
-        if (overwriteExisting || existingByCurrentName[DELETED_TIME] != null) {
+        val wasDeleted = existingByCurrentName[DELETED_TIME] != null
+        if (overwriteExisting || wasDeleted) {
           updateExisting(existingIdByCurrentName)
+          removeCollidingSuggestedNames(model.organizationId, model.scientificName)
         }
+        eventPublisher.publishEvent(
+            SpeciesImportedEvent(alreadyExisted = !wasDeleted, existingIdByCurrentName)
+        )
         existingIdByCurrentName
       } else {
         val existingIdByInitialName =
@@ -581,6 +664,8 @@ class SpeciesStore(
                   .set(INITIAL_SCIENTIFIC_NAME, model.scientificName)
                   .set(AVERAGE_WOOD_DENSITY, model.averageWoodDensity)
                   .set(COMMON_NAME, model.commonName)
+                  .set(COMMON_NAME_DATASET_DATE, model.commonNameSource?.datasetDate)
+                  .set(COMMON_NAME_DATASET_TYPE_ID, model.commonNameSource?.datasetType)
                   .set(CONSERVATION_CATEGORY_ID, model.conservationCategory)
                   .set(CREATED_BY, currentUser().userId)
                   .set(CREATED_TIME, clock.instant())
@@ -588,6 +673,8 @@ class SpeciesStore(
                   .set(DBH_VALUE, model.dbhValue)
                   .set(ECOLOGICAL_ROLE_KNOWN, model.ecologicalRoleKnown)
                   .set(FAMILY_NAME, model.familyName)
+                  .set(FAMILY_NAME_DATASET_DATE, model.familyNameSource?.datasetDate)
+                  .set(FAMILY_NAME_DATASET_TYPE_ID, model.familyNameSource?.datasetType)
                   .set(HEIGHT_AT_MATURITY_SOURCE, model.heightAtMaturitySource)
                   .set(HEIGHT_AT_MATURITY_VALUE, model.heightAtMaturityValue)
                   .set(LOCAL_USES_KNOWN, model.localUsesKnown)
@@ -606,12 +693,20 @@ class SpeciesStore(
           updateGrowthForms(newSpeciesId, model.growthForms)
           updatePlantMaterialSourcingMethods(newSpeciesId, model.plantMaterialSourcingMethods)
           updateSuccessionalGroups(newSpeciesId, model.successionalGroups)
+          removeCollidingSuggestedNames(model.organizationId, model.scientificName)
+
+          eventPublisher.publishEvent(
+              SpeciesImportedEvent(alreadyExisted = false, speciesId = newSpeciesId)
+          )
 
           newSpeciesId
         } else {
           if (overwriteExisting) {
             updateExisting(existingIdByInitialName)
           }
+          eventPublisher.publishEvent(
+              SpeciesImportedEvent(alreadyExisted = true, speciesId = existingIdByInitialName)
+          )
           existingIdByInitialName
         }
       }
@@ -635,6 +730,8 @@ class SpeciesStore(
         existing.copy(
             averageWoodDensity = model.averageWoodDensity,
             commonName = model.commonName,
+            commonNameDatasetDate = model.commonNameSource?.datasetDate,
+            commonNameDatasetTypeId = model.commonNameSource?.datasetType,
             conservationCategoryId = model.conservationCategory,
             dbhSource = model.dbhSource,
             dbhValue = model.dbhValue,
@@ -642,6 +739,8 @@ class SpeciesStore(
             deletedTime = null,
             ecologicalRoleKnown = model.ecologicalRoleKnown,
             familyName = model.familyName,
+            familyNameDatasetDate = model.familyNameSource?.datasetDate,
+            familyNameDatasetTypeId = model.familyNameSource?.datasetType,
             heightAtMaturitySource = model.heightAtMaturitySource,
             heightAtMaturityValue = model.heightAtMaturityValue,
             localUsesKnown = model.localUsesKnown,
@@ -801,8 +900,9 @@ class SpeciesStore(
   fun updateProblems(speciesId: SpeciesId, problems: Collection<SpeciesProblemsRow>) {
     requirePermissions { updateSpecies(speciesId) }
 
-    val problemsWithMetadata =
-        problems.map { it.copy(speciesId = speciesId, createdTime = clock.instant()) }
+    val problemsWithMetadata = problems.map {
+      it.copy(speciesId = speciesId, createdTime = clock.instant())
+    }
 
     dslContext.transaction { _ ->
       dslContext
@@ -820,39 +920,19 @@ class SpeciesStore(
     }
   }
 
-  fun acceptProblemSuggestion(problemId: SpeciesProblemId): ExistingSpeciesModel {
-    val problem = fetchProblemById(problemId)
-    val speciesId = problem.speciesId ?: throw SpeciesProblemNotFoundException(problemId)
-    val existingSpecies = fetchSpeciesById(speciesId)
-
-    val fieldId = problem.fieldId ?: throw IllegalStateException("Species problem had no field")
-    val typeId = problem.typeId ?: throw IllegalStateException("Species problem had no type")
-
-    val correctedSpecies =
-        when (typeId) {
-          SpeciesProblemType.NameNotFound -> throw SpeciesProblemHasNoSuggestionException(problemId)
-          SpeciesProblemType.NameIsSynonym,
-          SpeciesProblemType.NameMisspelled -> {
-            // Only one field defined right now but use a "when" so this will break the build if
-            // we add a second field and forget to handle it here.
-            when (fieldId) {
-              SpeciesProblemField.ScientificName ->
-                  existingSpecies.copy(scientificName = problem.suggestedValue!!)
-            }
-          }
-        }
-
-    return try {
-      dslContext.transactionResult { _ ->
-        deleteProblem(problemId)
-        updateSpecies(correctedSpecies)
-      }
-    } catch (e: DuplicateKeyException) {
-      if (fieldId == SpeciesProblemField.ScientificName) {
-        throw ScientificNameExistsException(problem.suggestedValue)
-      } else {
-        throw e
-      }
+  fun removeCollidingSuggestedNames(organizationId: OrganizationId, scientificName: String) {
+    with(SPECIES_PROBLEMS) {
+      dslContext
+          .deleteFrom(SPECIES_PROBLEMS)
+          .where(
+              SPECIES_ID.`in`(
+                  DSL.select(SPECIES.ID)
+                      .from(SPECIES)
+                      .where(SPECIES.ORGANIZATION_ID.eq(organizationId))
+              )
+          )
+          .and(SUGGESTED_VALUE.eq(scientificName))
+          .execute()
     }
   }
 }

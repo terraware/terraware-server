@@ -10,7 +10,6 @@ import com.terraformation.backend.search.SearchTable
 import com.terraformation.backend.search.SublistField
 import com.terraformation.backend.search.field.SearchField
 import org.jooq.Record
-import org.jooq.SelectJoinStep
 import org.jooq.TableField
 
 class RecordedTreesTable(private val tables: SearchTables) : SearchTable() {
@@ -22,19 +21,23 @@ class RecordedTreesTable(private val tables: SearchTables) : SearchTable() {
       listOf(
           observationBiomassSpecies.asSingleValueSublist(
               "biomassSpecies",
-              RECORDED_TREES.BIOMASS_SPECIES_ID.eq(OBSERVATION_BIOMASS_SPECIES.ID),
+              RECORDED_TREES.BIOMASS_SPECIES_ID,
+              OBSERVATION_BIOMASS_SPECIES.ID,
           ),
           monitoringPlots.asSingleValueSublist(
               "monitoringPlot",
-              RECORDED_TREES.MONITORING_PLOT_ID.eq(MONITORING_PLOTS.ID),
+              RECORDED_TREES.MONITORING_PLOT_ID,
+              MONITORING_PLOTS.ID,
           ),
           observationPlots.asSingleValueSublist(
               "observationPlot",
-              RECORDED_TREES.OBSERVATION_PLOT_ID.eq(OBSERVATION_PLOTS.OBSERVATION_PLOT_ID),
+              RECORDED_TREES.OBSERVATION_PLOT_ID,
+              OBSERVATION_PLOTS.OBSERVATION_PLOT_ID,
           ),
           observations.asSingleValueSublist(
               "observation",
-              RECORDED_TREES.OBSERVATION_ID.eq(OBSERVATIONS.ID),
+              RECORDED_TREES.OBSERVATION_ID,
+              OBSERVATIONS.ID,
           ),
       )
     }
@@ -42,6 +45,7 @@ class RecordedTreesTable(private val tables: SearchTables) : SearchTable() {
 
   override val fields: List<SearchField> =
       listOf(
+          bigDecimalField("boleHeight", RECORDED_TREES.BOLE_HEIGHT_M),
           textField("description", RECORDED_TREES.DESCRIPTION),
           bigDecimalField("diameterAtBreastHeight", RECORDED_TREES.DIAMETER_AT_BREAST_HEIGHT_CM),
           enumField("growthForm", RECORDED_TREES.TREE_GROWTH_FORM_ID),
@@ -50,14 +54,11 @@ class RecordedTreesTable(private val tables: SearchTables) : SearchTable() {
           booleanField("isDead", RECORDED_TREES.IS_DEAD),
           bigDecimalField("pointOfMeasurement", RECORDED_TREES.POINT_OF_MEASUREMENT_M),
           integerField("shrubDiameter", RECORDED_TREES.SHRUB_DIAMETER_CM),
+          integerField("treeCrownDiameter", RECORDED_TREES.TREE_CROWN_DIAMETER_CM),
           integerField("treeNumber", RECORDED_TREES.TREE_NUMBER),
           integerField("trunkNumber", RECORDED_TREES.TRUNK_NUMBER),
       )
 
-  override val inheritsVisibilityFrom: SearchTable
-    get() = tables.observations
-
-  override fun <T : Record> joinForVisibility(query: SelectJoinStep<T>): SelectJoinStep<T> {
-    return query.join(OBSERVATIONS).on(RECORDED_TREES.OBSERVATION_ID.eq(OBSERVATIONS.ID))
-  }
+  override val visibilitySublistName: String
+    get() = "observation"
 }

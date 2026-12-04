@@ -4,7 +4,6 @@ import com.terraformation.backend.auth.CurrentUserHolder
 import com.terraformation.backend.auth.currentUser
 import com.terraformation.backend.db.accelerator.ActivityId
 import com.terraformation.backend.db.accelerator.ApplicationId
-import com.terraformation.backend.db.accelerator.CohortId
 import com.terraformation.backend.db.accelerator.DeliverableId
 import com.terraformation.backend.db.accelerator.EventId
 import com.terraformation.backend.db.accelerator.ModuleId
@@ -16,6 +15,7 @@ import com.terraformation.backend.db.default_schema.AutomationId
 import com.terraformation.backend.db.default_schema.DeviceId
 import com.terraformation.backend.db.default_schema.DeviceManagerId
 import com.terraformation.backend.db.default_schema.FacilityId
+import com.terraformation.backend.db.default_schema.FileBatchId
 import com.terraformation.backend.db.default_schema.GlobalRole
 import com.terraformation.backend.db.default_schema.NotificationId
 import com.terraformation.backend.db.default_schema.OrganizationId
@@ -27,6 +27,7 @@ import com.terraformation.backend.db.default_schema.SubLocationId
 import com.terraformation.backend.db.default_schema.UploadId
 import com.terraformation.backend.db.default_schema.UserId
 import com.terraformation.backend.db.default_schema.UserType
+import com.terraformation.backend.db.default_schema.WithdrawalCustomPurposeId
 import com.terraformation.backend.db.docprod.DocumentId
 import com.terraformation.backend.db.funder.FundingEntityId
 import com.terraformation.backend.db.nursery.BatchId
@@ -38,6 +39,7 @@ import com.terraformation.backend.db.tracking.DraftPlantingSiteId
 import com.terraformation.backend.db.tracking.MonitoringPlotId
 import com.terraformation.backend.db.tracking.ObservationId
 import com.terraformation.backend.db.tracking.PlantingId
+import com.terraformation.backend.db.tracking.PlantingSeasonId
 import com.terraformation.backend.db.tracking.PlantingSiteId
 import com.terraformation.backend.db.tracking.StratumId
 import com.terraformation.backend.db.tracking.SubstratumId
@@ -105,9 +107,6 @@ interface TerrawareUser : Principal, UserDetails {
 
   val locale: Locale?
     get() = Locale.ENGLISH
-
-  val emailNotificationsEnabled: Boolean
-    get() = true
 
   /**
    * The user's Keycloak ID, if any. Null if this is an internal pseudo-user or if this user has
@@ -222,8 +221,6 @@ interface TerrawareUser : Principal, UserDetails {
 
   fun canAddAnyOrganizationUser(): Boolean = defaultPermission
 
-  fun canAddCohortProject(cohortId: CohortId, projectId: ProjectId): Boolean = defaultPermission
-
   fun canAddOrganizationUser(organizationId: OrganizationId): Boolean = defaultPermission
 
   fun canAddTerraformationContact(organizationId: OrganizationId): Boolean = defaultPermission
@@ -241,10 +238,6 @@ interface TerrawareUser : Principal, UserDetails {
   fun canCreateAutomation(facilityId: FacilityId): Boolean = defaultPermission
 
   fun canCreateBatch(facilityId: FacilityId): Boolean = defaultPermission
-
-  fun canCreateCohort(): Boolean = defaultPermission
-
-  fun canCreateCohortModule(): Boolean = defaultPermission
 
   fun canCreateDelivery(plantingSiteId: PlantingSiteId): Boolean = defaultPermission
 
@@ -266,9 +259,11 @@ interface TerrawareUser : Principal, UserDetails {
 
   fun canCreateObservation(plantingSiteId: PlantingSiteId): Boolean = defaultPermission
 
-  fun canCreateParticipant(): Boolean = defaultPermission
+  fun canCreateOrganizationMedia(organizationId: OrganizationId): Boolean = defaultPermission
 
   fun canCreateParticipantProjectSpecies(projectId: ProjectId): Boolean = defaultPermission
+
+  fun canCreatePlantingSeason(plantingSiteId: PlantingSiteId): Boolean = defaultPermission
 
   fun canCreatePlantingSite(organizationId: OrganizationId): Boolean = defaultPermission
 
@@ -288,6 +283,8 @@ interface TerrawareUser : Principal, UserDetails {
 
   fun canCreateVariableManifest(): Boolean = defaultPermission
 
+  fun canCreateWithdrawalCustomPurpose(organizationId: OrganizationId): Boolean = defaultPermission
+
   fun canCreateWithdrawalPhoto(withdrawalId: WithdrawalId): Boolean = defaultPermission
 
   fun canDeleteAccession(accessionId: AccessionId): Boolean = defaultPermission
@@ -298,10 +295,6 @@ interface TerrawareUser : Principal, UserDetails {
 
   fun canDeleteBatch(batchId: BatchId): Boolean = defaultPermission
 
-  fun canDeleteCohort(cohortId: CohortId): Boolean = defaultPermission
-
-  fun canDeleteCohortProject(cohortId: CohortId, projectId: ProjectId): Boolean = defaultPermission
-
   fun canDeleteDraftPlantingSite(draftPlantingSiteId: DraftPlantingSiteId): Boolean =
       defaultPermission
 
@@ -311,9 +304,13 @@ interface TerrawareUser : Principal, UserDetails {
 
   fun canDeleteOrganization(organizationId: OrganizationId): Boolean = defaultPermission
 
+  fun canDeleteOrganizationMedia(organizationId: OrganizationId): Boolean = defaultPermission
+
   fun canDeleteParticipantProjectSpecies(
       participantProjectSpeciesId: ParticipantProjectSpeciesId
   ): Boolean = defaultPermission
+
+  fun canDeletePlantingSeason(plantingSeasonId: PlantingSeasonId): Boolean = defaultPermission
 
   fun canDeletePlantingSite(plantingSiteId: PlantingSiteId): Boolean = defaultPermission
 
@@ -332,6 +329,8 @@ interface TerrawareUser : Principal, UserDetails {
   fun canDeleteUpload(uploadId: UploadId): Boolean = defaultPermission
 
   fun canDeleteUsers(): Boolean = defaultPermission
+
+  fun canFinishUploadingFileBatch(fileBatchId: FileBatchId): Boolean = defaultPermission
 
   fun canImportGlobalSpeciesData(): Boolean = defaultPermission
 
@@ -371,6 +370,8 @@ interface TerrawareUser : Principal, UserDetails {
 
   fun canManageObservation(observationId: ObservationId): Boolean = defaultPermission
 
+  fun canManageProjectIndicators(projectId: ProjectId): Boolean = defaultPermission
+
   fun canManageProjectReportConfigs(): Boolean = defaultPermission
 
   fun canMovePlantingSiteToAnyOrg(plantingSiteId: PlantingSiteId): Boolean = defaultPermission
@@ -396,12 +397,6 @@ interface TerrawareUser : Principal, UserDetails {
   fun canReadAutomation(automationId: AutomationId): Boolean = defaultPermission
 
   fun canReadBatch(batchId: BatchId): Boolean = defaultPermission
-
-  fun canReadCohort(cohortId: CohortId): Boolean = defaultPermission
-
-  fun canReadCohortProjects(cohortId: CohortId): Boolean = defaultPermission
-
-  fun canReadCohorts(): Boolean = defaultPermission
 
   fun canReadCurrentDisclaimer(): Boolean = defaultPermission
 
@@ -452,6 +447,8 @@ interface TerrawareUser : Principal, UserDetails {
 
   fun canReadOrganizationFeatures(organizationId: OrganizationId): Boolean = defaultPermission
 
+  fun canReadOrganizationMedia(organizationId: OrganizationId): Boolean = defaultPermission
+
   fun canReadOrganizationUser(organizationId: OrganizationId, userId: UserId): Boolean =
       defaultPermission
 
@@ -460,6 +457,8 @@ interface TerrawareUser : Principal, UserDetails {
   ): Boolean = defaultPermission
 
   fun canReadPlanting(plantingId: PlantingId): Boolean = defaultPermission
+
+  fun canReadPlantingSeason(plantingSeasonId: PlantingSeasonId): Boolean = defaultPermission
 
   fun canReadPlantingSite(plantingSiteId: PlantingSiteId): Boolean = defaultPermission
 
@@ -471,9 +470,13 @@ interface TerrawareUser : Principal, UserDetails {
 
   fun canReadProjectDeliverables(projectId: ProjectId): Boolean = defaultPermission
 
+  fun canReadProjectIndicators(projectId: ProjectId): Boolean = defaultPermission
+
   fun canReadProjectModules(projectId: ProjectId): Boolean = defaultPermission
 
-  fun canReadProjectReportConfigs(): Boolean = defaultPermission
+  fun canReadProjectReportConfigs(projectId: ProjectId? = null): Boolean = defaultPermission
+
+  fun canReadProjectReports(projectId: ProjectId): Boolean = defaultPermission
 
   fun canReadProjectScores(projectId: ProjectId): Boolean = defaultPermission
 
@@ -516,6 +519,8 @@ interface TerrawareUser : Principal, UserDetails {
   fun canReadViabilityTest(viabilityTestId: ViabilityTestId): Boolean = defaultPermission
 
   fun canReadWithdrawal(withdrawalId: WithdrawalId): Boolean = defaultPermission
+
+  fun canReadWithdrawalCustomPurposes(organizationId: OrganizationId): Boolean = defaultPermission
 
   fun canRegenerateAllDeviceManagerTokens(): Boolean = defaultPermission
 
@@ -566,8 +571,6 @@ interface TerrawareUser : Principal, UserDetails {
 
   fun canUpdateBatch(batchId: BatchId): Boolean = defaultPermission
 
-  fun canUpdateCohort(cohortId: CohortId): Boolean = defaultPermission
-
   fun canUpdateDefaultVoters(): Boolean = defaultPermission
 
   fun canUpdateDelivery(deliveryId: DeliveryId): Boolean = defaultPermission
@@ -609,15 +612,23 @@ interface TerrawareUser : Principal, UserDetails {
 
   fun canUpdateOrganization(organizationId: OrganizationId): Boolean = defaultPermission
 
+  fun canUpdateOrganizationLocation(organizationId: OrganizationId): Boolean = defaultPermission
+
+  fun canUpdateOrganizationMedia(organizationId: OrganizationId): Boolean = defaultPermission
+
   fun canUpdateParticipantProjectSpecies(
       participantProjectSpeciesId: ParticipantProjectSpeciesId
   ): Boolean = defaultPermission
+
+  fun canUpdatePlantingSeason(plantingSeasonId: PlantingSeasonId): Boolean = defaultPermission
 
   fun canUpdatePlantingSite(plantingSiteId: PlantingSiteId): Boolean = defaultPermission
 
   fun canUpdatePlantingSiteProject(plantingSiteId: PlantingSiteId): Boolean = defaultPermission
 
   fun canUpdateProject(projectId: ProjectId): Boolean = defaultPermission
+
+  fun canUpdateProjectLocation(projectId: ProjectId): Boolean = defaultPermission
 
   fun canUpdateProjectAcceleratorDetails(projectId: ProjectId): Boolean = defaultPermission
 
@@ -657,6 +668,9 @@ interface TerrawareUser : Principal, UserDetails {
   fun canUpdateUpload(uploadId: UploadId): Boolean = defaultPermission
 
   fun canUpdateUserInternalInterests(userId: UserId): Boolean = defaultPermission
+
+  fun canUpdateWithdrawalCustomPurpose(customPurposeId: WithdrawalCustomPurposeId): Boolean =
+      defaultPermission
 
   fun canUploadPhoto(accessionId: AccessionId): Boolean = defaultPermission
 

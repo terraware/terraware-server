@@ -1,17 +1,19 @@
 package com.terraformation.backend.tracking
 
 import com.terraformation.backend.RunsAsUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.TestEventPublisher
 import com.terraformation.backend.TestSingletons
 import com.terraformation.backend.assertIsEventListener
-import com.terraformation.backend.customer.db.ParentStore
+import com.terraformation.backend.customer.db.ParentFetcher
 import com.terraformation.backend.customer.event.OrganizationTimeZoneChangedEvent
 import com.terraformation.backend.customer.event.PlantingSiteTimeZoneChangedEvent
 import com.terraformation.backend.db.DatabaseTest
+import com.terraformation.backend.db.EntityLocker
 import com.terraformation.backend.db.IdentifierGenerator
 import com.terraformation.backend.db.PlantingSiteInUseException
 import com.terraformation.backend.db.default_schema.FacilityType
+import com.terraformation.backend.db.tracking.PlantingSiteHistoryId
+import com.terraformation.backend.db.tracking.PlantingSiteId
 import com.terraformation.backend.db.tracking.tables.records.StratumPopulationsRecord
 import com.terraformation.backend.db.tracking.tables.references.SUBSTRATUM_POPULATIONS
 import com.terraformation.backend.mockUser
@@ -19,15 +21,16 @@ import com.terraformation.backend.tracking.db.DeliveryStore
 import com.terraformation.backend.tracking.db.PlantingSiteNotFoundException
 import com.terraformation.backend.tracking.db.PlantingSiteStore
 import com.terraformation.backend.tracking.edit.PlantingSiteEdit
+import com.terraformation.backend.tracking.event.PlantingSiteHistoryCreatedEvent
 import com.terraformation.backend.tracking.event.PlantingSiteMapEditedEvent
 import com.terraformation.backend.tracking.model.PlantingSiteDepth
 import com.terraformation.backend.tracking.model.ReplacementResult
-import com.terraformation.backend.util.toInstant
+import com.terraformation.backend.util.GeometrySimplifier
 import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
 import java.math.BigDecimal
-import java.time.LocalDate
 import java.time.ZoneId
-import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
@@ -37,22 +40,23 @@ import org.springframework.security.access.AccessDeniedException
 class PlantingSiteServiceTest : DatabaseTest(), RunsAsUser {
   override val user = mockUser()
 
-  private val clock = TestClock()
   private val eventPublisher = TestEventPublisher()
-  private val parentStore by lazy { ParentStore(dslContext) }
+  private val mockGeometrySimplifier = mockk<GeometrySimplifier>()
+  private val parentFetcher by lazy { ParentFetcher(dslContext) }
   private val deliveryStore by lazy {
-    DeliveryStore(clock, deliveriesDao, dslContext, parentStore, plantingsDao)
+    DeliveryStore(clock, deliveriesDao, dslContext, parentFetcher, plantingsDao)
   }
   private val plantingSiteStore by lazy {
     PlantingSiteStore(
         clock,
         TestSingletons.countryDetector,
         dslContext,
+        EntityLocker(dslContext),
         eventPublisher,
+        mockGeometrySimplifier,
         IdentifierGenerator(clock, dslContext),
         monitoringPlotsDao,
-        parentStore,
-        plantingSeasonsDao,
+        parentFetcher,
         plantingSitesDao,
         eventPublisher,
         strataDao,
@@ -66,6 +70,8 @@ class PlantingSiteServiceTest : DatabaseTest(), RunsAsUser {
 
   @BeforeEach
   fun setUp() {
+    every { mockGeometrySimplifier.simplify(any(), any()) } answers { firstArg() }
+
     every { user.canReadOrganization(any()) } returns true
     every { user.canReadPlantingSite(any()) } returns true
   }
@@ -149,39 +155,6 @@ class PlantingSiteServiceTest : DatabaseTest(), RunsAsUser {
 
       assertIsEventListener<OrganizationTimeZoneChangedEvent>(service)
     }
-
-    @Test
-    fun `updates planting seasons when planting site time zone changes`() {
-      val oldTimeZone = ZoneId.of("America/New_York")
-      val newTimeZone = ZoneId.of("Europe/Paris")
-      val startDate = LocalDate.EPOCH.plusMonths(1)
-      val endDate = startDate.plusMonths(3)
-
-      insertOrganization(timeZone = oldTimeZone)
-      insertPlantingSite(timeZone = oldTimeZone)
-      insertPlantingSeason(timeZone = oldTimeZone, startDate = startDate, endDate = endDate)
-
-      val oldSiteModel =
-          plantingSiteStore.fetchSiteById(inserted.plantingSiteId, PlantingSiteDepth.Site)
-
-      service.on(PlantingSiteTimeZoneChangedEvent(oldSiteModel, oldTimeZone, newTimeZone))
-
-      val newSiteModel =
-          plantingSiteStore.fetchSiteById(inserted.plantingSiteId, PlantingSiteDepth.Site)
-
-      assertEquals(
-          startDate.toInstant(newTimeZone),
-          newSiteModel.plantingSeasons.first().startTime,
-          "Start time",
-      )
-      assertEquals(
-          endDate.plusDays(1).toInstant(newTimeZone),
-          newSiteModel.plantingSeasons.first().endTime,
-          "End time",
-      )
-
-      assertIsEventListener<PlantingSiteTimeZoneChangedEvent>(service)
-    }
   }
 
   @Nested
@@ -198,14 +171,14 @@ class PlantingSiteServiceTest : DatabaseTest(), RunsAsUser {
       val stratumId2 = insertStratum()
       val substratumId21 = insertSubstratum()
 
-      insertSubstratumPopulation(substratumId11, speciesId1, 10, 1)
-      insertSubstratumPopulation(substratumId12, speciesId1, 20, 2)
-      insertSubstratumPopulation(substratumId12, speciesId2, 40, 4)
-      insertSubstratumPopulation(substratumId21, speciesId1, 80, 8)
+      insertSubstratumPopulation(substratumId11, speciesId1, 10)
+      insertSubstratumPopulation(substratumId12, speciesId1, 20)
+      insertSubstratumPopulation(substratumId12, speciesId2, 40)
+      insertSubstratumPopulation(substratumId21, speciesId1, 80)
 
       // Stratum populations should be completely replaced
-      insertStratumPopulation(stratumId1, speciesId1, 160, 16)
-      insertStratumPopulation(stratumId2, speciesId2, 320, 32)
+      insertStratumPopulation(stratumId1, speciesId1, 160)
+      insertStratumPopulation(stratumId2, speciesId2, 320)
 
       val site = plantingSiteStore.fetchSiteById(plantingSiteId, PlantingSiteDepth.Substratum)
 
@@ -228,19 +201,16 @@ class PlantingSiteServiceTest : DatabaseTest(), RunsAsUser {
           listOf(
               StratumPopulationsRecord(
                   stratumId = stratumId1,
-                  plantsSinceLastObservation = 3,
                   speciesId = speciesId1,
                   totalPlants = 30,
               ),
               StratumPopulationsRecord(
                   stratumId = stratumId1,
-                  plantsSinceLastObservation = 4,
                   speciesId = speciesId2,
                   totalPlants = 40,
               ),
               StratumPopulationsRecord(
                   stratumId = stratumId2,
-                  plantsSinceLastObservation = 8,
                   speciesId = speciesId1,
                   totalPlants = 80,
               ),
@@ -248,6 +218,38 @@ class PlantingSiteServiceTest : DatabaseTest(), RunsAsUser {
       )
 
       assertIsEventListener<PlantingSiteMapEditedEvent>(service)
+    }
+
+    @Nested
+    inner class OnPlantingSiteHistoryCreatedEvent {
+      private val mockPlantingSiteStore: PlantingSiteStore = mockk()
+      private val testService by lazy {
+        PlantingSiteService(deliveryStore, eventPublisher, mockPlantingSiteStore)
+      }
+
+      @BeforeEach
+      fun setupMockPlantingSiteStore() {
+        every { mockPlantingSiteStore.upsertSimplifiedPlantingSite(any()) } returns Unit
+        every { mockPlantingSiteStore.upsertSimplifiedPlantingSiteHistory(any(), any()) } returns
+            Unit
+      }
+
+      @Test
+      fun `generates simplified site and site history`() {
+        val plantingSiteId = PlantingSiteId(1)
+        val plantingSiteHistoryId = PlantingSiteHistoryId(1)
+        testService.on(PlantingSiteHistoryCreatedEvent(plantingSiteId, plantingSiteHistoryId))
+
+        verify(exactly = 1) { mockPlantingSiteStore.upsertSimplifiedPlantingSite(plantingSiteId) }
+        verify(exactly = 1) {
+          mockPlantingSiteStore.upsertSimplifiedPlantingSiteHistory(
+              plantingSiteId,
+              plantingSiteHistoryId,
+          )
+        }
+
+        assertIsEventListener<PlantingSiteHistoryCreatedEvent>(service)
+      }
     }
   }
 }

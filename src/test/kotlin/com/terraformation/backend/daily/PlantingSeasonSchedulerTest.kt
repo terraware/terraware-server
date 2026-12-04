@@ -1,18 +1,19 @@
 package com.terraformation.backend.daily
 
 import com.terraformation.backend.RunsAsUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.TestEventPublisher
-import com.terraformation.backend.TestSingletons
 import com.terraformation.backend.config.TerrawareServerConfig
-import com.terraformation.backend.customer.db.ParentStore
-import com.terraformation.backend.customer.model.InternalTagIds
+import com.terraformation.backend.customer.db.ParentFetcher
 import com.terraformation.backend.customer.model.SystemUser
 import com.terraformation.backend.db.DatabaseTest
-import com.terraformation.backend.db.IdentifierGenerator
+import com.terraformation.backend.db.accelerator.AcceleratorPhase
+import com.terraformation.backend.db.default_schema.ProjectId
+import com.terraformation.backend.db.tracking.PlantingSeasonStatus
 import com.terraformation.backend.db.tracking.PlantingSiteId
 import com.terraformation.backend.mockUser
-import com.terraformation.backend.tracking.db.PlantingSiteStore
+import com.terraformation.backend.plantingmanagement.db.PlantingSeasonStore
+import com.terraformation.backend.plantingmanagement.db.SeasonHelper
+import com.terraformation.backend.tracking.db.PlantingSiteNotificationStore
 import com.terraformation.backend.tracking.event.PlantingSeasonNotScheduledNotificationEvent
 import com.terraformation.backend.tracking.event.PlantingSeasonNotScheduledSupportNotificationEvent
 import com.terraformation.backend.util.toInstant
@@ -27,7 +28,6 @@ import org.junit.jupiter.api.Test
 class PlantingSeasonSchedulerTest : DatabaseTest(), RunsAsUser {
   override val user = mockUser()
 
-  private val clock = TestClock()
   private val config = mockk<TerrawareServerConfig>()
   private val eventPublisher = TestEventPublisher()
 
@@ -35,20 +35,14 @@ class PlantingSeasonSchedulerTest : DatabaseTest(), RunsAsUser {
     PlantingSeasonScheduler(
         config,
         eventPublisher,
-        PlantingSiteStore(
+        PlantingSeasonStore(
             clock,
-            TestSingletons.countryDetector,
             dslContext,
             eventPublisher,
-            IdentifierGenerator(clock, dslContext),
-            monitoringPlotsDao,
-            ParentStore(dslContext),
-            plantingSeasonsDao,
-            plantingSitesDao,
-            eventPublisher,
-            strataDao,
-            substrataDao,
+            ParentFetcher(dslContext),
+            SeasonHelper(dslContext),
         ),
+        PlantingSiteNotificationStore(clock, dslContext),
         SystemUser(usersDao),
     )
   }
@@ -68,7 +62,7 @@ class PlantingSeasonSchedulerTest : DatabaseTest(), RunsAsUser {
   inner class FirstPlantingSeasonNotification {
     @Test
     fun `sends reminders after correct numbers of weeks have passed since site creation`() {
-      val plantingSiteId = insertPlantingSiteWithSubzone()
+      val plantingSiteId = insertPlantingSiteWithSubstratum()
 
       assertEventsAtWeekNumber(0, PlantingSeasonNotScheduledNotificationEvent(plantingSiteId, 1))
       assertEventsAtWeekNumber(4, PlantingSeasonNotScheduledNotificationEvent(plantingSiteId, 2))
@@ -84,7 +78,7 @@ class PlantingSeasonSchedulerTest : DatabaseTest(), RunsAsUser {
 
     @Test
     fun `does not send multiple reminders if several reminder deadlines have passed`() {
-      val plantingSiteId = insertPlantingSiteWithSubzone()
+      val plantingSiteId = insertPlantingSiteWithSubstratum()
 
       clock.instant = initialDate.plusWeeks(52).toInstant(timeZone)
       scheduler.transitionPlantingSeasons()
@@ -102,7 +96,7 @@ class PlantingSeasonSchedulerTest : DatabaseTest(), RunsAsUser {
     }
 
     @Test
-    fun `does not send reminders about sites without subzones`() {
+    fun `does not send reminders about sites without substrata`() {
       insertPlantingSite(createdTime = initialInstant)
 
       assertNoEventsAtWeekNumber(52)
@@ -110,7 +104,7 @@ class PlantingSeasonSchedulerTest : DatabaseTest(), RunsAsUser {
 
     @Test
     fun `sends reminders about partially-planted sites`() {
-      val plantingSiteId = insertPlantingSiteWithSubzone()
+      val plantingSiteId = insertPlantingSiteWithSubstratum()
       insertSubstratum(plantingCompletedTime = initialInstant)
 
       assertEventsAtWeekNumber(0, PlantingSeasonNotScheduledNotificationEvent(plantingSiteId, 1))
@@ -129,8 +123,8 @@ class PlantingSeasonSchedulerTest : DatabaseTest(), RunsAsUser {
 
     @Test
     fun `sends support notifications for accelerator planting sites`() {
-      val plantingSiteId = insertPlantingSiteWithSubzone()
-      insertOrganizationInternalTag(tagId = InternalTagIds.Accelerator)
+      insertProject(phase = AcceleratorPhase.Phase2PlanAndScale)
+      val plantingSiteId = insertPlantingSiteWithSubstratum(inserted.projectId)
 
       assertNoEventsBeforeWeekNumber(
           6,
@@ -163,7 +157,6 @@ class PlantingSeasonSchedulerTest : DatabaseTest(), RunsAsUser {
     fun `does not send reminders if there are upcoming seasons`() {
       insertPlantingSiteWithSeason()
       insertPlantingSeason(
-          timeZone = timeZone,
           startDate = initialDate.plusMonths(1),
           endDate = initialDate.plusMonths(3),
       )
@@ -191,8 +184,8 @@ class PlantingSeasonSchedulerTest : DatabaseTest(), RunsAsUser {
     }
 
     @Test
-    fun `does not send reminders about sites without subzones`() {
-      insertPlantingSiteWithSeason(subzone = false)
+    fun `does not send reminders about sites without substrata`() {
+      insertPlantingSiteWithSeason(substratum = false)
 
       assertNoEventsAtWeekNumber(52)
     }
@@ -213,7 +206,6 @@ class PlantingSeasonSchedulerTest : DatabaseTest(), RunsAsUser {
       insertStratum()
       insertSubstratum(plantingCompletedTime = initialInstant)
       insertPlantingSeason(
-          timeZone = timeZone,
           startDate = initialDate.minusWeeks(6),
           endDate = initialDate.minusDays(1),
       )
@@ -223,8 +215,8 @@ class PlantingSeasonSchedulerTest : DatabaseTest(), RunsAsUser {
 
     @Test
     fun `sends support notifications for accelerator planting sites`() {
-      val plantingSiteId = insertPlantingSiteWithSeason()
-      insertOrganizationInternalTag(tagId = InternalTagIds.Accelerator)
+      insertProject(phase = AcceleratorPhase.Phase2PlanAndScale)
+      val plantingSiteId = insertPlantingSiteWithSeason(projectId = inserted.projectId)
 
       assertNoEventsBeforeWeekNumber(
           8,
@@ -276,29 +268,33 @@ class PlantingSeasonSchedulerTest : DatabaseTest(), RunsAsUser {
     eventPublisher.assertNoEventsPublished("Sent duplicate $weeks-weeks notification")
   }
 
-  private fun insertPlantingSiteWithSubzone(): PlantingSiteId {
-    val plantingSiteId = insertPlantingSite(createdTime = clock.instant)
+  private fun insertPlantingSiteWithSubstratum(projectId: ProjectId? = null): PlantingSiteId {
+    val plantingSiteId = insertPlantingSite(createdTime = clock.instant, projectId = projectId)
     insertStratum()
     insertSubstratum()
 
     return plantingSiteId
   }
 
-  private fun insertPlantingSiteWithSeason(subzone: Boolean = true): PlantingSiteId {
+  private fun insertPlantingSiteWithSeason(
+      substratum: Boolean = true,
+      projectId: ProjectId? = null,
+      seasonStatus: PlantingSeasonStatus = PlantingSeasonStatus.PastEndDate,
+  ): PlantingSiteId {
     val plantingSiteId =
-        if (subzone) {
-          insertPlantingSiteWithSubzone()
+        if (substratum) {
+          insertPlantingSiteWithSubstratum(projectId)
         } else {
-          insertPlantingSite(createdTime = clock.instant)
+          insertPlantingSite(createdTime = clock.instant, projectId = projectId)
         }
 
     // The end date is the day before initialDate so that calculating week numbers based on
     // initialDate will give us weeks since the end of the last season.
     insertPlantingSeason(
         plantingSiteId = plantingSiteId,
-        timeZone = timeZone,
         startDate = initialDate.minusWeeks(6),
         endDate = initialDate.minusDays(1),
+        status = seasonStatus,
     )
 
     return plantingSiteId

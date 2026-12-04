@@ -10,6 +10,66 @@ import java.util.EnumSet
 import org.jooq.Condition
 import org.jooq.Field
 import org.jooq.Record
+import org.jooq.Table
+import org.jooq.impl.DSL
+import org.jooq.impl.QOM
+
+/**
+ * Returns a jOOQ field that holds a search field's value, given the jOOQ table the field's data is
+ * being read from.
+ *
+ * A search table can appear more than once in the same query, e.g., if a search asks for both
+ * `createdBy.firstName` and `modifiedBy.firstName`. Each occurrence of the table gets its own
+ * alias, so search field definitions can't refer to jOOQ columns directly; they have to render
+ * themselves against whichever instance of the table a particular query is using.
+ *
+ * Fields that map directly to columns can use [columnSupplier]. Fields whose values are computed by
+ * SQL expressions need to define their own suppliers so that any column references in the
+ * expressions are resolved against the correct instance of the table.
+ */
+typealias DatabaseFieldSupplier<T> = (Table<*>) -> Field<T?>
+
+/**
+ * Returns the field from this table with the same name and collation as the requested field. This
+ * can be used to map fields onto aliased tables.
+ */
+fun <T> Table<*>.column(column: Field<T>): Field<T> {
+  val newColumn =
+      field(column)
+          ?: throw IllegalArgumentException("Column ${column.name} not found in table $this")
+  return if (column is QOM.Collated) {
+    @Suppress("UNCHECKED_CAST")
+    newColumn.collate(column.`$collation`()) as Field<T>
+  } else {
+    newColumn
+  }
+}
+
+/**
+ * Returns a condition that matches a column of one table instance against a column of another.
+ * Composite columns are compared component by component.
+ */
+fun <T> columnsEqual(
+    leftTable: Table<*>,
+    leftColumn: Field<T>,
+    rightTable: Table<*>,
+    rightColumn: Field<T>,
+): Condition =
+    if (leftColumn.dataType.isEmbeddable) {
+      DSL.row(leftColumn.dataType.row!!.fields().map { leftTable.column(it) })
+          .eq(DSL.row(rightColumn.dataType.row!!.fields().map { rightTable.column(it) }))
+    } else {
+      leftTable.column(leftColumn).eq(rightTable.column(rightColumn))
+    }
+
+/**
+ * Returns a [DatabaseFieldSupplier] for a column of a search field's own table. The column is
+ * looked up on whichever instance of the table is in use, so it picks up the table's alias if it
+ * has one.
+ */
+fun <T> columnSupplier(column: Field<T?>): DatabaseFieldSupplier<T> = { table ->
+  table.column(column)
+}
 
 /**
  * Metadata about a field that can be included in accession search requests. This is used by
@@ -91,4 +151,10 @@ interface SearchField {
 
   /** Returns the name of the raw variant of this field, if any. */
   fun rawFieldName(): String = if (localize) "$fieldName(raw)" else fieldName
+
+  /**
+   * Returns a version of this field that reads its values from a different instance of the same
+   * search table, e.g., an aliased one.
+   */
+  fun withTable(newTable: SearchTable): SearchField
 }

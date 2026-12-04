@@ -1,7 +1,6 @@
 package com.terraformation.backend.documentproducer
 
 import com.terraformation.backend.RunsAsUser
-import com.terraformation.backend.TestClock
 import com.terraformation.backend.TestEventPublisher
 import com.terraformation.backend.db.DatabaseTest
 import com.terraformation.backend.db.accelerator.DeliverableId
@@ -21,14 +20,12 @@ import com.terraformation.backend.mockUser
 import io.mockk.every
 import java.math.BigDecimal
 import java.util.UUID
-import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
 class VariableUpgradeCalculatorTest : DatabaseTest(), RunsAsUser {
   override val user = mockUser()
-
-  private val clock = TestClock()
 
   private val variableStore: VariableStore by lazy {
     VariableStore(

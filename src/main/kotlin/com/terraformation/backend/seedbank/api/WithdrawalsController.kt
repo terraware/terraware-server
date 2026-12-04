@@ -14,6 +14,8 @@ import com.terraformation.backend.seedbank.db.WithdrawalStore
 import com.terraformation.backend.seedbank.model.WithdrawalModel
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.media.Schema
+import jakarta.validation.Valid
+import jakarta.validation.constraints.Size
 import java.time.LocalDate
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
@@ -33,9 +35,7 @@ class WithdrawalsController(
 ) {
   @GetMapping
   @Operation(summary = "List all the withdrawals from an accession.")
-  fun listWithdrawals(
-      @PathVariable("accessionId") accessionId: AccessionId
-  ): GetWithdrawalsResponsePayload {
+  fun listWithdrawals(@PathVariable accessionId: AccessionId): GetWithdrawalsResponsePayload {
     val withdrawals = withdrawalStore.fetchWithdrawals(accessionId)
     val payloads = withdrawals.map { GetWithdrawalPayload(it) }
 
@@ -45,8 +45,8 @@ class WithdrawalsController(
   @GetMapping("/{withdrawalId}")
   @Operation(summary = "Get a single withdrawal.")
   fun getWithdrawal(
-      @PathVariable("accessionId") accessionId: AccessionId,
-      @PathVariable("withdrawalId") withdrawalId: WithdrawalId,
+      @PathVariable accessionId: AccessionId,
+      @PathVariable withdrawalId: WithdrawalId,
   ): GetWithdrawalResponsePayload {
     val model = withdrawalStore.fetchOneById(withdrawalId)
     return GetWithdrawalResponsePayload(GetWithdrawalPayload(model))
@@ -58,8 +58,8 @@ class WithdrawalsController(
   )
   @PostMapping
   fun createWithdrawal(
-      @PathVariable("accessionId") accessionId: AccessionId,
-      @RequestBody payload: CreateWithdrawalRequestPayload,
+      @PathVariable accessionId: AccessionId,
+      @RequestBody @Valid payload: CreateWithdrawalRequestPayload,
   ): UpdateAccessionResponsePayloadV2 {
     val accession = accessionService.createWithdrawal(payload.toModel(accessionId))
     return UpdateAccessionResponsePayloadV2(AccessionPayloadV2(accession))
@@ -71,9 +71,9 @@ class WithdrawalsController(
   )
   @PutMapping("/{withdrawalId}")
   fun updateWithdrawal(
-      @PathVariable("accessionId") accessionId: AccessionId,
-      @PathVariable("withdrawalId") withdrawalId: WithdrawalId,
-      @RequestBody payload: UpdateWithdrawalRequestPayload,
+      @PathVariable accessionId: AccessionId,
+      @PathVariable withdrawalId: WithdrawalId,
+      @RequestBody @Valid payload: UpdateWithdrawalRequestPayload,
   ): UpdateAccessionResponsePayloadV2 {
     val accession =
         accessionService.updateWithdrawal(accessionId, withdrawalId, payload::applyToModel)
@@ -86,8 +86,8 @@ class WithdrawalsController(
       description = "May cause the accession's remaining quantity to change.",
   )
   fun deleteWithdrawal(
-      @PathVariable("accessionId") accessionId: AccessionId,
-      @PathVariable("withdrawalId") withdrawalId: WithdrawalId,
+      @PathVariable accessionId: AccessionId,
+      @PathVariable withdrawalId: WithdrawalId,
   ): UpdateAccessionResponsePayloadV2 {
     val accession = accessionService.deleteWithdrawal(accessionId, withdrawalId)
     return UpdateAccessionResponsePayloadV2(AccessionPayloadV2(accession))
@@ -96,6 +96,8 @@ class WithdrawalsController(
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class GetWithdrawalPayload(
+    @Schema(description = "If purpose is Other, an optional custom purpose.")
+    val customPurpose: String? = null,
     val date: LocalDate,
     @Schema(
         description =
@@ -104,7 +106,7 @@ data class GetWithdrawalPayload(
                 "and count data. Absent if \"withdrawnQuantity\" is a weight quantity and the " +
                 "accession has no subset weight and count."
     )
-    val estimatedCount: Int? = null,
+    val estimatedCount: Long? = null,
     @Schema(
         description =
             "Weight of seeds withdrawn. Calculated by server. This is an estimate if " +
@@ -148,6 +150,7 @@ data class GetWithdrawalPayload(
   constructor(
       model: WithdrawalModel
   ) : this(
+      customPurpose = model.customPurpose,
       date = model.date,
       estimatedCount = model.estimatedCount,
       estimatedWeight = model.estimatedWeight?.toPayload(),
@@ -165,6 +168,14 @@ data class GetWithdrawalPayload(
 @JsonAutoDetect(getterVisibility = JsonAutoDetect.Visibility.NONE)
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class CreateWithdrawalRequestPayload(
+    @Schema(
+        description =
+            "A user-defined name for what an Other withdrawal was used for, saved for reuse " +
+                "across the organization. Only allowed for purpose Other. Matched case- and " +
+                "accent-insensitively after trimming whitespace; created if new."
+    )
+    @field:Size(max = 50)
+    val customPurpose: String? = null,
     val date: LocalDate,
     val purpose: WithdrawalPurpose? = null,
     val notes: String? = null,
@@ -186,6 +197,7 @@ data class CreateWithdrawalRequestPayload(
   fun toModel(accessionId: AccessionId): WithdrawalModel =
       WithdrawalModel(
           accessionId = accessionId,
+          customPurpose = customPurpose,
           date = date,
           notes = notes,
           purpose = purpose,
@@ -197,6 +209,15 @@ data class CreateWithdrawalRequestPayload(
 @JsonAutoDetect(getterVisibility = JsonAutoDetect.Visibility.NONE)
 @JsonInclude(JsonInclude.Include.NON_NULL)
 data class UpdateWithdrawalRequestPayload(
+    @Schema(
+        description =
+            "A user-defined name for what an Other withdrawal was used for, saved for reuse " +
+                "across the organization. Only allowed for purpose Other. Matched case- and " +
+                "accent-insensitively after trimming whitespace; created if new. Replaces the " +
+                "existing custom purpose; omit to clear it."
+    )
+    @field:Size(max = 50)
+    val customPurpose: String? = null,
     val date: LocalDate,
     val purpose: WithdrawalPurpose? = null,
     val notes: String? = null,
@@ -219,6 +240,7 @@ data class UpdateWithdrawalRequestPayload(
 ) {
   fun applyToModel(model: WithdrawalModel): WithdrawalModel =
       model.copy(
+          customPurpose = customPurpose,
           date = date,
           purpose = purpose,
           notes = notes,

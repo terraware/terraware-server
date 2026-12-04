@@ -10,7 +10,7 @@ import com.terraformation.backend.search.SublistField
 import com.terraformation.backend.search.field.SearchField
 import org.jooq.Condition
 import org.jooq.Record
-import org.jooq.SelectJoinStep
+import org.jooq.Table
 import org.jooq.TableField
 import org.jooq.impl.DSL
 
@@ -23,11 +23,13 @@ class ParticipantProjectSpeciesTable(private val tables: SearchTables) : SearchT
       listOf(
           projects.asSingleValueSublist(
               "project",
-              PARTICIPANT_PROJECT_SPECIES.PROJECT_ID.eq(PROJECTS.ID),
+              PARTICIPANT_PROJECT_SPECIES.PROJECT_ID,
+              PROJECTS.ID,
           ),
           species.asSingleValueSublist(
               "species",
-              PARTICIPANT_PROJECT_SPECIES.SPECIES_ID.eq(SPECIES.ID),
+              PARTICIPANT_PROJECT_SPECIES.SPECIES_ID,
+              SPECIES.ID,
           ),
       )
     }
@@ -41,24 +43,16 @@ class ParticipantProjectSpeciesTable(private val tables: SearchTables) : SearchT
           enumField("submissionStatus", PARTICIPANT_PROJECT_SPECIES.SUBMISSION_STATUS_ID),
       )
 
-  override val inheritsVisibilityFrom: SearchTable?
+  override val visibilitySublistName: String?
     get() {
       return if (currentUser().canReadAllAcceleratorDetails()) {
         null
       } else {
-        tables.projects
+        "project"
       }
     }
 
-  override fun <T : Record> joinForVisibility(query: SelectJoinStep<T>): SelectJoinStep<T> {
-    return if (currentUser().canReadAllAcceleratorDetails()) {
-      query
-    } else {
-      query.join(PROJECTS).on(PARTICIPANT_PROJECT_SPECIES.PROJECT_ID.eq(PROJECTS.ID))
-    }
-  }
-
-  override fun conditionForVisibility(): Condition? {
+  override fun conditionForVisibility(table: Table<*>): Condition? {
     return if (currentUser().canReadAllAcceleratorDetails()) {
       DSL.trueCondition()
     } else {

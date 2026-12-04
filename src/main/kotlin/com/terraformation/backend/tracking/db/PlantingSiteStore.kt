@@ -1,60 +1,72 @@
 package com.terraformation.backend.tracking.db
 
 import com.terraformation.backend.auth.currentUser
-import com.terraformation.backend.customer.db.ParentStore
+import com.terraformation.backend.customer.db.ParentFetcher
 import com.terraformation.backend.customer.event.PlantingSiteTimeZoneChangedEvent
+import com.terraformation.backend.customer.model.TerrawareUser
 import com.terraformation.backend.customer.model.requirePermissions
+import com.terraformation.backend.db.EntityLocker
 import com.terraformation.backend.db.IdentifierGenerator
 import com.terraformation.backend.db.NumericIdentifierType
 import com.terraformation.backend.db.ProjectInDifferentOrganizationException
 import com.terraformation.backend.db.ProjectNotFoundException
-import com.terraformation.backend.db.StableId
 import com.terraformation.backend.db.asNonNullable
 import com.terraformation.backend.db.attach
-import com.terraformation.backend.db.default_schema.NotificationType
 import com.terraformation.backend.db.default_schema.OrganizationId
 import com.terraformation.backend.db.default_schema.ProjectId
 import com.terraformation.backend.db.default_schema.SpeciesIdConverter
 import com.terraformation.backend.db.default_schema.UserType
+import com.terraformation.backend.db.default_schema.tables.references.USERS
 import com.terraformation.backend.db.forMultiset
 import com.terraformation.backend.db.tracking.MonitoringPlotHistoryId
 import com.terraformation.backend.db.tracking.MonitoringPlotId
 import com.terraformation.backend.db.tracking.MonitoringPlotIdConverter
+import com.terraformation.backend.db.tracking.ObservationId
 import com.terraformation.backend.db.tracking.ObservationPlotStatus
+import com.terraformation.backend.db.tracking.ObservationState
 import com.terraformation.backend.db.tracking.ObservationType
-import com.terraformation.backend.db.tracking.PlantingSeasonId
 import com.terraformation.backend.db.tracking.PlantingSiteHistoryId
 import com.terraformation.backend.db.tracking.PlantingSiteId
+import com.terraformation.backend.db.tracking.PlotCountRecommendationResolution
+import com.terraformation.backend.db.tracking.PlotPrecisionLevel
+import com.terraformation.backend.db.tracking.PlotSelectionMode
 import com.terraformation.backend.db.tracking.StratumHistoryId
 import com.terraformation.backend.db.tracking.StratumId
 import com.terraformation.backend.db.tracking.SubstratumHistoryId
 import com.terraformation.backend.db.tracking.SubstratumId
 import com.terraformation.backend.db.tracking.tables.daos.MonitoringPlotsDao
-import com.terraformation.backend.db.tracking.tables.daos.PlantingSeasonsDao
 import com.terraformation.backend.db.tracking.tables.daos.PlantingSitesDao
 import com.terraformation.backend.db.tracking.tables.daos.StrataDao
 import com.terraformation.backend.db.tracking.tables.daos.SubstrataDao
 import com.terraformation.backend.db.tracking.tables.pojos.MonitoringPlotsRow
-import com.terraformation.backend.db.tracking.tables.pojos.PlantingSeasonsRow
 import com.terraformation.backend.db.tracking.tables.pojos.PlantingSitesRow
 import com.terraformation.backend.db.tracking.tables.pojos.StrataRow
 import com.terraformation.backend.db.tracking.tables.pojos.SubstrataRow
+import com.terraformation.backend.db.tracking.tables.records.ObservationStratumVariabilityRecord
 import com.terraformation.backend.db.tracking.tables.records.ObservationsRecord
 import com.terraformation.backend.db.tracking.tables.records.PlantingSiteHistoriesRecord
 import com.terraformation.backend.db.tracking.tables.records.StratumHistoriesRecord
+import com.terraformation.backend.db.tracking.tables.records.StratumPlotSelectionParametersRecord
 import com.terraformation.backend.db.tracking.tables.records.SubstratumHistoriesRecord
 import com.terraformation.backend.db.tracking.tables.references.MONITORING_PLOTS
 import com.terraformation.backend.db.tracking.tables.references.MONITORING_PLOT_HISTORIES
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATIONS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_PLOTS
+import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_REQUESTED_SUBSTRATA
+import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_STRATUM_VARIABILITY
 import com.terraformation.backend.db.tracking.tables.references.PLANTINGS
-import com.terraformation.backend.db.tracking.tables.references.PLANTING_SEASONS
 import com.terraformation.backend.db.tracking.tables.references.PLANTING_SITES
 import com.terraformation.backend.db.tracking.tables.references.PLANTING_SITE_HISTORIES
-import com.terraformation.backend.db.tracking.tables.references.PLANTING_SITE_NOTIFICATIONS
 import com.terraformation.backend.db.tracking.tables.references.PLANTING_SITE_POPULATIONS
+import com.terraformation.backend.db.tracking.tables.references.SIMPLIFIED_PLANTING_SITES
+import com.terraformation.backend.db.tracking.tables.references.SIMPLIFIED_PLANTING_SITE_HISTORIES
+import com.terraformation.backend.db.tracking.tables.references.SIMPLIFIED_STRATA
+import com.terraformation.backend.db.tracking.tables.references.SIMPLIFIED_STRATUM_HISTORIES
+import com.terraformation.backend.db.tracking.tables.references.SIMPLIFIED_SUBSTRATA
+import com.terraformation.backend.db.tracking.tables.references.SIMPLIFIED_SUBSTRATUM_HISTORIES
 import com.terraformation.backend.db.tracking.tables.references.STRATA
 import com.terraformation.backend.db.tracking.tables.references.STRATUM_HISTORIES
+import com.terraformation.backend.db.tracking.tables.references.STRATUM_PLOT_SELECTION_PARAMETERS
 import com.terraformation.backend.db.tracking.tables.references.STRATUM_POPULATIONS
 import com.terraformation.backend.db.tracking.tables.references.SUBSTRATA
 import com.terraformation.backend.db.tracking.tables.references.SUBSTRATUM_HISTORIES
@@ -66,50 +78,53 @@ import com.terraformation.backend.tracking.edit.MonitoringPlotEdit
 import com.terraformation.backend.tracking.edit.PlantingSiteEdit
 import com.terraformation.backend.tracking.edit.StratumEdit
 import com.terraformation.backend.tracking.edit.SubstratumEdit
-import com.terraformation.backend.tracking.event.PlantingSeasonEndedEvent
-import com.terraformation.backend.tracking.event.PlantingSeasonRescheduledEvent
-import com.terraformation.backend.tracking.event.PlantingSeasonScheduledEvent
-import com.terraformation.backend.tracking.event.PlantingSeasonStartedEvent
 import com.terraformation.backend.tracking.event.PlantingSiteDeletionStartedEvent
+import com.terraformation.backend.tracking.event.PlantingSiteHistoryCreatedEvent
 import com.terraformation.backend.tracking.event.PlantingSiteMapEditedEvent
-import com.terraformation.backend.tracking.event.RateLimitedT0DataAssignedEvent
+import com.terraformation.backend.tracking.event.PlantingSitePlotCountsUpdatedEvent
+import com.terraformation.backend.tracking.event.StratumDensityUpdatedEvent
+import com.terraformation.backend.tracking.event.StratumPlotCountsUpdatedEvent
+import com.terraformation.backend.tracking.event.StratumPlotSelectionSettingsChangedEvent
+import com.terraformation.backend.tracking.event.StratumPlotSelectionSettingsChangedEventSource
+import com.terraformation.backend.tracking.event.SubstratumDeletionStartedEvent
+import com.terraformation.backend.tracking.event.SurvivalRateIncludesTempPlotsChangedEvent
+import com.terraformation.backend.tracking.event.SurvivalRateIncludesTempPlotsChangedEventValues
 import com.terraformation.backend.tracking.model.AnyPlantingSiteModel
 import com.terraformation.backend.tracking.model.AnyStratumModel
 import com.terraformation.backend.tracking.model.AnySubstratumModel
-import com.terraformation.backend.tracking.model.CannotUpdatePastPlantingSeasonException
-import com.terraformation.backend.tracking.model.ExistingPlantingSeasonModel
+import com.terraformation.backend.tracking.model.DensityChangedEventModel
 import com.terraformation.backend.tracking.model.ExistingPlantingSiteModel
 import com.terraformation.backend.tracking.model.ExistingStratumModel
 import com.terraformation.backend.tracking.model.ExistingSubstratumModel
-import com.terraformation.backend.tracking.model.MONITORING_PLOT_SIZE
 import com.terraformation.backend.tracking.model.MONITORING_PLOT_SIZE_INT
 import com.terraformation.backend.tracking.model.MonitoringPlotHistoryModel
 import com.terraformation.backend.tracking.model.MonitoringPlotModel
 import com.terraformation.backend.tracking.model.NewPlantingSiteModel
 import com.terraformation.backend.tracking.model.NewStratumModel
 import com.terraformation.backend.tracking.model.NewSubstratumModel
-import com.terraformation.backend.tracking.model.PlantingSeasonsOverlapException
+import com.terraformation.backend.tracking.model.ObservationStratumVariabilityModel
+import com.terraformation.backend.tracking.model.PermanentPlotPlacementRequest
 import com.terraformation.backend.tracking.model.PlantingSiteDepth
+import com.terraformation.backend.tracking.model.PlantingSiteHistoryEventModel
+import com.terraformation.backend.tracking.model.PlantingSiteHistoryEventType
 import com.terraformation.backend.tracking.model.PlantingSiteHistoryModel
 import com.terraformation.backend.tracking.model.PlantingSiteModel
 import com.terraformation.backend.tracking.model.PlantingSiteReportedPlantTotals
 import com.terraformation.backend.tracking.model.ReplacementResult
 import com.terraformation.backend.tracking.model.StratumHistoryModel
+import com.terraformation.backend.tracking.model.StratumPlotCounts
 import com.terraformation.backend.tracking.model.SubstratumHistoryModel
-import com.terraformation.backend.tracking.model.UpdatedPlantingSeasonModel
+import com.terraformation.backend.util.GeometrySimplifier
 import com.terraformation.backend.util.Turtle
 import com.terraformation.backend.util.calculateAreaHectares
 import com.terraformation.backend.util.equalsIgnoreScale
 import com.terraformation.backend.util.equalsOrBothNull
-import com.terraformation.backend.util.toInstant
-import com.terraformation.backend.util.toMultiPolygon
+import com.terraformation.backend.util.findLargestOverlap
 import jakarta.inject.Named
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.InstantSource
 import java.time.LocalDate
-import java.time.ZoneId
-import java.time.temporal.ChronoUnit
 import org.geotools.referencing.CRS
 import org.jooq.Condition
 import org.jooq.DSLContext
@@ -118,6 +133,7 @@ import org.jooq.Record
 import org.jooq.TableField
 import org.jooq.impl.DSL
 import org.jooq.impl.SQLDataType
+import org.locationtech.jts.geom.Geometry
 import org.locationtech.jts.geom.MultiPolygon
 import org.locationtech.jts.geom.Point
 import org.locationtech.jts.geom.Polygon
@@ -128,11 +144,12 @@ class PlantingSiteStore(
     private val clock: InstantSource,
     private val countryDetector: CountryDetector,
     private val dslContext: DSLContext,
+    private val entityLocker: EntityLocker,
     private val eventPublisher: ApplicationEventPublisher,
+    private val geometrySimplifier: GeometrySimplifier,
     private val identifierGenerator: IdentifierGenerator,
     private val monitoringPlotsDao: MonitoringPlotsDao,
-    private val parentStore: ParentStore,
-    private val plantingSeasonsDao: PlantingSeasonsDao,
+    private val parentFetcher: ParentFetcher,
     private val plantingSitesDao: PlantingSitesDao,
     private val rateLimitedEventPublisher: RateLimitedEventPublisher,
     private val strataDao: StrataDao,
@@ -141,53 +158,47 @@ class PlantingSiteStore(
   private val log = perClassLogger()
 
   private val monitoringPlotBoundaryField = MONITORING_PLOTS.BOUNDARY.forMultiset()
-  private val strataBoundaryField = STRATA.BOUNDARY.forMultiset()
-  private val substratumBoundaryField = SUBSTRATA.BOUNDARY.forMultiset()
 
   fun fetchSiteById(
       plantingSiteId: PlantingSiteId,
       depth: PlantingSiteDepth,
+      simplified: Boolean = false,
   ): ExistingPlantingSiteModel {
     requirePermissions { readPlantingSite(plantingSiteId) }
 
-    return fetchSitesByCondition(PLANTING_SITES.ID.eq(plantingSiteId), depth).firstOrNull()
-        ?: throw PlantingSiteNotFoundException(plantingSiteId)
+    return fetchSitesByCondition(PLANTING_SITES.ID.eq(plantingSiteId), depth, simplified)
+        .firstOrNull() ?: throw PlantingSiteNotFoundException(plantingSiteId)
   }
 
   fun fetchSitesByOrganizationId(
       organizationId: OrganizationId,
       depth: PlantingSiteDepth = PlantingSiteDepth.Site,
+      simplified: Boolean = false,
   ): List<ExistingPlantingSiteModel> {
     requirePermissions { readOrganization(organizationId) }
 
-    return fetchSitesByCondition(PLANTING_SITES.ORGANIZATION_ID.eq(organizationId), depth)
+    return fetchSitesByCondition(
+        PLANTING_SITES.ORGANIZATION_ID.eq(organizationId),
+        depth,
+        simplified,
+    )
   }
 
   fun fetchSitesByProjectId(
       projectId: ProjectId,
       depth: PlantingSiteDepth = PlantingSiteDepth.Site,
+      simplified: Boolean = false,
   ): List<ExistingPlantingSiteModel> {
     requirePermissions { readProject(projectId) }
 
-    return fetchSitesByCondition(PLANTING_SITES.PROJECT_ID.eq(projectId), depth)
-  }
-
-  fun fetchSiteHistories(
-      plantingSiteId: PlantingSiteId,
-      depth: PlantingSiteDepth,
-  ): List<PlantingSiteHistoryModel> {
-    requirePermissions { readPlantingSite(plantingSiteId) }
-
-    return fetchSiteHistoriesByCondition(
-        PLANTING_SITE_HISTORIES.PLANTING_SITE_ID.eq(plantingSiteId),
-        depth,
-    )
+    return fetchSitesByCondition(PLANTING_SITES.PROJECT_ID.eq(projectId), depth, simplified)
   }
 
   fun fetchSiteHistoryById(
       plantingSiteId: PlantingSiteId,
       plantingSiteHistoryId: PlantingSiteHistoryId,
       depth: PlantingSiteDepth,
+      simplified: Boolean = false,
   ): PlantingSiteHistoryModel {
     requirePermissions { readPlantingSite(plantingSiteId) }
 
@@ -195,17 +206,92 @@ class PlantingSiteStore(
             PLANTING_SITE_HISTORIES.PLANTING_SITE_ID.eq(plantingSiteId)
                 .and(PLANTING_SITE_HISTORIES.ID.eq(plantingSiteHistoryId)),
             depth,
+            simplified,
         )
         .firstOrNull() ?: throw PlantingSiteHistoryNotFoundException(plantingSiteHistoryId)
+  }
+
+  /**
+   * Returns the list of changes to a planting site's map, newest first. The earliest version of the
+   * map is reported as the site's creation; later versions are reported as edits. Sites that have
+   * never had a map have no events.
+   */
+  fun fetchSiteHistoryEvents(plantingSiteId: PlantingSiteId): List<PlantingSiteHistoryEventModel> {
+    requirePermissions { readPlantingSite(plantingSiteId) }
+
+    val records =
+        with(PLANTING_SITE_HISTORIES) {
+          dslContext
+              .select(ID, CREATED_BY, CREATED_TIME, USERS.FIRST_NAME, USERS.LAST_NAME)
+              .from(PLANTING_SITE_HISTORIES)
+              .leftJoin(USERS)
+              .on(CREATED_BY.eq(USERS.ID))
+              .where(PLANTING_SITE_ID.eq(plantingSiteId))
+              .orderBy(CREATED_TIME.desc(), ID.desc())
+              .fetch()
+        }
+
+    return records.mapIndexed { index, record ->
+      PlantingSiteHistoryEventModel(
+          createdBy = record[PLANTING_SITE_HISTORIES.CREATED_BY]!!,
+          createdByName =
+              TerrawareUser.makeFullName(record[USERS.FIRST_NAME], record[USERS.LAST_NAME]),
+          createdTime = record[PLANTING_SITE_HISTORIES.CREATED_TIME]!!,
+          historyId = record[PLANTING_SITE_HISTORIES.ID]!!,
+          type =
+              if (index == records.lastIndex) PlantingSiteHistoryEventType.Created
+              else PlantingSiteHistoryEventType.Edited,
+      )
+    }
+  }
+
+  /**
+   * Returns the plot numbers for a set of monitoring plot IDs at a particular site. This can be
+   * used to fetch plot numbers for plots that aren't associated with substrata; those plots aren't
+   * included in the hierarchy returned by site-level functions like [fetchSiteById].)
+   */
+  fun fetchMonitoringPlotNumbers(
+      plantingSiteId: PlantingSiteId,
+      monitoringPlotIds: Collection<MonitoringPlotId>,
+  ): Map<MonitoringPlotId, Long> {
+    requirePermissions { readPlantingSite(plantingSiteId) }
+
+    if (monitoringPlotIds.isEmpty()) {
+      return emptyMap()
+    }
+
+    return with(MONITORING_PLOTS) {
+      dslContext
+          .select(ID, PLOT_NUMBER)
+          .from(MONITORING_PLOTS)
+          .where(PLANTING_SITE_ID.eq(plantingSiteId))
+          .and(ID.`in`(monitoringPlotIds))
+          .fetchMap(ID.asNonNullable(), PLOT_NUMBER.asNonNullable())
+    }
   }
 
   private fun fetchSitesByCondition(
       condition: Condition,
       depth: PlantingSiteDepth,
+      simplified: Boolean,
   ): List<ExistingPlantingSiteModel> {
+    val boundaryField =
+        if (simplified) {
+          DSL.coalesce(SIMPLIFIED_PLANTING_SITES.BOUNDARY, PLANTING_SITES.BOUNDARY)
+        } else {
+          PLANTING_SITES.BOUNDARY
+        }
+
+    val exclusionField =
+        if (simplified) {
+          DSL.coalesce(SIMPLIFIED_PLANTING_SITES.EXCLUSION, PLANTING_SITES.EXCLUSION)
+        } else {
+          PLANTING_SITES.EXCLUSION
+        }
+
     val strataField =
         if (depth != PlantingSiteDepth.Site) {
-          strataMultiset(depth)
+          strataMultiset(depth, simplified)
         } else {
           null
         }
@@ -238,31 +324,39 @@ class PlantingSiteStore(
                 .where(MONITORING_PLOTS.PLANTING_SITE_ID.eq(PLANTING_SITES.ID))
         )
     val latestObservationIdField = latestObservationField(OBSERVATIONS.ID, observationPlotCondition)
-    val latestObservationTimeField =
+    val latestObservationCompletedTimeField =
         latestObservationField(OBSERVATIONS.COMPLETED_TIME, observationPlotCondition)
 
     return dslContext
         .select(
             PLANTING_SITES.asterisk(),
-            plantingSeasonsMultiset,
-            strataField,
             adHocPlotsField,
+            boundaryField,
+            exclusionField,
             exteriorPlotsField,
+            latestObservationCompletedTimeField,
             latestObservationIdField,
-            latestObservationTimeField,
+            strataField,
         )
         .from(PLANTING_SITES)
+        .apply {
+          if (simplified) {
+            this.leftJoin(SIMPLIFIED_PLANTING_SITES)
+                .on(PLANTING_SITES.ID.eq(SIMPLIFIED_PLANTING_SITES.PLANTING_SITE_ID))
+          }
+        }
         .where(condition)
         .orderBy(PLANTING_SITES.ID)
         .fetch {
           PlantingSiteModel.of(
               it,
-              plantingSeasonsMultiset,
-              strataField,
               adHocPlotsField,
+              boundaryField,
+              exclusionField,
               exteriorPlotsField,
+              latestObservationCompletedTimeField,
               latestObservationIdField,
-              latestObservationTimeField,
+              strataField,
           )
         }
   }
@@ -270,14 +364,33 @@ class PlantingSiteStore(
   private fun fetchSiteHistoriesByCondition(
       condition: Condition,
       depth: PlantingSiteDepth,
+      simplified: Boolean,
   ): List<PlantingSiteHistoryModel> {
-    val boundaryField = PLANTING_SITE_HISTORIES.BOUNDARY.forMultiset()
-    val exclusionField = PLANTING_SITE_HISTORIES.EXCLUSION.forMultiset()
-    val gridOriginField = PLANTING_SITE_HISTORIES.GRID_ORIGIN.forMultiset()
+    val boundaryField =
+        if (simplified) {
+          DSL.coalesce(
+              SIMPLIFIED_PLANTING_SITE_HISTORIES.BOUNDARY,
+              PLANTING_SITE_HISTORIES.BOUNDARY,
+          )
+        } else {
+          PLANTING_SITE_HISTORIES.BOUNDARY
+        }
+
+    val exclusionField =
+        if (simplified) {
+          DSL.coalesce(
+              SIMPLIFIED_PLANTING_SITE_HISTORIES.EXCLUSION,
+              PLANTING_SITE_HISTORIES.EXCLUSION,
+          )
+        } else {
+          PLANTING_SITE_HISTORIES.EXCLUSION
+        }
+
+    val gridOriginField = PLANTING_SITE_HISTORIES.GRID_ORIGIN
 
     val strataField =
         if (depth != PlantingSiteDepth.Site) {
-          stratumHistoriesMultiset(depth)
+          stratumHistoriesMultiset(depth, simplified)
         } else {
           null
         }
@@ -294,6 +407,16 @@ class PlantingSiteStore(
             strataField,
         )
         .from(PLANTING_SITE_HISTORIES)
+        .apply {
+          if (simplified) {
+            this.leftJoin(SIMPLIFIED_PLANTING_SITE_HISTORIES)
+                .on(
+                    PLANTING_SITE_HISTORIES.ID.eq(
+                        SIMPLIFIED_PLANTING_SITE_HISTORIES.PLANTING_SITE_HISTORY_ID
+                    )
+                )
+          }
+        }
         .where(condition)
         .orderBy(PLANTING_SITE_HISTORIES.ID.desc())
         .fetch { record ->
@@ -320,6 +443,7 @@ class PlantingSiteStore(
                     .join(SUBSTRATA)
                     .on(MONITORING_PLOTS.SUBSTRATUM_ID.eq(SUBSTRATA.ID))
                     .where(SUBSTRATA.STRATUM_ID.eq(STRATA.ID))
+                    .and(MONITORING_PLOTS.IS_AD_HOC.isFalse)
                     .groupBy(SUBSTRATA.ID)
             )
             .convertFrom { results -> results.associate { it.value1() to it.value2() } }
@@ -371,10 +495,7 @@ class PlantingSiteStore(
     return fetchReportedPlants(PLANTING_SITES.PROJECT_ID.eq(projectId))
   }
 
-  fun createPlantingSite(
-      newModel: NewPlantingSiteModel,
-      plantingSeasons: Collection<UpdatedPlantingSeasonModel> = emptyList(),
-  ): ExistingPlantingSiteModel {
+  fun createPlantingSite(newModel: NewPlantingSiteModel): ExistingPlantingSiteModel {
     requirePermissions {
       createPlantingSite(newModel.organizationId)
       newModel.projectId?.let { readProject(it) }
@@ -382,7 +503,7 @@ class PlantingSiteStore(
 
     if (
         newModel.projectId != null &&
-            newModel.organizationId != parentStore.getOrganizationId(newModel.projectId)
+            newModel.organizationId != parentFetcher.getOrganizationId(newModel.projectId)
     ) {
       throw ProjectInDifferentOrganizationException()
     }
@@ -411,6 +532,7 @@ class PlantingSiteStore(
             modifiedTime = now,
             name = newModel.name,
             organizationId = newModel.organizationId,
+            defaultPlotPrecisionLevelId = newModel.defaultPlotPrecisionLevel,
             projectId = newModel.projectId,
             timeZone = newModel.timeZone,
         )
@@ -420,7 +542,6 @@ class PlantingSiteStore(
       val plantingSiteId = plantingSitesRow.id!!
 
       var siteHistoryId: PlantingSiteHistoryId? = null
-
       if (newModel.boundary != null && newModel.gridOrigin != null) {
         siteHistoryId =
             insertPlantingSiteHistory(newModel, newModel.gridOrigin, now, plantingSiteId)
@@ -428,18 +549,13 @@ class PlantingSiteStore(
         newModel.strata.forEach { stratum ->
           val stratumId = createStratum(stratum, plantingSiteId, now)
           val stratumHistoryId = insertStratumHistory(stratum, siteHistoryId, stratumId)
-
           stratum.substrata.forEach { substratum ->
             val substratumId = createSubstratum(substratum, plantingSiteId, stratumId, now)
             insertSubstratumHistory(substratum, stratumHistoryId, substratumId)
           }
         }
-      }
 
-      val effectiveTimeZone = newModel.timeZone ?: parentStore.getEffectiveTimeZone(plantingSiteId)
-
-      if (!plantingSeasons.isEmpty()) {
-        updatePlantingSeasons(plantingSiteId, plantingSeasons, effectiveTimeZone)
+        eventPublisher.publishEvent(PlantingSiteHistoryCreatedEvent(plantingSiteId, siteHistoryId))
       }
 
       log.info("Created planting site $plantingSiteId for organization ${newModel.organizationId}")
@@ -450,29 +566,28 @@ class PlantingSiteStore(
 
   fun updatePlantingSite(
       plantingSiteId: PlantingSiteId,
-      plantingSeasons: Collection<UpdatedPlantingSeasonModel>,
       editFunc: (ExistingPlantingSiteModel) -> ExistingPlantingSiteModel,
   ) {
     requirePermissions { updatePlantingSite(plantingSiteId) }
 
-    val initial = fetchSiteById(plantingSiteId, PlantingSiteDepth.Stratum)
-    val edited = editFunc(initial)
+    entityLocker.withLockedPlantingSite(plantingSiteId) {
+      val initial = fetchSiteById(plantingSiteId, PlantingSiteDepth.Stratum)
+      val edited = editFunc(initial)
 
-    if (edited.projectId != null) {
-      requirePermissions { readProject(edited.projectId) }
+      if (edited.projectId != null) {
+        requirePermissions { readProject(edited.projectId) }
 
-      if (initial.organizationId != parentStore.getOrganizationId(edited.projectId)) {
-        throw ProjectInDifferentOrganizationException()
+        if (initial.organizationId != parentFetcher.getOrganizationId(edited.projectId)) {
+          throw ProjectInDifferentOrganizationException()
+        }
       }
-    }
 
-    val initialTimeZone = initial.timeZone ?: parentStore.getEffectiveTimeZone(plantingSiteId)
-    val editedTimeZone = edited.timeZone ?: parentStore.getEffectiveTimeZone(plantingSiteId)
-    val editedArea = edited.boundary?.calculateAreaHectares()
+      val initialTimeZone = initial.timeZone ?: parentFetcher.getEffectiveTimeZone(plantingSiteId)
+      val editedTimeZone = edited.timeZone ?: parentFetcher.getEffectiveTimeZone(plantingSiteId)
+      val editedArea = edited.boundary?.calculateAreaHectares()
 
-    val now = clock.instant()
+      val now = clock.instant()
 
-    dslContext.transaction { _ ->
       with(PLANTING_SITES) {
         dslContext
             .update(PLANTING_SITES)
@@ -481,6 +596,7 @@ class PlantingSiteStore(
             .set(MODIFIED_TIME, now)
             .set(NAME, edited.name)
             .set(PROJECT_ID, edited.projectId)
+            .set(DEFAULT_PLOT_PRECISION_LEVEL_ID, edited.defaultPlotPrecisionLevel)
             .set(SURVIVAL_RATE_INCLUDES_TEMP_PLOTS, edited.survivalRateIncludesTempPlots)
             .set(TIME_ZONE, edited.timeZone)
             .apply {
@@ -494,16 +610,10 @@ class PlantingSiteStore(
             .execute()
       }
 
-      updatePlantingSeasons(
-          plantingSiteId,
-          plantingSeasons,
-          edited.timeZone ?: parentStore.getEffectiveTimeZone(plantingSiteId),
-          initial.plantingSeasons,
-          initial.timeZone ?: parentStore.getEffectiveTimeZone(plantingSiteId),
-      )
-
       if (
-          edited.boundary != null && !edited.boundary.equalsOrBothNull(initial.boundary) ||
+          initial.strata.isEmpty() &&
+              edited.boundary != null &&
+              !edited.boundary.equalsOrBothNull(initial.boundary) ||
               !edited.exclusion.equalsOrBothNull(initial.exclusion)
       ) {
         val historiesRecord =
@@ -519,6 +629,8 @@ class PlantingSiteStore(
                 .attach(dslContext)
 
         historiesRecord.insert()
+        val siteHistoryId = historiesRecord.id!!
+        eventPublisher.publishEvent(PlantingSiteHistoryCreatedEvent(plantingSiteId, siteHistoryId))
       }
 
       if (initialTimeZone != editedTimeZone) {
@@ -528,12 +640,19 @@ class PlantingSiteStore(
       }
 
       if (initial.survivalRateIncludesTempPlots != edited.survivalRateIncludesTempPlots) {
-        rateLimitedEventPublisher.publishEvent(
-            RateLimitedT0DataAssignedEvent(
+        eventPublisher.publishEvent(
+            SurvivalRateIncludesTempPlotsChangedEvent(
+                changedFrom =
+                    SurvivalRateIncludesTempPlotsChangedEventValues(
+                        survivalRateIncludesTempPlots = initial.survivalRateIncludesTempPlots
+                    ),
+                changedTo =
+                    SurvivalRateIncludesTempPlotsChangedEventValues(
+                        survivalRateIncludesTempPlots = edited.survivalRateIncludesTempPlots
+                    ),
                 organizationId = edited.organizationId,
                 plantingSiteId = edited.id,
-                previousSiteTempSetting = initial.survivalRateIncludesTempPlots,
-                newSiteTempSetting = edited.survivalRateIncludesTempPlots,
+                plantingSiteName = edited.name,
             )
         )
       }
@@ -553,14 +672,15 @@ class PlantingSiteStore(
           countryDetector.getCountries(it).singleOrNull()
         }
 
-    return withLockedPlantingSite(plantingSiteId) {
+    return entityLocker.withLockedPlantingSite(plantingSiteId) {
       val existing = fetchSiteById(plantingSiteId, PlantingSiteDepth.Plot)
+      val gridOrigin = existing.gridOrigin ?: plantingSiteEdit.desiredModel.gridOrigin
       val now = clock.instant()
       val userId = currentUser().userId
       val replacementResults = mutableListOf<ReplacementResult>()
 
       if (
-          plantingSiteEdit.stratumEdits.isEmpty() &&
+          plantingSiteEdit.stratumEdits.all { it.isNoOp() } &&
               existing.boundary.equalsOrBothNull(plantingSiteEdit.desiredModel.boundary) &&
               existing.exclusion.equalsOrBothNull(plantingSiteEdit.desiredModel.exclusion)
       ) {
@@ -575,6 +695,7 @@ class PlantingSiteStore(
             .set(BOUNDARY, plantingSiteEdit.desiredModel.boundary)
             .set(COUNTRY_CODE, countryCode)
             .set(EXCLUSION, plantingSiteEdit.desiredModel.exclusion)
+            .set(GRID_ORIGIN, gridOrigin)
             .set(MODIFIED_BY, userId)
             .set(MODIFIED_TIME, now)
             .where(ID.eq(plantingSiteId))
@@ -590,10 +711,19 @@ class PlantingSiteStore(
                 .set(CREATED_BY, userId)
                 .set(CREATED_TIME, now)
                 .set(EXCLUSION, plantingSiteEdit.desiredModel.exclusion)
-                .set(GRID_ORIGIN, existing.gridOrigin)
+                .set(GRID_ORIGIN, gridOrigin)
                 .set(PLANTING_SITE_ID, plantingSiteId)
                 .returning(ID)
                 .fetchOne(ID)!!
+          }
+      // Publish deletion events here so that listeners can look up the names of substrata now.
+      // The substrata will be given temporary names below in order to allow new substrata to have
+      // the same names.
+      plantingSiteEdit.stratumEdits
+          .flatMap { it.substratumEdits }
+          .filterIsInstance<SubstratumEdit.Delete>()
+          .forEach {
+            eventPublisher.publishEvent(SubstratumDeletionStartedEvent(it.existingModel.id))
           }
 
       useTemporaryNames(plantingSiteEdit)
@@ -620,6 +750,8 @@ class PlantingSiteStore(
           }
         }
       }
+
+      updateAdHocPlotSubstrata(plantingSiteId)
 
       // If any monitoring plots weren't edited, we still want to include them in the history too.
       dslContext
@@ -650,14 +782,93 @@ class PlantingSiteStore(
               ReplacementResult.merge(replacementResults),
           )
       )
+      eventPublisher.publishEvent(
+          PlantingSiteHistoryCreatedEvent(plantingSiteId, plantingSiteHistoryId)
+      )
 
       edited
     }
   }
 
+  fun upsertSimplifiedPlantingSite(
+      plantingSiteId: PlantingSiteId,
+      tolerance: Double? = null,
+  ) {
+    requirePermissions { updatePlantingSite(plantingSiteId) }
+
+    val site = fetchSiteById(plantingSiteId, PlantingSiteDepth.Substratum)
+
+    dslContext.transaction { _ ->
+      if (site.boundary != null) {
+        simplifyAndUpsertRow(
+            idField = SIMPLIFIED_PLANTING_SITES.PLANTING_SITE_ID,
+            id = plantingSiteId,
+            boundary = site.boundary,
+            exclusion = site.exclusion,
+            tolerance = tolerance,
+        )
+
+        site.strata.forEach { stratum ->
+          simplifyAndUpsertRow(
+              idField = SIMPLIFIED_STRATA.STRATUM_ID,
+              id = stratum.id,
+              boundary = stratum.boundary,
+              tolerance = tolerance,
+          )
+          stratum.substrata.forEach { substratum ->
+            simplifyAndUpsertRow(
+                idField = SIMPLIFIED_SUBSTRATA.SUBSTRATUM_ID,
+                id = substratum.id,
+                boundary = substratum.boundary,
+                tolerance = tolerance,
+            )
+          }
+        }
+      }
+    }
+  }
+
+  fun upsertSimplifiedPlantingSiteHistory(
+      plantingSiteId: PlantingSiteId,
+      plantingSiteHistoryId: PlantingSiteHistoryId,
+      tolerance: Double? = null,
+  ) {
+    requirePermissions { updatePlantingSite(plantingSiteId) }
+
+    val siteHistory =
+        fetchSiteHistoryById(plantingSiteId, plantingSiteHistoryId, PlantingSiteDepth.Substratum)
+
+    dslContext.transaction { _ ->
+      simplifyAndUpsertRow(
+          idField = SIMPLIFIED_PLANTING_SITE_HISTORIES.PLANTING_SITE_HISTORY_ID,
+          id = siteHistory.id,
+          boundary = siteHistory.boundary,
+          exclusion = siteHistory.exclusion,
+          tolerance = tolerance,
+      )
+
+      siteHistory.strata.forEach { stratumHistory ->
+        simplifyAndUpsertRow(
+            idField = SIMPLIFIED_STRATUM_HISTORIES.STRATUM_HISTORY_ID,
+            id = stratumHistory.id,
+            boundary = stratumHistory.boundary,
+            tolerance = tolerance,
+        )
+        stratumHistory.substrata.forEach { substratumHistory ->
+          simplifyAndUpsertRow(
+              idField = SIMPLIFIED_SUBSTRATUM_HISTORIES.SUBSTRATUM_HISTORY_ID,
+              id = substratumHistory.id,
+              boundary = substratumHistory.boundary,
+              tolerance = tolerance,
+          )
+        }
+      }
+    }
+  }
+
   /**
-   * Gives unique temporary names to all the strata and substrata that are being updated. This is
-   * done before applying the actual stratum and substratum edits.
+   * Gives unique temporary names to all the strata and substrata that are being updated or deleted.
+   * This is done before applying the actual stratum and substratum edits.
    *
    * Using temporary names avoids potential unique constraint violations.
    *
@@ -669,11 +880,18 @@ class PlantingSiteStore(
    * Instead, we do it in two steps. We rename both A and B to random UUID names. Then we apply the
    * edits, which set the names to "B" and "C", neither of which collides with any of the UUIDs no
    * matter which order the updates are applied.
+   *
+   * Deletions are applied last, so strata and substrata that are being deleted need temporary names
+   * too. Otherwise, a new stratum or substratum couldn't use the name of one that's being deleted.
    */
   private fun useTemporaryNames(plantingSiteEdit: PlantingSiteEdit) {
     val stratumIdsToUpdate =
-        plantingSiteEdit.stratumEdits.filterIsInstance<StratumEdit.Update>().map {
-          it.existingModel.id
+        plantingSiteEdit.stratumEdits.mapNotNull { edit ->
+          when (edit) {
+            is StratumEdit.Update -> edit.existingModel.id
+            is StratumEdit.Delete -> edit.existingModel.id
+            is StratumEdit.Create -> null
+          }
         }
     if (stratumIdsToUpdate.isNotEmpty()) {
       with(STRATA) {
@@ -688,8 +906,13 @@ class PlantingSiteStore(
     val substratumIdsToUpdate =
         plantingSiteEdit.stratumEdits
             .flatMap { it.substratumEdits }
-            .filterIsInstance<SubstratumEdit.Update>()
-            .map { it.existingModel.id }
+            .mapNotNull { edit ->
+              when (edit) {
+                is SubstratumEdit.Update -> edit.existingModel.id
+                is SubstratumEdit.Delete -> edit.existingModel.id
+                is SubstratumEdit.Create -> null
+              }
+            }
     if (substratumIdsToUpdate.isNotEmpty()) {
       with(SUBSTRATA) {
         dslContext
@@ -725,6 +948,10 @@ class PlantingSiteStore(
               now,
           )
         }
+
+        replacementResults.addAll(
+            applyPermanentPlotCreations(edit.monitoringPlotEdits, plantingSiteId, stratumId)
+        )
       }
       is StratumEdit.Delete -> {
         replacementResults.addAll(
@@ -747,6 +974,10 @@ class PlantingSiteStore(
         }
       }
       is StratumEdit.Update -> {
+        val baselinePlotParameters = edit.desiredModel.baselinePlotCounts
+        if (baselinePlotParameters.numPermanentPlots != 0) {
+          throw IllegalArgumentException("Baseline surveys must have zero permanent plots")
+        }
         with(STRATA) {
           val boundaryChanged =
               !edit.existingModel.boundary.equalsOrBothNull(edit.desiredModel.boundary)
@@ -761,20 +992,28 @@ class PlantingSiteStore(
                           .set(BOUNDARY_MODIFIED_TIME, now)
                     }
                   }
-                  .set(ERROR_MARGIN, edit.desiredModel.errorMargin)
+                  .set(INITIAL_PLANTING_DENSITY, edit.desiredModel.initialPlantingDensity)
                   .set(MODIFIED_BY, currentUser().userId)
                   .set(MODIFIED_TIME, now)
                   .set(NAME, edit.desiredModel.name)
-                  .set(NUM_PERMANENT_PLOTS, edit.desiredModel.numPermanentPlots)
-                  .set(STUDENTS_T, edit.desiredModel.studentsT)
-                  .set(TARGET_PLANTING_DENSITY, edit.desiredModel.targetPlantingDensity)
-                  .set(VARIANCE, edit.desiredModel.variance)
                   .where(ID.eq(edit.existingModel.id))
                   .execute()
           if (rowsUpdated != 1) {
             throw StratumNotFoundException(edit.existingModel.id)
           }
         }
+        writePlotParameters(
+            edit.existingModel.id,
+            ObservationType.entries.associateWith { edit.desiredModel.plotCounts(it) },
+        )
+        publishPlotSelectionSettingsChanged(
+            source = StratumPlotSelectionSettingsChangedEventSource.Terraformation,
+            edit.existingModel.id,
+            plantingSiteId,
+            edit.desiredModel.name,
+            ObservationType.entries.associateWith { edit.desiredModel.plotCounts(it) },
+            ObservationType.entries.associateWith { edit.existingModel.plotCounts(it) },
+        )
         val stratumHistoryId =
             insertStratumHistory(
                 edit.desiredModel,
@@ -807,27 +1046,39 @@ class PlantingSiteStore(
           }
         }
 
-        // Need to create permanent plots using the updated substrata since we need their IDs.
-        val updatedSite = fetchSiteById(plantingSiteId, PlantingSiteDepth.Plot)
-        val updatedStratum = updatedSite.strata.single { it.id == edit.existingModel.id }
-
-        edit.monitoringPlotEdits
-            .filter { it.permanentIndex != null }
-            .groupBy { it.region }
-            .forEach { (region, plotEdits) ->
-              val newPlotIds =
-                  createPermanentPlots(
-                      updatedSite,
-                      updatedStratum,
-                      plotEdits.map { it.permanentIndex!! },
-                      region,
-                  )
-              replacementResults.add(ReplacementResult(newPlotIds.toSet(), emptySet()))
-            }
+        replacementResults.addAll(
+            applyPermanentPlotCreations(
+                edit.monitoringPlotEdits,
+                plantingSiteId,
+                edit.existingModel.id,
+            )
+        )
       }
     }
 
     return ReplacementResult.merge(replacementResults)
+  }
+
+  private fun applyPermanentPlotCreations(
+      edits: List<MonitoringPlotEdit.Create>,
+      plantingSiteId: PlantingSiteId,
+      stratumId: StratumId,
+  ): List<ReplacementResult> {
+    val plantingSite = fetchSiteById(plantingSiteId, PlantingSiteDepth.Plot)
+    val stratum = plantingSite.strata.single { it.id == stratumId }
+    val requests =
+        edits
+            .filter { it.permanentIndex != null }
+            .groupBy { it.region }
+            .map { (region, plotEdits) ->
+              PermanentPlotPlacementRequest(region, plotEdits.map { it.permanentIndex!! })
+            }
+    if (requests.isEmpty()) {
+      return emptyList()
+    }
+
+    val newPlotIds = createPermanentPlots(plantingSite, stratum, requests)
+    return listOf(ReplacementResult(newPlotIds.toSet(), emptySet()))
   }
 
   private fun applySubstratumEdit(
@@ -857,9 +1108,11 @@ class PlantingSiteStore(
         }
       }
       is SubstratumEdit.Delete -> {
-        // Plots will be deleted by ON DELETE CASCADE. This may legitimately delete 0 rows if the
-        // parent stratum has already been deleted.
-        dslContext.deleteFrom(SUBSTRATA).where(SUBSTRATA.ID.eq(edit.existingModel.id)).execute()
+        val substratumIdToDelete = edit.existingModel.id
+
+        // Plots in the substratum will have their substratum IDs set to null by ON DELETE SET
+        // NULL. This may legitimately delete 0 rows if the parent stratum has already been deleted.
+        dslContext.deleteFrom(SUBSTRATA).where(SUBSTRATA.ID.eq(substratumIdToDelete)).execute()
 
         replacementResults.add(
             ReplacementResult(emptySet(), edit.existingModel.monitoringPlots.map { it.id }.toSet())
@@ -871,7 +1124,7 @@ class PlantingSiteStore(
         }
 
         val substratumId = edit.existingModel.id
-        val markIncomplete = !edit.addedRegion.isEmpty && substratumId in substrataToMarkIncomplete
+        val markIncomplete = substratumId in substrataToMarkIncomplete
 
         with(SUBSTRATA) {
           val rowsUpdated =
@@ -950,6 +1203,8 @@ class PlantingSiteStore(
 
         ReplacementResult(emptySet(), setOf(edit.monitoringPlotId))
       }
+
+      is MonitoringPlotEdit.Accept -> ReplacementResult(emptySet(), emptySet())
     }
   }
 
@@ -985,120 +1240,227 @@ class PlantingSiteStore(
     }
   }
 
-  fun updatePlantingSeasons(
-      plantingSiteId: PlantingSiteId,
-      desiredSeasons: Collection<UpdatedPlantingSeasonModel>,
-      desiredTimeZone: ZoneId,
-      existingSeasons: Collection<ExistingPlantingSeasonModel> = emptyList(),
-      existingTimeZone: ZoneId? = null,
-  ) {
-    val now = clock.instant()
-    val todayAtSite = now.atZone(desiredTimeZone).toLocalDate()
+  fun requirePlotSettingsEditable(plantingSiteId: PlantingSiteId) {
+    requirePermissions { updatePlantingSite(plantingSiteId) }
 
-    val desiredSeasonsById = desiredSeasons.filter { it.id != null }.associateBy { it.id!! }
-    val existingSeasonsById = existingSeasons.associateBy { it.id }
-
-    validatePlantingSeasons(desiredSeasons, existingSeasonsById, todayAtSite)
-
-    val pastSeasonIds: Set<PlantingSeasonId> =
-        existingSeasons.filter { it.endDate < todayAtSite }.map { it.id }.toSet()
-
-    val seasonIdsToDelete: Set<PlantingSeasonId> =
-        existingSeasonsById.keys - desiredSeasonsById.keys - pastSeasonIds
-
-    val seasonsToInsert: List<PlantingSeasonsRow> =
-        desiredSeasons
-            .filter { it.id == null }
-            .map { desiredSeason ->
-              val startTime = desiredSeason.startDate.toInstant(desiredTimeZone)
-              val endTime = desiredSeason.endDate.plusDays(1).toInstant(desiredTimeZone)
-
-              PlantingSeasonsRow(
-                  endDate = desiredSeason.endDate,
-                  endTime = endTime,
-                  isActive = now >= startTime && now < endTime,
-                  plantingSiteId = plantingSiteId,
-                  startDate = desiredSeason.startDate,
-                  startTime = startTime,
-              )
-            }
-
-    val seasonsToUpdate: List<UpdatedPlantingSeasonModel> =
-        desiredSeasonsById.values.filter { season ->
-          val existingSeason =
-              existingSeasonsById[season.id!!] ?: throw PlantingSeasonNotFoundException(season.id)
-          (existingTimeZone != desiredTimeZone && existingSeason.endDate >= todayAtSite) ||
-              season.startDate != existingSeason.startDate ||
-              season.endDate != existingSeason.endDate
-        }
-
-    if (seasonIdsToDelete.isNotEmpty()) {
-      plantingSeasonsDao.deleteById(seasonIdsToDelete)
+    val site = fetchSiteById(plantingSiteId, PlantingSiteDepth.Site)
+    if (parentFetcher.isProjectInAccelerator(site.projectId)) {
+      throw AcceleratorPlotSettingsNotEditableException(plantingSiteId)
     }
+  }
 
-    seasonsToUpdate.forEach { desiredSeason ->
-      val existingSeason = existingSeasonsById[desiredSeason.id]!!
-      val startTime =
-          if (
-              existingSeason.startDate != desiredSeason.startDate ||
-                  existingSeason.startTime >= now && existingTimeZone != desiredTimeZone
-          ) {
-            desiredSeason.startDate.toInstant(desiredTimeZone)
-          } else {
-            existingSeason.startTime
-          }
-      val endTime =
-          if (
-              existingSeason.endDate != desiredSeason.endDate ||
-                  existingSeason.endTime >= now && existingTimeZone != desiredTimeZone
-          ) {
-            desiredSeason.endDate.plusDays(1).toInstant(desiredTimeZone)
-          } else {
-            existingSeason.endTime
-          }
+  fun updatePlotSelectionSettings(
+      plantingSiteId: PlantingSiteId,
+      defaultPlotPrecisionLevel: PlotPrecisionLevel,
+      settings: Map<StratumId, Map<ObservationType, (StratumPlotCounts) -> StratumPlotCounts>>,
+      source: StratumPlotSelectionSettingsChangedEventSource =
+          StratumPlotSelectionSettingsChangedEventSource.UserEdit,
+      observationId: ObservationId? = null,
+      measuredVariability: BigDecimal? = null,
+  ) {
+    entityLocker.withLockedPlantingSite(plantingSiteId) {
+      requirePlotSettingsEditable(plantingSiteId)
 
-      with(PLANTING_SEASONS) {
-        dslContext
-            .update(PLANTING_SEASONS)
-            .set(END_DATE, desiredSeason.endDate)
-            .set(END_TIME, endTime)
-            .set(IS_ACTIVE, now >= startTime && now < endTime)
-            .set(START_DATE, desiredSeason.startDate)
-            .set(START_TIME, startTime)
-            .where(ID.eq(desiredSeason.id))
-            .execute()
+      val site = fetchSiteById(plantingSiteId, PlantingSiteDepth.Stratum)
+      val strata = site.strata.associateBy { it.id }
+      settings.keys.forEach { if (it !in strata) throw StratumNotFoundException(it) }
+      val updated = settings.mapValues { (id, edits) ->
+        edits.mapValues { (type, edit) -> edit(strata.getValue(id).plotCounts(type)) }
       }
 
-      eventPublisher.publishEvent(
-          PlantingSeasonRescheduledEvent(
-              plantingSiteId,
-              existingSeason.id,
-              existingSeason.startDate,
-              existingSeason.endDate,
-              desiredSeason.startDate,
-              desiredSeason.endDate,
-          )
-      )
-    }
-
-    if (seasonsToInsert.isNotEmpty()) {
-      plantingSeasonsDao.insert(seasonsToInsert)
-
-      seasonsToInsert.forEach { season ->
+      if (defaultPlotPrecisionLevel != site.defaultPlotPrecisionLevel) {
+        with(PLANTING_SITES) {
+          dslContext
+              .update(PLANTING_SITES)
+              .set(DEFAULT_PLOT_PRECISION_LEVEL_ID, defaultPlotPrecisionLevel)
+              .set(MODIFIED_BY, currentUser().userId)
+              .set(MODIFIED_TIME, clock.instant())
+              .where(ID.eq(plantingSiteId))
+              .execute()
+        }
+      }
+      val changedStrata = mutableMapOf<StratumId, Set<ObservationType>>()
+      updated.forEach { (stratumId, parameters) ->
+        val stratum = strata.getValue(stratumId)
+        val previous = ObservationType.entries.associateWith { stratum.plotCounts(it) }
+        val edited = previous + parameters
+        writePlotParameters(stratumId, edited)
+        clearPlotCountRecommendationOnSettingsChange(stratumId, previous, edited, source)
+        publishPlotSelectionSettingsChanged(
+            source,
+            stratumId,
+            plantingSiteId,
+            stratum.name,
+            edited,
+            previous,
+            observationId,
+            measuredVariability,
+        )
+        val changedTypes =
+            parameters.keys
+                .filter { type ->
+                  val before = previous.getValue(type)
+                  val after = edited.getValue(type)
+                  before.numPermanentPlots != after.numPermanentPlots ||
+                      before.numTemporaryPlots != after.numTemporaryPlots
+                }
+                .toSet()
+        if (changedTypes.isNotEmpty()) {
+          changedStrata[stratumId] = changedTypes
+        }
+      }
+      if (changedStrata.isNotEmpty()) {
         eventPublisher.publishEvent(
-            PlantingSeasonScheduledEvent(
-                plantingSiteId,
-                season.id!!,
-                season.startDate!!,
-                season.endDate!!,
-            )
+            PlantingSitePlotCountsUpdatedEvent(plantingSiteId, changedStrata)
         )
       }
     }
   }
 
+  fun dismissPlotCountRecommendation(
+      plantingSiteId: PlantingSiteId,
+      stratumId: StratumId,
+      observationId: ObservationId,
+  ) {
+    entityLocker.withLockedPlantingSite(plantingSiteId) {
+      requirePlotSettingsEditable(plantingSiteId)
+
+      val snapshot = fetchCurrentPlotCountRecommendation(plantingSiteId, stratumId, observationId)
+      resolvePlotCountRecommendation(snapshot, PlotCountRecommendationResolution.Dismissed)
+    }
+  }
+
+  fun acceptPlotCountRecommendation(
+      plantingSiteId: PlantingSiteId,
+      stratumId: StratumId,
+      observationId: ObservationId,
+  ) {
+    entityLocker.withLockedPlantingSite(plantingSiteId) {
+      requirePlotSettingsEditable(plantingSiteId)
+
+      val snapshot = fetchCurrentPlotCountRecommendation(plantingSiteId, stratumId, observationId)
+      val measuredVariability = BigDecimal.valueOf(snapshot.measuredVariability!!)
+      val variability =
+          if (snapshot.recommendedPlotCount!! > snapshot.configuredPlotCountAtCompletion!!) {
+                measuredVariability
+              } else {
+                BigDecimal.valueOf(snapshot.plausibleVariabilityHigh!!)
+              }
+              .coerceIn(BigDecimal.ONE, BigDecimal("200"))
+      val site = fetchSiteById(plantingSiteId, PlantingSiteDepth.Site)
+      val monitoringSettings =
+          mapOf(
+              ObservationType.Monitoring to
+                  { current: StratumPlotCounts ->
+                    if (current.mode == PlotSelectionMode.Direct) {
+                      throw PlotCountRecommendationNotAvailableException(stratumId, observationId)
+                    }
+                    current
+                        .copy(
+                            variance = variability.pow(2),
+                        )
+                        .recalculatePlotCounts(ObservationType.Monitoring)
+                  }
+          )
+      val settings = mapOf(stratumId to monitoringSettings)
+      updatePlotSelectionSettings(
+          plantingSiteId,
+          site.defaultPlotPrecisionLevel,
+          settings,
+          source = StratumPlotSelectionSettingsChangedEventSource.AcceptedRecommendation,
+          observationId = observationId,
+          measuredVariability = measuredVariability,
+      )
+      resolvePlotCountRecommendation(snapshot, PlotCountRecommendationResolution.Accepted)
+    }
+  }
+
+  private fun fetchCurrentPlotCountRecommendation(
+      plantingSiteId: PlantingSiteId,
+      stratumId: StratumId,
+      observationId: ObservationId,
+  ): ObservationStratumVariabilityRecord {
+    if (
+        !dslContext.fetchExists(
+            STRATA,
+            STRATA.ID.eq(stratumId),
+            STRATA.PLANTING_SITE_ID.eq(plantingSiteId),
+        )
+    ) {
+      throw StratumNotFoundException(stratumId)
+    }
+    val snapshot = fetchLatestStratumVariability(stratumId)
+    if (
+        snapshot == null ||
+            snapshot.observationId != observationId ||
+            snapshot.recommendedPlotCount == null ||
+            snapshot.recommendationResolutionId != null
+    ) {
+      throw PlotCountRecommendationNotAvailableException(stratumId, observationId)
+    }
+    return snapshot
+  }
+
+  private fun fetchLatestStratumVariability(
+      stratumId: StratumId
+  ): ObservationStratumVariabilityRecord? =
+      with(OBSERVATION_STRATUM_VARIABILITY) {
+        dslContext
+            .selectFrom(this)
+            .where(stratumHistories.STRATUM_ID.eq(stratumId))
+            .orderBy(observations.COMPLETED_TIME.desc(), OBSERVATION_ID.desc())
+            .limit(1)
+            .fetchOne()
+      }
+
+  private fun clearPlotCountRecommendationOnSettingsChange(
+      stratumId: StratumId,
+      previous: Map<ObservationType, StratumPlotCounts>,
+      edited: Map<ObservationType, StratumPlotCounts>,
+      source: StratumPlotSelectionSettingsChangedEventSource,
+  ) {
+    if (
+        source != StratumPlotSelectionSettingsChangedEventSource.AcceptedRecommendation &&
+            edited[ObservationType.Monitoring] != previous[ObservationType.Monitoring]
+    ) {
+      fetchLatestStratumVariability(stratumId)?.let { variability ->
+        if (
+            variability.recommendedPlotCount != null &&
+                variability.recommendationResolutionId == null
+        ) {
+          resolvePlotCountRecommendation(
+              variability,
+              PlotCountRecommendationResolution.SettingsChanged,
+          )
+        }
+      }
+    }
+  }
+
+  private fun resolvePlotCountRecommendation(
+      snapshot: ObservationStratumVariabilityRecord,
+      resolution: PlotCountRecommendationResolution,
+  ) {
+    with(OBSERVATION_STRATUM_VARIABILITY) {
+      dslContext
+          .update(this)
+          .set(RECOMMENDATION_RESOLUTION_ID, resolution)
+          .set(RESOLVED_BY, currentUser().userId)
+          .set(RESOLVED_TIME, clock.instant())
+          .where(OBSERVATION_ID.eq(snapshot.observationId))
+          .and(STRATUM_HISTORY_ID.eq(snapshot.stratumHistoryId))
+          .execute()
+    }
+  }
+
   fun updateStratum(
       stratumId: StratumId,
+      editFunc: (StrataRow) -> StrataRow,
+  ) = updateStratum(stratumId, emptyMap(), editFunc)
+
+  fun updateStratum(
+      stratumId: StratumId,
+      plotParameters: Map<ObservationType, StratumPlotCounts>,
       editFunc: (StrataRow) -> StrataRow,
   ) {
     requirePermissions { updateStratum(stratumId) }
@@ -1106,22 +1468,52 @@ class PlantingSiteStore(
     val initial = strataDao.fetchOneById(stratumId) ?: throw StratumNotFoundException(stratumId)
     val edited = editFunc(initial)
 
-    withLockedPlantingSite(initial.plantingSiteId!!) {
+    entityLocker.withLockedPlantingSite(initial.plantingSiteId!!) {
+      val plotParametersField = plotParametersMultiset
+      val initialPlotParameters =
+          dslContext
+              .select(plotParametersField)
+              .from(STRATA)
+              .where(STRATA.ID.eq(stratumId))
+              .fetchSingle(plotParametersField)!!
+      val editedPlotParameters =
+          initialPlotParameters +
+              plotParameters.mapValues { (type, submitted) ->
+                val current = initialPlotParameters.getValue(type)
+                if (submitted.hasSameCountSettings(current)) {
+                  current
+                } else {
+                  submitted
+                }
+              }
+
       with(STRATA) {
         dslContext
             .update(STRATA)
-            .set(ERROR_MARGIN, edited.errorMargin)
+            .set(INITIAL_PLANTING_DENSITY, edited.initialPlantingDensity)
             .set(MODIFIED_BY, currentUser().userId)
             .set(MODIFIED_TIME, clock.instant())
             .set(NAME, edited.name)
-            .set(NUM_PERMANENT_PLOTS, edited.numPermanentPlots)
-            .set(NUM_TEMPORARY_PLOTS, edited.numTemporaryPlots)
-            .set(STUDENTS_T, edited.studentsT)
-            .set(TARGET_PLANTING_DENSITY, edited.targetPlantingDensity)
-            .set(VARIANCE, edited.variance)
+            .set(TARGET_PLANT_DENSITY, edited.targetPlantDensity)
             .where(ID.eq(stratumId))
             .execute()
       }
+
+      writePlotParameters(stratumId, editedPlotParameters)
+      clearPlotCountRecommendationOnSettingsChange(
+          stratumId,
+          initialPlotParameters,
+          editedPlotParameters,
+          StratumPlotSelectionSettingsChangedEventSource.Terraformation,
+      )
+      publishPlotSelectionSettingsChanged(
+          source = StratumPlotSelectionSettingsChangedEventSource.Terraformation,
+          stratumId,
+          initial.plantingSiteId!!,
+          edited.name!!,
+          editedPlotParameters,
+          initialPlotParameters,
+      )
 
       if (initial.name != edited.name) {
         with(SUBSTRATA) {
@@ -1159,8 +1551,70 @@ class PlantingSiteStore(
           }
         }
       }
+
+      // Published inside the transaction so that if observations can't be updated to match the
+      // new plot counts, the change is rolled back.
+      val changedObservationTypes =
+          ObservationType.entries
+              .filter { type ->
+                val before = initialPlotParameters.getValue(type)
+                val after = editedPlotParameters.getValue(type)
+                before.numPermanentPlots != after.numPermanentPlots ||
+                    before.numTemporaryPlots != after.numTemporaryPlots
+              }
+              .toSet()
+      if (changedObservationTypes.isNotEmpty()) {
+        eventPublisher.publishEvent(
+            StratumPlotCountsUpdatedEvent(
+                initial.plantingSiteId!!,
+                stratumId,
+                changedObservationTypes,
+            )
+        )
+      }
+    }
+
+    val stratumName = edited.name!!
+    val densityChanges =
+        listOfNotNull(
+            densityChange(
+                DensityChangedEventModel.DensityType.Initial,
+                initial.initialPlantingDensity,
+                edited.initialPlantingDensity,
+                stratumId,
+                stratumName,
+            ),
+            densityChange(
+                DensityChangedEventModel.DensityType.Target,
+                initial.targetPlantDensity,
+                edited.targetPlantDensity,
+                stratumId,
+                stratumName,
+            ),
+        )
+
+    if (densityChanges.isNotEmpty()) {
+      rateLimitedEventPublisher.publishEvent(
+          StratumDensityUpdatedEvent(
+              densityChanges = densityChanges,
+              plantingSiteId = initial.plantingSiteId!!,
+          )
+      )
     }
   }
+
+  private fun densityChange(
+      type: DensityChangedEventModel.DensityType,
+      previousDensity: BigDecimal?,
+      newDensity: BigDecimal?,
+      stratumId: StratumId,
+      stratumName: String,
+  ): DensityChangedEventModel? =
+      if (previousDensity.equalsIgnoreScale(newDensity)) {
+        null
+      } else {
+        DensityChangedEventModel(type, previousDensity, newDensity, stratumId, stratumName)
+      }
 
   /**
    * Marks a substratum as having completed planting or not. The "planting completed time" value,
@@ -1201,6 +1655,10 @@ class PlantingSiteStore(
   ): StratumId {
     val userId = currentUser().userId
 
+    val baselinePlotParameters = stratum.baselinePlotCounts
+    if (baselinePlotParameters.numPermanentPlots != 0) {
+      throw IllegalArgumentException("Baseline surveys must have zero permanent plots")
+    }
     val strataRow =
         StrataRow(
             areaHa = stratum.areaHa,
@@ -1209,22 +1667,96 @@ class PlantingSiteStore(
             boundaryModifiedTime = now,
             createdBy = userId,
             createdTime = now,
-            errorMargin = stratum.errorMargin,
+            initialPlantingDensity = stratum.initialPlantingDensity,
             modifiedBy = userId,
             modifiedTime = now,
             name = stratum.name,
-            numPermanentPlots = stratum.numPermanentPlots,
-            numTemporaryPlots = stratum.numTemporaryPlots,
             plantingSiteId = plantingSiteId,
             stableId = stratum.stableId,
-            studentsT = stratum.studentsT,
-            targetPlantingDensity = stratum.targetPlantingDensity,
-            variance = stratum.variance,
+            targetPlantDensity = stratum.targetPlantDensity,
         )
 
     strataDao.insert(strataRow)
+    writePlotParameters(
+        strataRow.id!!,
+        ObservationType.entries.associateWith { stratum.plotCounts(it) },
+    )
+    publishPlotSelectionSettingsChanged(
+        source = StratumPlotSelectionSettingsChangedEventSource.Terraformation,
+        strataRow.id!!,
+        plantingSiteId,
+        stratum.name,
+        ObservationType.entries.associateWith { stratum.plotCounts(it) },
+    )
 
     return strataRow.id!!
+  }
+
+  private fun writePlotParameters(
+      stratumId: StratumId,
+      plotParameters: Map<ObservationType, StratumPlotCounts>,
+  ) {
+    dslContext
+        .batch(
+            plotParameters.map { (type, parameters) ->
+              require(type != ObservationType.BaselineSurvey || parameters.numPermanentPlots == 0) {
+                "Baseline surveys must have zero permanent plots"
+              }
+              val record =
+                  StratumPlotSelectionParametersRecord(
+                      stratumId = stratumId,
+                      observationTypeId = type,
+                      plotSelectionModeId = parameters.mode,
+                      plotPrecisionLevelId = parameters.plotPrecisionLevel,
+                      errorMargin = parameters.errorMargin,
+                      numPermanentPlots = parameters.numPermanentPlots,
+                      numTemporaryPlots = parameters.numTemporaryPlots,
+                      studentsT = parameters.studentsT,
+                      variance = parameters.variance,
+                  )
+              dslContext
+                  .insertInto(STRATUM_PLOT_SELECTION_PARAMETERS)
+                  .set(record)
+                  .onDuplicateKeyUpdate()
+                  .set(record)
+            }
+        )
+        .execute()
+  }
+
+  private fun publishPlotSelectionSettingsChanged(
+      source: StratumPlotSelectionSettingsChangedEventSource,
+      stratumId: StratumId,
+      plantingSiteId: PlantingSiteId,
+      stratumName: String,
+      settings: Map<ObservationType, StratumPlotCounts>,
+      previous: Map<ObservationType, StratumPlotCounts> = emptyMap(),
+      observationId: ObservationId? = null,
+      measuredVariability: BigDecimal? = null,
+  ) {
+    val changed = settings.filter { (type, counts) -> counts != previous[type] }
+    if (changed.isEmpty()) {
+      return
+    }
+    val organizationId = parentFetcher.getOrganizationId(plantingSiteId)!!
+    changed.entries
+        .sortedBy { it.key.id }
+        .forEach { (type, counts) ->
+          eventPublisher.publishEvent(
+              StratumPlotSelectionSettingsChangedEvent.of(
+                  organizationId = organizationId,
+                  plantingSiteId = plantingSiteId,
+                  stratumId = stratumId,
+                  stratumName = stratumName,
+                  source = source,
+                  observationType = type,
+                  counts = counts,
+                  previous = previous[type],
+                  observationId = observationId,
+                  measuredVariability = measuredVariability,
+              )
+          )
+        }
   }
 
   private fun createSubstratum(
@@ -1325,7 +1857,7 @@ class PlantingSiteStore(
     }
 
     val projectOrganizationId =
-        parentStore.getOrganizationId(projectId) ?: throw ProjectNotFoundException(projectId)
+        parentFetcher.getOrganizationId(projectId) ?: throw ProjectNotFoundException(projectId)
     val hasOtherOrganizationIds =
         dslContext
             .selectOne()
@@ -1411,90 +1943,6 @@ class PlantingSiteStore(
         .fetch(PLANTING_SITES.ID.asNonNullable())
   }
 
-  fun fetchPartiallyPlantedDetailedSitesWithNoPlantingSeasons(
-      weeksSinceCreation: Int,
-      additionalCondition: Condition,
-  ): List<PlantingSiteId> {
-    requirePermissions { manageNotifications() }
-
-    val maxCreatedTime = clock.instant().minus(weeksSinceCreation * 7L, ChronoUnit.DAYS)
-
-    return dslContext
-        .select(PLANTING_SITES.ID)
-        .from(PLANTING_SITES)
-        .where(additionalCondition)
-        .and(PLANTING_SITES.CREATED_TIME.le(maxCreatedTime))
-        .andNotExists(
-            DSL.selectOne()
-                .from(PLANTING_SEASONS)
-                .where(PLANTING_SITES.ID.eq(PLANTING_SEASONS.PLANTING_SITE_ID))
-        )
-        .andExists(
-            DSL.selectOne()
-                .from(SUBSTRATA)
-                .where(PLANTING_SITES.ID.eq(SUBSTRATA.PLANTING_SITE_ID))
-                .and(SUBSTRATA.PLANTING_COMPLETED_TIME.isNull)
-        )
-        .orderBy(PLANTING_SITES.ID)
-        .fetch(PLANTING_SITES.ID.asNonNullable())
-  }
-
-  fun fetchPartiallyPlantedDetailedSitesWithNoUpcomingPlantingSeasons(
-      weeksSinceLastSeason: Int,
-      additionalCondition: Condition,
-  ): List<PlantingSiteId> {
-    requirePermissions { manageNotifications() }
-
-    val maxEndTime = clock.instant().minus(weeksSinceLastSeason * 7L, ChronoUnit.DAYS)
-
-    return dslContext
-        .select(PLANTING_SITES.ID)
-        .from(PLANTING_SITES)
-        .where(additionalCondition)
-        .and(
-            DSL.field(
-                    DSL.select(DSL.max(PLANTING_SEASONS.END_TIME))
-                        .from(PLANTING_SEASONS)
-                        .where(PLANTING_SITES.ID.eq(PLANTING_SEASONS.PLANTING_SITE_ID))
-                )
-                .le(maxEndTime)
-        )
-        .andExists(
-            DSL.selectOne()
-                .from(SUBSTRATA)
-                .where(PLANTING_SITES.ID.eq(SUBSTRATA.PLANTING_SITE_ID))
-                .and(SUBSTRATA.PLANTING_COMPLETED_TIME.isNull)
-        )
-        .orderBy(PLANTING_SITES.ID)
-        .fetch(PLANTING_SITES.ID.asNonNullable())
-  }
-
-  fun transitionPlantingSeasons() {
-    endPlantingSeasons()
-    startPlantingSeasons()
-  }
-
-  fun markNotificationComplete(
-      plantingSiteId: PlantingSiteId,
-      notificationType: NotificationType,
-      notificationNumber: Int,
-  ) {
-    requirePermissions {
-      readPlantingSite(plantingSiteId)
-      manageNotifications()
-    }
-
-    with(PLANTING_SITE_NOTIFICATIONS) {
-      dslContext
-          .insertInto(PLANTING_SITE_NOTIFICATIONS)
-          .set(PLANTING_SITE_ID, plantingSiteId)
-          .set(NOTIFICATION_TYPE_ID, notificationType)
-          .set(NOTIFICATION_NUMBER, notificationNumber)
-          .set(SENT_TIME, clock.instant())
-          .execute()
-    }
-  }
-
   /**
    * Makes a monitoring plot unavailable for inclusion in future observations.
    *
@@ -1545,13 +1993,19 @@ class PlantingSiteStore(
    * If the monitoring plot has no permanent index, or there are no available places to put a new
    * permanent plot, does nothing.
    *
+   * Plots that are already in the observation, whether permanent or temporary, are never chosen as
+   * replacements.
+   *
    * @return A result whose "added plots" property has the ID of the replacement monitoring plot and
    *   whose "removed plots" property has the ID of the requested plot, if the replacement
    *   succeeded.
    */
-  fun replacePermanentIndex(monitoringPlotId: MonitoringPlotId): ReplacementResult {
+  fun replacePermanentIndex(
+      monitoringPlotId: MonitoringPlotId,
+      observationId: ObservationId,
+  ): ReplacementResult {
     val plantingSiteId =
-        parentStore.getPlantingSiteId(monitoringPlotId)
+        parentFetcher.getPlantingSiteId(monitoringPlotId)
             ?: throw PlotNotFoundException(monitoringPlotId)
 
     requirePermissions {
@@ -1559,7 +2013,7 @@ class PlantingSiteStore(
       updatePlantingSite(plantingSiteId)
     }
 
-    return withLockedPlantingSite(plantingSiteId) {
+    return entityLocker.withLockedPlantingSite(plantingSiteId) {
       val plantingSite = fetchSiteById(plantingSiteId, PlantingSiteDepth.Plot)
       val stratum =
           plantingSite.findStratumWithMonitoringPlot(monitoringPlotId)
@@ -1575,12 +2029,31 @@ class PlantingSiteStore(
         return@withLockedPlantingSite ReplacementResult(emptySet(), emptySet())
       }
 
-      val unusedPermanentIndex = fetchUnusedPermanentIndex(stratum.id)
+      val observationPlotIds =
+          dslContext
+              .select(OBSERVATION_PLOTS.MONITORING_PLOT_ID)
+              .from(OBSERVATION_PLOTS)
+              .where(OBSERVATION_PLOTS.OBSERVATION_ID.eq(observationId))
+              .fetch(OBSERVATION_PLOTS.MONITORING_PLOT_ID)
+              .filterNotNull()
+              .toSet()
+
+      val unusedPermanentIndex = fetchUnusedPermanentIndex(stratum.id, observationId)
       val replacementPlotId =
           fetchPermanentPlotId(stratum.id, unusedPermanentIndex)
               ?: run {
                 log.debug("Creating new permanent plot to use as replacement")
-                createPermanentPlots(plantingSite, stratum, listOf(unusedPermanentIndex))
+                createPermanentPlots(
+                        plantingSite,
+                        stratum,
+                        listOf(
+                            PermanentPlotPlacementRequest(
+                                stratum.boundary,
+                                listOf(unusedPermanentIndex),
+                            )
+                        ),
+                        excludePlotIds = observationPlotIds,
+                    )
                     .firstOrNull()
               }
 
@@ -1619,17 +2092,26 @@ class PlantingSiteStore(
    *
    * @return The IDs of any newly-created monitoring plots.
    */
-  fun ensurePermanentPlotsExist(plantingSiteId: PlantingSiteId): List<MonitoringPlotId> {
+  fun ensurePermanentPlotsExist(
+      plantingSiteId: PlantingSiteId,
+      observationType: ObservationType,
+  ): List<MonitoringPlotId> {
     requirePermissions { updatePlantingSite(plantingSiteId) }
 
-    return withLockedPlantingSite(plantingSiteId) {
+    return entityLocker.withLockedPlantingSite(plantingSiteId) {
       val plantingSite = fetchSiteById(plantingSiteId, PlantingSiteDepth.Plot)
 
       plantingSite.strata.flatMap { stratum ->
         val missingPermanentIndexes: List<Int> =
-            (1..stratum.numPermanentPlots).filterNot { stratum.permanentIndexExists(it) }
+            (1..stratum.plotCounts(observationType).numPermanentPlots).filterNot {
+              stratum.permanentIndexExists(it)
+            }
 
-        createPermanentPlots(plantingSite, stratum, missingPermanentIndexes)
+        createPermanentPlots(
+            plantingSite,
+            stratum,
+            listOf(PermanentPlotPlacementRequest(stratum.boundary, missingPermanentIndexes)),
+        )
       }
     }
   }
@@ -1649,13 +2131,15 @@ class PlantingSiteStore(
     val plotBoundary = Turtle(swCorner, crs).makePolygon { square(MONITORING_PLOT_SIZE_INT) }
 
     val organizationId =
-        parentStore.getOrganizationId(plantingSiteId)
+        parentFetcher.getOrganizationId(plantingSiteId)
             ?: throw PlantingSiteNotFoundException(plantingSiteId)
     val plotNumber =
         identifierGenerator.generateNumericIdentifier(
             organizationId,
             NumericIdentifierType.PlotNumber,
         )
+
+    val substratumId = plotBoundary.findLargestOverlap(fetchSubstratumBoundaries(plantingSiteId))
 
     val monitoringPlotsRow =
         MonitoringPlotsRow(
@@ -1670,6 +2154,7 @@ class PlantingSiteStore(
             plantingSiteId = plantingSiteId,
             plotNumber = plotNumber,
             sizeMeters = MONITORING_PLOT_SIZE_INT,
+            substratumId = substratumId,
         )
     monitoringPlotsDao.insert(monitoringPlotsRow)
 
@@ -1748,9 +2233,14 @@ class PlantingSiteStore(
   private fun createPermanentPlots(
       plantingSite: ExistingPlantingSiteModel,
       stratum: ExistingStratumModel,
-      permanentIndexes: List<Int>,
-      searchBoundary: MultiPolygon = stratum.boundary,
+      requests: List<PermanentPlotPlacementRequest>,
+      excludePlotIds: Set<MonitoringPlotId> = emptySet(),
   ): List<MonitoringPlotId> {
+    val requestedCount = requests.sumOf { it.permanentIndexes.size }
+    if (requestedCount == 0) {
+      return emptyList()
+    }
+
     val userId = currentUser().userId
     val now = clock.instant()
 
@@ -1758,20 +2248,19 @@ class PlantingSiteStore(
       throw IllegalStateException("Planting site ${plantingSite.id} has no grid origin")
     }
 
-    // List of [boundary, permanent index]
-    val plotBoundaries: List<Pair<Polygon, Int>> =
-        stratum
-            .findUnusedSquares(
-                count = permanentIndexes.size,
-                excludeAllPermanentPlots = true,
-                exclusion = plantingSite.exclusion,
-                gridOrigin = plantingSite.gridOrigin,
-                searchBoundary = searchBoundary,
-                sizeMeters = MONITORING_PLOT_SIZE,
-            )
-            .zip(permanentIndexes)
+    val placement =
+        stratum.placePermanentPlots(
+            gridOrigin = plantingSite.gridOrigin,
+            exclusion = plantingSite.exclusion,
+            requests = requests,
+            excludePlotIds = excludePlotIds,
+        )
+    log.info(
+        "Stratum ${stratum.id}: placed ${placement.plots.size}/$requestedCount " +
+            "permanent plots with ${placement.spacingMeters}m spacing"
+    )
 
-    return plotBoundaries.map { (plotBoundary, permanentIndex) ->
+    return placement.plots.map { (plotBoundary, permanentIndex) ->
       val existingPlot = stratum.findMonitoringPlot(plotBoundary)
 
       if (existingPlot != null) {
@@ -1829,7 +2318,7 @@ class PlantingSiteStore(
     val userId = currentUser().userId
     val now = clock.instant()
 
-    return withLockedPlantingSite(plantingSiteId) {
+    return entityLocker.withLockedPlantingSite(plantingSiteId) {
       val plantingSite = fetchSiteById(plantingSiteId, PlantingSiteDepth.Plot)
       val stratum =
           plantingSite.strata.singleOrNull { it.id == stratumId }
@@ -1870,274 +2359,6 @@ class PlantingSiteStore(
       }
     }
   }
-
-  fun migrateSimplePlantingSites(
-      addSuccessMessage: (String) -> Unit,
-      addFailureMessage: (String) -> Unit,
-  ) {
-    // These are the names we use in terraware-web when creating a new planting site without
-    // specifying strata or substrata. They are not translated into the user's language.
-    val stratumName = "Stratum 01"
-    val substratumName = "Substratum A"
-
-    dslContext.transaction { _ ->
-      val simplePlantingSiteIds =
-          dslContext
-              .select(PLANTING_SITES.ID)
-              .distinctOn(PLANTING_SITES.ID)
-              .from(PLANTING_SITES)
-              .where(PLANTING_SITES.BOUNDARY.isNotNull)
-              .andNotExists(
-                  DSL.selectOne().from(STRATA).where(STRATA.PLANTING_SITE_ID.eq(PLANTING_SITES.ID))
-              )
-              .orderBy(PLANTING_SITES.ID)
-              .fetch(PLANTING_SITES.ID.asNonNullable())
-
-      for (siteId in simplePlantingSiteIds) {
-        try {
-          val now = clock.instant()
-
-          log.info("Migrating simple planting site $siteId to detailed")
-
-          val existingSite = fetchSiteById(siteId, PlantingSiteDepth.Site)
-          val boundary = existingSite.boundary!!.toMultiPolygon()
-
-          // This calculates the grid origin and area.
-          val newSite =
-              NewPlantingSiteModel.create(
-                  boundary,
-                  existingSite.description,
-                  name = existingSite.name,
-                  organizationId = existingSite.organizationId,
-              )
-
-          if (newSite.areaHa == null || newSite.areaHa.equalsIgnoreScale(BigDecimal.ZERO)) {
-            addFailureMessage(
-                "Planting site $siteId (${existingSite.name}) area too small to convert"
-            )
-            continue
-          }
-
-          val stratum =
-              NewStratumModel.create(
-                  boundary = boundary,
-                  name = stratumName,
-                  substrata = emptyList(),
-                  stableId = StableId(stratumName),
-              )
-          val fullName = "$stratumName-$substratumName"
-          val substratum =
-              NewSubstratumModel.create(
-                  boundary = boundary,
-                  fullName = fullName,
-                  name = substratumName,
-                  stableId = StableId(fullName),
-              )
-
-          with(PLANTING_SITES) {
-            dslContext
-                .update(PLANTING_SITES)
-                .set(AREA_HA, newSite.areaHa)
-                .set(GRID_ORIGIN, newSite.gridOrigin)
-                .set(MODIFIED_BY, currentUser().userId)
-                .set(MODIFIED_TIME, now)
-                .where(ID.eq(siteId))
-                .execute()
-          }
-
-          val siteHistoryId = insertPlantingSiteHistory(newSite, newSite.gridOrigin!!, now, siteId)
-          val stratumId = createStratum(stratum, siteId)
-          val stratumHistoryId = insertStratumHistory(stratum, siteHistoryId, stratumId)
-          val substratumId = createSubstratum(substratum, siteId, stratumId)
-          insertSubstratumHistory(substratum, stratumHistoryId, substratumId)
-
-          addSuccessMessage("Migrated planting site $siteId (${existingSite.name})")
-        } catch (e: Exception) {
-          log.error("Unable to migrate planting site $siteId", e)
-          addFailureMessage("Unable to migrate planting site $siteId: ${e.message}")
-          break
-        }
-      }
-
-      migrateSimplePlantingSitePopulations()
-      migrateSimplePlantingSitePlantings()
-    }
-  }
-
-  private fun migrateSimplePlantingSitePopulations() {
-    // When plants are withdrawn to a detailed planting site, we update the site, stratum, and
-    // substratum populations. When they're withdrawn to a simple planting site, we only update the
-    // site populations since there are no strata or substrata.
-    //
-    // After converting a simple planting site to a detailed one, there will be values in
-    // planting_site_populations but no values for any of the site's strata or substrata in the
-    // corresponding tables. So we want to copy the site values down to those two tables.
-
-    dslContext.transaction { _ ->
-      with(STRATUM_POPULATIONS) {
-        val rowsInserted =
-            dslContext
-                .insertInto(
-                    STRATUM_POPULATIONS,
-                    STRATUM_ID,
-                    SPECIES_ID,
-                    TOTAL_PLANTS,
-                    PLANTS_SINCE_LAST_OBSERVATION,
-                )
-                .select(
-                    DSL.select(
-                            STRATA.ID,
-                            PLANTING_SITE_POPULATIONS.SPECIES_ID,
-                            PLANTING_SITE_POPULATIONS.TOTAL_PLANTS,
-                            PLANTING_SITE_POPULATIONS.PLANTS_SINCE_LAST_OBSERVATION,
-                        )
-                        .from(PLANTING_SITE_POPULATIONS)
-                        .join(STRATA)
-                        .on(PLANTING_SITE_POPULATIONS.PLANTING_SITE_ID.eq(STRATA.PLANTING_SITE_ID))
-                        .whereNotExists(
-                            DSL.selectOne()
-                                .from(STRATUM_POPULATIONS)
-                                .join(STRATA)
-                                .on(STRATUM_ID.eq(STRATA.ID))
-                                .where(
-                                    STRATA.PLANTING_SITE_ID.eq(
-                                        PLANTING_SITE_POPULATIONS.PLANTING_SITE_ID
-                                    )
-                                )
-                        )
-                        .and(
-                            DSL.value(1)
-                                .eq(
-                                    DSL.selectCount()
-                                        .from(STRATA)
-                                        .where(
-                                            STRATA.PLANTING_SITE_ID.eq(
-                                                PLANTING_SITE_POPULATIONS.PLANTING_SITE_ID
-                                            )
-                                        )
-                                )
-                        )
-                )
-                .execute()
-
-        log.info("Inserted $rowsInserted stratum populations")
-      }
-
-      with(SUBSTRATUM_POPULATIONS) {
-        val rowsInserted =
-            dslContext
-                .insertInto(
-                    SUBSTRATUM_POPULATIONS,
-                    SUBSTRATUM_ID,
-                    SPECIES_ID,
-                    TOTAL_PLANTS,
-                    PLANTS_SINCE_LAST_OBSERVATION,
-                )
-                .select(
-                    DSL.select(
-                            SUBSTRATA.ID,
-                            PLANTING_SITE_POPULATIONS.SPECIES_ID,
-                            PLANTING_SITE_POPULATIONS.TOTAL_PLANTS,
-                            PLANTING_SITE_POPULATIONS.PLANTS_SINCE_LAST_OBSERVATION,
-                        )
-                        .from(PLANTING_SITE_POPULATIONS)
-                        .join(SUBSTRATA)
-                        .on(
-                            PLANTING_SITE_POPULATIONS.PLANTING_SITE_ID.eq(
-                                SUBSTRATA.PLANTING_SITE_ID
-                            )
-                        )
-                        .whereNotExists(
-                            DSL.selectOne()
-                                .from(SUBSTRATUM_POPULATIONS)
-                                .join(SUBSTRATA)
-                                .on(SUBSTRATUM_ID.eq(SUBSTRATA.ID))
-                                .where(
-                                    SUBSTRATA.PLANTING_SITE_ID.eq(
-                                        PLANTING_SITE_POPULATIONS.PLANTING_SITE_ID
-                                    )
-                                )
-                        )
-                        .and(
-                            DSL.value(1)
-                                .eq(
-                                    DSL.selectCount()
-                                        .from(SUBSTRATA)
-                                        .where(
-                                            SUBSTRATA.PLANTING_SITE_ID.eq(
-                                                PLANTING_SITE_POPULATIONS.PLANTING_SITE_ID
-                                            )
-                                        )
-                                )
-                        )
-                )
-                .execute()
-
-        log.info("Inserted $rowsInserted substratum populations")
-      }
-    }
-  }
-
-  private fun migrateSimplePlantingSitePlantings() {
-    // Outplanting withdrawals to simple planting sites result in rows in the plantings table
-    // with the planting site ID populated but the substratum ID set to null. Withdrawals to
-    // detailed planting sites are required to have a substratum ID. So we want to fill in the
-    // substratum ID for any plantings that have null substratum IDs but where the planting site has
-    // a substratum, since those will be the sites whose strata and substrata we've just created.
-    val rowsUpdated =
-        dslContext
-            .update(PLANTINGS)
-            .set(
-                PLANTINGS.SUBSTRATUM_ID,
-                DSL.select(SUBSTRATA.ID)
-                    .from(SUBSTRATA)
-                    .where(SUBSTRATA.PLANTING_SITE_ID.eq(PLANTINGS.PLANTING_SITE_ID)),
-            )
-            .where(PLANTINGS.SUBSTRATUM_ID.isNull)
-            .andExists(
-                DSL.selectOne()
-                    .from(SUBSTRATA)
-                    .where(SUBSTRATA.PLANTING_SITE_ID.eq(PLANTINGS.PLANTING_SITE_ID))
-            )
-            .and(
-                DSL.value(1)
-                    .eq(
-                        DSL.selectCount()
-                            .from(SUBSTRATA)
-                            .where(SUBSTRATA.PLANTING_SITE_ID.eq(PLANTINGS.PLANTING_SITE_ID))
-                    )
-            )
-            .execute()
-
-    log.info("Populated substrata for $rowsUpdated plantings")
-  }
-
-  private val plantingSeasonsMultiset =
-      DSL.multiset(
-              DSL.select(
-                      PLANTING_SEASONS.END_DATE,
-                      PLANTING_SEASONS.END_TIME,
-                      PLANTING_SEASONS.ID,
-                      PLANTING_SEASONS.IS_ACTIVE,
-                      PLANTING_SEASONS.START_DATE,
-                      PLANTING_SEASONS.START_TIME,
-                  )
-                  .from(PLANTING_SEASONS)
-                  .where(PLANTING_SITES.ID.eq(PLANTING_SEASONS.PLANTING_SITE_ID))
-                  .orderBy(PLANTING_SEASONS.START_DATE)
-          )
-          .convertFrom { result ->
-            result.map { record ->
-              ExistingPlantingSeasonModel(
-                  endDate = record[PLANTING_SEASONS.END_DATE]!!,
-                  endTime = record[PLANTING_SEASONS.END_TIME]!!,
-                  id = record[PLANTING_SEASONS.ID]!!,
-                  isActive = record[PLANTING_SEASONS.IS_ACTIVE]!!,
-                  startDate = record[PLANTING_SEASONS.START_DATE]!!,
-                  startTime = record[PLANTING_SEASONS.START_TIME]!!,
-              )
-            }
-          }
 
   private fun <T> latestObservationField(
       observationsTableField: TableField<ObservationsRecord, T>,
@@ -2205,6 +2426,7 @@ class PlantingSiteStore(
                   .where(
                       SUBSTRATUM_HISTORIES.ID.eq(MONITORING_PLOT_HISTORIES.SUBSTRATUM_HISTORY_ID)
                   )
+                  .and(MONITORING_PLOTS.IS_AD_HOC.isFalse)
                   .orderBy(MONITORING_PLOTS.PLOT_NUMBER)
           )
           .convertFrom { result ->
@@ -2220,8 +2442,18 @@ class PlantingSiteStore(
             }
           }
 
-  private fun substrataMultiset(depth: PlantingSiteDepth): Field<List<ExistingSubstratumModel>> {
-    val plotsField =
+  private fun substrataMultiset(
+      depth: PlantingSiteDepth,
+      simplified: Boolean,
+  ): Field<List<ExistingSubstratumModel>> {
+    val boundaryField =
+        if (simplified) {
+          DSL.coalesce(SIMPLIFIED_SUBSTRATA.BOUNDARY, SUBSTRATA.BOUNDARY).forMultiset()
+        } else {
+          SUBSTRATA.BOUNDARY.forMultiset()
+        }
+
+    val monitoringPlotsField =
         if (depth == PlantingSiteDepth.Plot)
             monitoringPlotsMultiset(
                 DSL.and(
@@ -2238,38 +2470,126 @@ class PlantingSiteStore(
                 .where(MONITORING_PLOTS.SUBSTRATUM_ID.eq(SUBSTRATA.ID))
         )
 
-    val latestObservationIdField = latestObservationField(OBSERVATIONS.ID, observationPlotCondition)
-    val latestObservationTimeField =
+    val latestObservationCompletedTimeField =
         latestObservationField(OBSERVATIONS.COMPLETED_TIME, observationPlotCondition)
+    val latestObservationIdField = latestObservationField(OBSERVATIONS.ID, observationPlotCondition)
+    val latestObservationNumPlots =
+        DSL.field(
+            DSL.selectCount()
+                .from(OBSERVATION_PLOTS)
+                .where(observationPlotCondition)
+                .and(OBSERVATION_PLOTS.OBSERVATION_ID.eq(latestObservationIdField))
+                .and(OBSERVATION_PLOTS.STATUS_ID.eq(ObservationPlotStatus.Completed))
+        )
+
+    val latestCompletedPlotTimeField =
+        DSL.field(
+            DSL.select(DSL.max(OBSERVATION_PLOTS.COMPLETED_TIME))
+                .from(OBSERVATION_PLOTS)
+                .where(OBSERVATION_PLOTS.OBSERVATION_ID.eq(OBSERVATIONS.ID))
+                .and(OBSERVATION_PLOTS.STATUS_ID.eq(ObservationPlotStatus.Completed))
+                .and(
+                    OBSERVATION_PLOTS.monitoringPlotHistories.substratumHistories.SUBSTRATUM_ID.eq(
+                        SUBSTRATA.ID
+                    )
+                )
+        )
+    val latestCompletedPlotDateField =
+        DSL.field(
+            "({0} AT TIME ZONE COALESCE({1}, {2}, 'UTC'))::date",
+            LocalDate::class.java,
+            latestCompletedPlotTimeField,
+            OBSERVATIONS.plantingSites.TIME_ZONE,
+            OBSERVATIONS.plantingSites.organizations.TIME_ZONE,
+        )
+    val baselineIsFinished =
+        OBSERVATIONS.STATE_ID.`in`(ObservationState.Completed, ObservationState.Abandoned)
+    val latestBaselineSurveyDateField =
+        DSL.`when`(baselineIsFinished, latestCompletedPlotDateField)
+            .otherwise(OBSERVATIONS.START_DATE)
+    val latestBaselineSurveyField =
+        DSL.multiset(
+                DSL.select(
+                        OBSERVATIONS.ID,
+                        latestBaselineSurveyDateField,
+                        OBSERVATIONS.STATE_ID,
+                    )
+                    .from(OBSERVATIONS)
+                    .where(OBSERVATIONS.OBSERVATION_TYPE_ID.eq(ObservationType.BaselineSurvey))
+                    .and(
+                        DSL.or(
+                            DSL.and(baselineIsFinished, latestCompletedPlotTimeField.isNotNull),
+                            DSL.and(
+                                OBSERVATIONS.STATE_ID.`in`(
+                                    ObservationState.Upcoming,
+                                    ObservationState.InProgress,
+                                    ObservationState.Overdue,
+                                ),
+                                DSL.exists(
+                                    DSL.selectOne()
+                                        .from(OBSERVATION_REQUESTED_SUBSTRATA)
+                                        .where(
+                                            OBSERVATION_REQUESTED_SUBSTRATA.OBSERVATION_ID.eq(
+                                                OBSERVATIONS.ID
+                                            )
+                                        )
+                                        .and(
+                                            OBSERVATION_REQUESTED_SUBSTRATA.SUBSTRATUM_ID.eq(
+                                                SUBSTRATA.ID
+                                            )
+                                        )
+                                ),
+                            ),
+                        )
+                    )
+                    .orderBy(latestBaselineSurveyDateField.desc(), OBSERVATIONS.ID.desc())
+                    .limit(1)
+            )
+            .convertFrom { it.firstOrNull() }
 
     return DSL.multiset(
             DSL.select(
                     SUBSTRATA.AREA_HA,
-                    SUBSTRATA.ID,
+                    boundaryField,
                     SUBSTRATA.FULL_NAME,
+                    SUBSTRATA.ID,
+                    latestBaselineSurveyField,
+                    latestObservationCompletedTimeField,
+                    latestObservationIdField,
+                    latestObservationNumPlots,
+                    monitoringPlotsField,
                     SUBSTRATA.NAME,
                     SUBSTRATA.OBSERVED_TIME,
                     SUBSTRATA.PLANTING_COMPLETED_TIME,
                     SUBSTRATA.STABLE_ID,
-                    substratumBoundaryField,
-                    latestObservationIdField,
-                    latestObservationTimeField,
-                    plotsField,
                 )
                 .from(SUBSTRATA)
+                .apply {
+                  if (simplified) {
+                    this.leftJoin(SIMPLIFIED_SUBSTRATA)
+                        .on(SUBSTRATA.ID.eq(SIMPLIFIED_SUBSTRATA.SUBSTRATUM_ID))
+                  }
+                }
                 .where(STRATA.ID.eq(SUBSTRATA.STRATUM_ID))
                 .orderBy(SUBSTRATA.FULL_NAME)
         )
         .convertFrom { result ->
           result.map { record: Record ->
+            val latestObservationId = record[latestObservationIdField]
+            val latestBaselineSurvey = record[latestBaselineSurveyField]
             ExistingSubstratumModel(
                 areaHa = record[SUBSTRATA.AREA_HA]!!,
-                boundary = record[substratumBoundaryField]!! as MultiPolygon,
-                id = record[SUBSTRATA.ID]!!,
+                boundary = record[boundaryField]!! as MultiPolygon,
                 fullName = record[SUBSTRATA.FULL_NAME]!!,
-                monitoringPlots = plotsField?.let { record[it] } ?: emptyList(),
-                latestObservationCompletedTime = record[latestObservationTimeField],
-                latestObservationId = record[latestObservationIdField],
+                id = record[SUBSTRATA.ID]!!,
+                latestBaselineSurveyDate = latestBaselineSurvey?.get(latestBaselineSurveyDateField),
+                latestBaselineSurveyId = latestBaselineSurvey?.get(OBSERVATIONS.ID),
+                latestBaselineSurveyStatus = latestBaselineSurvey?.get(OBSERVATIONS.STATE_ID),
+                latestObservationCompletedTime = record[latestObservationCompletedTimeField],
+                latestObservationId = latestObservationId,
+                latestObservationNumPlots =
+                    latestObservationId?.let { record[latestObservationNumPlots] },
+                monitoringPlots = monitoringPlotsField?.let { record[it] } ?: emptyList(),
                 name = record[SUBSTRATA.NAME]!!,
                 observedTime = record[SUBSTRATA.OBSERVED_TIME],
                 plantingCompletedTime = record[SUBSTRATA.PLANTING_COMPLETED_TIME],
@@ -2280,10 +2600,17 @@ class PlantingSiteStore(
   }
 
   private fun substratumHistoriesMultiset(
-      depth: PlantingSiteDepth
+      depth: PlantingSiteDepth,
+      simplified: Boolean,
   ): Field<List<SubstratumHistoryModel>> {
     val plotsField = if (depth == PlantingSiteDepth.Plot) monitoringPlotHistoriesMultiset else null
-    val boundaryField = SUBSTRATUM_HISTORIES.BOUNDARY.forMultiset()
+    val boundaryField =
+        if (simplified) {
+          DSL.coalesce(SIMPLIFIED_SUBSTRATUM_HISTORIES.BOUNDARY, SUBSTRATUM_HISTORIES.BOUNDARY)
+              .forMultiset()
+        } else {
+          SUBSTRATUM_HISTORIES.BOUNDARY.forMultiset()
+        }
 
     return DSL.multiset(
             DSL.select(
@@ -2297,6 +2624,16 @@ class PlantingSiteStore(
                     plotsField,
                 )
                 .from(SUBSTRATUM_HISTORIES)
+                .apply {
+                  if (simplified) {
+                    this.leftJoin(SIMPLIFIED_SUBSTRATUM_HISTORIES)
+                        .on(
+                            SUBSTRATUM_HISTORIES.ID.eq(
+                                SIMPLIFIED_SUBSTRATUM_HISTORIES.SUBSTRATUM_HISTORY_ID
+                            )
+                        )
+                  }
+                }
                 .where(STRATUM_HISTORIES.ID.eq(SUBSTRATUM_HISTORIES.STRATUM_HISTORY_ID))
                 .orderBy(SUBSTRATUM_HISTORIES.FULL_NAME)
         )
@@ -2316,10 +2653,31 @@ class PlantingSiteStore(
         }
   }
 
-  private fun strataMultiset(depth: PlantingSiteDepth): Field<List<ExistingStratumModel>> {
+  private val latestStratumVariabilityField: Field<ObservationStratumVariabilityModel?> =
+      with(OBSERVATION_STRATUM_VARIABILITY) {
+        DSL.multiset(
+                DSL.selectFrom(this)
+                    .where(stratumHistories.STRATUM_ID.eq(STRATA.ID))
+                    .orderBy(observations.COMPLETED_TIME.desc(), OBSERVATION_ID.desc())
+                    .limit(1)
+            )
+            .convertFrom { it.firstOrNull()?.let(ObservationStratumVariabilityModel::of) }
+      }
+
+  private fun strataMultiset(
+      depth: PlantingSiteDepth,
+      simplified: Boolean,
+  ): Field<List<ExistingStratumModel>> {
+    val boundaryField =
+        if (simplified) {
+          DSL.coalesce(SIMPLIFIED_STRATA.BOUNDARY, STRATA.BOUNDARY).forMultiset()
+        } else {
+          STRATA.BOUNDARY.forMultiset()
+        }
+
     val substrataField =
         if (depth == PlantingSiteDepth.Substratum || depth == PlantingSiteDepth.Plot) {
-          substrataMultiset(depth)
+          substrataMultiset(depth, simplified)
         } else {
           null
         }
@@ -2333,28 +2691,32 @@ class PlantingSiteStore(
                 .where(SUBSTRATA.STRATUM_ID.eq(STRATA.ID))
         )
     val latestObservationIdField = latestObservationField(OBSERVATIONS.ID, observationPlotCondition)
-    val latestObservationTimeField =
+    val latestObservationCompletedTimeField =
         latestObservationField(OBSERVATIONS.COMPLETED_TIME, observationPlotCondition)
 
+    val plotParametersField = plotParametersMultiset
     return DSL.multiset(
             DSL.select(
                     STRATA.AREA_HA,
+                    plotParametersField,
+                    boundaryField,
                     STRATA.BOUNDARY_MODIFIED_TIME,
-                    STRATA.ERROR_MARGIN,
                     STRATA.ID,
-                    STRATA.NAME,
-                    STRATA.NUM_PERMANENT_PLOTS,
-                    STRATA.NUM_TEMPORARY_PLOTS,
-                    STRATA.STABLE_ID,
-                    STRATA.STUDENTS_T,
-                    STRATA.TARGET_PLANTING_DENSITY,
-                    STRATA.VARIANCE,
-                    strataBoundaryField,
+                    STRATA.INITIAL_PLANTING_DENSITY,
+                    latestObservationCompletedTimeField,
                     latestObservationIdField,
-                    latestObservationTimeField,
+                    latestStratumVariabilityField,
+                    STRATA.NAME,
+                    STRATA.STABLE_ID,
                     substrataField,
+                    STRATA.TARGET_PLANT_DENSITY,
                 )
                 .from(STRATA)
+                .apply {
+                  if (simplified) {
+                    this.leftJoin(SIMPLIFIED_STRATA).on(STRATA.ID.eq(SIMPLIFIED_STRATA.STRATUM_ID))
+                  }
+                }
                 .where(PLANTING_SITES.ID.eq(STRATA.PLANTING_SITE_ID))
                 .orderBy(STRATA.NAME)
         )
@@ -2362,30 +2724,75 @@ class PlantingSiteStore(
           result.map { record: Record ->
             ExistingStratumModel(
                 areaHa = record[STRATA.AREA_HA]!!,
-                boundary = record[strataBoundaryField]!! as MultiPolygon,
+                baselinePlotCounts =
+                    record[plotParametersField]!!.getValue(ObservationType.BaselineSurvey),
+                biomassPlotCounts =
+                    record[plotParametersField]!!.getValue(ObservationType.BiomassMeasurements),
+                boundary = record[boundaryField]!! as MultiPolygon,
                 boundaryModifiedTime = record[STRATA.BOUNDARY_MODIFIED_TIME]!!,
-                errorMargin = record[STRATA.ERROR_MARGIN]!!,
                 id = record[STRATA.ID]!!,
-                latestObservationCompletedTime = record[latestObservationTimeField],
+                initialPlantingDensity = record[STRATA.INITIAL_PLANTING_DENSITY]!!,
+                latestObservationCompletedTime = record[latestObservationCompletedTimeField],
                 latestObservationId = record[latestObservationIdField],
+                latestObservationVariability = record[latestStratumVariabilityField],
                 name = record[STRATA.NAME]!!,
-                numPermanentPlots = record[STRATA.NUM_PERMANENT_PLOTS]!!,
-                numTemporaryPlots = record[STRATA.NUM_TEMPORARY_PLOTS]!!,
-                substrata = substrataField?.let { record[it] } ?: emptyList(),
+                plantPlotCounts =
+                    record[plotParametersField]!!.getValue(ObservationType.Monitoring),
                 stableId = record[STRATA.STABLE_ID]!!,
-                studentsT = record[STRATA.STUDENTS_T]!!,
-                targetPlantingDensity = record[STRATA.TARGET_PLANTING_DENSITY]!!,
-                variance = record[STRATA.VARIANCE]!!,
+                substrata = substrataField?.let { record[it] } ?: emptyList(),
+                targetPlantDensity = record[STRATA.TARGET_PLANT_DENSITY],
             )
           }
         }
   }
 
-  private fun stratumHistoriesMultiset(depth: PlantingSiteDepth): Field<List<StratumHistoryModel>> {
-    val boundaryField = STRATUM_HISTORIES.BOUNDARY.forMultiset()
+  private val plotParametersMultiset: Field<Map<ObservationType, StratumPlotCounts>> =
+      with(STRATUM_PLOT_SELECTION_PARAMETERS) {
+        DSL.multiset(
+                DSL.select(
+                        ERROR_MARGIN,
+                        NUM_PERMANENT_PLOTS,
+                        NUM_TEMPORARY_PLOTS,
+                        OBSERVATION_TYPE_ID,
+                        PLOT_SELECTION_MODE_ID,
+                        PLOT_PRECISION_LEVEL_ID,
+                        STUDENTS_T,
+                        VARIANCE,
+                    )
+                    .from(STRATUM_PLOT_SELECTION_PARAMETERS)
+                    .where(STRATUM_ID.eq(STRATA.ID))
+            )
+            .convertFrom { result ->
+              result.associate { record ->
+                record[OBSERVATION_TYPE_ID]!! to
+                    StratumPlotCounts(
+                        errorMargin = record[ERROR_MARGIN]!!,
+                        mode = record[PLOT_SELECTION_MODE_ID]!!,
+                        plotPrecisionLevel = record[PLOT_PRECISION_LEVEL_ID],
+                        numPermanentPlots = record[NUM_PERMANENT_PLOTS]!!,
+                        numTemporaryPlots = record[NUM_TEMPORARY_PLOTS]!!,
+                        studentsT = record[STUDENTS_T]!!,
+                        variance = record[VARIANCE]!!,
+                    )
+              }
+            }
+      }
+
+  private fun stratumHistoriesMultiset(
+      depth: PlantingSiteDepth,
+      simplified: Boolean,
+  ): Field<List<StratumHistoryModel>> {
+    val boundaryField =
+        if (simplified) {
+          DSL.coalesce(SIMPLIFIED_STRATUM_HISTORIES.BOUNDARY, STRATUM_HISTORIES.BOUNDARY)
+              .forMultiset()
+        } else {
+          STRATUM_HISTORIES.BOUNDARY.forMultiset()
+        }
+
     val substrataField =
         if (depth == PlantingSiteDepth.Substratum || depth == PlantingSiteDepth.Plot) {
-          substratumHistoriesMultiset(depth)
+          substratumHistoriesMultiset(depth, simplified)
         } else {
           null
         }
@@ -2401,6 +2808,14 @@ class PlantingSiteStore(
                     substrataField,
                 )
                 .from(STRATUM_HISTORIES)
+                .apply {
+                  if (simplified) {
+                    this.leftJoin(SIMPLIFIED_STRATUM_HISTORIES)
+                        .on(
+                            STRATUM_HISTORIES.ID.eq(SIMPLIFIED_STRATUM_HISTORIES.STRATUM_HISTORY_ID)
+                        )
+                  }
+                }
                 .where(PLANTING_SITE_HISTORIES.ID.eq(STRATUM_HISTORIES.PLANTING_SITE_HISTORY_ID))
                 .orderBy(STRATUM_HISTORIES.NAME)
         )
@@ -2434,17 +2849,21 @@ class PlantingSiteStore(
   }
 
   /**
-   * Returns the index of a permanent plot that hasn't been used in any observations yet. If all
-   * existing permanent indexes have already been used, returns a number 1 greater than the current
-   * maximum permanent index; the caller will have to create the plot.
+   * Returns the index of a permanent plot that hasn't been used in any observations yet and isn't
+   * in the supplied observation. If all existing permanent indexes have already been used, returns
+   * a number 1 greater than the current maximum permanent index; the caller will have to create the
+   * plot.
    */
-  private fun fetchUnusedPermanentIndex(stratumId: StratumId): Int {
+  private fun fetchUnusedPermanentIndex(stratumId: StratumId, observationId: ObservationId): Int {
     val previouslyUsedField =
         DSL.exists(
                 DSL.selectOne()
                     .from(OBSERVATION_PLOTS)
                     .where(OBSERVATION_PLOTS.MONITORING_PLOT_ID.eq(MONITORING_PLOTS.ID))
-                    .and(OBSERVATION_PLOTS.IS_PERMANENT)
+                    .and(
+                        OBSERVATION_PLOTS.IS_PERMANENT.eq(true)
+                            .or(OBSERVATION_PLOTS.OBSERVATION_ID.eq(observationId))
+                    )
             )
             .asNonNullable()
 
@@ -2475,24 +2894,21 @@ class PlantingSiteStore(
 
     val speciesIdField =
         table.field("species_id", SQLDataType.BIGINT.asConvertedDataType(SpeciesIdConverter()))!!
-    val plantsSinceLastObservationField =
-        table.field("plants_since_last_observation", Int::class.java)!!
     val totalPlantsField = table.field("total_plants", Int::class.java)!!
 
     return DSL.multiset(
             DSL.select(
                     speciesIdField,
-                    plantsSinceLastObservationField,
                     totalPlantsField,
                 )
                 .from(table)
                 .where(tableIdField.eq(scopeIdField))
+                .orderBy(speciesIdField)
         )
         .convertFrom { result ->
           result.map { record ->
             PlantingSiteReportedPlantTotals.Species(
                 id = record[speciesIdField],
-                plantsSinceLastObservation = record[plantsSinceLastObservationField],
                 totalPlants = record[totalPlantsField],
             )
           }
@@ -2516,13 +2932,11 @@ class PlantingSiteStore(
             .convertFrom { result ->
               result.map { record ->
                 val species = record[substratumSpeciesField]
-                val plantsSinceLastObservation = species.sumOf { it.plantsSinceLastObservation }
                 val totalPlants = species.sumOf { it.totalPlants }
                 val totalSpecies = species.size
 
                 PlantingSiteReportedPlantTotals.Substratum(
                     record[SUBSTRATA.ID]!!,
-                    plantsSinceLastObservation = plantsSinceLastObservation,
                     species = species,
                     totalPlants = totalPlants,
                     totalSpecies = totalSpecies,
@@ -2536,7 +2950,7 @@ class PlantingSiteStore(
                 DSL.select(
                         STRATA.ID,
                         STRATA.AREA_HA,
-                        STRATA.TARGET_PLANTING_DENSITY,
+                        STRATA.INITIAL_PLANTING_DENSITY,
                         stratumSpeciesField,
                         substrataField,
                     )
@@ -2548,16 +2962,14 @@ class PlantingSiteStore(
               result.map { record ->
                 val targetPlants =
                     record[STRATA.AREA_HA.asNonNullable()] *
-                        record[STRATA.TARGET_PLANTING_DENSITY.asNonNullable()]
+                        record[STRATA.INITIAL_PLANTING_DENSITY.asNonNullable()]
 
                 val species = record[stratumSpeciesField]
-                val plantsSinceLastObservation = species.sumOf { it.plantsSinceLastObservation }
                 val totalPlants = species.sumOf { it.totalPlants }
                 val totalSpecies = species.size
 
                 PlantingSiteReportedPlantTotals.Stratum(
                     id = record[STRATA.ID.asNonNullable()],
-                    plantsSinceLastObservation = plantsSinceLastObservation,
                     substrata = record[substrataField],
                     species = species,
                     targetPlants = targetPlants.toInt(),
@@ -2580,7 +2992,6 @@ class PlantingSiteStore(
           PlantingSiteReportedPlantTotals(
               id = record[PLANTING_SITES.ID]!!,
               strata = record[strataField],
-              plantsSinceLastObservation = species.sumOf { it.plantsSinceLastObservation },
               species = record[siteSpeciesField],
               totalPlants = species.sumOf { it.totalPlants },
               totalSpecies = species.size,
@@ -2588,165 +2999,15 @@ class PlantingSiteStore(
         }
   }
 
-  private fun validatePlantingSeasons(
-      desiredPlantingSeasons: Collection<UpdatedPlantingSeasonModel>,
-      existingPlantingSeasons: Map<PlantingSeasonId, ExistingPlantingSeasonModel>,
-      todayAtSite: LocalDate,
-  ) {
-    if (desiredPlantingSeasons.isNotEmpty()) {
-      desiredPlantingSeasons.forEach { desiredSeason ->
-        desiredSeason.validate(todayAtSite)
-        desiredSeason.id
-            ?.let { existingPlantingSeasons[it] }
-            ?.let { existingSeason ->
-              if (
-                  existingSeason.endDate < todayAtSite &&
-                      (existingSeason.startDate != desiredSeason.startDate ||
-                          existingSeason.endDate != desiredSeason.endDate)
-              ) {
-                throw CannotUpdatePastPlantingSeasonException(
-                    existingSeason.id,
-                    existingSeason.endDate,
-                )
-              }
-            }
-      }
-
-      desiredPlantingSeasons
-          .sortedBy { it.startDate }
-          .reduce { previous, next ->
-            if (next.startDate <= previous.endDate) {
-              throw PlantingSeasonsOverlapException(
-                  previous.startDate,
-                  previous.endDate,
-                  next.startDate,
-                  next.endDate,
-              )
-            }
-
-            next
-          }
-    }
-  }
-
-  private fun startPlantingSeason(
-      plantingSiteId: PlantingSiteId,
-      plantingSeasonId: PlantingSeasonId,
-  ) {
-    dslContext.transaction { _ ->
-      val rowsUpdated =
-          dslContext
-              .update(PLANTING_SEASONS)
-              .set(PLANTING_SEASONS.IS_ACTIVE, true)
-              .where(PLANTING_SEASONS.ID.eq(plantingSeasonId))
-              .and(PLANTING_SEASONS.PLANTING_SITE_ID.eq(plantingSiteId))
-              .and(PLANTING_SEASONS.IS_ACTIVE.isFalse)
-              .execute()
-
-      if (rowsUpdated > 0) {
-        log.info("Planting season $plantingSeasonId at site $plantingSiteId has started")
-
-        eventPublisher.publishEvent(PlantingSeasonStartedEvent(plantingSiteId, plantingSeasonId))
-      }
-    }
-  }
-
-  private fun startPlantingSeasons() {
-    val now = clock.instant()
-
-    dslContext
-        .select(
-            PLANTING_SEASONS.PLANTING_SITE_ID.asNonNullable(),
-            PLANTING_SEASONS.ID.asNonNullable(),
-        )
-        .from(PLANTING_SEASONS)
-        .where(PLANTING_SEASONS.START_TIME.le(now))
-        .and(PLANTING_SEASONS.END_TIME.gt(now))
-        .and(PLANTING_SEASONS.IS_ACTIVE.isFalse)
-        .fetch()
-        .forEach { (plantingSiteId, plantingSeasonId) ->
-          startPlantingSeason(plantingSiteId, plantingSeasonId)
-        }
-  }
-
-  private fun endPlantingSeason(
-      plantingSiteId: PlantingSiteId,
-      plantingSeasonId: PlantingSeasonId,
-  ) {
-    dslContext.transaction { _ ->
-      val rowsUpdated =
-          dslContext
-              .update(PLANTING_SEASONS)
-              .set(PLANTING_SEASONS.IS_ACTIVE, false)
-              .where(PLANTING_SEASONS.ID.eq(plantingSeasonId))
-              .and(PLANTING_SEASONS.PLANTING_SITE_ID.eq(plantingSiteId))
-              .and(PLANTING_SEASONS.IS_ACTIVE.isTrue)
-              .execute()
-
-      if (rowsUpdated > 0) {
-        log.info("Planting season $plantingSeasonId at site $plantingSiteId has ended")
-
-        deleteRecurringPlantingSeasonNotifications(plantingSiteId)
-        eventPublisher.publishEvent(PlantingSeasonEndedEvent(plantingSiteId, plantingSeasonId))
-      }
-    }
-  }
-
-  private fun endPlantingSeasons() {
-    dslContext
-        .select(
-            PLANTING_SEASONS.PLANTING_SITE_ID.asNonNullable(),
-            PLANTING_SEASONS.ID.asNonNullable(),
-        )
-        .from(PLANTING_SEASONS)
-        .where(PLANTING_SEASONS.END_TIME.le(clock.instant()))
-        .and(PLANTING_SEASONS.IS_ACTIVE.isTrue)
-        .fetch()
-        .forEach { (plantingSiteId, plantingSeasonId) ->
-          endPlantingSeason(plantingSiteId, plantingSeasonId)
-        }
-  }
-
-  /**
-   * Deletes the records about planting-season-related notifications that can be sent for each
-   * planting season. This is so that when the next planting season happens, the existing records
-   * don't cause the system to think that it has already generated the necessary notifications.
-   */
-  private fun deleteRecurringPlantingSeasonNotifications(plantingSiteId: PlantingSiteId) {
-    dslContext
-        .deleteFrom(PLANTING_SITE_NOTIFICATIONS)
-        .where(PLANTING_SITE_NOTIFICATIONS.PLANTING_SITE_ID.eq(plantingSiteId))
-        .and(
-            PLANTING_SITE_NOTIFICATIONS.NOTIFICATION_TYPE_ID.`in`(
-                NotificationType.SchedulePlantingSeason,
-            )
-        )
-        .execute()
-  }
-
-  /**
-   * Acquires a row lock on a planting site and executes a function in a transaction with the lock
-   * held.
-   */
-  private fun <T> withLockedPlantingSite(plantingSiteId: PlantingSiteId, func: () -> T): T {
-    requirePermissions { updatePlantingSite(plantingSiteId) }
-
-    return dslContext.transactionResult { _ ->
-      val rowsLocked =
-          dslContext
-              .selectOne()
-              .from(PLANTING_SITES)
-              .where(PLANTING_SITES.ID.eq(plantingSiteId))
-              .forUpdate()
-              .execute()
-
-      if (rowsLocked != 1) {
-        throw PlantingSiteNotFoundException(plantingSiteId)
-      }
-
-      func()
-    }
-  }
+  private fun fetchSubstratumBoundaries(
+      plantingSiteId: PlantingSiteId
+  ): Map<SubstratumId, Geometry> =
+      dslContext
+          .select(SUBSTRATA.ID, SUBSTRATA.BOUNDARY)
+          .from(SUBSTRATA)
+          .where(SUBSTRATA.PLANTING_SITE_ID.eq(plantingSiteId))
+          .orderBy(SUBSTRATA.ID)
+          .fetchMap(SUBSTRATA.ID.asNonNullable(), SUBSTRATA.BOUNDARY.asNonNullable())
 
   private fun insertPlantingSiteHistory(
       newModel: AnyPlantingSiteModel,
@@ -2851,6 +3112,170 @@ class PlantingSiteStore(
           .set(SUBSTRATUM_ID, substratumId)
           .returning(ID)
           .fetchOne(ID)!!
+    }
+  }
+
+  private fun <ID : Any> simplifyAndUpsertRow(
+      idField: TableField<*, ID?>,
+      id: ID,
+      boundary: Geometry,
+      exclusion: Geometry? = null,
+      tolerance: Double? = null,
+  ) {
+    val table = idField.table!!
+
+    val simplifiedBoundary = geometrySimplifier.simplify(boundary, tolerance)
+    val simplifiedExclusion = exclusion?.let { geometrySimplifier.simplify(it, tolerance) }
+
+    val boundaryField = table.field("boundary", Geometry::class.java)!!
+    val exclusionField = exclusion?.let { table.field("exclusion", Geometry::class.java)!! }
+
+    dslContext.transaction { _ ->
+      dslContext
+          .insertInto(table)
+          .set(idField, id)
+          .set(boundaryField, simplifiedBoundary)
+          .apply { exclusionField?.let { this.set(exclusionField, simplifiedExclusion) } }
+          .onConflict()
+          .doUpdate()
+          .set(boundaryField, simplifiedBoundary)
+          .apply { exclusionField?.let { this.set(exclusionField, simplifiedExclusion) } }
+          .execute()
+    }
+  }
+
+  /**
+   * Sets each of a planting site's ad-hoc monitoring plots to be in the substratum it overlaps the
+   * most, or in no substratum if it doesn't overlap any. Returns the number of plots whose
+   * substratum changed.
+   */
+  private fun updateAdHocPlotSubstrata(plantingSiteId: PlantingSiteId): Int {
+    val substratumBoundaries = fetchSubstratumBoundaries(plantingSiteId)
+    val userId = currentUser().userId
+
+    return with(MONITORING_PLOTS) {
+      dslContext
+          .select(ID.asNonNullable(), BOUNDARY.asNonNullable(), SUBSTRATUM_ID)
+          .from(MONITORING_PLOTS)
+          .where(PLANTING_SITE_ID.eq(plantingSiteId))
+          .and(IS_AD_HOC.isTrue)
+          .fetch()
+          .count { (monitoringPlotId, boundary, currentSubstratumId) ->
+            val substratumId = boundary.findLargestOverlap(substratumBoundaries)
+            if (substratumId != currentSubstratumId) {
+              dslContext
+                  .update(MONITORING_PLOTS)
+                  .set(MODIFIED_BY, userId)
+                  .set(MODIFIED_TIME, clock.instant())
+                  .set(SUBSTRATUM_ID, substratumId)
+                  .where(ID.eq(monitoringPlotId))
+                  .execute()
+              true
+            } else {
+              false
+            }
+          }
+    }
+  }
+
+  /**
+   * Sets the substrata of a planting site's ad-hoc monitoring plots based on their locations, both
+   * on the current map and on every earlier version of the map. Returns the number of plot and plot
+   * history rows that changed.
+   */
+  fun backfillAdHocPlotSubstrata(plantingSiteId: PlantingSiteId): Int {
+    return entityLocker.withLockedPlantingSite(plantingSiteId) {
+      updateAdHocPlotSubstrata(plantingSiteId) + updateAdHocPlotHistorySubstrata(plantingSiteId)
+    }
+  }
+
+  /**
+   * Backfills ad-hoc plot substrata for every planting site that has ad-hoc plots. Returns error
+   * messages by planting site ID for any sites that failed.
+   */
+  fun backfillAllAdHocPlotSubstrata(): Map<PlantingSiteId, String?> {
+    val plantingSiteIds =
+        dslContext
+            .selectDistinct(MONITORING_PLOTS.PLANTING_SITE_ID)
+            .from(MONITORING_PLOTS)
+            .where(MONITORING_PLOTS.IS_AD_HOC.isTrue)
+            .orderBy(MONITORING_PLOTS.PLANTING_SITE_ID)
+            .fetch(MONITORING_PLOTS.PLANTING_SITE_ID.asNonNullable())
+
+    val failures = mutableMapOf<PlantingSiteId, String?>()
+
+    plantingSiteIds.forEach { plantingSiteId ->
+      try {
+        backfillAdHocPlotSubstrata(plantingSiteId)
+      } catch (e: Exception) {
+        log.warn("Failed to backfill ad-hoc plot substrata for planting site $plantingSiteId", e)
+        failures[plantingSiteId] = e.message
+      }
+    }
+
+    return failures
+  }
+
+  private fun updateAdHocPlotHistorySubstrata(plantingSiteId: PlantingSiteId): Int {
+    val histories =
+        dslContext
+            .select(
+                MONITORING_PLOT_HISTORIES.ID.asNonNullable(),
+                MONITORING_PLOT_HISTORIES.PLANTING_SITE_HISTORY_ID.asNonNullable(),
+                MONITORING_PLOT_HISTORIES.SUBSTRATUM_HISTORY_ID,
+                MONITORING_PLOTS.BOUNDARY.asNonNullable(),
+            )
+            .from(MONITORING_PLOT_HISTORIES)
+            .join(MONITORING_PLOTS)
+            .on(MONITORING_PLOT_HISTORIES.MONITORING_PLOT_ID.eq(MONITORING_PLOTS.ID))
+            .where(MONITORING_PLOTS.PLANTING_SITE_ID.eq(plantingSiteId))
+            .and(MONITORING_PLOTS.IS_AD_HOC.isTrue)
+            .fetch()
+
+    val substratumHistoriesBySiteHistory =
+        dslContext
+            .select(
+                STRATUM_HISTORIES.PLANTING_SITE_HISTORY_ID.asNonNullable(),
+                SUBSTRATUM_HISTORIES.ID.asNonNullable(),
+                SUBSTRATUM_HISTORIES.SUBSTRATUM_ID,
+                SUBSTRATUM_HISTORIES.BOUNDARY.asNonNullable(),
+            )
+            .from(SUBSTRATUM_HISTORIES)
+            .join(STRATUM_HISTORIES)
+            .on(SUBSTRATUM_HISTORIES.STRATUM_HISTORY_ID.eq(STRATUM_HISTORIES.ID))
+            .join(PLANTING_SITE_HISTORIES)
+            .on(STRATUM_HISTORIES.PLANTING_SITE_HISTORY_ID.eq(PLANTING_SITE_HISTORIES.ID))
+            .where(PLANTING_SITE_HISTORIES.PLANTING_SITE_ID.eq(plantingSiteId))
+            .orderBy(SUBSTRATUM_HISTORIES.SUBSTRATUM_ID.asc().nullsLast(), SUBSTRATUM_HISTORIES.ID)
+            .fetchGroups(STRATUM_HISTORIES.PLANTING_SITE_HISTORY_ID.asNonNullable())
+
+    return histories.count {
+        (historyId, plantingSiteHistoryId, currentSubstratumHistoryId, boundary) ->
+      val candidates = substratumHistoriesBySiteHistory[plantingSiteHistoryId].orEmpty()
+      val substratumHistoryId =
+          boundary.findLargestOverlap(
+              candidates.associate {
+                it[SUBSTRATUM_HISTORIES.ID.asNonNullable()] to
+                    it[SUBSTRATUM_HISTORIES.BOUNDARY.asNonNullable()]
+              }
+          )
+
+      if (substratumHistoryId != currentSubstratumHistoryId) {
+        val substratumId =
+            candidates
+                .firstOrNull { it[SUBSTRATUM_HISTORIES.ID.asNonNullable()] == substratumHistoryId }
+                ?.get(SUBSTRATUM_HISTORIES.SUBSTRATUM_ID)
+
+        dslContext
+            .update(MONITORING_PLOT_HISTORIES)
+            .set(MONITORING_PLOT_HISTORIES.SUBSTRATUM_HISTORY_ID, substratumHistoryId)
+            .set(MONITORING_PLOT_HISTORIES.SUBSTRATUM_ID, substratumId)
+            .where(MONITORING_PLOT_HISTORIES.ID.eq(historyId))
+            .execute()
+        true
+      } else {
+        false
+      }
     }
   }
 }

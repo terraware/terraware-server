@@ -4,8 +4,9 @@ import com.terraformation.backend.RunsAsUser
 import com.terraformation.backend.TestEventPublisher
 import com.terraformation.backend.assertJsonEquals
 import com.terraformation.backend.customer.db.FacilityStore
-import com.terraformation.backend.customer.db.ParentStore
+import com.terraformation.backend.customer.db.ParentFetcher
 import com.terraformation.backend.customer.db.UserStore
+import com.terraformation.backend.customer.db.WithdrawalCustomPurposeHelper
 import com.terraformation.backend.db.DatabaseTest
 import com.terraformation.backend.db.IdentifierGenerator
 import com.terraformation.backend.db.UploadNotAwaitingActionException
@@ -30,6 +31,7 @@ import com.terraformation.backend.db.seedbank.tables.pojos.AccessionQuantityHist
 import com.terraformation.backend.db.seedbank.tables.pojos.AccessionStateHistoryRow
 import com.terraformation.backend.db.seedbank.tables.pojos.AccessionsRow
 import com.terraformation.backend.db.seedbank.tables.pojos.GeolocationsRow
+import com.terraformation.backend.db.seedbank.tables.records.AccessionCollectorsRecord
 import com.terraformation.backend.db.seedbank.tables.references.ACCESSIONS
 import com.terraformation.backend.db.seedbank.tables.references.ACCESSION_STATE_HISTORY
 import com.terraformation.backend.file.FileStore
@@ -52,7 +54,6 @@ import io.mockk.slot
 import io.mockk.verify
 import java.io.ByteArrayInputStream
 import java.math.BigDecimal
-import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -61,7 +62,7 @@ import java.util.UUID
 import org.jobrunr.jobs.JobId
 import org.jobrunr.jobs.lambdas.IocJobLambda
 import org.jobrunr.scheduling.JobScheduler
-import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
@@ -71,22 +72,30 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
   override val user = mockUser()
 
   private val publisher = TestEventPublisher()
+  private val accessionHelper: AccessionHelper by lazy { AccessionHelper(parentFetcher) }
   private val accessionStore: AccessionStore by lazy {
     AccessionStore(
+        accessionHelper,
         dslContext,
         BagStore(dslContext),
         facilitiesDao,
         GeolocationStore(dslContext, clock),
-        ViabilityTestStore(dslContext),
-        parentStore,
-        WithdrawalStore(dslContext, clock, messages, parentStore),
+        ViabilityTestStore(dslContext, parentFetcher, publisher),
+        parentFetcher,
+        WithdrawalStore(
+            dslContext,
+            clock,
+            messages,
+            parentFetcher,
+            publisher,
+            WithdrawalCustomPurposeHelper(clock, dslContext, parentFetcher),
+        ),
         clock,
         publisher,
         messages,
         IdentifierGenerator(clock, dslContext),
     )
   }
-  private val clock: Clock = Clock.fixed(Instant.EPOCH, ZoneOffset.UTC)
   private val facilityStore: FacilityStore by lazy {
     FacilityStore(
         clock,
@@ -103,11 +112,12 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
   private val importer: AccessionImporter by lazy {
     AccessionImporter(
         accessionStore,
+        accessionHelper,
         dslContext,
         facilityStore,
         fileStore,
         messages,
-        parentStore,
+        parentFetcher,
         scheduler,
         speciesStore,
         uploadProblemsDao,
@@ -118,12 +128,13 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
     )
   }
   private val messages: Messages = Messages()
-  private val parentStore: ParentStore by lazy { ParentStore(dslContext) }
+  private val parentFetcher: ParentFetcher by lazy { ParentFetcher(dslContext) }
   private val scheduler: JobScheduler = mockk()
   private val speciesStore: SpeciesStore by lazy {
     SpeciesStore(
         clock,
         dslContext,
+        publisher,
         speciesDao,
         speciesEcosystemTypesDao,
         speciesGrowthFormsDao,
@@ -181,6 +192,7 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
           listOf(
               AccessionsRow(
                   collectedDate = LocalDate.of(2022, 3, 4),
+                  collectedTime = LocalDate.of(2022, 3, 4).atStartOfDay(user.timeZone).toInstant(),
                   collectionSiteCity = "City name",
                   collectionSiteCountryCode = "US",
                   collectionSiteCountrySubdivision = "Hawaii",
@@ -198,6 +210,7 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
                   modifiedBy = user.userId,
                   modifiedTime = Instant.EPOCH,
                   number = "12345",
+                  processingNotes = "Notes",
                   remainingQuantity = BigDecimal(100),
                   remainingUnitsId = SeedQuantityUnits.Seeds,
                   speciesId = SpeciesId(1),
@@ -206,6 +219,7 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
               ),
               AccessionsRow(
                   collectedDate = LocalDate.of(2022, 3, 5),
+                  collectedTime = LocalDate.of(2022, 3, 5).atStartOfDay(user.timeZone).toInstant(),
                   collectionSiteCountryCode = "UG",
                   collectionSourceId = CollectionSource.Wild,
                   createdBy = user.userId,
@@ -226,7 +240,7 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
                   stateId = AccessionState.InStorage,
               ),
           ),
-          listOf(AccessionCollectorsRow(AccessionId(1), 0, "Collector,Name")),
+          listOf(AccessionCollectorsRow(AccessionId(1), 0, "Collector,Name", organizationId)),
           listOf(
               GeolocationsRow(
                   accessionId = AccessionId(2),
@@ -260,6 +274,7 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
           listOf(
               AccessionsRow(
                   collectedDate = LocalDate.of(2023, 6, 1),
+                  collectedTime = LocalDate.of(2023, 6, 1).atStartOfDay(user.timeZone).toInstant(),
                   createdBy = user.userId,
                   createdTime = Instant.EPOCH,
                   dataSourceId = DataSource.FileImport,
@@ -276,6 +291,7 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
               ),
               AccessionsRow(
                   collectedDate = LocalDate.of(2023, 6, 1),
+                  collectedTime = LocalDate.of(2023, 6, 1).atStartOfDay(user.timeZone).toInstant(),
                   createdBy = user.userId,
                   createdTime = Instant.EPOCH,
                   dataSourceId = DataSource.FileImport,
@@ -320,6 +336,7 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
           listOf(
               AccessionsRow(
                   collectedDate = LocalDate.of(2022, 3, 5),
+                  collectedTime = LocalDate.of(2022, 3, 5).atStartOfDay(user.timeZone).toInstant(),
                   collectionSiteCountryCode = "UG",
                   collectionSourceId = CollectionSource.Wild,
                   createdBy = user.userId,
@@ -487,7 +504,7 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
 
       testValidation(
           ",Species name,Common name,1 234,$grams,$drying,2023-01-01,Site,Landowner,City," +
-              "$california,$us,Description,Collector,$wild,1,ID,\"-13,45\",\"18,5578\"",
+              "$california,$us,Description,Collector,$wild,1,ID,\"Notes\",\"-13,45\",\"18,5578\"",
           UploadStatus.AwaitingProcessing,
           Locales.GIBBERISH,
       )
@@ -496,14 +513,14 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
     @Test
     fun `accepts rows where all columns are blank`() {
       every { scheduler.enqueue<AccessionImporter>(any()) } returns JobId(UUID.randomUUID())
-      testValidation(",,,,  ,,,,,    ,,,\"  \",,,,,,\n", UploadStatus.AwaitingProcessing)
+      testValidation(",,,,  ,,,,,    ,,,\"  \",,,,,,,\n", UploadStatus.AwaitingProcessing)
     }
 
     @Test
     fun `accepts rows with country codes`() {
       every { scheduler.enqueue<AccessionImporter>(any()) } returns JobId(UUID.randomUUID())
       testValidation(
-          ",Scientific name,,,,,2022-03-04,,,,,uS,,,,,,,\n",
+          ",Scientific name,,,,,2022-03-04,,,,,uS,,,,,,,,\n",
           UploadStatus.AwaitingProcessing,
       )
     }
@@ -512,7 +529,7 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
     fun `accepts rows with country names`() {
       every { scheduler.enqueue<AccessionImporter>(any()) } returns JobId(UUID.randomUUID())
       testValidation(
-          ",Scientific name,,,,,2022-03-04,,,,,canada,,,,,,,\n",
+          ",Scientific name,,,,,2022-03-04,,,,,canada,,,,,,,,\n",
           UploadStatus.AwaitingProcessing,
       )
     }
@@ -526,7 +543,7 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
               typeId = UploadProblemType.MalformedValue,
               isError = true,
               position = 2,
-              message = messages.csvWrongFieldCount(19, 6),
+              message = messages.csvWrongFieldCount(20, 6),
           ),
       )
     }
@@ -534,10 +551,10 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
     @Test
     fun `rejects rows with malformed scientific names`() {
       testValidation(
-          ",,,,,,2022-03-04,,,,,,,,,,,,\n" +
-              ",Name,,,,,2022-03-04,,,,,,,,,,,,\n" +
-              ",A very long name with too many words,,,,,2022-03-04,,,,,,,,,,,,\n" +
-              ",Bad name?,,,,,2022-03-04,,,,,,,,,,,,\n",
+          ",,,,,,2022-03-04,,,,,,,,,,,,,\n" +
+              ",Name,,,,,2022-03-04,,,,,,,,,,,,,\n" +
+              ",A very long name with too many words,,,,,2022-03-04,,,,,,,,,,,,,\n" +
+              ",Bad name?,,,,,2022-03-04,,,,,,,,,,,,,\n",
           UploadStatus.Invalid,
           UploadProblemsRow(
               typeId = UploadProblemType.MissingRequiredValue,
@@ -576,12 +593,12 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
     @Test
     fun `rejects rows with malformed collection dates`() {
       testValidation(
-          ",Scientific name,,,,,,,,,,,,,,,,,\n" +
-              ",Scientific name,,,,,January 6,,,,,,,,,,,,\n" +
-              ",Scientific name,,,,,2022-99-99,,,,,,,,,,,,\n" +
-              ",Scientific name,,,,,2022/03/04,,,,,,,,,,,,\n" +
-              ",Scientific name,,,,,2022-3-4,,,,,,,,,,,,\n" +
-              ",Scientific name,,,,,20220304,,,,,,,,,,,,\n",
+          ",Scientific name,,,,,,,,,,,,,,,,,,\n" +
+              ",Scientific name,,,,,January 6,,,,,,,,,,,,,\n" +
+              ",Scientific name,,,,,2022-99-99,,,,,,,,,,,,,\n" +
+              ",Scientific name,,,,,2022/03/04,,,,,,,,,,,,,\n" +
+              ",Scientific name,,,,,2022-3-4,,,,,,,,,,,,,\n" +
+              ",Scientific name,,,,,20220304,,,,,,,,,,,,,\n",
           UploadStatus.Invalid,
           UploadProblemsRow(
               typeId = UploadProblemType.MissingRequiredValue,
@@ -636,9 +653,9 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
     @Test
     fun `rejects rows with malformed statuses`() {
       testValidation(
-          ",Scientific name,,,,Bogus,2022-03-04,,,,,,,,,,,,\n" +
+          ",Scientific name,,,,Bogus,2022-03-04,,,,,,,,,,,,,\n" +
               // Withdrawn is a v1-only state
-              ",Scientific name,,,,Withdrawn,2022-03-04,,,,,,,,,,,,\n",
+              ",Scientific name,,,,Withdrawn,2022-03-04,,,,,,,,,,,,,\n",
           UploadStatus.Invalid,
           UploadProblemsRow(
               typeId = UploadProblemType.UnrecognizedValue,
@@ -662,7 +679,7 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
     @Test
     fun `rejects rows with Used Up status and nonzero quantities`() {
       testValidation(
-          ",Scientific name,,1,Seeds,Used Up,2023-01-01,,,,,,,,,,,,",
+          ",Scientific name,,1,Seeds,Used Up,2023-01-01,,,,,,,,,,,,,",
           UploadStatus.Invalid,
           UploadProblemsRow(
               typeId = UploadProblemType.MalformedValue,
@@ -676,15 +693,15 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
     }
 
     @Test
-    fun `rejects rows with malformed collection sources`() {
+    fun `rejects rows with malformed plant source types`() {
       testValidation(
-          ",Scientific name,,,,,2022-03-04,,,,,,,,Unknown,,,,\n",
+          ",Scientific name,,,,,2022-03-04,,,,,,,,Unknown,,,,,\n",
           UploadStatus.Invalid,
           UploadProblemsRow(
               typeId = UploadProblemType.UnrecognizedValue,
               isError = true,
               position = 2,
-              field = "Collection Source",
+              field = "Plant Source Type",
               message = messages.accessionCsvCollectionSourceInvalid(),
               value = "Unknown",
           ),
@@ -694,9 +711,9 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
     @Test
     fun `rejects rows with malformed latitudes`() {
       testValidation(
-          ",Scientific name,,,,,2022-03-04,,,,,,,,,,,xyzzy,1\n" +
-              ",Scientific name,,,,,2022-03-04,,,,,,,,,,,-91,1\n" +
-              ",Scientific name,,,,,2022-03-04,,,,,,,,,,,91,1\n",
+          ",Scientific name,,,,,2022-03-04,,,,,,,,,,,,xyzzy,1\n" +
+              ",Scientific name,,,,,2022-03-04,,,,,,,,,,,,-91,1\n" +
+              ",Scientific name,,,,,2022-03-04,,,,,,,,,,,,91,1\n",
           UploadStatus.Invalid,
           UploadProblemsRow(
               typeId = UploadProblemType.MalformedValue,
@@ -728,9 +745,9 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
     @Test
     fun `rejects rows with malformed longitudes`() {
       testValidation(
-          ",Scientific name,,,,,2022-03-04,,,,,,,,,,,1,xyzzy\n" +
-              ",Scientific name,,,,,2022-03-04,,,,,,,,,,,1,-181\n" +
-              ",Scientific name,,,,,2022-03-04,,,,,,,,,,,1,181\n",
+          ",Scientific name,,,,,2022-03-04,,,,,,,,,,,,1,xyzzy\n" +
+              ",Scientific name,,,,,2022-03-04,,,,,,,,,,,,1,-181\n" +
+              ",Scientific name,,,,,2022-03-04,,,,,,,,,,,,1,181\n",
           UploadStatus.Invalid,
           UploadProblemsRow(
               typeId = UploadProblemType.MalformedValue,
@@ -762,8 +779,8 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
     @Test
     fun `rejects rows with only latitude or only longitude`() {
       testValidation(
-          ",Scientific name,,,,,2022-03-04,,,,,,,,,,,,-1\n" +
-              ",Scientific name,,,,,2022-03-04,,,,,,,,,,,1,\n",
+          ",Scientific name,,,,,2022-03-04,,,,,,,,,,,,,-1\n" +
+              ",Scientific name,,,,,2022-03-04,,,,,,,,,,,,1,\n",
           UploadStatus.Invalid,
           UploadProblemsRow(
               typeId = UploadProblemType.MissingRequiredValue,
@@ -787,7 +804,7 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
     @Test
     fun `rejects rows with bogus countries`() {
       testValidation(
-          ",Scientific name,,,,,2022-03-04,,,,,Unknown,,,,,,,\n",
+          ",Scientific name,,,,,2022-03-04,,,,,Unknown,,,,,,,,\n",
           UploadStatus.Invalid,
           UploadProblemsRow(
               typeId = UploadProblemType.UnrecognizedValue,
@@ -805,7 +822,7 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
       insertAccession(number = "123")
 
       testValidation(
-          "123,Scientific name,,,,,2022-03-04,,,,,,,,,,,,\n",
+          "123,Scientific name,,,,,2022-03-04,,,,,,,,,,,,,\n",
           UploadStatus.AwaitingUserAction,
           UploadProblemsRow(
               typeId = UploadProblemType.DuplicateValue,
@@ -821,8 +838,8 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
     @Test
     fun `rejects duplicate accession numbers in CSV file`() {
       testValidation(
-          "123,Scientific name,,,,,2022-03-04,,,,,,,,,,,,\n" +
-              "123,Other name,,,,,2022-03-05,,,,,,,,,,,,\n",
+          "123,Scientific name,,,,,2022-03-04,,,,,,,,,,,,,\n" +
+              "123,Other name,,,,,2022-03-05,,,,,,,,,,,,,\n",
           UploadStatus.Invalid,
           UploadProblemsRow(
               typeId = UploadProblemType.DuplicateValue,
@@ -952,7 +969,7 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
     fun `uses Seeds as default quantity units if not specified`() {
       val uploadId =
           insertAccessionUpload(
-              ",Species name,,10,,,2022-03-04,,,,,,,,,,,,\n",
+              ",Species name,,10,,,2022-03-04,,,,,,,,,,,,,\n",
               UploadStatus.AwaitingProcessing,
           )
 
@@ -969,7 +986,8 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
       val uploadId =
           insertAccessionUpload(
               "123,Species name,New common name,10,Seeds,Processing,2022-03-04,New Site," +
-                  "New Landowner,New City,New State,GB,New Notes,New Collector,Other,2,New ID,5,4\n",
+                  "New Landowner,New City,New State,GB,New Notes,New Collector,Other,2,New ID," +
+                  "New Plant Notes,5,4\n",
               UploadStatus.AwaitingProcessing,
           )
 
@@ -978,6 +996,7 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
           insertAccession(
               AccessionsRow(
                   collectedDate = LocalDate.EPOCH,
+                  collectedTime = LocalDate.EPOCH.atStartOfDay(ZoneOffset.UTC).toInstant(),
                   collectionSiteCity = "Old City",
                   collectionSiteCountryCode = "US",
                   collectionSiteCountrySubdivision = "Old State",
@@ -996,7 +1015,7 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
                   treesCollectedFrom = 1,
               )
           )
-      accessionCollectorsDao.insert(AccessionCollectorsRow(accessionId, 0, "Old Collector"))
+      insertAccessionCollector(name = "Old Collector")
       geolocationsDao.insert(
           GeolocationsRow(
               accessionId = accessionId,
@@ -1014,6 +1033,7 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
           listOf(
               AccessionsRow(
                   collectedDate = LocalDate.of(2022, 3, 4),
+                  collectedTime = LocalDate.of(2022, 3, 4).atStartOfDay(user.timeZone).toInstant(),
                   collectionSiteCity = "New City",
                   collectionSiteCountryCode = "GB",
                   collectionSiteCountrySubdivision = "New State",
@@ -1034,6 +1054,7 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
                   modifiedBy = user.userId,
                   modifiedTime = Instant.EPOCH,
                   number = "123",
+                  processingNotes = "New Plant Notes",
                   remainingQuantity = BigDecimal.TEN,
                   remainingUnitsId = SeedQuantityUnits.Seeds,
                   speciesId = speciesId,
@@ -1045,11 +1066,7 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
           "Accessions",
       )
 
-      assertEquals(
-          listOf(AccessionCollectorsRow(accessionId, 0, "New Collector")),
-          accessionCollectorsDao.findAll(),
-          "Collectors",
-      )
+      assertTableEquals(AccessionCollectorsRecord(accessionId, 0, "New Collector", organizationId))
 
       assertEquals(
           listOf(
@@ -1110,7 +1127,7 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
       val speciesId = insertSpecies(scientificName = "New name", initialScientificName = "Old name")
       val uploadId =
           insertAccessionUpload(
-              ",Old name,,,,,2022-03-04,,,,,,,,,,,,\n",
+              ",Old name,,,,,2022-03-04,,,,,,,,,,,,,\n",
               UploadStatus.AwaitingProcessing,
           )
 
@@ -1137,9 +1154,9 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
     fun `ignores empty rows`() {
       val uploadId =
           insertAccessionUpload(
-              ",\" \",, ,,, ,,,,,,,,,,,,\n" +
-                  ",Species name,,10,,,2022-03-04,,,,,,,,,,,,\n" +
-                  ",,,,,,,,,,,,,,,,,,\n",
+              ",\" \",, ,,, ,,,,,,,,,,,,,\n" +
+                  ",Species name,,10,,,2022-03-04,,,,,,,,,,,,,\n" +
+                  ",,,,,,,,,,,,,,,,,,,\n",
               UploadStatus.AwaitingProcessing,
           )
 
@@ -1154,8 +1171,8 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
     fun `accepts country codes and names`() {
       val uploadId =
           insertAccessionUpload(
-              ",Species name,,,,,2022-03-04,,,,,uganda,,,,,,,\n" +
-                  ",Species name,,,,,2022-03-04,,,,,gB,,,,,,,\n",
+              ",Species name,,,,,2022-03-04,,,,,uganda,,,,,,,,\n" +
+                  ",Species name,,,,,2022-03-04,,,,,gB,,,,,,,,\n",
               UploadStatus.AwaitingProcessing,
           )
 
@@ -1182,7 +1199,7 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
       val uploadId =
           insertAccessionUpload(
               ",Species name,Common name,1 234,$grams,$drying,2023-01-01,Site,Landowner,City," +
-                  "$california,$us,Description,Collector,$wild,1,ID,\"-13,45\",\"18,5578\"",
+                  "$california,$us,Description,Collector,$wild,1,ID,Notes,\"-13,45\",\"18,5578\"",
               UploadStatus.AwaitingProcessing,
               Locales.GIBBERISH,
           )
