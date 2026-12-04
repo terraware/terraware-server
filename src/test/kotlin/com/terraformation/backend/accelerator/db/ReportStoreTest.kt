@@ -2,10 +2,12 @@ package com.terraformation.backend.accelerator.db
 
 import com.terraformation.backend.RunsAsDatabaseUser
 import com.terraformation.backend.TestEventPublisher
+import com.terraformation.backend.accelerator.PartnerReportingNotifier
 import com.terraformation.backend.accelerator.api.ReportAutoCalculatedIndicatorPayload
 import com.terraformation.backend.accelerator.event.AcceleratorReportPublishedEvent
 import com.terraformation.backend.accelerator.event.AcceleratorReportSubmittedEvent
 import com.terraformation.backend.accelerator.event.AcceleratorReportUpcomingEvent
+import com.terraformation.backend.accelerator.event.PartnerReportSettingsUpdatedEvent
 import com.terraformation.backend.accelerator.model.AutoCalculatedIndicatorTargetsModel
 import com.terraformation.backend.accelerator.model.CommonIndicatorModel
 import com.terraformation.backend.accelerator.model.CommonIndicatorTargetsModel
@@ -25,6 +27,8 @@ import com.terraformation.backend.accelerator.model.ReportModel
 import com.terraformation.backend.accelerator.model.ReportPhotoModel
 import com.terraformation.backend.accelerator.model.ReportProjectIndicatorModel
 import com.terraformation.backend.accelerator.model.ReportProjectIndicatorTargetModel
+import com.terraformation.backend.accelerator.model.ReportingChange
+import com.terraformation.backend.accelerator.model.ReportingField
 import com.terraformation.backend.accelerator.model.YearlyIndicatorTargetModel
 import com.terraformation.backend.assertSetEquals
 import com.terraformation.backend.auth.currentUser
@@ -128,6 +132,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
         eventPublisher,
         messages,
         ParentFetcher(dslContext),
+        PartnerReportingNotifier(eventPublisher, ParentFetcher(dslContext)),
         reportsDao,
         systemUser,
     )
@@ -4700,6 +4705,56 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
 
   @Nested
   inner class UpdateProjectReportConfig {
+    @Test
+    fun `notifies on initial partner settings and changed values but not no-op saves`() {
+      setAcceleratorPhase()
+      deleteUserGlobalRole(role = GlobalRole.AcceleratorAdmin)
+      val start = LocalDate.of(2025, 1, 1)
+      val end = LocalDate.of(2025, 12, 31)
+      val newEnd = end.plusYears(1)
+      val url = URI("https://example.com/logframe")
+      val previousUrl = URI("https://example.com/previous-logframe")
+      val actor = user.fullName ?: user.email
+      deleteProjectAcceleratorDetails(projectId)
+      insertProjectAcceleratorDetails(projectId = projectId, logframeUrl = previousUrl)
+
+      store.updateProjectReportConfig(projectId, start, end, null)
+      eventPublisher.assertEventPublished(
+          PartnerReportSettingsUpdatedEvent(
+              actor,
+              listOf(
+                  ReportingChange(ReportingField.ReportingStartDate, null, start),
+                  ReportingChange(ReportingField.ReportingEndDate, null, end),
+                  ReportingChange(ReportingField.LogframeUrl, previousUrl, null),
+              ),
+              projectId,
+          )
+      )
+      eventPublisher.clear()
+
+      store.updateProjectReportConfig(projectId, start, end, null)
+      eventPublisher.assertNoEventsPublished("Unchanged settings")
+      store.updateProjectReportConfig(projectId, start, newEnd, url)
+      eventPublisher.assertEventPublished(
+          PartnerReportSettingsUpdatedEvent(
+              actor,
+              listOf(
+                  ReportingChange(ReportingField.ReportingEndDate, end, newEnd),
+                  ReportingChange(ReportingField.LogframeUrl, null, url),
+              ),
+              projectId,
+          )
+      )
+
+      eventPublisher.clear()
+      insertUserGlobalRole(role = GlobalRole.AcceleratorAdmin)
+      store.updateProjectReportConfig(projectId, start, newEnd, null)
+      eventPublisher.assertNoEventsPublished("Accelerator admin is also an organization admin")
+      deleteUserGlobalRole(role = GlobalRole.AcceleratorAdmin)
+      store.updateProjectReportConfig(otherProjectId, start, end, null)
+      eventPublisher.assertNoEventsPublished("Non-partner project")
+    }
+
     @Test
     fun `limits reporting dates to 100 years apart`() {
       val startDate = LocalDate.of(2024, Month.FEBRUARY, 29)

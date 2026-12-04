@@ -206,6 +206,12 @@ class Messages {
               ),
       )
 
+  fun partnerReportSettingsUpdated(actorName: String, projectName: String): NotificationMessage =
+      NotificationMessage(
+          title = getMessage("notification.acceleratorReport.settingsUpdated.title", projectName),
+          body = getMessage("notification.acceleratorReport.settingsUpdated.body", actorName),
+      )
+
   fun reportingChange(change: ReportingChange): String {
     val label = getMessage("notification.acceleratorReport.field.${change.field.labelKey}")
     if (change.field.multiline) {
@@ -219,6 +225,10 @@ class Messages {
         null -> "—"
         is Boolean -> getMessage("notification.acceleratorReport.value.$value")
         is LocalizableEnum<*> -> value.getDisplayName(currentLocale())
+        is LocalDate ->
+            DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG)
+                .withLocale(currentLocale())
+                .format(value)
         0,
         2 ->
             if (field == ReportingField.Decimal) {

@@ -2,6 +2,7 @@ package com.terraformation.backend.accelerator
 
 import com.terraformation.backend.accelerator.event.PartnerProjectIndicatorAddedEvent
 import com.terraformation.backend.accelerator.event.PartnerProjectIndicatorUpdatedEvent
+import com.terraformation.backend.accelerator.event.PartnerReportSettingsUpdatedEvent
 import com.terraformation.backend.accelerator.model.ReportingChange
 import com.terraformation.backend.auth.currentUser
 import com.terraformation.backend.customer.db.ParentFetcher
@@ -32,6 +33,14 @@ class PartnerReportingNotifier(
     if (changes.isNotEmpty()) {
       publishForPartner(projectId) { actor ->
         PartnerProjectIndicatorUpdatedEvent(actor, changes, indicatorName, projectId)
+      }
+    }
+  }
+
+  fun reportSettingsUpdated(projectId: ProjectId, changes: List<ReportingChange>) {
+    if (changes.isNotEmpty()) {
+      publishForPartner(projectId) { actor ->
+        PartnerReportSettingsUpdatedEvent(actor, changes, projectId)
       }
     }
   }

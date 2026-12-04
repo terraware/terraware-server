@@ -18,6 +18,7 @@ import com.terraformation.backend.accelerator.event.ParticipantProjectSpeciesAdd
 import com.terraformation.backend.accelerator.event.ParticipantProjectSpeciesApprovedSpeciesEditedNotificationDueEvent
 import com.terraformation.backend.accelerator.event.PartnerProjectIndicatorAddedEvent
 import com.terraformation.backend.accelerator.event.PartnerProjectIndicatorUpdatedEvent
+import com.terraformation.backend.accelerator.event.PartnerReportSettingsUpdatedEvent
 import com.terraformation.backend.accelerator.event.RateLimitedAcceleratorReportSubmittedEvent
 import com.terraformation.backend.accelerator.model.ReportingChange
 import com.terraformation.backend.config.TerrawareServerConfig
@@ -1254,6 +1255,17 @@ class NotificationService(
         event.changes,
     ) { projectName ->
       messages.partnerProjectIndicatorUpdated(event.actorName, event.indicatorName, projectName)
+    }
+  }
+
+  @EventListener
+  fun on(event: PartnerReportSettingsUpdatedEvent) {
+    sendPartnerReportingUpdate(
+        event.projectId,
+        NotificationType.PartnerReportSettingsUpdated,
+        event.changes,
+    ) { projectName ->
+      messages.partnerReportSettingsUpdated(event.actorName, projectName)
     }
   }
 
