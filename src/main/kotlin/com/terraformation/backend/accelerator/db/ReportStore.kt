@@ -428,6 +428,14 @@ class ReportStore(
 
       val condition = PROJECT_REPORT_CONFIGS.PROJECT_ID.eq(projectId)
       val previousById = fetchConfigsByCondition(condition).associateBy { it.id }
+      val previousLogframeUrl =
+          with(PROJECT_ACCELERATOR_DETAILS) {
+            dslContext
+                .select(LOGFRAME_URL)
+                .from(this)
+                .where(PROJECT_ID.eq(projectId))
+                .fetchOne(LOGFRAME_URL)
+          }
       updateProjectLogframeUrl(projectId, logframeUrl)
       val updated = updateConfigDatesByCondition(condition, reportingStartDate, reportingEndDate)
       if (updated == 0) {
@@ -445,7 +453,7 @@ class ReportStore(
                     previous?.reportingEndDate,
                     config.reportingEndDate,
                 ),
-                ReportingField.LogframeUrl.change(previous?.logframeUrl, config.logframeUrl),
+                ReportingField.LogframeUrl.change(previousLogframeUrl, config.logframeUrl),
             )
           }
           .distinct()

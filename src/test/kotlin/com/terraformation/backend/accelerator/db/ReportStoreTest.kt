@@ -4713,7 +4713,10 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       val end = LocalDate.of(2025, 12, 31)
       val newEnd = end.plusYears(1)
       val url = URI("https://example.com/logframe")
+      val previousUrl = URI("https://example.com/previous-logframe")
       val actor = user.fullName ?: user.email
+      deleteProjectAcceleratorDetails(projectId)
+      insertProjectAcceleratorDetails(projectId = projectId, logframeUrl = previousUrl)
 
       store.updateProjectReportConfig(projectId, start, end, null)
       eventPublisher.assertEventPublished(
@@ -4722,6 +4725,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               listOf(
                   ReportingChange(ReportingField.ReportingStartDate, null, start),
                   ReportingChange(ReportingField.ReportingEndDate, null, end),
+                  ReportingChange(ReportingField.LogframeUrl, previousUrl, null),
               ),
               projectId,
           )
