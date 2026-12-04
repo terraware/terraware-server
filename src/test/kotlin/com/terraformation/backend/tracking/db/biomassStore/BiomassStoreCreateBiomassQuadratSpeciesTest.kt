@@ -43,7 +43,6 @@ class BiomassStoreCreateBiomassQuadratSpeciesTest : BaseBiomassStoreTest() {
         listOf(
             BiomassSpeciesCreatedEvent(
                 biomassSpeciesId = knownBiomassSpeciesId,
-                commonName = null,
                 isInvasive = false,
                 isThreatened = false,
                 monitoringPlotId = inserted.monitoringPlotId,

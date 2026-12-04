@@ -940,7 +940,6 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
                         knownUserId,
                         BiomassSpeciesDeletedEvent(
                             biomassSpeciesId = BiomassSpeciesId(1),
-                            commonName = null,
                             monitoringPlotId = monitoringPlotId,
                             observationId = observationId,
                             organizationId = organizationId,

@@ -25,7 +25,6 @@ data class BiomassSpeciesKey(
 )
 
 data class BiomassSpeciesModel(
-    val commonName: String? = null,
     val isInvasive: Boolean,
     val isThreatened: Boolean,
     val speciesId: SpeciesId? = null,

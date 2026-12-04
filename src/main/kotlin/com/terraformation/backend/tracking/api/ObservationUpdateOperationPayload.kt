@@ -116,8 +116,6 @@ data class CreateBiomassSpeciesOperationPayload(
             "Scientific name of species to add. Exactly one of this or speciesId must be specified."
     )
     val scientificName: String?,
-    @Schema(description = "Common name of the species.") //
-    val commonName: String?,
     @Schema(description = "Whether the species is invasive.") //
     val isInvasive: Boolean,
     @Schema(description = "Whether the species is threatened.") //

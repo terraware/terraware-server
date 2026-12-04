@@ -4274,7 +4274,6 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
       val species =
           setOf(
               BiomassSpeciesModel(
-                  commonName = "Shared common name",
                   isInvasive = false,
                   isThreatened = false,
                   scientificName = "Shared species",
