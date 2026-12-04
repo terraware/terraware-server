@@ -4344,7 +4344,8 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       assertTrue(
           dslContext.fetch(REPORT_AUTO_CALCULATED_INDICATORS).all {
             it.systemTime == null && it.systemValue == null
-          }
+          },
+          "Auto-calculated indicator snapshots are cleared when a report is reopened",
       )
       assertThrows<IllegalArgumentException> { store.markIncomplete(reportId) }
 
