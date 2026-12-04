@@ -28,6 +28,7 @@ import com.terraformation.backend.accelerator.model.ReportProjectIndicatorTarget
 import com.terraformation.backend.accelerator.model.YearlyIndicatorTargetModel
 import com.terraformation.backend.assertSetEquals
 import com.terraformation.backend.auth.currentUser
+import com.terraformation.backend.customer.db.ParentFetcher
 import com.terraformation.backend.customer.model.SimpleUserModel
 import com.terraformation.backend.customer.model.SystemUser
 import com.terraformation.backend.customer.model.TerrawareUser
@@ -59,7 +60,9 @@ import com.terraformation.backend.db.accelerator.tables.records.ReportsRecord
 import com.terraformation.backend.db.accelerator.tables.references.PROJECT_ACCELERATOR_DETAILS
 import com.terraformation.backend.db.accelerator.tables.references.PROJECT_AUTO_CALCULATED_INDICATORS
 import com.terraformation.backend.db.accelerator.tables.references.PROJECT_REPORT_CONFIGS
+import com.terraformation.backend.db.accelerator.tables.references.REPORTS
 import com.terraformation.backend.db.accelerator.tables.references.REPORT_ACHIEVEMENTS
+import com.terraformation.backend.db.accelerator.tables.references.REPORT_AUTO_CALCULATED_INDICATORS
 import com.terraformation.backend.db.accelerator.tables.references.REPORT_CHALLENGES
 import com.terraformation.backend.db.default_schema.GlobalRole
 import com.terraformation.backend.db.default_schema.OrganizationId
@@ -103,6 +106,7 @@ import kotlin.random.Random
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
@@ -123,6 +127,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
         dslContext,
         eventPublisher,
         messages,
+        ParentFetcher(dslContext),
         reportsDao,
         systemUser,
     )
@@ -2916,6 +2921,8 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
 
   @Nested
   inner class ReviewReport {
+    @BeforeEach fun setPhase() = setAcceleratorPhase()
+
     @Test
     fun `throws Access Denied Exception for non-TFExpert users`() {
       deleteUserGlobalRole(role = GlobalRole.AcceleratorAdmin)
@@ -3117,6 +3124,8 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
 
   @Nested
   inner class ReviewReportIndicators {
+    @BeforeEach fun setPhase() = setAcceleratorPhase()
+
     @Test
     fun `throws exception for non-TFExpert users`() {
       deleteUserGlobalRole(role = GlobalRole.AcceleratorAdmin)
@@ -3465,6 +3474,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
 
     @Test
     fun `throws exception for reports not in NotSubmitted or NeedsUpdate`() {
+      setAcceleratorPhase()
       insertProjectReportConfig()
       val notNeededReportId = insertReport(status = ReportStatus.NotNeeded)
       val submittedReportId = insertReport(status = ReportStatus.Submitted)
@@ -4171,6 +4181,8 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
 
   @Nested
   inner class SubmitReport {
+    @BeforeEach fun setPhase() = setAcceleratorPhase()
+
     @Test
     fun `throws exception for non-organization users and non-internal users`() {
       insertProjectReportConfig()
@@ -4292,6 +4304,87 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
   }
 
   @Nested
+  inner class ReportCompletion {
+    @Test
+    fun `completes and reopens a non-partner report without sending it for review`() {
+      deleteUserGlobalRole(role = GlobalRole.AcceleratorAdmin)
+      insertProjectReportConfig()
+      val reportId = insertReport(status = ReportStatus.NotSubmitted)
+      insertAutoCalculatedIndicatorTargetsForReport(reportId)
+      val expected = dslContext.fetch(REPORTS).single()
+
+      clock.instant = Instant.ofEpochSecond(6000)
+      store.markComplete(reportId)
+
+      expected.apply {
+        statusId = ReportStatus.Submitted
+        submittedBy = user.userId
+        submittedTime = clock.instant
+      }
+      assertTableEquals(expected)
+      assertEquals(
+          clock.instant,
+          dslContext.fetch(REPORT_AUTO_CALCULATED_INDICATORS).first().systemTime,
+          "Auto-calculated indicator snapshot time",
+      )
+      assertThrows<IllegalArgumentException> { store.markComplete(reportId) }
+
+      store.updateReport(reportId, "Edited after completion", emptyList(), emptyList())
+      store.markIncomplete(reportId)
+
+      expected.apply {
+        highlights = "Edited after completion"
+        modifiedBy = user.userId
+        modifiedTime = clock.instant
+        statusId = ReportStatus.NotSubmitted
+        submittedBy = null
+        submittedTime = null
+      }
+      assertTableEquals(expected)
+      assertTrue(
+          dslContext.fetch(REPORT_AUTO_CALCULATED_INDICATORS).all {
+            it.systemTime == null && it.systemValue == null
+          },
+          "Auto-calculated indicator snapshots are cleared when a report is reopened",
+      )
+      assertThrows<IllegalArgumentException> { store.markIncomplete(reportId) }
+
+      dslContext
+          .update(REPORTS)
+          .set(REPORTS.STATUS_ID, ReportStatus.NeedsUpdate)
+          .set(REPORTS.SUBMITTED_BY, user.userId)
+          .set(REPORTS.SUBMITTED_TIME, clock.instant)
+          .where(REPORTS.ID.eq(reportId))
+          .execute()
+      clock.instant = Instant.ofEpochSecond(7000)
+      store.markComplete(reportId)
+      expected.apply {
+        statusId = ReportStatus.Submitted
+        submittedBy = user.userId
+        submittedTime = clock.instant
+      }
+      assertTableEquals(expected)
+      eventPublisher.assertEventNotPublished<AcceleratorReportSubmittedEvent>()
+    }
+
+    @Test
+    fun `non-partner reports cannot enter the partner approval workflow`() {
+      val applicantId = insertProject(phase = AcceleratorPhase.Application)
+      insertProjectReportConfig(projectId = applicantId)
+      val reportId = insertReport(projectId = applicantId, status = ReportStatus.NotSubmitted)
+      val archivedId = insertReport(projectId = applicantId, status = ReportStatus.NotNeeded)
+
+      assertThrows<IllegalArgumentException> { store.submitReport(reportId) }
+      assertThrows<IllegalStateException> {
+        store.updateReport(archivedId, "Archived", emptyList(), emptyList())
+      }
+      store.markComplete(reportId)
+      assertThrows<IllegalArgumentException> { store.reviewReport(reportId, ReportStatus.Approved) }
+      assertThrows<IllegalArgumentException> { store.reviewReportIndicators(reportId) }
+    }
+  }
+
+  @Nested
   inner class FetchProjectReportConfigs {
     @Test
     fun `limits org admins to configs for their own projects`() {
@@ -4392,6 +4485,15 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       )
       assertTableEmpty(PROJECT_ACCELERATOR_DETAILS)
 
+      dslContext
+          .update(PROJECTS)
+          .set(PROJECTS.PHASE_ID, AcceleratorPhase.PreScreen)
+          .where(PROJECTS.ID.eq(projectId))
+          .execute()
+      assertThrows<IllegalArgumentException> {
+        store.updateProjectReportConfig(projectId, startDate, endDate, url)
+      }
+
       insertProjectAcceleratorDetails(
           projectId = projectId,
           dealName = "Existing deal",
@@ -4414,6 +4516,12 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
           )
       )
 
+      dslContext
+          .update(PROJECTS)
+          .set(PROJECTS.PHASE_ID, AcceleratorPhase.Application)
+          .where(PROJECTS.ID.eq(projectId))
+          .execute()
+      store.updateProjectReportConfig(projectId, startDate, newEndDate, url)
       assertThrows<IllegalArgumentException> {
         store.updateProjectReportConfig(projectId, startDate, endDate, URI("https://example.org"))
       }

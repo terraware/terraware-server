@@ -188,6 +188,26 @@ class AcceleratorReportsController(
   @ApiResponse200
   @ApiResponse400
   @ApiResponse404
+  @PostMapping("/{reportId}/markComplete")
+  @Operation(summary = "Mark a non-partner report complete")
+  fun markComplete(@PathVariable reportId: ReportId): SimpleSuccessResponsePayload {
+    reportStore.markComplete(reportId)
+    return SimpleSuccessResponsePayload()
+  }
+
+  @ApiResponse200
+  @ApiResponse400
+  @ApiResponse404
+  @PostMapping("/{reportId}/markIncomplete")
+  @Operation(summary = "Mark a non-partner report incomplete")
+  fun markIncomplete(@PathVariable reportId: ReportId): SimpleSuccessResponsePayload {
+    reportStore.markIncomplete(reportId)
+    return SimpleSuccessResponsePayload()
+  }
+
+  @ApiResponse200
+  @ApiResponse400
+  @ApiResponse404
   @PostMapping("/{reportId}/publish")
   @Operation(summary = "Publishes a report to funder")
   fun publishOneAcceleratorReport(

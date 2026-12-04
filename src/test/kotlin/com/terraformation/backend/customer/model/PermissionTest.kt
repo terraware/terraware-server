@@ -3233,6 +3233,30 @@ internal class PermissionTest : DatabaseTest() {
     assertTrue(user.canUpdateDraftPlantingSite(otherUserDraftSiteId), "Can update draft site")
   }
 
+  @Test
+  fun `only report organization owners and admins can mark non-partner reports complete`() {
+    val organizationId = getDatabaseId(org1Id)
+    val projectId =
+        insertProject(organizationId = organizationId, phase = AcceleratorPhase.PreScreen)
+    val configId = insertProjectReportConfig(projectId = projectId)
+    val reportId = insertReport(configId = configId, projectId = projectId)
+
+    insertUserGlobalRole(userId = userId, role = GlobalRole.AcceleratorAdmin)
+    givenRole(OrganizationId(2), Role.Owner)
+    assertFalse(fetchUser().canMarkReportComplete(reportId), "Owner of other org")
+
+    givenRole(org1Id, Role.Manager)
+    assertFalse(fetchUser().canMarkReportComplete(reportId), "Manager")
+    deleteOrganizationUser(userId = userId, organizationId = organizationId)
+
+    givenRole(org1Id, Role.Admin)
+    assertTrue(fetchUser().canMarkReportComplete(reportId), "Admin")
+    deleteOrganizationUser(userId = userId, organizationId = organizationId)
+
+    givenRole(org1Id, Role.Owner)
+    assertTrue(fetchUser().canMarkReportComplete(reportId), "Owner")
+  }
+
   @Suppress("UNCHECKED_CAST")
   private fun <T : Any> getDatabaseId(idInTest: T): T = mappedIds[idInTest] as T
 
@@ -4717,6 +4741,10 @@ internal class PermissionTest : DatabaseTest() {
           .forEach { reportId ->
             val idInDatabase = getDatabaseId(reportId)
 
+            assertFalse(
+                user.canMarkReportComplete(idInDatabase),
+                "Can change completion of report $reportId",
+            )
             assertEquals(
                 readPublishedReport,
                 user.canReadPublishedReport(idInDatabase),

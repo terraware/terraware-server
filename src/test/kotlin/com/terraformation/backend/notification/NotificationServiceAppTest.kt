@@ -256,6 +256,7 @@ internal class NotificationServiceAppTest : DatabaseTest(), RunsAsUser {
             dslContext,
             publisher,
             messages,
+            ParentFetcher(dslContext),
             reportsDao,
             SystemUser(usersDao),
         )

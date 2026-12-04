@@ -5,6 +5,7 @@ import com.terraformation.backend.TestEventPublisher
 import com.terraformation.backend.accelerator.db.ReportStore
 import com.terraformation.backend.accelerator.model.PublishedReportComparedProps
 import com.terraformation.backend.assertIsEventListener
+import com.terraformation.backend.customer.db.ParentFetcher
 import com.terraformation.backend.customer.model.SystemUser
 import com.terraformation.backend.customer.model.TerrawareUser
 import com.terraformation.backend.daily.DailyTaskTimeArrivedEvent
@@ -64,6 +65,7 @@ class ReportServiceTest : DatabaseTest(), RunsAsDatabaseUser {
         dslContext,
         eventPublisher,
         messages,
+        ParentFetcher(dslContext),
         reportsDao,
         SystemUser(usersDao),
     )

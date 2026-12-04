@@ -4,6 +4,7 @@ import com.terraformation.backend.customer.model.IndividualUser
 import com.terraformation.backend.db.AccessionNotFoundException
 import com.terraformation.backend.db.DeviceNotFoundException
 import com.terraformation.backend.db.FacilityNotFoundException
+import com.terraformation.backend.db.accelerator.AcceleratorPhase
 import com.terraformation.backend.db.accelerator.ActivityId
 import com.terraformation.backend.db.accelerator.ApplicationId
 import com.terraformation.backend.db.accelerator.EventId
@@ -82,6 +83,7 @@ import com.terraformation.backend.db.tracking.tables.references.SUBSTRATA
 import jakarta.inject.Named
 import java.time.ZoneId
 import java.time.ZoneOffset
+import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.Field
 import org.jooq.Record
@@ -459,6 +461,19 @@ class ParentFetcher(private val dslContext: DSLContext) {
               PROJECTS.ID.eq(projectId),
               PROJECTS.PHASE_ID.isNotNull,
           )
+
+  fun isReportingPartner(projectId: ProjectId): Boolean =
+      dslContext.fetchExists(
+          PROJECTS,
+          PROJECTS.ID.eq(projectId).and(reportingPartnerCondition),
+      )
+
+  companion object {
+    val reportingPartnerCondition: Condition =
+        PROJECTS.PHASE_ID.isNotNull.and(
+            PROJECTS.PHASE_ID.notIn(AcceleratorPhase.PreScreen, AcceleratorPhase.Application)
+        )
+  }
 
   /**
    * Looks up a database row by an ID and returns the value of one of the columns, or null if no row
