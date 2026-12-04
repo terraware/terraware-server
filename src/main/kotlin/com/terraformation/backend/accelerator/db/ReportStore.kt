@@ -665,8 +665,8 @@ class ReportStore(
 
     if (
         !report.isEditable() &&
-            !(report.status == ReportStatus.Submitted &&
-                !parentFetcher.isReportingPartner(report.projectId))
+            (report.status != ReportStatus.Submitted ||
+                parentFetcher.isReportingPartner(report.projectId))
     ) {
       throw IllegalStateException(
           "Cannot update values for report $reportId of status ${report.status.name}"
