@@ -805,6 +805,17 @@ class PermissionRequirements(private val user: TerrawareUser) {
     }
   }
 
+  fun manageProjectReportConfigs(projectId: ProjectId) {
+    user.recordPermissionChecks {
+      if (!user.canManageProjectReportConfigs(projectId)) {
+        readProject(projectId)
+        throw AccessDeniedException(
+            "No permission to manage report configurations for project $projectId"
+        )
+      }
+    }
+  }
+
   fun movePlantingSiteToAnyOrg(plantingSiteId: PlantingSiteId) {
     user.recordPermissionChecks {
       if (!user.canMovePlantingSiteToAnyOrg(plantingSiteId)) {
@@ -1197,7 +1208,7 @@ class PermissionRequirements(private val user: TerrawareUser) {
     }
   }
 
-  fun readProjectReportConfigs(projectId: ProjectId? = null) {
+  fun readProjectReportConfigs(projectId: ProjectId) {
     user.recordPermissionChecks {
       if (!user.canReadProjectReportConfigs(projectId)) {
         throw AccessDeniedException("No permission to read project report configurations")

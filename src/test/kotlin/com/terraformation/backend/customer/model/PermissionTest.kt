@@ -728,6 +728,7 @@ internal class PermissionTest : DatabaseTest() {
         deleteProject = true,
         listActivities = true,
         listPublishedActivities = true,
+        manageProjectReportConfigs = true,
         readProject = true,
         readProjectDeliverables = true,
         readProjectIndicators = true,
@@ -1046,6 +1047,7 @@ internal class PermissionTest : DatabaseTest() {
         deleteProject = true,
         listActivities = true,
         listPublishedActivities = true,
+        manageProjectReportConfigs = roleName == "Admin",
         readProject = true,
         readProjectDeliverables = true,
         readProjectIndicators = true,
@@ -1647,7 +1649,6 @@ internal class PermissionTest : DatabaseTest() {
         readGlobalRoles = true,
         readInternalTags = true,
         readModuleEventParticipants = true,
-        readProjectReportConfigs = true,
         readPublishedProjects = true,
         readReportInternalComments = true,
         reviewReports = true,
@@ -1760,6 +1761,7 @@ internal class PermissionTest : DatabaseTest() {
         deleteProject = true,
         listActivities = true,
         listPublishedActivities = true,
+        manageProjectReportConfigs = true,
         readDefaultVoters = true,
         readInternalVariableWorkflowDetails = true,
         readProject = true,
@@ -1958,6 +1960,7 @@ internal class PermissionTest : DatabaseTest() {
         deleteProject = true,
         listActivities = true,
         listPublishedActivities = true,
+        manageProjectReportConfigs = true,
         readDefaultVoters = true,
         readInternalVariableWorkflowDetails = true,
         readProject = true,
@@ -2009,6 +2012,7 @@ internal class PermissionTest : DatabaseTest() {
         createSubmission = true,
         listActivities = true,
         listPublishedActivities = true,
+        manageProjectReportConfigs = true,
         readDefaultVoters = true,
         readInternalVariableWorkflowDetails = true,
         readProject = true,
@@ -2139,7 +2143,6 @@ internal class PermissionTest : DatabaseTest() {
         readGlobalRoles = true,
         readInternalTags = true,
         readModuleEventParticipants = true,
-        readProjectReportConfigs = true,
         readPublishedProjects = true,
         readReportInternalComments = true,
         regenerateAllDeviceManagerTokens = true,
@@ -2261,6 +2264,7 @@ internal class PermissionTest : DatabaseTest() {
         deleteProject = true,
         listActivities = true,
         listPublishedActivities = true,
+        manageProjectReportConfigs = true,
         readDefaultVoters = true,
         readInternalVariableWorkflowDetails = true,
         readProject = true,
@@ -2320,6 +2324,7 @@ internal class PermissionTest : DatabaseTest() {
         createSubmission = true,
         listActivities = true,
         listPublishedActivities = true,
+        manageProjectReportConfigs = true,
         readDefaultVoters = true,
         readInternalVariableWorkflowDetails = true,
         readProject = true,
@@ -2442,7 +2447,6 @@ internal class PermissionTest : DatabaseTest() {
         readGlobalRoles = true,
         readInternalTags = true,
         readModuleEventParticipants = true,
-        readProjectReportConfigs = true,
         readPublishedProjects = true,
         readReportInternalComments = true,
         reviewReports = true,
@@ -2586,6 +2590,7 @@ internal class PermissionTest : DatabaseTest() {
         updateProjectScores = true,
         updateProjectVotes = true,
         updateSubmissionStatus = true,
+        manageProjectReportConfigs = true,
     )
 
     permissions.expect(
@@ -2730,7 +2735,6 @@ internal class PermissionTest : DatabaseTest() {
         readGlobalRoles = true,
         readInternalTags = true,
         readModuleEventParticipants = true,
-        readProjectReportConfigs = true,
         readPublishedProjects = true,
         readReportInternalComments = true,
         reviewReports = true,
@@ -3102,7 +3106,6 @@ internal class PermissionTest : DatabaseTest() {
         readAllDeliverables = true,
         readInternalTags = true,
         readModuleEventParticipants = true,
-        readProjectReportConfigs = true,
         readPublishedProjects = true,
         readReportInternalComments = true,
     )
@@ -3812,7 +3815,6 @@ internal class PermissionTest : DatabaseTest() {
         readGlobalRoles: Boolean = false,
         readInternalTags: Boolean = false,
         readModuleEventParticipants: Boolean = false,
-        readProjectReportConfigs: Boolean = false,
         readPublishedProjects: Boolean = false,
         readReportInternalComments: Boolean = false,
         regenerateAllDeviceManagerTokens: Boolean = false,
@@ -3891,11 +3893,6 @@ internal class PermissionTest : DatabaseTest() {
           readModuleEventParticipants,
           user.canReadModuleEventParticipants(),
           "Can read module event participants",
-      )
-      assertEquals(
-          readProjectReportConfigs,
-          user.canReadProjectReportConfigs(),
-          "Can read project report configs",
       )
       assertEquals(
           readPublishedProjects,
@@ -4322,6 +4319,7 @@ internal class PermissionTest : DatabaseTest() {
         deleteProject: Boolean = false,
         listActivities: Boolean = false,
         listPublishedActivities: Boolean = false,
+        manageProjectReportConfigs: Boolean = false,
         readDefaultVoters: Boolean = false,
         readInternalVariableWorkflowDetails: Boolean = false,
         readProject: Boolean = false,
@@ -4396,6 +4394,11 @@ internal class PermissionTest : DatabaseTest() {
             "Can read project modules",
         )
         assertEquals(readProject, user.canReadProject(idInDatabase), "Can read project $projectId")
+        assertEquals(
+            manageProjectReportConfigs,
+            user.canManageProjectReportConfigs(idInDatabase),
+            "Can manage report configurations for project $projectId",
+        )
         assertEquals(
             readProjectAcceleratorDetails,
             user.canReadProjectAcceleratorDetails(idInDatabase),
