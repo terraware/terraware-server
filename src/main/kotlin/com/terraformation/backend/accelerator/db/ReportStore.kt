@@ -1414,7 +1414,7 @@ class ReportStore(
         return
       }
 
-      val isReportingPartner = ParentFetcher.reportingPartnerCondition()
+      val isReportingPartner = ParentFetcher.reportingPartnerCondition
       val project =
           dslContext
               .select(isReportingPartner)

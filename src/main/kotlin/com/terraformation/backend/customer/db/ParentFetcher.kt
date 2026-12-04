@@ -465,11 +465,11 @@ class ParentFetcher(private val dslContext: DSLContext) {
   fun isReportingPartner(projectId: ProjectId): Boolean =
       dslContext.fetchExists(
           PROJECTS,
-          PROJECTS.ID.eq(projectId).and(reportingPartnerCondition()),
+          PROJECTS.ID.eq(projectId).and(reportingPartnerCondition),
       )
 
   companion object {
-    fun reportingPartnerCondition(): Condition =
+    val reportingPartnerCondition: Condition =
         PROJECTS.PHASE_ID.isNotNull.and(
             PROJECTS.PHASE_ID.notIn(AcceleratorPhase.PreScreen, AcceleratorPhase.Application)
         )
