@@ -4347,6 +4347,22 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
           }
       )
       assertThrows<IllegalArgumentException> { store.markIncomplete(reportId) }
+
+      dslContext
+          .update(REPORTS)
+          .set(REPORTS.STATUS_ID, ReportStatus.NeedsUpdate)
+          .set(REPORTS.SUBMITTED_BY, user.userId)
+          .set(REPORTS.SUBMITTED_TIME, clock.instant)
+          .where(REPORTS.ID.eq(reportId))
+          .execute()
+      clock.instant = Instant.ofEpochSecond(7000)
+      store.markComplete(reportId)
+      expected.apply {
+        statusId = ReportStatus.Submitted
+        submittedBy = user.userId
+        submittedTime = clock.instant
+      }
+      assertTableEquals(expected)
       eventPublisher.assertEventNotPublished<AcceleratorReportSubmittedEvent>()
     }
 

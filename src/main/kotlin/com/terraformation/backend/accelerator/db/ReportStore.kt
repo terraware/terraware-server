@@ -577,24 +577,29 @@ class ReportStore(
     requirePartnerReport(report)
     report.validateForSubmission()
 
-    changeCompletionStatus(reportId, report.status, ReportStatus.Submitted)
+    changeCompletionStatus(reportId, ReportStatus.Submitted, report.status)
     eventPublisher.publishEvent(AcceleratorReportSubmittedEvent(reportId))
   }
 
   fun markComplete(reportId: ReportId) {
     requirePermissions { markReportComplete(reportId) }
-    changeCompletionStatus(reportId, ReportStatus.NotSubmitted, ReportStatus.Submitted)
+    changeCompletionStatus(
+        reportId,
+        ReportStatus.Submitted,
+        ReportStatus.NotSubmitted,
+        ReportStatus.NeedsUpdate,
+    )
   }
 
   fun markIncomplete(reportId: ReportId) {
     requirePermissions { markReportComplete(reportId) }
-    changeCompletionStatus(reportId, ReportStatus.Submitted, ReportStatus.NotSubmitted)
+    changeCompletionStatus(reportId, ReportStatus.NotSubmitted, ReportStatus.Submitted)
   }
 
   private fun changeCompletionStatus(
       reportId: ReportId,
-      expectedStatus: ReportStatus,
       newStatus: ReportStatus,
+      vararg expectedStatuses: ReportStatus,
   ) {
     val submitted = newStatus == ReportStatus.Submitted
     dslContext.transaction { _ ->
@@ -606,12 +611,14 @@ class ReportStore(
                 .set(SUBMITTED_BY, currentUser().userId.takeIf { submitted })
                 .set(SUBMITTED_TIME, if (submitted) clock.instant() else null)
                 .where(ID.eq(reportId))
-                .and(STATUS_ID.eq(expectedStatus))
+                .and(STATUS_ID.`in`(*expectedStatuses))
                 .execute()
           }
 
       if (rowsUpdated < 1) {
-        throw IllegalArgumentException("Report $reportId is not in status ${expectedStatus.name}")
+        throw IllegalArgumentException(
+            "Report $reportId is not in an expected status: ${expectedStatuses.joinToString()}"
+        )
       }
 
       if (submitted) {
