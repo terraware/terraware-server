@@ -16,11 +16,14 @@ import com.terraformation.backend.accelerator.event.DeliverableStatusUpdatedEven
 import com.terraformation.backend.accelerator.event.ParticipantProjectSpeciesAddedToProjectNotificationDueEvent
 import com.terraformation.backend.accelerator.event.ParticipantProjectSpeciesApprovedSpeciesEditedNotificationDueEvent
 import com.terraformation.backend.accelerator.event.PartnerProjectIndicatorAddedEvent
+import com.terraformation.backend.accelerator.event.PartnerProjectIndicatorUpdatedEvent
 import com.terraformation.backend.accelerator.event.RateLimitedAcceleratorReportSubmittedEvent
 import com.terraformation.backend.accelerator.model.DeliverableSubmissionModel
 import com.terraformation.backend.accelerator.model.ExistingActivityModel
 import com.terraformation.backend.accelerator.model.ProjectAcceleratorDetailsModel
 import com.terraformation.backend.accelerator.model.ReportModel
+import com.terraformation.backend.accelerator.model.ReportingChange
+import com.terraformation.backend.accelerator.model.ReportingField
 import com.terraformation.backend.assertIsEventListener
 import com.terraformation.backend.assertSetEquals
 import com.terraformation.backend.config.TerrawareServerConfig
@@ -1992,6 +1995,30 @@ internal class NotificationServiceEmailTest {
         "Console Indicators link",
         message = message,
     )
+  }
+
+  @Test
+  fun `partner indicator edit email lists short changes and hides multiline content`() {
+    every {
+      userStore.fetchWithGlobalRoles(setOf(GlobalRole.AcceleratorAdmin, GlobalRole.SuperAdmin))
+    } returns listOf(acceleratorUser)
+    service.on(
+        PartnerProjectIndicatorUpdatedEvent(
+            "Avery",
+            listOf(
+                ReportingChange(ReportingField.Active, true, false),
+                ReportingChange(ReportingField.Notes),
+            ),
+            "Seedlings Planted",
+            project.id,
+        )
+    )
+
+    val message = sentMessageFor(acceleratorUser.email)
+    assertSubjectContains("Indicator updated for ${project.name}", message = message)
+    assertBodyContains("Avery updated Seedlings Planted.", message = message)
+    assertBodyContains("Active: Yes → No", message = message)
+    assertBodyContains("Notes updated", message = message)
   }
 
   @Test

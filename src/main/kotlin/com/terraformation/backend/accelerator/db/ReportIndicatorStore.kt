@@ -8,6 +8,7 @@ import com.terraformation.backend.accelerator.model.NewCommonIndicatorModel
 import com.terraformation.backend.accelerator.model.NewProjectIndicatorModel
 import com.terraformation.backend.accelerator.model.ProjectAutoCalculatedIndicatorModel
 import com.terraformation.backend.accelerator.model.ProjectIndicatorModel
+import com.terraformation.backend.accelerator.model.ReportingField
 import com.terraformation.backend.auth.currentUser
 import com.terraformation.backend.customer.model.requirePermissions
 import com.terraformation.backend.db.CommonIndicatorNotFoundException
@@ -180,7 +181,18 @@ class ReportIndicatorStore(
     requirePermissions { manageProjectIndicators(projectId) }
     val canEditSharedFields = currentUser().canManageProjectReportConfigs()
 
-    dslContext.transaction { _ ->
+    val notification = dslContext.transactionResult { _ ->
+      val condition =
+          PROJECT_COMMON_INDICATORS.PROJECT_ID.eq(projectId)
+              .and(PROJECT_COMMON_INDICATORS.COMMON_INDICATOR_ID.eq(indicatorId))
+      val previous =
+          if (canEditSharedFields) null
+          else
+              dslContext
+                  .selectFrom(PROJECT_COMMON_INDICATORS)
+                  .where(condition)
+                  .forUpdate()
+                  .fetchOne() ?: throw CommonIndicatorNotFoundException(indicatorId)
       val rowsUpdated =
           with(PROJECT_COMMON_INDICATORS) {
             dslContext
@@ -190,12 +202,24 @@ class ReportIndicatorStore(
                 .set(NOTES, model.notes)
                 .set(PRIMARY_DATA_SOURCE, model.primaryDataSource)
                 .set(REF_ID, model.refId)
-                .where(PROJECT_ID.eq(projectId))
-                .and(COMMON_INDICATOR_ID.eq(indicatorId))
+                .where(condition)
                 .execute()
           }
       if (rowsUpdated == 0) throw CommonIndicatorNotFoundException(indicatorId)
-      if (!canEditSharedFields) return@transaction
+      if (!canEditSharedFields) {
+        val changes =
+            listOfNotNull(
+                ReportingField.Active.change(previous!!.active, model.active),
+                ReportingField.Notes.change(previous.notes, model.notes),
+                ReportingField.PrimaryDataSource.change(
+                    previous.primaryDataSource,
+                    model.primaryDataSource,
+                ),
+                ReportingField.RefId.change(previous.refId, model.refId),
+            )
+        return@transactionResult if (changes.isEmpty()) null
+        else fetchOneCommonIndicator(indicatorId).name to changes
+      }
 
       with(COMMON_INDICATORS) {
         dslContext
@@ -212,6 +236,10 @@ class ReportIndicatorStore(
             .where(ID.eq(indicatorId))
             .execute()
       }
+      null
+    }
+    notification?.let { (name, changes) ->
+      partnerReportingNotifier.indicatorUpdated(projectId, name, changes)
     }
   }
 
@@ -249,20 +277,33 @@ class ReportIndicatorStore(
     requirePermissions { manageProjectIndicators(projectId) }
     val canEditPublishable = currentUser().canManageProjectReportConfigs()
 
-    val rowsUpdated =
-        with(PROJECT_AUTO_CALCULATED_INDICATORS) {
-          dslContext
-              .update(this)
-              .set(ACTIVE, active)
-              .apply { if (canEditPublishable) set(IS_PUBLISHABLE, isPublishable) }
-              .set(NOTES, notes)
-              .set(REF_ID, refId)
-              .where(PROJECT_ID.eq(projectId))
-              .and(AUTO_CALCULATED_INDICATOR_ID.eq(indicatorId))
-              .execute()
-        }
-    if (rowsUpdated == 0)
-        throw ProjectAutoCalculatedIndicatorNotFoundException(projectId, indicatorId)
+    val changes = dslContext.transactionResult { _ ->
+      with(PROJECT_AUTO_CALCULATED_INDICATORS) {
+        val condition = PROJECT_ID.eq(projectId).and(AUTO_CALCULATED_INDICATOR_ID.eq(indicatorId))
+        val previous =
+            if (canEditPublishable) null
+            else dslContext.selectFrom(this).where(condition).forUpdate().fetchOne()
+        val rowsUpdated =
+            dslContext
+                .update(this)
+                .set(ACTIVE, active)
+                .apply { if (canEditPublishable) set(IS_PUBLISHABLE, isPublishable) }
+                .set(NOTES, notes)
+                .set(REF_ID, refId)
+                .where(condition)
+                .execute()
+        if (rowsUpdated == 0)
+            throw ProjectAutoCalculatedIndicatorNotFoundException(projectId, indicatorId)
+        if (previous == null) emptyList()
+        else
+            listOfNotNull(
+                ReportingField.Active.change(previous.active, active),
+                ReportingField.Notes.change(previous.notes, notes),
+                ReportingField.RefId.change(previous.refId, refId),
+            )
+      }
+    }
+    partnerReportingNotifier.indicatorUpdated(projectId, indicatorId.jsonValue, changes)
   }
 
   fun fetchOneProjectIndicator(indicatorId: ProjectIndicatorId): ExistingProjectIndicatorModel {
@@ -328,11 +369,44 @@ class ReportIndicatorStore(
     val condition =
         PROJECT_INDICATORS.ID.eq(indicatorId)
             .and(projectId?.let { PROJECT_INDICATORS.PROJECT_ID.eq(it) } ?: DSL.noCondition())
-    val existing =
-        fetchProjectIndicators(condition).firstOrNull()
-            ?: throw ProjectIndicatorNotFoundException(indicatorId)
-    val new = updateFunc(existing)
+    val (existing, new) =
+        dslContext.transactionResult { _ ->
+          val existing =
+              dslContext.selectFrom(PROJECT_INDICATORS).where(condition).forUpdate().fetchOne {
+                ProjectIndicatorModel.of(it)
+              } ?: throw ProjectIndicatorNotFoundException(indicatorId)
+          val new = updateFunc(existing)
+          updateProjectIndicatorRecord(condition, new, canEditStaffFields)
+          existing to new
+        }
 
+    if (!canEditStaffFields) {
+      val changes =
+          listOfNotNull(
+              ReportingField.Active.change(existing.active, new.active),
+              ReportingField.Category.change(existing.category, new.category),
+              ReportingField.Cumulative.change(existing.classId, new.classId),
+              ReportingField.Decimal.change(existing.precision, new.precision),
+              ReportingField.Definition.change(existing.description, new.description),
+              ReportingField.Frequency.change(existing.frequency, new.frequency),
+              ReportingField.Level.change(existing.level, new.level),
+              ReportingField.Notes.change(existing.notes, new.notes),
+              ReportingField.PrimaryDataSource.change(
+                  existing.primaryDataSource,
+                  new.primaryDataSource,
+              ),
+              ReportingField.RefId.change(existing.refId, new.refId),
+              ReportingField.Unit.change(existing.unit, new.unit),
+          )
+      partnerReportingNotifier.indicatorUpdated(existing.projectId, existing.name, changes)
+    }
+  }
+
+  private fun updateProjectIndicatorRecord(
+      condition: Condition,
+      new: ExistingProjectIndicatorModel,
+      canEditStaffFields: Boolean,
+  ) {
     // Cannot update projectId of an indicator
     with(PROJECT_INDICATORS) {
       dslContext

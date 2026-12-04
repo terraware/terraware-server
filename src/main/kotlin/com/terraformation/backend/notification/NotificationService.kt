@@ -17,7 +17,9 @@ import com.terraformation.backend.accelerator.event.ModuleEventStartingEvent
 import com.terraformation.backend.accelerator.event.ParticipantProjectSpeciesAddedToProjectNotificationDueEvent
 import com.terraformation.backend.accelerator.event.ParticipantProjectSpeciesApprovedSpeciesEditedNotificationDueEvent
 import com.terraformation.backend.accelerator.event.PartnerProjectIndicatorAddedEvent
+import com.terraformation.backend.accelerator.event.PartnerProjectIndicatorUpdatedEvent
 import com.terraformation.backend.accelerator.event.RateLimitedAcceleratorReportSubmittedEvent
+import com.terraformation.backend.accelerator.model.ReportingChange
 import com.terraformation.backend.config.TerrawareServerConfig
 import com.terraformation.backend.customer.db.FacilityStore
 import com.terraformation.backend.customer.db.NotificationStore
@@ -96,6 +98,7 @@ import com.terraformation.backend.email.model.ObservationUpcoming
 import com.terraformation.backend.email.model.ParticipantProjectSpeciesAdded
 import com.terraformation.backend.email.model.ParticipantProjectSpeciesEdited
 import com.terraformation.backend.email.model.PartnerProjectIndicatorAdded
+import com.terraformation.backend.email.model.PartnerReportingUpdated
 import com.terraformation.backend.email.model.PlantingDateWithdrawalRequested
 import com.terraformation.backend.email.model.PlantingSeasonAllocationQuantitiesChanged
 import com.terraformation.backend.email.model.PlantingSeasonNotScheduled
@@ -1240,6 +1243,39 @@ class NotificationService(
           )
 
       sendToAcceleratorAdmins(appContent, emailContent)
+    }
+  }
+
+  @EventListener
+  fun on(event: PartnerProjectIndicatorUpdatedEvent) {
+    sendPartnerReportingUpdate(
+        event.projectId,
+        NotificationType.PartnerProjectIndicatorUpdated,
+        event.changes,
+    ) { projectName ->
+      messages.partnerProjectIndicatorUpdated(event.actorName, event.indicatorName, projectName)
+    }
+  }
+
+  private fun sendPartnerReportingUpdate(
+      projectId: ProjectId,
+      type: NotificationType,
+      changes: List<ReportingChange>,
+      message: (String) -> NotificationMessage,
+  ) {
+    systemUser.run {
+      val projectName = projectStore.fetchOneById(projectId).name
+      val renderMessage = { message(projectName) }
+      sendToAcceleratorAdmins(
+          AppContent(type, webAppUrls.acceleratorConsoleReportIndicators(projectId), renderMessage),
+          PartnerReportingUpdated(
+              config,
+              indicatorsUrl =
+                  webAppUrls.fullAcceleratorConsoleReportIndicators(projectId).toString(),
+              renderChanges = { changes.map(messages::reportingChange) },
+              renderMessage = renderMessage,
+          ),
+      )
     }
   }
 

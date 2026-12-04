@@ -242,7 +242,7 @@ class EmailService(
     val subject = renderRequiredTemplate("email/$templateDir/subject.ftl", model).trim()
     val htmlBody = renderRequiredTemplate("email/$templateDir/body.ftlh", model)
 
-    val helper = MimeMessageHelper(sender.createMimeMessage())
+    val helper = MimeMessageHelper(sender.createMimeMessage(), StandardCharsets.UTF_8.name())
 
     if (config.email.subjectPrefix != null) {
       helper.setSubject("${config.email.subjectPrefix} $subject")

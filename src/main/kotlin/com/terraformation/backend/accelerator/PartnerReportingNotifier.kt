@@ -1,6 +1,8 @@
 package com.terraformation.backend.accelerator
 
 import com.terraformation.backend.accelerator.event.PartnerProjectIndicatorAddedEvent
+import com.terraformation.backend.accelerator.event.PartnerProjectIndicatorUpdatedEvent
+import com.terraformation.backend.accelerator.model.ReportingChange
 import com.terraformation.backend.auth.currentUser
 import com.terraformation.backend.customer.db.ParentFetcher
 import com.terraformation.backend.db.default_schema.GlobalRole
@@ -17,7 +19,24 @@ class PartnerReportingNotifier(
 ) {
   private val log = perClassLogger()
 
-  fun indicatorAdded(projectId: ProjectId, indicatorName: String) {
+  fun indicatorAdded(projectId: ProjectId, indicatorName: String) =
+      publishForPartner(projectId) { actor ->
+        PartnerProjectIndicatorAddedEvent(actor, indicatorName, projectId)
+      }
+
+  fun indicatorUpdated(
+      projectId: ProjectId,
+      indicatorName: String,
+      changes: List<ReportingChange>,
+  ) {
+    if (changes.isNotEmpty()) {
+      publishForPartner(projectId) { actor ->
+        PartnerProjectIndicatorUpdatedEvent(actor, changes, indicatorName, projectId)
+      }
+    }
+  }
+
+  private fun publishForPartner(projectId: ProjectId, event: (String) -> Any) {
     val user = currentUser()
     if (user.globalRoles.any { it in acceleratorAdminRoles }) return
 
@@ -26,12 +45,10 @@ class PartnerReportingNotifier(
     if (!parentFetcher.isReportingPartner(projectId)) return
 
     try {
-      eventPublisher.publishEvent(
-          PartnerProjectIndicatorAddedEvent(user.fullName ?: user.email, indicatorName, projectId)
-      )
+      eventPublisher.publishEvent(event(user.fullName ?: user.email))
     } catch (e: Exception) {
       log.error(
-          "Failed to notify Accelerator admins of an indicator added to project $projectId",
+          "Failed to notify Accelerator admins of a reporting change to project $projectId",
           e,
       )
     }
