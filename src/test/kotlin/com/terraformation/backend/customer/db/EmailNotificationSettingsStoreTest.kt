@@ -6,6 +6,7 @@ import com.terraformation.backend.customer.model.TerrawareUser
 import com.terraformation.backend.db.DatabaseTest
 import com.terraformation.backend.db.accelerator.AcceleratorPhase
 import com.terraformation.backend.db.default_schema.EmailNotificationCategory
+import com.terraformation.backend.db.default_schema.GlobalRole
 import com.terraformation.backend.db.default_schema.UserType
 import com.terraformation.backend.db.default_schema.tables.records.UserEmailNotificationCategoriesRecord
 import com.terraformation.backend.db.default_schema.tables.references.USER_EMAIL_NOTIFICATION_CATEGORIES
@@ -87,7 +88,7 @@ class EmailNotificationSettingsStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     }
 
     @Test
-    fun `does not include accelerator category if user is not a member of accelerator organization`() {
+    fun `global accelerator admins can opt in without membership in an accelerator organization`() {
       insertOrganization()
       insertProject(phase = AcceleratorPhase.Phase1FeasibilityStudy)
 
@@ -99,6 +100,17 @@ class EmailNotificationSettingsStoreTest : DatabaseTest(), RunsAsDatabaseUser {
           ),
           store.fetchForCurrentUser().categories.keys,
       )
+
+      insertUserGlobalRole(role = GlobalRole.AcceleratorAdmin)
+      store.updateForCurrentUser(emptyMap(), emailNotificationsEnabled = true)
+      val category = EmailNotificationCategory.Accelerator
+
+      assertEquals(false, store.fetchForCurrentUser().categories[category], "Default opt-in")
+      assertFalse(store.isOptedIn(user.userId, setOf(category)), "Before opting in")
+
+      store.updateForCurrentUser(mapOf(category to true))
+
+      assertTrue(store.isOptedIn(user.userId, setOf(category)), "After opting in")
     }
 
     @Test

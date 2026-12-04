@@ -19,6 +19,7 @@ import com.terraformation.backend.accelerator.event.DeliverableStatusUpdatedEven
 import com.terraformation.backend.accelerator.event.ModuleEventStartingEvent
 import com.terraformation.backend.accelerator.event.ParticipantProjectSpeciesAddedToProjectNotificationDueEvent
 import com.terraformation.backend.accelerator.event.ParticipantProjectSpeciesApprovedSpeciesEditedNotificationDueEvent
+import com.terraformation.backend.accelerator.event.PartnerProjectIndicatorAddedEvent
 import com.terraformation.backend.accelerator.event.RateLimitedAcceleratorReportSubmittedEvent
 import com.terraformation.backend.accelerator.variables.AcceleratorProjectVariableValuesService
 import com.terraformation.backend.assertIsEventListener
@@ -970,6 +971,30 @@ internal class NotificationServiceAppTest : DatabaseTest(), RunsAsUser {
         body = "DEAL_name has submitted their 2025 Q1 Report.",
         localUrl = webAppUrls.acceleratorConsoleReport(reportId, projectId),
         organizationId = null,
+    )
+  }
+
+  @Test
+  fun `should store partner indicator added notification only for accelerator admins and super admins`() {
+    val projectId = insertProject(name = "Mangrove Restoration")
+    val acceleratorAdmin = insertUser()
+    insertUserGlobalRole(acceleratorAdmin, GlobalRole.AcceleratorAdmin)
+    val superAdmin = insertUser()
+    insertUserGlobalRole(superAdmin, GlobalRole.SuperAdmin)
+    insertUserGlobalRole(user.userId, GlobalRole.TFExpert)
+    insertOrganizationUser(role = Role.TerraformationContact, userId = insertUser())
+    val notification =
+        NotificationsRow(
+            notificationTypeId = NotificationType.PartnerProjectIndicatorAdded,
+            title = "New indicator added for Mangrove Restoration",
+            body = "Avery added Seedlings Planted.",
+            localUrl = URI("/accelerator/projects/${projectId.value}/reports/indicators"),
+            userId = acceleratorAdmin,
+        )
+
+    testMultipleEventNotifications(
+        PartnerProjectIndicatorAddedEvent("Avery", "Seedlings Planted", projectId),
+        listOf(notification, notification.copy(userId = superAdmin)),
     )
   }
 

@@ -676,6 +676,20 @@ class AcceleratorReportSubmitted(
     get() = "acceleratorReport/submitted"
 }
 
+class PartnerProjectIndicatorAdded(
+    config: TerrawareServerConfig,
+    val actorName: String,
+    val indicatorName: String,
+    val projectName: String,
+    val indicatorsUrl: String,
+) : EmailTemplateModel(config) {
+  override val templateDir: String
+    get() = "acceleratorReport/indicatorAdded"
+
+  override val emailNotificationCategories: Set<EmailNotificationCategory>
+    get() = setOf(EmailNotificationCategory.Accelerator)
+}
+
 class AcceleratorReportPublished(
     config: TerrawareServerConfig,
     val projectDealName: String,
