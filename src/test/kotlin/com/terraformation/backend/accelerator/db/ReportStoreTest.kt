@@ -4380,7 +4380,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       assertThrows<IllegalArgumentException> {
         store.updateProjectReportConfig(projectId, startDate, endDate, url)
       }
-      assertTableEquals(PROJECT_REPORT_CONFIGS, emptyList())
+      assertTableEmpty(PROJECT_REPORT_CONFIGS)
 
       store.updateProjectReportConfig(projectId, startDate, endDate, URI(""))
       assertTableEquals(
@@ -4390,7 +4390,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               reportingEndDate = endDate,
           )
       )
-      assertTableEquals(PROJECT_ACCELERATOR_DETAILS, emptyList())
+      assertTableEmpty(PROJECT_ACCELERATOR_DETAILS)
 
       insertProjectAcceleratorDetails(
           projectId = projectId,

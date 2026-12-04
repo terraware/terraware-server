@@ -1351,14 +1351,19 @@ class ReportStore(
         return
       }
 
-      if (
-          !dslContext.fetchExists(PROJECTS, PROJECTS.ID.eq(projectId), PROJECTS.PHASE_ID.isNotNull)
-      ) {
-        require(
-            dslContext.fetchExists(this, PROJECT_ID.eq(projectId), LOGFRAME_URL.eq(logframeUrl))
-        ) {
-          "A Logframe and M&E Plan URL can only be set for a project in an Accelerator phase."
-        }
+      val project =
+          dslContext
+              .select(PROJECTS.PHASE_ID)
+              .from(PROJECTS)
+              .leftJoin(this)
+              .on(PROJECT_ID.eq(PROJECTS.ID))
+              .where(PROJECTS.ID.eq(projectId))
+              .and(PROJECTS.PHASE_ID.isNotNull.or(LOGFRAME_URL.eq(logframeUrl)))
+              .fetchOne()
+      requireNotNull(project) {
+        "A Logframe and M&E Plan URL can only be set for a project in an Accelerator phase."
+      }
+      if (project.value1() == null) {
         return
       }
 
