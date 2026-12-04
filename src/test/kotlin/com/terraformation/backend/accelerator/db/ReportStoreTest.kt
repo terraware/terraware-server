@@ -4468,6 +4468,15 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       )
       assertTableEmpty(PROJECT_ACCELERATOR_DETAILS)
 
+      dslContext
+          .update(PROJECTS)
+          .set(PROJECTS.PHASE_ID, AcceleratorPhase.PreScreen)
+          .where(PROJECTS.ID.eq(projectId))
+          .execute()
+      assertThrows<IllegalArgumentException> {
+        store.updateProjectReportConfig(projectId, startDate, endDate, url)
+      }
+
       insertProjectAcceleratorDetails(
           projectId = projectId,
           dealName = "Existing deal",
@@ -4490,6 +4499,12 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
           )
       )
 
+      dslContext
+          .update(PROJECTS)
+          .set(PROJECTS.PHASE_ID, AcceleratorPhase.Application)
+          .where(PROJECTS.ID.eq(projectId))
+          .execute()
+      store.updateProjectReportConfig(projectId, startDate, newEndDate, url)
       assertThrows<IllegalArgumentException> {
         store.updateProjectReportConfig(projectId, startDate, endDate, URI("https://example.org"))
       }
