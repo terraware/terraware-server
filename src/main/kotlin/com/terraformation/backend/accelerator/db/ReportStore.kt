@@ -1,5 +1,6 @@
 package com.terraformation.backend.accelerator.db
 
+import com.terraformation.backend.accelerator.PartnerReportingNotifier
 import com.terraformation.backend.accelerator.event.AcceleratorReportPublishedEvent
 import com.terraformation.backend.accelerator.event.AcceleratorReportSubmittedEvent
 import com.terraformation.backend.accelerator.event.AcceleratorReportUpcomingEvent
@@ -20,6 +21,7 @@ import com.terraformation.backend.accelerator.model.ReportModel
 import com.terraformation.backend.accelerator.model.ReportPhotoModel
 import com.terraformation.backend.accelerator.model.ReportProjectIndicatorModel
 import com.terraformation.backend.accelerator.model.ReportProjectIndicatorTargetModel
+import com.terraformation.backend.accelerator.model.ReportingField
 import com.terraformation.backend.accelerator.model.YearlyIndicatorTargetModel
 import com.terraformation.backend.auth.currentUser
 import com.terraformation.backend.customer.db.ParentFetcher
@@ -129,6 +131,7 @@ class ReportStore(
     private val eventPublisher: ApplicationEventPublisher,
     private val messages: Messages,
     private val parentFetcher: ParentFetcher,
+    private val partnerReportingNotifier: PartnerReportingNotifier,
     private val reportsDao: ReportsDao,
     private val systemUser: SystemUser,
 ) {
@@ -415,7 +418,7 @@ class ReportStore(
     requirePermissions { manageProjectReportConfigs(projectId) }
     validateReportingRange(reportingStartDate, reportingEndDate)
 
-    dslContext.transaction { _ ->
+    val changes = dslContext.transactionResult { _ ->
       dslContext
           .select(PROJECTS.ID)
           .from(PROJECTS)
@@ -423,17 +426,31 @@ class ReportStore(
           .forNoKeyUpdate()
           .fetchOne() ?: throw ProjectNotFoundException(projectId)
 
+      val condition = PROJECT_REPORT_CONFIGS.PROJECT_ID.eq(projectId)
+      val previousById = fetchConfigsByCondition(condition).associateBy { it.id }
       updateProjectLogframeUrl(projectId, logframeUrl)
-      val updated =
-          updateConfigDatesByCondition(
-              PROJECT_REPORT_CONFIGS.PROJECT_ID.eq(projectId),
-              reportingStartDate,
-              reportingEndDate,
-          )
+      val updated = updateConfigDatesByCondition(condition, reportingStartDate, reportingEndDate)
       if (updated == 0) {
         insertProjectReportConfig(projectId, reportingStartDate, reportingEndDate)
       }
+      fetchConfigsByCondition(condition)
+          .flatMap { config ->
+            val previous = previousById[config.id]
+            listOfNotNull(
+                ReportingField.ReportingStartDate.change(
+                    previous?.reportingStartDate,
+                    config.reportingStartDate,
+                ),
+                ReportingField.ReportingEndDate.change(
+                    previous?.reportingEndDate,
+                    config.reportingEndDate,
+                ),
+                ReportingField.LogframeUrl.change(previous?.logframeUrl, config.logframeUrl),
+            )
+          }
+          .distinct()
     }
+    partnerReportingNotifier.reportSettingsUpdated(projectId, changes)
   }
 
   fun updateProjectReportConfig(
