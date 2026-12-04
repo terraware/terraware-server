@@ -448,12 +448,11 @@ class ObservationStore(
     return entityLocker.withLockedObservation(observationId) { observation ->
       if (
           observation.state == ObservationState.Completed ||
-              (observation.state != ObservationState.Upcoming &&
-                  dslContext.fetchExists(
-                      OBSERVATION_PLOTS,
-                      OBSERVATION_PLOTS.OBSERVATION_ID.eq(observationId)
-                          .and(OBSERVATION_PLOTS.COMPLETED_TIME.isNotNull),
-                  ))
+              dslContext.fetchExists(
+                  OBSERVATION_PLOTS,
+                  OBSERVATION_PLOTS.OBSERVATION_ID.eq(observationId)
+                      .and(OBSERVATION_PLOTS.COMPLETED_TIME.isNotNull),
+              )
       ) {
         throw ObservationRescheduleStateException(observationId)
       }
