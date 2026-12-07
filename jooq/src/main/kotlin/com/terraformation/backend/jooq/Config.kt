@@ -73,6 +73,11 @@ val ENUM_TABLES =
                 ),
                 EnumTable("report_quarters"),
                 EnumTable("report_statuses", listOf("reports\\.status_id")),
+                EnumTable(
+                    "report_target_planning_methods",
+                    listOf("project_report_configs\\.target_planning_method_id"),
+                    isLocalizable = false,
+                ),
                 EnumTable("score_categories", isLocalizable = false),
                 EnumTable("submission_statuses"),
                 EnumTable(

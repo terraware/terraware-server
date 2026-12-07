@@ -896,7 +896,7 @@ COMMENT ON COLUMN accelerator.project_modules.title IS 'The title for the module
 
 COMMENT ON TABLE accelerator.project_overall_scores IS 'Overall scores assigned to project by scorers.';
 
-COMMENT ON TABLE accelerator.project_report_configs IS 'Configurations for accelerator project reports, including reporting dates and reporting frequencies.';
+COMMENT ON TABLE accelerator.project_report_configs IS 'Configurations for accelerator project reports, including reporting dates and target planning methods.';
 
 COMMENT ON TABLE accelerator.project_scores IS 'Scores assigned to project by scorers.';
 COMMENT ON COLUMN accelerator.project_scores.score IS 'Integer score between -2 to 2. The score can be null to represent not yet scored. ';
@@ -937,6 +937,8 @@ COMMENT ON TABLE accelerator.report_project_indicators IS 'Report entries of tar
 COMMENT ON TABLE accelerator.report_quarters IS '(Enum) Quarters of accelerator project reports.';
 
 COMMENT ON TABLE accelerator.report_statuses IS '(Enum) Statuses of accelerator project reports.';
+
+COMMENT ON TABLE accelerator.report_target_planning_methods IS '(Enum) Methods for planning accelerator report targets.';
 
 COMMENT ON TABLE accelerator.reports IS 'Accelerator project reports.';
 COMMENT ON COLUMN accelerator.reports.report_quarter_id IS 'Quarter of the report. Must be non-null for quarterly reports and null otherwise.';
