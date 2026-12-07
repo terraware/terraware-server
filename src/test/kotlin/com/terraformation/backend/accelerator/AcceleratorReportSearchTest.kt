@@ -108,8 +108,8 @@ class AcceleratorReportSearchTest : DatabaseTest(), RunsAsUser {
                     "startDate" to "2026-04-01",
                     "status" to "Approved",
                     "submittedTime" to "1970-01-01T00:50:00Z",
-                )
-            )
+                ),
+            ),
         )
 
     assertJsonEquals(
@@ -171,8 +171,8 @@ class AcceleratorReportSearchTest : DatabaseTest(), RunsAsUser {
                     "createdBy" to "$creatorUserId",
                     "modifiedBy" to "$creatorUserId",
                     "submittedBy" to mapOf("id" to "$submitterUserId", "lastName" to "Submitter"),
-                )
-            )
+                ),
+            ),
         )
 
     assertJsonEquals(
@@ -195,8 +195,8 @@ class AcceleratorReportSearchTest : DatabaseTest(), RunsAsUser {
                     "id" to "$reportId",
                     "createdBy" to "$systemUserId",
                     "modifiedBy" to "$systemUserId",
-                )
-            )
+                ),
+            ),
         )
 
     assertJsonEquals(
@@ -222,8 +222,8 @@ class AcceleratorReportSearchTest : DatabaseTest(), RunsAsUser {
                     "id" to "$projectId",
                     "acceleratorReports" to
                         listOf(mapOf("id" to "$laterReportId"), mapOf("id" to "$reportId")),
-                )
-            )
+                ),
+            ),
         )
 
     assertJsonEquals(
@@ -254,7 +254,7 @@ class AcceleratorReportSearchTest : DatabaseTest(), RunsAsUser {
             listOf(
                 mapOf("id" to "$secondQuarterReportId"),
                 mapOf("id" to "$firstQuarterReportId"),
-            )
+            ),
         )
 
     assertJsonEquals(

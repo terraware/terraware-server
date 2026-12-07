@@ -26,7 +26,7 @@ class PlantingSiteEditCalculatorTest {
             strata =
                 existing.strata.map {
                   it.copy(baselinePlotCounts = it.baselinePlotCounts.copy(numTemporaryPlots = 50))
-                }
+                },
         )
 
     val edit = calculateSiteEdit(existing, desired).stratumEdits.single()
@@ -51,7 +51,7 @@ class PlantingSiteEditCalculatorTest {
                             it.copy(fullName = "Renamed-${it.name}-x", name = "${it.name}-x")
                           },
                   )
-                }
+                },
         )
 
     val siteEdit = calculateSiteEdit(existing, desired)
@@ -85,7 +85,9 @@ class PlantingSiteEditCalculatorTest {
                             listOf(MonitoringPlotEdit.Create(desired.strata[1].boundary, 1)),
                         substratumEdits =
                             listOf(
-                                SubstratumEdit.Create(desiredModel = desired.strata[1].substrata[0])
+                                SubstratumEdit.Create(
+                                    desiredModel = desired.strata[1].substrata[0],
+                                ),
                             ),
                     ),
                     StratumEdit.Update(
@@ -104,7 +106,7 @@ class PlantingSiteEditCalculatorTest {
                                     monitoringPlotEdits =
                                         listOf(MonitoringPlotEdit.Accept(MonitoringPlotId(1), 1)),
                                     removedRegion = rectangle(0),
-                                )
+                                ),
                             ),
                         removedRegion = rectangle(0),
                     ),
@@ -182,7 +184,7 @@ class PlantingSiteEditCalculatorTest {
                                 ),
                             ),
                         removedRegion = rectangle(0),
-                    )
+                    ),
                 ),
         ),
         existing,
@@ -243,10 +245,10 @@ class PlantingSiteEditCalculatorTest {
                                             MonitoringPlotEdit.Accept(MonitoringPlotId(8), 8),
                                         ),
                                     removedRegion = rectangle(0),
-                                )
+                                ),
                             ),
                         removedRegion = rectangle(0),
-                    )
+                    ),
                 ),
         ),
         existing,
@@ -276,7 +278,7 @@ class PlantingSiteEditCalculatorTest {
                                 MonitoringPlotEdit.Create(
                                     rectangle(x = 100, width = 400, height = 500),
                                     1,
-                                )
+                                ),
                             ),
                         substratumEdits =
                             listOf(
@@ -286,10 +288,10 @@ class PlantingSiteEditCalculatorTest {
                                     desiredModel = desired.strata[0].substrata[0],
                                     existingModel = existing.strata[0].substrata[0],
                                     removedRegion = rectangle(x = 0, width = 100, height = 500),
-                                )
+                                ),
                             ),
                         removedRegion = rectangle(x = 0, width = 100, height = 500),
-                    )
+                    ),
                 ),
         ),
         existing,
@@ -336,7 +338,7 @@ class PlantingSiteEditCalculatorTest {
                                             MonitoringPlotEdit.Adopt(MonitoringPlotId(1), 1),
                                         ),
                                     removedRegion = rectangle(x = 800, width = 200, height = 500),
-                                )
+                                ),
                             ),
                         removedRegion = rectangle(x = 800, width = 200, height = 500),
                     ),
@@ -371,7 +373,7 @@ class PlantingSiteEditCalculatorTest {
                                             MonitoringPlotEdit.Adopt(MonitoringPlotId(2), null),
                                         ),
                                     removedRegion = rectangle(x = 0, width = 500, height = 500),
-                                )
+                                ),
                             ),
                         removedRegion = rectangle(x = 0, width = 500, height = 500),
                     ),
@@ -414,7 +416,7 @@ class PlantingSiteEditCalculatorTest {
                                 MonitoringPlotEdit.Create(
                                     rectangle(x = 250, width = 250, height = 500),
                                     2,
-                                )
+                                ),
                             ),
                         substratumEdits =
                             listOf(
@@ -426,7 +428,7 @@ class PlantingSiteEditCalculatorTest {
                                     monitoringPlotEdits =
                                         listOf(MonitoringPlotEdit.Adopt(MonitoringPlotId(2), 1)),
                                     removedRegion = rectangle(0),
-                                )
+                                ),
                             ),
                     ),
                     // Stratum A shrinks
@@ -446,7 +448,7 @@ class PlantingSiteEditCalculatorTest {
                                     monitoringPlotEdits =
                                         listOf(MonitoringPlotEdit.Accept(MonitoringPlotId(1), 1)),
                                     removedRegion = rectangle(0),
-                                )
+                                ),
                             ),
                         removedRegion = rectangle(x = 250, width = 250, height = 500),
                     ),
@@ -508,7 +510,7 @@ class PlantingSiteEditCalculatorTest {
                                     monitoringPlotEdits =
                                         listOf(MonitoringPlotEdit.Accept(MonitoringPlotId(1), 1)),
                                     removedRegion = rectangle(0),
-                                )
+                                ),
                             ),
                         removedRegion = rectangle(x = 250, width = 250, height = 500),
                     ),
@@ -590,13 +592,13 @@ class PlantingSiteEditCalculatorTest {
                                                 permanentIndex = 1,
                                             ),
                                             MonitoringPlotEdit.Adopt(
-                                                monitoringPlotId = MonitoringPlotId(2)
+                                                monitoringPlotId = MonitoringPlotId(2),
                                             ),
                                             MonitoringPlotEdit.Adopt(
-                                                monitoringPlotId = MonitoringPlotId(3)
+                                                monitoringPlotId = MonitoringPlotId(3),
                                             ),
                                         ),
-                                )
+                                ),
                             ),
                     ),
                     StratumEdit.Update(
@@ -609,7 +611,7 @@ class PlantingSiteEditCalculatorTest {
                                 MonitoringPlotEdit.Create(
                                     rectangle(x = 0, width = 500, height = 500),
                                     1,
-                                )
+                                ),
                             ),
                         substratumEdits =
                             listOf(
@@ -620,7 +622,7 @@ class PlantingSiteEditCalculatorTest {
                                     existingModel = existing.strata[0].substrata[0],
                                     monitoringPlotEdits = emptyList(),
                                     removedRegion = rectangle(x = 500, width = 500, height = 500),
-                                )
+                                ),
                             ),
                         removedRegion = rectangle(x = 500, width = 500, height = 500),
                     ),
@@ -747,7 +749,7 @@ class PlantingSiteEditCalculatorTest {
                                 SubstratumEdit.Delete(
                                     existingModel = existing.strata[1].substrata[0],
                                     monitoringPlotEdits = emptyList(),
-                                )
+                                ),
                             ),
                     ),
                 ),
@@ -787,13 +789,13 @@ class PlantingSiteEditCalculatorTest {
                                             MonitoringPlotEdit.Adopt(
                                                 MonitoringPlotId(1),
                                                 permanentIndex = 1,
-                                            )
+                                            ),
                                         ),
                                     removedRegion = rectangle(0),
-                                )
+                                ),
                             ),
                         removedRegion = rectangle(0),
-                    )
+                    ),
                 ),
         ),
         existing,
@@ -907,10 +909,10 @@ class PlantingSiteEditCalculatorTest {
                                     existingModel = existing.strata[0].substrata[0],
                                     monitoringPlotEdits = emptyList(),
                                     removedRegion = rectangle(0),
-                                )
+                                ),
                             ),
                         removedRegion = rectangle(0),
-                    )
+                    ),
                 ),
         ),
         existing,
@@ -957,10 +959,10 @@ class PlantingSiteEditCalculatorTest {
                                             MonitoringPlotEdit.Accept(MonitoringPlotId(2), 2),
                                         ),
                                     removedRegion = rectangle(0),
-                                )
+                                ),
                             ),
                         removedRegion = rectangle(0),
-                    )
+                    ),
                 ),
         ),
         existing,
@@ -1009,10 +1011,10 @@ class PlantingSiteEditCalculatorTest {
                                             MonitoringPlotEdit.Accept(MonitoringPlotId(3), 3),
                                         ),
                                     removedRegion = rectangle(0),
-                                )
+                                ),
                             ),
                         removedRegion = rectangle(0),
-                    )
+                    ),
                 ),
         ),
         existing,
@@ -1060,10 +1062,10 @@ class PlantingSiteEditCalculatorTest {
                                             MonitoringPlotEdit.Adopt(MonitoringPlotId(3), null),
                                         ),
                                     removedRegion = rectangle(0),
-                                )
+                                ),
                             ),
                         removedRegion = rectangle(0),
-                    )
+                    ),
                 ),
         ),
         existing,
@@ -1103,7 +1105,7 @@ class PlantingSiteEditCalculatorTest {
                                     monitoringPlotEdits =
                                         listOf(MonitoringPlotEdit.Accept(MonitoringPlotId(1), 1)),
                                     removedRegion = rectangle(0),
-                                )
+                                ),
                             ),
                         removedRegion = rectangle(0),
                     ),
@@ -1115,7 +1117,7 @@ class PlantingSiteEditCalculatorTest {
                                     existingModel = existing.strata[1].substrata[0],
                                     monitoringPlotEdits =
                                         listOf(MonitoringPlotEdit.Eject(MonitoringPlotId(2))),
-                                )
+                                ),
                             ),
                     ),
                 ),
@@ -1154,10 +1156,10 @@ class PlantingSiteEditCalculatorTest {
                             listOf(
                                 SubstratumEdit.Delete(
                                     existingModel = existing.strata[0].substrata[1],
-                                )
+                                ),
                             ),
                         removedRegion = rectangle(x = 500, width = 500, height = 500),
-                    )
+                    ),
                 ),
         ),
         existing,
@@ -1212,7 +1214,7 @@ class PlantingSiteEditCalculatorTest {
                                     monitoringPlotEdits =
                                         listOf(MonitoringPlotEdit.Accept(MonitoringPlotId(1), 1)),
                                     removedRegion = rectangle(0),
-                                )
+                                ),
                             ),
                     ),
                     StratumEdit.Update(
@@ -1232,7 +1234,7 @@ class PlantingSiteEditCalculatorTest {
                                     monitoringPlotEdits =
                                         listOf(MonitoringPlotEdit.Accept(MonitoringPlotId(2), 1)),
                                     removedRegion = rectangle(0),
-                                )
+                                ),
                             ),
                     ),
                 ),
@@ -1281,7 +1283,7 @@ class PlantingSiteEditCalculatorTest {
                                     monitoringPlotEdits =
                                         listOf(MonitoringPlotEdit.Accept(MonitoringPlotId(1), 1)),
                                     removedRegion = rectangle(0),
-                                )
+                                ),
                             ),
                     ),
                     StratumEdit.Update(
@@ -1300,7 +1302,7 @@ class PlantingSiteEditCalculatorTest {
                                     monitoringPlotEdits =
                                         listOf(MonitoringPlotEdit.Accept(MonitoringPlotId(2), 1)),
                                     removedRegion = rectangle(0),
-                                )
+                                ),
                             ),
                         removedRegion = rectangle(0),
                     ),
@@ -1356,7 +1358,7 @@ class PlantingSiteEditCalculatorTest {
                                 ),
                             ),
                         removedRegion = rectangle(25),
-                    )
+                    ),
                 ),
         ),
         existing,
@@ -1405,7 +1407,7 @@ class PlantingSiteEditCalculatorTest {
                                 ),
                             ),
                         removedRegion = rectangle(width = 10, height = 500),
-                    )
+                    ),
                 ),
         ),
         existing,
@@ -1443,10 +1445,10 @@ class PlantingSiteEditCalculatorTest {
                                     monitoringPlotEdits =
                                         listOf(MonitoringPlotEdit.Accept(MonitoringPlotId(1), 1)),
                                     removedRegion = rectangle(0),
-                                )
+                                ),
                             ),
                         removedRegion = rectangle(0),
-                    )
+                    ),
                 ),
         ),
         existing,

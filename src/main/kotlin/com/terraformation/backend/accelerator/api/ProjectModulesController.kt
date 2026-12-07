@@ -41,7 +41,7 @@ class ProjectModulesController(
     val models = projectModuleStore.fetch(projectId = projectId)
     val today = LocalDate.ofInstant(clock.instant(), TimeZones.UTC)
     return ListProjectModulesResponsePayload(
-        models.map { model -> ProjectModulePayload(model, today) }
+        models.map { model -> ProjectModulePayload(model, today) },
     )
   }
 

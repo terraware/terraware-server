@@ -83,7 +83,7 @@ class PlantingSeasonStore(
               plantingSiteId = newModel.plantingSiteId,
               startDate = newModel.startDate,
               endDate = newModel.endDate,
-          )
+          ),
       )
 
       eventPublisher.publishEvent(
@@ -95,7 +95,7 @@ class PlantingSeasonStore(
               plantingSiteId = newModel.plantingSiteId,
               startDate = newModel.startDate,
               status = status,
-          )
+          ),
       )
 
       newSeasonId
@@ -122,8 +122,8 @@ class PlantingSeasonStore(
         PLANTING_SEASONS.PLANTING_SITE_ID.`in`(
             DSL.select(PLANTING_SITES.ID)
                 .from(PLANTING_SITES)
-                .where(PLANTING_SITES.ORGANIZATION_ID.eq(organizationId))
-        )
+                .where(PLANTING_SITES.ORGANIZATION_ID.eq(organizationId)),
+        ),
     )
   }
 
@@ -180,7 +180,7 @@ class PlantingSeasonStore(
                 oldEndDate = existingSeason.endDate,
                 newStartDate = startDate,
                 newEndDate = endDate,
-            )
+            ),
         )
       }
 
@@ -209,7 +209,7 @@ class PlantingSeasonStore(
                 organizationId = organizationId,
                 plantingSeasonId = plantingSeasonId,
                 plantingSiteId = existingSeason.plantingSiteId,
-            )
+            ),
         )
       }
     }
@@ -244,7 +244,7 @@ class PlantingSeasonStore(
                 organizationId = organizationId,
                 plantingSeasonId = plantingSeasonId,
                 plantingSiteId = existingSeason.plantingSiteId,
-            )
+            ),
         )
       }
     }
@@ -276,7 +276,7 @@ class PlantingSeasonStore(
             organizationId = organizationId,
             plantingSeasonId = id,
             plantingSiteId = plantingSiteId,
-        )
+        ),
     )
   }
 
@@ -304,8 +304,8 @@ class PlantingSeasonStore(
                     )
                     .from(PLANTING_SEASON_SPECIES_TARGETS)
                     .where(
-                        PLANTING_SEASON_SPECIES_TARGETS.PLANTING_SEASON_ID.eq(PLANTING_SEASONS.ID)
-                    )
+                        PLANTING_SEASON_SPECIES_TARGETS.PLANTING_SEASON_ID.eq(PLANTING_SEASONS.ID),
+                    ),
             )
             .convertFrom { result ->
               result.map { record ->
@@ -353,13 +353,13 @@ class PlantingSeasonStore(
         .andNotExists(
             DSL.selectOne()
                 .from(PLANTING_SEASONS)
-                .where(PLANTING_SITES.ID.eq(PLANTING_SEASONS.PLANTING_SITE_ID))
+                .where(PLANTING_SITES.ID.eq(PLANTING_SEASONS.PLANTING_SITE_ID)),
         )
         .andExists(
             DSL.selectOne()
                 .from(SUBSTRATA)
                 .where(PLANTING_SITES.ID.eq(SUBSTRATA.PLANTING_SITE_ID))
-                .and(SUBSTRATA.PLANTING_COMPLETED_TIME.isNull)
+                .and(SUBSTRATA.PLANTING_COMPLETED_TIME.isNull),
         )
         .orderBy(PLANTING_SITES.ID)
         .fetch(PLANTING_SITES.ID.asNonNullable())
@@ -381,15 +381,15 @@ class PlantingSeasonStore(
             DSL.field(
                     DSL.select(DSL.max(PLANTING_SEASONS.END_DATE))
                         .from(PLANTING_SEASONS)
-                        .where(PLANTING_SITES.ID.eq(PLANTING_SEASONS.PLANTING_SITE_ID))
+                        .where(PLANTING_SITES.ID.eq(PLANTING_SEASONS.PLANTING_SITE_ID)),
                 )
-                .lt(localDateInSiteTimezone(maxEndTime))
+                .lt(localDateInSiteTimezone(maxEndTime)),
         )
         .andExists(
             DSL.selectOne()
                 .from(SUBSTRATA)
                 .where(PLANTING_SITES.ID.eq(SUBSTRATA.PLANTING_SITE_ID))
-                .and(SUBSTRATA.PLANTING_COMPLETED_TIME.isNull)
+                .and(SUBSTRATA.PLANTING_COMPLETED_TIME.isNull),
         )
         .orderBy(PLANTING_SITES.ID)
         .fetch(PLANTING_SITES.ID.asNonNullable())
@@ -465,12 +465,12 @@ class PlantingSeasonStore(
 
       if (rowsUpdated > 0) {
         log.info(
-            "Planting season $plantingSeasonId at site $plantingSiteId is now past the end date"
+            "Planting season $plantingSeasonId at site $plantingSiteId is now past the end date",
         )
 
         deleteRecurringPlantingSeasonNotifications(plantingSiteId)
         eventPublisher.publishEvent(
-            PlantingSeasonPastEndDateEvent(plantingSiteId, plantingSeasonId)
+            PlantingSeasonPastEndDateEvent(plantingSiteId, plantingSeasonId),
         )
       }
     }
@@ -505,7 +505,7 @@ class PlantingSeasonStore(
         .and(
             PLANTING_SITE_NOTIFICATIONS.NOTIFICATION_TYPE_ID.`in`(
                 NotificationType.SchedulePlantingSeason,
-            )
+            ),
         )
         .execute()
   }

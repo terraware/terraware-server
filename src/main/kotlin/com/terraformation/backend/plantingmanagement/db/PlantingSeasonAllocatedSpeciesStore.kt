@@ -89,12 +89,12 @@ class PlantingSeasonAllocatedSpeciesStore(
                             newQuantity = quantity,
                             oldQuantity = existingQuantity ?: 0,
                             speciesId = speciesId,
-                        )
+                        ),
                     ),
                 organizationId = organizationId,
                 plantingSeasonId = plantingSeasonId,
                 plantingSiteId = plantingSiteId,
-            )
+            ),
         )
       }
 
@@ -107,7 +107,7 @@ class PlantingSeasonAllocatedSpeciesStore(
                     plantingSiteId = plantingSiteId,
                     quantity = quantity,
                     speciesId = speciesId,
-                )
+                ),
             )
 
         existingQuantity != quantity ->
@@ -115,7 +115,7 @@ class PlantingSeasonAllocatedSpeciesStore(
                 PlantingSeasonAllocatedSpeciesUpdatedEvent(
                     changedFrom =
                         PlantingSeasonAllocatedSpeciesUpdatedEventValues(
-                            quantity = existingQuantity
+                            quantity = existingQuantity,
                         ),
                     changedTo =
                         PlantingSeasonAllocatedSpeciesUpdatedEventValues(quantity = quantity),
@@ -123,7 +123,7 @@ class PlantingSeasonAllocatedSpeciesStore(
                     plantingSeasonId = plantingSeasonId,
                     plantingSiteId = plantingSiteId,
                     speciesId = speciesId,
-                )
+                ),
             )
       }
     }
@@ -163,7 +163,7 @@ class PlantingSeasonAllocatedSpeciesStore(
               plantingSeasonId = plantingSeasonId,
               plantingSiteId = plantingSiteId,
               speciesId = speciesId,
-          )
+          ),
       )
     }
   }

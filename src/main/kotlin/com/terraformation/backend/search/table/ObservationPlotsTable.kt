@@ -56,7 +56,7 @@ class ObservationPlotsTable(private val tables: SearchTables) : SearchTable() {
                 .and(
                     thisTable
                         .column(OBSERVATION_PLOTS.MONITORING_PLOT_ID)
-                        .eq(otherTable.column(OBSERVATION_PLOT_RESULTS.MONITORING_PLOT_ID))
+                        .eq(otherTable.column(OBSERVATION_PLOT_RESULTS.MONITORING_PLOT_ID)),
                 )
           },
           observationBiomassQuadratSpecies.asMultiValueSublist(

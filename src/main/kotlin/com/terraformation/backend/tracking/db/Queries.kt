@@ -68,10 +68,10 @@ fun latestObservationForStratumField(
               .from(dependsOnResults)
               .where(
                   dependsOnResults.OBSERVATION_ID.eq(
-                      OBSERVATION_DEPENDENT_SUBSTRATA.DEPENDS_ON_OBSERVATION_ID
-                  )
+                      OBSERVATION_DEPENDENT_SUBSTRATA.DEPENDS_ON_OBSERVATION_ID,
+                  ),
               )
-              .and(dependsOnResults.STRATUM_ID.eq(stratumIdField))
+              .and(dependsOnResults.STRATUM_ID.eq(stratumIdField)),
       )
       .orderBy(
           // Prefer results from the requested observation if it observed the stratum.
@@ -145,7 +145,7 @@ fun observationIdForPlot(
                     .and(SUBSTRATUM_ID.`in`(substrataInSite))
                     .and(SUBSTRATUM_ID.notIn(substrataInCurrentObservation))
                     .and(remainingObservations.COMPLETED_TIME.le(observationCompletedTime))
-                    .and(remainingObservations.OBSERVATION_TYPE_ID.eq(ObservationType.Monitoring))
+                    .and(remainingObservations.OBSERVATION_TYPE_ID.eq(ObservationType.Monitoring)),
             )
             .where(DSL.field(DSL.name("rn")).eq(1))
       }
@@ -172,11 +172,11 @@ fun observationIdForPlot(
                               psh2.SUBSTRATUM_ID,
                               op.OBSERVATION_ID,
                           )
-                          .`in`(observationIdsForRemainingSubstrata)
-                  )
+                          .`in`(observationIdsForRemainingSubstrata),
+                  ),
           )
           .orderBy(op.observations.COMPLETED_TIME.desc())
-          .limit(1)
+          .limit(1),
   )
 }
 
@@ -188,6 +188,6 @@ fun substratumObservedAtOrBefore(
         DSL.selectOne()
             .from(
                 latestObservationForSubstratumField(observationIdField, substratumIdField)
-                    .asTable("latest_obs")
-            )
+                    .asTable("latest_obs"),
+            ),
     )

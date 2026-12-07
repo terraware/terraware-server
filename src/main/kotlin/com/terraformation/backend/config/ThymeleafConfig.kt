@@ -21,7 +21,7 @@ class ThymeleafConfig {
     @Bean
     @JvmStatic
     fun thymeleafJavaScriptSerializerConfigurer(
-        objectMapper: ObjectProvider<ObjectMapper>
+        objectMapper: ObjectProvider<ObjectMapper>,
     ): BeanPostProcessor {
       // BeanPostProcessors are created early; resolving the ObjectMapper here would force it and
       // its dependencies to be created before all post-processors are registered.

@@ -28,7 +28,7 @@ val addImmutableCacheControlHeaders: HttpHeaders.() -> Unit = {
  * controller method.
  */
 fun SizedInputStream.toResponseEntity(
-    addHeaders: (HttpHeaders.() -> Unit)? = null
+    addHeaders: (HttpHeaders.() -> Unit)? = null,
 ): ResponseEntity<InputStreamResource> {
   val headers = HttpHeaders()
 

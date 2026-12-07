@@ -44,7 +44,7 @@ class BooleanField(
             listOfNotNull(
                 if (nonNullValues.isNotEmpty()) databaseField.`in`(nonNullValues) else null,
                 if (fieldNode.values.any { it == null }) databaseField.isNull else null,
-            )
+            ),
         )
       }
       SearchFilterType.Partial ->

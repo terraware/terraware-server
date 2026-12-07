@@ -46,7 +46,7 @@ class ObservationResultsInvalidator(private val dslContext: DSLContext) {
           DSL.and(
               OBSERVATION_PLOTS.OBSERVATION_ID.eq(observationId),
               OBSERVATION_PLOTS.MONITORING_PLOT_ID.`in`(monitoringPlotIds),
-          )
+          ),
       )
     }
   }
@@ -65,7 +65,7 @@ class ObservationResultsInvalidator(private val dslContext: DSLContext) {
               .on(MONITORING_PLOT_HISTORIES.SUBSTRATUM_HISTORY_ID.eq(SUBSTRATUM_HISTORIES.ID))
               .join(STRATUM_HISTORIES)
               .on(SUBSTRATUM_HISTORIES.STRATUM_HISTORY_ID.eq(STRATUM_HISTORIES.ID))
-              .where(STRATUM_HISTORIES.STRATUM_ID.eq(stratumId))
+              .where(STRATUM_HISTORIES.STRATUM_ID.eq(stratumId)),
       )
 
   /** Flags all the results of all the observations of a planting site. */
@@ -74,8 +74,8 @@ class ObservationResultsInvalidator(private val dslContext: DSLContext) {
         OBSERVATION_PLOTS.OBSERVATION_ID.`in`(
             DSL.select(OBSERVATIONS.ID)
                 .from(OBSERVATIONS)
-                .where(OBSERVATIONS.PLANTING_SITE_ID.eq(plantingSiteId))
-        )
+                .where(OBSERVATIONS.PLANTING_SITE_ID.eq(plantingSiteId)),
+        ),
     )
   }
 
@@ -88,7 +88,7 @@ class ObservationResultsInvalidator(private val dslContext: DSLContext) {
   fun on(event: T0PlotDataAssignedEvent) {
     invalidate(
         OBSERVATION_PLOTS.MONITORING_PLOT_ID.eq(event.monitoringPlotId)
-            .and(OBSERVATIONS.OBSERVATION_TYPE_ID.eq(ObservationType.Monitoring))
+            .and(OBSERVATIONS.OBSERVATION_TYPE_ID.eq(ObservationType.Monitoring)),
     )
   }
 
@@ -96,7 +96,7 @@ class ObservationResultsInvalidator(private val dslContext: DSLContext) {
   fun on(event: T0StratumDataAssignedEvent) {
     invalidate(
         stratumPlotsCondition(event.stratumId)
-            .and(OBSERVATIONS.OBSERVATION_TYPE_ID.eq(ObservationType.Monitoring))
+            .and(OBSERVATIONS.OBSERVATION_TYPE_ID.eq(ObservationType.Monitoring)),
     )
   }
 
@@ -104,7 +104,7 @@ class ObservationResultsInvalidator(private val dslContext: DSLContext) {
   fun on(event: SurvivalRateIncludesTempPlotsChangedEvent) {
     invalidate(
         OBSERVATIONS.PLANTING_SITE_ID.eq(event.plantingSiteId)
-            .and(OBSERVATIONS.OBSERVATION_TYPE_ID.eq(ObservationType.Monitoring))
+            .and(OBSERVATIONS.OBSERVATION_TYPE_ID.eq(ObservationType.Monitoring)),
     )
   }
 
@@ -114,7 +114,7 @@ class ObservationResultsInvalidator(private val dslContext: DSLContext) {
         DSL.selectOne()
             .from(OBSERVATIONS)
             .where(OBSERVATIONS.PLANTING_SITE_ID.eq(plantingSiteId))
-            .and(observationNeedsRecalculationCondition)
+            .and(observationNeedsRecalculationCondition),
     )
   }
 
@@ -172,9 +172,9 @@ class ObservationResultsInvalidator(private val dslContext: DSLContext) {
                       DSL.selectOne()
                           .from(needsRecalculationField.table)
                           .where(observationIdField.eq(OBSERVATIONS.ID))
-                          .and(needsRecalculationField)
+                          .and(needsRecalculationField),
                   )
-                }
+                },
         )
 
   /**
@@ -195,10 +195,10 @@ class ObservationResultsInvalidator(private val dslContext: DSLContext) {
     flagSubstratumResults(nonAdHocCondition)
     flagStratumResults(nonAdHocCondition)
     flagSiteResults(
-        nonAdHocCondition.and(OBSERVATIONS.OBSERVATION_TYPE_ID.ne(ObservationType.BaselineSurvey))
+        nonAdHocCondition.and(OBSERVATIONS.OBSERVATION_TYPE_ID.ne(ObservationType.BaselineSurvey)),
     )
     flagDependentObservations(
-        nonAdHocCondition.and(OBSERVATIONS.OBSERVATION_TYPE_ID.eq(ObservationType.Monitoring))
+        nonAdHocCondition.and(OBSERVATIONS.OBSERVATION_TYPE_ID.eq(ObservationType.Monitoring)),
     )
   }
 
@@ -230,7 +230,7 @@ class ObservationResultsInvalidator(private val dslContext: DSLContext) {
                   .from(OBSERVATION_PLOTS)
                   .join(OBSERVATIONS)
                   .on(OBSERVATION_PLOTS.OBSERVATION_ID.eq(OBSERVATIONS.ID))
-                  .where(changedPlotsCondition)
+                  .where(changedPlotsCondition),
           )
           .onConflict(OBSERVATION_ID, MONITORING_PLOT_ID)
           .doUpdate()
@@ -271,7 +271,7 @@ class ObservationResultsInvalidator(private val dslContext: DSLContext) {
                   .on(OBSERVATION_PLOTS.MONITORING_PLOT_HISTORY_ID.eq(MONITORING_PLOT_HISTORIES.ID))
                   .join(SUBSTRATUM_HISTORIES)
                   .on(MONITORING_PLOT_HISTORIES.SUBSTRATUM_HISTORY_ID.eq(SUBSTRATUM_HISTORIES.ID))
-                  .where(changedPlotsCondition)
+                  .where(changedPlotsCondition),
           )
           .onConflict(OBSERVATION_ID, SUBSTRATUM_HISTORY_ID)
           .doUpdate()
@@ -314,7 +314,7 @@ class ObservationResultsInvalidator(private val dslContext: DSLContext) {
                   .on(MONITORING_PLOT_HISTORIES.SUBSTRATUM_HISTORY_ID.eq(SUBSTRATUM_HISTORIES.ID))
                   .join(STRATUM_HISTORIES)
                   .on(SUBSTRATUM_HISTORIES.STRATUM_HISTORY_ID.eq(STRATUM_HISTORIES.ID))
-                  .where(changedPlotsCondition)
+                  .where(changedPlotsCondition),
           )
           .onConflict(OBSERVATION_ID, STRATUM_HISTORY_ID)
           .doUpdate()
@@ -352,7 +352,7 @@ class ObservationResultsInvalidator(private val dslContext: DSLContext) {
                   .join(OBSERVATIONS)
                   .on(OBSERVATION_PLOTS.OBSERVATION_ID.eq(OBSERVATIONS.ID))
                   .where(changedPlotsCondition)
-                  .and(OBSERVATIONS.PLANTING_SITE_HISTORY_ID.isNotNull)
+                  .and(OBSERVATIONS.PLANTING_SITE_HISTORY_ID.isNotNull),
           )
           .onConflict(OBSERVATION_ID)
           .doUpdate()
@@ -391,7 +391,7 @@ class ObservationResultsInvalidator(private val dslContext: DSLContext) {
               .join(OBSERVATIONS)
               .on(OBSERVATION_DEPENDENT_SUBSTRATA.OBSERVATION_ID.eq(OBSERVATIONS.ID))
               .where(
-                  OBSERVATION_DEPENDENT_SUBSTRATA.DEPENDS_ON_OBSERVATION_ID.`in`(dependencySources)
+                  OBSERVATION_DEPENDENT_SUBSTRATA.DEPENDS_ON_OBSERVATION_ID.`in`(dependencySources),
               )
               .and(OBSERVATIONS.OBSERVATION_TYPE_ID.eq(ObservationType.Monitoring))
               .fetchSet(OBSERVATION_DEPENDENT_SUBSTRATA.OBSERVATION_ID.asNonNullable())
@@ -418,13 +418,13 @@ class ObservationResultsInvalidator(private val dslContext: DSLContext) {
                     .join(SUBSTRATUM_HISTORIES)
                     .on(
                         OBSERVATION_DEPENDENT_SUBSTRATA.SUBSTRATUM_HISTORY_ID.eq(
-                            SUBSTRATUM_HISTORIES.ID
-                        )
+                            SUBSTRATUM_HISTORIES.ID,
+                        ),
                     )
                     .where(
                         OBSERVATION_DEPENDENT_SUBSTRATA.OBSERVATION_ID.eq(
-                            OBSERVATION_STRATUM_RESULTS.OBSERVATION_ID
-                        )
+                            OBSERVATION_STRATUM_RESULTS.OBSERVATION_ID,
+                        ),
                     )
                     .andExists(
                         DSL.selectOne()
@@ -434,22 +434,23 @@ class ObservationResultsInvalidator(private val dslContext: DSLContext) {
                             .join(changedSubstratumPlotHistories)
                             .on(
                                 OBSERVATION_PLOTS.MONITORING_PLOT_HISTORY_ID.eq(
-                                    changedSubstratumPlotHistories.ID
-                                )
+                                    changedSubstratumPlotHistories.ID,
+                                ),
                             )
                             .where(changedPlotsCondition)
                             .and(
                                 OBSERVATION_PLOTS.OBSERVATION_ID.eq(
-                                    OBSERVATION_DEPENDENT_SUBSTRATA.DEPENDS_ON_OBSERVATION_ID
-                                )
+                                    OBSERVATION_DEPENDENT_SUBSTRATA.DEPENDS_ON_OBSERVATION_ID,
+                                ),
                             )
                             .and(
                                 changedSubstratumPlotHistories.SUBSTRATUM_HISTORY_ID.eq(
-                                    OBSERVATION_DEPENDENT_SUBSTRATA.DEPENDS_ON_SUBSTRATUM_HISTORY_ID
-                                )
-                            )
-                    )
-            )
+                                    OBSERVATION_DEPENDENT_SUBSTRATA
+                                        .DEPENDS_ON_SUBSTRATUM_HISTORY_ID,
+                                ),
+                            ),
+                    ),
+            ),
         )
         .execute()
 

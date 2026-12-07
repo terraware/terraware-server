@@ -72,7 +72,7 @@ class GeometrySvgRendererTest {
             listOf(
                 polygon(0, 0, 40, 40, SRID.SPHERICAL_MERCATOR),
                 polygon(60, 60, 100, 100, SRID.SPHERICAL_MERCATOR),
-            )
+            ),
         )
 
     assertEquals(2, subpathCount(renderer.render(multiPolygon, 100, 100)), "Number of subpaths")
@@ -138,7 +138,7 @@ class GeometrySvgRendererTest {
     // and the site collapses into slivers at the left and right edges of the canvas.
     val crossing =
         multiPolygon(
-            listOf(polygon(179.9, -16.0, 180.0, -15.9), polygon(-180.0, -16.0, -179.9, -15.9))
+            listOf(polygon(179.9, -16.0, 180.0, -15.9), polygon(-180.0, -16.0, -179.9, -15.9)),
         )
     val equivalent =
         multiPolygon(listOf(polygon(10.0, -16.0, 10.1, -15.9), polygon(10.1, -16.0, 10.2, -15.9)))

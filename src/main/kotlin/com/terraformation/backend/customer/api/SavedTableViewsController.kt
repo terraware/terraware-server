@@ -37,7 +37,7 @@ class SavedTableViewsController(private val savedTableViewStore: SavedTableViewS
       @Parameter(
           description =
               "If present, list the views specific to this organization. If not present, list " +
-                  "the user's global views."
+                  "the user's global views.",
       )
       @RequestParam
       organizationId: OrganizationId?,
@@ -65,7 +65,7 @@ class SavedTableViewsController(private val savedTableViewStore: SavedTableViewS
   @Operation(summary = "Creates a saved table view for the current user.")
   @PostMapping
   fun createSavedTableView(
-      @RequestBody payload: CreateSavedTableViewRequestPayload
+      @RequestBody payload: CreateSavedTableViewRequestPayload,
   ): CreateSavedTableViewResponsePayload {
     val id =
         savedTableViewStore.create(
@@ -118,7 +118,7 @@ data class SavedTableViewPayload(
     @Schema(
         description =
             "If present, the view is specific to this organization. If not present, the view is " +
-                "global to the user."
+                "global to the user.",
     )
     val organizationId: OrganizationId?,
     @Schema(description = "Client-defined view settings.") //
@@ -126,7 +126,7 @@ data class SavedTableViewPayload(
     val tableName: String,
 ) {
   constructor(
-      model: SavedTableViewModel
+      model: SavedTableViewModel,
   ) : this(
       baseView = model.baseView,
       id = model.id,
@@ -141,23 +141,23 @@ data class CreateSavedTableViewRequestPayload(
     @Schema(
         description =
             "Client-defined identifier of the view this view is based on, if any. Can't be " +
-                "changed after the view is created."
+                "changed after the view is created.",
     )
     val baseView: String?,
     @Schema(
-        description = "Name of the view. Must be unique per table and organization (for the user)."
+        description = "Name of the view. Must be unique per table and organization (for the user).",
     )
     val name: String,
     @Schema(
         description =
             "If present, the view is specific to this organization. If not present, the view is " +
-                "global to the user."
+                "global to the user.",
     )
     val organizationId: OrganizationId?,
     @Schema(
         description =
             "Client-defined view settings such as filters, search, sort order, visible columns, " +
-                "and column order."
+                "and column order.",
     )
     val settings: ArbitraryJsonObject,
     @Schema(description = "Client-defined identifier of the table this view applies to.")
@@ -168,13 +168,13 @@ data class UpdateSavedTableViewRequestPayload(
     @Schema(
         description =
             "New name of the view. Must be unique per table and organization (for the user). If " +
-                "not present, the name is not changed."
+                "not present, the name is not changed.",
     )
     val name: String?,
     @Schema(
         description =
             "New client-defined view settings, which replace the existing settings. If not " +
-                "present, the settings are not changed."
+                "present, the settings are not changed.",
     )
     val settings: ArbitraryJsonObject?,
 )

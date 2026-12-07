@@ -106,7 +106,7 @@ class SeedFundReportRenderer(
                           val weight =
                               (site.totalPlantsPlanted ?: 0) + (site.totalTreesPlanted ?: 0)
                           (site.mortalityRate ?: 0) to weight.toLong()
-                        }
+                        },
                     ),
                 "Planted: Species" to
                     plantingSites

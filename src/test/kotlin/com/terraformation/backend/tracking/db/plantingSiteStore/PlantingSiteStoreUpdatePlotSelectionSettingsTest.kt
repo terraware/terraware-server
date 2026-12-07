@@ -35,7 +35,7 @@ internal class PlantingSiteStoreUpdatePlotSelectionSettingsTest : BasePlantingSi
         unchangedDefault,
         mapOf(
             stratumId to
-                mapOf(ObservationType.Monitoring to { it.copy(variance = BigDecimal("75")) })
+                mapOf(ObservationType.Monitoring to { it.copy(variance = BigDecimal("75")) }),
         ),
     )
     eventPublisher.assertEventNotPublished<PlantingSitePlotCountsUpdatedEvent>()
@@ -65,8 +65,8 @@ internal class PlantingSiteStoreUpdatePlotSelectionSettingsTest : BasePlantingSi
                       ObservationType.Monitoring to
                           {
                             throw IllegalArgumentException("Invalid edit")
-                          }
-                  )
+                          },
+                  ),
           ),
       )
     }
@@ -155,7 +155,7 @@ internal class PlantingSiteStoreUpdatePlotSelectionSettingsTest : BasePlantingSi
                 siteId,
                 mapOf(changedId to setOf(ObservationType.BaselineSurvey)),
             ),
-        )
+        ),
     )
   }
 

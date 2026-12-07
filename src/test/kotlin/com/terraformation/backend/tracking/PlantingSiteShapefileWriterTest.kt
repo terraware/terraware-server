@@ -28,7 +28,7 @@ class PlantingSiteShapefileWriterTest {
 
   @Test
   fun `writes complete WGS84 shapefiles with UTF-8 names and numeric areas`(
-      @TempDir directory: Path
+      @TempDir directory: Path,
   ) {
     val fieldsByLayer =
         mapOf(
@@ -69,7 +69,7 @@ class PlantingSiteShapefileWriterTest {
                       DecodedFeature(
                           normalizedGeometry(feature.defaultGeometry as Geometry),
                           objectMapper.valueToTree(properties),
-                      )
+                      ),
                   )
                 }
               }
@@ -99,7 +99,7 @@ class PlantingSiteShapefileWriterTest {
             .map { feature ->
               DecodedFeature(
                   normalizedGeometry(
-                      objectMapper.treeToValue(feature["geometry"], Geometry::class.java)
+                      objectMapper.treeToValue(feature["geometry"], Geometry::class.java),
                   ),
                   feature["properties"],
               )

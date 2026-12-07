@@ -56,7 +56,7 @@ class S3FileStore(config: TerrawareServerConfig, private val pathGenerator: Path
     mapExceptions(url) {
       val response = s3Client.deleteObject(request)
       log.info(
-          "Response: delete marker = ${response.deleteMarker()}, version = ${response.versionId()}"
+          "Response: delete marker = ${response.deleteMarker()}, version = ${response.versionId()}",
       )
     }
   }

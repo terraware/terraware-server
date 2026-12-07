@@ -48,7 +48,7 @@ internal class PlantingSiteStoreUpdateSiteTest : BasePlantingSiteStoreTest() {
               modifiedTime = clock.instant,
               survivalRateIncludesTempPlots = false,
               defaultPlotPrecisionLevelId = PlotPrecisionLevel.High,
-          )
+          ),
       )
       assertEquals(
           initialStrata,
@@ -66,7 +66,7 @@ internal class PlantingSiteStoreUpdateSiteTest : BasePlantingSiteStoreTest() {
                   name = "initial name",
                   organizationId = organizationId,
                   timeZone = timeZone,
-              )
+              ),
           )
 
       val createdTime = clock.instant()
@@ -103,7 +103,7 @@ internal class PlantingSiteStoreUpdateSiteTest : BasePlantingSiteStoreTest() {
                   modifiedTime = now,
                   survivalRateIncludesTempPlots = true,
                   timeZone = newTimeZone,
-              )
+              ),
           ),
           plantingSitesDao.findAll(),
           "Planting sites",
@@ -136,16 +136,16 @@ internal class PlantingSiteStoreUpdateSiteTest : BasePlantingSiteStoreTest() {
           SurvivalRateIncludesTempPlotsChangedEvent(
               changedFrom =
                   SurvivalRateIncludesTempPlotsChangedEventValues(
-                      survivalRateIncludesTempPlots = false
+                      survivalRateIncludesTempPlots = false,
                   ),
               changedTo =
                   SurvivalRateIncludesTempPlotsChangedEventValues(
-                      survivalRateIncludesTempPlots = true
+                      survivalRateIncludesTempPlots = true,
                   ),
               organizationId = organizationId,
               plantingSiteId = initialModel.id,
               plantingSiteName = "new name",
-          )
+          ),
       )
     }
 

@@ -384,7 +384,7 @@ class UserStore(
               lastName = model.lastName,
               locale = newLocale,
               timeZone = model.timeZone,
-          )
+          ),
       )
 
       try {
@@ -562,7 +562,7 @@ class UserStore(
     } else if (response.statusInfo.family != Response.Status.Family.SUCCESSFUL) {
       val responseBody = response.readEntity(String::class.java)
       log.error(
-          "Failed to create user $username in Keycloak: HTTP ${response.status} $responseBody"
+          "Failed to create user $username in Keycloak: HTTP ${response.status} $responseBody",
       )
       throw KeycloakRequestFailedException("User creation failed")
     }
@@ -790,7 +790,7 @@ class UserStore(
       UserType.System -> SystemUser(usersDao)
       else ->
           throw AccessDeniedException(
-              "User type ${user.userTypeId} is not allowed to be converted to a model"
+              "User type ${user.userTypeId} is not allowed to be converted to a model",
           )
     }
   }

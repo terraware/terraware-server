@@ -58,7 +58,7 @@ class SavedTableViewStore(private val dslContext: DSLContext) {
               SAVED_TABLE_VIEWS.ORGANIZATION_ID.eq(organizationId)
             } else {
               SAVED_TABLE_VIEWS.ORGANIZATION_ID.isNull
-            }
+            },
         )
         .orderBy(SAVED_TABLE_VIEWS.NAME, SAVED_TABLE_VIEWS.ID)
         .fetch { SavedTableViewModel.of(it) }

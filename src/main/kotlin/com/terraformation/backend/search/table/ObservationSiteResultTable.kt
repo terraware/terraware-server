@@ -47,18 +47,18 @@ class ObservationSiteResultTable(private val tables: SearchTables) : SearchTable
                             .where(
                                 STRATUM_HISTORIES.ID.eq(
                                     otherTable.column(
-                                        OBSERVATION_STRATUM_RESULTS.STRATUM_HISTORY_ID
-                                    )
-                                )
+                                        OBSERVATION_STRATUM_RESULTS.STRATUM_HISTORY_ID,
+                                    ),
+                                ),
                             )
                             .and(
                                 STRATUM_HISTORIES.PLANTING_SITE_HISTORY_ID.eq(
                                     thisTable.column(
-                                        OBSERVATION_SITE_RESULTS.PLANTING_SITE_HISTORY_ID
-                                    )
-                                )
-                            )
-                    )
+                                        OBSERVATION_SITE_RESULTS.PLANTING_SITE_HISTORY_ID,
+                                    ),
+                                ),
+                            ),
+                    ),
                 )
           },
       )

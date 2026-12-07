@@ -47,7 +47,7 @@ data class PlotT0DensityUpdatedEventV1(
               "density",
               messages.exactNumericValueOrNull(changedFrom.density),
               messages.exactNumericValueOrNull(changedTo.density),
-          )
+          ),
       )
 }
 

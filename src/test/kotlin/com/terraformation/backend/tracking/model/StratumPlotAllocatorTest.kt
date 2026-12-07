@@ -21,7 +21,7 @@ class StratumPlotAllocatorTest : BaseStratumModelTest() {
         fullStratum(numPlots = 1, capacity = 4)
             .copy(
                 baselinePlotCounts =
-                    StratumPlotCounts(numPermanentPlots = 0, numTemporaryPlots = 10)
+                    StratumPlotCounts(numPermanentPlots = 0, numTemporaryPlots = 10),
             )
 
     val allocator =
@@ -57,7 +57,8 @@ class StratumPlotAllocatorTest : BaseStratumModelTest() {
     val stratum =
         stratumModel(substrata = listOf(substratumModel(boundary = substratumBoundary(1, 4))))
             .copy(
-                baselinePlotCounts = StratumPlotCounts(numPermanentPlots = 0, numTemporaryPlots = 0)
+                baselinePlotCounts =
+                    StratumPlotCounts(numPermanentPlots = 0, numTemporaryPlots = 0),
             )
 
     val allocator =
@@ -90,7 +91,7 @@ class StratumPlotAllocatorTest : BaseStratumModelTest() {
                       plots =
                           List(numPlots) { monitoringPlotModel(10 + it, permanentIndex = it + 1) },
                       boundary = substratumBoundary(1, capacity),
-                  )
+                  ),
               ),
       )
 
@@ -106,7 +107,7 @@ class StratumPlotAllocatorTest : BaseStratumModelTest() {
                         id = 1,
                         plots = listOf(monitoringPlotModel(10, permanentIndex = 1)),
                         boundary = substratumBoundary(1, 2),
-                    )
+                    ),
                 ),
         )
 
@@ -188,8 +189,8 @@ class StratumPlotAllocatorTest : BaseStratumModelTest() {
         boundary
             .intersection(
                 geometryFactory.toGeometry(
-                    Envelope(envelope.minX, splitX, envelope.minY, envelope.maxY)
-                )
+                    Envelope(envelope.minX, splitX, envelope.minY, envelope.maxY),
+                ),
             )
             .toMultiPolygon()
     val eastBoundary = boundary.difference(westBoundary).toMultiPolygon()
@@ -318,7 +319,7 @@ class StratumPlotAllocatorTest : BaseStratumModelTest() {
                                 monitoringPlotModel(13, permanentIndex = 4),
                             ),
                         boundary = substratumBoundary(1, 4),
-                    )
+                    ),
                 ),
         )
 
@@ -349,7 +350,7 @@ class StratumPlotAllocatorTest : BaseStratumModelTest() {
                         id = 1,
                         plots = listOf(monitoringPlotModel(10, isAvailable = false)),
                         boundary = substratumBoundary(1, 1),
-                    )
+                    ),
                 ),
         )
 
@@ -432,7 +433,7 @@ class StratumPlotAllocatorTest : BaseStratumModelTest() {
                                 monitoringPlotModel(11, permanentIndex = null),
                             ),
                         boundary = substratumBoundary(1, 4),
-                    )
+                    ),
                 ),
         )
 
@@ -453,8 +454,8 @@ class StratumPlotAllocatorTest : BaseStratumModelTest() {
         stratum.withPlotCounts(
             mapOf(
                 ObservationType.Monitoring to
-                    stratum.plantPlotCounts.copy(numPermanentPlots = 6, numTemporaryPlots = 2)
-            )
+                    stratum.plantPlotCounts.copy(numPermanentPlots = 6, numTemporaryPlots = 2),
+            ),
         )
     assertEquals(
         PlaceablePlotCounts(numPermanentPlots = 3, numTemporaryPlots = 1),
@@ -555,8 +556,8 @@ class StratumPlotAllocatorTest : BaseStratumModelTest() {
             stratum.id to
                 mapOf(
                     ObservationType.Monitoring to
-                        stratum.plantPlotCounts.copy(numPermanentPlots = 6, numTemporaryPlots = 2)
-                )
+                        stratum.plantPlotCounts.copy(numPermanentPlots = 6, numTemporaryPlots = 2),
+                ),
         )
 
     assertEquals(
@@ -566,7 +567,7 @@ class StratumPlotAllocatorTest : BaseStratumModelTest() {
                     ObservationType.Monitoring to PlaceablePlotCounts(2, 1),
                     ObservationType.BiomassMeasurements to PlaceablePlotCounts(2, 1),
                     ObservationType.BaselineSurvey to PlaceablePlotCounts(0, 2),
-                )
+                ),
         ),
         StratumPlotAllocator.countPlaceablePlots(smallSite),
         "Site placeable counts cover every observation type",
@@ -590,7 +591,7 @@ class StratumPlotAllocatorTest : BaseStratumModelTest() {
                             current = PlaceablePlotCounts(0, 2),
                             proposed = PlaceablePlotCounts(0, 0),
                         ),
-                )
+                ),
         ),
         StratumPlotAllocator.countPlaceablePlotsForPreview(smallSite, proposed),
         "Preview helper recomputes other types when maxPermanentPlots increases",

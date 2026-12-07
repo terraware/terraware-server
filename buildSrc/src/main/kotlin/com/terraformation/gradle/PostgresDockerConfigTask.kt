@@ -20,7 +20,7 @@ abstract class PostgresDockerConfigTask : DefaultTask() {
   @get:OutputFile
   val outputFile =
       project.layout.buildDirectory.file(
-          "generated-test/kotlin/com/terraformation/backend/db/DockerImage.kt"
+          "generated-test/kotlin/com/terraformation/backend/db/DockerImage.kt",
       )
 
   @TaskAction

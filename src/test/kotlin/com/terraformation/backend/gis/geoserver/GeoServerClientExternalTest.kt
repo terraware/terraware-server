@@ -26,7 +26,7 @@ class GeoServerClientExternalTest {
                     password = password,
                     username = username,
                     wfsUrl = wfsUrl,
-                )
+                ),
         )
 
     client = GeoServerClient(config, jacksonMapperBuilder().addModule(GeometryModule()).build())

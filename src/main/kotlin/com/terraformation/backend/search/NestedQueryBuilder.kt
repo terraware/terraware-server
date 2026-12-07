@@ -790,7 +790,7 @@ class NestedQueryBuilder(
       val field = fieldPath.searchField
       val fieldRecord = dslContext.newRecord(field.selectFields)
       fieldRecord.fromArray(
-          *field.selectFields.map { record[sortValuePositions.getValue(it)] }.toTypedArray()
+          *field.selectFields.map { record[sortValuePositions.getValue(it)] }.toTypedArray(),
       )
       field.computeValue(fieldRecord)
     }
@@ -911,7 +911,7 @@ class NestedQueryBuilder(
           NestedQueryBuilder(dslContext, prefix.withSublist(sublistName), includeSortValues)
       if (criteria != null) {
         queryBuilder.addCondition(
-            filterResults(SearchFieldPrefix(relativeField.searchTable), criteria, true)
+            filterResults(SearchFieldPrefix(relativeField.searchTable), criteria, true),
         )
       }
       queryBuilder
@@ -953,7 +953,7 @@ class NestedQueryBuilder(
                   sublist.getConditionForMultiset(
                       parentTable.fromTable,
                       sublist.searchTable.fromTable,
-                  )
+                  ),
               )
       if (sublistVisibilityCondition != null) {
         joinWithForeignKey.and(sublistVisibilityCondition)
@@ -1170,7 +1170,7 @@ class NestedQueryBuilder(
             sublistField.getConditionForMultiset(
                 prefix.parent!!.searchTable.fromTable,
                 sublistField.searchTable.fromTable,
-            )
+            ),
         )
       }
 
@@ -1345,7 +1345,7 @@ class NestedQueryBuilder(
                   visibilitySublist.getConditionForMultiset(
                       searchTable.fromTable,
                       inheritsVisibilityFrom.fromTable,
-                  )
+                  ),
               )
 
       joinForVisibility(
@@ -1389,7 +1389,7 @@ class NestedQueryBuilder(
                   sublist.getConditionForMultiset(
                       parentTable.fromTable,
                       sublist.searchTable.fromTable,
-                  )
+                  ),
               )
         }
 

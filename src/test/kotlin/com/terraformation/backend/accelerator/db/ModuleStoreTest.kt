@@ -168,7 +168,7 @@ class ModuleStoreTest : DatabaseTest(), RunsAsUser {
                       ),
                   overview = "<h> Overview </h>",
                   preparationMaterials = "<i> Preps </i>",
-              )
+              ),
           ),
           store.fetchAllModules(),
       )

@@ -48,7 +48,7 @@ internal class SearchServiceCompoundSearchTest : SearchServiceTest() {
             listOf(
                 AndNode(listOf(between(10, 11), between(11, 12))),
                 AndNode(listOf(between(13, 14), between(14, 15))),
-            )
+            ),
         ),
         listOf(11, 14),
     )
@@ -61,7 +61,7 @@ internal class SearchServiceCompoundSearchTest : SearchServiceTest() {
             listOf(
                 OrNode(listOf(exactly(11), exactly(13))),
                 OrNode(listOf(exactly(13), exactly(15))),
-            )
+            ),
         ),
         listOf(13),
     )
@@ -76,11 +76,11 @@ internal class SearchServiceCompoundSearchTest : SearchServiceTest() {
                     listOf(
                         AndNode(listOf(between(10, 14), between(11, 20))),
                         AndNode(listOf(between(18, 19), between(19, 20))),
-                    )
+                    ),
                 ),
                 between(12, 20),
                 NotNode(exactly(13)),
-            )
+            ),
         ),
         listOf(12, 14, 19),
     )
@@ -101,7 +101,7 @@ internal class SearchServiceCompoundSearchTest : SearchServiceTest() {
         SearchResults(
             expectedValues.map { value ->
               mapOf("id" to "${accessionIds[value - 10]}", "accessionNumber" to "$value")
-            }
+            },
         )
     val actual = searchAccessions(facilityId, listOf(accessionNumberField), searchNode)
 

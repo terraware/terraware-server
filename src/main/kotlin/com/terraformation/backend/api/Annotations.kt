@@ -75,12 +75,12 @@ annotation class PublicEndpoint
             Content(
                 mediaType = MediaType.APPLICATION_JSON_VALUE,
                 schema = Schema(implementation = SimpleErrorResponsePayload::class),
-            )
-        ]
+            ),
+        ],
 )
 annotation class ApiResponseSimpleError(
     @get:AliasFor(annotation = ApiResponse::class, attribute = "responseCode")
-    val responseCode: String
+    val responseCode: String,
 )
 
 @Retention(AnnotationRetention.RUNTIME)
@@ -88,7 +88,7 @@ annotation class ApiResponseSimpleError(
 @ApiResponse(responseCode = "200")
 annotation class ApiResponse200(
     @get:AliasFor(annotation = ApiResponse::class, attribute = "description")
-    val description: String = "The requested operation succeeded."
+    val description: String = "The requested operation succeeded.",
 )
 
 @Retention(AnnotationRetention.RUNTIME)
@@ -97,7 +97,7 @@ annotation class ApiResponse200(
 annotation class ApiResponse202(
     @get:AliasFor(annotation = ApiResponse::class, attribute = "description")
     val description: String =
-        "The requested resource is not available yet, but should become available later."
+        "The requested resource is not available yet, but should become available later.",
 )
 
 @Retention(AnnotationRetention.RUNTIME)
@@ -105,7 +105,7 @@ annotation class ApiResponse202(
 @ApiResponseSimpleError(responseCode = "400")
 annotation class ApiResponse400(
     @get:AliasFor(annotation = ApiResponse::class, attribute = "description")
-    val description: String = "The request was not valid."
+    val description: String = "The request was not valid.",
 )
 
 @Retention(AnnotationRetention.RUNTIME)
@@ -113,7 +113,7 @@ annotation class ApiResponse400(
 @ApiResponseSimpleError(responseCode = "403")
 annotation class ApiResponse403(
     @get:AliasFor(annotation = ApiResponse::class, attribute = "description")
-    val description: String = "The request was not permitted."
+    val description: String = "The request was not permitted.",
 )
 
 @Retention(AnnotationRetention.RUNTIME)
@@ -121,7 +121,7 @@ annotation class ApiResponse403(
 @ApiResponseSimpleError(responseCode = "404")
 annotation class ApiResponse404(
     @get:AliasFor(annotation = ApiResponse::class, attribute = "description")
-    val description: String = "The requested resource was not found."
+    val description: String = "The requested resource was not found.",
 )
 
 @Retention(AnnotationRetention.RUNTIME)
@@ -129,7 +129,7 @@ annotation class ApiResponse404(
 @ApiResponseSimpleError(responseCode = "409")
 annotation class ApiResponse409(
     @get:AliasFor(annotation = ApiResponse::class, attribute = "description")
-    val description: String = "The request would cause a conflict."
+    val description: String = "The request would cause a conflict.",
 )
 
 @Retention(AnnotationRetention.RUNTIME)
@@ -137,7 +137,7 @@ annotation class ApiResponse409(
 @ApiResponseSimpleError(responseCode = "412")
 annotation class ApiResponse412(
     @get:AliasFor(annotation = ApiResponse::class, attribute = "description")
-    val description: String = "The requested resource has a newer version and was not updated."
+    val description: String = "The requested resource has a newer version and was not updated.",
 )
 
 @Retention(AnnotationRetention.RUNTIME)
@@ -145,7 +145,7 @@ annotation class ApiResponse412(
 @ApiResponseSimpleError(responseCode = "413")
 annotation class ApiResponse413(
     @get:AliasFor(annotation = ApiResponse::class, attribute = "description")
-    val description: String = "The request was too large."
+    val description: String = "The request was too large.",
 )
 
 @Retention(AnnotationRetention.RUNTIME)
@@ -153,7 +153,7 @@ annotation class ApiResponse413(
 @ApiResponseSimpleError(responseCode = "415")
 annotation class ApiResponse415(
     @get:AliasFor(annotation = ApiResponse::class, attribute = "description")
-    val description: String = "The media type is not supported."
+    val description: String = "The media type is not supported.",
 )
 
 @Retention(AnnotationRetention.RUNTIME)
@@ -161,7 +161,7 @@ annotation class ApiResponse415(
 @ApiResponseSimpleError(responseCode = "422")
 annotation class ApiResponse422(
     @get:AliasFor(annotation = ApiResponse::class, attribute = "description")
-    val description: String = "The requested content could not be processed."
+    val description: String = "The requested content could not be processed.",
 )
 
 @Retention(AnnotationRetention.RUNTIME)
@@ -173,12 +173,12 @@ annotation class ApiResponse422(
             Content(
                 mediaType = MediaType.APPLICATION_JSON_VALUE,
                 schema = Schema(implementation = SimpleSuccessResponsePayload::class),
-            )
+            ),
         ],
 )
 annotation class ApiResponseSimpleSuccess(
     @get:AliasFor(annotation = ApiResponse::class, attribute = "description")
-    val description: String = "The requested operation succeeded."
+    val description: String = "The requested operation succeeded.",
 )
 
 /**
@@ -232,10 +232,10 @@ annotation class ApiResponse200Svg
                                 "${MediaType.IMAGE_JPEG_VALUE}, " +
                                     "${MediaType.IMAGE_PNG_VALUE}, " +
                                     MEDIA_TYPE_HEIC,
-                        )
-                    ]
-            )
-        ]
+                        ),
+                    ],
+            ),
+        ],
 )
 annotation class RequestBodyPhotoFile
 

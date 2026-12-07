@@ -133,7 +133,7 @@ class PlantingSiteServiceTest : DatabaseTest(), RunsAsUser {
           plantingSiteStore.fetchSiteById(insertPlantingSite(), PlantingSiteDepth.Site)
 
       organizationsDao.update(
-          organizationsDao.fetchOneById(organizationId)!!.copy(timeZone = newTimeZone)
+          organizationsDao.fetchOneById(organizationId)!!.copy(timeZone = newTimeZone),
       )
 
       service.on(OrganizationTimeZoneChangedEvent(organizationId, oldTimeZone, newTimeZone))
@@ -150,7 +150,7 @@ class PlantingSiteServiceTest : DatabaseTest(), RunsAsUser {
                   oldTimeZone,
                   newTimeZone,
               ),
-          )
+          ),
       )
 
       assertIsEventListener<OrganizationTimeZoneChangedEvent>(service)
@@ -189,7 +189,7 @@ class PlantingSiteServiceTest : DatabaseTest(), RunsAsUser {
               site,
               PlantingSiteEdit(BigDecimal.ZERO, site, site, emptyList()),
               ReplacementResult(emptySet(), emptySet()),
-          )
+          ),
       )
 
       assertTableEquals(
@@ -214,7 +214,7 @@ class PlantingSiteServiceTest : DatabaseTest(), RunsAsUser {
                   speciesId = speciesId1,
                   totalPlants = 80,
               ),
-          )
+          ),
       )
 
       assertIsEventListener<PlantingSiteMapEditedEvent>(service)

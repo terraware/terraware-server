@@ -225,7 +225,7 @@ class ManifestImporter(
               parentVariableId = parentVariable?.variableId,
               parentVariableTypeId = if (parentVariable != null) VariableType.Section else null,
               renderHeading = !csvVariable.isNonNumberedSection,
-          )
+          ),
       )
     }
 
@@ -275,7 +275,7 @@ class ManifestImporter(
                         } else {
                           errors.add(
                               "Variable in default section text does not exist - position: " +
-                                  "${csvVariable.position}, referenced variable stable ID: $variableStableId"
+                                  "${csvVariable.position}, referenced variable stable ID: $variableStableId",
                           )
                           null
                         }
@@ -304,12 +304,12 @@ class ManifestImporter(
                   sectionVariableId = csvVariable.variableId,
                   sectionVariableTypeId = VariableType.Section,
                   variableManifestId = variableManifestId,
-              )
+              ),
           )
         } else {
           errors.add(
               "Recommended variable does not exist - position: ${csvVariable.position}, " +
-                  "recommended: $recommended"
+                  "recommended: $recommended",
           )
         }
       }
@@ -328,7 +328,7 @@ class ManifestImporter(
         // and this seems like a good validation as opposed to going back through
         // another csv type -> variable type `when` statement
         throw IllegalStateException(
-            "Variable Row is missing a type ID - position: ${csvVariable.position}, name: ${csvVariable.name}"
+            "Variable Row is missing a type ID - position: ${csvVariable.position}, name: ${csvVariable.name}",
         )
       }
 

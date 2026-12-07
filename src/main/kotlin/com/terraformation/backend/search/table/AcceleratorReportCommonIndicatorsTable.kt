@@ -101,7 +101,7 @@ class AcceleratorReportCommonIndicatorsTable(tables: SearchTables) : SearchTable
               .join(PROJECTS)
               .on(REPORTS.PROJECT_ID.eq(PROJECTS.ID))
               .where(REPORTS.ID.eq(table.column(REPORT_COMMON_INDICATORS.REPORT_ID)))
-              .and(PROJECTS.ORGANIZATION_ID.`in`(organizationIds))
+              .and(PROJECTS.ORGANIZATION_ID.`in`(organizationIds)),
       )
     }
   }

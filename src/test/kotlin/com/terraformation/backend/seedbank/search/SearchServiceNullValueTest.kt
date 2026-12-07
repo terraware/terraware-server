@@ -28,7 +28,7 @@ internal class SearchServiceNullValueTest : SearchServiceTest() {
                     "processingNotes" to "Notes",
                 ),
                 mapOf("id" to "$accessionId1", "accessionNumber" to "XYZ"),
-            )
+            ),
         )
 
     assertEquals(expected, result)
@@ -54,7 +54,7 @@ internal class SearchServiceNullValueTest : SearchServiceTest() {
                     "processingNotes" to "Notes",
                 ),
                 mapOf("id" to "$missingAccessionId", "accessionNumber" to "MISSING"),
-            )
+            ),
         )
 
     assertEquals(expected, result)
@@ -77,7 +77,7 @@ internal class SearchServiceNullValueTest : SearchServiceTest() {
                     "processingNotes" to "Notes",
                 ),
                 mapOf("id" to "$accessionId1", "accessionNumber" to "XYZ"),
-            )
+            ),
         ),
         searchAccessions(facilityId, fields, searchNode),
     )
@@ -102,8 +102,8 @@ internal class SearchServiceNullValueTest : SearchServiceTest() {
             listOf(
                 mapOf(
                     "waterDepth" to "No water",
-                )
-            )
+                ),
+            ),
         ),
         searchService.search(prefix, fields, mapOf(prefix to searchNode)),
     )

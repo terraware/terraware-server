@@ -44,7 +44,7 @@ class InventoriesTable(private val tables: SearchTables) : SearchTable() {
                 .and(
                     thisTable
                         .column(INVENTORIES.SPECIES_ID)
-                        .eq(otherTable.column(FACILITY_INVENTORIES.SPECIES_ID))
+                        .eq(otherTable.column(FACILITY_INVENTORIES.SPECIES_ID)),
                 )
           },
       )

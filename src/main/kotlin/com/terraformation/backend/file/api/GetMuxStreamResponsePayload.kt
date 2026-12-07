@@ -8,6 +8,6 @@ data class GetMuxStreamResponsePayload(
     val playbackToken: String,
 ) : SuccessResponsePayload {
   constructor(
-      model: MuxStreamModel
+      model: MuxStreamModel,
   ) : this(playbackId = model.playbackId, playbackToken = model.playbackToken)
 }

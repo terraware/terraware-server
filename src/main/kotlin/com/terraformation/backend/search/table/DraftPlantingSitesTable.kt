@@ -60,7 +60,7 @@ class DraftPlantingSitesTable(tables: SearchTables) : SearchTable() {
                     .from(DRAFT_SUBSTRATA)
                     .join(DRAFT_STRATA)
                     .on(DRAFT_SUBSTRATA.DRAFT_STRATUM_ID.eq(DRAFT_STRATA.ID))
-                    .where(sameDraftPlantingSite(table))
+                    .where(sameDraftPlantingSite(table)),
             )
           },
           zoneIdField("timeZone", DRAFT_PLANTING_SITES.TIME_ZONE),
@@ -73,7 +73,7 @@ class DraftPlantingSitesTable(tables: SearchTables) : SearchTable() {
             currentUser()
                 .organizationRoles
                 .filter { it.value in setOf(Role.Admin, Role.Owner, Role.TerraformationContact) }
-                .keys
+                .keys,
         )
   }
 

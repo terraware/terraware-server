@@ -98,14 +98,14 @@ class PlantingDateRequestsStore(
               plantingSiteId = plantingSiteId,
               scheduledPlantingDateId = scheduledPlantingDateId,
               status = PlantingDateRequestStatus.Pending,
-          )
+          ),
       )
       rateLimitedEventPublisher.publishEvent(
           RateLimitedPlantingDateRequestSubmittedEvent(
               organizationId = organizationId,
               plantingSeasonId = plantingSeasonId,
               scheduledPlantingDateId = scheduledPlantingDateId,
-          )
+          ),
       )
 
       publishSpeciesDiffEvents(
@@ -168,7 +168,7 @@ class PlantingDateRequestsStore(
       dslContext
           .deleteFrom(PLANTING_DATE_REQUEST_SPECIES)
           .where(
-              PLANTING_DATE_REQUEST_SPECIES.SCHEDULED_PLANTING_DATE_ID.eq(scheduledPlantingDateId)
+              PLANTING_DATE_REQUEST_SPECIES.SCHEDULED_PLANTING_DATE_ID.eq(scheduledPlantingDateId),
           )
           .execute()
 
@@ -204,7 +204,7 @@ class PlantingDateRequestsStore(
                 plantingSeasonId = plantingSeasonId,
                 plantingSiteId = plantingSiteId,
                 scheduledPlantingDateId = scheduledPlantingDateId,
-            )
+            ),
         )
       }
 
@@ -277,7 +277,7 @@ class PlantingDateRequestsStore(
                 plantingSeasonId = plantingSeasonId,
                 plantingSiteId = plantingSiteId,
                 scheduledPlantingDateId = scheduledPlantingDateId,
-            )
+            ),
         )
       }
     }
@@ -303,14 +303,14 @@ class PlantingDateRequestsStore(
                       QUANTITY,
                   )
                   .from(SCHEDULED_PLANTING_DATE_SPECIES)
-                  .where(SCHEDULED_PLANTING_DATE_ID.eq(scheduledPlantingDateId))
+                  .where(SCHEDULED_PLANTING_DATE_ID.eq(scheduledPlantingDateId)),
           )
           .execute()
     }
   }
 
   private fun fetchRequestSpeciesQuantities(
-      scheduledPlantingDateId: ScheduledPlantingDateId
+      scheduledPlantingDateId: ScheduledPlantingDateId,
   ): Map<Pair<SubstratumId, SpeciesId>, Int> =
       with(PLANTING_DATE_REQUEST_SPECIES) {
         dslContext
@@ -354,7 +354,7 @@ class PlantingDateRequestsStore(
                     substratumHistoryId = info.substratumHistoryId,
                     substratumId = substratumId,
                     substratumName = info.substratumName,
-                )
+                ),
             )
 
         oldQuantity != null && newQuantity == null ->
@@ -369,7 +369,7 @@ class PlantingDateRequestsStore(
                     substratumHistoryId = info.substratumHistoryId,
                     substratumId = substratumId,
                     substratumName = info.substratumName,
-                )
+                ),
             )
 
         oldQuantity != null && newQuantity != null && oldQuantity != newQuantity ->
@@ -388,7 +388,7 @@ class PlantingDateRequestsStore(
                     substratumHistoryId = info.substratumHistoryId,
                     substratumId = substratumId,
                     substratumName = info.substratumName,
-                )
+                ),
             )
       }
     }
@@ -489,7 +489,7 @@ class PlantingDateRequestsStore(
                 plantingSeasonId = plantingSeasonId,
                 plantingSiteId = plantingSiteId,
                 scheduledPlantingDateId = scheduledPlantingDateId,
-            )
+            ),
         )
       }
     }

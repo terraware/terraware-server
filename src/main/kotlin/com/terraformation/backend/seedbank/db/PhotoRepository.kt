@@ -92,7 +92,7 @@ class PhotoRepository(
                 accessionId = accessionId,
                 facilityId = facilityId,
                 organizationId = organizationId,
-            )
+            ),
         )
       } else {
         eventPublisher.publishEvent(
@@ -103,7 +103,7 @@ class PhotoRepository(
                 accessionId = accessionId,
                 facilityId = facilityId,
                 organizationId = organizationId,
-            )
+            ),
         )
       }
     }
@@ -169,7 +169,7 @@ class PhotoRepository(
                   accessionId = accessionId,
                   facilityId = facilityId,
                   organizationId = organizationId,
-              )
+              ),
           )
         }
   }

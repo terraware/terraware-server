@@ -14,7 +14,7 @@ import io.swagger.v3.oas.annotations.media.Schema
 
 data class UploadFileResponsePayload(
     @Schema(description = "ID of uploaded file. This may be used to poll for the file's status.")
-    val id: UploadId
+    val id: UploadId,
 ) : SuccessResponsePayload
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -22,7 +22,7 @@ data class UploadProblemPayload(
     @Schema(
         description =
             "Name of the field with the problem. Absent if the problem isn't specific to a " +
-                "single field."
+                "single field.",
     )
     val fieldName: String?,
     @Schema(
@@ -35,12 +35,12 @@ data class UploadProblemPayload(
     @Schema(
         description =
             "The value that caused the problem. Absent if the problem wasn't caused by a " +
-                "specific field value."
+                "specific field value.",
     )
     val value: String?,
 ) {
   constructor(
-      model: UploadProblemModel
+      model: UploadProblemModel,
   ) : this(model.field, model.message, model.position, model.type, model.value)
 }
 
@@ -53,8 +53,8 @@ data class GetUploadStatusDetailsPayload(
             Schema(
                 description =
                     "List of errors in the file. Errors prevent the file from being processed; " +
-                        "the file needs to be modified to resolve them."
-            )
+                        "the file needs to be modified to resolve them.",
+            ),
     )
     val errors: List<UploadProblemPayload>?,
     @ArraySchema(
@@ -62,13 +62,13 @@ data class GetUploadStatusDetailsPayload(
             Schema(
                 description =
                     "List of conditions that might cause the user to want to cancel the upload " +
-                        "but that can be automatically resolved if desired."
-            )
+                        "but that can be automatically resolved if desired.",
+            ),
     )
     val warnings: List<UploadProblemPayload>?,
 ) {
   constructor(
-      model: UploadModel
+      model: UploadModel,
   ) : this(
       model.id,
       model.status,
@@ -78,7 +78,7 @@ data class GetUploadStatusDetailsPayload(
 
   @get:Schema(
       description =
-          "True if the server is finished processing the file, either successfully or not."
+          "True if the server is finished processing the file, either successfully or not.",
   )
   val finished: Boolean
     get() = status.finished
@@ -94,7 +94,7 @@ data class ResolveUploadRequestPayload(
         description =
             "If true, the data for entries that already exist will be overwritten with the " +
                 "values in the uploaded file. If false, only entries that don't already exist " +
-                "will be imported."
+                "will be imported.",
     )
-    val overwriteExisting: Boolean
+    val overwriteExisting: Boolean,
 )

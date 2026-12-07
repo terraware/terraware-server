@@ -245,7 +245,7 @@ data class IndividualUser(
   override fun canDeleteOrganizationMedia(organizationId: OrganizationId) = isMember(organizationId)
 
   override fun canDeleteParticipantProjectSpecies(
-      participantProjectSpeciesId: ParticipantProjectSpeciesId
+      participantProjectSpeciesId: ParticipantProjectSpeciesId,
   ) =
       isTFExpertOrHigher() ||
           isManagerOrHigher(parentFetcher.getOrganizationId(participantProjectSpeciesId))
@@ -456,7 +456,7 @@ data class IndividualUser(
   }
 
   override fun canReadParticipantProjectSpecies(
-      participantProjectSpeciesId: ParticipantProjectSpeciesId
+      participantProjectSpeciesId: ParticipantProjectSpeciesId,
   ) = isReadOnlyOrHigher() || isMember(parentFetcher.getOrganizationId(participantProjectSpeciesId))
 
   override fun canReadPlanting(plantingId: PlantingId): Boolean =
@@ -706,7 +706,7 @@ data class IndividualUser(
   override fun canUpdateOrganizationMedia(organizationId: OrganizationId) = isMember(organizationId)
 
   override fun canUpdateParticipantProjectSpecies(
-      participantProjectSpeciesId: ParticipantProjectSpeciesId
+      participantProjectSpeciesId: ParticipantProjectSpeciesId,
   ) =
       isTFExpertOrHigher() ||
           isManagerOrHigher(parentFetcher.getOrganizationId(participantProjectSpeciesId))
@@ -928,7 +928,7 @@ data class IndividualUser(
                       "\nPrevious:" +
                       "\n${previousCheck.prettyPrintStack()}" +
                       "\nCurrent:" +
-                      "\n${check.prettyPrintStack()}"
+                      "\n${check.prettyPrintStack()}",
               )
             } else if (check.isImpliedBy(previousCheck)) {
               checkIsAlreadyImplied = true

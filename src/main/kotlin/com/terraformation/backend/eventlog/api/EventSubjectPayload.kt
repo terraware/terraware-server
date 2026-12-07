@@ -97,7 +97,7 @@ sealed interface EventSubjectPayload {
       description =
           "If this is true, the entity referred to by this subject has been deleted. This " +
               "property will be omitted if the entity still exists, i.e., this property will " +
-              "always be true if it exists."
+              "always be true if it exists.",
   )
   val deleted: Boolean?
     get() = null
@@ -475,7 +475,7 @@ data class ObservationPlotMediaSubjectPayload(
     @Schema(
         description =
             "True if this file was uploaded as part of the original submission of observation " +
-                "data; false if it was uploaded later."
+                "data; false if it was uploaded later.",
     )
     val isOriginal: Boolean,
     val mediaKind: MediaKind,

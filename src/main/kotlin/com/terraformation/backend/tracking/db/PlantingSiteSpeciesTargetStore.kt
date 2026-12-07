@@ -127,7 +127,7 @@ class PlantingSiteSpeciesTargetStore(
                     .from(STRATUM_SPECIES_TARGETS)
                     .where(PLANTING_SITE_ID.eq(PLANTING_SITE_SPECIES_TARGETS.PLANTING_SITE_ID))
                     .and(SPECIES_ID.eq(PLANTING_SITE_SPECIES_TARGETS.SPECIES_ID))
-                    .orderBy(STRATUM_ID)
+                    .orderBy(STRATUM_ID),
             )
             .convertFrom { result -> result.map { it[STRATUM_ID]!! }.toSet() }
       }

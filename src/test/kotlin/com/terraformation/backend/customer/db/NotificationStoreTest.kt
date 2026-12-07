@@ -112,7 +112,7 @@ internal class NotificationStoreTest : DatabaseTest(), RunsAsUser {
   @ParameterizedTest
   @ValueSource(booleans = [true, false])
   fun `fetchByOrganization should return notifications with the correct scope`(
-      globalNotifications: Boolean
+      globalNotifications: Boolean,
   ) {
     val orgId = if (globalNotifications) null else organizationId
     val model = notificationModel(globalNotifications)
@@ -129,7 +129,7 @@ internal class NotificationStoreTest : DatabaseTest(), RunsAsUser {
   @ParameterizedTest
   @ValueSource(booleans = [true, false])
   fun `markAllRead by organization should affect notifications with the correct scope`(
-      globalNotifications: Boolean
+      globalNotifications: Boolean,
   ) {
     val orgId = if (globalNotifications) null else organizationId
 

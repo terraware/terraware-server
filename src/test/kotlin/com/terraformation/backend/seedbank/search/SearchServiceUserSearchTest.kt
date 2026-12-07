@@ -81,14 +81,14 @@ internal class SearchServiceUserSearchTest : SearchServiceTest() {
                                             listOf(
                                                 mapOf(
                                                     "organization" to
-                                                        mapOf("id" to "$organizationId")
-                                                )
+                                                        mapOf("id" to "$organizationId"),
+                                                ),
                                             ),
                                     ),
                             ),
-                        )
-                )
-            )
+                        ),
+                ),
+            ),
         )
 
     val actual =
@@ -121,7 +121,7 @@ internal class SearchServiceUserSearchTest : SearchServiceTest() {
                     "id" to "$bothOrgsUserId",
                     "organizationMemberships_organization_id" to "$organizationId",
                 ),
-            )
+            ),
         )
 
     val actual =
@@ -167,7 +167,7 @@ internal class SearchServiceUserSearchTest : SearchServiceTest() {
             listOf(
                 FieldNode(roleNameField, listOf(Role.Admin.getDisplayName(Locale.ENGLISH))),
                 FieldNode(organizationIdField, listOf("$organizationId")),
-            )
+            ),
         )
     val sortOrder = fields.map { SearchSortField(it) }
 
@@ -184,8 +184,8 @@ internal class SearchServiceUserSearchTest : SearchServiceTest() {
                 mapOf(
                     "organization_id" to "$organizationId",
                     "roleName" to Role.Admin.getDisplayName(Locale.ENGLISH),
-                )
-            )
+                ),
+            ),
         )
 
     val actual =
@@ -215,8 +215,8 @@ internal class SearchServiceUserSearchTest : SearchServiceTest() {
                             mapOf("user_id" to "$bothOrgsUserId"),
                             mapOf("user_id" to "$otherOrgUserId"),
                         ),
-                )
-            )
+                ),
+            ),
         )
 
     val actual = searchService.search(prefix, fields, mapOf(prefix to NoConditionNode()))

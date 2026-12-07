@@ -29,13 +29,13 @@ class UpperCaseTextField(
       SearchFilterType.Exact -> {
         DSL.or(
             listOfNotNull(if (fieldNode.values.any { it == null }) databaseField.isNull else null)
-                .plus(nonNullValues.map { databaseField.eq(it) })
+                .plus(nonNullValues.map { databaseField.eq(it) }),
         )
       }
       SearchFilterType.Partial -> {
         DSL.or(
             listOfNotNull(if (fieldNode.values.any { it == null }) databaseField.isNull else null)
-                .plus(nonNullValues.map { databaseField.contains(it) })
+                .plus(nonNullValues.map { databaseField.contains(it) }),
         )
       }
       SearchFilterType.PartialOrFuzzy,
@@ -49,12 +49,12 @@ class UpperCaseTextField(
                     } else {
                       listOf(databaseField.isNull)
                     }
-                  }
+                  },
           )
       SearchFilterType.PhraseMatch -> {
         DSL.or(
             listOfNotNull(if (fieldNode.values.any { it == null }) databaseField.isNull else null)
-                .plus(phraseMatchCondition(nonNullValues, databaseField))
+                .plus(phraseMatchCondition(nonNullValues, databaseField)),
         )
       }
       SearchFilterType.Range ->

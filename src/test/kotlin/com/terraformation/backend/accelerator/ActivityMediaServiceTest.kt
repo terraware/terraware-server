@@ -112,7 +112,7 @@ internal class ActivityMediaServiceTest : DatabaseTest(), RunsAsDatabaseUser {
           activityBefore.also { record ->
             record.modifiedBy = user.userId
             record.modifiedTime = clock.instant
-          }
+          },
       )
     }
 
@@ -338,7 +338,7 @@ internal class ActivityMediaServiceTest : DatabaseTest(), RunsAsDatabaseUser {
           activityBefore.also { record ->
             record.modifiedBy = user.userId
             record.modifiedTime = clock.instant
-          }
+          },
       )
     }
 
@@ -425,7 +425,7 @@ internal class ActivityMediaServiceTest : DatabaseTest(), RunsAsDatabaseUser {
       eventPublisher.assertEventPublished(FileReferenceDeletedEvent(activityFileId))
 
       assertRemainingFileIds(
-          setOf(otherActivityFileId, otherProjectActivityFileId, otherOrganizationActivityFileId)
+          setOf(otherActivityFileId, otherProjectActivityFileId, otherOrganizationActivityFileId),
       )
 
       assertIsEventListener<ActivityDeletionStartedEvent>(service)
@@ -439,7 +439,7 @@ internal class ActivityMediaServiceTest : DatabaseTest(), RunsAsDatabaseUser {
           setOf(
               FileReferenceDeletedEvent(activityFileId),
               FileReferenceDeletedEvent(otherActivityFileId),
-          )
+          ),
       )
 
       assertRemainingFileIds(setOf(otherProjectActivityFileId, otherOrganizationActivityFileId))
@@ -456,7 +456,7 @@ internal class ActivityMediaServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               FileReferenceDeletedEvent(activityFileId),
               FileReferenceDeletedEvent(otherActivityFileId),
               FileReferenceDeletedEvent(otherProjectActivityFileId),
-          )
+          ),
       )
 
       assertRemainingFileIds(setOf(otherOrganizationActivityFileId))
@@ -525,7 +525,7 @@ internal class ActivityMediaServiceTest : DatabaseTest(), RunsAsDatabaseUser {
         setOf(
             FileReferenceDeletedEvent(imageFileId),
             FileReferenceDeletedEvent(videoFileId),
-        )
+        ),
     )
 
     assertIsEventListener<ActivityDeletionStartedEvent>(service)
@@ -551,7 +551,7 @@ internal class ActivityMediaServiceTest : DatabaseTest(), RunsAsDatabaseUser {
         setOf(
             FileReferenceDeletedEvent(fileId1),
             FileReferenceDeletedEvent(fileId2),
-        )
+        ),
     )
 
     assertEquals(

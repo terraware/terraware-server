@@ -212,7 +212,7 @@ class LocalGoogleDriveWriter(
     val filename = path.substringAfterLast('/')
     val hashInput = if (fileId != null) "$fileId/$path" else path
     return fileStore.getUrl(
-        Path("$FOLDER/${sha256Hex(hashInput).take(16)}${extensionOf(filename)}")
+        Path("$FOLDER/${sha256Hex(hashInput).take(16)}${extensionOf(filename)}"),
     )
   }
 

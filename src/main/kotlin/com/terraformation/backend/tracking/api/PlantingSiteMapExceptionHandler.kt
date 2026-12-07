@@ -16,13 +16,13 @@ import org.springframework.web.bind.annotation.ExceptionHandler
  * without the problems.
  */
 @ControllerAdvice(
-    assignableTypes = [DraftPlantingSitesController::class, PlantingSitesController::class]
+    assignableTypes = [DraftPlantingSitesController::class, PlantingSitesController::class],
 )
 @Order(Ordered.HIGHEST_PRECEDENCE)
 class PlantingSiteMapExceptionHandler {
   @ExceptionHandler
   fun handlePlantingSiteMapInvalidException(
-      ex: PlantingSiteMapInvalidException
+      ex: PlantingSiteMapInvalidException,
   ): ResponseEntity<PlantingSiteMapInvalidResponsePayload> {
     val payload =
         PlantingSiteMapInvalidResponsePayload(

@@ -166,7 +166,7 @@ data class SeedFundReportBodyModelV1(
         val totalPlanted: Int? = null,
     ) {
       constructor(
-          model: ExistingSpeciesModel
+          model: ExistingSpeciesModel,
       ) : this(
           growthForms = model.growthForms,
           id = model.id,

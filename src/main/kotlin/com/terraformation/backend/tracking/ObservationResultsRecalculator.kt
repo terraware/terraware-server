@@ -89,7 +89,7 @@ class ObservationResultsRecalculator(
       }
       SiteRecalculationResult.Conflict -> {
         log.info(
-            "Results of planting site $plantingSiteId changed during recalculation; will retry"
+            "Results of planting site $plantingSiteId changed during recalculation; will retry",
         )
         false
       }
@@ -138,7 +138,7 @@ class ObservationResultsRecalculator(
           if (failures >= MAX_FAILURES) {
             log.error(
                 "Gave up recalculating results of planting site $plantingSiteId after $failures " +
-                    "failures"
+                    "failures",
             )
             return false
           }

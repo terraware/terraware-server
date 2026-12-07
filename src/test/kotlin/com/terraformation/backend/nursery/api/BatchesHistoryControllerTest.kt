@@ -63,7 +63,7 @@ class BatchesHistoryControllerTest : ControllerIntegrationTest() {
                   ]
                 }
               """
-                  .trimIndent()
+                  .trimIndent(),
           )
     }
 
@@ -94,7 +94,7 @@ class BatchesHistoryControllerTest : ControllerIntegrationTest() {
                   hardeningOffQuantity = 0,
                   readyQuantity = 0,
                   speciesId = speciesId,
-              )
+              ),
           )
       val batchId = batch.id
 
@@ -121,14 +121,14 @@ class BatchesHistoryControllerTest : ControllerIntegrationTest() {
                               batchId = batchId,
                               destinationBatchId = otherBatchId,
                               germinatingQuantityWithdrawn = 13,
-                          )
+                          ),
                       ),
                   destinationFacilityId = otherFacilityId,
                   facilityId = facilityId,
                   id = null,
                   purpose = WithdrawalPurpose.NurseryTransfer,
                   withdrawnDate = LocalDate.of(2026, 1, 2),
-              )
+              ),
           )
 
       mockMvc

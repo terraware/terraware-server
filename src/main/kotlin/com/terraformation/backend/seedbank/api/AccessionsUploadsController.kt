@@ -70,7 +70,7 @@ class AccessionsUploadsController(
   @GetMapping("/template")
   @Operation(
       summary =
-          "Gets a template file that contains the required header row for accessions list uploads."
+          "Gets a template file that contains the required header row for accessions list uploads.",
   )
   @Produces("text/csv")
   fun getAccessionsListUploadTemplate(): ResponseEntity<ByteArray> {
@@ -84,7 +84,7 @@ class AccessionsUploadsController(
       description = "Clients may poll this endpoint to monitor the progress of the file.",
   )
   fun getAccessionsListUploadStatus(
-      @PathVariable uploadId: UploadId
+      @PathVariable uploadId: UploadId,
   ): GetUploadStatusResponsePayload {
     val model = uploadStore.fetchOneById(uploadId)
     return GetUploadStatusResponsePayload(model)

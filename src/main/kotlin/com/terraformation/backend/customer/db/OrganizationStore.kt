@@ -80,7 +80,7 @@ class OrganizationStore(
   }
 
   fun fetchWithMissingTerraformationContact(
-      organizationId: OrganizationId? = null
+      organizationId: OrganizationId? = null,
   ): List<OrganizationModel> {
     val user = currentUser()
     val condition =
@@ -89,7 +89,7 @@ class OrganizationStore(
                 DSL.selectOne()
                     .from(ORGANIZATION_USERS)
                     .where(ORGANIZATION_USERS.ORGANIZATION_ID.eq(ORGANIZATIONS.ID))
-                    .and(ORGANIZATION_USERS.ROLE_ID.eq(Role.TerraformationContact))
+                    .and(ORGANIZATION_USERS.ROLE_ID.eq(Role.TerraformationContact)),
             )
             .and(organizationId?.let { ORGANIZATIONS.ID.eq(it) } ?: DSL.noCondition())
 
@@ -105,7 +105,7 @@ class OrganizationStore(
         DSL.multiset(
                 DSL.select(ORGANIZATION_INTERNAL_TAGS.INTERNAL_TAG_ID)
                     .from(ORGANIZATION_INTERNAL_TAGS)
-                    .where(ORGANIZATION_INTERNAL_TAGS.ORGANIZATION_ID.eq(ORGANIZATIONS.ID))
+                    .where(ORGANIZATION_INTERNAL_TAGS.ORGANIZATION_ID.eq(ORGANIZATIONS.ID)),
             )
             .convertFrom { result ->
               result.map { it[ORGANIZATION_INTERNAL_TAGS.INTERNAL_TAG_ID.asNonNullable()] }
@@ -161,7 +161,7 @@ class OrganizationStore(
         DSL.field(
             DSL.selectCount()
                 .from(ORGANIZATION_USERS)
-                .where(ORGANIZATION_USERS.ORGANIZATION_ID.eq(ORGANIZATIONS.ID))
+                .where(ORGANIZATION_USERS.ORGANIZATION_ID.eq(ORGANIZATIONS.ID)),
         )
 
     return dslContext
@@ -237,7 +237,7 @@ class OrganizationStore(
       }
 
       publisher.publishEvent(
-          OrganizationCreatedEvent(organizationId = organizationId, name = row.name!!)
+          OrganizationCreatedEvent(organizationId = organizationId, name = row.name!!),
       )
 
       fullRow.toModel(totalUsers = 1)
@@ -305,7 +305,7 @@ class OrganizationStore(
 
     if (existingRow.timeZone != row.timeZone) {
       publisher.publishEvent(
-          OrganizationTimeZoneChangedEvent(organizationId, existingRow.timeZone, row.timeZone)
+          OrganizationTimeZoneChangedEvent(organizationId, existingRow.timeZone, row.timeZone),
       )
     }
 
@@ -315,7 +315,7 @@ class OrganizationStore(
               changedFrom = OrganizationRenamedEventValues(name = existingRow.name),
               changedTo = OrganizationRenamedEventValues(name = row.name),
               organizationId = organizationId,
-          )
+          ),
       )
     }
 
@@ -328,7 +328,7 @@ class OrganizationStore(
               botanicalCountryCode = row.botanicalCountryCode,
               countryCode = row.countryCode,
               organizationId = organizationId,
-          )
+          ),
       )
     }
   }
@@ -373,7 +373,7 @@ class OrganizationStore(
 
     return queryOrganizationUsers(
         ORGANIZATION_USERS.ORGANIZATION_ID.eq(organizationId)
-            .and(USERS.USER_TYPE_ID.eq(UserType.Individual))
+            .and(USERS.USER_TYPE_ID.eq(UserType.Individual)),
     )
   }
 
@@ -382,7 +382,7 @@ class OrganizationStore(
 
     return queryOrganizationUsers(
             ORGANIZATION_USERS.ORGANIZATION_ID.eq(organizationId)
-                .and(ORGANIZATION_USERS.USER_ID.eq(userId))
+                .and(ORGANIZATION_USERS.USER_ID.eq(userId)),
         )
         .firstOrNull() ?: throw UserNotFoundException(userId)
   }
@@ -482,7 +482,7 @@ class OrganizationStore(
                 USERS.USER_TYPE_ID.eq(UserType.Individual),
                 optInCondition,
                 roleCondition,
-            )
+            ),
         )
         .fetch(USERS.EMAIL.asNonNullable())
   }
@@ -747,7 +747,7 @@ class OrganizationStore(
 
       if (countrySubdivisionCode.length < 4 || countrySubdivisionCode.length > 6) {
         throw IllegalArgumentException(
-            "Country subdivision code must be between 4 and 6 characters"
+            "Country subdivision code must be between 4 and 6 characters",
         )
       }
 
@@ -774,12 +774,12 @@ class OrganizationStore(
   ) {
     if (organizationTypeDetails.isNullOrBlank() && OrganizationType.Other == organizationType) {
       throw IllegalArgumentException(
-          "Organization details not provided for organization type 'Other'"
+          "Organization details not provided for organization type 'Other'",
       )
     }
     if (!organizationTypeDetails.isNullOrBlank() && OrganizationType.Other != organizationType) {
       throw IllegalArgumentException(
-          "Organization details provided for organization type that is not 'Other'"
+          "Organization details provided for organization type that is not 'Other'",
       )
     }
   }

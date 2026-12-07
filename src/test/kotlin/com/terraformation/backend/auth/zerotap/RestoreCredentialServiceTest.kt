@@ -86,7 +86,7 @@ class RestoreCredentialServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               challenge = options.challenge.value,
               expiresTime = clock.instant().plus(config.zeroTap.challengeLifetime),
               userId = user.userId,
-          )
+          ),
       )
     }
   }
@@ -221,7 +221,7 @@ class RestoreCredentialServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                     "userHandle" to response.userHandle?.let { base64Url.encode(it) },
                 ),
             "type" to "public-key",
-        )
+        ),
     )
   }
 
@@ -244,7 +244,7 @@ class RestoreCredentialServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                         "clientDataJSON" to base64Url.encode(response.clientDataJSON),
                     ),
                 "type" to "public-key",
-            )
+            ),
         )
 
     val attestedCredentialData =

@@ -21,7 +21,7 @@ class CommonIndicatorsTable(tables: SearchTables) : SearchTable() {
               "reportIndicators",
               COMMON_INDICATORS.ID,
               REPORT_COMMON_INDICATORS.COMMON_INDICATOR_ID,
-          )
+          ),
       )
     }
   }

@@ -52,7 +52,7 @@ data class PlantingSeasonUpdatedEventV1(
   )
 
   override fun listUpdatedFields(
-      messages: Messages
+      messages: Messages,
   ): List<FieldsUpdatedPersistentEvent.UpdatedField> {
     return listOfNotNull(
         createUpdatedField(

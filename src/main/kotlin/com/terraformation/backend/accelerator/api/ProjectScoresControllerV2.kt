@@ -73,7 +73,7 @@ data class ProjectOverallScorePayload(
     val modifiedTime: Instant?,
 ) {
   constructor(
-      model: ProjectOverallScoreModel
+      model: ProjectOverallScoreModel,
   ) : this(
       model.detailsUrl,
       model.overallScore,

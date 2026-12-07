@@ -99,7 +99,7 @@ data class PublishedCumulativeIndicatorProgressPayload(
     val value: BigDecimal,
 ) {
   constructor(
-      model: PublishedCumulativeIndicatorProgressModel
+      model: PublishedCumulativeIndicatorProgressModel,
   ) : this(
       quarter = model.quarter,
       value = model.value,
@@ -115,7 +115,7 @@ data class PublishedReportIndicatorPayload(
             "If the indicator is lifetime or yearly cumulative, the list of actual values for all " +
                 "quarters in the report's year. Note that only the report's quarter will be a " +
                 "published value, the rest will be current values whether or not they are the " +
-                "same as their published counterparts."
+                "same as their published counterparts.",
     )
     val currentYearProgress: List<PublishedCumulativeIndicatorProgressPayload>?,
     val description: String?,
@@ -126,7 +126,7 @@ data class PublishedReportIndicatorPayload(
     @Schema(
         description =
             "If the indicator is lifetime cumulative, the cumulative total at the end of the " +
-                "previous year. Always null for yearly cumulative indicators."
+                "previous year. Always null for yearly cumulative indicators.",
     )
     val previousYearCumulativeTotal: BigDecimal?,
     val progressNotes: String?,
@@ -139,7 +139,7 @@ data class PublishedReportIndicatorPayload(
     val value: BigDecimal?,
 ) {
   constructor(
-      model: PublishedReportIndicatorModel<*>
+      model: PublishedReportIndicatorModel<*>,
   ) : this(
       baseline = model.baseline,
       category = model.category,
@@ -183,7 +183,7 @@ data class PublishedReportPayload(
     val startDate: LocalDate,
 ) {
   constructor(
-      model: PublishedReportModel
+      model: PublishedReportModel,
   ) : this(
       achievements = model.achievements,
       additionalComments = model.additionalComments,

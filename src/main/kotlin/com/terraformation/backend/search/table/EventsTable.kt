@@ -56,7 +56,7 @@ class EventsTable(tables: SearchTables) : SearchTable() {
               .join(PROJECTS)
               .on(EVENT_PROJECTS.PROJECT_ID.eq(PROJECTS.ID))
               .where(EVENT_PROJECTS.EVENT_ID.eq(table.column(EVENTS.ID)))
-              .and(PROJECTS.ORGANIZATION_ID.`in`(currentUser().organizationRoles.keys))
+              .and(PROJECTS.ORGANIZATION_ID.`in`(currentUser().organizationRoles.keys)),
       )
     }
   }
@@ -68,6 +68,6 @@ class EventsTable(tables: SearchTables) : SearchTable() {
           DSL.selectOne()
               .from(EVENT_PROJECTS)
               .where(EVENT_PROJECTS.PROJECT_ID.eq(projectsTable.column(PROJECTS.ID)))
-              .and(EVENT_PROJECTS.EVENT_ID.eq(eventsTable.column(EVENTS.ID)))
+              .and(EVENT_PROJECTS.EVENT_ID.eq(eventsTable.column(EVENTS.ID))),
       )
 }

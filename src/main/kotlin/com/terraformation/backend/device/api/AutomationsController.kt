@@ -49,7 +49,7 @@ class AutomationsController(
   @Operation(summary = "Creates a new automation for a device or facility.")
   @PostMapping
   fun createAutomation(
-      @RequestBody payload: CreateAutomationRequestPayload
+      @RequestBody payload: CreateAutomationRequestPayload,
   ): CreateAutomationResponsePayload {
     val automationId =
         automationStore.create(
@@ -100,7 +100,7 @@ data class AutomationPayload(
     val settings: ArbitraryJsonObject?,
 ) {
   constructor(
-      model: AutomationModel
+      model: AutomationModel,
   ) : this(
       model.id,
       model.facilityId,

@@ -155,7 +155,7 @@ class VoteStore(
                         DSL.value(currentUserId),
                         DSL.value(now),
                     )
-                    .from(DEFAULT_VOTERS)
+                    .from(DEFAULT_VOTERS),
             )
             .onConflict()
             .doNothing()

@@ -425,8 +425,8 @@ class ObservationStoreUpdateMonitoringSpeciesTest : DatabaseTest(), RunsAsDataba
                   listOf(
                       2 to percent(stratum1Live, stratum1Density),
                       1 to percent(stratum2Live, stratum2Density),
-                  )
-              )
+                  ),
+              ),
           )
           species(
               0,
@@ -461,7 +461,7 @@ class ObservationStoreUpdateMonitoringSpeciesTest : DatabaseTest(), RunsAsDataba
                         densities[112][1] +
                         densities[211][0] +
                         densities[211][1],
-                )
+                ),
             )
             species(
                 0,
@@ -486,7 +486,7 @@ class ObservationStoreUpdateMonitoringSpeciesTest : DatabaseTest(), RunsAsDataba
                   percent(
                       obsLive[111][0] + obsLive[111][1] + obsLive[112][0] + obsLive[112][1],
                       densities[111][0] + densities[111][1] + densities[112][0] + densities[112][1],
-                  )
+                  ),
               )
               species(
                   0,
@@ -511,7 +511,7 @@ class ObservationStoreUpdateMonitoringSpeciesTest : DatabaseTest(), RunsAsDataba
                     percent(
                         obsLive[111][0] + obsLive[111][1],
                         densities[111][0] + densities[111][1],
-                    )
+                    ),
                 )
                 species(
                     0,
@@ -529,7 +529,7 @@ class ObservationStoreUpdateMonitoringSpeciesTest : DatabaseTest(), RunsAsDataba
                     percent(
                         obsLive[112][0] + obsLive[112][1],
                         densities[112][0] + densities[112][1],
-                    )
+                    ),
                 )
                 species(
                     0,
@@ -548,7 +548,7 @@ class ObservationStoreUpdateMonitoringSpeciesTest : DatabaseTest(), RunsAsDataba
                   percent(
                       obsLive[211][0] + obsLive[211][1],
                       densities[211][0] + densities[211][1],
-                  )
+                  ),
               )
               species(
                   0,
@@ -565,7 +565,7 @@ class ObservationStoreUpdateMonitoringSpeciesTest : DatabaseTest(), RunsAsDataba
                     percent(
                         obsLive[211][0] + obsLive[211][1],
                         densities[211][0] + densities[211][1],
-                    )
+                    ),
                 )
                 species(
                     0,
@@ -582,7 +582,7 @@ class ObservationStoreUpdateMonitoringSpeciesTest : DatabaseTest(), RunsAsDataba
           }
           stratum(2) {
             survivalRate(
-                percent(obsLive[311][0] + obsLive[311][1], densities[311][0] + densities[311][1])
+                percent(obsLive[311][0] + obsLive[311][1], densities[311][0] + densities[311][1]),
             )
             species(0, survivalRate = percent(obsLive[311][0], densities[311][0]))
             species(1, survivalRate = percent(obsLive[311][1], densities[311][1]))
@@ -591,7 +591,7 @@ class ObservationStoreUpdateMonitoringSpeciesTest : DatabaseTest(), RunsAsDataba
                   percent(
                       obsLive[311][0] + obsLive[311][1],
                       densities[311][0] + densities[311][1],
-                  )
+                  ),
               )
               species(0, survivalRate = percent(obsLive[311][0], densities[311][0]))
               species(1, survivalRate = percent(obsLive[311][1], densities[311][1]))
@@ -600,7 +600,7 @@ class ObservationStoreUpdateMonitoringSpeciesTest : DatabaseTest(), RunsAsDataba
                     percent(
                         obsLive[311][0] + obsLive[311][1],
                         densities[311][0] + densities[311][1],
-                    )
+                    ),
                 )
                 species(0, survivalRate = percent(obsLive[311][0], densities[311][0]))
                 species(1, survivalRate = percent(obsLive[311][1], densities[311][1]))
@@ -632,7 +632,7 @@ class ObservationStoreUpdateMonitoringSpeciesTest : DatabaseTest(), RunsAsDataba
               plantingSiteId = plantingSiteId,
               speciesId = speciesIds[0]!!,
               speciesName = null,
-          )
+          ),
       )
     }
   }
@@ -788,7 +788,7 @@ class ObservationStoreUpdateMonitoringSpeciesTest : DatabaseTest(), RunsAsDataba
           survivalRate(percent(obsLive[1][111] + obsLive[2][121], densities[111] + densities[121]))
           stratum(1) {
             survivalRate(
-                percent(obsLive[1][111] + obsLive[2][121], densities[111] + densities[121])
+                percent(obsLive[1][111] + obsLive[2][121], densities[111] + densities[121]),
             )
             substratum(12) {
               survivalRate(percent(obsLive[2][121], densities[121]))
@@ -1068,7 +1068,7 @@ class ObservationStoreUpdateMonitoringSpeciesTest : DatabaseTest(), RunsAsDataba
   @ParameterizedTest
   @ValueSource(booleans = [true, false])
   fun `edits to temporary plot observation data only affect aggregated survival rates if enabled for site`(
-      survivalRateIncludesTempPlots: Boolean
+      survivalRateIncludesTempPlots: Boolean,
   ) {
     scenario {
       siteCreated(survivalRateIncludesTempPlots = survivalRateIncludesTempPlots) {
@@ -1115,14 +1115,14 @@ class ObservationStoreUpdateMonitoringSpeciesTest : DatabaseTest(), RunsAsDataba
               percent(
                   obsLive[1][1] + obsLive[1][2] + obsLive[1][3],
                   densities[1] + densities[2] + densities[3],
-              )
+              ),
           )
           stratum(1) {
             survivalRate(
                 percent(
                     obsLive[1][1] + obsLive[1][2] + obsLive[1][3],
                     densities[1] + densities[2] + densities[3],
-                )
+                ),
             )
             substratum(1) {
               survivalRate(percent(obsLive[1][1] + obsLive[1][2], densities[1] + densities[2]))
@@ -1148,14 +1148,14 @@ class ObservationStoreUpdateMonitoringSpeciesTest : DatabaseTest(), RunsAsDataba
               percent(
                   obsLive[1][1] + obsLive[1][2] + obsLive[2][3],
                   densities[1] + densities[2] + densities[3],
-              )
+              ),
           )
           stratum(1) {
             survivalRate(
                 percent(
                     obsLive[1][1] + obsLive[1][2] + obsLive[2][3],
                     densities[1] + densities[2] + densities[3],
-                )
+                ),
             )
             noResultForSubstratum(1)
             substratum(2) {

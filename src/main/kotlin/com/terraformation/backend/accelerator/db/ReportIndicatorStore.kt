@@ -87,7 +87,7 @@ class ReportIndicatorStore(
                         DSL.value(model.notes),
                         DSL.value(model.primaryDataSource),
                     )
-                    .from(PROJECT_REPORT_CONFIGS)
+                    .from(PROJECT_REPORT_CONFIGS),
             )
             .onConflictDoNothing()
             .execute()
@@ -214,7 +214,7 @@ class ReportIndicatorStore(
   }
 
   fun fetchAutoCalculatedIndicatorsForProject(
-      projectId: ProjectId
+      projectId: ProjectId,
   ): List<ProjectAutoCalculatedIndicatorModel> {
     requirePermissions { readProjectIndicators(projectId) }
 

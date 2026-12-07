@@ -112,7 +112,7 @@ class ObservationResultsInvalidatorTest : DatabaseTest(), RunsAsUser {
     @ParameterizedTest
     @EnumSource(ObservationType::class)
     fun `inserts placeholder rows for applicable levels when no results exist`(
-        type: ObservationType
+        type: ObservationType,
     ) {
       val observationId = insertCompletedObservation(1, plotIdA, observationType = type)
       val siteResultsBefore = dslContext.fetch(OBSERVATION_SITE_RESULTS)
@@ -130,7 +130,7 @@ class ObservationResultsInvalidatorTest : DatabaseTest(), RunsAsUser {
               totalExisting = 0,
               permanentLive = 0,
               needsRecalculation = true,
-          )
+          ),
       )
       assertTableEquals(
           ObservationSubstratumResultsRecord(
@@ -142,7 +142,7 @@ class ObservationResultsInvalidatorTest : DatabaseTest(), RunsAsUser {
               totalExisting = 0,
               permanentLive = 0,
               needsRecalculation = true,
-          )
+          ),
       )
       assertTableEquals(
           ObservationStratumResultsRecord(
@@ -154,7 +154,7 @@ class ObservationResultsInvalidatorTest : DatabaseTest(), RunsAsUser {
               totalExisting = 0,
               permanentLive = 0,
               needsRecalculation = true,
-          )
+          ),
       )
       if (type == ObservationType.BaselineSurvey) {
         assertTableEquals(OBSERVATION_SITE_RESULTS, siteResultsBefore)
@@ -169,7 +169,7 @@ class ObservationResultsInvalidatorTest : DatabaseTest(), RunsAsUser {
                 totalExisting = 0,
                 permanentLive = 0,
                 needsRecalculation = true,
-            )
+            ),
         )
       }
     }
@@ -476,16 +476,16 @@ class ObservationResultsInvalidatorTest : DatabaseTest(), RunsAsUser {
           SurvivalRateIncludesTempPlotsChangedEvent(
               changedFrom =
                   SurvivalRateIncludesTempPlotsChangedEventValues(
-                      survivalRateIncludesTempPlots = false
+                      survivalRateIncludesTempPlots = false,
                   ),
               changedTo =
                   SurvivalRateIncludesTempPlotsChangedEventValues(
-                      survivalRateIncludesTempPlots = true
+                      survivalRateIncludesTempPlots = true,
                   ),
               organizationId = inserted.organizationId,
               plantingSiteId = inserted.plantingSiteId,
               plantingSiteName = "planting site",
-          )
+          ),
       )
 
       assertFlagged(

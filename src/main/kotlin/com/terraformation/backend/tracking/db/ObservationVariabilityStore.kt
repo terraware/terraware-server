@@ -42,7 +42,7 @@ internal class ObservationVariabilityStore(private val dslContext: DSLContext) {
               DSL.select(DSL.coalesce(DSL.sum(TOTAL_LIVE), DSL.inline(BigDecimal.ZERO)))
                   .from(this)
                   .where(OBSERVATION_ID.eq(OBSERVATION_PLOTS.OBSERVATION_ID))
-                  .and(MONITORING_PLOT_ID.eq(OBSERVATION_PLOTS.MONITORING_PLOT_ID))
+                  .and(MONITORING_PLOT_ID.eq(OBSERVATION_PLOTS.MONITORING_PLOT_ID)),
           )
         }
 
@@ -75,14 +75,14 @@ internal class ObservationVariabilityStore(private val dslContext: DSLContext) {
             .on(
                 STRATUM_HISTORIES.STABLE_ID.eq(plotStratum.STABLE_ID),
                 STRATUM_HISTORIES.PLANTING_SITE_HISTORY_ID.eq(
-                    OBSERVATIONS.PLANTING_SITE_HISTORY_ID
+                    OBSERVATIONS.PLANTING_SITE_HISTORY_ID,
                 ),
             )
             .leftJoin(STRATUM_PLOT_SELECTION_PARAMETERS)
             .on(
                 STRATUM_PLOT_SELECTION_PARAMETERS.STRATUM_ID.eq(STRATUM_HISTORIES.STRATUM_ID),
                 STRATUM_PLOT_SELECTION_PARAMETERS.OBSERVATION_TYPE_ID.eq(
-                    ObservationType.Monitoring
+                    ObservationType.Monitoring,
                 ),
             )
             .where(OBSERVATIONS.ID.eq(observationId))

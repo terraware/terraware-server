@@ -307,7 +307,7 @@ interface TerrawareUser : Principal, UserDetails {
   fun canDeleteOrganizationMedia(organizationId: OrganizationId): Boolean = defaultPermission
 
   fun canDeleteParticipantProjectSpecies(
-      participantProjectSpeciesId: ParticipantProjectSpeciesId
+      participantProjectSpeciesId: ParticipantProjectSpeciesId,
   ): Boolean = defaultPermission
 
   fun canDeletePlantingSeason(plantingSeasonId: PlantingSeasonId): Boolean = defaultPermission
@@ -455,7 +455,7 @@ interface TerrawareUser : Principal, UserDetails {
       defaultPermission
 
   fun canReadParticipantProjectSpecies(
-      participantProjectSpeciesId: ParticipantProjectSpeciesId
+      participantProjectSpeciesId: ParticipantProjectSpeciesId,
   ): Boolean = defaultPermission
 
   fun canReadPlanting(plantingId: PlantingId): Boolean = defaultPermission
@@ -619,7 +619,7 @@ interface TerrawareUser : Principal, UserDetails {
   fun canUpdateOrganizationMedia(organizationId: OrganizationId): Boolean = defaultPermission
 
   fun canUpdateParticipantProjectSpecies(
-      participantProjectSpeciesId: ParticipantProjectSpeciesId
+      participantProjectSpeciesId: ParticipantProjectSpeciesId,
   ): Boolean = defaultPermission
 
   fun canUpdatePlantingSeason(plantingSeasonId: PlantingSeasonId): Boolean = defaultPermission

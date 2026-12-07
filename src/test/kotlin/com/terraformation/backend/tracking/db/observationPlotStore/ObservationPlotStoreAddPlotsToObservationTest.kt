@@ -47,7 +47,7 @@ class ObservationPlotStoreAddPlotsToObservationTest : BaseObservationPlotStoreTe
                 plantingSiteId = plantingSiteId,
                 plotNumber = 2,
             ),
-        )
+        ),
     )
   }
 

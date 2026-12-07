@@ -246,7 +246,7 @@ internal class OrganizationStoreTest : DatabaseTest(), RunsAsUser {
                 countryCode = "us",
                 countrySubdivisionCode = "us-hi",
                 name = "Test Org",
-            )
+            ),
         )
     val row = organizationsDao.fetchOneById(createdModel.id)!!
 
@@ -272,7 +272,7 @@ internal class OrganizationStoreTest : DatabaseTest(), RunsAsUser {
   fun `createWithAdmin rejects invalid country subdivision codes`() {
     assertThrows<IllegalArgumentException> {
       store.createWithAdmin(
-          OrganizationsRow(countryCode = "US", countrySubdivisionCode = "US-XX", name = "Test Org")
+          OrganizationsRow(countryCode = "US", countrySubdivisionCode = "US-XX", name = "Test Org"),
       )
     }
   }
@@ -281,7 +281,7 @@ internal class OrganizationStoreTest : DatabaseTest(), RunsAsUser {
   fun `createWithAdmin rejects mismatched country and subdivision codes`() {
     assertThrows<IllegalArgumentException> {
       store.createWithAdmin(
-          OrganizationsRow(countryCode = "GB", countrySubdivisionCode = "US-HI", name = "Test Org")
+          OrganizationsRow(countryCode = "GB", countrySubdivisionCode = "US-HI", name = "Test Org"),
       )
     }
   }
@@ -317,7 +317,7 @@ internal class OrganizationStoreTest : DatabaseTest(), RunsAsUser {
                 organizationId = createdModel.id,
                 managedLocationTypeId = ManagedLocationType.SeedBank,
             ),
-        )
+        ),
     )
   }
 
@@ -436,7 +436,7 @@ internal class OrganizationStoreTest : DatabaseTest(), RunsAsUser {
                 changedTo = OrganizationRenamedEventValues(name = "New Name"),
                 organizationId = organizationId,
             ),
-        )
+        ),
     )
   }
 
@@ -449,7 +449,7 @@ internal class OrganizationStoreTest : DatabaseTest(), RunsAsUser {
 
     store.update(organizationId) { it.copy(timeZone = newTimeZone) }
     publisher.assertEventPublished(
-        OrganizationTimeZoneChangedEvent(organizationId, null, newTimeZone)
+        OrganizationTimeZoneChangedEvent(organizationId, null, newTimeZone),
     )
   }
 
@@ -513,7 +513,7 @@ internal class OrganizationStoreTest : DatabaseTest(), RunsAsUser {
             clock.instant(),
             organizationId,
             Role.Contributor,
-        )
+        ),
     )
 
     val actual = store.fetchUsers(organizationId)
@@ -551,7 +551,7 @@ internal class OrganizationStoreTest : DatabaseTest(), RunsAsUser {
                 clock.instant(),
                 organizationId,
                 Role.Contributor,
-            )
+            ),
         )
 
     val expected = listOf(model)
@@ -817,7 +817,7 @@ internal class OrganizationStoreTest : DatabaseTest(), RunsAsUser {
   fun `setUserRole throws exception when setting new role as Terraformation Contact for non-terraformation email`() {
     val owner =
         configureUser(
-            organizationUserModel(email = "user@nonterraformation.com", role = Role.Owner)
+            organizationUserModel(email = "user@nonterraformation.com", role = Role.Owner),
         )
 
     every { user.canAddTerraformationContact(organizationId) } returns true
@@ -922,7 +922,7 @@ internal class OrganizationStoreTest : DatabaseTest(), RunsAsUser {
                 organizationId = createdModel.id,
                 managedLocationTypeId = ManagedLocationType.SeedBank,
             ),
-        )
+        ),
     )
 
     store.delete(createdModel.id)
@@ -947,14 +947,14 @@ internal class OrganizationStoreTest : DatabaseTest(), RunsAsUser {
           countrySubdivisionCode = null
           modifiedBy = user.userId
           modifiedTime = clock.instant
-        }
+        },
     )
     publisher.assertEventPublished(
         OrganizationLocationUpdatedEvent(
             botanicalCountryCode = botanicalCode,
             countryCode = "AU",
             organizationId = inserted.organizationId,
-        )
+        ),
     )
   }
 
@@ -980,14 +980,14 @@ internal class OrganizationStoreTest : DatabaseTest(), RunsAsUser {
           botanicalCountryCode = null
           countryCode = null
           countrySubdivisionCode = null
-        }
+        },
     )
     publisher.assertEventPublished(
         OrganizationLocationUpdatedEvent(
             botanicalCountryCode = null,
             countryCode = null,
             organizationId = inserted.organizationId,
-        )
+        ),
     )
   }
 

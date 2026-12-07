@@ -78,13 +78,13 @@ data class WithdrawalModel<ID : WithdrawalId?>(
             purpose != WithdrawalPurpose.Undo
     ) {
       throw IllegalArgumentException(
-          "Planting season may only be specified for out-plant or undo withdrawals"
+          "Planting season may only be specified for out-plant or undo withdrawals",
       )
     }
 
     if (scheduledPlantingDateRequestId != null && plantingSeasonId == null) {
       throw IllegalArgumentException(
-          "Must specify planting season ID if planting date request ID is specified"
+          "Must specify planting season ID if planting date request ID is specified",
       )
     }
   }

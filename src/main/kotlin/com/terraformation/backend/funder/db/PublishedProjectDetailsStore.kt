@@ -80,7 +80,7 @@ class PublishedProjectDetailsStore(
           val progressField =
               DSL.if_(
                   PUBLISHED_REPORT_AUTO_CALCULATED_INDICATORS.AUTO_CALCULATED_INDICATOR_ID.eq(
-                      AutoCalculatedIndicator.SpeciesPlanted
+                      AutoCalculatedIndicator.SpeciesPlanted,
                   ),
                   DSL.max(PUBLISHED_REPORT_AUTO_CALCULATED_INDICATORS.VALUE),
                   DSL.sum(PUBLISHED_REPORT_AUTO_CALCULATED_INDICATORS.VALUE)
@@ -92,14 +92,14 @@ class PublishedProjectDetailsStore(
               .join(PUBLISHED_REPORTS)
               .on(
                   PUBLISHED_REPORT_AUTO_CALCULATED_INDICATORS.REPORT_ID.eq(
-                      PUBLISHED_REPORTS.REPORT_ID
-                  )
+                      PUBLISHED_REPORTS.REPORT_ID,
+                  ),
               )
               .where(PUBLISHED_REPORTS.PROJECT_ID.eq(projectId))
               .and(
                   PUBLISHED_REPORT_AUTO_CALCULATED_INDICATORS.AUTO_CALCULATED_INDICATOR_ID.`in`(
-                      TRACKED_ACCUMULATED_INDICATORS
-                  )
+                      TRACKED_ACCUMULATED_INDICATORS,
+                  ),
               )
               .groupBy(PUBLISHED_REPORT_AUTO_CALCULATED_INDICATORS.AUTO_CALCULATED_INDICATOR_ID)
               .orderBy(PUBLISHED_REPORT_AUTO_CALCULATED_INDICATORS.AUTO_CALCULATED_INDICATOR_ID)

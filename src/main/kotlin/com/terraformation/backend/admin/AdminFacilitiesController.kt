@@ -89,7 +89,7 @@ class AdminFacilitiesController(
     }
 
     facilityStore.create(
-        NewFacilityModel(name = name, organizationId = organizationId, type = type)
+        NewFacilityModel(name = name, organizationId = organizationId, type = type),
     )
 
     redirectAttributes.successMessage = "Facility created."
@@ -121,7 +121,7 @@ class AdminFacilitiesController(
             description = description?.ifEmpty { null },
             type = type,
             maxIdleMinutes = maxIdleMinutes,
-        )
+        ),
     )
 
     if (connectionState != existing.connectionState) {
@@ -150,7 +150,7 @@ class AdminFacilitiesController(
 
     try {
       publisher.publishEvent(
-          FacilityAlertRequestedEvent(facilityId, subject, body, currentUser().userId)
+          FacilityAlertRequestedEvent(facilityId, subject, body, currentUser().userId),
       )
 
       redirectAttributes.successMessage =

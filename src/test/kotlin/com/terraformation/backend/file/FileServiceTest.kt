@@ -181,7 +181,7 @@ class FileServiceTest : DatabaseTest(), RunsAsUser {
               createdTime = uploadedTime,
               modifiedBy = user.userId,
               modifiedTime = uploadedTime,
-          )
+          ),
       )
 
       assertTrue(Files.exists(photoPath), "Photo file $photoPath exists")
@@ -221,7 +221,7 @@ class FileServiceTest : DatabaseTest(), RunsAsUser {
               createdTime = uploadedTime,
               modifiedBy = user.userId,
               modifiedTime = uploadedTime,
-          )
+          ),
       )
     }
 
@@ -466,7 +466,13 @@ class FileServiceTest : DatabaseTest(), RunsAsUser {
           ) {}
 
       dslContext.batchInsert(
-          FileAccessTokensRecord("token", fileIdToDelete, user.userId, Instant.EPOCH, Instant.EPOCH)
+          FileAccessTokensRecord(
+              "token",
+              fileIdToDelete,
+              user.userId,
+              Instant.EPOCH,
+              Instant.EPOCH,
+          ),
       )
 
       val urlToDelete = filesDao.fetchOneById(fileIdToDelete)!!.storageUrl!!
@@ -503,7 +509,7 @@ class FileServiceTest : DatabaseTest(), RunsAsUser {
               batchTypeId = FileBatchType.Splat,
               createdBy = currentUser().userId,
               createdTime = clock.instant,
-          )
+          ),
       )
     }
   }
@@ -566,7 +572,7 @@ class FileServiceTest : DatabaseTest(), RunsAsUser {
               expiresTime = clock.instant + expiration,
               fileId = fileId,
               token = token,
-          )
+          ),
       )
     }
 

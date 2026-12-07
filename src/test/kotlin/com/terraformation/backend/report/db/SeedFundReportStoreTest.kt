@@ -404,7 +404,7 @@ class SeedFundReportStoreTest : DatabaseTest(), RunsAsUser {
                           operationStartedDateEditable = true,
                           totalSeedsStored = 123L,
                           workers = SeedFundReportBodyModelV1.Workers(1, 2, 3),
-                      )
+                      ),
                   ),
           )
 
@@ -687,7 +687,7 @@ class SeedFundReportStoreTest : DatabaseTest(), RunsAsUser {
                           projectId = projectId,
                           isConfigured = false,
                           isEnabled = true,
-                      )
+                      ),
                   ),
           ),
           store.fetchSettingsByOrganization(organizationId),
@@ -765,7 +765,7 @@ class SeedFundReportStoreTest : DatabaseTest(), RunsAsUser {
       organizationReportSettingsDao.update(
           organizationReportSettingsDao
               .fetchOneByOrganizationId(organizationId)!!
-              .copy(isEnabled = true)
+              .copy(isEnabled = true),
       )
 
       assertEquals(
@@ -857,9 +857,9 @@ class SeedFundReportStoreTest : DatabaseTest(), RunsAsUser {
                         SeedFundReportProjectSettingsModel(
                             projectId = otherProjectId,
                             isEnabled = true,
-                        )
+                        ),
                     ),
-            )
+            ),
         )
       }
     }
@@ -875,7 +875,7 @@ class SeedFundReportStoreTest : DatabaseTest(), RunsAsUser {
                 organizationId = organizationId,
                 organizationEnabled = true,
                 projects = emptyList(),
-            )
+            ),
         )
       }
     }

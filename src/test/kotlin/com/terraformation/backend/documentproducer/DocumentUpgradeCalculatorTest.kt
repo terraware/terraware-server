@@ -111,7 +111,7 @@ class DocumentUpgradeCalculatorTest : DatabaseTest(), RunsAsUser {
     val newVariableId =
         insertVariableManifestEntry(
             insertTextVariable(
-                insertVariable(type = VariableType.Text, replacesVariableId = oldVariableId)
+                insertVariable(type = VariableType.Text, replacesVariableId = oldVariableId),
             ),
             manifestId = newManifestId,
         )
@@ -126,7 +126,7 @@ class DocumentUpgradeCalculatorTest : DatabaseTest(), RunsAsUser {
   fun `appends valid list items in same order as original list`() {
     val oldVariableId =
         insertVariableManifestEntry(
-            insertNumberVariable(insertVariable(type = VariableType.Number, isList = true))
+            insertNumberVariable(insertVariable(type = VariableType.Number, isList = true)),
         )
 
     insertValue(variableId = oldVariableId, listPosition = 0, numberValue = BigDecimal(0))
@@ -151,16 +151,16 @@ class DocumentUpgradeCalculatorTest : DatabaseTest(), RunsAsUser {
     assertEquals(
         listOf(
             AppendValueOperation(
-                NewNumberValue(newValueProps(newVariableId, listPosition = 0), BigDecimal(0))
+                NewNumberValue(newValueProps(newVariableId, listPosition = 0), BigDecimal(0)),
             ),
             AppendValueOperation(
-                NewNumberValue(newValueProps(newVariableId, listPosition = 1), BigDecimal(1))
+                NewNumberValue(newValueProps(newVariableId, listPosition = 1), BigDecimal(1)),
             ),
             // List position is preserved across value conversion, so we expect to skip position 2
             // here; it is ignored by append operations so this won't result in a hole in the final
             // result.
             AppendValueOperation(
-                NewNumberValue(newValueProps(newVariableId, listPosition = 3), BigDecimal(3))
+                NewNumberValue(newValueProps(newVariableId, listPosition = 3), BigDecimal(3)),
             ),
         ),
         calculateOperations(newManifestId),
@@ -174,8 +174,8 @@ class DocumentUpgradeCalculatorTest : DatabaseTest(), RunsAsUser {
     val firstSectionVariableId =
         insertVariableManifestEntry(
             insertSectionVariable(
-                insertVariable(name = "Title Section", type = VariableType.Section)
-            )
+                insertVariable(name = "Title Section", type = VariableType.Section),
+            ),
         )
 
     // A project document is created for the manifest
@@ -195,7 +195,7 @@ class DocumentUpgradeCalculatorTest : DatabaseTest(), RunsAsUser {
 
     val secondSectionVariableId =
         insertSectionVariable(
-            insertVariable(name = "Subtitle Section", type = VariableType.Section)
+            insertVariable(name = "Subtitle Section", type = VariableType.Section),
         )
     insertDefaultSectionValue(
         textValue = "This new section has default text",
@@ -218,8 +218,8 @@ class DocumentUpgradeCalculatorTest : DatabaseTest(), RunsAsUser {
                         null,
                     ),
                     SectionValueText("This new section has default text"),
-                )
-            )
+                ),
+            ),
         )
 
     assertEquals(expected, actual)
@@ -243,7 +243,7 @@ class DocumentUpgradeCalculatorTest : DatabaseTest(), RunsAsUser {
     val newTableVariableId =
         insertVariableManifestEntry(
             insertTableVariable(
-                insertVariable(type = VariableType.Table, replacesVariableId = oldTableVariableId)
+                insertVariable(type = VariableType.Table, replacesVariableId = oldTableVariableId),
             ),
             manifestId = newManifestId,
         )
@@ -293,7 +293,7 @@ class DocumentUpgradeCalculatorTest : DatabaseTest(), RunsAsUser {
                 NewNumberValue(
                     newValueProps(newTableUpdatedColumnId, citation = "citation"),
                     BigDecimal(50),
-                )
+                ),
             ),
             // Delete value from deleted column
             DeleteValueOperation(inserted.projectId, oldRowVal1Col2),
@@ -373,7 +373,7 @@ class DocumentUpgradeCalculatorTest : DatabaseTest(), RunsAsUser {
                         VariableUsageType.Injection,
                         VariableInjectionDisplayStyle.Block,
                     ),
-                )
+                ),
             ),
         )
 
@@ -398,7 +398,7 @@ class DocumentUpgradeCalculatorTest : DatabaseTest(), RunsAsUser {
                 insertVariable(
                     type = VariableType.Section,
                     replacesVariableId = parentSectionVariableId,
-                )
+                ),
             ),
             manifestId = newManifestId,
         )
@@ -433,7 +433,7 @@ class DocumentUpgradeCalculatorTest : DatabaseTest(), RunsAsUser {
                         null,
                     ),
                     SectionValueText("some text"),
-                )
+                ),
             ),
             DeleteValueOperation(inserted.projectId, sectionValueId),
         ),

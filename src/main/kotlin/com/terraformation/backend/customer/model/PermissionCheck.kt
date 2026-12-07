@@ -106,7 +106,7 @@ abstract class PermissionCheck {
    * other words, this is the stack trace of the code that invoked the permission check.
    */
   private fun removePermissionCheckFrames(
-      stack: List<StackWalker.StackFrame>
+      stack: List<StackWalker.StackFrame>,
   ): List<StackWalker.StackFrame> {
     val lastPermissionCheckIndex = stack.indexOfLast { frame ->
       frame.className.endsWith("PermissionRequirements") ||

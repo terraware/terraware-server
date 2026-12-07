@@ -27,7 +27,7 @@ class ObservationStoreSubstratumDependenciesTest : ObservationScenarioTest() {
                 gpsCoordinates = point(1),
                 speciesId = speciesId,
                 statusId = RecordedPlantStatus.Live,
-            )
+            ),
         )
   }
 

@@ -10,7 +10,7 @@ data class GbifVernacularNameModel(
     val language: String?,
 ) {
   constructor(
-      record: Record
+      record: Record,
   ) : this(
       record[GBIF_VERNACULAR_NAMES.VERNACULAR_NAME]
           ?: throw IllegalArgumentException("Name must be non-null"),

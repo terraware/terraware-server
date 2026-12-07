@@ -64,7 +64,7 @@ data class PlantingSiteModel<
 ) {
   /** Returns the stratum that contains a monitoring plot, or null if the plot wasn't found. */
   fun findStratumWithMonitoringPlot(
-      monitoringPlotId: MonitoringPlotId
+      monitoringPlotId: MonitoringPlotId,
   ): StratumModel<SID, SSID, TIMESTAMP>? {
     return strata.firstOrNull { stratum ->
       stratum.findSubstratumWithMonitoringPlot(monitoringPlotId) != null
@@ -103,7 +103,7 @@ data class PlantingSiteModel<
                 PlantingSiteValidationFailure.stratumBoundaryOverlaps(
                     setOf(otherStratum.name),
                     stratum.name,
-                )
+                ),
             )
           }
         }

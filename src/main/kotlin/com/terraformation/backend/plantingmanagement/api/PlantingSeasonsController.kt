@@ -45,7 +45,7 @@ class PlantingSeasonsController(
   )
   @PostMapping
   fun createPlantingSeason(
-      @RequestBody payload: CreatePlantingSeasonRequestPayload
+      @RequestBody payload: CreatePlantingSeasonRequestPayload,
   ): CreatePlantingSeasonResponsePayload {
     payload.validate()
     val plantingSeasonId = plantingSeasonService.create(payload.toModel())
@@ -115,7 +115,7 @@ class PlantingSeasonsController(
         else if (organizationId != null) plantingSeasonStore.fetchList(organizationId)
         else {
           throw IllegalArgumentException(
-              "Either plantingSiteId or organizationId must be specified"
+              "Either plantingSiteId or organizationId must be specified",
           )
         }
 
@@ -137,7 +137,7 @@ data class CreatePlantingSeasonRequestPayload(
     @Schema(
         description =
             "Initial species targets for the new season. May not be specified if " +
-                "fromPlantingSeasonId is specified."
+                "fromPlantingSeasonId is specified.",
     )
     val speciesTargets: List<SpeciesTargetPayload>? = null,
     val startDate: LocalDate,
@@ -189,7 +189,7 @@ data class PlantingSeasonPayload(
     val status: PlantingSeasonStatus,
 ) {
   constructor(
-      model: ExistingPlantingSeasonModel
+      model: ExistingPlantingSeasonModel,
   ) : this(
       endDate = model.endDate,
       id = model.id,

@@ -30,9 +30,9 @@ class SimpleUserStore(private val dslContext: DSLContext, private val messages: 
                     .where(ORGANIZATION_USERS.USER_ID.eq(ID))
                     .and(
                         ORGANIZATION_USERS.ORGANIZATION_ID.`in`(
-                            currentUser().organizationRoles.keys
-                        )
-                    )
+                            currentUser().organizationRoles.keys,
+                        ),
+                    ),
             )
           }
 

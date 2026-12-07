@@ -55,7 +55,7 @@ class MonitoringPlotElevationScheduler(
                       mapboxService.getElevation(plot.boundary.centroid).toBigDecimal()
                     } catch (e: Exception) {
                       log.warn(
-                          "Failed to fetch elevation for monitoring plot ${plot.id}: ${e.message}"
+                          "Failed to fetch elevation for monitoring plot ${plot.id}: ${e.message}",
                       )
                       return@mapNotNull null
                     }

@@ -66,12 +66,12 @@ class SearchController(
                                                    { "operation": "and", "children": [
                                                        { "operation": "field", "field": "remainingUnits", "values": ["Seeds"] },
                                                        { "operation": "field", "field": "remainingQuantity", "type": "Range", "values": ["30", "40"] } ] } ] } ] } }""",
-                              )
-                          ]
-                  )
-              ]
+                              ),
+                          ],
+                  ),
+              ],
       )
-      payload: SearchRequestPayload
+      payload: SearchRequestPayload,
   ): SearchResponsePayload {
     val rootPrefix = resolvePrefix(payload.prefix)
     val count = if (payload.count > 0) payload.count else Int.MAX_VALUE
@@ -86,7 +86,7 @@ class SearchController(
             payload.getSearchSortFields(rootPrefix),
             payload.cursor,
             count,
-        )
+        ),
     )
   }
 
@@ -100,7 +100,7 @@ class SearchController(
     val rootPrefix = resolvePrefix(payload.prefix)
 
     return SearchCountResponsePayload(
-        searchService.searchCount(rootPrefix, payload.toSearchCriteria(rootPrefix))
+        searchService.searchCount(rootPrefix, payload.toSearchCriteria(rootPrefix)),
     )
   }
 
@@ -151,7 +151,7 @@ class SearchController(
   @Operation(summary = "Search for distinct values from data matching a set of search criteria.")
   @PostMapping("/values")
   fun searchDistinctValues(
-      @RequestBody payload: SearchRequestPayload
+      @RequestBody payload: SearchRequestPayload,
   ): SearchValuesResponsePayload {
     val rootPrefix = resolvePrefix(payload.prefix)
 
@@ -176,7 +176,7 @@ class SearchController(
                   )
               FieldValuesPayload(fetchResult.size > count, fetchResult)
             },
-        )
+        ),
     )
   }
 
@@ -195,7 +195,7 @@ class SearchController(
     payload.filters?.forEach { filter ->
       rootPrefix.relativeSublistPrefix(filter.prefix)
           ?: throw IllegalArgumentException(
-              "Filter prefix ${filter.prefix} is not a sublist of ${payload.prefix}"
+              "Filter prefix ${filter.prefix} is not a sublist of ${payload.prefix}",
           )
     }
   }
@@ -221,7 +221,7 @@ data class SearchRequestPayload(
                         "They may navigate the data hierarchy using '.' or '_' as delimiters.",
                 example =
                     """["processingStartDate","viabilityTests.seedsTested","facility_name"]""",
-            )
+            ),
     )
     override val fields: List<String>,
     @ArraySchema(
@@ -229,8 +229,8 @@ data class SearchRequestPayload(
             Schema(
                 description =
                     "How to sort the search results. This controls both the order of the " +
-                        "top-level results and the order of any lists of child objects."
-            )
+                        "top-level results and the order of any lists of child objects.",
+            ),
     )
     override val sortOrder: List<SearchSortOrderElement>? = null,
     @Schema(
@@ -279,7 +279,7 @@ data class SearchRequestPayload(
         description =
             "Starting point for search results. If present, a previous search will be continued " +
                 "from where it left off. This should be the value of the cursor that was " +
-                "returned in the response to a previous search."
+                "returned in the response to a previous search.",
     )
     val cursor: String? = null,
 ) : HasSearchFields, HasSearchNode, HasSortOrder, HasSearchCriteria

@@ -265,7 +265,7 @@ class ModuleEventStoreTest : DatabaseTest(), RunsAsUser {
                   createdTime = clock.instant,
                   modifiedBy = user.userId,
                   modifiedTime = clock.instant,
-              )
+              ),
           ),
           eventsDao.findAll(),
       )

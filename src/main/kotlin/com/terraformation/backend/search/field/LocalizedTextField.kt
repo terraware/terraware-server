@@ -61,7 +61,7 @@ class LocalizedTextField<T : Any>(
                     null
                   },
                   if (fieldNode.values.any { it == null }) databaseField.isNull else null,
-              )
+              ),
           )
       SearchFilterType.Partial ->
           throw IllegalArgumentException("Partial search not supported for localized text fields")

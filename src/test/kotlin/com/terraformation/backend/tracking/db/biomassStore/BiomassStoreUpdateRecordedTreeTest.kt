@@ -76,7 +76,7 @@ class BiomassStoreUpdateRecordedTreeTest : BaseBiomassStoreTest() {
             organizationId = inserted.organizationId,
             plantingSiteId = inserted.plantingSiteId,
             recordedTreeId = inserted.recordedTreeId,
-        )
+        ),
     )
   }
 
@@ -144,7 +144,7 @@ class BiomassStoreUpdateRecordedTreeTest : BaseBiomassStoreTest() {
             organizationId = inserted.organizationId,
             plantingSiteId = inserted.plantingSiteId,
             recordedTreeId = inserted.recordedTreeId,
-        )
+        ),
     )
 
     assertPlotResultsFlagged()

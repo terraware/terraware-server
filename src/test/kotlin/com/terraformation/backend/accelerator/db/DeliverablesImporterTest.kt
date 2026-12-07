@@ -133,7 +133,7 @@ class DeliverablesImporterTest : DatabaseTest(), RunsAsUser {
                   type = VariableType.Text,
                   stableId = stableId,
                   replacesVariableId = oldVariableId,
-              )
+              ),
           )
 
       val csv =

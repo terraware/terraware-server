@@ -50,7 +50,7 @@ class ValuesController(
       @Parameter(
           description =
               "If specified, only return values that belong to variables that are associated " +
-                  "to the given ID"
+                  "to the given ID",
       )
       @RequestParam
       deliverableId: DeliverableId? = null,
@@ -58,14 +58,14 @@ class ValuesController(
           description =
               "If specified, only return values with this ID or higher. Use this to poll for " +
                   "incremental updates to a document. Incremental results may include values of " +
-                  "type 'Deleted' in cases where, e.g., elements have been removed from a list."
+                  "type 'Deleted' in cases where, e.g., elements have been removed from a list.",
       )
       @RequestParam
       minValueId: VariableValueId? = null,
       @Parameter(
           description =
               "If specified, only return values with this ID or lower. Use this to retrieve " +
-                  "saved document versions."
+                  "saved document versions.",
       )
       @RequestParam
       maxValueId: VariableValueId? = null,
@@ -73,14 +73,14 @@ class ValuesController(
           description =
               "If specified, return the value of the variable with this stable ID. May be " +
                   "specified more than once to return values for multiple variables. Ignored if " +
-                  "variableId is specified."
+                  "variableId is specified.",
       )
       @RequestParam
       stableId: List<StableId>? = null,
       @Parameter(
           description =
               "If specified, return the value of this variable. May be specified more than once " +
-                  "to return values for multiple variables."
+                  "to return values for multiple variables.",
       )
       @RequestParam
       variableId: List<VariableId>? = null,
@@ -183,7 +183,7 @@ data class ListVariableValuesResponsePayload(
     @Schema(
         description =
             "The next unused value ID. You can pass this back to the endpoint as the minValueId " +
-                "parameter to poll for newly-updated values."
+                "parameter to poll for newly-updated values.",
     )
     val nextValueId: VariableValueId,
     @ArraySchema(
@@ -193,8 +193,8 @@ data class ListVariableValuesResponsePayload(
                     "Variable values organized by variable ID and table row. If you are getting " +
                         "incremental values (that is, you passed minValueId to the endpoint) " +
                         "this list may include values of type \"Deleted\" to indicate that " +
-                        "existing values were deleted and not replaced with new values."
-            )
+                        "existing values were deleted and not replaced with new values.",
+            ),
     )
     val values: List<ExistingVariableValuesPayload>,
 ) : SuccessResponsePayload
@@ -206,14 +206,14 @@ data class UpdateVariableValuesRequestPayload(
                 description =
                     "List of operations to perform on the document's values. The operations are " +
                         "applied in order, and atomically: if any of them fail, none of them " +
-                        "will be applied."
-            )
+                        "will be applied.",
+            ),
     )
     val operations: List<ValueOperationPayload>,
     @Schema(
         description =
             "Whether to update variable statuses. Defaults to true. Accelerator admins can " +
-                "bypass the status updates by setting the flag to false."
+                "bypass the status updates by setting the flag to false.",
     )
     val updateStatuses: Boolean? = true,
 ) {
@@ -227,7 +227,7 @@ data class UpdateVariableValuesRequestPayload(
                         "Append a new row to a table and include values for its columns. In this " +
                             "example, the table is variable ID 171 and it has two columns, a " +
                             "non-list text variable (172) and a date list (173). We will add two " +
-                            "values to the date list."
+                            "values to the date list.",
                     )
                     .value(
                         UpdateVariableValuesRequestPayload(
@@ -252,8 +252,8 @@ data class UpdateVariableValuesRequestPayload(
                                     variableId = VariableId(173),
                                     value = NewDateValuePayload(null, LocalDate.of(2023, 4, 19)),
                                 ),
-                            )
-                        )
+                            ),
+                        ),
                     ),
         )
   }

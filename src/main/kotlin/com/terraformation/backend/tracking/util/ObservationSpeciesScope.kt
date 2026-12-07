@@ -55,7 +55,7 @@ class ObservationSpeciesPlot(
   ) : this(plotId, DSL.select(DSL.inline(plotHistoryId, MONITORING_PLOT_HISTORIES.ID.dataType)))
 
   constructor(
-      plotId: MonitoringPlotId
+      plotId: MonitoringPlotId,
   ) : this(
       plotId,
       DSL.select(MONITORING_PLOT_HISTORIES.ID)
@@ -148,7 +148,7 @@ class ObservationSpeciesStratum(
 
   override val observedTotalsPlantingSiteTempCondition =
       OBSERVED_STRATUM_SPECIES_TOTALS.strata.plantingSites.SURVIVAL_RATE_INCLUDES_TEMP_PLOTS.eq(
-          true
+          true,
       )
 
   override val observedTotalsScopeField = OBSERVED_STRATUM_SPECIES_TOTALS.STRATUM_ID
@@ -164,12 +164,12 @@ class ObservationSpeciesStratum(
       STRATUM_T0_TEMP_DENSITIES.STRATUM_ID.`in`(
           DSL.select(STRATUM_HISTORIES.STRATUM_ID)
               .from(STRATUM_HISTORIES)
-              .where(STRATUM_HISTORIES.ID.`in`(stratumHistorySelect))
+              .where(STRATUM_HISTORIES.ID.`in`(stratumHistorySelect)),
       )
 
   override fun t0DensityCondition(permPlotsTable: ObservationPlots) =
       permPlotsTable.monitoringPlotHistories.substratumHistories.STRATUM_HISTORY_ID.`in`(
-          stratumHistorySelect
+          stratumHistorySelect,
       )
 }
 

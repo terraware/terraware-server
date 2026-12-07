@@ -48,7 +48,7 @@ class BatchPhotoService(
                   createdBy = currentUser().userId,
                   createdTime = clock.instant(),
                   fileId = fileId,
-              )
+              ),
           )
         }
 
@@ -116,7 +116,7 @@ class BatchPhotoService(
             DSL.selectOne()
                 .from(BATCH_PHOTOS)
                 .where(BATCH_PHOTOS.BATCH_ID.eq(batchId))
-                .and(BATCH_PHOTOS.FILE_ID.eq(fileId))
+                .and(BATCH_PHOTOS.FILE_ID.eq(fileId)),
         )
     if (!fileExists) {
       throw FileNotFoundException(fileId)

@@ -25,7 +25,7 @@ import org.jooq.impl.DSL
 @Named
 class OrganizationFeatureStore(private val dslContext: DSLContext) {
   fun listOrganizationFeatureProjects(
-      organizationId: OrganizationId
+      organizationId: OrganizationId,
   ): Map<OrganizationFeature, OrganizationFeatureModel> {
     requirePermissions { readOrganizationFeatures(organizationId) }
 
@@ -83,7 +83,7 @@ class OrganizationFeatureStore(private val dslContext: DSLContext) {
                   .from(APPLICATIONS)
                   .join(PROJECTS)
                   .on(PROJECTS.ID.eq(APPLICATIONS.PROJECT_ID))
-                  .where(PROJECTS.ORGANIZATION_ID.eq(ORGANIZATIONS.ID))
+                  .where(PROJECTS.ORGANIZATION_ID.eq(ORGANIZATIONS.ID)),
           )
           .convertFrom { result -> result.map { record -> record[PROJECTS.ID] }.toSet() }
 
@@ -105,8 +105,8 @@ class OrganizationFeatureStore(private val dslContext: DSLContext) {
                       MODULES.PHASE_ID.notIn(
                           AcceleratorPhase.PreScreen,
                           AcceleratorPhase.Application,
-                      )
-                  )
+                      ),
+                  ),
           )
           .convertFrom { result -> result.map { record -> record[PROJECTS.ID] }.toSet() }
 
@@ -116,7 +116,7 @@ class OrganizationFeatureStore(private val dslContext: DSLContext) {
                   .from(PROJECT_MODULES)
                   .join(PROJECTS)
                   .on(PROJECT_MODULES.PROJECT_ID.eq(PROJECTS.ID))
-                  .where(PROJECTS.ORGANIZATION_ID.eq(ORGANIZATIONS.ID))
+                  .where(PROJECTS.ORGANIZATION_ID.eq(ORGANIZATIONS.ID)),
           )
           .convertFrom { result -> result.map { record -> record[PROJECTS.ID] }.toSet() }
 
@@ -127,7 +127,7 @@ class OrganizationFeatureStore(private val dslContext: DSLContext) {
                   .join(PROJECTS)
                   .on(PROJECTS.ID.eq(REPORTS.PROJECT_ID))
                   .where(PROJECTS.ORGANIZATION_ID.eq(ORGANIZATIONS.ID))
-                  .and(REPORTS.STATUS_ID.notEqual(ReportStatus.NotNeeded))
+                  .and(REPORTS.STATUS_ID.notEqual(ReportStatus.NotNeeded)),
           )
           .convertFrom { result -> result.map { record -> record[PROJECTS.ID] }.toSet() }
 
@@ -137,7 +137,7 @@ class OrganizationFeatureStore(private val dslContext: DSLContext) {
                   .from(SEED_FUND_REPORTS)
                   .join(PROJECTS)
                   .on(PROJECTS.ID.eq(SEED_FUND_REPORTS.PROJECT_ID))
-                  .where(PROJECTS.ORGANIZATION_ID.eq(ORGANIZATIONS.ID))
+                  .where(PROJECTS.ORGANIZATION_ID.eq(ORGANIZATIONS.ID)),
           )
           .convertFrom { result -> result.map { record -> record[PROJECTS.ID] }.toSet() }
 
@@ -147,7 +147,7 @@ class OrganizationFeatureStore(private val dslContext: DSLContext) {
             DSL.selectOne()
                 .from(this)
                 .where(ORGANIZATION_ID.eq(ORGANIZATIONS.ID))
-                .and(INTERNAL_TAG_ID.eq(InternalTagId(4)))
+                .and(INTERNAL_TAG_ID.eq(InternalTagId(4))),
         )
       }
 }

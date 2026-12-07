@@ -66,7 +66,7 @@ class PublishedReportStore(
   }
 
   fun fetchPublishedReportsByIds(
-      reportIds: Collection<ReportId>
+      reportIds: Collection<ReportId>,
   ): Map<ReportId, PublishedReportModel> {
     reportIds.forEach { requirePermissions { readPublishedReport(it) } }
 
@@ -126,7 +126,7 @@ class PublishedReportStore(
               DSL.select(PUBLISHED_REPORT_ACHIEVEMENTS.ACHIEVEMENT)
                   .from(PUBLISHED_REPORT_ACHIEVEMENTS)
                   .where(PUBLISHED_REPORT_ACHIEVEMENTS.REPORT_ID.eq(PUBLISHED_REPORTS.REPORT_ID))
-                  .orderBy(PUBLISHED_REPORT_ACHIEVEMENTS.POSITION)
+                  .orderBy(PUBLISHED_REPORT_ACHIEVEMENTS.POSITION),
           )
           .convertFrom { result -> result.map { it[PUBLISHED_REPORT_ACHIEVEMENTS.ACHIEVEMENT]!! } }
 
@@ -138,7 +138,7 @@ class PublishedReportStore(
                   )
                   .from(PUBLISHED_REPORT_CHALLENGES)
                   .where(PUBLISHED_REPORT_CHALLENGES.REPORT_ID.eq(PUBLISHED_REPORTS.REPORT_ID))
-                  .orderBy(PUBLISHED_REPORT_CHALLENGES.POSITION)
+                  .orderBy(PUBLISHED_REPORT_CHALLENGES.POSITION),
           )
           .convertFrom { result ->
             result.map {
@@ -284,17 +284,17 @@ class PublishedReportStore(
                         .on(reportsForProgress.ID.eq(reportIdProgressField))
                         .where(
                             DSL.year(reportsForProgress.END_DATE)
-                                .eq(DSL.year(PUBLISHED_REPORTS.END_DATE))
+                                .eq(DSL.year(PUBLISHED_REPORTS.END_DATE)),
                         )
                         .and(reportsForProgress.PROJECT_ID.eq(PUBLISHED_REPORTS.PROJECT_ID))
                         .and(indicatorIdForProgress.eq(indicatorTableIdField))
                         .and(indicatorValueProgressField.isNotNull)
                         .and(
                             reportsForProgress.REPORT_QUARTER_ID.le(
-                                PUBLISHED_REPORTS.REPORT_QUARTER_ID
-                            )
+                                PUBLISHED_REPORTS.REPORT_QUARTER_ID,
+                            ),
                         )
-                        .orderBy(reportsForProgress.REPORT_QUARTER_ID)
+                        .orderBy(reportsForProgress.REPORT_QUARTER_ID),
                 )
                 .convertFrom { results ->
                   results.map { record ->
@@ -333,24 +333,24 @@ class PublishedReportStore(
                 .on(
                     publishedIndicatorIdField
                         .eq(indicatorTableIdField)
-                        .and(reportIdField.eq(PUBLISHED_REPORTS.REPORT_ID))
+                        .and(reportIdField.eq(PUBLISHED_REPORTS.REPORT_ID)),
                 )
                 .leftJoin(targetTable)
                 .on(
                     targetTableIndicatorIdField
                         .eq(indicatorTableIdField)
                         .and(targetProjectIdField.eq(PUBLISHED_REPORTS.PROJECT_ID))
-                        .and(targetYearField.eq(DSL.year(PUBLISHED_REPORTS.END_DATE)))
+                        .and(targetYearField.eq(DSL.year(PUBLISHED_REPORTS.END_DATE))),
                 )
                 .leftJoin(baselineTable)
                 .on(
                     baselineTableIndicatorIdField
                         .eq(indicatorTableIdField)
-                        .and(baselineProjectIdField.eq(PUBLISHED_REPORTS.PROJECT_ID))
+                        .and(baselineProjectIdField.eq(PUBLISHED_REPORTS.PROJECT_ID)),
                 )
                 .where(publishedIndicatorIdField.isNotNull)
                 .and(projectIdField.eq(PUBLISHED_REPORTS.PROJECT_ID))
-                .orderBy(indicatorReferenceField.asc().nullsLast(), indicatorTableIdField)
+                .orderBy(indicatorReferenceField.asc().nullsLast(), indicatorTableIdField),
         )
         .convertFrom { result ->
           result.map { record ->
@@ -390,7 +390,7 @@ class PublishedReportStore(
                   )
                   .from(PUBLISHED_REPORT_PHOTOS)
                   .where(PUBLISHED_REPORT_PHOTOS.REPORT_ID.eq(PUBLISHED_REPORTS.REPORT_ID))
-                  .orderBy(PUBLISHED_REPORT_PHOTOS.FILE_ID)
+                  .orderBy(PUBLISHED_REPORT_PHOTOS.FILE_ID),
           )
           .convertFrom { results -> results.map { ReportPhotoModel.ofPublished(it) } }
 

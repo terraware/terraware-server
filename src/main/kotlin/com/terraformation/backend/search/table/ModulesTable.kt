@@ -59,7 +59,7 @@ class ModulesTable(tables: SearchTables) : SearchTable() {
                 .join(PROJECTS)
                 .on(PROJECTS.ID.eq(PROJECT_MODULES.PROJECT_ID))
                 .where(PROJECT_MODULES.MODULE_ID.eq(table.column(MODULES.ID)))
-                .and(PROJECTS.ORGANIZATION_ID.`in`(currentUser().organizationRoles.keys))
+                .and(PROJECTS.ORGANIZATION_ID.`in`(currentUser().organizationRoles.keys)),
         )
       }
 

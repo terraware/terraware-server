@@ -24,7 +24,7 @@ data class NewPlantingSeasonModel(
     }
     require(speciesTargets.all { it.quantity >= 0 }) { "All quantities must be >= 0" }
     require(
-        speciesTargets.size == speciesTargets.distinctBy { it.substratumId to it.speciesId }.size
+        speciesTargets.size == speciesTargets.distinctBy { it.substratumId to it.speciesId }.size,
     ) {
       "Species listed multiple times for substratum"
     }

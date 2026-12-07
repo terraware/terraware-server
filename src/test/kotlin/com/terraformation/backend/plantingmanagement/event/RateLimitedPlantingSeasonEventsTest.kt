@@ -28,7 +28,7 @@ class RateLimitedPlantingSeasonEventsTest {
         )
 
     private fun event(
-        vararg changes: RateLimitedPlantingSeasonTargetQuantitiesChangedEvent.Change
+        vararg changes: RateLimitedPlantingSeasonTargetQuantitiesChangedEvent.Change,
     ) =
         RateLimitedPlantingSeasonTargetQuantitiesChangedEvent(
             changes = changes.toList(),
@@ -64,7 +64,7 @@ class RateLimitedPlantingSeasonEventsTest {
         )
 
     private fun event(
-        vararg changes: RateLimitedPlantingSeasonAllocationQuantitiesChangedEvent.Change
+        vararg changes: RateLimitedPlantingSeasonAllocationQuantitiesChangedEvent.Change,
     ) =
         RateLimitedPlantingSeasonAllocationQuantitiesChangedEvent(
             changes = changes.toList(),

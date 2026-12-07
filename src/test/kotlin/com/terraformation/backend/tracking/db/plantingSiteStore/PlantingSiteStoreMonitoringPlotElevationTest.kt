@@ -242,7 +242,7 @@ class PlantingSiteStoreMonitoringPlotElevationTest : DatabaseTest(), RunsAsDatab
                   org1Site2PlotId to BigDecimal.ONE,
                   org2PlotId to BigDecimal.TEN, // User not an admin
                   otherOrgPlotId to BigDecimal.TEN, // User not in organization
-              )
+              ),
           )
 
       val updatedRecords = existingRows.map { row ->
@@ -322,7 +322,7 @@ class PlantingSiteStoreMonitoringPlotElevationTest : DatabaseTest(), RunsAsDatab
                 org1Site2PlotId to BigDecimal.ONE,
                 org2PlotId to BigDecimal.TEN,
                 otherOrgPlotId to BigDecimal.TEN,
-            )
+            ),
         )
       }
 

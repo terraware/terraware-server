@@ -38,7 +38,7 @@ class IdWrapper(
       }
 
     """
-            .trimIndent()
+            .trimIndent(),
     )
   }
 }

@@ -123,7 +123,7 @@ class OrganizationsTable(tables: SearchTables) : SearchTable() {
                   .leftJoin(APPLICATIONS)
                   .on(PROJECTS.ID.eq(APPLICATIONS.PROJECT_ID))
                   .where(PROJECTS.ORGANIZATION_ID.eq(table.column(ORGANIZATIONS.ID)))
-                  .and(PROJECTS.PHASE_ID.isNotNull.or(APPLICATIONS.ID.isNotNull))
+                  .and(PROJECTS.PHASE_ID.isNotNull.or(APPLICATIONS.ID.isNotNull)),
           )
         } else {
           null
@@ -133,7 +133,7 @@ class OrganizationsTable(tables: SearchTables) : SearchTable() {
         listOfNotNull(
             table.column(ORGANIZATIONS.ID).`in`(currentUser().organizationRoles.keys),
             acceleratorCondition,
-        )
+        ),
     )
   }
 }

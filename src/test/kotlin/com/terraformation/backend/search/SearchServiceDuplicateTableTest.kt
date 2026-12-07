@@ -57,8 +57,8 @@ internal class SearchServiceDuplicateTableTest : DatabaseTest(), RunsAsUser {
                     "numSubstrata" to "2",
                     "createdBy" to mapOf("firstName" to "Ada"),
                     "modifiedBy" to mapOf("firstName" to "Grace"),
-                )
-            )
+                ),
+            ),
         ),
         searchService.search(prefix, fields, mapOf(prefix to NoConditionNode())),
     )
@@ -76,8 +76,8 @@ internal class SearchServiceDuplicateTableTest : DatabaseTest(), RunsAsUser {
                     "name" to "Draft",
                     "createdBy_firstName" to "Ada",
                     "modifiedBy_firstName" to "Grace",
-                )
-            )
+                ),
+            ),
         ),
         searchService.search(prefix, fields, mapOf(prefix to NoConditionNode())),
     )

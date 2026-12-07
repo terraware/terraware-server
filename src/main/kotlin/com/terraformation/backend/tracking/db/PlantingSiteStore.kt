@@ -300,7 +300,7 @@ class PlantingSiteStore(
         if (depth == PlantingSiteDepth.Plot) {
           monitoringPlotsMultiset(
               PLANTING_SITES.ID.eq(MONITORING_PLOTS.PLANTING_SITE_ID)
-                  .and(MONITORING_PLOTS.IS_AD_HOC.isTrue)
+                  .and(MONITORING_PLOTS.IS_AD_HOC.isTrue),
           )
         } else {
           null
@@ -311,7 +311,7 @@ class PlantingSiteStore(
           monitoringPlotsMultiset(
               PLANTING_SITES.ID.eq(MONITORING_PLOTS.PLANTING_SITE_ID)
                   .and(MONITORING_PLOTS.SUBSTRATUM_ID.isNull)
-                  .and(MONITORING_PLOTS.IS_AD_HOC.isFalse)
+                  .and(MONITORING_PLOTS.IS_AD_HOC.isFalse),
           )
         } else {
           null
@@ -321,7 +321,7 @@ class PlantingSiteStore(
         OBSERVATION_PLOTS.MONITORING_PLOT_ID.`in`(
             DSL.select(MONITORING_PLOTS.ID)
                 .from(MONITORING_PLOTS)
-                .where(MONITORING_PLOTS.PLANTING_SITE_ID.eq(PLANTING_SITES.ID))
+                .where(MONITORING_PLOTS.PLANTING_SITE_ID.eq(PLANTING_SITES.ID)),
         )
     val latestObservationIdField = latestObservationField(OBSERVATIONS.ID, observationPlotCondition)
     val latestObservationCompletedTimeField =
@@ -412,8 +412,8 @@ class PlantingSiteStore(
             this.leftJoin(SIMPLIFIED_PLANTING_SITE_HISTORIES)
                 .on(
                     PLANTING_SITE_HISTORIES.ID.eq(
-                        SIMPLIFIED_PLANTING_SITE_HISTORIES.PLANTING_SITE_HISTORY_ID
-                    )
+                        SIMPLIFIED_PLANTING_SITE_HISTORIES.PLANTING_SITE_HISTORY_ID,
+                    ),
                 )
           }
         }
@@ -444,7 +444,7 @@ class PlantingSiteStore(
                     .on(MONITORING_PLOTS.SUBSTRATUM_ID.eq(SUBSTRATA.ID))
                     .where(SUBSTRATA.STRATUM_ID.eq(STRATA.ID))
                     .and(MONITORING_PLOTS.IS_AD_HOC.isFalse)
-                    .groupBy(SUBSTRATA.ID)
+                    .groupBy(SUBSTRATA.ID),
             )
             .convertFrom { results -> results.associate { it.value1() to it.value2() } }
 
@@ -484,7 +484,7 @@ class PlantingSiteStore(
   }
 
   fun countReportedPlantsForOrganization(
-      organizationId: OrganizationId
+      organizationId: OrganizationId,
   ): List<PlantingSiteReportedPlantTotals> {
     requirePermissions { readOrganization(organizationId) }
     return fetchReportedPlants(PLANTING_SITES.ORGANIZATION_ID.eq(organizationId))
@@ -635,7 +635,7 @@ class PlantingSiteStore(
 
       if (initialTimeZone != editedTimeZone) {
         eventPublisher.publishEvent(
-            PlantingSiteTimeZoneChangedEvent(edited, initialTimeZone, editedTimeZone)
+            PlantingSiteTimeZoneChangedEvent(edited, initialTimeZone, editedTimeZone),
         )
       }
 
@@ -644,16 +644,16 @@ class PlantingSiteStore(
             SurvivalRateIncludesTempPlotsChangedEvent(
                 changedFrom =
                     SurvivalRateIncludesTempPlotsChangedEventValues(
-                        survivalRateIncludesTempPlots = initial.survivalRateIncludesTempPlots
+                        survivalRateIncludesTempPlots = initial.survivalRateIncludesTempPlots,
                     ),
                 changedTo =
                     SurvivalRateIncludesTempPlotsChangedEventValues(
-                        survivalRateIncludesTempPlots = edited.survivalRateIncludesTempPlots
+                        survivalRateIncludesTempPlots = edited.survivalRateIncludesTempPlots,
                     ),
                 organizationId = edited.organizationId,
                 plantingSiteId = edited.id,
                 plantingSiteName = edited.name,
-            )
+            ),
         )
       }
     }
@@ -736,7 +736,7 @@ class PlantingSiteStore(
                 plantingSiteHistoryId,
                 substrataToMarkIncomplete,
                 now,
-            )
+            ),
         )
       }
 
@@ -762,9 +762,9 @@ class PlantingSiteStore(
               DSL.selectOne()
                   .from(MONITORING_PLOT_HISTORIES)
                   .where(
-                      MONITORING_PLOT_HISTORIES.PLANTING_SITE_HISTORY_ID.eq(plantingSiteHistoryId)
+                      MONITORING_PLOT_HISTORIES.PLANTING_SITE_HISTORY_ID.eq(plantingSiteHistoryId),
                   )
-                  .and(MONITORING_PLOT_HISTORIES.MONITORING_PLOT_ID.eq(MONITORING_PLOTS.ID))
+                  .and(MONITORING_PLOT_HISTORIES.MONITORING_PLOT_ID.eq(MONITORING_PLOTS.ID)),
           )
           .fetch()
           .forEach { (monitoringPlotId, substratumId) ->
@@ -780,10 +780,10 @@ class PlantingSiteStore(
               edited,
               plantingSiteEdit,
               ReplacementResult.merge(replacementResults),
-          )
+          ),
       )
       eventPublisher.publishEvent(
-          PlantingSiteHistoryCreatedEvent(plantingSiteId, plantingSiteHistoryId)
+          PlantingSiteHistoryCreatedEvent(plantingSiteId, plantingSiteHistoryId),
       )
 
       edited
@@ -950,7 +950,7 @@ class PlantingSiteStore(
         }
 
         replacementResults.addAll(
-            applyPermanentPlotCreations(edit.monitoringPlotEdits, plantingSiteId, stratumId)
+            applyPermanentPlotCreations(edit.monitoringPlotEdits, plantingSiteId, stratumId),
         )
       }
       is StratumEdit.Delete -> {
@@ -964,7 +964,7 @@ class PlantingSiteStore(
                   substrataToMarkIncomplete = emptySet(),
                   now = now,
               )
-            }
+            },
         )
 
         val rowsDeleted =
@@ -1031,7 +1031,7 @@ class PlantingSiteStore(
                   substrataToMarkIncomplete = substrataToMarkIncomplete,
                   now = now,
               )
-            }
+            },
         )
 
         // If any substrata weren't edited, we still want to include them in the site's map history.
@@ -1051,7 +1051,7 @@ class PlantingSiteStore(
                 edit.monitoringPlotEdits,
                 plantingSiteId,
                 edit.existingModel.id,
-            )
+            ),
         )
       }
     }
@@ -1103,7 +1103,7 @@ class PlantingSiteStore(
 
         edit.monitoringPlotEdits.forEach { plotEdit ->
           replacementResults.add(
-              applyMonitoringPlotEdit(plotEdit, plantingSiteId, substratumId, now)
+              applyMonitoringPlotEdit(plotEdit, plantingSiteId, substratumId, now),
           )
         }
       }
@@ -1115,7 +1115,7 @@ class PlantingSiteStore(
         dslContext.deleteFrom(SUBSTRATA).where(SUBSTRATA.ID.eq(substratumIdToDelete)).execute()
 
         replacementResults.add(
-            ReplacementResult(emptySet(), edit.existingModel.monitoringPlots.map { it.id }.toSet())
+            ReplacementResult(emptySet(), edit.existingModel.monitoringPlots.map { it.id }.toSet()),
         )
       }
       is SubstratumEdit.Update -> {
@@ -1149,7 +1149,7 @@ class PlantingSiteStore(
 
         edit.monitoringPlotEdits.forEach { plotEdit ->
           replacementResults.add(
-              applyMonitoringPlotEdit(plotEdit, plantingSiteId, substratumId, now)
+              applyMonitoringPlotEdit(plotEdit, plantingSiteId, substratumId, now),
           )
         }
       }
@@ -1184,7 +1184,7 @@ class PlantingSiteStore(
 
       is MonitoringPlotEdit.Create ->
           throw IllegalStateException(
-              "BUG! Monitoring plot creation should be handled at stratum level"
+              "BUG! Monitoring plot creation should be handled at stratum level",
           )
 
       is MonitoringPlotEdit.Eject -> {
@@ -1311,7 +1311,7 @@ class PlantingSiteStore(
       }
       if (changedStrata.isNotEmpty()) {
         eventPublisher.publishEvent(
-            PlantingSitePlotCountsUpdatedEvent(plantingSiteId, changedStrata)
+            PlantingSitePlotCountsUpdatedEvent(plantingSiteId, changedStrata),
         )
       }
     }
@@ -1360,7 +1360,7 @@ class PlantingSiteStore(
                             variance = variability.pow(2),
                         )
                         .recalculatePlotCounts(ObservationType.Monitoring)
-                  }
+                  },
           )
       val settings = mapOf(stratumId to monitoringSettings)
       updatePlotSelectionSettings(
@@ -1402,7 +1402,7 @@ class PlantingSiteStore(
   }
 
   private fun fetchLatestStratumVariability(
-      stratumId: StratumId
+      stratumId: StratumId,
   ): ObservationStratumVariabilityRecord? =
       with(OBSERVATION_STRATUM_VARIABILITY) {
         dslContext
@@ -1569,7 +1569,7 @@ class PlantingSiteStore(
                 initial.plantingSiteId!!,
                 stratumId,
                 changedObservationTypes,
-            )
+            ),
         )
       }
     }
@@ -1598,7 +1598,7 @@ class PlantingSiteStore(
           StratumDensityUpdatedEvent(
               densityChanges = densityChanges,
               plantingSiteId = initial.plantingSiteId!!,
-          )
+          ),
       )
     }
   }
@@ -1719,7 +1719,7 @@ class PlantingSiteStore(
                   .set(record)
                   .onDuplicateKeyUpdate()
                   .set(record)
-            }
+            },
         )
         .execute()
   }
@@ -1754,7 +1754,7 @@ class PlantingSiteStore(
                   previous = previous[type],
                   observationId = observationId,
                   measuredVariability = measuredVariability,
-              )
+              ),
           )
         }
   }
@@ -1938,7 +1938,7 @@ class PlantingSiteStore(
             DSL.selectOne()
                 .from(PLANTINGS)
                 .where(PLANTINGS.PLANTING_SITE_ID.eq(PLANTING_SITES.ID))
-                .and(PLANTINGS.SUBSTRATUM_ID.isNotNull)
+                .and(PLANTINGS.SUBSTRATUM_ID.isNotNull),
         )
         .fetch(PLANTING_SITES.ID.asNonNullable())
   }
@@ -2050,7 +2050,7 @@ class PlantingSiteStore(
                             PermanentPlotPlacementRequest(
                                 stratum.boundary,
                                 listOf(unusedPermanentIndex),
-                            )
+                            ),
                         ),
                         excludePlotIds = observationPlotIds,
                     )
@@ -2210,7 +2210,7 @@ class PlantingSiteStore(
                   return 0
                 }
                 .map { (plotId, elevation) -> DSL.row(plotId, elevation) }
-                .toTypedArray()
+                .toTypedArray(),
         )
 
     val plotIdField =
@@ -2257,7 +2257,7 @@ class PlantingSiteStore(
         )
     log.info(
         "Stratum ${stratum.id}: placed ${placement.plots.size}/$requestedCount " +
-            "permanent plots with ${placement.spacingMeters}m spacing"
+            "permanent plots with ${placement.spacingMeters}m spacing",
     )
 
     return placement.plots.map { (plotBoundary, permanentIndex) ->
@@ -2275,7 +2275,7 @@ class PlantingSiteStore(
         val substratum =
             stratum.findSubstratum(plotBoundary)
                 ?: throw IllegalStateException(
-                    "Stratum ${stratum.id} not fully covered by substrata"
+                    "Stratum ${stratum.id} not fully covered by substrata",
                 )
         val plotNumber =
             identifierGenerator.generateNumericIdentifier(
@@ -2375,7 +2375,7 @@ class PlantingSiteStore(
               .and(OBSERVATION_PLOTS.STATUS_ID.eq(ObservationPlotStatus.Completed))
               .and(observationPlotCondition)
               .orderBy(OBSERVATIONS.COMPLETED_TIME.desc())
-              .limit(1)
+              .limit(1),
       )
 
   private fun monitoringPlotsMultiset(condition: Condition): Field<List<MonitoringPlotModel>> {
@@ -2392,7 +2392,7 @@ class PlantingSiteStore(
                 )
                 .from(MONITORING_PLOTS)
                 .where(condition)
-                .orderBy(MONITORING_PLOTS.PLOT_NUMBER)
+                .orderBy(MONITORING_PLOTS.PLOT_NUMBER),
         )
         .convertFrom { result ->
           result.map { record ->
@@ -2424,10 +2424,10 @@ class PlantingSiteStore(
                   .join(MONITORING_PLOTS)
                   .on(MONITORING_PLOT_HISTORIES.MONITORING_PLOT_ID.eq(MONITORING_PLOTS.ID))
                   .where(
-                      SUBSTRATUM_HISTORIES.ID.eq(MONITORING_PLOT_HISTORIES.SUBSTRATUM_HISTORY_ID)
+                      SUBSTRATUM_HISTORIES.ID.eq(MONITORING_PLOT_HISTORIES.SUBSTRATUM_HISTORY_ID),
                   )
                   .and(MONITORING_PLOTS.IS_AD_HOC.isFalse)
-                  .orderBy(MONITORING_PLOTS.PLOT_NUMBER)
+                  .orderBy(MONITORING_PLOTS.PLOT_NUMBER),
           )
           .convertFrom { result ->
             result.map { record ->
@@ -2459,7 +2459,7 @@ class PlantingSiteStore(
                 DSL.and(
                     SUBSTRATA.ID.eq(MONITORING_PLOTS.SUBSTRATUM_ID),
                     MONITORING_PLOTS.IS_AD_HOC.isFalse(),
-                )
+                ),
             )
         else null
 
@@ -2467,7 +2467,7 @@ class PlantingSiteStore(
         OBSERVATION_PLOTS.MONITORING_PLOT_ID.`in`(
             DSL.select(MONITORING_PLOTS.ID)
                 .from(MONITORING_PLOTS)
-                .where(MONITORING_PLOTS.SUBSTRATUM_ID.eq(SUBSTRATA.ID))
+                .where(MONITORING_PLOTS.SUBSTRATUM_ID.eq(SUBSTRATA.ID)),
         )
 
     val latestObservationCompletedTimeField =
@@ -2479,7 +2479,7 @@ class PlantingSiteStore(
                 .from(OBSERVATION_PLOTS)
                 .where(observationPlotCondition)
                 .and(OBSERVATION_PLOTS.OBSERVATION_ID.eq(latestObservationIdField))
-                .and(OBSERVATION_PLOTS.STATUS_ID.eq(ObservationPlotStatus.Completed))
+                .and(OBSERVATION_PLOTS.STATUS_ID.eq(ObservationPlotStatus.Completed)),
         )
 
     val latestCompletedPlotTimeField =
@@ -2490,9 +2490,9 @@ class PlantingSiteStore(
                 .and(OBSERVATION_PLOTS.STATUS_ID.eq(ObservationPlotStatus.Completed))
                 .and(
                     OBSERVATION_PLOTS.monitoringPlotHistories.substratumHistories.SUBSTRATUM_ID.eq(
-                        SUBSTRATA.ID
-                    )
-                )
+                        SUBSTRATA.ID,
+                    ),
+                ),
         )
     val latestCompletedPlotDateField =
         DSL.field(
@@ -2530,20 +2530,20 @@ class PlantingSiteStore(
                                         .from(OBSERVATION_REQUESTED_SUBSTRATA)
                                         .where(
                                             OBSERVATION_REQUESTED_SUBSTRATA.OBSERVATION_ID.eq(
-                                                OBSERVATIONS.ID
-                                            )
+                                                OBSERVATIONS.ID,
+                                            ),
                                         )
                                         .and(
                                             OBSERVATION_REQUESTED_SUBSTRATA.SUBSTRATUM_ID.eq(
-                                                SUBSTRATA.ID
-                                            )
-                                        )
+                                                SUBSTRATA.ID,
+                                            ),
+                                        ),
                                 ),
                             ),
-                        )
+                        ),
                     )
                     .orderBy(latestBaselineSurveyDateField.desc(), OBSERVATIONS.ID.desc())
-                    .limit(1)
+                    .limit(1),
             )
             .convertFrom { it.firstOrNull() }
 
@@ -2571,7 +2571,7 @@ class PlantingSiteStore(
                   }
                 }
                 .where(STRATA.ID.eq(SUBSTRATA.STRATUM_ID))
-                .orderBy(SUBSTRATA.FULL_NAME)
+                .orderBy(SUBSTRATA.FULL_NAME),
         )
         .convertFrom { result ->
           result.map { record: Record ->
@@ -2629,13 +2629,13 @@ class PlantingSiteStore(
                     this.leftJoin(SIMPLIFIED_SUBSTRATUM_HISTORIES)
                         .on(
                             SUBSTRATUM_HISTORIES.ID.eq(
-                                SIMPLIFIED_SUBSTRATUM_HISTORIES.SUBSTRATUM_HISTORY_ID
-                            )
+                                SIMPLIFIED_SUBSTRATUM_HISTORIES.SUBSTRATUM_HISTORY_ID,
+                            ),
                         )
                   }
                 }
                 .where(STRATUM_HISTORIES.ID.eq(SUBSTRATUM_HISTORIES.STRATUM_HISTORY_ID))
-                .orderBy(SUBSTRATUM_HISTORIES.FULL_NAME)
+                .orderBy(SUBSTRATUM_HISTORIES.FULL_NAME),
         )
         .convertFrom { result ->
           result.map { record: Record ->
@@ -2659,7 +2659,7 @@ class PlantingSiteStore(
                 DSL.selectFrom(this)
                     .where(stratumHistories.STRATUM_ID.eq(STRATA.ID))
                     .orderBy(observations.COMPLETED_TIME.desc(), OBSERVATION_ID.desc())
-                    .limit(1)
+                    .limit(1),
             )
             .convertFrom { it.firstOrNull()?.let(ObservationStratumVariabilityModel::of) }
       }
@@ -2688,7 +2688,7 @@ class PlantingSiteStore(
                 .from(MONITORING_PLOTS)
                 .join(SUBSTRATA)
                 .on(SUBSTRATA.ID.eq(MONITORING_PLOTS.SUBSTRATUM_ID))
-                .where(SUBSTRATA.STRATUM_ID.eq(STRATA.ID))
+                .where(SUBSTRATA.STRATUM_ID.eq(STRATA.ID)),
         )
     val latestObservationIdField = latestObservationField(OBSERVATIONS.ID, observationPlotCondition)
     val latestObservationCompletedTimeField =
@@ -2718,7 +2718,7 @@ class PlantingSiteStore(
                   }
                 }
                 .where(PLANTING_SITES.ID.eq(STRATA.PLANTING_SITE_ID))
-                .orderBy(STRATA.NAME)
+                .orderBy(STRATA.NAME),
         )
         .convertFrom { result ->
           result.map { record: Record ->
@@ -2760,7 +2760,7 @@ class PlantingSiteStore(
                         VARIANCE,
                     )
                     .from(STRATUM_PLOT_SELECTION_PARAMETERS)
-                    .where(STRATUM_ID.eq(STRATA.ID))
+                    .where(STRATUM_ID.eq(STRATA.ID)),
             )
             .convertFrom { result ->
               result.associate { record ->
@@ -2812,12 +2812,14 @@ class PlantingSiteStore(
                   if (simplified) {
                     this.leftJoin(SIMPLIFIED_STRATUM_HISTORIES)
                         .on(
-                            STRATUM_HISTORIES.ID.eq(SIMPLIFIED_STRATUM_HISTORIES.STRATUM_HISTORY_ID)
+                            STRATUM_HISTORIES.ID.eq(
+                                SIMPLIFIED_STRATUM_HISTORIES.STRATUM_HISTORY_ID,
+                            ),
                         )
                   }
                 }
                 .where(PLANTING_SITE_HISTORIES.ID.eq(STRATUM_HISTORIES.PLANTING_SITE_HISTORY_ID))
-                .orderBy(STRATUM_HISTORIES.NAME)
+                .orderBy(STRATUM_HISTORIES.NAME),
         )
         .convertFrom { result ->
           result.map { record: Record ->
@@ -2862,8 +2864,8 @@ class PlantingSiteStore(
                     .where(OBSERVATION_PLOTS.MONITORING_PLOT_ID.eq(MONITORING_PLOTS.ID))
                     .and(
                         OBSERVATION_PLOTS.IS_PERMANENT.eq(true)
-                            .or(OBSERVATION_PLOTS.OBSERVATION_ID.eq(observationId))
-                    )
+                            .or(OBSERVATION_PLOTS.OBSERVATION_ID.eq(observationId)),
+                    ),
             )
             .asNonNullable()
 
@@ -2903,7 +2905,7 @@ class PlantingSiteStore(
                 )
                 .from(table)
                 .where(tableIdField.eq(scopeIdField))
-                .orderBy(speciesIdField)
+                .orderBy(speciesIdField),
         )
         .convertFrom { result ->
           result.map { record ->
@@ -2927,7 +2929,7 @@ class PlantingSiteStore(
                 DSL.select(SUBSTRATA.ID, substratumSpeciesField)
                     .from(SUBSTRATA)
                     .where(SUBSTRATA.STRATUM_ID.eq(STRATA.ID))
-                    .orderBy(SUBSTRATA.ID)
+                    .orderBy(SUBSTRATA.ID),
             )
             .convertFrom { result ->
               result.map { record ->
@@ -2956,7 +2958,7 @@ class PlantingSiteStore(
                     )
                     .from(STRATA)
                     .where(STRATA.PLANTING_SITE_ID.eq(PLANTING_SITES.ID))
-                    .orderBy(STRATA.ID)
+                    .orderBy(STRATA.ID),
             )
             .convertFrom { result ->
               result.map { record ->
@@ -3000,7 +3002,7 @@ class PlantingSiteStore(
   }
 
   private fun fetchSubstratumBoundaries(
-      plantingSiteId: PlantingSiteId
+      plantingSiteId: PlantingSiteId,
   ): Map<SubstratumId, Geometry> =
       dslContext
           .select(SUBSTRATA.ID, SUBSTRATA.BOUNDARY)
@@ -3078,7 +3080,7 @@ class PlantingSiteStore(
   }
 
   private fun insertMonitoringPlotHistory(
-      monitoringPlotsRow: MonitoringPlotsRow
+      monitoringPlotsRow: MonitoringPlotsRow,
   ): MonitoringPlotHistoryId {
     return with(monitoringPlotsRow) {
       insertMonitoringPlotHistory(id!!, plantingSiteId!!, substratumId)
@@ -3257,7 +3259,7 @@ class PlantingSiteStore(
               candidates.associate {
                 it[SUBSTRATUM_HISTORIES.ID.asNonNullable()] to
                     it[SUBSTRATUM_HISTORIES.BOUNDARY.asNonNullable()]
-              }
+              },
           )
 
       if (substratumHistoryId != currentSubstratumHistoryId) {

@@ -27,29 +27,29 @@ class IndicatorsController(private val indicatorStore: ReportIndicatorStore) {
   @Operation(summary = "List shared common indicator definitions.")
   fun listCommonDefinitions(): ListCommonIndicatorDefinitionsResponsePayload =
       ListCommonIndicatorDefinitionsResponsePayload(
-          indicatorStore.fetchAllCommonIndicators().map { CommonIndicatorDefinitionPayload(it) }
+          indicatorStore.fetchAllCommonIndicators().map { CommonIndicatorDefinitionPayload(it) },
       )
 
   @ApiResponse200
   @PostMapping("/common")
   @Operation(summary = "Create a shared common indicator definition.")
   fun createCommonDefinition(
-      @RequestBody @Valid payload: CreateCommonIndicatorDefinitionRequestPayload
+      @RequestBody @Valid payload: CreateCommonIndicatorDefinitionRequestPayload,
   ): CreateCommonIndicatorDefinitionResponsePayload =
       CreateCommonIndicatorDefinitionResponsePayload(
-          indicatorStore.createCommonIndicator(payload.indicator.toModel())
+          indicatorStore.createCommonIndicator(payload.indicator.toModel()),
       )
 
   @ApiResponse200
   @GetMapping("/projects/{projectId}/common")
   @Operation(summary = "List common indicators with project settings.")
   fun listProjectCommonIndicators(
-      @PathVariable projectId: ProjectId
+      @PathVariable projectId: ProjectId,
   ): ListCommonIndicatorsResponsePayload =
       ListCommonIndicatorsResponsePayload(
           indicatorStore.fetchCommonIndicatorsForProject(projectId).map {
             ExistingCommonIndicatorPayload(it)
-          }
+          },
       )
 
   @ApiResponse200
@@ -72,12 +72,12 @@ class IndicatorsController(private val indicatorStore: ReportIndicatorStore) {
   @GetMapping("/projects/{projectId}/autoCalculated")
   @Operation(summary = "List auto-calculated indicators with project settings.")
   fun listProjectAutoCalculatedIndicators(
-      @PathVariable projectId: ProjectId
+      @PathVariable projectId: ProjectId,
   ): ListProjectAutoCalculatedIndicatorsResponsePayload =
       ListProjectAutoCalculatedIndicatorsResponsePayload(
           indicatorStore.fetchAutoCalculatedIndicatorsForProject(projectId).map {
             ProjectAutoCalculatedIndicatorPayload(it)
-          }
+          },
       )
 
   @ApiResponse200
@@ -105,12 +105,12 @@ class IndicatorsController(private val indicatorStore: ReportIndicatorStore) {
   @GetMapping("/projects/{projectId}/project")
   @Operation(summary = "List project-specific indicators.")
   fun listProjectSpecificIndicators(
-      @PathVariable projectId: ProjectId
+      @PathVariable projectId: ProjectId,
   ): ListProjectIndicatorsResponsePayload =
       ListProjectIndicatorsResponsePayload(
           indicatorStore.fetchProjectIndicatorsForProject(projectId).map {
             ExistingProjectIndicatorPayload(it)
-          }
+          },
       )
 
   @ApiResponse200

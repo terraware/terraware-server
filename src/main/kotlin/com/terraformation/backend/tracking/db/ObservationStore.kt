@@ -107,7 +107,7 @@ class ObservationStore(
           DSL.multiset(
                   DSL.select(SUBSTRATUM_ID)
                       .from(OBSERVATION_REQUESTED_SUBSTRATA)
-                      .where(OBSERVATION_ID.eq(OBSERVATIONS.ID))
+                      .where(OBSERVATION_ID.eq(OBSERVATIONS.ID)),
               )
               .convertFrom { result -> result.map { it[SUBSTRATUM_ID]!! }.toSet() }
         }
@@ -143,7 +143,7 @@ class ObservationStore(
                 OBSERVATIONS.plantingSites.ORGANIZATION_ID.eq(organizationId),
                 OBSERVATIONS.IS_AD_HOC.eq(isAdHoc),
                 observationTypes?.let { OBSERVATIONS.OBSERVATION_TYPE_ID.`in`(it) },
-            )
+            ),
         )
         .orderBy(OBSERVATIONS.START_DATE, OBSERVATIONS.ID)
         .fetch { ObservationModel.of(it, requestedSubstratumIdsField) }
@@ -175,7 +175,7 @@ class ObservationStore(
       DSL.exists(
           DSL.selectOne()
               .from(OBSERVATION_REQUESTED_SUBSTRATA)
-              .where(OBSERVATION_REQUESTED_SUBSTRATA.OBSERVATION_ID.eq(OBSERVATIONS.ID))
+              .where(OBSERVATION_REQUESTED_SUBSTRATA.OBSERVATION_ID.eq(OBSERVATIONS.ID)),
       )
 
   /**
@@ -192,7 +192,7 @@ class ObservationStore(
             OBSERVATIONS.START_DATE.le(maxStartDate),
             OBSERVATIONS.UPCOMING_NOTIFICATION_SENT_TIME.isNull,
             observationHasRequestedSubstrata,
-        )
+        ),
     ) { todayAtSite, record ->
       record[OBSERVATIONS.START_DATE]!! <= todayAtSite.plusMonths(1)
     }
@@ -210,7 +210,9 @@ class ObservationStore(
           .where(STATE_ID.eq(ObservationState.Upcoming))
           .and(IS_AD_HOC.eq(false))
           .andNotExists(
-              DSL.selectOne().from(OBSERVATION_PLOTS).where(OBSERVATION_PLOTS.OBSERVATION_ID.eq(ID))
+              DSL.selectOne()
+                  .from(OBSERVATION_PLOTS)
+                  .where(OBSERVATION_PLOTS.OBSERVATION_ID.eq(ID)),
           )
           .orderBy(START_DATE, ID)
           .fetch { it.value1() }
@@ -218,7 +220,7 @@ class ObservationStore(
   }
 
   fun fetchStartableObservations(
-      plantingSiteId: PlantingSiteId? = null
+      plantingSiteId: PlantingSiteId? = null,
   ): List<ExistingObservationModel> {
     val maxStartDate = LocalDate.ofInstant(clock.instant(), ZoneOffset.UTC).plusDays(1)
 
@@ -227,14 +229,14 @@ class ObservationStore(
             OBSERVATIONS.STATE_ID.eq(ObservationState.Upcoming),
             OBSERVATIONS.START_DATE.le(maxStartDate),
             plantingSiteId?.let { OBSERVATIONS.PLANTING_SITE_ID.eq(it) },
-        )
+        ),
     ) { todayAtSite, record ->
       record[OBSERVATIONS.START_DATE]!! <= todayAtSite
     }
   }
 
   fun fetchObservationsPastEndDate(
-      plantingSiteId: PlantingSiteId? = null
+      plantingSiteId: PlantingSiteId? = null,
   ): List<ExistingObservationModel> {
     val maxEndDate = LocalDate.ofInstant(clock.instant(), ZoneOffset.UTC)
 
@@ -243,7 +245,7 @@ class ObservationStore(
             OBSERVATIONS.STATE_ID.eq(ObservationState.InProgress),
             OBSERVATIONS.END_DATE.le(maxEndDate),
             plantingSiteId?.let { OBSERVATIONS.PLANTING_SITE_ID.eq(it) },
-        )
+        ),
     ) { todayAtSite, record ->
       record[OBSERVATIONS.END_DATE]!! < todayAtSite
     }
@@ -314,8 +316,8 @@ class ObservationStore(
                 DSL.selectOne()
                     .from(OBSERVATION_PLOTS)
                     .where(OBSERVATION_PLOTS.OBSERVATION_ID.eq(OBSERVATIONS.ID))
-                    .and(OBSERVATION_PLOTS.STATUS_ID.eq(ObservationPlotStatus.Completed))
-            )
+                    .and(OBSERVATION_PLOTS.STATUS_ID.eq(ObservationPlotStatus.Completed)),
+            ),
         )
 
     val hasIncompletePlotInStrata =
@@ -327,9 +329,9 @@ class ObservationStore(
                     OBSERVATION_PLOTS.STATUS_ID.`in`(
                         ObservationPlotStatus.Claimed,
                         ObservationPlotStatus.Unclaimed,
-                    )
+                    ),
                 )
-                .and(observationPlotInStrataCondition(strata))
+                .and(observationPlotInStrataCondition(strata)),
         )
 
     val requestsSubstratumInStrata =
@@ -340,12 +342,12 @@ class ObservationStore(
                       .join(SUBSTRATA)
                       .on(OBSERVATION_REQUESTED_SUBSTRATA.SUBSTRATUM_ID.eq(SUBSTRATA.ID))
                       .where(OBSERVATION_REQUESTED_SUBSTRATA.OBSERVATION_ID.eq(OBSERVATIONS.ID))
-                      .and(SUBSTRATA.STRATUM_ID.`in`(strata.stratumIds))
+                      .and(SUBSTRATA.STRATUM_ID.`in`(strata.stratumIds)),
               )
               .andExists(
                   DSL.selectOne()
                       .from(OBSERVATION_PLOTS)
-                      .where(OBSERVATION_PLOTS.OBSERVATION_ID.eq(OBSERVATIONS.ID))
+                      .where(OBSERVATION_PLOTS.OBSERVATION_ID.eq(OBSERVATIONS.ID)),
               )
         } else {
           DSL.falseCondition()
@@ -364,7 +366,7 @@ class ObservationStore(
                       ObservationState.Upcoming,
                       ObservationState.InProgress,
                       ObservationState.Overdue,
-                  )
+                  ),
               )
               .and(hasIncompletePlotInStrata.or(requestsSubstratumInStrata))
               .orderBy(ID)
@@ -430,7 +432,7 @@ class ObservationStore(
 
       newModel.requestedSubstratumIds.forEach { substratumId ->
         observationRequestedSubstrataDao.insert(
-            ObservationRequestedSubstrataRow(row.id, substratumId)
+            ObservationRequestedSubstrataRow(row.id, substratumId),
         )
       }
 
@@ -588,8 +590,8 @@ class ObservationStore(
                 .from(MONITORING_PLOT_HISTORIES)
                 .where(
                     MONITORING_PLOT_HISTORIES.MONITORING_PLOT_ID.eq(
-                        OBSERVATION_PLOTS.MONITORING_PLOT_ID
-                    )
+                        OBSERVATION_PLOTS.MONITORING_PLOT_ID,
+                    ),
                 ),
         )
         .where(OBSERVATION_PLOTS.OBSERVATION_ID.eq(observationId))
@@ -678,7 +680,7 @@ class ObservationStore(
       }
 
       observationPlotConditionsDao.insert(
-          conditions.map { ObservationPlotConditionsRow(observationId, monitoringPlotId, it) }
+          conditions.map { ObservationPlotConditionsRow(observationId, monitoringPlotId, it) },
       )
 
       val plantsRecords = plants.map { plantsRow ->
@@ -711,7 +713,7 @@ class ObservationStore(
               notes = notes,
               observedTime = observedTime,
               statusId = ObservationPlotStatus.Completed,
-          )
+          ),
       )
 
       if (!isAdHoc && observationType == ObservationType.Monitoring) {
@@ -852,13 +854,13 @@ class ObservationStore(
             .join(MONITORING_PLOT_HISTORIES)
             .on(
                 OBSERVATION_PLOTS.MONITORING_PLOT_ID.eq(
-                    MONITORING_PLOT_HISTORIES.MONITORING_PLOT_ID
-                )
+                    MONITORING_PLOT_HISTORIES.MONITORING_PLOT_ID,
+                ),
             )
             .and(
                 OBSERVATIONS.PLANTING_SITE_HISTORY_ID.eq(
-                    MONITORING_PLOT_HISTORIES.PLANTING_SITE_HISTORY_ID
-                )
+                    MONITORING_PLOT_HISTORIES.PLANTING_SITE_HISTORY_ID,
+                ),
             )
             .where(OBSERVATION_PLOTS.OBSERVATION_ID.eq(observationId))
             .fetch()
@@ -965,8 +967,8 @@ class ObservationStore(
                         ObservationState.InProgress,
                         ObservationState.Overdue,
                         ObservationState.Upcoming,
-                    )
-                )
+                    ),
+                ),
         )
         .fetchOne(DSL.max(OBSERVATIONS.COMPLETED_TIME))
   }
@@ -977,7 +979,7 @@ class ObservationStore(
                 DSL.select(CONDITION_ID)
                     .from(OBSERVATION_PLOT_CONDITIONS)
                     .where(OBSERVATION_ID.eq(OBSERVATION_PLOTS.OBSERVATION_ID))
-                    .and(MONITORING_PLOT_ID.eq(OBSERVATION_PLOTS.MONITORING_PLOT_ID))
+                    .and(MONITORING_PLOT_ID.eq(OBSERVATION_PLOTS.MONITORING_PLOT_ID)),
             )
             .convertFrom { result -> result.map { record -> record[CONDITION_ID]!! }.toSet() }
       }
@@ -1048,7 +1050,7 @@ class ObservationStore(
               .batchInsert(
                   conditionsToInsert.map {
                     ObservationPlotConditionsRecord(observationId, monitoringPlotId, it)
-                  }
+                  },
               )
               .execute()
         }
@@ -1061,7 +1063,7 @@ class ObservationStore(
                 observationId = observationId,
                 organizationId = organizationId,
                 plantingSiteId = observation.plantingSiteId,
-            )
+            ),
         )
       }
     }
@@ -1137,7 +1139,7 @@ class ObservationStore(
                         RecordedPlantStatus.Existing to
                             updated.totalExisting - existing.totalExisting,
                         RecordedPlantStatus.Live to updated.totalLive - existing.totalLive,
-                    )
+                    ),
             )
 
         updateSpeciesTotals(
@@ -1165,7 +1167,7 @@ class ObservationStore(
                 plantingSiteId = observation.plantingSiteId,
                 speciesId = speciesId,
                 speciesName = speciesName,
-            )
+            ),
         )
       }
     }
@@ -1226,7 +1228,7 @@ class ObservationStore(
                       organizationId,
                       plantingSiteId,
                       existing.positionId!!,
-                  )
+                  ),
               )
             }
       }
@@ -1251,7 +1253,7 @@ class ObservationStore(
                 organizationId,
                 plantingSiteId,
                 desired.position,
-            )
+            ),
         )
       }
     }
@@ -1337,7 +1339,7 @@ class ObservationStore(
                     .on(mph.ID.eq(op.MONITORING_PLOT_HISTORY_ID))
                     .where(op.OBSERVATION_ID.eq(candidateObs.ID))
                     .and(op.COMPLETED_TIME.isNotNull)
-                    .and(mph.SUBSTRATUM_ID.eq(substratumIdField))
+                    .and(mph.SUBSTRATUM_ID.eq(substratumIdField)),
             )
             .and(
                 DSL.or(
@@ -1345,9 +1347,9 @@ class ObservationStore(
                     candidateObs.COMPLETED_TIME.le(
                         DSL.select(OBSERVATIONS.COMPLETED_TIME)
                             .from(OBSERVATIONS)
-                            .where(OBSERVATIONS.ID.eq(observationId))
+                            .where(OBSERVATIONS.ID.eq(observationId)),
                     ),
-                )
+                ),
             )
             .and(candidateObs.IS_AD_HOC.isFalse)
             .and(candidateObs.OBSERVATION_TYPE_ID.eq(ObservationType.Monitoring))
@@ -1357,7 +1359,7 @@ class ObservationStore(
                 // Otherwise take the results from the next latest observation for that area.
                 candidateObs.COMPLETED_TIME.desc(),
             )
-            .limit(1)
+            .limit(1),
     )
   }
 
@@ -1388,7 +1390,7 @@ class ObservationStore(
                 .join(srcSsh)
                 .on(srcSsh.STRATUM_HISTORY_ID.eq(srcSh.ID))
                 .where(srcObs.ID.eq(dependsOnObservationId))
-                .and(srcSsh.SUBSTRATUM_ID.eq(consumingSsh.SUBSTRATUM_ID))
+                .and(srcSsh.SUBSTRATUM_ID.eq(consumingSsh.SUBSTRATUM_ID)),
         )
 
     dslContext
@@ -1417,7 +1419,7 @@ class ObservationStore(
                 .join(consumingSsh)
                 .on(consumingSsh.STRATUM_HISTORY_ID.eq(consumingSh.ID))
                 .where(OBSERVATIONS.ID.eq(observationId))
-                .and(dependsOnObservationId.isNotNull)
+                .and(dependsOnObservationId.isNotNull),
         )
         .execute()
   }
@@ -1587,11 +1589,11 @@ class ObservationStore(
                   .eq(updateScope.scopeHistoryId)
                   .and(
                       if (speciesKey.id != null) speciesIdField.eq(speciesKey.id)
-                      else speciesIdField.isNull
+                      else speciesIdField.isNull,
                   )
                   .and(
                       if (speciesKey.name != null) speciesNameField.eq(speciesKey.name)
-                      else speciesNameField.isNull
+                      else speciesNameField.isNull,
                   )
 
           val rowsUpdated =

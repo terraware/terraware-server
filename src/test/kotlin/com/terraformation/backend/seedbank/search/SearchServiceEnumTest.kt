@@ -21,10 +21,10 @@ internal class SearchServiceEnumTest : SearchServiceTest() {
   @Test
   fun `sorts enum fields by display name rather than ID`() {
     accessionsDao.update(
-        accessionsDao.fetchOneById(accessionId2)!!.copy(stateId = AccessionState.Drying)
+        accessionsDao.fetchOneById(accessionId2)!!.copy(stateId = AccessionState.Drying),
     )
     accessionsDao.update(
-        accessionsDao.fetchOneById(accessionId1)!!.copy(stateId = AccessionState.Processing)
+        accessionsDao.fetchOneById(accessionId1)!!.copy(stateId = AccessionState.Processing),
     )
 
     val fields = listOf(stateField)
@@ -38,7 +38,7 @@ internal class SearchServiceEnumTest : SearchServiceTest() {
             listOf(
                 mapOf("id" to "$accessionId1", "accessionNumber" to "XYZ", "state" to "Processing"),
                 mapOf("id" to "$accessionId2", "accessionNumber" to "ABCDEFG", "state" to "Drying"),
-            )
+            ),
         )
 
     assertEquals(expected, result)
@@ -54,8 +54,8 @@ internal class SearchServiceEnumTest : SearchServiceTest() {
     val expected =
         SearchResults(
             listOf(
-                mapOf("id" to "$accessionId1", "accessionNumber" to "XYZ", "state" to "In Storage")
-            )
+                mapOf("id" to "$accessionId1", "accessionNumber" to "XYZ", "state" to "In Storage"),
+            ),
         )
 
     assertEquals(expected, result)
@@ -91,7 +91,7 @@ internal class SearchServiceEnumTest : SearchServiceTest() {
                     "accessionNumber" to "XYZ",
                     "viabilityTests_type" to "Nursery",
                 ),
-            )
+            ),
         )
 
     val actual =
@@ -106,10 +106,12 @@ internal class SearchServiceEnumTest : SearchServiceTest() {
     val gibberishAwaitingProcessing = "UHJvY2Vzc2luZw QXdhaXRpbmc"
 
     accessionsDao.update(
-        accessionsDao.fetchOneById(accessionId2)!!.copy(stateId = AccessionState.Drying)
+        accessionsDao.fetchOneById(accessionId2)!!.copy(stateId = AccessionState.Drying),
     )
     accessionsDao.update(
-        accessionsDao.fetchOneById(accessionId1)!!.copy(stateId = AccessionState.AwaitingProcessing)
+        accessionsDao
+            .fetchOneById(accessionId1)!!
+            .copy(stateId = AccessionState.AwaitingProcessing),
     )
 
     val fields = listOf(stateField)
@@ -128,7 +130,7 @@ internal class SearchServiceEnumTest : SearchServiceTest() {
                     "state" to gibberishAwaitingProcessing,
                     "accessionNumber" to "XYZ",
                 ),
-            )
+            ),
         )
 
     val actual =
@@ -149,7 +151,7 @@ internal class SearchServiceEnumTest : SearchServiceTest() {
             listOf(
                 FieldNode(activeField, listOf(gibberishActive)),
                 FieldNode(stateField, listOf(gibberishInStorage)),
-            )
+            ),
         )
 
     val expected =
@@ -160,8 +162,8 @@ internal class SearchServiceEnumTest : SearchServiceTest() {
                     "active" to gibberishActive,
                     "id" to "$accessionId1",
                     "state" to gibberishInStorage,
-                )
-            )
+                ),
+            ),
         )
 
     val actual = Locales.GIBBERISH.use { searchAccessions(facilityId, fields, criteria = search) }

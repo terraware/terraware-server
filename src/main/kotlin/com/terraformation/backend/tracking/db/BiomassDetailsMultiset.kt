@@ -30,7 +30,7 @@ private fun biomassSpeciesMultisetWhere(condition: Condition) =
                   )
                   .from(this)
                   .where(OBSERVATION_ID.eq(OBSERVATION_BIOMASS_DETAILS.OBSERVATION_ID))
-                  .and(condition)
+                  .and(condition),
           )
           .convertFrom { result ->
             result
@@ -57,8 +57,8 @@ internal val biomassAdditionalSpeciesMultiset =
                   .from(this)
                   .where(BIOMASS_SPECIES_ID.eq(OBSERVATION_BIOMASS_SPECIES.ID))
                   .and(OBSERVATION_ID.eq(OBSERVATION_BIOMASS_DETAILS.OBSERVATION_ID))
-                  .and(MONITORING_PLOT_ID.eq(OBSERVATION_BIOMASS_DETAILS.MONITORING_PLOT_ID))
-          )
+                  .and(MONITORING_PLOT_ID.eq(OBSERVATION_BIOMASS_DETAILS.MONITORING_PLOT_ID)),
+          ),
       )
     }
 
@@ -71,7 +71,7 @@ internal val biomassQuadratDetailsMultiset =
                   )
                   .from(this)
                   .where(OBSERVATION_ID.eq(OBSERVATION_BIOMASS_DETAILS.OBSERVATION_ID))
-                  .and(MONITORING_PLOT_ID.eq(OBSERVATION_BIOMASS_DETAILS.MONITORING_PLOT_ID))
+                  .and(MONITORING_PLOT_ID.eq(OBSERVATION_BIOMASS_DETAILS.MONITORING_PLOT_ID)),
           )
           .convertFrom { result -> result.associate { it[POSITION_ID]!! to it[DESCRIPTION] } }
     }
@@ -89,7 +89,7 @@ internal val biomassQuadratSpeciesMultiset =
                   .join(OBSERVATION_BIOMASS_SPECIES)
                   .on(BIOMASS_SPECIES_ID.eq(OBSERVATION_BIOMASS_SPECIES.ID))
                   .where(OBSERVATION_ID.eq(OBSERVATION_BIOMASS_DETAILS.OBSERVATION_ID))
-                  .and(MONITORING_PLOT_ID.eq(OBSERVATION_BIOMASS_DETAILS.MONITORING_PLOT_ID))
+                  .and(MONITORING_PLOT_ID.eq(OBSERVATION_BIOMASS_DETAILS.MONITORING_PLOT_ID)),
           )
           .convertFrom { result ->
             result
@@ -133,7 +133,7 @@ internal val recordedTreesMultiset =
                   .from(this)
                   .where(OBSERVATION_ID.eq(OBSERVATION_BIOMASS_DETAILS.OBSERVATION_ID))
                   .and(MONITORING_PLOT_ID.eq(OBSERVATION_BIOMASS_DETAILS.MONITORING_PLOT_ID))
-                  .orderBy(TREE_NUMBER, TRUNK_NUMBER)
+                  .orderBy(TREE_NUMBER, TRUNK_NUMBER),
           )
           .convertFrom { result ->
             result.map { RecordedTreeModel.of(it, recordedTreesGpsCoordinatesField) }
@@ -166,7 +166,7 @@ internal val biomassDetailsMultiset =
                   )
                   .from(this)
                   .where(OBSERVATION_ID.eq(OBSERVATIONS.ID))
-                  .and(MONITORING_PLOT_ID.eq(MONITORING_PLOTS.ID))
+                  .and(MONITORING_PLOT_ID.eq(MONITORING_PLOTS.ID)),
           )
           .convertFrom { result ->
             result.singleOrNull()?.let { record ->

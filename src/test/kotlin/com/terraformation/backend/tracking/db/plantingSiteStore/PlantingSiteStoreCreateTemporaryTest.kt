@@ -67,8 +67,8 @@ internal class PlantingSiteStoreCreateTemporaryTest : BasePlantingSiteStoreTest(
                   plantingSiteId = plantingSiteId,
                   substratumHistoryId = substratumHistoryId,
                   substratumId = substratumId,
-              )
-          )
+              ),
+          ),
       )
     }
 

@@ -249,7 +249,7 @@ internal class UserStoreTest : DatabaseTest(), RunsAsUser {
                 locale = Locales.GIBBERISH,
                 modifiedTime = Instant.EPOCH,
                 userTypeId = UserType.Individual,
-            )
+            ),
         ),
         where = USERS.USER_TYPE_ID.ne(UserType.System),
     )
@@ -847,7 +847,10 @@ internal class UserStoreTest : DatabaseTest(), RunsAsUser {
       userStore.deleteUserById(inserted.userId)
 
       assertTableEquals(
-          UserGlobalRolesRecord(userId = existingUserId, globalRoleId = GlobalRole.AcceleratorAdmin)
+          UserGlobalRolesRecord(
+              userId = existingUserId,
+              globalRoleId = GlobalRole.AcceleratorAdmin,
+          ),
       )
     }
 
@@ -1031,7 +1034,7 @@ internal class UserStoreTest : DatabaseTest(), RunsAsUser {
           listOf(
               UserGlobalRolesRecord(userId = userId1, globalRoleId = GlobalRole.SuperAdmin),
               UserGlobalRolesRecord(userId = userId2, globalRoleId = GlobalRole.SuperAdmin),
-          )
+          ),
       )
     }
 

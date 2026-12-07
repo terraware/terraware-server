@@ -24,7 +24,7 @@ class CreatePlantingSiteRequestPayloadTest {
                     Coordinate(1.001, 1.0),
                     Coordinate(1.002, 1.0),
                     Coordinate(1.0, 1.0),
-                )
+                ),
             )
 
     private val siteBoundary = rectangle(1000)
@@ -86,7 +86,7 @@ class CreatePlantingSiteRequestPayloadTest {
           listOf(PlantingSiteValidationFailure.stratumBoundaryInvalid("Collapsed")),
           payload(
                   strata =
-                      listOf(stratum(), stratum(name = "Collapsed", boundary = collapsedPolygon))
+                      listOf(stratum(), stratum(name = "Collapsed", boundary = collapsedPolygon)),
               )
               .findMapProblems(),
       )
@@ -104,9 +104,9 @@ class CreatePlantingSiteRequestPayloadTest {
                                   listOf(
                                       substratum(),
                                       substratum(name = "Collapsed", boundary = collapsedPolygon),
-                                  )
-                          )
-                      )
+                                  ),
+                          ),
+                      ),
               )
               .findMapProblems(),
       )

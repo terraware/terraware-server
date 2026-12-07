@@ -30,7 +30,7 @@ class DevicesController(
 ) {
   @ApiResponse(responseCode = "200", description = "Successfully listed the facility's devices.")
   @ApiResponse404(
-      description = "The facility does not exist or is not accessible by the current user."
+      description = "The facility does not exist or is not accessible by the current user.",
   )
   @GetMapping("/api/v1/facilities/{facilityId}/devices")
   @Operation(summary = "Lists the configurations of all the devices at a facility.")
@@ -99,7 +99,7 @@ data class DeviceConfig(
     @Schema(
         description =
             "Protocol- and device-specific custom settings. This is an arbitrary JSON object; " +
-                "the exact settings depend on the device type."
+                "the exact settings depend on the device type.",
     )
     val settings: ArbitraryJsonObject?,
     @Schema(
@@ -110,7 +110,7 @@ data class DeviceConfig(
     val parentId: DeviceId?,
 ) {
   constructor(
-      row: DevicesRow
+      row: DevicesRow,
   ) : this(
       id = row.id!!,
       facilityId = row.facilityId!!,
@@ -159,7 +159,7 @@ data class CreateDeviceRequestPayload(
     @Schema(
         description =
             "Protocol- and device-specific custom settings. This is an arbitrary JSON object; " +
-                "the exact settings depend on the device type."
+                "the exact settings depend on the device type.",
     )
     val settings: ArbitraryJsonObject? = null,
     @Schema(
@@ -168,7 +168,7 @@ data class CreateDeviceRequestPayload(
     val verbosity: Int?,
     @Schema(
         description =
-            "ID of parent device such as a hub or gateway, if any. The parent device must exist."
+            "ID of parent device such as a hub or gateway, if any. The parent device must exist.",
     )
     val parentId: DeviceId? = null,
 ) {
@@ -221,7 +221,7 @@ data class UpdateDeviceRequestPayload(
     @Schema(
         description =
             "Protocol- and device-specific custom settings. This is an arbitrary JSON object; " +
-                "the exact settings depend on the device type."
+                "the exact settings depend on the device type.",
     )
     val settings: ArbitraryJsonObject? = null,
     @Schema(
@@ -230,7 +230,7 @@ data class UpdateDeviceRequestPayload(
     val verbosity: Int?,
     @Schema(
         description =
-            "ID of parent device such as a hub or gateway, if any. The parent device must exist."
+            "ID of parent device such as a hub or gateway, if any. The parent device must exist.",
     )
     val parentId: DeviceId? = null,
 ) {

@@ -39,7 +39,7 @@ class DropboxWriterExternalTest {
                     appKey = appKey,
                     appSecret = appSecret,
                     refreshToken = refreshToken,
-                )
+                ),
         )
 
     writer = RemoteDropboxWriter(config)

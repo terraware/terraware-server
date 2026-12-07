@@ -77,7 +77,7 @@ class FundingEntityStoreTest : DatabaseTest(), RunsAsUser {
                 fundingEntityId = fundingEntityId,
                 projectId = projectId2,
             ),
-        )
+        ),
     )
 
     assertEquals(

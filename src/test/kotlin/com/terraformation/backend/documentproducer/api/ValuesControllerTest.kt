@@ -336,7 +336,7 @@ class ValuesControllerTest : ControllerIntegrationTest() {
     fun `returns internal variable values if user has permission to read it`() {
       val variableId =
           insertTextVariable(
-              insertVariable(internalOnly = true, isList = true, type = VariableType.Text)
+              insertVariable(internalOnly = true, isList = true, type = VariableType.Text),
           )
       val valueId = insertValue(variableId = variableId, textValue = "Value")
 
@@ -884,7 +884,7 @@ class ValuesControllerTest : ControllerIntegrationTest() {
     fun `returns not found error if user has no permission to read internal only variable`() {
       val variableId =
           insertTextVariable(
-              insertVariable(internalOnly = true, isList = true, type = VariableType.Text)
+              insertVariable(internalOnly = true, isList = true, type = VariableType.Text),
           )
       insertValue(variableId = variableId, textValue = "Value")
 
@@ -915,7 +915,7 @@ class ValuesControllerTest : ControllerIntegrationTest() {
     fun `returns unauthorized error if user has no permission to update internal only variable`() {
       val variableId =
           insertTextVariable(
-              insertVariable(internalOnly = true, isList = true, type = VariableType.Text)
+              insertVariable(internalOnly = true, isList = true, type = VariableType.Text),
           )
       insertValue(variableId = variableId, textValue = "Value")
 
@@ -1106,7 +1106,7 @@ class ValuesControllerTest : ControllerIntegrationTest() {
     fun `Returns not found error if user has no permission to read internal only variable`() {
       val variableId =
           insertTextVariable(
-              insertVariable(internalOnly = true, isList = true, type = VariableType.Text)
+              insertVariable(internalOnly = true, isList = true, type = VariableType.Text),
           )
       val valueId = insertValue(variableId = variableId, textValue = "Value")
 
@@ -1133,7 +1133,7 @@ class ValuesControllerTest : ControllerIntegrationTest() {
     fun `Returns unauthorized error if user has no permission to update internal only variable`() {
       val variableId =
           insertTextVariable(
-              insertVariable(internalOnly = true, isList = true, type = VariableType.Text)
+              insertVariable(internalOnly = true, isList = true, type = VariableType.Text),
           )
       val valueId = insertValue(variableId = variableId, textValue = "Value")
 

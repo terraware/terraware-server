@@ -144,7 +144,7 @@ internal class AccessionStoreSummaryTest : AccessionStoreTest() {
                 DSL.select(ACCESSIONS.ID)
                     .from(ACCESSIONS)
                     .where(ACCESSIONS.FACILITY_ID.eq(facilityId))
-                    .and(ACCESSIONS.STATE_ID.eq(AccessionState.Processing))
+                    .and(ACCESSIONS.STATE_ID.eq(AccessionState.Processing)),
             )
             .subtotalBySeedCount,
         "Seeds remaining for subquery",
@@ -253,7 +253,7 @@ internal class AccessionStoreSummaryTest : AccessionStoreTest() {
                 DSL.select(ACCESSIONS.ID)
                     .from(ACCESSIONS)
                     .where(ACCESSIONS.FACILITY_ID.eq(facilityId))
-                    .and(ACCESSIONS.STATE_ID.eq(AccessionState.Processing))
+                    .and(ACCESSIONS.STATE_ID.eq(AccessionState.Processing)),
             )
             .subtotalByWeightEstimate,
         "Seeds remaining for subquery",
@@ -342,7 +342,7 @@ internal class AccessionStoreSummaryTest : AccessionStoreTest() {
                 DSL.select(ACCESSIONS.ID)
                     .from(ACCESSIONS)
                     .where(ACCESSIONS.FACILITY_ID.eq(facilityId))
-                    .and(ACCESSIONS.STATE_ID.eq(AccessionState.Processing))
+                    .and(ACCESSIONS.STATE_ID.eq(AccessionState.Processing)),
             )
             .seedsWithdrawn,
         "Seeds withdrawn for subquery",
@@ -436,7 +436,7 @@ internal class AccessionStoreSummaryTest : AccessionStoreTest() {
                 DSL.select(ACCESSIONS.ID)
                     .from(ACCESSIONS)
                     .where(ACCESSIONS.FACILITY_ID.eq(facilityId))
-                    .and(ACCESSIONS.STATE_ID.eq(AccessionState.Processing))
+                    .and(ACCESSIONS.STATE_ID.eq(AccessionState.Processing)),
             )
             .unknownQuantityAccessions,
         "Accessions of unknown seed quantity for subquery",
@@ -497,7 +497,7 @@ internal class AccessionStoreSummaryTest : AccessionStoreTest() {
             .getSummaryStatistics(
                 DSL.select(ACCESSIONS.ID)
                     .from(ACCESSIONS)
-                    .where(ACCESSIONS.FACILITY_ID.eq(facilityId))
+                    .where(ACCESSIONS.FACILITY_ID.eq(facilityId)),
             )
             .species,
         "Species for subquery",
@@ -560,7 +560,7 @@ internal class AccessionStoreSummaryTest : AccessionStoreTest() {
             .getSummaryStatistics(
                 DSL.select(ACCESSIONS.ID)
                     .from(ACCESSIONS)
-                    .where(ACCESSIONS.FACILITY_ID.eq(facilityId))
+                    .where(ACCESSIONS.FACILITY_ID.eq(facilityId)),
             )
             .species,
         "Species for subquery",
@@ -580,7 +580,7 @@ internal class AccessionStoreSummaryTest : AccessionStoreTest() {
     assertEquals(
         expected,
         store.getSummaryStatistics(
-            DSL.select(ACCESSIONS.ID).from(ACCESSIONS).where(DSL.falseCondition())
+            DSL.select(ACCESSIONS.ID).from(ACCESSIONS).where(DSL.falseCondition()),
         ),
         "No accessions for subquery",
     )
@@ -592,14 +592,14 @@ internal class AccessionStoreSummaryTest : AccessionStoreTest() {
     val otherSubLocationId = insertSubLocation()
 
     insertAccession(
-        AccessionsRow(stateId = AccessionState.InStorage, subLocationId = subLocationId)
+        AccessionsRow(stateId = AccessionState.InStorage, subLocationId = subLocationId),
     )
     insertAccession(
-        AccessionsRow(stateId = AccessionState.InStorage, subLocationId = subLocationId)
+        AccessionsRow(stateId = AccessionState.InStorage, subLocationId = subLocationId),
     )
     insertAccession(AccessionsRow(stateId = AccessionState.UsedUp, subLocationId = subLocationId))
     insertAccession(
-        AccessionsRow(stateId = AccessionState.InStorage, subLocationId = otherSubLocationId)
+        AccessionsRow(stateId = AccessionState.InStorage, subLocationId = otherSubLocationId),
     )
 
     assertEquals(2, store.countActiveInSubLocation(subLocationId))
@@ -613,14 +613,14 @@ internal class AccessionStoreSummaryTest : AccessionStoreTest() {
     insertSubLocation(facilityId = facilityId)
 
     insertAccession(
-        AccessionsRow(stateId = AccessionState.InStorage, subLocationId = subLocationId)
+        AccessionsRow(stateId = AccessionState.InStorage, subLocationId = subLocationId),
     )
     insertAccession(
-        AccessionsRow(stateId = AccessionState.InStorage, subLocationId = subLocationId)
+        AccessionsRow(stateId = AccessionState.InStorage, subLocationId = subLocationId),
     )
     insertAccession(AccessionsRow(stateId = AccessionState.UsedUp, subLocationId = subLocationId))
     insertAccession(
-        AccessionsRow(stateId = AccessionState.InStorage, subLocationId = otherSubLocationId)
+        AccessionsRow(stateId = AccessionState.InStorage, subLocationId = otherSubLocationId),
     )
 
     val otherFacilityId = insertFacility()
@@ -631,7 +631,7 @@ internal class AccessionStoreSummaryTest : AccessionStoreTest() {
             facilityId = otherFacilityId,
             stateId = AccessionState.InStorage,
             subLocationId = otherFacilitySubLocationId,
-        )
+        ),
     )
 
     assertEquals(

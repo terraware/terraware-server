@@ -47,8 +47,8 @@ class OrganizationUsersTable(tables: SearchTables) : SearchTable() {
                 DSL.selectOne()
                     .from(USERS)
                     .where(USERS.ID.eq(table.column(ORGANIZATION_USERS.USER_ID)))
-                    .and(USERS.USER_TYPE_ID.eq(UserType.Individual))
-            )
+                    .and(USERS.USER_TYPE_ID.eq(UserType.Individual)),
+            ),
         )
   }
 }

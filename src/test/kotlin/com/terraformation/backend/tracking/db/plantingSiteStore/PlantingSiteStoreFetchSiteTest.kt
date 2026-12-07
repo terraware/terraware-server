@@ -98,7 +98,7 @@ internal class PlantingSiteStoreFetchSiteTest : BasePlantingSiteStoreTest() {
                           substrata = emptyList(),
                           stableId = StableId("S1"),
                       ),
-                  )
+                  ),
           )
 
       val expectedWithSubstratum =
@@ -120,9 +120,9 @@ internal class PlantingSiteStoreFetchSiteTest : BasePlantingSiteStoreTest() {
                                       plantingCompletedTime = null,
                                       stableId = StableId("S1-1"),
                                       monitoringPlots = emptyList(),
-                                  )
-                              )
-                      )
+                                  ),
+                              ),
+                      ),
                   ),
           )
 
@@ -138,7 +138,7 @@ internal class PlantingSiteStoreFetchSiteTest : BasePlantingSiteStoreTest() {
                           isAvailable = false,
                           plotNumber = 3,
                           sizeMeters = 30,
-                      )
+                      ),
                   ),
               exteriorPlots =
                   listOf(
@@ -150,7 +150,7 @@ internal class PlantingSiteStoreFetchSiteTest : BasePlantingSiteStoreTest() {
                           isAvailable = true,
                           plotNumber = 4,
                           sizeMeters = 30,
-                      )
+                      ),
                   ),
               strata =
                   listOf(
@@ -170,11 +170,11 @@ internal class PlantingSiteStoreFetchSiteTest : BasePlantingSiteStoreTest() {
                                                       isAvailable = true,
                                                       plotNumber = 1,
                                                       sizeMeters = 30,
-                                                  )
+                                                  ),
                                               ),
-                                      )
-                              )
-                      )
+                                      ),
+                              ),
+                      ),
                   ),
           )
 
@@ -255,7 +255,7 @@ internal class PlantingSiteStoreFetchSiteTest : BasePlantingSiteStoreTest() {
           completedTime = Instant.parse("2023-01-02T05:00:00Z"),
       )
       monitoringPlotsDao.update(
-          monitoringPlotsDao.fetchOneById(plotId)!!.copy(substratumId = movedToSubstratumId)
+          monitoringPlotsDao.fetchOneById(plotId)!!.copy(substratumId = movedToSubstratumId),
       )
 
       val site = store.fetchSiteById(siteId, PlantingSiteDepth.Substratum, true)
@@ -763,11 +763,11 @@ internal class PlantingSiteStoreFetchSiteTest : BasePlantingSiteStoreTest() {
                                                   isAvailable = true,
                                                   plotNumber = 1,
                                                   sizeMeters = 30,
-                                              )
+                                              ),
                                           ),
-                                  )
+                                  ),
                               ),
-                      )
+                      ),
                   ),
           )
 

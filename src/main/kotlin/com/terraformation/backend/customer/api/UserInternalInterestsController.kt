@@ -27,7 +27,7 @@ class UserInternalInterestsController(
   @GetMapping
   @Operation(summary = "Get the list of internal interests assigned to a user.")
   fun getUserInternalInterests(
-      @PathVariable userId: UserId
+      @PathVariable userId: UserId,
   ): GetUserInternalInterestsResponsePayload {
     val internalInterests = userInternalInterestsStore.fetchForUser(userId)
 
@@ -57,8 +57,8 @@ data class UpdateUserInternalInterestsRequestPayload(
             Schema(
                 description =
                     "New set of interest assignments. Existing assignments that aren't included " +
-                        "here will be removed from the user."
-            )
+                        "here will be removed from the user.",
+            ),
     )
     val internalInterests: Set<InternalInterest>,
 )

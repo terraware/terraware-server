@@ -217,7 +217,7 @@ class StratumPlotAllocator(
                     permanentIndex = permanentIndex,
                     plotNumber = -permanentIndex.toLong(),
                     sizeMeters = MONITORING_PLOT_SIZE_INT,
-                )
+                ),
             )
       }
     }
@@ -231,7 +231,7 @@ class StratumPlotAllocator(
                     if (newIndex != null) plot.copy(permanentIndex = newIndex) else plot
                   } + addedBySubstratumId[substratum.id].orEmpty()
               substratum.copy(monitoringPlots = updatedPlots)
-            }
+            },
     )
   }
 

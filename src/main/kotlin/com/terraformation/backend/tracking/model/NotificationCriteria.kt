@@ -39,7 +39,7 @@ interface NotificationCriteria {
                 .from(PLANTING_SITE_NOTIFICATIONS)
                 .where(PLANTING_SITES.ID.eq(PLANTING_SITE_NOTIFICATIONS.PLANTING_SITE_ID))
                 .and(PLANTING_SITE_NOTIFICATIONS.NOTIFICATION_TYPE_ID.eq(notificationType))
-                .and(PLANTING_SITE_NOTIFICATIONS.NOTIFICATION_NUMBER.ge(notificationNumber))
+                .and(PLANTING_SITE_NOTIFICATIONS.NOTIFICATION_NUMBER.ge(notificationNumber)),
         )
 
     val previousNotificationSent =
@@ -49,7 +49,7 @@ interface NotificationCriteria {
                   .from(PLANTING_SITE_NOTIFICATIONS)
                   .where(PLANTING_SITES.ID.eq(PLANTING_SITE_NOTIFICATIONS.PLANTING_SITE_ID))
                   .and(PLANTING_SITE_NOTIFICATIONS.NOTIFICATION_TYPE_ID.eq(notificationType))
-                  .and(PLANTING_SITE_NOTIFICATIONS.NOTIFICATION_NUMBER.eq(notificationNumber - 1))
+                  .and(PLANTING_SITE_NOTIFICATIONS.NOTIFICATION_NUMBER.eq(notificationNumber - 1)),
           )
         } else {
           null
@@ -61,14 +61,14 @@ interface NotificationCriteria {
               DSL.selectOne()
                   .from(PROJECTS)
                   .where(PROJECTS.ORGANIZATION_ID.eq(PLANTING_SITES.ORGANIZATION_ID))
-                  .and(PROJECTS.PHASE_ID.isNotNull)
+                  .and(PROJECTS.PHASE_ID.isNotNull),
           )
         } else {
           null
         }
 
     return DSL.and(
-        listOfNotNull(thisNotificationNotSent, previousNotificationSent, hasAcceleratorProject)
+        listOfNotNull(thisNotificationNotSent, previousNotificationSent, hasAcceleratorProject),
     )
   }
 

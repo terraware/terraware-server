@@ -278,13 +278,13 @@ class ObservationService(
                     numConfigured = allocation.numConfigured,
                     stratumId = stratum.id,
                     stratumName = stratum.name,
-                )
+                ),
             )
           }
 
           log.info(
               "Added ${allocation.permanentPlotIds.size} permanent and " +
-                  "${temporaryPlotIds.size} temporary plots"
+                  "${temporaryPlotIds.size} temporary plots",
           )
         }
       }
@@ -464,7 +464,7 @@ class ObservationService(
                   observationId = observationId,
                   positionId = position,
                   typeId = type,
-              )
+              ),
           )
 
           eventPublisher.publishEvent(
@@ -480,12 +480,12 @@ class ObservationService(
                   position = position,
                   monitoringPlotId = monitoringPlotId,
                   type = type,
-              )
+              ),
           )
         }
 
     log.info(
-        "Stored media file $fileId of type $type for observation $observationId of plot $monitoringPlotId"
+        "Stored media file $fileId of type $type for observation $observationId of plot $monitoringPlotId",
     )
 
     return fileId
@@ -527,7 +527,7 @@ class ObservationService(
               observationId = observationId,
               organizationId = organizationId,
               plantingSiteId = plantingSiteId,
-          )
+          ),
       )
     }
   }
@@ -650,13 +650,13 @@ class ObservationService(
         ObservationRescheduledEvent(
             observation,
             observationStore.fetchObservationById(observation.id),
-        )
+        ),
     )
   }
 
   /** Fetch sites satisfying the input criteria */
   fun fetchNonNotifiedSitesToNotifySchedulingObservations(
-      criteria: NotificationCriteria.ObservationScheduling
+      criteria: NotificationCriteria.ObservationScheduling,
   ): Collection<PlantingSiteId> {
     requirePermissions { manageNotifications() }
 
@@ -664,7 +664,7 @@ class ObservationService(
         criteria.completedTimeElapsedWeeks,
         criteria.firstPlantingElapsedWeeks,
         plantingSiteStore.fetchSitesWithSubstratumPlantings(
-            criteria.notificationNotCompletedCondition(requirePrevious = true)
+            criteria.notificationNotCompletedCondition(requirePrevious = true),
         ),
     )
   }
@@ -741,8 +741,8 @@ class ObservationService(
                     DSL.selectOne()
                         .from(OBSERVATION_PLOTS)
                         .where(OBSERVATION_PLOTS.OBSERVATION_ID.eq(OBSERVATIONS.ID))
-                        .and(OBSERVATION_PLOTS.STATUS_ID.eq(ObservationPlotStatus.Completed))
-                )
+                        .and(OBSERVATION_PLOTS.STATUS_ID.eq(ObservationPlotStatus.Completed)),
+                ),
             )
             .orderBy(OBSERVATIONS.COMPLETED_TIME.asc().nullsLast(), OBSERVATIONS.ID)
             .fetch { it.value1() }
@@ -791,7 +791,7 @@ class ObservationService(
           ReplacementDuration.LongTerm -> {
             log.info(
                 "Permanent plot being replaced long-term; assigning a new permanent plot and " +
-                    "removing the original from the available pool."
+                    "removing the original from the available pool.",
             )
 
             // replacePermanentIndex must be called before removing the plot from the observation
@@ -819,7 +819,7 @@ class ObservationService(
               if (substrata.all { it.id in observation.requestedSubstratumIds }) {
                 log.info(
                     "Replacement permanent plot is in a requested substratum; " +
-                        "including it in this observation."
+                        "including it in this observation.",
                 )
                 observationPlotStore.addPlotsToObservation(
                     observationId,
@@ -830,7 +830,7 @@ class ObservationService(
               } else {
                 log.info(
                     "Replacement permanent plot is not in a requested substratum; " +
-                        "not including it in this observation."
+                        "not including it in this observation.",
                 )
               }
             }
@@ -838,7 +838,7 @@ class ObservationService(
           ReplacementDuration.Temporary -> {
             log.info(
                 "Permanent plot being replaced temporarily; assigning a temporary substitute " +
-                    "for this observation. The permanent plot remains available for future observations."
+                    "for this observation. The permanent plot remains available for future observations.",
             )
             observationPlotStore.removePlotsFromObservation(observationId, listOf(monitoringPlotId))
 
@@ -917,7 +917,7 @@ class ObservationService(
           }
 
       eventPublisher.publishEvent(
-          ObservationPlotReplacedEvent(duration, justification, observation, monitoringPlotId)
+          ObservationPlotReplacedEvent(duration, justification, observation, monitoringPlotId),
       )
 
       // If no replacement could be found for the last plot of an in-progress observation, the
@@ -1024,9 +1024,9 @@ class ObservationService(
                             } else {
                               plot
                             }
-                          }
+                          },
                   )
-                }
+                },
         )
 
     val affectedObservations = upcomingObservationIds.map { upcomingObservationId ->
@@ -1117,7 +1117,7 @@ class ObservationService(
           .associateWith { upcomingObservationId ->
             log.info(
                 "Reassigning plots in upcoming observation $upcomingObservationId because plot " +
-                    "$monitoringPlotId was replaced long-term"
+                    "$monitoringPlotId was replaced long-term",
             )
             reassignPlots(
                 upcomingObservationId,
@@ -1222,7 +1222,7 @@ class ObservationService(
                   requestedSubstratumIds = emptySet(),
                   startDate = date,
                   state = ObservationState.Upcoming,
-              )
+              ),
           )
 
       val plotId = plantingSiteStore.createAdHocMonitoringPlot(plantingSiteId, swCorner)
@@ -1325,7 +1325,7 @@ class ObservationService(
   @EventListener
   fun on(event: PlantingSiteDeletionStartedEvent) {
     deleteMediaWhere(
-        OBSERVATION_MEDIA_FILES.monitoringPlots.PLANTING_SITE_ID.eq(event.plantingSiteId)
+        OBSERVATION_MEDIA_FILES.monitoringPlots.PLANTING_SITE_ID.eq(event.plantingSiteId),
     )
   }
 
@@ -1427,7 +1427,7 @@ class ObservationService(
           if (affected.toAbandon.isNotEmpty()) {
             log.info(
                 "Not updating observations ${affected.toAbandon} for plot count change because " +
-                    "they have completed plots"
+                    "they have completed plots",
             )
           }
         } else {
@@ -1474,7 +1474,7 @@ class ObservationService(
       } catch (e: ReassignmentRolledBackException) {
         log.warn(
             "Unable to reassign plots in strata ${strata.stratumIds}; observation keeps its " +
-                "existing plots"
+                "existing plots",
         )
         ReassignmentOutcome.Unchanged
       }
@@ -1568,7 +1568,7 @@ class ObservationService(
                   observation.id,
                   observation.observationType,
                   observation.plantingSiteId,
-              )
+              ),
           )
 
           publishEventIfUnderallocated(observation, result)
@@ -1645,7 +1645,7 @@ class ObservationService(
               observation.observationType,
               observation.plantingSiteId,
               result.shortfalls,
-          )
+          ),
       )
     }
   }
@@ -1666,7 +1666,7 @@ class ObservationService(
               observation.id,
               observation.observationType,
               observation.plantingSiteId,
-          )
+          ),
       )
     }
 
@@ -1745,7 +1745,7 @@ class ObservationService(
                     observationId,
                     organizationId,
                     plantingSiteId,
-                )
+                ),
             )
             eventPublisher.publishEvent(FileReferenceDeletedEvent(fileId))
           }

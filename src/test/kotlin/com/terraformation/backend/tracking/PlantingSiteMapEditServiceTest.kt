@@ -140,10 +140,10 @@ internal class PlantingSiteMapEditServiceTest : BasePlantingSiteStoreTest() {
                                       desiredModel = desired.strata[0].substrata[0],
                                       existingModel = existing.strata[0].substrata[0],
                                       removedRegion = rectangle(100, 500, x = 400),
-                                  )
+                                  ),
                               ),
                           removedRegion = rectangle(100, 500, x = 400),
-                      )
+                      ),
                   ),
           ),
           edit,
@@ -165,9 +165,9 @@ internal class PlantingSiteMapEditServiceTest : BasePlantingSiteStoreTest() {
                         stratum.copy(
                             substrata =
                                 stratum.substrata +
-                                    SubstratumMapEditModel(null, "Overlapping", rectangle(500))
-                        )
-                    )
+                                    SubstratumMapEditModel(null, "Overlapping", rectangle(500)),
+                        ),
+                    ),
             )
           }
 
@@ -230,7 +230,7 @@ internal class PlantingSiteMapEditServiceTest : BasePlantingSiteStoreTest() {
                   substratum(name = "B")
                 }
                 stratum(name = "Deleted")
-              }
+              },
           )
       val keptStratum = existing.strata.single { it.name == "Kept" }
 
@@ -262,7 +262,7 @@ internal class PlantingSiteMapEditServiceTest : BasePlantingSiteStoreTest() {
                           name = "Deleted",
                           substrata =
                               listOf(
-                                  SubstratumMapEditModel(null, "C", rectangle(250, 500, x = 500))
+                                  SubstratumMapEditModel(null, "C", rectangle(250, 500, x = 500)),
                               ),
                       ),
                   ),
@@ -293,7 +293,7 @@ internal class PlantingSiteMapEditServiceTest : BasePlantingSiteStoreTest() {
                         plotSelectionModeId = stratum.plotCounts(type).mode
                       }
                 }
-              }
+              },
       )
 
       // Plot creation is random and geometry unions can add vertices, so boundaries are compared
@@ -403,7 +403,7 @@ internal class PlantingSiteMapEditServiceTest : BasePlantingSiteStoreTest() {
                   substratum(width = 250) { plantingCompletedTime = Instant.EPOCH }
                   substratum { plantingCompletedTime = Instant.EPOCH }
                 }
-              }
+              },
           )
       val substratumToMarkIncomplete = existing.strata[0].substrata[0]
 
@@ -491,7 +491,9 @@ internal class PlantingSiteMapEditServiceTest : BasePlantingSiteStoreTest() {
     fun `only includes items down to the requested depth`() {
       val existing =
           createSite(
-              newSite(width = 500) { stratum(plantNumPermanent = 1) { substratum { permanent() } } }
+              newSite(width = 500) {
+                stratum(plantNumPermanent = 1) { substratum { permanent() } }
+              },
           )
       val plotId = existing.strata[0].substrata[0].monitoringPlots[0].id
       val historyId = plantingSiteHistoriesDao.fetchByPlantingSiteId(existing.id).single().id!!
@@ -572,7 +574,7 @@ internal class PlantingSiteMapEditServiceTest : BasePlantingSiteStoreTest() {
                       permanent()
                     }
                   }
-                }
+                },
             )
         val plotId = existing.strata[0].substrata[0].monitoringPlots[0].id
         val otherPlotId = existing.strata[0].substrata[0].monitoringPlots[1].id
@@ -651,7 +653,7 @@ internal class PlantingSiteMapEditServiceTest : BasePlantingSiteStoreTest() {
                       permanent()
                     }
                   }
-                }
+                },
             )
         val historyId = siteHistoryId(existing)
         val plotId = existing.strata[1].substrata[0].monitoringPlots[0].id
@@ -755,7 +757,7 @@ internal class PlantingSiteMapEditServiceTest : BasePlantingSiteStoreTest() {
               newSite(width = 500) {
                 stratum(width = 250, plantNumPermanent = 1) { substratum() }
                 stratum(width = 250, plantNumPermanent = 1) { substratum() }
-              }
+              },
           )
       val desired =
           newSite(width = 500) {
@@ -831,7 +833,7 @@ internal class PlantingSiteMapEditServiceTest : BasePlantingSiteStoreTest() {
         }
     return copy(
         strata =
-            strata.toMutableList().also { it[stratumIndex] = stratum.copy(substrata = substrata) }
+            strata.toMutableList().also { it[stratumIndex] = stratum.copy(substrata = substrata) },
     )
   }
 }

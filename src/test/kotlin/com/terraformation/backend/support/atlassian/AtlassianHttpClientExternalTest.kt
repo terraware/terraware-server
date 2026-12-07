@@ -47,7 +47,7 @@ class AtlassianHttpClientExternalTest : RunsAsUser {
                     apiToken = apiToken,
                     enabled = true,
                     serviceDeskKey = serviceDeskKey,
-                )
+                ),
         )
 
     client = AtlassianHttpClient(config)

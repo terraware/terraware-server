@@ -103,7 +103,7 @@ class DeliverableCompleterTest : DatabaseTest(), RunsAsUser {
       insertSubmission()
 
       completer.on(
-          DeliverableDocumentUploadedEvent(deliverableId, SubmissionDocumentId(1), projectId)
+          DeliverableDocumentUploadedEvent(deliverableId, SubmissionDocumentId(1), projectId),
       )
 
       assertEquals(
@@ -132,7 +132,7 @@ class DeliverableCompleterTest : DatabaseTest(), RunsAsUser {
       insertSubmission(submissionStatus = SubmissionStatus.Completed, projectId = projectId)
 
       completer.on(
-          DeliverableDocumentUploadedEvent(deliverableId, SubmissionDocumentId(1), projectId)
+          DeliverableDocumentUploadedEvent(deliverableId, SubmissionDocumentId(1), projectId),
       )
 
       assertEquals(
@@ -153,7 +153,7 @@ class DeliverableCompleterTest : DatabaseTest(), RunsAsUser {
       )
 
       completer.on(
-          DeliverableDocumentUploadedEvent(deliverableId, SubmissionDocumentId(1), projectId)
+          DeliverableDocumentUploadedEvent(deliverableId, SubmissionDocumentId(1), projectId),
       )
 
       assertEquals(
@@ -175,7 +175,7 @@ class DeliverableCompleterTest : DatabaseTest(), RunsAsUser {
               otherModuleDeliverableId,
               SubmissionDocumentId(1),
               projectId,
-          )
+          ),
       )
 
       assertEquals(
@@ -209,7 +209,7 @@ class DeliverableCompleterTest : DatabaseTest(), RunsAsUser {
                   projectId = projectId,
                   speciesId = SpeciesId(1),
               ),
-          )
+          ),
       )
 
       assertEquals(

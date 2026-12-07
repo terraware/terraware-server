@@ -524,7 +524,7 @@ class ReportIndicatorStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   projectId = projectId,
                   refId = "creation",
               )
-            }
+            },
         )
 
         assertTableEquals(
@@ -560,7 +560,7 @@ class ReportIndicatorStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                     tfOwner = "Biodiversity",
                     unit = "meters",
                 ),
-            )
+            ),
         )
       }
 
@@ -598,8 +598,8 @@ class ReportIndicatorStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                     refId = "9.9",
                     tfOwner = null,
                     unit = "%",
-                )
-            )
+                ),
+            ),
         )
       }
 
@@ -708,7 +708,7 @@ class ReportIndicatorStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                     tfOwner = if (orgAdmin) null else "Biodiversity",
                     unit = "%",
                 ),
-            )
+            ),
         )
       }
 
@@ -750,8 +750,8 @@ class ReportIndicatorStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                     refId = "9.9",
                     tfOwner = null,
                     unit = "kg",
-                )
-            )
+                ),
+            ),
         )
       }
 
@@ -842,8 +842,8 @@ class ReportIndicatorStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                     refId = null,
                     tfOwner = "Biodiversity",
                     unit = "meters",
-                )
-            )
+                ),
+            ),
         )
         insertOrganization()
         val otherIndicatorId = insertCommonIndicator()
@@ -935,8 +935,8 @@ class ReportIndicatorStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                     refId = "3.0",
                     tfOwner = "Carbon",
                     unit = "%",
-                )
-            )
+                ),
+            ),
         )
       }
 
@@ -1035,8 +1035,8 @@ class ReportIndicatorStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   refId = null,
                   tfOwner = if (orgOwner) original.tfOwner else "Biodiversity",
                   unit = "inches",
-              )
-          )
+              ),
+          ),
       )
     }
 
@@ -1074,8 +1074,8 @@ class ReportIndicatorStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   refId = "3.0",
                   tfOwner = "Carbon",
                   unit = "feet",
-              )
-          )
+              ),
+          ),
       )
     }
 
@@ -1221,7 +1221,7 @@ class ReportIndicatorStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     @ParameterizedTest
     @ValueSource(booleans = [false, true])
     fun `updates one project's common settings and restricts shared changes to staff`(
-        orgAdmin: Boolean
+        orgAdmin: Boolean,
     ) {
       if (orgAdmin) {
         deleteUserGlobalRole(role = GlobalRole.AcceleratorAdmin)
@@ -1312,7 +1312,7 @@ class ReportIndicatorStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   projectId = otherProjectId,
                   refId = "other",
               ),
-          )
+          ),
       )
       val shared = CommonIndicatorModel.of(expectedGlobal)
       assertEquals(
@@ -1323,7 +1323,7 @@ class ReportIndicatorStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   notes = "New notes",
                   primaryDataSource = "New source",
                   refId = null,
-              )
+              ),
           ),
           store.fetchCommonIndicatorsForProject(projectId),
       )
@@ -1335,7 +1335,7 @@ class ReportIndicatorStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   notes = null,
                   primaryDataSource = null,
                   refId = "other",
-              )
+              ),
           ),
           store.fetchCommonIndicatorsForProject(otherProjectId),
       )
@@ -1344,7 +1344,7 @@ class ReportIndicatorStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     @ParameterizedTest
     @ValueSource(booleans = [false, true])
     fun `updates one project's auto-calculated settings and restricts publishing to staff`(
-        orgAdmin: Boolean
+        orgAdmin: Boolean,
     ) {
       if (orgAdmin) {
         deleteUserGlobalRole(role = GlobalRole.AcceleratorAdmin)
@@ -1391,7 +1391,7 @@ class ReportIndicatorStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                     projectId = otherProjectId,
                     refId = "other",
                 ),
-            )
+            ),
         )
       }
       assertTableEquals(expectedGlobal)

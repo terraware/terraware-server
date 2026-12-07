@@ -119,7 +119,7 @@ class PlantingSiteMapEditService(
             },
             if (affectedObservations.toReassign.isNotEmpty()) {
               PlantingSiteEditSummaryItem.ObservationPlotsReassigned(
-                  affectedObservations.toReassign
+                  affectedObservations.toReassign,
               )
             } else {
               null

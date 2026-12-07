@@ -104,8 +104,8 @@ class AcceleratorIndicatorSearchTest : DatabaseTest(), RunsAsUser {
                     "publishable" to "true",
                     "refId" to "1.2",
                     "unit" to "Hectares",
-                )
-            )
+                ),
+            ),
         )
 
     assertJsonEquals(
@@ -136,8 +136,8 @@ class AcceleratorIndicatorSearchTest : DatabaseTest(), RunsAsUser {
                     "refId" to "2.1",
                     "unit" to "People",
                     "project" to mapOf("id" to "$projectId"),
-                )
-            )
+                ),
+            ),
         )
 
     assertJsonEquals(
@@ -190,7 +190,7 @@ class AcceleratorIndicatorSearchTest : DatabaseTest(), RunsAsUser {
                     "refId" to "2",
                     "unit" to "%",
                 ),
-            )
+            ),
         )
 
     assertJsonEquals(
@@ -233,10 +233,10 @@ class AcceleratorIndicatorSearchTest : DatabaseTest(), RunsAsUser {
                                 "value" to "10",
                                 "status" to "On-Track",
                                 "report" to mapOf("id" to "$reportId"),
-                            )
+                            ),
                         ),
-                )
-            )
+                ),
+            ),
         ),
         searchService.search(
             commonPrefix,
@@ -258,8 +258,8 @@ class AcceleratorIndicatorSearchTest : DatabaseTest(), RunsAsUser {
                 mapOf(
                     "id" to "$projectIndicatorId",
                     "reportIndicators" to listOf(mapOf("value" to "20")),
-                )
-            )
+                ),
+            ),
         ),
         searchService.search(
             projectPrefix,
@@ -275,8 +275,8 @@ class AcceleratorIndicatorSearchTest : DatabaseTest(), RunsAsUser {
                 mapOf(
                     "indicator" to "Trees Planted",
                     "reportIndicators" to listOf(mapOf("systemValue" to "30")),
-                )
-            )
+                ),
+            ),
         ),
         searchService.search(
             autoCalculatedPrefix,
@@ -288,7 +288,7 @@ class AcceleratorIndicatorSearchTest : DatabaseTest(), RunsAsUser {
                     FieldNode(
                         autoCalculatedPrefix.resolve("indicator"),
                         listOf(AutoCalculatedIndicator.TreesPlanted.jsonValue),
-                    )
+                    ),
             ),
         ),
         "Auto-calculated indicator report entries",
@@ -312,8 +312,8 @@ class AcceleratorIndicatorSearchTest : DatabaseTest(), RunsAsUser {
                 mapOf(
                     "value" to "10",
                     "indicator" to mapOf("name" to "Hectares restored", "refId" to "1.2"),
-                )
-            )
+                ),
+            ),
         )
 
     assertJsonEquals(
@@ -343,7 +343,7 @@ class AcceleratorIndicatorSearchTest : DatabaseTest(), RunsAsUser {
                     "id" to "$secondIndicatorId",
                     "reportIndicators" to listOf(mapOf("value" to "20")),
                 ),
-            )
+            ),
         )
 
     assertJsonEquals(
@@ -406,7 +406,7 @@ class AcceleratorIndicatorSearchTest : DatabaseTest(), RunsAsUser {
 
     val expected =
         SearchResults(
-            listOf(mapOf("id" to "$firstIndicatorId"), mapOf("id" to "$secondIndicatorId"))
+            listOf(mapOf("id" to "$firstIndicatorId"), mapOf("id" to "$secondIndicatorId")),
         )
 
     assertJsonEquals(

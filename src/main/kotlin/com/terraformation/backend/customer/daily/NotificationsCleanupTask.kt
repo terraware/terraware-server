@@ -33,7 +33,7 @@ class NotificationsCleanupTask(
                 .deleteFrom(NOTIFICATIONS)
                 .where(
                     NOTIFICATIONS.CREATED_TIME.le(
-                        clock.instant().minus(config.notifications.retentionDays, ChronoUnit.DAYS)
+                        clock.instant().minus(config.notifications.retentionDays, ChronoUnit.DAYS),
                     ),
                 )
                 .execute()

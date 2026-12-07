@@ -44,14 +44,14 @@ class InternalTagsController(
     val organizations = internalTagStore.fetchAllOrganizationsWithTagIds()
 
     return ListAllOrganizationInternalTagsResponsePayload(
-        organizations.map { OrganizationInternalTagsPayload(it.key, it.value) }
+        organizations.map { OrganizationInternalTagsPayload(it.key, it.value) },
     )
   }
 
   @GetMapping("/internalTags/organizations/{organizationId}")
   @Operation(summary = "List the internal tags assigned to an organization")
   fun listOrganizationInternalTags(
-      @PathVariable organizationId: OrganizationId
+      @PathVariable organizationId: OrganizationId,
   ): ListOrganizationInternalTagsResponsePayload {
     val tagIds = internalTagStore.fetchTagsByOrganization(organizationId)
 
@@ -75,13 +75,13 @@ data class InternalTagPayload(
     @Schema(
         description =
             "If true, this internal tag is system-defined and may affect the behavior of the " +
-                "application. If falso, the tag is admin-defined and is only used for reporting."
+                "application. If falso, the tag is admin-defined and is only used for reporting.",
     )
     val isSystem: Boolean,
     val name: String,
 ) {
   constructor(
-      row: InternalTagsRow
+      row: InternalTagsRow,
   ) : this(id = row.id!!, name = row.name!!, isSystem = row.isSystem!!)
 }
 
@@ -100,7 +100,7 @@ data class ListAllInternalTagsResponsePayload(val tags: List<InternalTagPayload>
     SuccessResponsePayload
 
 data class ListAllOrganizationInternalTagsResponsePayload(
-    val organizations: List<OrganizationInternalTagsPayload>
+    val organizations: List<OrganizationInternalTagsPayload>,
 ) : SuccessResponsePayload
 
 data class ListOrganizationInternalTagsResponsePayload(val tagIds: Set<InternalTagId>) :

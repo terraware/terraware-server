@@ -104,7 +104,7 @@ data class GetWithdrawalPayload(
             "Number of seeds withdrawn. Calculated by server. This is an estimate if " +
                 "\"withdrawnQuantity\" is a weight quantity and the accession has subset weight " +
                 "and count data. Absent if \"withdrawnQuantity\" is a weight quantity and the " +
-                "accession has no subset weight and count."
+                "accession has no subset weight and count.",
     )
     val estimatedCount: Long? = null,
     @Schema(
@@ -112,7 +112,7 @@ data class GetWithdrawalPayload(
             "Weight of seeds withdrawn. Calculated by server. This is an estimate if " +
                 "\"withdrawnQuantity\" is a seed count and the accession has subset weight and " +
                 "count data. Absent if \"withdrawnQuantity\" is a seed count and the accession " +
-                "has no subset weight and count."
+                "has no subset weight and count.",
     )
     val estimatedWeight: SeedQuantityPayload? = null,
     @Schema(description = "Server-assigned unique ID of this withdrawal.")
@@ -122,14 +122,14 @@ data class GetWithdrawalPayload(
     @Schema(
         description =
             "If this withdrawal is of purpose \"Viability Testing\", the ID of the test it is " +
-                "associated with."
+                "associated with.",
     )
     val viabilityTestId: ViabilityTestId? = null,
     @Schema(
         description =
             "Full name of the person who withdrew the seeds. " +
                 "V1 COMPATIBILITY: This is the \"staffResponsible\" v1 field, which may not be " +
-                "the name of an organization user."
+                "the name of an organization user.",
     )
     val withdrawnByName: String? = null,
     @Schema(
@@ -137,18 +137,18 @@ data class GetWithdrawalPayload(
             "ID of the user who withdrew the seeds. Only present if the current user has " +
                 "permission to list the users in the organization. " +
                 "V1 COMPATIBILITY: Also absent if the withdrawal was written with the v1 API " +
-                "and we haven't yet written the code to figure out which user ID to assign."
+                "and we haven't yet written the code to figure out which user ID to assign.",
     )
     val withdrawnByUserId: UserId? = null,
     @Schema(
         description =
             "Quantity of seeds withdrawn. For viability testing withdrawals, this is always the " +
-                "same as the test's \"seedsTested\" value."
+                "same as the test's \"seedsTested\" value.",
     )
     val withdrawnQuantity: SeedQuantityPayload? = null,
 ) {
   constructor(
-      model: WithdrawalModel
+      model: WithdrawalModel,
   ) : this(
       customPurpose = model.customPurpose,
       date = model.date,
@@ -172,7 +172,7 @@ data class CreateWithdrawalRequestPayload(
         description =
             "A user-defined name for what an Other withdrawal was used for, saved for reuse " +
                 "across the organization. Only allowed for purpose Other. Matched case- and " +
-                "accent-insensitively after trimming whitespace; created if new."
+                "accent-insensitively after trimming whitespace; created if new.",
     )
     @field:Size(max = 50)
     val customPurpose: String? = null,
@@ -183,14 +183,14 @@ data class CreateWithdrawalRequestPayload(
         description =
             "ID of the user who withdrew the seeds. Default is the current user's ID. If " +
                 "non-null, the current user must have permission to read the referenced user's " +
-                "membership details in the organization."
+                "membership details in the organization.",
     )
     val withdrawnByUserId: UserId? = null,
     @Schema(
         description =
             "Quantity of seeds withdrawn. If this quantity is in weight and the remaining " +
                 "quantity of the accession is in seeds or vice versa, the accession must have a " +
-                "subset weight and count."
+                "subset weight and count.",
     )
     val withdrawnQuantity: SeedQuantityPayload,
 ) {
@@ -214,7 +214,7 @@ data class UpdateWithdrawalRequestPayload(
             "A user-defined name for what an Other withdrawal was used for, saved for reuse " +
                 "across the organization. Only allowed for purpose Other. Matched case- and " +
                 "accent-insensitively after trimming whitespace; created if new. Replaces the " +
-                "existing custom purpose; omit to clear it."
+                "existing custom purpose; omit to clear it.",
     )
     @field:Size(max = 50)
     val customPurpose: String? = null,
@@ -225,7 +225,7 @@ data class UpdateWithdrawalRequestPayload(
         description =
             "ID of the user who withdrew the seeds. Default is the withdrawal's existing user " +
                 "ID. If non-null, the current user must have permission to read the referenced " +
-                "user's membership details in the organization."
+                "user's membership details in the organization.",
     )
     val withdrawnByUserId: UserId? = null,
     @Schema(
@@ -234,7 +234,7 @@ data class UpdateWithdrawalRequestPayload(
                 "the same as the test's \"seedsTested\" value. Otherwise, it is a user-supplied " +
                 "value. If this quantity is in weight and the remaining quantity of the " +
                 "accession is in seeds or vice versa, the accession must have a subset weight " +
-                "and count."
+                "and count.",
     )
     val withdrawnQuantity: SeedQuantityPayload? = null,
 ) {

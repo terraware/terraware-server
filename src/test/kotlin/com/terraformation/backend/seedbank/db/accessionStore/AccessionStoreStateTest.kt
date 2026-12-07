@@ -52,7 +52,7 @@ internal class AccessionStoreStateTest : AccessionStoreTest() {
                 reason = "Accession has been edited",
                 updatedBy = user.userId,
                 updatedTime = clock.instant(),
-            )
+            ),
         ),
         historyRecords,
     )

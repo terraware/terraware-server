@@ -64,7 +64,7 @@ class OrganizationMediaController(
   @Operation(
       summary =
           "Downloads an organization media file. For videos, this is the raw video file, not a " +
-              "streamable version."
+              "streamable version.",
   )
   fun downloadOrganizationMediaFile(
       @PathVariable organizationId: OrganizationId,
@@ -135,7 +135,7 @@ data class UploadOrganizationMediaRequestPayload(
     val caption: String? = null,
     @Schema(
         description =
-            "Store the file with this content type rather than the one declared by the upload."
+            "Store the file with this content type rather than the one declared by the upload.",
     )
     val contentType: String? = null,
     val fileBatchId: FileBatchId? = null,
@@ -156,7 +156,7 @@ data class GetOrganizationMediaStreamResponsePayload(
     val playbackToken: String,
 ) : SuccessResponsePayload {
   constructor(
-      model: MuxStreamModel
+      model: MuxStreamModel,
   ) : this(
       fileId = model.fileId,
       playbackId = model.playbackId,

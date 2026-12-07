@@ -40,8 +40,8 @@ class TextField(
                         DSL.lower(collatedDatabaseField)
                             .unaccent()
                             .contains(DSL.lower(it).unaccent())
-                      }
-                  )
+                      },
+                  ),
           )
       SearchFilterType.Exact ->
           DSL.or(
@@ -49,8 +49,8 @@ class TextField(
                   .plus(
                       nonNullValues.map {
                         DSL.lower(collatedDatabaseField).unaccent().eq(DSL.lower(it).unaccent())
-                      }
-                  )
+                      },
+                  ),
           )
       SearchFilterType.PartialOrFuzzy,
       SearchFilterType.Fuzzy ->
@@ -61,12 +61,12 @@ class TextField(
                 } else {
                   databaseField.isNull
                 }
-              }
+              },
           )
       SearchFilterType.PhraseMatch ->
           DSL.or(
               listOfNotNull(if (fieldNode.values.any { it == null }) databaseField.isNull else null)
-                  .plus(phraseMatchCondition(nonNullValues, collatedDatabaseField))
+                  .plus(phraseMatchCondition(nonNullValues, collatedDatabaseField)),
           )
       SearchFilterType.Range ->
           throw IllegalArgumentException("Range search not supported for text fields")

@@ -42,7 +42,7 @@ class PlantingSiteMapEditModelTest {
                             null,
                             "Added",
                             listOf(SubstratumMapEditModel(null, "A", rectangle(100, 100, x = 600))),
-                        )
+                        ),
             )
             .toDesiredModel(existing)
     val expected =
@@ -123,14 +123,14 @@ class PlantingSiteMapEditModelTest {
                           edit.strata[1].copy(
                               substrata =
                                   edit.strata[1].substrata +
-                                      edit.strata[0].substrata[1].copy(name = "Moved")
+                                      edit.strata[0].substrata[1].copy(name = "Moved"),
                           ),
                           StratumMapEditModel(
                               null,
                               "Added",
                               listOf(SubstratumMapEditModel(null, "Sub", rectangle(500, x = 1000))),
                           ),
-                      )
+                      ),
               )
             }
             .toDesiredModel(existing)
@@ -145,7 +145,7 @@ class PlantingSiteMapEditModelTest {
                     listOf(
                         renamedStratum.substrata[0]
                             .toNew()
-                            .copy(fullName = "New-${renamedStratum.substrata[0].name}")
+                            .copy(fullName = "New-${renamedStratum.substrata[0].name}"),
                     ),
             ),
             destinationStratum.toNew(
@@ -165,7 +165,7 @@ class PlantingSiteMapEditModelTest {
                             boundary = rectangle(500, x = 1000),
                             fullName = "Added-Sub",
                             name = "Sub",
-                        )
+                        ),
                     ),
             ),
         )
@@ -213,7 +213,7 @@ class PlantingSiteMapEditModelTest {
                             fullName = "A-Sub1",
                             name = "Sub1",
                             stableId = StableId("A-Sub1-2"),
-                        )
+                        ),
                     ),
             ),
             StratumModel.create(
@@ -227,7 +227,7 @@ class PlantingSiteMapEditModelTest {
                             fullName = "A-2-X",
                             name = "X",
                             stableId = StableId("A-2-X"),
-                        )
+                        ),
                     ),
             ),
         )
@@ -324,9 +324,9 @@ class PlantingSiteMapEditModelTest {
                     listOf(
                         edit.strata[0].copy(
                             substrata =
-                                listOf(edit.strata[0].substrata[0].copy(id = SubstratumId(1000)))
-                        )
-                    )
+                                listOf(edit.strata[0].substrata[0].copy(id = SubstratumId(1000))),
+                        ),
+                    ),
             )
           }
 
@@ -344,7 +344,7 @@ class PlantingSiteMapEditModelTest {
                     listOf(
                         edit.strata[0],
                         edit.strata[0].copy(name = "Other", substrata = emptyList()),
-                    )
+                    ),
             )
           }
 
@@ -362,9 +362,9 @@ class PlantingSiteMapEditModelTest {
                 strata =
                     listOf(
                         edit.strata[0].copy(
-                            substrata = listOf(substratum, substratum.copy(name = "X"))
-                        )
-                    )
+                            substrata = listOf(substratum, substratum.copy(name = "X")),
+                        ),
+                    ),
             )
           }
 

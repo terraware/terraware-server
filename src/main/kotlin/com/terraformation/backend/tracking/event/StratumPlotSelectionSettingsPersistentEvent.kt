@@ -42,7 +42,7 @@ data class StratumPlotSelectionSettingsChangedEventV1(
     val measuredVariability: BigDecimal? = null,
 ) : StratumPlotSelectionSettingsPersistentEvent, FieldsUpdatedPersistentEvent {
   override fun listUpdatedFields(
-      messages: Messages
+      messages: Messages,
   ): List<FieldsUpdatedPersistentEvent.UpdatedField> {
     val from = changedFrom
     val to = changedTo

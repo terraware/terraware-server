@@ -408,7 +408,7 @@ class DeliverableStoreTest : DatabaseTest(), RunsAsUser {
                   submissionId = submissionId,
                   templateUrl = null,
                   type = DeliverableType.Document,
-              )
+              ),
           ),
           store.fetchDeliverableSubmissions(),
       )
@@ -461,7 +461,7 @@ class DeliverableStoreTest : DatabaseTest(), RunsAsUser {
                   submissionId = submissionId,
                   templateUrl = null,
                   type = DeliverableType.Document,
-              )
+              ),
           ),
           store.fetchDeliverableSubmissions(deliverableId = deliverableId),
       )
@@ -504,7 +504,7 @@ class DeliverableStoreTest : DatabaseTest(), RunsAsUser {
                   submissionId = submissionId,
                   templateUrl = null,
                   type = DeliverableType.Document,
-              )
+              ),
           ),
           store.fetchDeliverableSubmissions(deliverableId = deliverableId),
       )
@@ -544,7 +544,7 @@ class DeliverableStoreTest : DatabaseTest(), RunsAsUser {
                   submissionId = null,
                   templateUrl = null,
                   type = DeliverableType.Document,
-              )
+              ),
           ),
           store.fetchDeliverableSubmissions(deliverableId = deliverableId, projectId = projectId),
       )

@@ -66,7 +66,7 @@ internal class StageTimeCalculatorTest {
             )
             assertEquals(days, stats.finishedDays, 1e-6, "$name / $stage finished days")
           }
-        }
+        },
     )
   }
 

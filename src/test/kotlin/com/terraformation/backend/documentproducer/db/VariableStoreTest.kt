@@ -61,7 +61,7 @@ class VariableStoreTest : DatabaseTest(), RunsAsUser {
 
       val variableId1 =
           insertNumberVariable(
-              insertVariable(name = variableName, stableId = stableId, type = VariableType.Number)
+              insertVariable(name = variableName, stableId = stableId, type = VariableType.Number),
           )
       val variableId2 =
           insertNumberVariable(
@@ -70,7 +70,7 @@ class VariableStoreTest : DatabaseTest(), RunsAsUser {
                   stableId = stableId,
                   type = VariableType.Number,
                   replacesVariableId = variableId1,
-              )
+              ),
           )
       val variableId3 =
           insertNumberVariable(
@@ -79,7 +79,7 @@ class VariableStoreTest : DatabaseTest(), RunsAsUser {
                   stableId = stableId,
                   type = VariableType.Number,
                   replacesVariableId = variableId2,
-              )
+              ),
           )
 
       val expected =
@@ -118,7 +118,11 @@ class VariableStoreTest : DatabaseTest(), RunsAsUser {
 
       val variableId1 =
           insertNumberVariable(
-              insertVariable(name = variableName1, stableId = stableId1, type = VariableType.Number)
+              insertVariable(
+                  name = variableName1,
+                  stableId = stableId1,
+                  type = VariableType.Number,
+              ),
           )
       val variableId2 =
           insertNumberVariable(
@@ -127,7 +131,7 @@ class VariableStoreTest : DatabaseTest(), RunsAsUser {
                   stableId = stableId1,
                   type = VariableType.Number,
                   replacesVariableId = variableId1,
-              )
+              ),
           )
       val variableId3 =
           insertNumberVariable(
@@ -136,12 +140,16 @@ class VariableStoreTest : DatabaseTest(), RunsAsUser {
                   stableId = stableId1,
                   type = VariableType.Number,
                   replacesVariableId = variableId2,
-              )
+              ),
           )
 
       val variableId4 =
           insertNumberVariable(
-              insertVariable(name = variableName2, stableId = stableId2, type = VariableType.Number)
+              insertVariable(
+                  name = variableName2,
+                  stableId = stableId2,
+                  type = VariableType.Number,
+              ),
           )
       val variableId5 =
           insertNumberVariable(
@@ -150,12 +158,16 @@ class VariableStoreTest : DatabaseTest(), RunsAsUser {
                   stableId = stableId2,
                   type = VariableType.Number,
                   replacesVariableId = variableId4,
-              )
+              ),
           )
 
       val variableId6 =
           insertNumberVariable(
-              insertVariable(name = variableName3, stableId = stableId3, type = VariableType.Number)
+              insertVariable(
+                  name = variableName3,
+                  stableId = stableId3,
+                  type = VariableType.Number,
+              ),
           )
 
       val expected =
@@ -209,7 +221,7 @@ class VariableStoreTest : DatabaseTest(), RunsAsUser {
 
       val actual =
           store.fetchListByStableIds(
-              listOf(StableId(stableId1), StableId(stableId2), StableId(stableId3))
+              listOf(StableId(stableId1), StableId(stableId2), StableId(stableId3)),
           )
 
       assertEquals(expected, actual)
@@ -222,7 +234,7 @@ class VariableStoreTest : DatabaseTest(), RunsAsUser {
     fun `fetches nested sections`() {
       val sectionId1 =
           insertSectionVariable(
-              id = insertVariable(name = "1", stableId = "A", type = VariableType.Section)
+              id = insertVariable(name = "1", stableId = "A", type = VariableType.Section),
           )
       val sectionId2 =
           insertSectionVariable(
@@ -296,7 +308,7 @@ class VariableStoreTest : DatabaseTest(), RunsAsUser {
                                       renderHeading = false,
                                   ),
                               ),
-                      )
+                      ),
                   ),
           )
 
@@ -342,7 +354,7 @@ class VariableStoreTest : DatabaseTest(), RunsAsUser {
                   deliverableQuestion = "Question 1",
                   name = "Variable 1",
                   stableId = "1",
-              )
+              ),
           )
 
       // This variable had a new version created
@@ -357,7 +369,7 @@ class VariableStoreTest : DatabaseTest(), RunsAsUser {
                   isRequired = false,
                   name = "Variable 2",
                   stableId = "2",
-              )
+              ),
           )
       val variableId3 =
           insertNumberVariable(
@@ -370,7 +382,7 @@ class VariableStoreTest : DatabaseTest(), RunsAsUser {
                   name = "Variable 2",
                   replacesVariableId = variableId2,
                   stableId = "2",
-              )
+              ),
           )
 
       // Another variable unrelated to the requested deliverable
@@ -380,7 +392,7 @@ class VariableStoreTest : DatabaseTest(), RunsAsUser {
               deliverableId = deliverableId2,
               deliverablePosition = 0,
               stableId = "3",
-          )
+          ),
       )
 
       val expected =
@@ -437,7 +449,7 @@ class VariableStoreTest : DatabaseTest(), RunsAsUser {
                   isList = true,
                   name = "Table",
                   type = VariableType.Table,
-              )
+              ),
           )
       val columnId =
           insertTextVariable(
@@ -445,7 +457,7 @@ class VariableStoreTest : DatabaseTest(), RunsAsUser {
                   deliverableId = deliverableId,
                   deliverablePosition = 2,
                   type = VariableType.Text,
-              )
+              ),
           )
       insertTableColumn(tableId, columnId)
 
@@ -481,9 +493,9 @@ class VariableStoreTest : DatabaseTest(), RunsAsUser {
                                           ),
                                       textType = VariableTextType.SingleLine,
                                   ),
-                          )
+                          ),
                       ),
-              )
+              ),
           )
 
       val actual = store.fetchDeliverableVariables(deliverableId)
@@ -506,7 +518,7 @@ class VariableStoreTest : DatabaseTest(), RunsAsUser {
               deliverableId = newDeliverableId,
               stableId = stableId,
               replacesVariableId = oldVariableId,
-          )
+          ),
       )
 
       assertEquals(emptyList<Variable>(), store.fetchDeliverableVariables(oldDeliverableId))
@@ -524,7 +536,7 @@ class VariableStoreTest : DatabaseTest(), RunsAsUser {
                   type = VariableType.Number,
                   deliverableId = deliverableId,
                   stableId = "$stableId-1",
-              )
+              ),
           )
       val internalOnlyVariableId =
           insertNumberVariable(
@@ -533,7 +545,7 @@ class VariableStoreTest : DatabaseTest(), RunsAsUser {
                   deliverableId = deliverableId,
                   stableId = "$stableId-2",
                   internalOnly = true,
-              )
+              ),
           )
 
       val expectedPublicVariable =
@@ -632,7 +644,7 @@ class VariableStoreTest : DatabaseTest(), RunsAsUser {
                               name = "Parent section",
                               stableId = "100",
                               type = VariableType.Section,
-                          )
+                          ),
                   ),
               position = 1,
           )
@@ -679,7 +691,7 @@ class VariableStoreTest : DatabaseTest(), RunsAsUser {
                               name = "Parent section - other manifest",
                               stableId = "200",
                               type = VariableType.Section,
-                          )
+                          ),
                   ),
               position = 1,
           )
@@ -753,7 +765,7 @@ class VariableStoreTest : DatabaseTest(), RunsAsUser {
                   decimalPlaces = null,
                   minValue = null,
                   maxValue = BigDecimal(10),
-              )
+              ),
           )
 
       assertEquals(expected, actual, "Fetch used variables for document")

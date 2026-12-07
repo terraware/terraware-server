@@ -38,7 +38,7 @@ data class RateLimitedPlantingSeasonTargetQuantitiesChangedEvent(
   override fun getInitialDelay(): Duration = plantingSeasonNotificationInitialDelay
 
   override fun combine(
-      existing: RateLimitedPlantingSeasonTargetQuantitiesChangedEvent
+      existing: RateLimitedPlantingSeasonTargetQuantitiesChangedEvent,
   ): RateLimitedPlantingSeasonTargetQuantitiesChangedEvent {
     require(existing.plantingSeasonId == plantingSeasonId) {
       "Cannot combine events for different plantingSeasonIds"
@@ -78,7 +78,7 @@ data class RateLimitedPlantingSeasonAllocationQuantitiesChangedEvent(
   override fun getInitialDelay(): Duration = plantingSeasonNotificationInitialDelay
 
   override fun combine(
-      existing: RateLimitedPlantingSeasonAllocationQuantitiesChangedEvent
+      existing: RateLimitedPlantingSeasonAllocationQuantitiesChangedEvent,
   ): RateLimitedPlantingSeasonAllocationQuantitiesChangedEvent {
     require(existing.plantingSeasonId == plantingSeasonId) {
       "Cannot combine events for different plantingSeasonIds"
@@ -115,6 +115,6 @@ data class RateLimitedPlantingDateRequestSubmittedEvent(
   override fun getInitialDelay(): Duration = plantingSeasonNotificationInitialDelay
 
   override fun combine(
-      existing: RateLimitedPlantingDateRequestSubmittedEvent
+      existing: RateLimitedPlantingDateRequestSubmittedEvent,
   ): RateLimitedPlantingDateRequestSubmittedEvent = this
 }

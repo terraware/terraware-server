@@ -100,9 +100,9 @@ class VariableSelectOptionsTableTest : DatabaseTest(), RunsAsUser {
                                             "id" to "$newOption1",
                                             "name" to "New option 1",
                                             "position" to "2",
-                                        )
+                                        ),
                                     ),
-                            )
+                            ),
                         ),
                 ),
                 mapOf(
@@ -125,10 +125,10 @@ class VariableSelectOptionsTableTest : DatabaseTest(), RunsAsUser {
                                             "position" to "7",
                                         ),
                                     ),
-                            )
+                            ),
                         ),
                 ),
-            )
+            ),
         )
 
     val actual = searchService.search(prefix, fields, mapOf(prefix to NoConditionNode()))

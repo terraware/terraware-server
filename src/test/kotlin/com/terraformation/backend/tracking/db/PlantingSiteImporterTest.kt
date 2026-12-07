@@ -54,7 +54,7 @@ internal class PlantingSiteImporterTest : DatabaseTest(), RunsAsUser {
             eventPublisher,
             strataDao,
             substrataDao,
-        )
+        ),
     )
   }
 
@@ -167,7 +167,7 @@ internal class PlantingSiteImporterTest : DatabaseTest(), RunsAsUser {
               .fetchSingle(
                   STRATUM_PLOT_SELECTION_PARAMETERS,
                   STRATUM_PLOT_SELECTION_PARAMETERS.OBSERVATION_TYPE_ID.eq(
-                      ObservationType.BaselineSurvey
+                      ObservationType.BaselineSurvey,
                   ),
               )
               .numTemporaryPlots,
@@ -233,7 +233,7 @@ internal class PlantingSiteImporterTest : DatabaseTest(), RunsAsUser {
                   variance = BigDecimal(70000),
                   permanentPlots = 15,
                   temporaryPlots = 4,
-              )
+              ),
           )
 
       importer.import("site", null, organizationId, listOf(Shapefile(substratumFeatures)))
@@ -251,7 +251,7 @@ internal class PlantingSiteImporterTest : DatabaseTest(), RunsAsUser {
                 studentsT = BigDecimal(1.7),
                 variance = BigDecimal(70000),
             )
-          }
+          },
       )
     }
   }
@@ -284,7 +284,7 @@ internal class PlantingSiteImporterTest : DatabaseTest(), RunsAsUser {
           }
 
       assertHasProblem(
-          "Stratum S1 has no substratum with positive value for properties: $property"
+          "Stratum S1 has no substratum with positive value for properties: $property",
       ) {
         importer.import(
             "name",
@@ -302,7 +302,7 @@ internal class PlantingSiteImporterTest : DatabaseTest(), RunsAsUser {
           gen.substratumFeature(gen.multiRectangle(0 to 0, 500 to 500), substratumStableId = "x")
 
       assertHasProblem(
-          "Substratum Sub1 is missing stratum stable ID properties: stable_z, stable_zon, stable_s, stable_str"
+          "Substratum Sub1 is missing stratum stable ID properties: stable_z, stable_zon, stable_s, stable_str",
       ) {
         importer.shapefilesToModel(
             listOf(Shapefile(listOf(substratumFeature))),
@@ -321,7 +321,7 @@ internal class PlantingSiteImporterTest : DatabaseTest(), RunsAsUser {
           gen.substratumFeature(gen.multiRectangle(0 to 0, 500 to 500), stratumStableId = "x")
 
       assertHasProblem(
-          "Substratum Sub1 is missing substratum stable ID properties: stable_sz, stable_sub, stable_ss"
+          "Substratum Sub1 is missing substratum stable ID properties: stable_sz, stable_sub, stable_ss",
       ) {
         importer.shapefilesToModel(
             listOf(Shapefile(listOf(substratumFeature))),

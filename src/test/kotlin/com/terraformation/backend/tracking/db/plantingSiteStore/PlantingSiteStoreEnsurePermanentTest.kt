@@ -51,7 +51,7 @@ internal class PlantingSiteStoreEnsurePermanentTest : BasePlantingSiteStoreTest(
                 substratumHistoryId = substratumHistoryId,
                 substratumId = substratumId,
             )
-          }
+          },
       )
     }
 
@@ -119,7 +119,7 @@ internal class PlantingSiteStoreEnsurePermanentTest : BasePlantingSiteStoreTest(
                     substratumHistoryId = substratumHistoryId,
                     substratumId = substratumId,
                 )
-              }
+              },
       )
     }
 

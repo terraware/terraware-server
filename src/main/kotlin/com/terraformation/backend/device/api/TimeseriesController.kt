@@ -55,7 +55,7 @@ class TimeseriesController(
   )
   @PostMapping("/create")
   fun createMultipleTimeseries(
-      @RequestBody payload: CreateTimeseriesRequestPayload
+      @RequestBody payload: CreateTimeseriesRequestPayload,
   ): SimpleSuccessResponsePayload {
     timeSeriesStore.createOrUpdate(payload.timeseries.map { it.toRow() })
     return SimpleSuccessResponsePayload()
@@ -64,7 +64,7 @@ class TimeseriesController(
   @GetMapping
   @Operation(summary = "Lists the timeseries for one or more devices.")
   fun listTimeseries(
-      @RequestParam("deviceId") deviceIds: List<DeviceId>
+      @RequestParam("deviceId") deviceIds: List<DeviceId>,
   ): ListTimeseriesResponsePayload {
     val timeseries =
         deviceIds.flatMap { timeSeriesStore.fetchByDeviceId(it) }.map { TimeseriesPayload(it) }
@@ -75,7 +75,7 @@ class TimeseriesController(
   @ApiResponse200(
       "Successfully processed the request. Note that this status will be returned even if the " +
           "server was unable to record some of the values. In that case, the failed values will " +
-          "be returned in the response payload."
+          "be returned in the response payload.",
   )
   @ApiResponse(
       responseCode = "202",
@@ -84,12 +84,12 @@ class TimeseriesController(
               "timeseries values have not been recorded.",
   )
   @ApiResponse413(
-      "The request had more than ${RecordTimeseriesValuesRequestPayload.MAX_VALUES} values."
+      "The request had more than ${RecordTimeseriesValuesRequestPayload.MAX_VALUES} values.",
   )
   @Operation(summary = "Records new values for one or more timeseries.")
   @PostMapping("/values")
   fun recordTimeseriesValues(
-      @RequestBody payload: RecordTimeseriesValuesRequestPayload
+      @RequestBody payload: RecordTimeseriesValuesRequestPayload,
   ): ResponseEntity<RecordTimeseriesValuesResponsePayload> {
     val errors = mutableListOf<TimeseriesValuesErrorPayload>()
     val maxValues = RecordTimeseriesValuesRequestPayload.MAX_VALUES
@@ -127,7 +127,7 @@ class TimeseriesController(
                 timeseriesName,
                 valuesEntry.values,
                 "Timeseries not found",
-            )
+            ),
         )
       } else {
         // Group failures by error message.
@@ -156,7 +156,7 @@ class TimeseriesController(
             } catch (e: DuplicateKeyException) {
               log.info(
                   "Duplicate value for timeseries $timeseriesId timestamp $timestamp was not " +
-                      "detected by read check"
+                      "detected by read check",
               )
               addFailureMessage("Already have a value with this timestamp")
             } catch (e: Exception) {
@@ -193,14 +193,14 @@ data class CreateTimeseriesEntry(
     @Schema(
         description =
             "Name of this timeseries. Duplicate timeseries names for the same device aren't " +
-                "allowed, but different devices can have timeseries with the same name."
+                "allowed, but different devices can have timeseries with the same name.",
     )
     val timeseriesName: String,
     val type: TimeseriesType,
     @Schema(
         description =
             "Number of significant fractional digits (after the decimal point), if this is a " +
-                "timeseries with non-integer numeric values."
+                "timeseries with non-integer numeric values.",
     )
     val decimalPlaces: Int?,
     @Schema(description = "Units of measure for values in this timeseries.", example = "volts")
@@ -225,7 +225,7 @@ data class TimeseriesValuesErrorPayload(
     val timeseriesName: String,
     @ArraySchema(
         arraySchema =
-            Schema(description = "Values that the server was not able to successfully record.")
+            Schema(description = "Values that the server was not able to successfully record."),
     )
     val values: List<TimeseriesValuePayload>,
     @Schema(
@@ -242,7 +242,7 @@ data class TimeseriesValuesPayload(
     @Schema(
         description =
             "Name of timeseries. This must be the name of a timeseries that has already been " +
-                "created for the device."
+                "created for the device.",
     )
     val timeseriesName: String,
     val values: List<TimeseriesValuePayload>,
@@ -254,7 +254,7 @@ data class TimeseriesValuePayload(
         description =
             "Value to record. If the timeseries is of type Numeric, this must be a decimal " +
                 "or integer value in string form. If the timeseries is of type Text, this can be " +
-                "an arbitrary string."
+                "an arbitrary string.",
     )
     val value: String,
 )
@@ -265,7 +265,7 @@ data class RecordTimeseriesValuesRequestPayload(
     @Size(
         max = MAX_VALUES,
     )
-    val timeseries: List<TimeseriesValuesPayload>
+    val timeseries: List<TimeseriesValuesPayload>,
 ) {
   companion object {
     const val MAX_VALUES = 1000
@@ -280,8 +280,8 @@ data class RecordTimeseriesValuesResponsePayload(
             Schema(
                 description =
                     "List of values that the server failed to record. Will not be included if " +
-                        "all the values were recorded successfully."
-            )
+                        "all the values were recorded successfully.",
+            ),
     )
     val failures: List<TimeseriesValuesErrorPayload>?,
     override val status: SuccessOrError,
@@ -290,7 +290,7 @@ data class RecordTimeseriesValuesResponsePayload(
   constructor() : this(null, SuccessOrError.Ok, null)
 
   constructor(
-      failures: List<TimeseriesValuesErrorPayload>
+      failures: List<TimeseriesValuesErrorPayload>,
   ) : this(
       failures,
       SuccessOrError.Error,
@@ -309,7 +309,7 @@ data class TimeseriesPayload(
     @Schema(
         description =
             "Number of significant fractional digits (after the decimal point), if this is a " +
-                "timeseries with non-integer numeric values."
+                "timeseries with non-integer numeric values.",
     )
     val decimalPlaces: Int?,
     @Schema(description = "Units of measure for values in this timeseries.", example = "volts")
@@ -318,7 +318,7 @@ data class TimeseriesPayload(
     val latestValue: TimeseriesValuePayload?,
 ) {
   constructor(
-      model: TimeseriesModel
+      model: TimeseriesModel,
   ) : this(
       model.deviceId,
       model.name,

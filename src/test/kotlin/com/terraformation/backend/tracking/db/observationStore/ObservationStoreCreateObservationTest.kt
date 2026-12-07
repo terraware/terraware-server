@@ -35,7 +35,7 @@ class ObservationStoreCreateObservationTest : BaseObservationStoreTest() {
                 requestedSubstratumIds = setOf(substratumId1, substratumId2),
                 startDate = LocalDate.of(2020, 1, 1),
                 state = ObservationState.Completed,
-            )
+            ),
         )
 
     val expected =
@@ -79,7 +79,7 @@ class ObservationStoreCreateObservationTest : BaseObservationStoreTest() {
               requestedSubstratumIds = setOf(otherSiteSubstratumId),
               startDate = LocalDate.of(2020, 1, 1),
               state = ObservationState.Upcoming,
-          )
+          ),
       )
     }
   }
@@ -97,7 +97,7 @@ class ObservationStoreCreateObservationTest : BaseObservationStoreTest() {
               requestedSubstratumIds = emptySet(),
               startDate = LocalDate.EPOCH,
               state = ObservationState.Upcoming,
-          )
+          ),
       )
     }
 
@@ -118,7 +118,7 @@ class ObservationStoreCreateObservationTest : BaseObservationStoreTest() {
               plantingSiteId = plantingSiteId,
               startDate = LocalDate.EPOCH,
               state = ObservationState.Upcoming,
-          )
+          ),
       )
     }
   }
@@ -137,7 +137,7 @@ class ObservationStoreCreateObservationTest : BaseObservationStoreTest() {
               plantingSiteId = plantingSiteId,
               startDate = LocalDate.EPOCH,
               state = ObservationState.Upcoming,
-          )
+          ),
       )
     }
   }
@@ -158,7 +158,7 @@ class ObservationStoreCreateObservationTest : BaseObservationStoreTest() {
               requestedSubstratumIds = setOf(substratumId1, substratumId2),
               startDate = LocalDate.EPOCH,
               state = ObservationState.Upcoming,
-          )
+          ),
       )
     }
   }

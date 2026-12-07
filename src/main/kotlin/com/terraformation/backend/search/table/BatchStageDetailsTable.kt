@@ -63,10 +63,10 @@ class BatchStageDetailsTable(private val tables: SearchTables, private val clock
                         DSL.value(now)
                             .minus(
                                 DSL.extract(timeInStageAsOf, DatePart.EPOCH)
-                                    .cast(SQLDataType.DOUBLE)
+                                    .cast(SQLDataType.DOUBLE),
                             )
-                            .div(86_400.0)
-                    )
+                            .div(86_400.0),
+                    ),
             )
             .div(countedQuantity.cast(SQLDataType.DOUBLE))
 

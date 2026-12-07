@@ -27,7 +27,7 @@ class TrackingStatsController(
       @RequestParam
       @Parameter(
           description =
-              "Organization ID to summarize. Ignored if projectId or plantingSiteId is supplied."
+              "Organization ID to summarize. Ignored if projectId or plantingSiteId is supplied.",
       )
       organizationId: OrganizationId? = null,
       @RequestParam
@@ -42,7 +42,7 @@ class TrackingStatsController(
           organizationId != null -> trackingStatsStore.getSurvivalRate(organizationId)
           else ->
               throw BadRequestException(
-                  "Must specify one of organizationId, projectId, or plantingSiteId"
+                  "Must specify one of organizationId, projectId, or plantingSiteId",
               )
         }
 
@@ -54,7 +54,7 @@ data class TrackingStatsResponsePayload(
     @Schema(
         description =
             "Aggregate survival rate. Not present if there have been no observations " +
-                "of the specified planting sites."
+                "of the specified planting sites.",
     )
     val survivalRate: Int?,
 ) : SuccessResponsePayload

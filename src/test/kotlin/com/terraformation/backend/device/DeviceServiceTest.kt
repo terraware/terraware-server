@@ -149,7 +149,7 @@ internal class DeviceServiceTest : DatabaseTest(), RunsAsUser {
             deviceType = "random",
             make = "company",
             model = "product",
-        )
+        ),
     )
     assertTableEmpty(AUTOMATIONS)
   }
@@ -171,7 +171,7 @@ internal class DeviceServiceTest : DatabaseTest(), RunsAsUser {
                 deviceType = "unknown",
                 make = "unknown",
                 model = "unknown",
-            )
+            ),
         )
 
     service.update(bmuRow.copy(id = deviceId))
@@ -279,7 +279,7 @@ internal class DeviceServiceTest : DatabaseTest(), RunsAsUser {
             name = "name",
             make = "make",
             model = "model",
-        )
+        ),
     )
 
     service.createDefaultDevices(desalFacilityId)
@@ -323,7 +323,7 @@ internal class DeviceServiceTest : DatabaseTest(), RunsAsUser {
                 protocol = template.protocol,
                 settings = template.settings,
                 verbosity = template.verbosity,
-            )
+            ),
         )
 
     val actual = devicesDao.findAll().map { it.copy(id = null) }

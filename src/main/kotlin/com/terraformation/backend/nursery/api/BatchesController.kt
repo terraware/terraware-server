@@ -243,7 +243,7 @@ data class BatchStageTimePayload(
     @Schema(
         description =
             "True if a manual quantity edit changed this stage's quantity, so its time in stage " +
-                "can't be calculated."
+                "can't be calculated.",
     )
     val cleared: Boolean,
     @Schema(description = "Number of seedlings that contributed to the calculation of \"days\".")
@@ -252,12 +252,12 @@ data class BatchStageTimePayload(
         description =
             "Average number of days seedlings have spent in this stage, rounded to the nearest " +
                 "day. 0 means less than one day. Null if no seedlings have been in this stage or " +
-                "if a manual quantity edit made the time unknown."
+                "if a manual quantity edit made the time unknown.",
     )
     val days: Int?,
     @Schema(
         description =
-            "True if seedlings are currently in this stage, so the average will keep increasing."
+            "True if seedlings are currently in this stage, so the average will keep increasing.",
     )
     val inProgress: Boolean,
 ) {
@@ -313,7 +313,7 @@ data class BatchPayload(
     val accessionNumber: String?,
     @Schema(
         description =
-            "If this batch was created via a seed withdrawal, the list of accessions it came from."
+            "If this batch was created via a seed withdrawal, the list of accessions it came from.",
     )
     val accessions: List<BatchAccessionPayload>,
     val activeGrowthQuantity: Int,
@@ -328,7 +328,7 @@ data class BatchPayload(
     @Schema(
         description =
             "If this batch was created via a nursery transfer from another batch, the ID of the " +
-                "batch it came from."
+                "batch it came from.",
     )
     val initialBatchId: BatchId?,
     val latestObservedTime: Instant,
@@ -345,7 +345,7 @@ data class BatchPayload(
     @Schema(
         description =
             "How long seedlings have spent in each stage. Absent if the batch's history predates " +
-                "time-in-stage tracking."
+                "time-in-stage tracking.",
     )
     val timeInStage: BatchTimeInStagePayload?,
     val totalWithdrawn: Int,
@@ -355,7 +355,7 @@ data class BatchPayload(
         description =
             "Increases every time a batch is updated. Must be passed as a parameter for certain " +
                 "kinds of write operations to detect when a batch has changed since the client " +
-                "last retrieved it."
+                "last retrieved it.",
     )
     val version: Int,
 ) {
@@ -514,7 +514,7 @@ data class ChangeBatchStatusRequestPayload(
         previousPhase
             ?: operation?.fromPhase
             ?: throw IllegalStateException(
-                "Either operation or previousPhase and newPhase must be specified."
+                "Either operation or previousPhase and newPhase must be specified.",
             )
 
   val finalPhase: NurseryBatchPhase
@@ -523,7 +523,7 @@ data class ChangeBatchStatusRequestPayload(
         newPhase
             ?: operation?.toPhase
             ?: throw IllegalStateException(
-                "Either operation or previousPhase and newPhase must be specified."
+                "Either operation or previousPhase and newPhase must be specified.",
             )
 }
 

@@ -19,7 +19,7 @@ class ObservationResultsStoreV2BiomassTest : BaseObservationStoreTest() {
   @ParameterizedTest
   @EnumSource(ObservationResultsDepth::class)
   fun `counts live and dead species without monitoring baselines or carry forward`(
-      depth: ObservationResultsDepth
+      depth: ObservationResultsDepth,
   ) {
     scenario.apply {
       siteCreated {
@@ -155,7 +155,7 @@ class ObservationResultsStoreV2BiomassTest : BaseObservationStoreTest() {
   @ParameterizedTest
   @ValueSource(booleans = [true, false])
   fun `distinguishes completed empty scopes from unavailable scopes at every depth`(
-      completed: Boolean
+      completed: Boolean,
   ) {
     scenario.apply {
       siteCreated { stratum(1) { substratum(1) { plot(1) } } }

@@ -65,14 +65,14 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
             testId = testId,
             recordingDate = LocalDate.EPOCH,
             seedsGerminated = 5,
-        )
+        ),
     )
     viabilityTestResultsDao.insert(
         ViabilityTestResultsRow(
             testId = testId,
             recordingDate = LocalDate.EPOCH.plusDays(1),
             seedsGerminated = 10,
-        )
+        ),
     )
   }
 
@@ -124,20 +124,20 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
                                                 listOf(
                                                     mapOf("number" to "1"),
                                                     mapOf("number" to "5"),
-                                                )
+                                                ),
                                         ),
                                         mapOf(
                                             "bags" to
                                                 listOf(
                                                     mapOf("number" to "2"),
                                                     mapOf("number" to "6"),
-                                                )
+                                                ),
                                         ),
-                                    )
-                            )
-                        )
-                )
-            )
+                                    ),
+                            ),
+                        ),
+                ),
+            ),
         )
 
     assertEquals(expected, result)
@@ -166,9 +166,9 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
                             mapOf("bagNumber" to "2"),
                             mapOf("bagNumber" to "5"),
                             mapOf("bagNumber" to "6"),
-                        )
-                )
-            )
+                        ),
+                ),
+            ),
         )
 
     assertEquals(expected, result)
@@ -201,9 +201,9 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
                             mapOf("id" to "$accessionId2"),
                             mapOf("id" to "$accessionId1"),
                             mapOf("id" to "$accessionId2"),
-                        )
-                )
-            )
+                        ),
+                ),
+            ),
         )
 
     assertEquals(
@@ -236,7 +236,7 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
             listOf(
                 mapOf("viabilityTest" to sublistValues, "seedsGerminated" to "5"),
                 mapOf("viabilityTest" to sublistValues, "seedsGerminated" to "10"),
-            )
+            ),
         )
 
     assertEquals(expected, result)
@@ -262,7 +262,7 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
             listOf(
                 mapOf(flattenedFieldName to orgName, "seedsGerminated" to "5"),
                 mapOf(flattenedFieldName to orgName, "seedsGerminated" to "10"),
-            )
+            ),
         )
 
     assertEquals(expected, result)
@@ -280,7 +280,7 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
             listOf(orgNameField),
             mapOf(
                 viabilityTestResultsPrefix to
-                    FieldNode(orgNameField, listOf("Non-matching organization name"))
+                    FieldNode(orgNameField, listOf("Non-matching organization name")),
             ),
         )
 
@@ -309,8 +309,8 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
                     "id" to "$accessionId1",
                     "bags" to listOf(mapOf("number" to "1"), mapOf("number" to "5")),
                     "accessionNumber" to "XYZ",
-                )
-            )
+                ),
+            ),
         )
 
     assertEquals(expected, result)
@@ -331,7 +331,7 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
                     "bags" to listOf(mapOf("number" to "2"), mapOf("number" to "6")),
                     "accessionNumber" to "ABCDEFG",
                 ),
-            )
+            ),
         )
 
     val descendingExpected =
@@ -347,7 +347,7 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
                     "bags" to listOf(mapOf("number" to "5"), mapOf("number" to "1")),
                     "accessionNumber" to "XYZ",
                 ),
-            )
+            ),
         )
 
     val unselectedNestedExpected =
@@ -355,7 +355,7 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
             listOf(
                 mapOf("id" to "$accessionId2", "accessionNumber" to "ABCDEFG"),
                 mapOf("id" to "$accessionId1", "accessionNumber" to "XYZ"),
-            )
+            ),
         )
 
     val unselectedFlattenedExpected =
@@ -369,7 +369,7 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
                 mapOf("id" to "$accessionId2", "accessionNumber" to "ABCDEFG"),
                 // Bag 1
                 mapOf("id" to "$accessionId1", "accessionNumber" to "XYZ"),
-            )
+            ),
         )
 
     assertAll(
@@ -439,11 +439,11 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
                                     listOf(
                                         mapOf("seedsGerminated" to "10"),
                                         mapOf("seedsGerminated" to "5"),
-                                    )
-                            )
+                                    ),
+                            ),
                         ),
-                )
-            )
+                ),
+            ),
         )
 
     val unselectedGrandchildExpected =
@@ -451,7 +451,7 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
             listOf(
                 mapOf("id" to "$accessionId1", "accessionNumber" to "XYZ"),
                 mapOf("id" to "$accessionId2", "accessionNumber" to "ABCDEFG"),
-            )
+            ),
         )
 
     assertAll(
@@ -506,7 +506,7 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
             accessionId = accessionId1,
             testType = ViabilityTestType.Nursery,
             seedsSown = 1,
-        )
+        ),
     )
 
     val result =
@@ -533,7 +533,7 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
                     "id" to "$accessionId2",
                     "accessionNumber" to "ABCDEFG",
                 ),
-            )
+            ),
         )
 
     assertEquals(expected, result, "can sort on nested enum field")
@@ -569,7 +569,7 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
                             ),
                         ),
                 ),
-            )
+            ),
         )
 
     assertEquals(expected, result)
@@ -596,15 +596,15 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
                                     listOf(
                                         mapOf("seedsGerminated" to "5"),
                                         mapOf("seedsGerminated" to "10"),
-                                    )
-                            )
+                                    ),
+                            ),
                         ),
                 ),
                 mapOf(
                     "id" to "$accessionId2",
                     "accessionNumber" to "ABCDEFG",
                 ),
-            )
+            ),
         )
 
     assertEquals(expected, result)
@@ -635,7 +635,7 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
                     "id" to "$accessionId2",
                     "accessionNumber" to "ABCDEFG",
                 ),
-            )
+            ),
         )
 
     assertEquals(expected, result)
@@ -655,12 +655,12 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
     accessionsDao.update(
         accessionsDao
             .fetchOneById(accessionId1)!!
-            .copy(number = "B", receivedDate = LocalDate.of(2020, 1, 2))
+            .copy(number = "B", receivedDate = LocalDate.of(2020, 1, 2)),
     )
     accessionsDao.update(
         accessionsDao
             .fetchOneById(accessionId2)!!
-            .copy(number = "A", receivedDate = LocalDate.of(2020, 1, 1))
+            .copy(number = "A", receivedDate = LocalDate.of(2020, 1, 1)),
     )
 
     val selectFields = listOf(accessionNumberField, bagsNumberField, receivedDateField)
@@ -700,7 +700,7 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
                         ),
                     "receivedDate" to "2020-01-01",
                 ),
-            )
+            ),
         )
 
     assertEquals(
@@ -731,8 +731,8 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
                                     listOf(
                                         mapOf("seedsGerminated" to "5"),
                                         mapOf("seedsGerminated" to "10"),
-                                    )
-                            )
+                                    ),
+                            ),
                         ),
                     "viabilityTests_viabilityTestResults_seedsGerminated" to "5",
                 ),
@@ -746,12 +746,12 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
                                     listOf(
                                         mapOf("seedsGerminated" to "5"),
                                         mapOf("seedsGerminated" to "10"),
-                                    )
-                            )
+                                    ),
+                            ),
                         ),
                     "viabilityTests_viabilityTestResults_seedsGerminated" to "10",
                 ),
-            )
+            ),
         )
 
     assertEquals(expected, result)
@@ -772,8 +772,8 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
                     "id" to "$accessionId1",
                     "accessionNumber" to "XYZ",
                     "facility" to mapOf("name" to "Facility 1"),
-                )
-            )
+                ),
+            ),
         )
 
     assertEquals(expected, result)
@@ -805,11 +805,11 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
                                         // any fields from them.
                                         mapOf("viabilityTest" to mapOf("seedsTested" to "15")),
                                         mapOf("viabilityTest" to mapOf("seedsTested" to "15")),
-                                    )
-                            )
+                                    ),
+                            ),
                         ),
-                )
-            )
+                ),
+            ),
         )
 
     assertEquals(expected, result)
@@ -826,7 +826,7 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
             listOf(
                 FieldNode(seedsTestedViaResults, listOf("15")),
                 FieldNode(seedsTestedField, listOf("15")),
-            )
+            ),
         )
 
     val result = searchAccessions(facilityId, fields, criteria, sortOrder)
@@ -846,10 +846,10 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
                                         mapOf("viabilityTest" to mapOf("seedsTested" to "15")),
                                         mapOf("viabilityTest" to mapOf("seedsTested" to "15")),
                                     ),
-                            )
+                            ),
                         ),
-                )
-            )
+                ),
+            ),
         )
 
     assertEquals(expected, result)
@@ -879,11 +879,11 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
                                     listOf(
                                         mapOf("active" to "Active", "state" to "Processing"),
                                         mapOf("active" to "Active", "state" to "In Storage"),
-                                    )
-                            )
-                        )
-                )
-            )
+                                    ),
+                            ),
+                        ),
+                ),
+            ),
         )
 
     assertEquals(expected, result)
@@ -937,10 +937,10 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
     val userTimeZone = "America/Santiago"
 
     organizationsDao.update(
-        organizationsDao.fetchOneById(organizationId)!!.copy(timeZone = ZoneId.of(orgTimeZone))
+        organizationsDao.fetchOneById(organizationId)!!.copy(timeZone = ZoneId.of(orgTimeZone)),
     )
     facilitiesDao.update(
-        facilitiesDao.fetchOneById(facilityId)!!.copy(timeZone = ZoneId.of(facilityTimeZone))
+        facilitiesDao.fetchOneById(facilityId)!!.copy(timeZone = ZoneId.of(facilityTimeZone)),
     )
     usersDao.update(usersDao.fetchOneById(user.userId)!!.copy(timeZone = ZoneId.of(userTimeZone)))
 
@@ -957,7 +957,7 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
 
     val fileId =
         insertOrganizationMediaFile(
-            fileId = insertFile(contentType = "video/mp4", geolocation = point(12, 34))
+            fileId = insertFile(contentType = "video/mp4", geolocation = point(12, 34)),
         )
     insertBirdnetResult(assetStatus = AssetStatus.Preparing)
     insertSplat(assetStatus = AssetStatus.Ready)
@@ -1086,7 +1086,7 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
                 "name" to "Facility 1",
                 "timeZone" to facilityTimeZone,
                 "type" to "Seed Bank",
-            )
+            ),
         )
 
     val expectedMediaFiles =
@@ -1101,7 +1101,7 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
                 "longitude" to "12",
                 "needsAttention" to "false",
                 "splatStatus" to "Ready",
-            )
+            ),
         )
 
     val expectedUser =
@@ -1116,7 +1116,7 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
                     mapOf(
                         "createdTime" to "2020-06-15T00:00:00Z",
                         "roleName" to "Manager",
-                    )
+                    ),
                 ),
             "timeZone" to userTimeZone,
         )
@@ -1127,7 +1127,7 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
                 "createdTime" to "2020-06-15T00:00:00Z",
                 "roleName" to "Manager",
                 "user" to expectedUser,
-            )
+            ),
         )
 
     val expected =
@@ -1141,7 +1141,7 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
                 "members" to expectedOrganizationUsers,
                 "species" to expectedSpecies,
                 "timeZone" to orgTimeZone,
-            )
+            ),
         )
 
     val result = searchService.search(prefix, fields, mapOf(prefix to NoConditionNode()))
@@ -1169,7 +1169,7 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
                     "id" to "$accessionId1",
                 ),
                 mapOf("id" to "$accessionId2"),
-            )
+            ),
         )
 
     val result =
@@ -1227,7 +1227,7 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
 
     val expected =
         SearchResults(
-            listOf(mapOf("number" to "5", "accession" to mapOf("accessionNumber" to "XYZ")))
+            listOf(mapOf("number" to "5", "accession" to mapOf("accessionNumber" to "XYZ"))),
         )
 
     val result = searchService.search(prefix, fields, mapOf(prefix to criteria))
@@ -1262,7 +1262,7 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
     val otherFacilityId = insertFacility()
 
     accessionsDao.update(
-        accessionsDao.fetchOneById(accessionId1)!!.copy(facilityId = otherFacilityId)
+        accessionsDao.fetchOneById(accessionId1)!!.copy(facilityId = otherFacilityId),
     )
 
     val expected = SearchResults(listOf(mapOf("number" to "2"), mapOf("number" to "6")))
@@ -1285,7 +1285,7 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
     val otherFacilityId = insertFacility()
 
     accessionsDao.update(
-        accessionsDao.fetchOneById(accessionId1)!!.copy(facilityId = otherFacilityId)
+        accessionsDao.fetchOneById(accessionId1)!!.copy(facilityId = otherFacilityId),
     )
 
     val viabilityTestResultsRow =
@@ -1301,7 +1301,7 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
             testId = viabilityTestResultsRow.id!!,
             recordingDate = LocalDate.EPOCH,
             seedsGerminated = 8,
-        )
+        ),
     )
 
     val expected = SearchResults(listOf(mapOf("seedsGerminated" to "8")))

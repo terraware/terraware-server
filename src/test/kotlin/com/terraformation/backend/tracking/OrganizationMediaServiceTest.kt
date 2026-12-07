@@ -75,7 +75,7 @@ internal class OrganizationMediaServiceTest : DatabaseTest(), RunsAsUser {
               caption = "Test caption",
               fileId = insertedFileId,
               organizationId = organizationId,
-          )
+          ),
       )
     }
 
@@ -97,7 +97,7 @@ internal class OrganizationMediaServiceTest : DatabaseTest(), RunsAsUser {
       val insertedFileId = service.upload(organizationId, multipartFile, "Test caption")
 
       eventPublisher.assertEventPublished(
-          OrganizationVideoUploadedEvent(insertedFileId, organizationId)
+          OrganizationVideoUploadedEvent(insertedFileId, organizationId),
       )
     }
 
@@ -121,7 +121,7 @@ internal class OrganizationMediaServiceTest : DatabaseTest(), RunsAsUser {
               caption = "Test caption",
               fileId = insertedFileId,
               organizationId = organizationId,
-          )
+          ),
       )
       eventPublisher.assertEventNotPublished<OrganizationVideoUploadedEvent>()
     }
@@ -135,7 +135,7 @@ internal class OrganizationMediaServiceTest : DatabaseTest(), RunsAsUser {
 
       assertEquals(fileBatchId, filesDao.fetchOneById(fileId)!!.fileBatchId, "File batch ID")
       eventPublisher.assertEventPublished(
-          OrganizationVideoUploadedEvent(fileId, organizationId, fileBatchId)
+          OrganizationVideoUploadedEvent(fileId, organizationId, fileBatchId),
       )
     }
 
@@ -304,7 +304,7 @@ internal class OrganizationMediaServiceTest : DatabaseTest(), RunsAsUser {
               caption = "Updated caption",
               fileId = fileId,
               organizationId = organizationId,
-          )
+          ),
       )
     }
 
@@ -323,7 +323,7 @@ internal class OrganizationMediaServiceTest : DatabaseTest(), RunsAsUser {
           OrganizationMediaFilesRecord(
               fileId = fileId,
               organizationId = organizationId,
-          )
+          ),
       )
     }
 
@@ -487,7 +487,7 @@ internal class OrganizationMediaServiceTest : DatabaseTest(), RunsAsUser {
       assertTableEquals(expected)
 
       eventPublisher.assertEventsPublished(
-          setOf(FileReferenceDeletedEvent(fileId1), FileReferenceDeletedEvent(fileId2))
+          setOf(FileReferenceDeletedEvent(fileId1), FileReferenceDeletedEvent(fileId2)),
       )
     }
   }

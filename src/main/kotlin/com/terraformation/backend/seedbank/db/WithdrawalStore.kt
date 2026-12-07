@@ -156,7 +156,7 @@ class WithdrawalStore(
   }
 
   fun withdrawalsMultiset(
-      idField: Field<AccessionId?> = ACCESSIONS.ID
+      idField: Field<AccessionId?> = ACCESSIONS.ID,
   ): Field<List<WithdrawalModel>> {
     return DSL.multiset(
             DSL.select(
@@ -171,7 +171,7 @@ class WithdrawalStore(
                 .leftJoin(WITHDRAWAL_CUSTOM_PURPOSES)
                 .on(WITHDRAWAL_CUSTOM_PURPOSES.ID.eq(WITHDRAWALS.CUSTOM_PURPOSE_ID))
                 .where(WITHDRAWALS.ACCESSION_ID.eq(idField))
-                .orderBy(WITHDRAWALS.DATE.desc(), WITHDRAWALS.CREATED_TIME.desc())
+                .orderBy(WITHDRAWALS.DATE.desc(), WITHDRAWALS.CREATED_TIME.desc()),
         )
         .convertFrom { result ->
           result.map { record ->
@@ -225,7 +225,7 @@ class WithdrawalStore(
               (desired.purpose == WithdrawalPurpose.ViabilityTesting)
       ) {
         throw IllegalArgumentException(
-            "Cannot change withdrawal purpose to or from Germination Testing"
+            "Cannot change withdrawal purpose to or from Germination Testing",
         )
       }
 
@@ -290,7 +290,7 @@ class WithdrawalStore(
 
         log.debug(
             "Inserted withdrawal $newId for accession $accessionId with computed seed " +
-                "count ${withdrawal.withdrawn}"
+                "count ${withdrawal.withdrawn}",
         )
 
         if (newId != null) {
@@ -326,7 +326,7 @@ class WithdrawalStore(
                   accessionId = accessionId,
                   facilityId = facilityId,
                   organizationId = organizationId,
-              )
+              ),
           )
         }
       }
@@ -346,7 +346,7 @@ class WithdrawalStore(
                   accessionId = accessionId,
                   facilityId = facilityId,
                   organizationId = organizationId,
-              )
+              ),
           )
         }
       }
@@ -443,7 +443,7 @@ class WithdrawalStore(
                     accessionId = accessionId,
                     facilityId = facilityId,
                     organizationId = organizationId,
-                )
+                ),
             )
           }
         }

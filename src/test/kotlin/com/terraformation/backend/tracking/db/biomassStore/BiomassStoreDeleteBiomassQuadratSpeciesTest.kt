@@ -72,8 +72,8 @@ class BiomassStoreDeleteBiomassQuadratSpeciesTest : BaseBiomassStoreTest() {
                 position = ObservationPlotPosition.SouthwestCorner,
                 speciesId = targetSpeciesId,
                 speciesName = "Existing species",
-            )
-        )
+            ),
+        ),
     )
     deleteQuadratSpecies(targetSpeciesId, ObservationPlotPosition.SoutheastCorner)
     assertEquals(

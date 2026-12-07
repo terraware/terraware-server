@@ -211,7 +211,7 @@ class ExpectedSiteResultStep(
       private fun resultForPlot(number: Long): ObservationMonitoringPlotResultsModel =
           actualResult.monitoringPlots.firstOrNull { it.monitoringPlotNumber == number }
               ?: throw IllegalArgumentException(
-                  "No result for $name plot $number in observation $observation"
+                  "No result for $name plot $number in observation $observation",
               )
 
       inner class Plot(

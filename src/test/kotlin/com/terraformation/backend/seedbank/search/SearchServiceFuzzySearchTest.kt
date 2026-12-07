@@ -10,10 +10,10 @@ internal class SearchServiceFuzzySearchTest : SearchServiceTest() {
   @Test
   fun `fuzzy search on text fields is case- and accent-insensitive`() {
     accessionsDao.update(
-        accessionsDao.fetchOneById(accessionId2)!!.copy(processingNotes = "Some ʻMátching Notes")
+        accessionsDao.fetchOneById(accessionId2)!!.copy(processingNotes = "Some ʻMátching Notes"),
     )
     accessionsDao.update(
-        accessionsDao.fetchOneById(accessionId1)!!.copy(processingNotes = "Not It")
+        accessionsDao.fetchOneById(accessionId1)!!.copy(processingNotes = "Not It"),
     )
 
     val fields = listOf(accessionNumberField)
@@ -30,10 +30,10 @@ internal class SearchServiceFuzzySearchTest : SearchServiceTest() {
   @Test
   fun `fuzzy search on text fields handles single-character search values`() {
     accessionsDao.update(
-        accessionsDao.fetchOneById(accessionId2)!!.copy(processingNotes = "Some Matching Notes")
+        accessionsDao.fetchOneById(accessionId2)!!.copy(processingNotes = "Some Matching Notes"),
     )
     accessionsDao.update(
-        accessionsDao.fetchOneById(accessionId1)!!.copy(processingNotes = "Not It")
+        accessionsDao.fetchOneById(accessionId1)!!.copy(processingNotes = "Not It"),
     )
 
     val fields = listOf(accessionNumberField)
@@ -69,7 +69,7 @@ internal class SearchServiceFuzzySearchTest : SearchServiceTest() {
             listOf(
                 mapOf("id" to "$accessionId2", "accessionNumber" to "22-1-101"),
                 mapOf("id" to "$accessionId1", "accessionNumber" to "22-1-102"),
-            )
+            ),
         ),
         searchAccessions(facilityId, fields, searchNode),
         "Search for value without an exact match",
@@ -89,7 +89,7 @@ internal class SearchServiceFuzzySearchTest : SearchServiceTest() {
             listOf(
                 mapOf("id" to "$accessionId1", "accessionNumber" to "22-1-10"),
                 mapOf("id" to "$accessionId2", "accessionNumber" to "22-1-100"),
-            )
+            ),
         ),
         searchAccessions(facilityId, fields, searchNode),
     )
@@ -110,8 +110,8 @@ internal class SearchServiceFuzzySearchTest : SearchServiceTest() {
                     "id" to "$accessionId2",
                     "accessionNumber" to "ABCDEFG",
                     "processingNotes" to "Notes",
-                )
-            )
+                ),
+            ),
         ),
         searchAccessions(facilityId, fields, searchNode),
     )

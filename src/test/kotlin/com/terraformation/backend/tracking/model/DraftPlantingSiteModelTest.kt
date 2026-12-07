@@ -28,7 +28,7 @@ class DraftPlantingSiteModelTest {
   fun `validate returns null for a valid detailed draft`() {
     assertNull(
         draftSite(strata = listOf(draftStratum("A", 250), draftStratum("B", 250, x = 250)))
-            .validate()
+            .validate(),
     )
   }
 
@@ -66,7 +66,7 @@ class DraftPlantingSiteModelTest {
                         x = 250,
                         substrata = listOf(draftSubstratum("3", 250, x = 250)),
                     ),
-                )
+                ),
         )
 
     assertEquals(2 to 3, model.numStrata to model.numSubstrata, "numStrata to numSubstrata")
@@ -91,7 +91,7 @@ class DraftPlantingSiteModelTest {
                     substrata =
                         listOf(draftSubstratum("2", 250, x = 250, id = DraftSubstratumId(20))),
                 ),
-            )
+            ),
         )
 
     @Test
@@ -137,8 +137,8 @@ class DraftPlantingSiteModelTest {
                         "A",
                         250,
                         substrata = listOf(draftSubstratum("1", 125), draftSubstratum("1", 125)),
-                    )
-                )
+                    ),
+                ),
             )
             .requireValid(null)
       }
@@ -183,7 +183,7 @@ class DraftPlantingSiteModelTest {
                     listOf(
                         stratum.copy(substrata = listOf(substratum, substratum.copy(name = "3"))),
                         existing.strata[1],
-                    )
+                    ),
             )
             .requireValid(existing)
       }
@@ -198,9 +198,9 @@ class DraftPlantingSiteModelTest {
         geometryFactory.createMultiPolygon(
             arrayOf(
                 geometryFactory.createPolygon(
-                    coordinates.map { (x, y) -> CoordinateXY(x, y) }.toTypedArray()
-                )
-            )
+                    coordinates.map { (x, y) -> CoordinateXY(x, y) }.toTypedArray(),
+                ),
+            ),
         )
 
     // From a stratum cut in the map editor; the last vertex lies on the first edge, so the closing
@@ -235,8 +235,8 @@ class DraftPlantingSiteModelTest {
                           .copy(
                               boundary = line,
                               substrata = listOf(draftSubstratum("1", 250).copy(boundary = spiked)),
-                          )
-                  )
+                          ),
+                  ),
               )
               .copy(boundary = spiked, exclusion = bowtie)
 

@@ -73,7 +73,7 @@ class SpeciesController(
       @RequestParam
       @Schema(
           description =
-              "Only list species that are currently used in the organization's inventory, accessions or planting sites."
+              "Only list species that are currently used in the organization's inventory, accessions or planting sites.",
       )
       inUse: Boolean?,
   ): ListSpeciesResponsePayload {
@@ -99,7 +99,7 @@ class SpeciesController(
   @Operation(summary = "Creates a new species.")
   @PostMapping
   fun createSpecies(
-      @RequestBody payload: CreateSpeciesRequestPayload
+      @RequestBody payload: CreateSpeciesRequestPayload,
   ): CreateSpeciesResponsePayload {
     try {
       val speciesId = speciesService.createSpecies(payload.toNew())
@@ -174,7 +174,7 @@ class SpeciesController(
   @GetMapping("/problems/{problemId}")
   @Operation(description = "Returns details about a problem with a species.")
   fun getSpeciesProblem(
-      @PathVariable problemId: SpeciesProblemId
+      @PathVariable problemId: SpeciesProblemId,
   ): GetSpeciesProblemResponsePayload {
     val problem = speciesStore.fetchProblemById(problemId)
     return GetSpeciesProblemResponsePayload(SpeciesProblemElement(problem))
@@ -192,14 +192,14 @@ class SpeciesController(
   )
   @PostMapping("/problems/{problemId}")
   fun acceptProblemSuggestion(
-      @PathVariable problemId: SpeciesProblemId
+      @PathVariable problemId: SpeciesProblemId,
   ): GetSpeciesResponsePayload {
     val updatedRow = speciesService.acceptProblemSuggestion(problemId)
     val remainingProblems = speciesStore.fetchProblemsBySpeciesId(updatedRow.id)
     val overriddenByUserIds = updatedRow.projects.mapNotNull { it.overriddenBy }
     val userModels = simpleUserStore.fetchSimpleUsersById(overriddenByUserIds)
     return GetSpeciesResponsePayload(
-        SpeciesResponseElement(updatedRow, remainingProblems, userModels)
+        SpeciesResponseElement(updatedRow, remainingProblems, userModels),
     )
   }
 
@@ -209,7 +209,7 @@ class SpeciesController(
   @Operation(
       summary =
           "Deletes information about a problem with a species without applying any suggested " +
-              "changes."
+              "changes.",
   )
   fun deleteProblem(@PathVariable problemId: SpeciesProblemId): SimpleSuccessResponsePayload {
     speciesStore.deleteProblem(problemId)
@@ -233,7 +233,7 @@ class SpeciesController(
   @Operation(summary = "Associates species with projects.")
   @PostMapping("/projects/assign")
   fun assignSpeciesToProjects(
-      @RequestBody payload: AssignSpeciesToProjectsPayload
+      @RequestBody payload: AssignSpeciesToProjectsPayload,
   ): SimpleSuccessResponsePayload {
     projectSpeciesStore.assignProjects(payload.toMap())
     return SimpleSuccessResponsePayload()
@@ -242,7 +242,7 @@ class SpeciesController(
   @PostMapping("/projects/override")
   @Operation(summary = "Overrides calculated per-project species data.")
   fun overrideProjectSpeciesData(
-      @RequestBody payload: OverrideSpeciesProjectDataRequestPayload
+      @RequestBody payload: OverrideSpeciesProjectDataRequestPayload,
   ): SimpleSuccessResponsePayload {
     projectSpeciesStore.overridePerProjectData(payload.overrides.map { it.toModel() })
     return SimpleSuccessResponsePayload()
@@ -254,7 +254,7 @@ class SpeciesController(
   @Operation(summary = "Removes species from projects.")
   @PostMapping("/projects/unassign")
   fun unassignSpeciesFromProjects(
-      @RequestBody payload: AssignSpeciesToProjectsPayload
+      @RequestBody payload: AssignSpeciesToProjectsPayload,
   ): SimpleSuccessResponsePayload {
     projectSpeciesStore.removeProjects(payload.toMap())
     return SimpleSuccessResponsePayload()
@@ -269,12 +269,12 @@ data class SpeciesProblemElement(
     @Schema(
         description =
             "Value for the field in question that would correct the problem. Absent if the " +
-                "system is unable to calculate a corrected value."
+                "system is unable to calculate a corrected value.",
     )
     val suggestedValue: String?,
 ) {
   constructor(
-      row: SpeciesProblemsRow
+      row: SpeciesProblemsRow,
   ) : this(
       field = row.fieldId!!,
       id = row.id!!,
@@ -296,7 +296,7 @@ data class SpeciesProjectElement(
         description =
             "Latest calculated nativity value for the species, if different from " +
                 "calculatedNativity. This nativity is considered 'pending' until it is accepted " +
-                "by the user."
+                "by the user.",
     )
     val pendingNativity: SpeciesNativity?,
     val pendingNativitySource: SpeciesDataSourcePayload?,
@@ -542,8 +542,8 @@ data class AcceptPendingNativitiesRequestPayload(
             Schema(
                 description =
                     "If present, only accept pending nativities for species in the specified " +
-                        "projects. If absent, accept pending nativities across all projects."
-            )
+                        "projects. If absent, accept pending nativities across all projects.",
+            ),
     )
     val projectIds: Set<ProjectId>? = null,
 )

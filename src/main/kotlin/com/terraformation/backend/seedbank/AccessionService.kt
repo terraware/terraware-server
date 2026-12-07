@@ -159,7 +159,7 @@ class AccessionService(
                     accessionId = accessionId,
                     projectId = accession.projectId,
                     speciesId = accession.speciesId,
-                )
+                ),
             )
           }
 
@@ -178,7 +178,7 @@ class AccessionService(
       updatedAccession to
           updatedBatch.copy(
               accessionNumbers =
-                  updatedBatch.accessionNumbers + mapOf(accessionId to accession.accessionNumber!!)
+                  updatedBatch.accessionNumbers + mapOf(accessionId to accession.accessionNumber!!),
           )
     }
   }

@@ -40,7 +40,7 @@ class WithdrawalCustomPurposesController(private val helper: WithdrawalCustomPur
                 isArchived = it.isArchived,
                 name = it.name,
             )
-          }
+          },
       )
 
   @PutMapping("/{customPurposeId}")
@@ -59,21 +59,21 @@ data class WithdrawalCustomPurposePayload(
     @Schema(
         description =
             "If true, hidden from the withdrawal form but still shown on past withdrawals. " +
-                "Custom purposes are created implicitly when submitting a withdrawal."
+                "Custom purposes are created implicitly when submitting a withdrawal.",
     )
     val isArchived: Boolean,
     val name: String,
 )
 
 data class ListWithdrawalCustomPurposesResponsePayload(
-    val customPurposes: List<WithdrawalCustomPurposePayload>
+    val customPurposes: List<WithdrawalCustomPurposePayload>,
 ) : SuccessResponsePayload
 
 data class UpdateWithdrawalCustomPurposeRequestPayload(
     @Schema(
         description =
             "If true, hide from the withdrawal form but retain on past withdrawals. " +
-                "Set to false to unarchive. Omit to leave unchanged."
+                "Set to false to unarchive. Omit to leave unchanged.",
     )
     val isArchived: Boolean? = null,
     @Schema(

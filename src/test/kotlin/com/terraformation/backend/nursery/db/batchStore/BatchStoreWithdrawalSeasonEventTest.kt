@@ -46,7 +46,7 @@ internal class BatchStoreWithdrawalSeasonEventTest : BatchStoreTest() {
             plantingSiteId = plantingSiteId,
             withdrawalDate = LocalDate.EPOCH,
             withdrawalId = withdrawalId,
-        )
+        ),
     )
   }
 
@@ -67,7 +67,7 @@ internal class BatchStoreWithdrawalSeasonEventTest : BatchStoreTest() {
             plantingSiteId = plantingSiteId,
             withdrawalDate = LocalDate.EPOCH.plusDays(1),
             withdrawalId = undo.id,
-        )
+        ),
     )
   }
 
@@ -93,14 +93,14 @@ internal class BatchStoreWithdrawalSeasonEventTest : BatchStoreTest() {
                               activeGrowthQuantityWithdrawn = 2,
                               readyQuantityWithdrawn = 3,
                               hardeningOffQuantityWithdrawn = 4,
-                          )
+                          ),
                       ),
                   facilityId = facilityId,
                   id = null,
                   plantingSeasonId = plantingSeasonId,
                   purpose = purpose,
                   withdrawnDate = LocalDate.ofInstant(clock.instant(), TimeZones.UTC),
-              )
+              ),
           )
           .id
 }

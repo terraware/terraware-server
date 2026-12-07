@@ -46,7 +46,7 @@ class PlantingSiteService(
         .filter { it.timeZone == null }
         .forEach { site ->
           eventPublisher.publishEvent(
-              PlantingSiteTimeZoneChangedEvent(site, event.oldTimeZone, event.newTimeZone)
+              PlantingSiteTimeZoneChangedEvent(site, event.oldTimeZone, event.newTimeZone),
           )
         }
   }

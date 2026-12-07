@@ -20,7 +20,7 @@ data class UploadProblemModel(
     val value: String?,
 ) {
   constructor(
-      row: UploadProblemsRow
+      row: UploadProblemsRow,
   ) : this(
       field = row.field,
       id = row.id ?: throw IllegalArgumentException("ID must be non-null"),

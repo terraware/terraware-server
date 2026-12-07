@@ -26,7 +26,7 @@ data class CommonIndicatorDefinitionPayload(
     val unit: String?,
 ) {
   constructor(
-      model: ExistingCommonIndicatorModel
+      model: ExistingCommonIndicatorModel,
   ) : this(
       category = model.category,
       classId = model.classId,
@@ -87,7 +87,7 @@ data class ProjectAutoCalculatedIndicatorPayload(
     val unit: String? = indicator.unit,
 ) {
   constructor(
-      model: ProjectAutoCalculatedIndicatorModel
+      model: ProjectAutoCalculatedIndicatorModel,
   ) : this(
       active = model.active,
       indicator = model.indicator,
@@ -106,20 +106,20 @@ data class ProjectAutoCalculatedIndicatorSettingsPayload(
 )
 
 data class ListCommonIndicatorDefinitionsResponsePayload(
-    val indicators: List<CommonIndicatorDefinitionPayload>
+    val indicators: List<CommonIndicatorDefinitionPayload>,
 ) : SuccessResponsePayload
 
 data class CreateCommonIndicatorDefinitionRequestPayload(
-    @field:Valid val indicator: NewCommonIndicatorDefinitionPayload
+    @field:Valid val indicator: NewCommonIndicatorDefinitionPayload,
 )
 
 data class CreateCommonIndicatorDefinitionResponsePayload(val indicatorId: CommonIndicatorId) :
     SuccessResponsePayload
 
 data class ListProjectAutoCalculatedIndicatorsResponsePayload(
-    val indicators: List<ProjectAutoCalculatedIndicatorPayload>
+    val indicators: List<ProjectAutoCalculatedIndicatorPayload>,
 ) : SuccessResponsePayload
 
 data class UpdateProjectAutoCalculatedIndicatorRequestPayload(
-    @field:Valid val indicator: ProjectAutoCalculatedIndicatorSettingsPayload
+    @field:Valid val indicator: ProjectAutoCalculatedIndicatorSettingsPayload,
 )

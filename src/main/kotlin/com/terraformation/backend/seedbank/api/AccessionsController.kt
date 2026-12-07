@@ -60,7 +60,7 @@ class AccessionsController(
   @Operation(summary = "Gets the history of changes to an accession.")
   @GetMapping("/{id}/history")
   fun getAccessionHistory(
-      @PathVariable("id") accessionId: AccessionId
+      @PathVariable("id") accessionId: AccessionId,
   ): GetAccessionHistoryResponsePayload {
     val entries = accessionStore.fetchHistory(accessionId).map { AccessionHistoryEntryPayload(it) }
     return GetAccessionHistoryResponsePayload(entries)
@@ -70,14 +70,14 @@ class AccessionsController(
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @Schema(
     description =
-        "Represents a quantity of seeds, measured either in individual seeds or by weight."
+        "Represents a quantity of seeds, measured either in individual seeds or by weight.",
 )
 data class SeedQuantityPayload(
     @Schema(
         description =
             "Number of units of seeds. If \"units\" is \"Seeds\", this is the number of seeds " +
                 "and must be an integer. Otherwise it is a measurement in the weight units " +
-                "specified in the \"units\" field, and may have a fractional part."
+                "specified in the \"units\" field, and may have a fractional part.",
     )
     @PositiveOrZero
     val quantity: BigDecimal,
@@ -125,14 +125,14 @@ data class AccessionHistoryEntryPayload(
     val type: AccessionHistoryType,
 ) {
   constructor(
-      model: AccessionHistoryModel
+      model: AccessionHistoryModel,
   ) : this(model.batchId, model.date, model.description, model.fullName, model.notes, model.type)
 }
 
 data class GetAccessionHistoryResponsePayload(
     @ArraySchema(
         arraySchema =
-            Schema(description = "History of changes in descending time order (newest first.)")
+            Schema(description = "History of changes in descending time order (newest first.)"),
     )
-    val history: List<AccessionHistoryEntryPayload>
+    val history: List<AccessionHistoryEntryPayload>,
 ) : SuccessResponsePayload

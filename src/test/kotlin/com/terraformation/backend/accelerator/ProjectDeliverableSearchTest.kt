@@ -163,8 +163,8 @@ class ProjectDeliverableSearchTest : DatabaseTest(), RunsAsUser {
                     "id" to "$deliverableId",
                     "project_id" to "$projectId",
                     "module_id" to "${inserted.moduleId}",
-                )
-            )
+                ),
+            ),
         )
 
     val actual = searchService.search(prefix, fields, mapOf(prefix to NoConditionNode()))
@@ -243,8 +243,8 @@ class ProjectDeliverableSearchTest : DatabaseTest(), RunsAsUser {
                             mapOf("id" to "$deliverableWithSubmission"),
                             mapOf("id" to "$deliverableWithoutSubmissions"),
                         ),
-                )
-            )
+                ),
+            ),
         )
 
     val actual = searchService.search(prefix, fields, mapOf(prefix to NoConditionNode()))
@@ -263,7 +263,7 @@ class ProjectDeliverableSearchTest : DatabaseTest(), RunsAsUser {
         SearchResults(
             listOf(
                 mapOf("id" to "$deliverableId", "dueDate" to "$moduleEndDate"),
-            )
+            ),
         ),
         searchService.search(prefix, fields, mapOf(prefix to NoConditionNode())),
         "Search project deliverables with module end date",
@@ -275,7 +275,7 @@ class ProjectDeliverableSearchTest : DatabaseTest(), RunsAsUser {
         SearchResults(
             listOf(
                 mapOf("id" to "$deliverableId", "dueDate" to "$projectDueDate"),
-            )
+            ),
         ),
         searchService.search(prefix, fields, mapOf(prefix to NoConditionNode())),
         "Search project deliverables with project due date override",

@@ -45,7 +45,7 @@ internal class PlantingSeasonAllocatedSpeciesStoreTest : DatabaseTest(), RunsAsD
                       newQuantity = newQuantity,
                       oldQuantity = oldQuantity,
                       speciesId = inserted.speciesId,
-                  )
+                  ),
               ),
           organizationId = inserted.organizationId,
           plantingSeasonId = inserted.plantingSeasonId,
@@ -89,7 +89,7 @@ internal class PlantingSeasonAllocatedSpeciesStoreTest : DatabaseTest(), RunsAsD
                   quantity = 5,
                   speciesId = inserted.speciesId,
               ),
-          )
+          ),
       )
     }
 
@@ -108,7 +108,7 @@ internal class PlantingSeasonAllocatedSpeciesStoreTest : DatabaseTest(), RunsAsD
               plantingSeasonId = inserted.plantingSeasonId,
               quantity = 20,
               speciesId = inserted.speciesId,
-          )
+          ),
       )
 
       eventPublisher.assertEventPublished(
@@ -119,7 +119,7 @@ internal class PlantingSeasonAllocatedSpeciesStoreTest : DatabaseTest(), RunsAsD
               plantingSeasonId = inserted.plantingSeasonId,
               plantingSiteId = inserted.plantingSiteId,
               speciesId = inserted.speciesId,
-          )
+          ),
       )
 
       eventPublisher.assertEventPublished(quantitiesChangedEvent(5, 20))
@@ -139,7 +139,7 @@ internal class PlantingSeasonAllocatedSpeciesStoreTest : DatabaseTest(), RunsAsD
       store.upsert(inserted.plantingSeasonId, inserted.speciesId, quantity = 0)
 
       eventPublisher.assertEventNotPublished<
-          RateLimitedPlantingSeasonAllocationQuantitiesChangedEvent
+          RateLimitedPlantingSeasonAllocationQuantitiesChangedEvent,
       >()
     }
 
@@ -217,11 +217,11 @@ internal class PlantingSeasonAllocatedSpeciesStoreTest : DatabaseTest(), RunsAsD
               plantingSeasonId = inserted.plantingSeasonId,
               plantingSiteId = inserted.plantingSiteId,
               speciesId = inserted.speciesId,
-          )
+          ),
       )
 
       eventPublisher.assertEventNotPublished<
-          RateLimitedPlantingSeasonAllocationQuantitiesChangedEvent
+          RateLimitedPlantingSeasonAllocationQuantitiesChangedEvent,
       >()
     }
 

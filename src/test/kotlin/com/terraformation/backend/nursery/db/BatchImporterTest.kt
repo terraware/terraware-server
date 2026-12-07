@@ -406,7 +406,7 @@ internal class BatchImporterTest : DatabaseTest(), RunsAsUser {
             typeId = UploadProblemType.MalformedValue,
             uploadId = uploadId,
             value = "ShortName",
-        )
+        ),
     )
 
     assertStatus(UploadStatus.Invalid)
@@ -424,7 +424,7 @@ internal class BatchImporterTest : DatabaseTest(), RunsAsUser {
             headerAnd(
                 "Species name,,1,1,1,2023-01-01,\n" +
                     "Species name,,1,1,1,2023-01-02,\n" +
-                    "Species name,,1,1,1,2023-01-03,\n"
+                    "Species name,,1,1,1,2023-01-03,\n",
             ),
             UploadStatus.AwaitingValidation,
         )
@@ -440,7 +440,7 @@ internal class BatchImporterTest : DatabaseTest(), RunsAsUser {
             typeId = UploadProblemType.MalformedValue,
             uploadId = uploadId,
             value = "2023-01-03",
-        )
+        ),
     )
 
     assertStatus(UploadStatus.Invalid)
@@ -542,7 +542,7 @@ internal class BatchImporterTest : DatabaseTest(), RunsAsUser {
                     openSeedlingDays = 0.0,
                     timeInStageAsOf = batch.addedDate!!.atStartOfDay(ZoneOffset.UTC).toInstant(),
                     timeInStageCleared = false,
-                )
+                ),
             )
           }
         },
@@ -555,7 +555,7 @@ internal class BatchImporterTest : DatabaseTest(), RunsAsUser {
             .findAll()
             .sortedWith(
                 compareBy<BatchSubLocationsRow> { it.batchId!!.value }
-                    .thenBy { it.subLocationId!!.value }
+                    .thenBy { it.subLocationId!!.value },
             ),
         "Imported batch sub-locations",
     )

@@ -201,7 +201,7 @@ data class AccessionStateChangedEventV1(
               "state",
               changedFrom.state?.getDisplayName(currentLocale()),
               changedTo.state?.getDisplayName(currentLocale()),
-          )
+          ),
       )
 }
 
@@ -228,7 +228,7 @@ data class AccessionQuantityUpdatedEventV1(
               "quantity",
               messages.seedQuantityOrNull(changedFrom.quantity),
               messages.seedQuantityOrNull(changedTo.quantity),
-          )
+          ),
       )
 }
 

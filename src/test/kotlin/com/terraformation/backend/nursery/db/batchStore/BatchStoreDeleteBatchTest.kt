@@ -41,7 +41,7 @@ internal class BatchStoreDeleteBatchTest : BatchStoreTest() {
             readyQuantity = 3,
             hardeningOffQuantity = 4,
             version = 1,
-        )
+        ),
     )
 
     store.delete(batchId)
@@ -81,7 +81,7 @@ internal class BatchStoreDeleteBatchTest : BatchStoreTest() {
             createdTime = Instant.EPOCH,
             modifiedBy = user.userId,
             modifiedTime = Instant.EPOCH,
-        )
+        ),
     )
 
     assertTableEquals(

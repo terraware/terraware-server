@@ -33,10 +33,10 @@ class SubstratumHistoriesTable(private val tables: SearchTables) : SearchTable()
                         .from(MONITORING_PLOTS)
                         .where(
                             MONITORING_PLOTS.ID.eq(
-                                otherTable.column(MONITORING_PLOT_HISTORIES.MONITORING_PLOT_ID)
-                            )
+                                otherTable.column(MONITORING_PLOT_HISTORIES.MONITORING_PLOT_ID),
+                            ),
                         )
-                        .and(MONITORING_PLOTS.IS_AD_HOC.isTrue)
+                        .and(MONITORING_PLOTS.IS_AD_HOC.isTrue),
                 )
           },
           substrata.asSingleValueSublist(

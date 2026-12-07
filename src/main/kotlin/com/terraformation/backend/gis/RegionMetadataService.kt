@@ -104,7 +104,7 @@ class RegionMetadataService(
         if (unknownLevel3Codes.isNotEmpty()) {
           log.warn(
               "WCVP distributions had level 3 region codes that were not in botanical countries " +
-                  "list: $unknownLevel3Codes"
+                  "list: $unknownLevel3Codes",
           )
         }
       }

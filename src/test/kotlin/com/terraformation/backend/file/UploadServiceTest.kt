@@ -75,7 +75,7 @@ internal class UploadServiceTest : DatabaseTest(), RunsAsUser {
                 statusId = UploadStatus.AwaitingValidation,
                 storageUrl = storageUrl,
                 typeId = type,
-            )
+            ),
         )
 
     Locales.GIBBERISH.use { service.receive(stream, fileName, contentType, type, organizationId) }

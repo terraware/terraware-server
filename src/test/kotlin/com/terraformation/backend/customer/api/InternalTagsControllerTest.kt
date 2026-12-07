@@ -52,7 +52,7 @@ class InternalTagsControllerTest : ControllerIntegrationTest() {
                   "status": "ok"
                 }
               """
-                  .trimIndent()
+                  .trimIndent(),
           )
     }
 
@@ -87,7 +87,7 @@ class InternalTagsControllerTest : ControllerIntegrationTest() {
                   "status": "ok"
                 }
               """
-                  .trimIndent()
+                  .trimIndent(),
           )
     }
 

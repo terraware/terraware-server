@@ -187,7 +187,7 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
                   modifiedBy = user.userId,
                   modifiedTime = Instant.EPOCH,
                   initialScientificName = "New species var. new",
-              )
+              ),
           ),
           listOf(
               AccessionsRow(
@@ -248,7 +248,7 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
                   id = GeolocationId(1),
                   latitude = BigDecimal("12.345678"),
                   longitude = BigDecimal("-87.654321"),
-              )
+              ),
           ),
       )
     }
@@ -269,7 +269,7 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
                   modifiedBy = user.userId,
                   modifiedTime = Instant.EPOCH,
                   initialScientificName = "New species",
-              )
+              ),
           ),
           listOf(
               AccessionsRow(
@@ -331,7 +331,7 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
                   modifiedBy = user.userId,
                   modifiedTime = Instant.EPOCH,
                   initialScientificName = "New species var. new",
-              )
+              ),
           ),
           listOf(
               AccessionsRow(
@@ -365,7 +365,7 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
                   id = GeolocationId(1),
                   latitude = BigDecimal("12.345678"),
                   longitude = BigDecimal("-87.654321"),
-              )
+              ),
           ),
       )
     }
@@ -1013,7 +1013,7 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
                   speciesId = speciesId,
                   stateId = AccessionState.InStorage,
                   treesCollectedFrom = 1,
-              )
+              ),
           )
       insertAccessionCollector(name = "Old Collector")
       geolocationsDao.insert(
@@ -1022,7 +1022,7 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
               createdTime = Instant.EPOCH,
               latitude = BigDecimal(50),
               longitude = BigDecimal(51),
-          )
+          ),
       )
 
       val existingSpecies = speciesDao.findAll()
@@ -1060,7 +1060,7 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
                   speciesId = speciesId,
                   stateId = AccessionState.Processing,
                   treesCollectedFrom = 2,
-              )
+              ),
           ),
           accessionsDao.findAll(),
           "Accessions",
@@ -1075,7 +1075,7 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
                   createdTime = Instant.EPOCH,
                   latitude = BigDecimal(5),
                   longitude = BigDecimal(4),
-              )
+              ),
           ),
           geolocationsDao.findAll().map {
             it.copy(
@@ -1098,7 +1098,7 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
                   newStateId = AccessionState.Processing,
                   reason = "Accession has been edited",
                   updatedBy = user.userId,
-              )
+              ),
           ),
           dslContext
               .selectFrom(ACCESSION_STATE_HISTORY)
@@ -1115,7 +1115,7 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
                   historyTypeId = AccessionQuantityHistoryType.Observed,
                   remainingQuantity = BigDecimal.TEN,
                   remainingUnitsId = SeedQuantityUnits.Seeds,
-              )
+              ),
           ),
           accessionQuantityHistoryDao.findAll().map { it.copy(id = null) },
           "Remaining quantity change should have created history entry",

@@ -34,7 +34,7 @@ sealed interface DocumentHistoryPayload {
     description =
         "History entry about the creation of the document. This is always the last element in " +
             "the reverse-chronological list of history events. It has the same information as " +
-            "the createdBy and createdTime fields in DocumentPayload."
+            "the createdBy and createdTime fields in DocumentPayload.",
 )
 data class DocumentHistoryCreatedPayload(
     override val createdBy: UserId,
@@ -50,7 +50,7 @@ data class DocumentHistoryCreatedPayload(
     description =
         "History entry about a document being edited. This represents the most recent edit by " +
             "the given user; if the same user edits the document multiple times in a row, only " +
-            "the last edit will be listed in the history."
+            "the last edit will be listed in the history.",
 )
 data class DocumentHistoryEditedPayload(
     override val createdBy: UserId,
@@ -65,7 +65,7 @@ data class DocumentHistoryEditedPayload(
 @Schema(
     description =
         "History entry about a saved version of a document. The maxVariableValueId and " +
-            "variableManifestId may be used to retrieve the contents of the saved version."
+            "variableManifestId may be used to retrieve the contents of the saved version.",
 )
 data class DocumentHistorySavedPayload(
     override val createdBy: UserId,
@@ -77,7 +77,7 @@ data class DocumentHistorySavedPayload(
     val versionId: DocumentSavedVersionId,
 ) : DocumentHistoryPayload {
   constructor(
-      model: ExistingSavedVersionModel
+      model: ExistingSavedVersionModel,
   ) : this(
       createdBy = model.createdBy,
       createdTime = model.createdTime,

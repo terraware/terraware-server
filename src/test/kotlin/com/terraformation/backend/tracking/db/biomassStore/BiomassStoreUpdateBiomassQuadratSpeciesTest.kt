@@ -60,7 +60,7 @@ class BiomassStoreUpdateBiomassQuadratSpeciesTest : BaseBiomassStoreTest() {
             position = ObservationPlotPosition.SouthwestCorner,
             speciesId = inserted.speciesId,
             speciesName = "Species name",
-        )
+        ),
     )
   }
 

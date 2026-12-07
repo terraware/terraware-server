@@ -222,7 +222,7 @@ class BiomassStoreMergeOtherSpeciesTest : BaseBiomassStoreTest() {
           } else {
             record
           }
-        }
+        },
     )
 
     assertTableEquals(
@@ -239,7 +239,7 @@ class BiomassStoreMergeOtherSpeciesTest : BaseBiomassStoreTest() {
             quadratSpeciesRecord(ObservationPlotPosition.SoutheastCorner, biomassOtherId2, 19),
             // This started out as an "Other 1" entry.
             quadratSpeciesRecord(ObservationPlotPosition.SouthwestCorner, biomassSpeciesId1, 20),
-        )
+        ),
     )
 
     assertTableEquals(
@@ -263,7 +263,7 @@ class BiomassStoreMergeOtherSpeciesTest : BaseBiomassStoreTest() {
                 isInvasive = false,
                 isThreatened = false,
             ),
-        )
+        ),
     )
   }
 
@@ -366,9 +366,9 @@ class BiomassStoreMergeOtherSpeciesTest : BaseBiomassStoreTest() {
                                     BiomassQuadratSpeciesModel(
                                         abundanceCount = 1,
                                         speciesName = "Other",
-                                    )
-                                )
-                        )
+                                    ),
+                                ),
+                        ),
                 ),
             smallTreeCountRange = 1 to 20,
             soilAssessment = "Dirty",
@@ -378,7 +378,7 @@ class BiomassStoreMergeOtherSpeciesTest : BaseBiomassStoreTest() {
                         isInvasive = true,
                         isThreatened = false,
                         scientificName = "Other",
-                    )
+                    ),
                 ),
             plotId = null,
             trees =
@@ -394,7 +394,7 @@ class BiomassStoreMergeOtherSpeciesTest : BaseBiomassStoreTest() {
                         treeNumber = 1,
                         trunkNumber = 1,
                         treeGrowthForm = TreeGrowthForm.Tree,
-                    )
+                    ),
                 ),
         ),
     )
@@ -411,7 +411,7 @@ class BiomassStoreMergeOtherSpeciesTest : BaseBiomassStoreTest() {
             observationId = observationId,
             scientificName = null,
             speciesId = speciesId,
-        )
+        ),
     )
 
     // Other tables should be unmodified because we updated the biomass species in place.

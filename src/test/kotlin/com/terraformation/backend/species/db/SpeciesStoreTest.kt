@@ -138,7 +138,7 @@ internal class SpeciesStoreTest : DatabaseTest(), RunsAsUser {
                   scientificName = "test",
                   seedStorageBehaviorId = SeedStorageBehavior.Recalcitrant,
                   woodDensityLevelId = WoodDensityLevel.Family,
-              )
+              ),
           )
 
       val actual = speciesDao.findAll()
@@ -182,7 +182,7 @@ internal class SpeciesStoreTest : DatabaseTest(), RunsAsUser {
                   seedStorageBehavior = SeedStorageBehavior.Orthodox,
                   successionalGroups = setOf(SuccessionalGroup.Pioneer),
                   woodDensityLevel = WoodDensityLevel.Family,
-              )
+              ),
           )
       val originalRow = speciesDao.fetchOneById(originalSpeciesId)!!
 
@@ -262,7 +262,7 @@ internal class SpeciesStoreTest : DatabaseTest(), RunsAsUser {
               SpeciesPlantMaterialSourcingMethodsRow(
                   originalSpeciesId,
                   PlantMaterialSourcingMethod.WildlingHarvest,
-              )
+              ),
           )
       val actualPlantMaterialSourcingMethods =
           speciesPlantMaterialSourcingMethodsDao.fetchBySpeciesId(originalSpeciesId)
@@ -288,7 +288,7 @@ internal class SpeciesStoreTest : DatabaseTest(), RunsAsUser {
       every { user.canCreateSpecies(organizationId) } returns false
       assertThrows<AccessDeniedException> {
         store.createSpecies(
-            NewSpeciesModel(organizationId = organizationId, scientificName = "dummy")
+            NewSpeciesModel(organizationId = organizationId, scientificName = "dummy"),
         )
       }
     }
@@ -411,7 +411,7 @@ internal class SpeciesStoreTest : DatabaseTest(), RunsAsUser {
               SpeciesPlantMaterialSourcingMethodsRow(
                   speciesId,
                   PlantMaterialSourcingMethod.WildlingHarvest,
-              )
+              ),
           )
       val actualPlantMaterialSourcingMethods =
           speciesPlantMaterialSourcingMethodsDao.fetchBySpeciesId(speciesId)
@@ -436,7 +436,7 @@ internal class SpeciesStoreTest : DatabaseTest(), RunsAsUser {
                 modifiedTime = Instant.EPOCH,
                 organizationId = organizationId,
                 scientificName = "Test 1",
-            )
+            ),
         )
       }
     }
@@ -447,7 +447,7 @@ internal class SpeciesStoreTest : DatabaseTest(), RunsAsUser {
 
       val speciesId =
           store.createSpecies(
-              NewSpeciesModel(organizationId = organizationId, scientificName = "dummy")
+              NewSpeciesModel(organizationId = organizationId, scientificName = "dummy"),
           )
 
       assertThrows<AccessDeniedException> {
@@ -458,7 +458,7 @@ internal class SpeciesStoreTest : DatabaseTest(), RunsAsUser {
                 modifiedTime = Instant.EPOCH,
                 organizationId = organizationId,
                 scientificName = "other",
-            )
+            ),
         )
       }
     }
@@ -470,13 +470,13 @@ internal class SpeciesStoreTest : DatabaseTest(), RunsAsUser {
     fun `marks species as deleted`() {
       // Make sure it only deletes the species in question, not the whole table
       store.createSpecies(
-          NewSpeciesModel(organizationId = organizationId, scientificName = "other")
+          NewSpeciesModel(organizationId = organizationId, scientificName = "other"),
       )
       val expected = store.findAllSpecies(organizationId)
 
       val speciesId =
           store.createSpecies(
-              NewSpeciesModel(organizationId = organizationId, scientificName = "to delete")
+              NewSpeciesModel(organizationId = organizationId, scientificName = "to delete"),
           )
 
       store.deleteSpecies(speciesId)
@@ -491,7 +491,7 @@ internal class SpeciesStoreTest : DatabaseTest(), RunsAsUser {
 
       val speciesId =
           store.createSpecies(
-              NewSpeciesModel(organizationId = organizationId, scientificName = "dummy")
+              NewSpeciesModel(organizationId = organizationId, scientificName = "dummy"),
           )
 
       assertThrows<AccessDeniedException> { store.deleteSpecies(speciesId) }
@@ -514,7 +514,7 @@ internal class SpeciesStoreTest : DatabaseTest(), RunsAsUser {
                   ecosystemTypes = setOf(EcosystemType.Mangroves, EcosystemType.Tundra),
                   organizationId = organizationId,
                   scientificName = "test",
-              )
+              ),
           )
       insertProjectSpecies(
           calculatedNativity = SpeciesNativity.Unknown,
@@ -555,7 +555,7 @@ internal class SpeciesStoreTest : DatabaseTest(), RunsAsUser {
                                   ExternalDatasetType.GRIIS,
                               ),
                           projectId = projectId,
-                      )
+                      ),
                   ),
               scientificName = "test",
           )
@@ -568,7 +568,7 @@ internal class SpeciesStoreTest : DatabaseTest(), RunsAsUser {
     fun `throws exception if species is deleted`() {
       val speciesId =
           store.createSpecies(
-              NewSpeciesModel(organizationId = organizationId, scientificName = "test")
+              NewSpeciesModel(organizationId = organizationId, scientificName = "test"),
           )
       store.deleteSpecies(speciesId)
 
@@ -621,7 +621,7 @@ internal class SpeciesStoreTest : DatabaseTest(), RunsAsUser {
     fun `does not return deleted species`() {
       val speciesId =
           store.createSpecies(
-              NewSpeciesModel(organizationId = organizationId, scientificName = "dummy")
+              NewSpeciesModel(organizationId = organizationId, scientificName = "dummy"),
           )
       store.deleteSpecies(speciesId)
 
@@ -796,7 +796,7 @@ internal class SpeciesStoreTest : DatabaseTest(), RunsAsUser {
     fun `does not return problems with deleted species`() {
       val speciesId =
           store.createSpecies(
-              NewSpeciesModel(organizationId = organizationId, scientificName = "dummy")
+              NewSpeciesModel(organizationId = organizationId, scientificName = "dummy"),
           )
       speciesProblemsDao.insert(
           SpeciesProblemsRow(
@@ -804,7 +804,7 @@ internal class SpeciesStoreTest : DatabaseTest(), RunsAsUser {
               fieldId = SpeciesProblemField.ScientificName,
               speciesId = speciesId,
               typeId = SpeciesProblemType.NameNotFound,
-          )
+          ),
       )
       store.deleteSpecies(speciesId)
 
@@ -820,7 +820,7 @@ internal class SpeciesStoreTest : DatabaseTest(), RunsAsUser {
     @Test
     fun `returns no species when none in use`() {
       store.createSpecies(
-          NewSpeciesModel(organizationId = organizationId, scientificName = "other")
+          NewSpeciesModel(organizationId = organizationId, scientificName = "other"),
       )
 
       val actual = store.findAllSpecies(organizationId, true)
@@ -832,10 +832,10 @@ internal class SpeciesStoreTest : DatabaseTest(), RunsAsUser {
     fun `returns species used in batches`() {
       val created =
           store.createSpecies(
-              NewSpeciesModel(organizationId = organizationId, scientificName = "batch")
+              NewSpeciesModel(organizationId = organizationId, scientificName = "batch"),
           )
       store.createSpecies(
-          NewSpeciesModel(organizationId = organizationId, scientificName = "unused")
+          NewSpeciesModel(organizationId = organizationId, scientificName = "unused"),
       )
 
       // create a batch with 'other' species
@@ -846,7 +846,7 @@ internal class SpeciesStoreTest : DatabaseTest(), RunsAsUser {
       val otherOrgId = insertOrganization()
       val other =
           store.createSpecies(
-              NewSpeciesModel(organizationId = otherOrgId, scientificName = "other")
+              NewSpeciesModel(organizationId = otherOrgId, scientificName = "other"),
           )
       insertFacility()
       insertBatch(speciesId = other)
@@ -861,10 +861,10 @@ internal class SpeciesStoreTest : DatabaseTest(), RunsAsUser {
     fun `returns species used in accessions`() {
       val created =
           store.createSpecies(
-              NewSpeciesModel(organizationId = organizationId, scientificName = "batch")
+              NewSpeciesModel(organizationId = organizationId, scientificName = "batch"),
           )
       store.createSpecies(
-          NewSpeciesModel(organizationId = organizationId, scientificName = "unused")
+          NewSpeciesModel(organizationId = organizationId, scientificName = "unused"),
       )
 
       // create an accession with 'other' species
@@ -875,7 +875,7 @@ internal class SpeciesStoreTest : DatabaseTest(), RunsAsUser {
       val otherOrgId = insertOrganization()
       val other =
           store.createSpecies(
-              NewSpeciesModel(organizationId = otherOrgId, scientificName = "other")
+              NewSpeciesModel(organizationId = otherOrgId, scientificName = "other"),
           )
       insertFacility()
       insertAccession(row = AccessionsRow(speciesId = other))
@@ -890,10 +890,10 @@ internal class SpeciesStoreTest : DatabaseTest(), RunsAsUser {
     fun `returns species used in observations`() {
       val inUseSpeciesId =
           store.createSpecies(
-              NewSpeciesModel(organizationId = organizationId, scientificName = "observed")
+              NewSpeciesModel(organizationId = organizationId, scientificName = "observed"),
           )
       store.createSpecies(
-          NewSpeciesModel(organizationId = organizationId, scientificName = "unused")
+          NewSpeciesModel(organizationId = organizationId, scientificName = "unused"),
       )
 
       insertPlantingSite()
@@ -914,10 +914,10 @@ internal class SpeciesStoreTest : DatabaseTest(), RunsAsUser {
     fun `returns species used in plantings`() {
       val created =
           store.createSpecies(
-              NewSpeciesModel(organizationId = organizationId, scientificName = "batch")
+              NewSpeciesModel(organizationId = organizationId, scientificName = "batch"),
           )
       store.createSpecies(
-          NewSpeciesModel(organizationId = organizationId, scientificName = "unused")
+          NewSpeciesModel(organizationId = organizationId, scientificName = "unused"),
       )
 
       // create plantings with 'other' species
@@ -933,7 +933,7 @@ internal class SpeciesStoreTest : DatabaseTest(), RunsAsUser {
       val otherOrgId = insertOrganization()
       val other =
           store.createSpecies(
-              NewSpeciesModel(organizationId = otherOrgId, scientificName = "other")
+              NewSpeciesModel(organizationId = otherOrgId, scientificName = "other"),
           )
       insertFacility()
       insertPlantingSite()
@@ -955,7 +955,7 @@ internal class SpeciesStoreTest : DatabaseTest(), RunsAsUser {
     val scientificName = "species"
     val speciesId =
         store.createSpecies(
-            NewSpeciesModel(organizationId = organizationId, scientificName = scientificName)
+            NewSpeciesModel(organizationId = organizationId, scientificName = scientificName),
         )
 
     every { user.canReadOrganization(organizationId) } returns false

@@ -142,10 +142,10 @@ class ProjectsTable(tables: SearchTables) : SearchTable() {
                           .leftJoin(APPLICATIONS)
                           .on(projects2.ID.eq(APPLICATIONS.PROJECT_ID))
                           .where(
-                              projects2.ORGANIZATION_ID.eq(table.column(PROJECTS.ORGANIZATION_ID))
+                              projects2.ORGANIZATION_ID.eq(table.column(PROJECTS.ORGANIZATION_ID)),
                           )
-                          .and(projects2.PHASE_ID.isNotNull.or(APPLICATIONS.PROJECT_ID.isNotNull))
-                  )
+                          .and(projects2.PHASE_ID.isNotNull.or(APPLICATIONS.PROJECT_ID.isNotNull)),
+                  ),
               )
         } else {
           null
@@ -155,7 +155,7 @@ class ProjectsTable(tables: SearchTables) : SearchTable() {
         listOfNotNull(
             table.column(PROJECTS.ORGANIZATION_ID).`in`(currentUser().organizationRoles.keys),
             acceleratorCondition,
-        )
+        ),
     )
   }
 
@@ -167,6 +167,6 @@ class ProjectsTable(tables: SearchTables) : SearchTable() {
           DSL.selectOne()
               .from(EVENT_PROJECTS)
               .where(EVENT_PROJECTS.PROJECT_ID.eq(projectsTable.column(PROJECTS.ID)))
-              .and(EVENT_PROJECTS.EVENT_ID.eq(eventsTable.column(EVENTS.ID)))
+              .and(EVENT_PROJECTS.EVENT_ID.eq(eventsTable.column(EVENTS.ID))),
       )
 }

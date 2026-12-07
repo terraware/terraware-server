@@ -79,7 +79,7 @@ class PhotosController(private val photoRepository: PhotoRepository) {
 
   @ApiResponse200Photo
   @ApiResponse404(
-      "The accession does not exist, or does not have a photo with the requested filename."
+      "The accession does not exist, or does not have a photo with the requested filename.",
   )
   @GetMapping(
       "/{photoFilename}",

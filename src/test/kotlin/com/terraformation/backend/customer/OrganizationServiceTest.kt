@@ -206,7 +206,7 @@ internal class OrganizationServiceTest : DatabaseTest(), RunsAsUser {
         setOf(
             OrganizationAbandonedEvent(soloOrganizationId1),
             OrganizationAbandonedEvent(soloOrganizationId2),
-        )
+        ),
     )
   }
 
@@ -313,8 +313,8 @@ internal class OrganizationServiceTest : DatabaseTest(), RunsAsUser {
                 userId = otherUserId,
                 organizationId = organizationId,
                 addedBy = user.userId,
-            )
-        )
+            ),
+        ),
     )
   }
 
@@ -337,8 +337,8 @@ internal class OrganizationServiceTest : DatabaseTest(), RunsAsUser {
                 userId = newUser!!.userId,
                 organizationId = organizationId,
                 addedBy = user.userId,
-            )
-        )
+            ),
+        ),
     )
   }
 

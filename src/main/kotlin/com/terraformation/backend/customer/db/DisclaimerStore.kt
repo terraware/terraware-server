@@ -109,7 +109,7 @@ class DisclaimerStore(
     if (currentDisclaimer.acceptedOn != null) {
       log.warn(
           "Disclaimer ${currentDisclaimer.id} has already been accepted by user " +
-              "${currentUser().userId}"
+              "${currentUser().userId}",
       )
       return
     }
@@ -119,7 +119,7 @@ class DisclaimerStore(
             disclaimerId = currentDisclaimer.id,
             userId = currentUser().userId,
             acceptedOn = clock.instant(),
-        )
+        ),
     )
   }
 
@@ -132,7 +132,7 @@ class DisclaimerStore(
                           ACCEPTED_ON,
                       )
                       .from(this)
-                      .where(DISCLAIMER_ID.eq(DISCLAIMERS.ID))
+                      .where(DISCLAIMER_ID.eq(DISCLAIMERS.ID)),
               )
               .convertFrom { result ->
                 result.associate { record -> record[USER_ID]!! to record[ACCEPTED_ON]!! }

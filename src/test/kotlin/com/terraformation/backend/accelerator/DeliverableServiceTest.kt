@@ -88,7 +88,7 @@ class DeliverableServiceTest : DatabaseTest(), RunsAsUser {
               clock.instant,
               user.userId,
               clock.instant,
-          )
+          ),
       )
     }
 
@@ -106,7 +106,7 @@ class DeliverableServiceTest : DatabaseTest(), RunsAsUser {
               clock.instant,
               user.userId,
               clock.instant,
-          )
+          ),
       )
     }
 
@@ -188,7 +188,7 @@ class DeliverableServiceTest : DatabaseTest(), RunsAsUser {
               clock.instant,
               user.userId,
               clock.instant,
-          )
+          ),
       )
     }
 
@@ -206,7 +206,7 @@ class DeliverableServiceTest : DatabaseTest(), RunsAsUser {
 
       service.submitDeliverable(deliverableId, inserted.projectId)
       eventPublisher.assertEventPublished(
-          QuestionsDeliverableSubmittedEvent(deliverableId, inserted.projectId)
+          QuestionsDeliverableSubmittedEvent(deliverableId, inserted.projectId),
       )
     }
 
@@ -220,7 +220,7 @@ class DeliverableServiceTest : DatabaseTest(), RunsAsUser {
 
       service.submitDeliverable(deliverableId, inserted.projectId)
       eventPublisher.assertEventPublished(
-          QuestionsDeliverableSubmittedEvent(deliverableId, inserted.projectId)
+          QuestionsDeliverableSubmittedEvent(deliverableId, inserted.projectId),
       )
     }
 

@@ -123,7 +123,7 @@ class SupportServiceTest : DatabaseTest() {
             "Test Organization",
             "Original notification subject",
             "Original notification body",
-        )
+        ),
     )
 
     if (failure == MissingContactFailure.JiraRejectedRequest) {
@@ -144,7 +144,7 @@ class SupportServiceTest : DatabaseTest() {
   @ParameterizedTest
   @ValueSource(ints = [-1, 0, 1])
   fun `missing contact event creates English ticket as email sender within Jira field limits`(
-      lengthOffset: Int
+      lengthOffset: Int,
   ) {
     every { config.email.senderAddress } returns "Terraware <no-reply@terraware.io>"
 
@@ -163,7 +163,7 @@ class SupportServiceTest : DatabaseTest() {
               organizationName,
               subject,
               body,
-          )
+          ),
       )
     }
 

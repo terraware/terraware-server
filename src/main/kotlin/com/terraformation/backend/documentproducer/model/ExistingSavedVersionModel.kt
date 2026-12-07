@@ -19,7 +19,7 @@ data class ExistingSavedVersionModel(
     val variableManifestId: VariableManifestId,
 ) {
   constructor(
-      row: DocumentSavedVersionsRow
+      row: DocumentSavedVersionsRow,
   ) : this(
       row.createdBy!!,
       row.createdTime!!,

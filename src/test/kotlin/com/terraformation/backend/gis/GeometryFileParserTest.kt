@@ -65,9 +65,9 @@ class GeometryFileParserTest {
                           Coordinate(-155.63297767, 19.16570482),
                           Coordinate(-155.63433804, 19.16382232),
                           Coordinate(-155.63200453, 19.16360697),
-                      )
-                  )
-              )
+                      ),
+                  ),
+              ),
           )
           .norm()
 
@@ -108,7 +108,7 @@ class GeometryFileParserTest {
                 Coordinate(1.0, 2.0),
                 Coordinate(0.0, 2.0),
                 Coordinate(0.0, 0.0),
-            )
+            ),
         )
 
     val geometry = parser.parse(content, "overlapping-polygons.geojson")
@@ -321,7 +321,7 @@ class GeometryFileParserTest {
               "",
               "{\"type\":\"FeatureCollection\"}",
               "{\"type\":\"Feature\",\"geometry\":null}",
-          ]
+          ],
   )
   fun `rejects malformed GeoJSON`(json: String) {
     assertThrows<InvalidGeometryFileException> {
@@ -344,7 +344,7 @@ class GeometryFileParserTest {
           [
               "{\"type\":\"FeatureCollection\",\"features\":[]}",
               "{\"type\":\"GeometryCollection\",\"geometries\":[]}",
-          ]
+          ],
   )
   fun `readWithFormat accepts empty collections`(json: String) {
     assertTrue(readShapes(json.toByteArray(), "boundary.json").isEmpty())

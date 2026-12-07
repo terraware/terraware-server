@@ -40,7 +40,7 @@ class WithdrawalPhotoService(
     val fileId =
         fileService.storeFile("withdrawal", data, metadata) { (fileId) ->
           withdrawalPhotosDao.insert(
-              WithdrawalPhotosRow(fileId = fileId, withdrawalId = withdrawalId)
+              WithdrawalPhotosRow(fileId = fileId, withdrawalId = withdrawalId),
           )
         }
 
@@ -93,8 +93,8 @@ class WithdrawalPhotoService(
   fun on(event: OrganizationDeletionStartedEvent) {
     deleteWhere(
         WITHDRAWAL_PHOTOS.withdrawals.withdrawalsFacilityIdFkey.ORGANIZATION_ID.eq(
-            event.organizationId
-        )
+            event.organizationId,
+        ),
     )
   }
 

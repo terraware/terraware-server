@@ -119,7 +119,7 @@ class RateLimitedT0DataAssignedEventTest {
                       2,
                       listOf(speciesChangeModel(1, 1, 2), speciesChangeModel(2, 3, 4)),
                   ),
-              )
+              ),
           )
 
       val newEvent =
@@ -133,7 +133,7 @@ class RateLimitedT0DataAssignedEventTest {
                       3,
                       listOf(speciesChangeModel(1, 8, 9), speciesChangeModel(4, 11, 12)),
                   ),
-              )
+              ),
           )
 
       assertEquals(
@@ -176,7 +176,7 @@ class RateLimitedT0DataAssignedEventTest {
                   listOf(
                       stratumChangeModel(1, listOf(speciesChangeModel(1, 1, 2))),
                       stratumChangeModel(2, listOf(speciesChangeModel(1, 1, 2))),
-                  )
+                  ),
           ),
           newEvent.combine(existingEvent),
           "Should add different stratum",
@@ -262,7 +262,7 @@ class RateLimitedT0DataAssignedEventTest {
                           2,
                           listOf(speciesChangeModel(1, 1, 2), speciesChangeModel(2, 3, 4)),
                       ),
-                  )
+                  ),
           )
 
       val newEvent =
@@ -277,7 +277,7 @@ class RateLimitedT0DataAssignedEventTest {
                           3,
                           listOf(speciesChangeModel(1, 8, 9), speciesChangeModel(4, 11, 12)),
                       ),
-                  )
+                  ),
           )
 
       assertEquals(
@@ -365,11 +365,11 @@ class RateLimitedT0DataAssignedEventTest {
       val finalEvent =
           existingEvent
               .combine(
-                  event(plots = listOf(plotChangeModel(1, listOf(speciesChangeModel(1, 1, 2)))))
+                  event(plots = listOf(plotChangeModel(1, listOf(speciesChangeModel(1, 1, 2))))),
               )
               .combine(event(previousSiteTempSetting = false, newSiteTempSetting = true))
               .combine(
-                  event(plots = listOf(plotChangeModel(2, listOf(speciesChangeModel(1, 1, 2)))))
+                  event(plots = listOf(plotChangeModel(2, listOf(speciesChangeModel(1, 1, 2))))),
               )
               .combine(event(previousSiteTempSetting = true, newSiteTempSetting = false))
 
@@ -396,11 +396,11 @@ class RateLimitedT0DataAssignedEventTest {
           existingEvent
               .combine(event(previousSiteTempSetting = false, newSiteTempSetting = true))
               .combine(
-                  event(plots = listOf(plotChangeModel(2, listOf(speciesChangeModel(1, 1, 2)))))
+                  event(plots = listOf(plotChangeModel(2, listOf(speciesChangeModel(1, 1, 2))))),
               )
               .combine(event(previousSiteTempSetting = true, newSiteTempSetting = false))
               .combine(
-                  event(plots = listOf(plotChangeModel(3, listOf(speciesChangeModel(1, 1, 2)))))
+                  event(plots = listOf(plotChangeModel(3, listOf(speciesChangeModel(1, 1, 2))))),
               )
               .combine(event(previousSiteTempSetting = false, newSiteTempSetting = true))
 

@@ -38,7 +38,7 @@ class RestoreCredentialStoreTest : DatabaseTest() {
               challenge = challenge,
               expiresTime = clock.instant().plusSeconds(30),
               userId = inserted.userId,
-          )
+          ),
       )
     }
 
@@ -97,7 +97,7 @@ class RestoreCredentialStoreTest : DatabaseTest() {
           RestoreCredentialChallengesRecord(
               challenge = challenge,
               expiresTime = clock.instant().plusSeconds(60),
-          )
+          ),
       )
     }
   }
@@ -117,7 +117,7 @@ class RestoreCredentialStoreTest : DatabaseTest() {
               id = restoreCredentialId,
               signCount = 5,
               userId = inserted.userId,
-          )
+          ),
       )
     }
 
@@ -141,7 +141,7 @@ class RestoreCredentialStoreTest : DatabaseTest() {
               id = restoreCredentialId,
               signCount = 5,
               userId = inserted.userId,
-          )
+          ),
       )
     }
 

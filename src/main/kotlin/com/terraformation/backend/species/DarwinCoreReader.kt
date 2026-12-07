@@ -73,7 +73,7 @@ class DarwinCoreReader(private val zipFile: ZipFile) {
           countryCodesByName[titleCountryName]
               ?: countryCodesByName[titleCountryName.substringAfterLast(',').trim()]
               ?: throw IllegalArgumentException(
-                  "Unable to look up country code for country $titleCountryName"
+                  "Unable to look up country code for country $titleCountryName",
               )
         } else {
           throw IllegalArgumentException("No country code found")

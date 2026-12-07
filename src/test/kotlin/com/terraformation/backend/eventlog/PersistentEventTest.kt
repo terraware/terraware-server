@@ -58,7 +58,7 @@ class PersistentEventTest {
   @ParameterizedTest
   @MethodSource("getUpgradableEventClasses")
   fun `upgradable events return classes with the same names as the originals except for the version suffix`(
-      kClass: KClass<*>
+      kClass: KClass<*>,
   ) {
     val returnType = getUpgradeReturnType(kClass)
 
@@ -113,7 +113,7 @@ class PersistentEventTest {
   @ParameterizedTest
   @MethodSource("getFieldsUpdatedEventClasses")
   fun `fields-updated events have localizable names for all their fields`(
-      kClasses: List<KClass<*>>
+      kClasses: List<KClass<*>>,
   ) {
     val subjectName =
         EventSubjectName.entries.firstOrNull { kClasses.first().isSubclassOf(it.eventInterface) }

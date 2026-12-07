@@ -40,7 +40,7 @@ class ViabilityTestsController(
   @GetMapping
   @Operation(summary = "List all of the accession's viability tests.")
   fun listViabilityTests(
-      @PathVariable accessionId: AccessionId
+      @PathVariable accessionId: AccessionId,
   ): ListViabilityTestsResponsePayload {
     val tests = viabilityTestStore.fetchViabilityTests(accessionId)
     return ListViabilityTestsResponsePayload(tests.map { GetViabilityTestPayload(it) })
@@ -124,7 +124,7 @@ data class GetViabilityTestPayload(
         description =
             "Server-calculated viability percent for this test. For lab and nursery tests, this " +
                 "is based on the total seeds germinated across all test results. For cut tests, " +
-                "it is based on the number of seeds filled."
+                "it is based on the number of seeds filled.",
     )
     val viabilityPercent: Int? = null,
     @Schema(description = "Full name of user who withdrew seeds to perform the test.")
@@ -133,7 +133,7 @@ data class GetViabilityTestPayload(
     val withdrawnByUserId: UserId? = null,
 ) {
   constructor(
-      model: ViabilityTestModel
+      model: ViabilityTestModel,
   ) : this(
       accessionId = model.accessionId!!,
       endDate = model.endDate,
@@ -176,7 +176,7 @@ data class CreateViabilityTestRequestPayload(
         description =
             "ID of user who withdrew seeds to perform the test. Defaults to the current user. If " +
                 "non-null, the current user must have permission to see the referenced user's " +
-                "membership details in the organization."
+                "membership details in the organization.",
     )
     val withdrawnByUserId: UserId? = null,
 ) {
@@ -218,7 +218,7 @@ data class UpdateViabilityTestRequestPayload(
         description =
             "ID of user who withdrew seeds to perform the test. If non-null, the current user " +
                 "must have permission to see the referenced user's membership details in the " +
-                "organization. If absent or null, the existing value is left unchanged."
+                "organization. If absent or null, the existing value is left unchanged.",
     )
     val withdrawnByUserId: UserId? = null,
 ) {

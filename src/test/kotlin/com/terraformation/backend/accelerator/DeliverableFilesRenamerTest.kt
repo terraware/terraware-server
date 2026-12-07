@@ -282,7 +282,7 @@ class DeliverableFilesRenamerTest : DatabaseTest(), RunsAsUser {
 
       assertEquals(
           existingApplicationDocument.copy(
-              name = "Application Documents_2024-06-01_XXX_Organization_Application submission.txt"
+              name = "Application Documents_2024-06-01_XXX_Organization_Application submission.txt",
           ),
           submissionDocumentsDao.fetchOneById(applicationDocument),
           "Application document after rename.",
@@ -304,7 +304,7 @@ class DeliverableFilesRenamerTest : DatabaseTest(), RunsAsUser {
       )
       assertEquals(
           existingUniqueDocument.copy(
-              name = "Test Documents_2024-08-01_XXX_Organization_Unique.txt"
+              name = "Test Documents_2024-08-01_XXX_Organization_Unique.txt",
           ),
           submissionDocumentsDao.fetchOneById(uniqueDocument),
           "Unique document name does not have a suffix.",
@@ -321,7 +321,7 @@ class DeliverableFilesRenamerTest : DatabaseTest(), RunsAsUser {
       )
       assertEquals(
           existingMaxSuffixDocument.copy(
-              name = "Test Documents_2024-08-01_XXX_Organization_Description_51.txt"
+              name = "Test Documents_2024-08-01_XXX_Organization_Description_51.txt",
           ),
           submissionDocumentsDao.fetchOneById(maxSuffixDocument),
           "Document will add one to existing max suffix on naming scheme conflict",
@@ -329,11 +329,11 @@ class DeliverableFilesRenamerTest : DatabaseTest(), RunsAsUser {
     }
 
     @MethodSource(
-        "com.terraformation.backend.accelerator.DeliverableFilesRenamerTest#applicationStatues"
+        "com.terraformation.backend.accelerator.DeliverableFilesRenamerTest#applicationStatues",
     )
     @ParameterizedTest
     fun `Does not update Google folder name if application is not in Pre-screen`(
-        status: ApplicationStatus
+        status: ApplicationStatus,
     ) {
       every { projectAcceleratorDetailsService.fetchOneById(projectId) } returns
           ProjectAcceleratorDetailsModel(projectId = projectId, googleFolderUrl = oldFolderUrl)

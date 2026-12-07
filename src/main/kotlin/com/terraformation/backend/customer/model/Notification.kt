@@ -29,7 +29,7 @@ data class NotificationModel(
     val isRead: Boolean,
 ) {
   constructor(
-      record: Record
+      record: Record,
   ) : this(
       id = record[NOTIFICATIONS.ID] ?: throw IllegalArgumentException("Id is required"),
       notificationType =

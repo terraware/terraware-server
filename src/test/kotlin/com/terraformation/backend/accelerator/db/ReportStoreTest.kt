@@ -326,14 +326,14 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
             commonIndicatorId = inserted.commonIndicatorId,
             reportId = publishedReportId,
             value = BigDecimal.TEN,
-        )
+        ),
     )
     assertTableEquals(
         PublishedReportAutoCalculatedIndicatorsRecord(
             autoCalculatedIndicatorId = autoId,
             reportId = publishedReportId,
             value = BigDecimal.TEN,
-        )
+        ),
     )
     assertTableEquals(
         PublishedCommonIndicatorTargetsRecord(
@@ -341,7 +341,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
             projectId = projectId,
             target = BigDecimal.TEN,
             year = 2025,
-        )
+        ),
     )
     assertTableEquals(
         PublishedAutoCalculatedIndicatorTargetsRecord(
@@ -349,7 +349,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
             projectId = projectId,
             target = BigDecimal.TEN,
             year = 2025,
-        )
+        ),
     )
     assertTableEquals(
         PublishedCommonIndicatorBaselinesRecord(
@@ -357,7 +357,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
             commonIndicatorId = inserted.commonIndicatorId,
             endTarget = BigDecimal(100),
             projectId = projectId,
-        )
+        ),
     )
     assertTableEquals(
         PublishedAutoCalculatedIndicatorBaselinesRecord(
@@ -365,7 +365,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
             baseline = BigDecimal.ONE,
             endTarget = BigDecimal(100),
             projectId = projectId,
-        )
+        ),
     )
   }
 
@@ -1566,8 +1566,8 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
           .set(PROJECT_AUTO_CALCULATED_INDICATORS.ACTIVE, false)
           .where(
               PROJECT_AUTO_CALCULATED_INDICATORS.AUTO_CALCULATED_INDICATOR_ID.eq(
-                  AutoCalculatedIndicator.SeedsCollected
-              )
+                  AutoCalculatedIndicator.SeedsCollected,
+              ),
           )
           .execute()
 
@@ -2854,8 +2854,8 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
           .set(PROJECT_AUTO_CALCULATED_INDICATORS.ACTIVE, false)
           .where(
               PROJECT_AUTO_CALCULATED_INDICATORS.AUTO_CALCULATED_INDICATOR_ID.eq(
-                  AutoCalculatedIndicator.SeedsCollected
-              )
+                  AutoCalculatedIndicator.SeedsCollected,
+              ),
           )
           .execute()
 
@@ -4481,7 +4481,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               projectId = projectId,
               reportingStartDate = startDate,
               reportingEndDate = endDate,
-          )
+          ),
       )
       assertTableEmpty(PROJECT_ACCELERATOR_DETAILS)
 
@@ -4506,14 +4506,14 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               projectId = projectId,
               reportingStartDate = startDate,
               reportingEndDate = newEndDate,
-          )
+          ),
       )
       assertTableEquals(
           ProjectAcceleratorDetailsRecord(
               projectId = projectId,
               dealName = "Existing deal",
               logframeUrl = url,
-          )
+          ),
       )
 
       dslContext
@@ -4527,7 +4527,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       }
       store.updateProjectReportConfig(projectId, startDate, endDate, null)
       assertTableEquals(
-          ProjectAcceleratorDetailsRecord(projectId = projectId, dealName = "Existing deal")
+          ProjectAcceleratorDetailsRecord(projectId = projectId, dealName = "Existing deal"),
       )
     }
 
@@ -4677,7 +4677,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   projectId = projectId,
                   refId = "custom",
               ),
-          )
+          ),
       )
       assertTableEquals(
           AutoCalculatedIndicator.entries.map { indicator ->
@@ -4693,7 +4693,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                     if (indicator == AutoCalculatedIndicator.SeedsCollected) null
                     else indicator.refId,
             )
-          }
+          },
       )
     }
   }
@@ -4723,7 +4723,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               projectId = projectId,
               reportingStartDate = startDate,
               reportingEndDate = maxEndDate,
-          )
+          ),
       )
     }
 
@@ -8006,7 +8006,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               projectIndicatorId = projectIndicatorId,
               baseline = BigDecimal("50"),
               endTarget = BigDecimal("500"),
-          )
+          ),
       )
     }
 
@@ -8053,7 +8053,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   baseline = BigDecimal("10"),
                   endTarget = BigDecimal("100"),
               ),
-          )
+          ),
       )
     }
 
@@ -8079,7 +8079,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
           ProjectIndicatorTargetsRecord(
               projectId = projectId,
               projectIndicatorId = projectIndicatorId,
-          )
+          ),
       )
     }
 
@@ -8135,7 +8135,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               commonIndicatorId = commonIndicatorId,
               baseline = BigDecimal("75"),
               endTarget = BigDecimal("750"),
-          )
+          ),
       )
     }
 
@@ -8182,7 +8182,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   baseline = BigDecimal("20"),
                   endTarget = BigDecimal("200"),
               ),
-          )
+          ),
       )
     }
 
@@ -8208,7 +8208,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
           CommonIndicatorTargetsRecord(
               projectId = projectId,
               commonIndicatorId = commonIndicatorId,
-          )
+          ),
       )
     }
 
@@ -8255,7 +8255,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               autoCalculatedIndicatorId = AutoCalculatedIndicator.TreesPlanted,
               baseline = BigDecimal("200"),
               endTarget = BigDecimal("2000"),
-          )
+          ),
       )
     }
 
@@ -8293,7 +8293,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   baseline = BigDecimal("300"),
                   endTarget = BigDecimal("3000"),
               ),
-          )
+          ),
       )
     }
 
@@ -8310,7 +8310,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
           AutoCalculatedIndicatorTargetsRecord(
               projectId = projectId,
               autoCalculatedIndicatorId = AutoCalculatedIndicator.TreesPlanted,
-          )
+          ),
       )
     }
 

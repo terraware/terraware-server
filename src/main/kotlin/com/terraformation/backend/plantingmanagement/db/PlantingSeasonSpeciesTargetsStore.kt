@@ -97,12 +97,12 @@ class PlantingSeasonSpeciesTargetsStore(
                               stratumName = substratumInfo.stratumName,
                               substratumId = substratumId,
                               substratumName = substratumInfo.substratumName,
-                          )
+                          ),
                       ),
                   organizationId = organizationId,
                   plantingSeasonId = plantingSeasonId,
                   plantingSiteId = plantingSiteId,
-              )
+              ),
           )
         }
 
@@ -118,7 +118,7 @@ class PlantingSeasonSpeciesTargetsStore(
                   substratumHistoryId = substratumInfo.substratumHistoryId,
                   substratumId = substratumId,
                   substratumName = substratumInfo.substratumName,
-              )
+              ),
           )
         } else if (oldQuantity != quantity) {
           eventPublisher.publishEvent(
@@ -134,7 +134,7 @@ class PlantingSeasonSpeciesTargetsStore(
                   substratumHistoryId = substratumInfo.substratumHistoryId,
                   substratumId = substratumId,
                   substratumName = substratumInfo.substratumName,
-              )
+              ),
           )
         }
       }
@@ -216,7 +216,7 @@ class PlantingSeasonSpeciesTargetsStore(
                   substratumHistoryId = substratumInfo.substratumHistoryId,
                   substratumId = target.substratumId,
                   substratumName = substratumInfo.substratumName,
-              )
+              ),
           )
         }
       }
@@ -265,7 +265,7 @@ class PlantingSeasonSpeciesTargetsStore(
                             DSL.`val`(now),
                         )
                         .from(PLANTING_SEASON_SPECIES_TARGETS)
-                        .where(PLANTING_SEASON_ID.eq(fromPlantingSeasonId))
+                        .where(PLANTING_SEASON_ID.eq(fromPlantingSeasonId)),
                 )
                 .returningResult(SUBSTRATUM_ID.asNonNullable(), SPECIES_ID.asNonNullable())
                 .fetch()
@@ -286,7 +286,7 @@ class PlantingSeasonSpeciesTargetsStore(
                   substratumHistoryId = substratumInfo.substratumHistoryId,
                   substratumId = substratumId,
                   substratumName = substratumInfo.substratumName,
-              )
+              ),
           )
         }
       }
@@ -328,7 +328,7 @@ class PlantingSeasonSpeciesTargetsStore(
                   substratumHistoryId = substratumInfo.substratumHistoryId,
                   substratumId = substratumId,
                   substratumName = substratumInfo.substratumName,
-              )
+              ),
           )
 
           if (deletedQuantity != 0) {
@@ -343,12 +343,12 @@ class PlantingSeasonSpeciesTargetsStore(
                                 stratumName = substratumInfo.stratumName,
                                 substratumId = substratumId,
                                 substratumName = substratumInfo.substratumName,
-                            )
+                            ),
                         ),
                     organizationId = organizationId,
                     plantingSeasonId = plantingSeasonId,
                     plantingSiteId = plantingSiteId,
-                )
+                ),
             )
           }
         }

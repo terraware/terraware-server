@@ -159,7 +159,7 @@ class ObservationPlotStoreFetchObservationPlotDetailsTest : BaseObservationPlotS
                 stratumName = "S1",
                 plotNumber = 1,
                 sizeMeters = 30,
-            )
+            ),
         )
 
     val actual = store.fetchObservationPlotDetails(observationId)
@@ -202,7 +202,7 @@ class ObservationPlotStoreFetchObservationPlotDetailsTest : BaseObservationPlotS
                 stratumName = null,
                 plotNumber = 1,
                 sizeMeters = 30,
-            )
+            ),
         )
 
     assertEquals(expected, store.fetchObservationPlotDetails(observationId))

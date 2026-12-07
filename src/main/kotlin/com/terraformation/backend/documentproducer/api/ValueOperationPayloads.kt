@@ -31,7 +31,7 @@ enum class ValueOperationType {
 @Schema(
     description =
         "Supertype of the payloads that describe which operations to perform on a variable's " +
-            "value(s). See the descriptions of the individual operations for details."
+            "value(s). See the descriptions of the individual operations for details.",
 )
 sealed interface ValueOperationPayload {
   // Dummy property so the OpenAPI schema will include the enum values
@@ -59,13 +59,13 @@ sealed interface ValueOperationPayload {
             "\n" +
             "If the variable is a table column and no rowValueId is specified, associates the " +
             "new value with the most recently appended row. You MUST append a row value before " +
-            "appending the values of the columns."
+            "appending the values of the columns.",
 )
 data class AppendValueOperationPayload(
     @Schema(
         description =
             "If the variable is a table column and the new value should be appended to an " +
-                "existing row, the existing row's value ID."
+                "existing row, the existing row's value ID.",
     )
     val rowValueId: VariableValueId? = null,
     val variableId: VariableId,
@@ -80,8 +80,8 @@ data class AppendValueOperationPayload(
   ): ValueOperation {
     return AppendValueOperation(
         value.toValueModel(
-            BaseVariableValueProperties(null, projectId, 0, variableId, value.citation, rowValueId)
-        )
+            BaseVariableValueProperties(null, projectId, 0, variableId, value.citation, rowValueId),
+        ),
     )
   }
 }
@@ -100,7 +100,7 @@ data class AppendValueOperationPayload(
             "If the variable is a table, or in other words if the value is a table row, any " +
             "values associated with the row are also deleted. The row itself gets a new value " +
             "that is marked as deleted, and the new values that are created to delete the row's " +
-            "contents are associated with this newly-created deleted row value."
+            "contents are associated with this newly-created deleted row value.",
 )
 data class DeleteValueOperationPayload(val valueId: VariableValueId) : ValueOperationPayload {
   override val operation: ValueOperationType
@@ -128,13 +128,13 @@ data class DeleteValueOperationPayload(val valueId: VariableValueId) : ValueOper
             "payload, the existing values with higher-numbered list positions are deleted.\n" +
             "\n" +
             "If the variable is not a list, it is invalid for this payload to include more than " +
-            "one value."
+            "one value.",
 )
 data class ReplaceValuesOperationPayload(
     @Schema(
         description =
             "If the variable is a table column, the value ID of the row whose values should be " +
-                "replaced."
+                "replaced.",
     )
     val rowValueId: VariableValueId? = null,
     val variableId: VariableId,
@@ -153,7 +153,13 @@ data class ReplaceValuesOperationPayload(
         rowValueId,
         values.mapIndexed { index, valuePayload ->
           valuePayload.toValueModel(
-              BaseVariableValueProperties(null, projectId, index, variableId, valuePayload.citation)
+              BaseVariableValueProperties(
+                  null,
+                  projectId,
+                  index,
+                  variableId,
+                  valuePayload.citation,
+              ),
           )
         },
     )
@@ -168,7 +174,7 @@ data class ReplaceValuesOperationPayload(
             "This operation may not be used with table variables.\n" +
             "\n" +
             "If the variable is a table column, the new value will be contained in the same row " +
-            "as the existing one."
+            "as the existing one.",
 )
 data class UpdateValueOperationPayload(
     val valueId: VariableValueId,
@@ -192,8 +198,8 @@ data class UpdateValueOperationPayload(
                 base.listPosition,
                 base.variableId,
                 value.citation,
-            )
-        )
+            ),
+        ),
     )
   }
 

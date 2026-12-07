@@ -339,7 +339,7 @@ data class RateLimitedT0DataAssignedEvent(
                     combineSpeciesChanges(
                         existingPlot.speciesDensityChanges,
                         newPlot.speciesDensityChanges,
-                    )
+                    ),
             )
       }
     }
@@ -358,7 +358,7 @@ data class RateLimitedT0DataAssignedEvent(
                     combineSpeciesChanges(
                         existingStratum.speciesDensityChanges,
                         newStratum.speciesDensityChanges,
-                    )
+                    ),
             )
       }
     }
@@ -502,7 +502,7 @@ data class ObservationPlotCoordinatesEditedEventV1(
               "gpsCoordinates",
               changedFrom.gpsCoordinates?.let { messages.coordinates(it) },
               changedTo.gpsCoordinates?.let { messages.coordinates(it) },
-          )
+          ),
       )
 }
 
@@ -981,7 +981,7 @@ data class MonitoringSpeciesTotalsEditedEventV1(
   )
 
   override fun listUpdatedFields(
-      messages: Messages
+      messages: Messages,
   ): List<FieldsUpdatedPersistentEvent.UpdatedField> {
     return listOfNotNull(
         createUpdatedField(
@@ -1037,7 +1037,7 @@ data class RateLimitedMonitoringSpeciesTotalsEditedEvent(
   override fun getInitialDelay(): Duration = Duration.ofMinutes(15)
 
   override fun combine(
-      existing: RateLimitedMonitoringSpeciesTotalsEditedEvent
+      existing: RateLimitedMonitoringSpeciesTotalsEditedEvent,
   ): RateLimitedMonitoringSpeciesTotalsEditedEvent {
     require(existing.organizationId == organizationId) {
       "Cannot combine events for different organizationIds"
@@ -1051,7 +1051,7 @@ data class RateLimitedMonitoringSpeciesTotalsEditedEvent(
 
   companion object {
     fun of(
-        event: MonitoringSpeciesTotalsEditedEvent
+        event: MonitoringSpeciesTotalsEditedEvent,
     ): RateLimitedMonitoringSpeciesTotalsEditedEvent? {
       fun changeForStatus(
           status: RecordedPlantStatus,

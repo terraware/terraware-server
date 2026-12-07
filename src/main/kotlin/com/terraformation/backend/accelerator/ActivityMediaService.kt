@@ -71,7 +71,7 @@ class ActivityMediaService(
                 mimeType.startsWith("video/") -> ActivityMediaType.Video
                 else ->
                     throw UnsupportedMediaTypeException(
-                        "${storedFile.fileType.longName} ($mimeType) is not a supported file type"
+                        "${storedFile.fileType.longName} ($mimeType) is not a supported file type",
                     )
               }
 

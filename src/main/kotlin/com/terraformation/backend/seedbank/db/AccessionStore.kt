@@ -110,8 +110,8 @@ class AccessionStore(
                   .on(BATCHES.ID.eq(BATCH_WITHDRAWALS.BATCH_ID))
                   .join(DELIVERIES)
                   .on(BATCH_WITHDRAWALS.WITHDRAWAL_ID.eq(DELIVERIES.WITHDRAWAL_ID))
-                  .where(BATCHES.ACCESSION_ID.eq(ACCESSIONS.ID))
-          )
+                  .where(BATCHES.ACCESSION_ID.eq(ACCESSIONS.ID)),
+          ),
       )
 
   fun fetchOneById(accessionId: AccessionId): AccessionModel {
@@ -124,7 +124,7 @@ class AccessionStore(
   fun fetchOneByNumber(facilityId: FacilityId, accessionNumber: String): AccessionModel? {
     val model =
         fetchOneByCondition(
-            ACCESSIONS.FACILITY_ID.eq(facilityId).and(ACCESSIONS.NUMBER.eq(accessionNumber))
+            ACCESSIONS.FACILITY_ID.eq(facilityId).and(ACCESSIONS.NUMBER.eq(accessionNumber)),
         )
 
     return if (model?.id != null && currentUser().canReadAccession(model.id)) {
@@ -323,12 +323,12 @@ class AccessionStore(
                                               DSL.select(FACILITIES.ID)
                                                   .from(FACILITIES)
                                                   .where(
-                                                      FACILITIES.ORGANIZATION_ID.eq(organizationId)
-                                                  )
-                                          )
+                                                      FACILITIES.ORGANIZATION_ID.eq(organizationId),
+                                                  ),
+                                          ),
                                       )
                                       .and(COLLECTION_SITE_NAME.eq(siteName))
-                                      .limit(1)
+                                      .limit(1),
                               ),
                               DSL.value(siteName),
                           )
@@ -414,7 +414,7 @@ class AccessionStore(
                     accessionId = accessionId,
                     facilityId = facilityId,
                     organizationId = organizationId,
-                )
+                ),
             )
           } else {
             eventPublisher.publishEvent(
@@ -424,7 +424,7 @@ class AccessionStore(
                     accessionId = accessionId,
                     facilityId = facilityId,
                     organizationId = organizationId,
-                )
+                ),
             )
           }
 
@@ -625,7 +625,7 @@ class AccessionStore(
                 accessionId = accessionId,
                 facilityId = facilityId,
                 organizationId = organizationId,
-            )
+            ),
         )
       }
 
@@ -635,7 +635,7 @@ class AccessionStore(
               accession.speciesId != existing.speciesId
       ) {
         eventPublisher.publishEvent(
-            AccessionSpeciesChangedEvent(accessionId, existing.speciesId, accession.speciesId)
+            AccessionSpeciesChangedEvent(accessionId, existing.speciesId, accession.speciesId),
         )
       }
     }
@@ -666,7 +666,7 @@ class AccessionStore(
               accessionId = accessionId,
               facilityId = facilityId,
               organizationId = organizationId,
-          )
+          ),
       )
     }
   }
@@ -694,7 +694,7 @@ class AccessionStore(
       1 -> requirePermissions { readOrganization(organizationIds.single()) }
       else ->
           throw IllegalArgumentException(
-              "Cannot fetch accession numbers across multiple organizations"
+              "Cannot fetch accession numbers across multiple organizations",
           )
     }
 
@@ -827,13 +827,13 @@ class AccessionStore(
                 existing.collectionSiteCountryCode.nullIfEquals(updated.collectionSiteCountryCode),
             collectionSiteCountrySubdivision =
                 existing.collectionSiteCountrySubdivision.nullIfEquals(
-                    updated.collectionSiteCountrySubdivision
+                    updated.collectionSiteCountrySubdivision,
                 ),
             collectionSiteLandowner =
                 existing.collectionSiteLandowner.nullIfEquals(updated.collectionSiteLandowner),
             collectionSiteName =
                 existing.collectionSiteName.nullIfEquals(
-                    updated.collectionSiteName?.normalizeWhitespaceOrNull()
+                    updated.collectionSiteName?.normalizeWhitespaceOrNull(),
                 ),
             collectionSiteNotes =
                 existing.collectionSiteNotes.nullIfEquals(updated.collectionSiteNotes),
@@ -862,7 +862,7 @@ class AccessionStore(
                 updated.collectionSiteCountryCode.nullIfEquals(existing.collectionSiteCountryCode),
             collectionSiteCountrySubdivision =
                 updated.collectionSiteCountrySubdivision.nullIfEquals(
-                    existing.collectionSiteCountrySubdivision
+                    existing.collectionSiteCountrySubdivision,
                 ),
             collectionSiteLandowner =
                 updated.collectionSiteLandowner.nullIfEquals(existing.collectionSiteLandowner),
@@ -930,7 +930,7 @@ class AccessionStore(
                 accessionId = accessionId,
                 facilityId = facilityId,
                 organizationId = organizationId,
-            )
+            ),
         )
       }
     }
@@ -980,7 +980,7 @@ class AccessionStore(
                 accessionId = accessionId,
                 facilityId = facilityId,
                 organizationId = organizationId,
-            )
+            ),
         )
       }
     }
@@ -1102,7 +1102,7 @@ class AccessionStore(
                   accessionId = record[ACCESSIONS.ID]!!,
                   facilityId = record[ACCESSIONS.FACILITY_ID]!!,
                   organizationId = projectOrganizationId,
-              )
+              ),
           )
         }
       }
@@ -1128,7 +1128,7 @@ class AccessionStore(
                 .join(FILES)
                 .on(ACCESSION_PHOTOS.FILE_ID.eq(FILES.ID))
                 .where(ACCESSION_PHOTOS.ACCESSION_ID.eq(ACCESSIONS.ID))
-                .orderBy(FILES.CREATED_TIME)
+                .orderBy(FILES.CREATED_TIME),
         )
         .convertFrom { result -> result.map { it.value1() } }
   }
@@ -1138,7 +1138,7 @@ class AccessionStore(
             DSL.select(ACCESSION_COLLECTORS.NAME)
                 .from(ACCESSION_COLLECTORS)
                 .where(ACCESSION_COLLECTORS.ACCESSION_ID.eq(ACCESSIONS.ID))
-                .orderBy(ACCESSION_COLLECTORS.POSITION)
+                .orderBy(ACCESSION_COLLECTORS.POSITION),
         )
         .convertFrom { result -> result.map { it.value1() } }
   }
@@ -1202,7 +1202,7 @@ class AccessionStore(
                             .from(ACCESSION_COLLECTORS)
                             .where(ORGANIZATION_ID.eq(organizationId))
                             .and(NAME.eq(name))
-                            .limit(1)
+                            .limit(1),
                     ),
                     DSL.value(name),
                 ),
@@ -1315,7 +1315,7 @@ class AccessionStore(
         DSL.select(ACCESSIONS.ID)
             .from(ACCESSIONS)
             .where(ACCESSIONS.FACILITY_ID.eq(facilityId))
-            .and(ACCESSIONS.STATE_ID.`in`(AccessionState.activeValues))
+            .and(ACCESSIONS.STATE_ID.`in`(AccessionState.activeValues)),
     )
   }
 
@@ -1326,7 +1326,7 @@ class AccessionStore(
         DSL.select(ACCESSIONS.ID)
             .from(ACCESSIONS)
             .where(ACCESSIONS.facilities.ORGANIZATION_ID.eq(organizationId))
-            .and(ACCESSIONS.STATE_ID.`in`(AccessionState.activeValues))
+            .and(ACCESSIONS.STATE_ID.`in`(AccessionState.activeValues)),
     )
   }
 
@@ -1341,7 +1341,7 @@ class AccessionStore(
             .from(ACCESSIONS)
             .where(ACCESSIONS.PROJECT_ID.eq(projectId))
             .and(ACCESSIONS.FACILITY_ID.eq(facilityId))
-            .and(ACCESSIONS.STATE_ID.`in`(AccessionState.activeValues))
+            .and(ACCESSIONS.STATE_ID.`in`(AccessionState.activeValues)),
     )
   }
 
@@ -1353,7 +1353,7 @@ class AccessionStore(
                     ACCESSIONS.REMAINING_UNITS_ID.eq(SeedQuantityUnits.Seeds),
                     ACCESSIONS.REMAINING_QUANTITY,
                 )
-                .else_(BigDecimal.ZERO)
+                .else_(BigDecimal.ZERO),
         )
 
     val estimatedSeedsRemaining =
@@ -1367,7 +1367,7 @@ class AccessionStore(
                     ACCESSIONS.REMAINING_GRAMS.div(ACCESSIONS.SUBSET_WEIGHT_GRAMS)
                         .mul(ACCESSIONS.SUBSET_COUNT),
                 )
-                .else_(BigDecimal.ZERO)
+                .else_(BigDecimal.ZERO),
         )
 
     val unknownQuantity =
@@ -1378,11 +1378,11 @@ class AccessionStore(
                         .and(
                             ACCESSIONS.SUBSET_COUNT.isNull
                                 .or(ACCESSIONS.SUBSET_WEIGHT_GRAMS.isNull)
-                                .or(ACCESSIONS.REMAINING_GRAMS.isNull)
+                                .or(ACCESSIONS.REMAINING_GRAMS.isNull),
                         ),
                     1,
                 )
-                .else_(0)
+                .else_(0),
         )
 
     val speciesCount =

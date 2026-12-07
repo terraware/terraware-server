@@ -281,7 +281,7 @@ internal class NotificationServiceEmailTest {
               parentFetcher,
               sender,
               userStore,
-          )
+          ),
       )
 
   private val service =
@@ -771,7 +771,7 @@ internal class NotificationServiceEmailTest {
             userId = user.userId,
             email = user.email,
             invitedBy = adminUser.userId,
-        )
+        ),
     )
 
     assertBodyContains(
@@ -832,8 +832,8 @@ internal class NotificationServiceEmailTest {
                 quarter = 3,
                 status = SeedFundReportStatus.New,
                 year = 2023,
-            )
-        )
+            ),
+        ),
     )
 
     val englishMessage = sentMessageFor("admin1@x.com")
@@ -852,7 +852,7 @@ internal class NotificationServiceEmailTest {
   @ParameterizedTest
   @EnumSource(ObservationType::class, names = ["Monitoring", "BaselineSurvey"])
   fun `observation started uses wording for the observation type`(
-      observationType: ObservationType
+      observationType: ObservationType,
   ) {
     val event =
         ObservationStartedEvent(
@@ -864,7 +864,7 @@ internal class NotificationServiceEmailTest {
                 plantingSiteId = plantingSite.id,
                 startDate = LocalDate.of(2023, 9, 1),
                 state = ObservationState.InProgress,
-            )
+            ),
         )
 
     service.on(event)
@@ -873,7 +873,7 @@ internal class NotificationServiceEmailTest {
       assertSubjectContains("It is time to conduct the Baseline Survey of My Site.")
       assertBodyContains("It is time to conduct the Baseline Survey of Planting Site My Site!")
       assertBodyContains(
-          "The Baseline Survey should be done now, ideally before you start planting."
+          "The Baseline Survey should be done now, ideally before you start planting.",
       )
     } else {
       assertSubjectContains("It is time to monitor your plantings!")
@@ -893,7 +893,7 @@ internal class NotificationServiceEmailTest {
             upcomingObservation.copy(
                 observationType = ObservationType.BiomassMeasurements,
                 state = ObservationState.InProgress,
-            )
+            ),
         )
 
     service.on(event)
@@ -948,7 +948,7 @@ internal class NotificationServiceEmailTest {
 
     val event =
         ObservationUpcomingNotificationDueEvent(
-            upcomingObservation.copy(observationType = ObservationType.BiomassMeasurements)
+            upcomingObservation.copy(observationType = ObservationType.BiomassMeasurements),
         )
 
     service.on(event)
@@ -1009,7 +1009,7 @@ internal class NotificationServiceEmailTest {
   fun `scheduled baseline survey email uses baseline wording`() {
     val event =
         ObservationScheduledEvent(
-            upcomingObservation.copy(observationType = ObservationType.BaselineSurvey)
+            upcomingObservation.copy(observationType = ObservationType.BaselineSurvey),
         )
 
     service.on(event)
@@ -1149,7 +1149,7 @@ internal class NotificationServiceEmailTest {
             "Organization Test Organization has not scheduled an observation of planting site My Site",
             "Organization Test Organization has not scheduled an observation of planting site My Site\n\n" +
                 "Planting site My Site is ready to have its next observation scheduled, but the organization has not scheduled one.",
-        )
+        ),
     )
     assertRecipientsEqual(emptySet())
   }
@@ -1279,7 +1279,7 @@ internal class NotificationServiceEmailTest {
             observation.id,
             ObservationType.Monitoring,
             plantingSite.id,
-        )
+        ),
     )
 
     val message = sentMessageFor("english@x.com")
@@ -1314,7 +1314,7 @@ internal class NotificationServiceEmailTest {
             observation.id,
             ObservationType.BiomassMeasurements,
             plantingSite.id,
-        )
+        ),
     )
 
     assertSubjectContains("Upcoming Biomass Monitoring Observation has new plot locations")
@@ -1331,7 +1331,7 @@ internal class NotificationServiceEmailTest {
             observation.id,
             ObservationType.Monitoring,
             plantingSite.id,
-        )
+        ),
     )
 
     assertSubjectContains("In-progress Plant Monitoring Observation has new plot locations")
@@ -1364,7 +1364,7 @@ internal class NotificationServiceEmailTest {
     service.on(event)
 
     assertSubjectContains(
-        "Plant Monitoring observation scheduled with fewer than requested monitoring plots"
+        "Plant Monitoring observation scheduled with fewer than requested monitoring plots",
     )
     assertBodyContains("scheduled the Plant Monitoring observation for My Site")
     assertBodyContains("stratum Stratum 1")
@@ -1388,7 +1388,7 @@ internal class NotificationServiceEmailTest {
                     numConfigured = 5,
                     stratumId = stratum.id,
                     stratumName = "Stratum 1",
-                )
+                ),
             ),
         )
 
@@ -1536,7 +1536,7 @@ internal class NotificationServiceEmailTest {
             organizationId = organization.id,
             plantingSeasonId = plantingSeason.id,
             plantingSiteId = plantingSite.id,
-        )
+        ),
     )
 
     for (recipient in organizationRecipients) {
@@ -1548,7 +1548,7 @@ internal class NotificationServiceEmailTest {
     }
 
     assertSubjectContains(
-        "Species target quantities were changed in ${plantingSeason.name} for ${plantingSite.name}"
+        "Species target quantities were changed in ${plantingSeason.name} for ${plantingSite.name}",
     )
     assertBodyContains("Species were updated in ${plantingSeason.name} for ${plantingSite.name}")
     assertBodyContains(species.scientificName, "Species name")
@@ -1606,7 +1606,7 @@ internal class NotificationServiceEmailTest {
             organizationId = organization.id,
             plantingSeasonId = plantingSeason.id,
             plantingSiteId = plantingSite.id,
-        )
+        ),
     )
 
     assertBodyContains(">31<", "Current quantity of changed target")
@@ -1631,12 +1631,12 @@ internal class NotificationServiceEmailTest {
                         stratumName = "North",
                         substratumId = SubstratumId(1),
                         substratumName = "North-1",
-                    )
+                    ),
                 ),
             organizationId = organization.id,
             plantingSeasonId = plantingSeason.id,
             plantingSiteId = plantingSite.id,
-        )
+        ),
     )
 
     assertBodyContains(species.scientificName, "Removed species")
@@ -1690,7 +1690,7 @@ internal class NotificationServiceEmailTest {
             organizationId = organization.id,
             plantingSeasonId = plantingSeason.id,
             plantingSiteId = plantingSite.id,
-        )
+        ),
     )
 
     for (recipient in organizationRecipients) {
@@ -1702,10 +1702,10 @@ internal class NotificationServiceEmailTest {
     }
 
     assertSubjectContains(
-        "Species allocated to ${plantingSeason.name} for ${plantingSite.name} changed"
+        "Species allocated to ${plantingSeason.name} for ${plantingSite.name} changed",
     )
     assertBodyContains(
-        "Species allocated to ${plantingSeason.name} for ${plantingSite.name} were changed."
+        "Species allocated to ${plantingSeason.name} for ${plantingSite.name} were changed.",
     )
     assertBodyContains(species.scientificName, "Species name")
     assertBodyContains(">12<", "Old quantity")
@@ -1734,7 +1734,7 @@ internal class NotificationServiceEmailTest {
             organizationId = organization.id,
             plantingSeasonId = plantingSeason.id,
             scheduledPlantingDateId = scheduledPlantingDateId,
-        )
+        ),
     )
 
     assertNoMessageSent()
@@ -1769,7 +1769,7 @@ internal class NotificationServiceEmailTest {
             organizationId = organization.id,
             plantingSeasonId = plantingSeason.id,
             scheduledPlantingDateId = scheduledPlantingDateId,
-        )
+        ),
     )
 
     for (recipient in organizationRecipients) {
@@ -1782,7 +1782,7 @@ internal class NotificationServiceEmailTest {
 
     assertSubjectContains("Withdrawal request was submitted for $date for ${plantingSeason.name}")
     assertBodyContains(
-        "A Seedling Withdrawal request was submitted for $date for ${plantingSeason.name}."
+        "A Seedling Withdrawal request was submitted for $date for ${plantingSeason.name}.",
     )
     assertBodyContains("/nursery/withdrawals?organizationId=${organization.id}", "Link URL")
     assertBodyContains("tab=requests", "Link URL tab")
@@ -2010,7 +2010,7 @@ internal class NotificationServiceEmailTest {
                 project.id,
                 tfContactUser1.userId,
                 ProjectInternalRole.ProjectLead,
-            )
+            ),
         )
     every { userStore.fetchManyById(listOf(tfContactUserId1)) } returns listOf(tfContactUser1)
 
@@ -2049,9 +2049,9 @@ internal class NotificationServiceEmailTest {
                                     speciesScientificName = species.scientificName,
                                     previousDensity = BigDecimal.valueOf(10.123),
                                     newDensity = BigDecimal.valueOf(20.456),
-                                )
+                                ),
                             ),
-                    )
+                    ),
                 ),
             strata =
                 listOf(
@@ -2065,11 +2065,11 @@ internal class NotificationServiceEmailTest {
                                     speciesScientificName = "OtherSpecies",
                                     previousDensity = BigDecimal.valueOf(100.5),
                                     newDensity = BigDecimal.valueOf(200.6),
-                                )
+                                ),
                             ),
-                    )
+                    ),
                 ),
-        )
+        ),
     )
 
     val message = sentMessageWithSubject("Survival Rate settings")
@@ -2126,7 +2126,7 @@ internal class NotificationServiceEmailTest {
                         plantStatus = RecordedPlantStatus.Live,
                     ),
                 ),
-        )
+        ),
     )
 
     val message = sentMessageWithSubject("has made updates to the plant counts")
@@ -2153,7 +2153,7 @@ internal class NotificationServiceEmailTest {
             strata = emptyList(),
             previousSiteTempSetting = false,
             newSiteTempSetting = true,
-        )
+        ),
     )
 
     val message = sentMessageWithSubject("Survival Rate settings")
@@ -2198,7 +2198,7 @@ internal class NotificationServiceEmailTest {
                         speciesDensityChanges = emptyList(),
                     ),
                 ),
-        )
+        ),
     )
 
     assertNoMessageSent()
@@ -2224,7 +2224,7 @@ internal class NotificationServiceEmailTest {
                         speciesDensityChanges = emptyList(),
                     ),
                 ),
-        )
+        ),
     )
 
     assertNoMessageSent()
@@ -2238,7 +2238,7 @@ internal class NotificationServiceEmailTest {
             plantingSiteId = plantingSite.id,
             monitoringPlots = emptyList(),
             strata = emptyList(),
-        )
+        ),
     )
 
     assertNoMessageSent()
@@ -2511,7 +2511,7 @@ internal class NotificationServiceEmailTest {
                     ),
                 ),
             plantingSiteId = plantingSite.id,
-        )
+        ),
     )
 
     val message = sentMessageWithSubject("has made updates to Plant Density settings")
@@ -2548,7 +2548,7 @@ internal class NotificationServiceEmailTest {
                     ),
                 ),
             plantingSiteId = plantingSite.id,
-        )
+        ),
     )
 
     assertNoMessageSent()
@@ -2724,7 +2724,7 @@ internal class NotificationServiceEmailTest {
             organizationId = organization.id,
             uploadedByUserId = UserId(10),
             videoUploadedTime = Instant.EPOCH,
-        )
+        ),
     )
 
     assertRecipientsEqual(organizationRecipients + uploaderEmail)
@@ -2752,7 +2752,7 @@ internal class NotificationServiceEmailTest {
             organizationId = organization.id,
             uploadedByUserId = UserId(20),
             videoUploadedTime = Instant.EPOCH,
-        )
+        ),
     )
 
     assertRecipientsEqual(setOf("org1@terraware.io"))
@@ -2781,7 +2781,7 @@ internal class NotificationServiceEmailTest {
             organizationId = organization.id,
             uploadedByUserId = UserId(10),
             videoUploadedTime = Instant.EPOCH,
-        )
+        ),
     )
 
     assertRecipientsEqual(organizationRecipients + uploaderEmail)
@@ -2823,7 +2823,7 @@ internal class NotificationServiceEmailTest {
             organizationId = organization.id,
             uploadedByUserId = UserId(30),
             videoUploadedTime = Instant.EPOCH,
-        )
+        ),
     )
 
     assertRecipientsEqual(organizationRecipients + uploaderEmail)
@@ -2943,7 +2943,7 @@ internal class NotificationServiceEmailTest {
           (0..<content.count)
               .asSequence()
               .map { index -> content.getBodyPart(index) }
-              .flatMap { textParts(it) }
+              .flatMap { textParts(it) },
       )
     } else if (part.dataHandler.contentType.startsWith("text/", ignoreCase = true)) {
       yield(part)

@@ -100,7 +100,7 @@ internal class PlantingSiteSpeciesTargetStoreTest : DatabaseTest(), RunsAsDataba
           PlantingSiteSpeciesTargetsRecord(
               plantingSiteId = plantingSiteId,
               speciesId = speciesId1,
-          )
+          ),
       )
       assertTableEmpty(STRATUM_SPECIES_TARGETS)
     }
@@ -121,7 +121,7 @@ internal class PlantingSiteSpeciesTargetStoreTest : DatabaseTest(), RunsAsDataba
               plantingSiteId = plantingSiteId,
               speciesId = speciesId1,
               targetPlants = 50,
-          )
+          ),
       )
       assertTableEquals(
           listOf(
@@ -135,7 +135,7 @@ internal class PlantingSiteSpeciesTargetStoreTest : DatabaseTest(), RunsAsDataba
                   speciesId = speciesId1,
                   stratumId = stratumId2,
               ),
-          )
+          ),
       )
     }
 
@@ -166,7 +166,7 @@ internal class PlantingSiteSpeciesTargetStoreTest : DatabaseTest(), RunsAsDataba
                   speciesId = speciesId2,
                   targetPlants = 200,
               ),
-          )
+          ),
       )
       assertTableEquals(
           listOf(
@@ -180,7 +180,7 @@ internal class PlantingSiteSpeciesTargetStoreTest : DatabaseTest(), RunsAsDataba
                   speciesId = speciesId2,
                   stratumId = stratumId1,
               ),
-          )
+          ),
       )
     }
 
@@ -249,14 +249,14 @@ internal class PlantingSiteSpeciesTargetStoreTest : DatabaseTest(), RunsAsDataba
               plantingSiteId = plantingSiteId,
               speciesId = speciesId2,
               targetPlants = 200,
-          )
+          ),
       )
       assertTableEquals(
           StratumSpeciesTargetsRecord(
               plantingSiteId = plantingSiteId,
               speciesId = speciesId2,
               stratumId = stratumId1,
-          )
+          ),
       )
     }
 

@@ -27,7 +27,7 @@ data class PlotSettingsPreviewResponsePayload(val strata: List<StratumPlotSettin
             settings[it.id].orEmpty(),
             placeableByStratum[it.id].orEmpty(),
         )
-      }
+      },
   )
 }
 
@@ -67,15 +67,15 @@ data class PlotSettingPreviewPayload(
             Schema(
                 description =
                     "Alternatives for every precision level. Counts and expected precision are null " +
-                        "when an alternative exceeds the supported plot count limit."
-            )
+                        "when an alternative exceeds the supported plot count limit.",
+            ),
     )
     val precisionLevels: List<PrecisionLevelPlotCountsPreviewPayload>,
     @Schema(
         description =
             "Custom alternative using the proposed parameters, or null for nonstandard confidence. " +
                 "Counts and expected precision are null when the alternative exceeds the " +
-                "supported plot count limit. Requested settings must still satisfy the limit."
+                "supported plot count limit. Requested settings must still satisfy the limit.",
     )
     val custom: PlotCountsPreviewPayload?,
 ) {
@@ -117,12 +117,12 @@ data class PlaceablePlotCountsPreviewPayload(
     val numTemporaryPlots: Int,
     @Schema(
         description =
-            "Permanent plots that fit in the stratum, or null if the planting site has no map."
+            "Permanent plots that fit in the stratum, or null if the planting site has no map.",
     )
     val numPlaceablePermanentPlots: Int?,
     @Schema(
         description =
-            "Temporary plots that fit in the stratum, or null if the planting site has no map."
+            "Temporary plots that fit in the stratum, or null if the planting site has no map.",
     )
     val numPlaceableTemporaryPlots: Int?,
     val expectedPrecision: Double?,
@@ -145,7 +145,7 @@ data class PlotCountsPreviewPayload(
     val expectedPrecision: Double?,
 ) {
   constructor(
-      counts: StratumPlotCounts
+      counts: StratumPlotCounts,
   ) : this(
       numPermanentPlots = counts.numPermanentPlots,
       numTemporaryPlots = counts.numTemporaryPlots,

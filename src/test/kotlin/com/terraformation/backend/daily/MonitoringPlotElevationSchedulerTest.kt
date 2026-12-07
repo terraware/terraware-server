@@ -83,7 +83,7 @@ class MonitoringPlotElevationSchedulerTest {
               MonitoringPlotId(1) to BigDecimal(1.5),
               MonitoringPlotId(2) to BigDecimal(2.5),
               MonitoringPlotId(3) to BigDecimal(3.5),
-          )
+          ),
       )
     }
   }

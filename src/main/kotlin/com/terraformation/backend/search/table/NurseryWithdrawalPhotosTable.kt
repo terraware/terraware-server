@@ -42,7 +42,7 @@ class NurseryWithdrawalPhotosTable(private val tables: SearchTables) : SearchTab
   /** Returns a column of the photo's row in the files table. */
   private fun <T> fileField(table: Table<*>, field: Field<T?>): Field<T?> =
       DSL.field(
-          DSL.select(field).from(FILES).where(FILES.ID.eq(table.column(WITHDRAWAL_PHOTOS.FILE_ID)))
+          DSL.select(field).from(FILES).where(FILES.ID.eq(table.column(WITHDRAWAL_PHOTOS.FILE_ID))),
       )
 
   override val visibilitySublistName: String

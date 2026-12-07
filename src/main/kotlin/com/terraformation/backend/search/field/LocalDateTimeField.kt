@@ -29,7 +29,7 @@ class LocalDateTimeField(
           fieldNode.values.map { if (it != null) LocalDateTime.parse(it) else null }
         } catch (e: DateTimeParseException) {
           throw IllegalArgumentException(
-              "Timestamps must be in ISO-8601 format (example: 2021-05-28T18:45:30)"
+              "Timestamps must be in ISO-8601 format (example: 2021-05-28T18:45:30)",
           )
         }
     val nonNullLocalDateTime = dateTimeValues.filterNotNull()
@@ -41,7 +41,7 @@ class LocalDateTimeField(
                   if (nonNullLocalDateTime.isNotEmpty()) databaseField.`in`(nonNullLocalDateTime)
                   else null,
                   if (fieldNode.values.any { it == null }) databaseField.isNull else null,
-              )
+              ),
           )
       SearchFilterType.Partial ->
           throw IllegalArgumentException("Partial search not supported for timestamps")

@@ -58,7 +58,7 @@ class BiomassStoreUpdateBiomassSpeciesTest : BaseBiomassStoreTest() {
             inserted.plantingSiteId,
             speciesId = inserted.speciesId,
             speciesName = "Species name",
-        )
+        ),
     )
   }
 

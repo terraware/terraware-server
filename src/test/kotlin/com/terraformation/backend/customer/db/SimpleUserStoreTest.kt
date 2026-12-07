@@ -50,7 +50,7 @@ class SimpleUserStoreTest : DatabaseTest(), RunsAsDatabaseUser {
 
       val actual =
           store.fetchSimpleUsersById(
-              listOf(userInSameOrg, userNotInSameOrg, tfUser, deletedUser, nonexistentUser)
+              listOf(userInSameOrg, userNotInSameOrg, tfUser, deletedUser, nonexistentUser),
           )
 
       assertEquals(expected, actual)

@@ -102,14 +102,14 @@ internal class BatchStoreWithdrawTest : BatchStoreTest() {
                         BatchWithdrawalModel(
                             activeGrowthQuantityWithdrawn = 1,
                             batchId = species1Batch1Id,
-                        )
+                        ),
                     ),
                 customPurpose = "Sale",
                 facilityId = facilityId,
                 id = null,
                 purpose = WithdrawalPurpose.Other,
                 withdrawnDate = LocalDate.EPOCH,
-            )
+            ),
         )
     assertEquals(
         purposeId,
@@ -191,7 +191,7 @@ internal class BatchStoreWithdrawTest : BatchStoreTest() {
                             hardeningOffQuantityWithdrawn = 10,
                         ),
                     ),
-            )
+            ),
         )
 
     assertAll(
@@ -210,7 +210,7 @@ internal class BatchStoreWithdrawTest : BatchStoreTest() {
                   expectedQuantity(species2Batch1, BatchStage.ActiveGrowth, 80 - 8),
                   expectedQuantity(species2Batch1, BatchStage.HardeningOff, 100 - 10),
                   expectedQuantity(species2Batch1, BatchStage.Ready, 90 - 9),
-              )
+              ),
           )
         },
         {
@@ -291,7 +291,7 @@ internal class BatchStoreWithdrawTest : BatchStoreTest() {
                       createdTime = withdrawalTime,
                       modifiedBy = user.userId,
                       modifiedTime = withdrawalTime,
-                  )
+                  ),
               ),
               nurseryWithdrawalsDao.findAll(),
               "Should have inserted withdrawals row",
@@ -327,9 +327,9 @@ internal class BatchStoreWithdrawTest : BatchStoreTest() {
                             activeGrowthQuantityWithdrawn = 2,
                             readyQuantityWithdrawn = 3,
                             hardeningOffQuantityWithdrawn = 4,
-                        )
+                        ),
                     ),
-            )
+            ),
         )
 
     assertAll(
@@ -355,7 +355,7 @@ internal class BatchStoreWithdrawTest : BatchStoreTest() {
                       createdTime = withdrawalTime,
                       modifiedBy = user.userId,
                       modifiedTime = withdrawalTime,
-                  )
+                  ),
               ),
               nurseryWithdrawalsDao.findAll(),
               "Should have inserted withdrawals row",
@@ -371,7 +371,7 @@ internal class BatchStoreWithdrawTest : BatchStoreTest() {
                       activeGrowthQuantityWithdrawn = 2,
                       readyQuantityWithdrawn = 3,
                       hardeningOffQuantityWithdrawn = 4,
-                  )
+                  ),
               ),
               batchWithdrawalsDao.findAll(),
               "Should have inserted batch withdrawals row",
@@ -415,9 +415,9 @@ internal class BatchStoreWithdrawTest : BatchStoreTest() {
                             activeGrowthQuantityWithdrawn = 2,
                             readyQuantityWithdrawn = 3,
                             hardeningOffQuantityWithdrawn = 4,
-                        )
+                        ),
                     ),
-            )
+            ),
         )
 
     assertAll(
@@ -475,7 +475,7 @@ internal class BatchStoreWithdrawTest : BatchStoreTest() {
                       createdTime = withdrawalTime,
                       modifiedBy = user.userId,
                       modifiedTime = withdrawalTime,
-                  )
+                  ),
               ),
               nurseryWithdrawalsDao.findAll(),
               "Should have inserted withdrawals row",
@@ -491,7 +491,7 @@ internal class BatchStoreWithdrawTest : BatchStoreTest() {
                       activeGrowthQuantityWithdrawn = 2,
                       readyQuantityWithdrawn = 3,
                       hardeningOffQuantityWithdrawn = 4,
-                  )
+                  ),
               ),
               batchWithdrawalsDao.findAll(),
               "Should have inserted batch withdrawals row",
@@ -528,13 +528,13 @@ internal class BatchStoreWithdrawTest : BatchStoreTest() {
                             germinatingQuantityWithdrawn = 1,
                             hardeningOffQuantityWithdrawn = 4,
                             readyQuantityWithdrawn = 3,
-                        )
+                        ),
                     ),
                 facilityId = facilityId,
                 id = null,
                 purpose = WithdrawalPurpose.Other,
                 withdrawnDate = LocalDate.of(2023, 1, 1),
-            )
+            ),
         )
 
     assertTableEquals(
@@ -585,7 +585,7 @@ internal class BatchStoreWithdrawTest : BatchStoreTest() {
             readyQuantity = 30,
             hardeningOffQuantity = 40,
             version = 1,
-        )
+        ),
     )
 
     val initialSummary = store.getSpeciesSummary(speciesId)
@@ -604,9 +604,9 @@ internal class BatchStoreWithdrawTest : BatchStoreTest() {
                         activeGrowthQuantityWithdrawn = 2,
                         readyQuantityWithdrawn = 3,
                         hardeningOffQuantityWithdrawn = 4,
-                    )
+                    ),
                 ),
-        )
+        ),
     )
 
     assertEquals(
@@ -650,7 +650,7 @@ internal class BatchStoreWithdrawTest : BatchStoreTest() {
                           hardeningOffQuantityWithdrawn = 0,
                       ),
                   ),
-          )
+          ),
       )
     }
   }
@@ -672,9 +672,9 @@ internal class BatchStoreWithdrawTest : BatchStoreTest() {
                           activeGrowthQuantityWithdrawn = 2000,
                           readyQuantityWithdrawn = 3000,
                           hardeningOffQuantityWithdrawn = 4000,
-                      )
+                      ),
                   ),
-          )
+          ),
       )
     }
   }
@@ -707,7 +707,7 @@ internal class BatchStoreWithdrawTest : BatchStoreTest() {
               id = null,
               purpose = WithdrawalPurpose.Dead,
               withdrawnDate = LocalDate.EPOCH,
-          )
+          ),
       )
     }
   }
@@ -742,7 +742,7 @@ internal class BatchStoreWithdrawTest : BatchStoreTest() {
               id = null,
               purpose = WithdrawalPurpose.Dead,
               withdrawnDate = LocalDate.EPOCH,
-          )
+          ),
       )
     }
   }
@@ -1048,7 +1048,7 @@ internal class BatchStoreWithdrawTest : BatchStoreTest() {
                       modifiedBy = user.userId,
                       modifiedTime = withdrawalTime,
                       destinationFacilityId = destinationFacilityId,
-                  )
+                  ),
               ),
               nurseryWithdrawalsDao.findAll(),
               "Should have inserted withdrawals row",
@@ -1096,7 +1096,7 @@ internal class BatchStoreWithdrawTest : BatchStoreTest() {
                         hardeningOffQuantityWithdrawn = 0,
                     ),
                 ),
-        )
+        ),
     )
 
     val newBatches =
@@ -1106,7 +1106,7 @@ internal class BatchStoreWithdrawTest : BatchStoreTest() {
             .join(BATCH_STAGE_DETAILS)
             .on(
                 BATCH_STAGE_DETAILS.BATCH_ID.eq(BATCHES.ID)
-                    .and(BATCH_STAGE_DETAILS.STAGE_ID.eq(BatchStage.Ready))
+                    .and(BATCH_STAGE_DETAILS.STAGE_ID.eq(BatchStage.Ready)),
             )
             .where(BATCHES.FACILITY_ID.eq(destinationFacilityId))
             .fetchMap(BATCHES.ACCESSION_ID, BATCH_STAGE_DETAILS.QUANTITY)
@@ -1157,7 +1157,7 @@ internal class BatchStoreWithdrawTest : BatchStoreTest() {
                         hardeningOffQuantityWithdrawn = 0,
                     ),
                 ),
-        )
+        ),
     )
 
     val newBatches =
@@ -1167,7 +1167,7 @@ internal class BatchStoreWithdrawTest : BatchStoreTest() {
             .join(BATCH_STAGE_DETAILS)
             .on(
                 BATCH_STAGE_DETAILS.BATCH_ID.eq(BATCHES.ID)
-                    .and(BATCH_STAGE_DETAILS.STAGE_ID.eq(BatchStage.Ready))
+                    .and(BATCH_STAGE_DETAILS.STAGE_ID.eq(BatchStage.Ready)),
             )
             .where(BATCHES.FACILITY_ID.eq(destinationFacilityId))
             .fetchMap(BATCHES.PROJECT_ID, BATCH_STAGE_DETAILS.QUANTITY)
@@ -1215,7 +1215,7 @@ internal class BatchStoreWithdrawTest : BatchStoreTest() {
                             activeGrowthQuantityWithdrawn = 2,
                             readyQuantityWithdrawn = 3,
                             hardeningOffQuantityWithdrawn = 4,
-                        )
+                        ),
                     ),
             ),
             newReadyByDate,
@@ -1240,7 +1240,7 @@ internal class BatchStoreWithdrawTest : BatchStoreTest() {
                             activeGrowthQuantityWithdrawn = 5,
                             readyQuantityWithdrawn = 6,
                             hardeningOffQuantityWithdrawn = 7,
-                        )
+                        ),
                     ),
             ),
             newReadyByDate,
@@ -1483,14 +1483,14 @@ internal class BatchStoreWithdrawTest : BatchStoreTest() {
                           activeGrowthQuantityWithdrawn = 0,
                           readyQuantityWithdrawn = 0,
                           hardeningOffQuantityWithdrawn = 0,
-                      )
+                      ),
                   ),
               destinationFacilityId = otherOrgFacilityId,
               facilityId = facilityId,
               id = null,
               purpose = WithdrawalPurpose.NurseryTransfer,
               withdrawnDate = LocalDate.EPOCH,
-          )
+          ),
       )
     }
   }
@@ -1513,14 +1513,14 @@ internal class BatchStoreWithdrawTest : BatchStoreTest() {
                           activeGrowthQuantityWithdrawn = 0,
                           readyQuantityWithdrawn = 0,
                           hardeningOffQuantityWithdrawn = 0,
-                      )
+                      ),
                   ),
               destinationFacilityId = destinationFacilityId,
               facilityId = facilityId,
               id = null,
               purpose = WithdrawalPurpose.NurseryTransfer,
               withdrawnDate = LocalDate.EPOCH,
-          )
+          ),
       )
     }
   }
@@ -1538,14 +1538,14 @@ internal class BatchStoreWithdrawTest : BatchStoreTest() {
                           activeGrowthQuantityWithdrawn = 0,
                           readyQuantityWithdrawn = 0,
                           hardeningOffQuantityWithdrawn = 0,
-                      )
+                      ),
                   ),
               destinationFacilityId = facilityId,
               facilityId = facilityId,
               id = null,
               purpose = WithdrawalPurpose.NurseryTransfer,
               withdrawnDate = LocalDate.EPOCH,
-          )
+          ),
       )
     }
   }
@@ -1570,9 +1570,9 @@ internal class BatchStoreWithdrawTest : BatchStoreTest() {
                         activeGrowthQuantityWithdrawn = 0,
                         readyQuantityWithdrawn = 0,
                         hardeningOffQuantityWithdrawn = 0,
-                    )
+                    ),
                 ),
-        )
+        ),
     )
 
     assertTableEquals(
@@ -1585,7 +1585,7 @@ internal class BatchStoreWithdrawTest : BatchStoreTest() {
             createdTime = clock.instant(),
             modifiedBy = user.userId,
             modifiedTime = clock.instant(),
-        )
+        ),
     )
   }
 
@@ -1602,14 +1602,14 @@ internal class BatchStoreWithdrawTest : BatchStoreTest() {
                           activeGrowthQuantityWithdrawn = 0,
                           readyQuantityWithdrawn = 0,
                           hardeningOffQuantityWithdrawn = 0,
-                      )
+                      ),
                   ),
               facilityId = facilityId,
               id = null,
               purpose = WithdrawalPurpose.OutPlant,
               withdrawnDate = LocalDate.EPOCH,
               plantingSeasonId = PlantingSeasonId(99999L),
-          )
+          ),
       )
     }
   }
@@ -1630,14 +1630,14 @@ internal class BatchStoreWithdrawTest : BatchStoreTest() {
                           activeGrowthQuantityWithdrawn = 0,
                           readyQuantityWithdrawn = 0,
                           hardeningOffQuantityWithdrawn = 0,
-                      )
+                      ),
                   ),
               facilityId = facilityId,
               id = null,
               plantingSeasonId = plantingSeasonId,
               purpose = WithdrawalPurpose.Other,
               withdrawnDate = LocalDate.EPOCH,
-          )
+          ),
       )
     }
   }
@@ -1665,9 +1665,9 @@ internal class BatchStoreWithdrawTest : BatchStoreTest() {
                         activeGrowthQuantityWithdrawn = 0,
                         readyQuantityWithdrawn = 0,
                         hardeningOffQuantityWithdrawn = 0,
-                    )
+                    ),
                 ),
-        )
+        ),
     )
 
     assertTableEquals(
@@ -1681,14 +1681,14 @@ internal class BatchStoreWithdrawTest : BatchStoreTest() {
             modifiedBy = user.userId,
             modifiedTime = clock.instant(),
             scheduledPlantingDateRequestId = scheduledPlantingDateId,
-        )
+        ),
     )
 
     eventPublisher.assertEventPublished(
         WithdrawalAssociatedWithPlantingDateRequestEvent(
             isUndo = false,
             scheduledPlantingDateRequestId = scheduledPlantingDateId,
-        )
+        ),
     )
   }
 
@@ -1710,7 +1710,7 @@ internal class BatchStoreWithdrawTest : BatchStoreTest() {
                           activeGrowthQuantityWithdrawn = 0,
                           readyQuantityWithdrawn = 0,
                           hardeningOffQuantityWithdrawn = 0,
-                      )
+                      ),
                   ),
               facilityId = facilityId,
               id = null,
@@ -1718,7 +1718,7 @@ internal class BatchStoreWithdrawTest : BatchStoreTest() {
               withdrawnDate = LocalDate.EPOCH,
               plantingSeasonId = plantingSeasonId,
               scheduledPlantingDateRequestId = scheduledPlantingDateId,
-          )
+          ),
       )
     }
   }
@@ -1739,7 +1739,7 @@ internal class BatchStoreWithdrawTest : BatchStoreTest() {
                           activeGrowthQuantityWithdrawn = 0,
                           readyQuantityWithdrawn = 0,
                           hardeningOffQuantityWithdrawn = 0,
-                      )
+                      ),
                   ),
               facilityId = facilityId,
               id = null,
@@ -1747,7 +1747,7 @@ internal class BatchStoreWithdrawTest : BatchStoreTest() {
               withdrawnDate = LocalDate.EPOCH,
               plantingSeasonId = plantingSeasonId,
               scheduledPlantingDateRequestId = ScheduledPlantingDateId(99999L),
-          )
+          ),
       )
     }
   }
@@ -1769,7 +1769,7 @@ internal class BatchStoreWithdrawTest : BatchStoreTest() {
                           activeGrowthQuantityWithdrawn = 0,
                           readyQuantityWithdrawn = 0,
                           hardeningOffQuantityWithdrawn = 0,
-                      )
+                      ),
                   ),
               facilityId = facilityId,
               id = null,
@@ -1777,7 +1777,7 @@ internal class BatchStoreWithdrawTest : BatchStoreTest() {
               withdrawnDate = LocalDate.EPOCH,
               plantingSeasonId = plantingSeasonId,
               scheduledPlantingDateRequestId = scheduledPlantingDateId,
-          )
+          ),
       )
     }
   }
@@ -1803,14 +1803,14 @@ internal class BatchStoreWithdrawTest : BatchStoreTest() {
                           activeGrowthQuantityWithdrawn = 0,
                           readyQuantityWithdrawn = 0,
                           hardeningOffQuantityWithdrawn = 0,
-                      )
+                      ),
                   ),
               facilityId = facilityId,
               id = null,
               scheduledPlantingDateRequestId = scheduledPlantingDateId,
               purpose = WithdrawalPurpose.OutPlant,
               withdrawnDate = LocalDate.EPOCH,
-          )
+          ),
       )
     }
   }
@@ -1824,7 +1824,7 @@ internal class BatchStoreWithdrawTest : BatchStoreTest() {
 
     return { batch, stage, quantity ->
       BatchStageDetailsRecord(
-          initialQuantities.getValue(batch.id to stage).copy(quantity = quantity)
+          initialQuantities.getValue(batch.id to stage).copy(quantity = quantity),
       )
     }
   }

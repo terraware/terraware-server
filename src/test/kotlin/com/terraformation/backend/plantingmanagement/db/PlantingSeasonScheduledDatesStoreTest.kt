@@ -123,7 +123,7 @@ internal class PlantingSeasonScheduledDatesStoreTest : DatabaseTest(), RunsAsDat
                               quantity = 20,
                               speciesId = speciesId2,
                               substratumId = substratumId,
-                          )
+                          ),
                       ),
               ),
               ExistingPlantingSeasonScheduledDateModel(
@@ -137,7 +137,7 @@ internal class PlantingSeasonScheduledDatesStoreTest : DatabaseTest(), RunsAsDat
                               quantity = 10,
                               speciesId = speciesId,
                               substratumId = substratumId,
-                          )
+                          ),
                       ),
               ),
           ),
@@ -338,7 +338,7 @@ internal class PlantingSeasonScheduledDatesStoreTest : DatabaseTest(), RunsAsDat
               createdTime = clock.instant,
               modifiedBy = user.userId,
               modifiedTime = clock.instant,
-          )
+          ),
       )
 
       assertTableEmpty(SCHEDULED_PLANTING_DATE_SPECIES)
@@ -350,7 +350,7 @@ internal class PlantingSeasonScheduledDatesStoreTest : DatabaseTest(), RunsAsDat
               plantingSeasonId = plantingSeasonId,
               plantingSiteId = plantingSiteId,
               scheduledPlantingDateId = scheduledPlantingDateId,
-          )
+          ),
       )
 
       eventPublisher.assertEventNotPublished<PlantingSeasonScheduledDateSpeciesCreatedEvent>()
@@ -404,7 +404,7 @@ internal class PlantingSeasonScheduledDatesStoreTest : DatabaseTest(), RunsAsDat
               createdTime = clock.instant,
               modifiedBy = user.userId,
               modifiedTime = clock.instant,
-          )
+          ),
       )
 
       assertTableEquals(
@@ -433,7 +433,7 @@ internal class PlantingSeasonScheduledDatesStoreTest : DatabaseTest(), RunsAsDat
                   speciesId = speciesId2,
                   substratumId = substratumId2,
               ),
-          )
+          ),
       )
 
       val speciesCreatedEvent =
@@ -477,7 +477,7 @@ internal class PlantingSeasonScheduledDatesStoreTest : DatabaseTest(), RunsAsDat
                   substratumId = substratumId2,
                   substratumName = "2",
               ),
-          )
+          ),
       )
     }
 
@@ -501,7 +501,7 @@ internal class PlantingSeasonScheduledDatesStoreTest : DatabaseTest(), RunsAsDat
                             substratumId = substratumId,
                         ),
                     ),
-            )
+            ),
         )
       }
     }
@@ -530,7 +530,7 @@ internal class PlantingSeasonScheduledDatesStoreTest : DatabaseTest(), RunsAsDat
             PlantingSeasonScheduledDateModel(
                 plantingSeasonId = plantingSeasonId,
                 date = LocalDate.EPOCH,
-            )
+            ),
         )
       }
     }
@@ -544,7 +544,7 @@ internal class PlantingSeasonScheduledDatesStoreTest : DatabaseTest(), RunsAsDat
             PlantingSeasonScheduledDateModel(
                 plantingSeasonId = plantingSeasonId,
                 date = LocalDate.EPOCH,
-            )
+            ),
         )
       }
     }
@@ -574,7 +574,7 @@ internal class PlantingSeasonScheduledDatesStoreTest : DatabaseTest(), RunsAsDat
               createdTime = Instant.EPOCH,
               modifiedBy = user.userId,
               modifiedTime = clock.instant,
-          )
+          ),
       )
 
       assertTableEmpty(SCHEDULED_PLANTING_DATE_SPECIES)
@@ -587,7 +587,7 @@ internal class PlantingSeasonScheduledDatesStoreTest : DatabaseTest(), RunsAsDat
               plantingSeasonId = plantingSeasonId,
               plantingSiteId = plantingSiteId,
               scheduledPlantingDateId = scheduledDateId,
-          )
+          ),
       )
     }
 
@@ -641,7 +641,7 @@ internal class PlantingSeasonScheduledDatesStoreTest : DatabaseTest(), RunsAsDat
               createdTime = Instant.EPOCH,
               modifiedBy = user.userId,
               modifiedTime = clock.instant,
-          )
+          ),
       )
 
       assertTableEquals(
@@ -658,7 +658,7 @@ internal class PlantingSeasonScheduledDatesStoreTest : DatabaseTest(), RunsAsDat
                   speciesId = speciesId2,
                   substratumId = substratumId,
               ),
-          )
+          ),
       )
 
       eventPublisher.assertEventsPublished(
@@ -699,7 +699,7 @@ internal class PlantingSeasonScheduledDatesStoreTest : DatabaseTest(), RunsAsDat
                   substratumId = substratumId2,
                   substratumName = "2",
               ),
-          )
+          ),
       )
     }
 
@@ -726,7 +726,7 @@ internal class PlantingSeasonScheduledDatesStoreTest : DatabaseTest(), RunsAsDat
                           quantity = 7,
                           speciesId = speciesId,
                           substratumId = substratumId,
-                      )
+                      ),
                   ),
           ),
       )
@@ -853,7 +853,7 @@ internal class PlantingSeasonScheduledDatesStoreTest : DatabaseTest(), RunsAsDat
               plantingSeasonId = plantingSeasonId,
               plantingSiteId = plantingSiteId,
               scheduledPlantingDateId = scheduledDateId,
-          )
+          ),
       )
     }
 

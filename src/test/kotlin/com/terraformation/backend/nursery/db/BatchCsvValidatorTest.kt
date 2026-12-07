@@ -31,7 +31,7 @@ internal class BatchCsvValidatorTest {
   fun `accepts well-formed row`() {
     assertValidationResults(
         header +
-            "Scientific name,Common name,1,2,3,2022-01-23,\"Valid Location\n  Valid Location 2 \""
+            "Scientific name,Common name,1,2,3,2022-01-23,\"Valid Location\n  Valid Location 2 \"",
     )
   }
 
@@ -296,7 +296,7 @@ internal class BatchCsvValidatorTest {
                   typeId = UploadProblemType.MalformedValue,
                   uploadId = uploadId,
                   value = "This name is way too long",
-              )
+              ),
           ),
       )
     }

@@ -242,7 +242,7 @@ class ParticipantProjectSpeciesService(
    * deliverable, a submission must be created for the deliverable.
    */
   private fun ensureSubmission(
-      existingModel: ExistingParticipantProjectSpeciesModel
+      existingModel: ExistingParticipantProjectSpeciesModel,
   ): DeliverableId? {
     val deliverableSubmission =
         submissionStore.fetchMostRecentSpeciesDeliverableSubmission(existingModel.projectId)
@@ -267,7 +267,7 @@ class ParticipantProjectSpeciesService(
           ParticipantProjectSpeciesAddedEvent(
               deliverableId = deliverableId,
               participantProjectSpecies = participantProjectSpecies,
-          )
+          ),
       )
     }
   }

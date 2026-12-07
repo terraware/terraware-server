@@ -46,7 +46,7 @@ import java.time.LocalDate
 @Schema(
     description =
         "Supertype for payloads that represent new variable values. See the descriptions of " +
-            "individual payload types for more details."
+            "individual payload types for more details.",
 )
 sealed interface NewValuePayload {
   @get:JsonIgnore val citation: String?
@@ -55,7 +55,7 @@ sealed interface NewValuePayload {
   @get:JsonIgnore val type: VariableValuePayloadType
 
   fun <ID : VariableValueId?> toValueModel(
-      base: BaseVariableValueProperties<ID>
+      base: BaseVariableValueProperties<ID>,
   ): VariableValue<ID, *>
 }
 
@@ -84,7 +84,7 @@ data class NewEmailValuePayload(
 @Schema(
     description =
         "Updated metadata about an image value. May only be used in Update operations, and " +
-            "cannot be used to replace the actual image data."
+            "cannot be used to replace the actual image data.",
 )
 data class NewImageValuePayload(
     @get:JsonIgnore(false) override val citation: String?,
@@ -137,7 +137,7 @@ data class NewSectionTextValuePayload(
         description =
             "Citation for this chunk of text. If you want text with multiple citations at " +
                 "different positions, you can split it into multiple text values and put a " +
-                "citation on each of them."
+                "citation on each of them.",
     )
     override val citation: String?,
     @AllowBlankString val textValue: String,
@@ -171,9 +171,9 @@ data class NewTableValuePayload(
             "Citations on table values can be used if you want a citation that is associated " +
                 "with the table as a whole rather than with individual cells, or if you want a " +
                 "citation on an empty table: append a row with no column values but with a " +
-                "citation."
+                "citation.",
     )
-    override val citation: String?
+    override val citation: String?,
 ) : NewValuePayload {
   override val type: VariableValuePayloadType
     get() = VariableValuePayloadType.Table

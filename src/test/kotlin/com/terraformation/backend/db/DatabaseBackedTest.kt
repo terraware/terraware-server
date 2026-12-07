@@ -1276,7 +1276,7 @@ abstract class DatabaseBackedTest {
       landUseModelType: LandUseModelType = LandUseModelType.OtherLandUseModel,
   ) {
     projectLandUseModelTypesDao.insert(
-        ProjectLandUseModelTypesRow(landUseModelTypeId = landUseModelType, projectId = projectId)
+        ProjectLandUseModelTypesRow(landUseModelTypeId = landUseModelType, projectId = projectId),
     )
   }
 
@@ -1298,7 +1298,7 @@ abstract class DatabaseBackedTest {
             isPublishable = isPublishable,
             notes = notes,
             primaryDataSource = primaryDataSource,
-        )
+        ),
     )
   }
 
@@ -1320,7 +1320,7 @@ abstract class DatabaseBackedTest {
             isPublishable = isPublishable,
             notes = notes,
             primaryDataSource = primaryDataSource,
-        )
+        ),
     )
   }
 
@@ -1496,7 +1496,7 @@ abstract class DatabaseBackedTest {
             deliverableId = deliverableId,
             position = position,
             variableId = variableId,
-        )
+        ),
     )
   }
 
@@ -1912,7 +1912,7 @@ abstract class DatabaseBackedTest {
             userId = userId,
             disclaimerId = disclaimerId,
             acceptedOn = acceptedOn,
-        )
+        ),
     )
   }
 
@@ -1924,7 +1924,7 @@ abstract class DatabaseBackedTest {
         UserEmailNotificationCategoriesRow(
             emailNotificationCategoryId = category,
             userId = userId,
-        )
+        ),
     )
   }
 
@@ -1940,7 +1940,7 @@ abstract class DatabaseBackedTest {
             createdTime = createdTime,
             internalInterestId = internalInterest,
             userId = userId,
-        )
+        ),
     )
   }
 
@@ -3622,7 +3622,7 @@ abstract class DatabaseBackedTest {
             plantingSiteId = plantingSiteId,
             speciesId = speciesId,
             totalPlants = totalPlants,
-        )
+        ),
     )
   }
 
@@ -3636,7 +3636,7 @@ abstract class DatabaseBackedTest {
             plantingSiteId = plantingSiteId,
             speciesId = speciesId,
             targetPlants = targetPlants,
-        )
+        ),
     )
   }
 
@@ -3650,7 +3650,7 @@ abstract class DatabaseBackedTest {
             substratumId = substratumId,
             speciesId = speciesId,
             totalPlants = totalPlants,
-        )
+        ),
     )
   }
 
@@ -3664,7 +3664,7 @@ abstract class DatabaseBackedTest {
             stratumId = stratumId,
             speciesId = speciesId,
             totalPlants = totalPlants,
-        )
+        ),
     )
   }
 
@@ -3678,7 +3678,7 @@ abstract class DatabaseBackedTest {
             plantingSiteId = plantingSiteId,
             stratumId = stratumId,
             speciesId = speciesId,
-        )
+        ),
     )
   }
 
@@ -4277,7 +4277,7 @@ abstract class DatabaseBackedTest {
             shrubsPerHectare = shrubsPerHectare?.toBigDecimal(),
             treesPerHectare = treesPerHectare?.toBigDecimal(),
             needsRecalculation = needsRecalculation,
-        )
+        ),
     )
   }
 
@@ -4286,7 +4286,7 @@ abstract class DatabaseBackedTest {
       substratumId: SubstratumId = inserted.substratumId,
   ) {
     observationRequestedSubstrataDao.insert(
-        ObservationRequestedSubstrataRow(observationId, substratumId)
+        ObservationRequestedSubstrataRow(observationId, substratumId),
     )
   }
 
@@ -4302,7 +4302,7 @@ abstract class DatabaseBackedTest {
             substratumHistoryId = substratumHistoryId,
             dependsOnObservationId = dependsOnObservationId,
             dependsOnSubstratumHistoryId = dependsOnSubstratumHistoryId,
-        )
+        ),
     )
   }
 
@@ -4336,7 +4336,7 @@ abstract class DatabaseBackedTest {
             totalDead = totalDead,
             totalExisting = totalExisting,
             totalLive = totalLive,
-        )
+        ),
     )
   }
 
@@ -4400,7 +4400,7 @@ abstract class DatabaseBackedTest {
             totalDead = totalDead,
             totalExisting = totalExisting,
             totalLive = totalLive,
-        )
+        ),
     )
   }
 
@@ -4430,7 +4430,7 @@ abstract class DatabaseBackedTest {
             recommendedPlotCount = recommendedPlotCount,
             sampledPlotCount = sampledPlotCount,
             stratumHistoryId = stratumHistoryId,
-        )
+        ),
     )
   }
 
@@ -4464,7 +4464,7 @@ abstract class DatabaseBackedTest {
             totalDead = totalDead,
             totalExisting = totalExisting,
             totalLive = totalLive,
-        )
+        ),
     )
   }
 
@@ -5560,7 +5560,7 @@ abstract class DatabaseBackedTest {
             organizationId = organizationId,
             createdBy = createdBy,
             createdTime = createdTime,
-        )
+        ),
     )
   }
 
@@ -6391,13 +6391,13 @@ abstract class DatabaseBackedTest {
     return when (type) {
       VariableType.Number ->
           insertNumberVariable(
-              insertVariable(type = VariableType.Number, stableId = stableId.value)
+              insertVariable(type = VariableType.Number, stableId = stableId.value),
           )
       VariableType.Text ->
           insertTextVariable(insertVariable(type = VariableType.Text, stableId = stableId.value))
       VariableType.Select ->
           insertSelectVariable(
-              insertVariable(type = VariableType.Select, stableId = stableId.value)
+              insertVariable(type = VariableType.Select, stableId = stableId.value),
           )
       VariableType.Table ->
           insertTableVariable(insertVariable(type = VariableType.Table, stableId = stableId.value))
@@ -6431,7 +6431,7 @@ abstract class DatabaseBackedTest {
       projectId: ProjectId = inserted.projectId,
   ) {
     fundingEntityProjectsDao.insert(
-        FundingEntityProjectsRow(fundingEntityId = fundingEntityId, projectId = projectId)
+        FundingEntityProjectsRow(fundingEntityId = fundingEntityId, projectId = projectId),
     )
   }
 
@@ -6440,7 +6440,7 @@ abstract class DatabaseBackedTest {
       userId: UserId = inserted.userId,
   ) {
     fundingEntityUsersDao.insert(
-        FundingEntityUsersRow(fundingEntityId = fundingEntityId, userId = userId)
+        FundingEntityUsersRow(fundingEntityId = fundingEntityId, userId = userId),
     )
   }
 
@@ -6779,7 +6779,7 @@ abstract class DatabaseBackedTest {
                 transformed.copy() as R
               }
             }
-            .sorted()
+            .sorted(),
     )
 
     assertEquals(expectedResult, actualResult, message)

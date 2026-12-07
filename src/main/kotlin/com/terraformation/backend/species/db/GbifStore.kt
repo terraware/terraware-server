@@ -136,9 +136,9 @@ class GbifStore(private val dslContext: DSLContext) {
                         listOfNotNull(
                             GBIF_VERNACULAR_NAMES.TAXON_ID.eq(GBIF_TAXA.TAXON_ID),
                             languageCondition,
-                        )
+                        ),
                     )
-                    .orderBy(GBIF_VERNACULAR_NAMES.VERNACULAR_NAME)
+                    .orderBy(GBIF_VERNACULAR_NAMES.VERNACULAR_NAME),
             )
             .convertFrom { result -> result.map { record -> GbifVernacularNameModel(record) } }
 

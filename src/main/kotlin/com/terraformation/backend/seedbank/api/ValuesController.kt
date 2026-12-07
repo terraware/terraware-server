@@ -30,11 +30,11 @@ class ValuesController(
   @Operation(
       summary =
           "List the values of a set of search fields for a set of accessions matching certain " +
-              "filter criteria."
+              "filter criteria.",
   )
   @PostMapping
   fun listFieldValues(
-      @RequestBody payload: ListFieldValuesRequestPayload
+      @RequestBody payload: ListFieldValuesRequestPayload,
   ): ListFieldValuesResponsePayload {
     val limit = 20
 
@@ -67,14 +67,14 @@ data class SeedbankValuesPayload(
                 description =
                     "List of values in the matching accessions. If there are accessions where " +
                         "the field has no value, this list will contain null (an actual null " +
-                        "value, not the string \"null\")."
+                        "value, not the string \"null\").",
             ),
     )
     val values: List<String?>,
     @Schema(
         description =
             "If true, the list of values is too long to return in its entirety and \"values\" is " +
-                "a partial list."
+                "a partial list.",
     )
     val partial: Boolean,
 )

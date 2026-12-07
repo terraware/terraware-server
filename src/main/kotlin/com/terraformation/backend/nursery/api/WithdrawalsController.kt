@@ -81,7 +81,7 @@ class WithdrawalsController(
   @GetMapping("/{withdrawalId}")
   @Operation(summary = "Gets information about a specific nursery withdrawal.")
   fun getNurseryWithdrawal(
-      @PathVariable withdrawalId: WithdrawalId
+      @PathVariable withdrawalId: WithdrawalId,
   ): GetNurseryWithdrawalResponsePayload {
     val withdrawal = batchStore.fetchWithdrawalById(withdrawalId)
     val batches = withdrawal.batchWithdrawals.map { batchStore.fetchOneById(it.batchId) }
@@ -100,7 +100,7 @@ class WithdrawalsController(
   @Operation(summary = "Withdraws seedlings from one or more seedling batches at a nursery.")
   @PostMapping
   fun createBatchWithdrawal(
-      @RequestBody @Valid payload: CreateNurseryWithdrawalRequestPayload
+      @RequestBody @Valid payload: CreateNurseryWithdrawalRequestPayload,
   ): GetNurseryWithdrawalResponsePayload {
     val withdrawal =
         batchService.withdraw(
@@ -177,7 +177,7 @@ class WithdrawalsController(
   @ApiResponse404("The withdrawal does not exist.")
   @ApiResponse409(
       "The withdrawal is not eligible for undo, e.g., because it has already been undone or " +
-          "because it is a nursery transfer."
+          "because it is a nursery transfer.",
   )
   @PostMapping("/{withdrawalId}/undo")
   @Operation(
@@ -210,7 +210,7 @@ data class BatchWithdrawalPayload(
     @JsonSetter(nulls = Nulls.FAIL) @Min(0) val readyQuantityWithdrawn: Int,
 ) {
   constructor(
-      model: BatchWithdrawalModel
+      model: BatchWithdrawalModel,
   ) : this(
       activeGrowthQuantityWithdrawn = model.activeGrowthQuantityWithdrawn,
       batchId = model.batchId,
@@ -242,7 +242,7 @@ data class NurseryWithdrawalPayload(
     @Schema(
         description =
             "If purpose is \"Nursery Transfer\", the ID of the facility to which the seedlings " +
-                "were transferred."
+                "were transferred.",
     )
     val destinationFacilityId: FacilityId? = null,
     val facilityId: FacilityId,
@@ -258,7 +258,7 @@ data class NurseryWithdrawalPayload(
     val undoneByWithdrawalId: WithdrawalId?,
 ) {
   constructor(
-      model: ExistingWithdrawalModel
+      model: ExistingWithdrawalModel,
   ) : this(
       model.batchWithdrawals.map { BatchWithdrawalPayload(it) },
       model.customPurpose,
@@ -303,7 +303,7 @@ data class CreateNurseryWithdrawalRequestPayload(
         description =
             "A user-defined name for what an Other withdrawal was used for, saved for reuse " +
                 "across the organization. Only allowed for purpose Other. Matched case- and " +
-                "accent-insensitively after trimming whitespace; created if new."
+                "accent-insensitively after trimming whitespace; created if new.",
     )
     @field:Size(max = 50)
     val customPurpose: String? = null,
@@ -311,7 +311,7 @@ data class CreateNurseryWithdrawalRequestPayload(
         description =
             "If purpose is \"Nursery Transfer\", the ID of the facility to transfer to. Must be " +
                 "in the same organization as the originating facility. Cannot be the same as " +
-                "facilityId. Not allowed for purposes other than \"Nursery Transfer\"."
+                "facilityId. Not allowed for purposes other than \"Nursery Transfer\".",
     )
     val destinationFacilityId: FacilityId? = null,
     val facilityId: FacilityId,
@@ -319,13 +319,13 @@ data class CreateNurseryWithdrawalRequestPayload(
     @Schema(
         description =
             "If purpose is \"Out Plant\", the ID of the planting season to which the seedlings " +
-                "were intended. For \"Undo\" withdrawals, this is inherited from the original withdrawal."
+                "were intended. For \"Undo\" withdrawals, this is inherited from the original withdrawal.",
     )
     val plantingSeasonId: PlantingSeasonId? = null,
     @Schema(
         description =
             "If purpose is \"Out Plant\", the ID of the planting site to which the seedlings " +
-                "were delivered."
+                "were delivered.",
     )
     val plantingSiteId: PlantingSiteId?,
     @Schema(description = "Use substratumId instead", deprecated = true)
@@ -334,21 +334,21 @@ data class CreateNurseryWithdrawalRequestPayload(
     @Schema(
         description =
             "If purpose is \"Nursery Transfer\", the estimated ready-by date to use for the " +
-                "batches that are created at the other nursery."
+                "batches that are created at the other nursery.",
     )
     val readyByDate: LocalDate? = null,
     @Schema(
         description =
             "The ID of the planting date request's scheduled planting date, if this withdrawal " +
                 "should be associated with a request. Planting season id must be specified if this " +
-                "is specified."
+                "is specified.",
     )
     val scheduledPlantingDateRequestId: ScheduledPlantingDateId? = null,
     @Schema(
         description =
             "If purpose is \"Out Plant\", the ID of the substratum to which the seedlings " +
                 "were delivered. Must be specified if the planting site has substrata, " +
-                "but must be omitted or set to null if the planting site has no substrata."
+                "but must be omitted or set to null if the planting site has no substrata.",
     )
     val substratumId: SubstratumId?,
     val withdrawnDate: LocalDate,
@@ -374,7 +374,7 @@ data class GetNurseryWithdrawalResponsePayload(
     @Schema(
         description =
             "If the withdrawal was an outplanting to a planting site, the delivery that was " +
-                "created. Not present for other withdrawal purposes."
+                "created. Not present for other withdrawal purposes.",
     )
     val delivery: DeliveryPayload?,
     val withdrawal: NurseryWithdrawalPayload,
@@ -399,7 +399,7 @@ data class NurseryWithdrawalPhotoPayload(
     val gpsCoordinates: Point?,
 ) {
   constructor(
-      model: NurseryWithdrawalPhotoModel
+      model: NurseryWithdrawalPhotoModel,
   ) : this(
       capturedTime = model.capturedTime,
       id = model.fileId,

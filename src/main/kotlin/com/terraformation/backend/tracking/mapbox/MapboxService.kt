@@ -103,16 +103,16 @@ class MapboxService(
   private fun retrieveMapboxTile(slippyCoordinate: SlippyCoordinate): MapboxTile {
     log.info(
         "Retrieving elevation tile at " +
-            "(${slippyCoordinate.x}, ${slippyCoordinate.y}, ${slippyCoordinate.zoom})"
+            "(${slippyCoordinate.x}, ${slippyCoordinate.y}, ${slippyCoordinate.zoom})",
     )
     log.info("Number of cached tiles: ${mapboxElevationTiles.size}")
 
     return mapboxElevationTiles.getOrPut(
-        Triple(slippyCoordinate.x, slippyCoordinate.y, slippyCoordinate.zoom)
+        Triple(slippyCoordinate.x, slippyCoordinate.y, slippyCoordinate.zoom),
     ) {
       log.info(
           "Cache miss at elevation tile at " +
-              "(${slippyCoordinate.x}, ${slippyCoordinate.y}, ${slippyCoordinate.zoom})"
+              "(${slippyCoordinate.x}, ${slippyCoordinate.y}, ${slippyCoordinate.zoom})",
       )
 
       // Tile with height data.

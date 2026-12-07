@@ -88,8 +88,8 @@ class PublishedActivityStore(
   fun deletePublishedActivities(organizationId: OrganizationId) {
     deletePublishedMediaFiles(
         PUBLISHED_ACTIVITY_MEDIA_FILES.publishedActivities.projects.ORGANIZATION_ID.eq(
-            organizationId
-        )
+            organizationId,
+        ),
     )
 
     dslContext
@@ -101,7 +101,7 @@ class PublishedActivityStore(
   @Deprecated("Do not call this except when handling deletion of the project")
   fun deletePublishedActivities(projectId: ProjectId) {
     deletePublishedMediaFiles(
-        PUBLISHED_ACTIVITY_MEDIA_FILES.publishedActivities.PROJECT_ID.eq(projectId)
+        PUBLISHED_ACTIVITY_MEDIA_FILES.publishedActivities.PROJECT_ID.eq(projectId),
     )
 
     dslContext
@@ -138,11 +138,11 @@ class PublishedActivityStore(
                     .leftJoin(MONITORING_PLOTS)
                     .on(
                         PUBLISHED_ACTIVITY_OBSERVATION_MEDIA_FILES.MONITORING_PLOT_ID.eq(
-                            MONITORING_PLOTS.ID
-                        )
+                            MONITORING_PLOTS.ID,
+                        ),
                     )
                     .where(ACTIVITY_ID.eq(PUBLISHED_ACTIVITIES.ACTIVITY_ID))
-                    .orderBy(LIST_POSITION)
+                    .orderBy(LIST_POSITION),
             )
             .convertFrom { result ->
               result.map { PublishedActivityMediaModel.of(it, geolocationField) }
@@ -161,7 +161,7 @@ class PublishedActivityStore(
                 .on(MONITORING_PLOTS.ID.eq(OBSERVATION_PLOTS.MONITORING_PLOT_ID))
                 .where(OBSERVATIONS.IS_AD_HOC)
                 .and(OBSERVATIONS.ID.eq(OBSERVATION_PLOTS.OBSERVATION_ID))
-                .limit(1)
+                .limit(1),
         )
 
     return with(PUBLISHED_ACTIVITIES) {
@@ -266,10 +266,10 @@ class PublishedActivityStore(
                   .leftJoin(OBSERVATION_SITE_RESULTS)
                   .on(
                       ACTIVITY_OBSERVATIONS.OBSERVATION_ID.eq(
-                          OBSERVATION_SITE_RESULTS.OBSERVATION_ID
-                      )
+                          OBSERVATION_SITE_RESULTS.OBSERVATION_ID,
+                      ),
                   )
-                  .where(ACTIVITY_OBSERVATIONS.ACTIVITY_ID.eq(activityId))
+                  .where(ACTIVITY_OBSERVATIONS.ACTIVITY_ID.eq(activityId)),
           )
           .onDuplicateKeyUpdate()
           .set(LIVE_PLANTS, DSL.excluded(LIVE_PLANTS))
@@ -290,9 +290,9 @@ class PublishedActivityStore(
                 PUBLISHED_ACTIVITY_MEDIA_FILES.FILE_ID.notIn(
                     DSL.select(ACTIVITY_MEDIA_FILES.FILE_ID)
                         .from(ACTIVITY_MEDIA_FILES)
-                        .where(ACTIVITY_MEDIA_FILES.ACTIVITY_ID.eq(activityId))
-                )
-            )
+                        .where(ACTIVITY_MEDIA_FILES.ACTIVITY_ID.eq(activityId)),
+                ),
+            ),
     )
   }
 
@@ -353,7 +353,7 @@ class PublishedActivityStore(
                   .from(ACTIVITY_MEDIA_FILES)
                   .join(OBSERVATION_MEDIA_FILES)
                   .on(ACTIVITY_MEDIA_FILES.FILE_ID.eq(OBSERVATION_MEDIA_FILES.FILE_ID))
-                  .where(ACTIVITY_MEDIA_FILES.ACTIVITY_ID.eq(activityId))
+                  .where(ACTIVITY_MEDIA_FILES.ACTIVITY_ID.eq(activityId)),
           )
           .onConflict(FILE_ID)
           .doNothing() // None of the properties is editable, so no point updating them.
@@ -367,8 +367,8 @@ class PublishedActivityStore(
           .deleteFrom(PUBLISHED_ACTIVITY_OBSERVATION_MEDIA_FILES)
           .where(
               PUBLISHED_ACTIVITY_OBSERVATION_MEDIA_FILES.FILE_ID.`in`(
-                  DSL.select(FILE_ID).from(PUBLISHED_ACTIVITY_MEDIA_FILES).where(condition)
-              )
+                  DSL.select(FILE_ID).from(PUBLISHED_ACTIVITY_MEDIA_FILES).where(condition),
+              ),
           )
           .execute()
 

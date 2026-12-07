@@ -64,7 +64,7 @@ data class AcceleratorReportPayload(
     val unpublishedProperties: List<PublishedReportComparedProps>,
 ) {
   constructor(
-      model: ReportModel
+      model: ReportModel,
   ) : this(
       achievements = model.achievements,
       additionalComments = model.additionalComments,
@@ -120,7 +120,7 @@ data class CumulativeIndicatorProgressPayload(
     val value: BigDecimal,
 ) {
   constructor(
-      model: CumulativeIndicatorProgressModel
+      model: CumulativeIndicatorProgressModel,
   ) : this(
       quarter = model.quarter,
       value = model.value,
@@ -133,7 +133,7 @@ data class ReportCommonIndicatorPayload(
     val classId: IndicatorClass,
     @Schema(
         description =
-            "If the indicator is cumulative, the list of actual values for all quarters in the report's year"
+            "If the indicator is cumulative, the list of actual values for all quarters in the report's year",
     )
     val currentYearProgress: List<CumulativeIndicatorProgressPayload>?,
     val description: String?,
@@ -145,7 +145,7 @@ data class ReportCommonIndicatorPayload(
     val precision: Int,
     @Schema(
         description =
-            "If the indicator is cumulative, the cumulative total at the end of the previous year"
+            "If the indicator is cumulative, the cumulative total at the end of the previous year",
     )
     val previousYearCumulativeTotal: BigDecimal?,
     val progressNotes: String?,
@@ -158,7 +158,7 @@ data class ReportCommonIndicatorPayload(
     val value: BigDecimal?,
 ) {
   constructor(
-      model: ReportCommonIndicatorModel
+      model: ReportCommonIndicatorModel,
   ) : this(
       baseline = model.baseline,
       category = model.indicator.category,
@@ -208,7 +208,7 @@ data class ReportAutoCalculatedIndicatorPayload(
     val classId: IndicatorClass,
     @Schema(
         description =
-            "If the indicator is cumulative, the list of actual values for all quarters in the report's year"
+            "If the indicator is cumulative, the list of actual values for all quarters in the report's year",
     )
     val currentYearProgress: List<CumulativeIndicatorProgressPayload>?,
     val description: String?,
@@ -220,7 +220,7 @@ data class ReportAutoCalculatedIndicatorPayload(
     val precision: Int,
     @Schema(
         description =
-            "If the indicator is cumulative, the cumulative total at the end of the previous year"
+            "If the indicator is cumulative, the cumulative total at the end of the previous year",
     )
     val previousYearCumulativeTotal: BigDecimal?,
     val progressNotes: String?,
@@ -234,7 +234,7 @@ data class ReportAutoCalculatedIndicatorPayload(
     val unit: String,
 ) {
   constructor(
-      model: ReportAutoCalculatedIndicatorModel
+      model: ReportAutoCalculatedIndicatorModel,
   ) : this(
       baseline = model.baseline,
       category = model.indicator.categoryId,
@@ -284,7 +284,7 @@ data class ReportPhotoPayload(
     val fileId: FileId,
 ) {
   constructor(
-      model: ReportPhotoModel
+      model: ReportPhotoModel,
   ) : this(
       caption = model.caption,
       fileId = model.fileId,
@@ -297,7 +297,7 @@ data class ReportProjectIndicatorPayload(
     val classId: IndicatorClass,
     @Schema(
         description =
-            "If the indicator is cumulative, the list of actual values for all quarters in the report's year"
+            "If the indicator is cumulative, the list of actual values for all quarters in the report's year",
     )
     val currentYearProgress: List<CumulativeIndicatorProgressPayload>?,
     val description: String?,
@@ -309,7 +309,7 @@ data class ReportProjectIndicatorPayload(
     val precision: Int,
     @Schema(
         description =
-            "If the indicator is cumulative, the cumulative total at the end of the previous year"
+            "If the indicator is cumulative, the cumulative total at the end of the previous year",
     )
     val previousYearCumulativeTotal: BigDecimal?,
     val progressNotes: String?,
@@ -322,7 +322,7 @@ data class ReportProjectIndicatorPayload(
     val value: BigDecimal?,
 ) {
   constructor(
-      model: ReportProjectIndicatorModel
+      model: ReportProjectIndicatorModel,
   ) : this(
       baseline = model.baseline,
       category = model.indicator.category,

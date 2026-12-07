@@ -48,7 +48,12 @@ class ActivitiesAdminController(
   @GetMapping
   @Operation(summary = "Lists all of a project's activities with accelerator-admin-only details.")
   @RequireGlobalRole(
-      [GlobalRole.ReadOnly, GlobalRole.TFExpert, GlobalRole.AcceleratorAdmin, GlobalRole.SuperAdmin]
+      [
+          GlobalRole.ReadOnly,
+          GlobalRole.TFExpert,
+          GlobalRole.AcceleratorAdmin,
+          GlobalRole.SuperAdmin,
+      ],
   )
   fun adminListActivities(
       @QueryParam("projectId") projectId: ProjectId,
@@ -63,10 +68,15 @@ class ActivitiesAdminController(
 
   @GetMapping("/{id}")
   @Operation(
-      summary = "Gets information about a single activity with accelerator-admin-only details."
+      summary = "Gets information about a single activity with accelerator-admin-only details.",
   )
   @RequireGlobalRole(
-      [GlobalRole.ReadOnly, GlobalRole.TFExpert, GlobalRole.AcceleratorAdmin, GlobalRole.SuperAdmin]
+      [
+          GlobalRole.ReadOnly,
+          GlobalRole.TFExpert,
+          GlobalRole.AcceleratorAdmin,
+          GlobalRole.SuperAdmin,
+      ],
   )
   fun adminGetActivity(@PathVariable id: ActivityId): AdminGetActivityResponsePayload {
     val activity = activityStore.fetchOneById(id, ActivityMediaDepth.All)
@@ -78,7 +88,7 @@ class ActivitiesAdminController(
   @PostMapping
   @RequireGlobalRole([GlobalRole.TFExpert, GlobalRole.AcceleratorAdmin, GlobalRole.SuperAdmin])
   fun adminCreateActivity(
-      @RequestBody payload: AdminCreateActivityRequestPayload
+      @RequestBody payload: AdminCreateActivityRequestPayload,
   ): AdminGetActivityResponsePayload {
     val activity = activityStore.create(payload.toModel())
 
@@ -116,7 +126,7 @@ data class AdminActivityObservationMediaFilePayload(
     val type: ObservationMediaType,
 ) {
   constructor(
-      observation: ActivityMediaModel.Observation
+      observation: ActivityMediaModel.Observation,
   ) : this(
       monitoringPlotNumber = observation.monitoringPlotNumber,
       position = observation.position,
@@ -139,7 +149,7 @@ data class AdminActivityMediaFilePayload(
     val type: ActivityMediaType,
 ) {
   constructor(
-      model: ActivityMediaModel
+      model: ActivityMediaModel,
   ) : this(
       caption = model.caption,
       capturedDate = model.capturedDate,
@@ -163,7 +173,7 @@ data class AdminActivityObservationPayload(
     val observationType: ObservationType,
 ) {
   constructor(
-      model: ExistingActivityModel.Observation
+      model: ExistingActivityModel.Observation,
   ) : this(
       isAdHoc = model.isAdHoc,
       monitoringPlotNumber = model.monitoringPlotNumber,
@@ -191,7 +201,7 @@ data class AdminActivityPayload(
     val verifiedTime: Instant? = null,
 ) {
   constructor(
-      model: ExistingActivityModel
+      model: ExistingActivityModel,
   ) : this(
       createdBy = model.createdBy,
       createdTime = model.createdTime,
@@ -235,7 +245,7 @@ data class AdminCreateActivityRequestPayload(
 data class AdminUpdateActivityRequestPayload(
     val date: LocalDate,
     @Schema(
-        description = "Required for user-created activities; optional for system-generated ones."
+        description = "Required for user-created activities; optional for system-generated ones.",
     )
     val description: String?,
     val isHighlight: Boolean,

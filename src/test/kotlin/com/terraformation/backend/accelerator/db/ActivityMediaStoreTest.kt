@@ -72,7 +72,7 @@ class ActivityMediaStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       )
 
       activitiesDao.update(
-          activitiesDao.fetchOneById(activityId)!!.copy(activityTypeId = ActivityType.Monitoring)
+          activitiesDao.fetchOneById(activityId)!!.copy(activityTypeId = ActivityType.Monitoring),
       )
       insertActivityMediaFile()
 
@@ -84,7 +84,7 @@ class ActivityMediaStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   monitoringPlotNumber = 123,
                   position = ObservationPlotPosition.SoutheastCorner,
                   type = ObservationMediaType.Plot,
-              )
+              ),
           ),
           files.map { it.observation },
       )
@@ -120,7 +120,7 @@ class ActivityMediaStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   isHiddenOnMap = false,
                   listPosition = 1,
                   type = ActivityMediaType.Photo,
-              )
+              ),
           ),
           files,
       )
@@ -149,19 +149,19 @@ class ActivityMediaStoreTest : DatabaseTest(), RunsAsDatabaseUser {
           activitiesBefore.also { record ->
             record.modifiedBy = user.userId
             record.modifiedTime = now
-          }
+          },
       )
       assertTableEquals(
           activityMediaFilesBefore.also { record ->
             record.caption = "New caption"
             record.isCoverPhoto = true
-          }
+          },
       )
       assertTableEquals(
           filesBefore.also { record ->
             record.modifiedBy = user.userId
             record.modifiedTime = now
-          }
+          },
       )
 
       eventPublisher.assertEventPublished(
@@ -171,7 +171,7 @@ class ActivityMediaStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               "New caption",
               fileId,
               "trigger",
-          )
+          ),
       )
     }
 

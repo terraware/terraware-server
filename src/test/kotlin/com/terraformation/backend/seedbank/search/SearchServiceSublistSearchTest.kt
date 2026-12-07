@@ -122,7 +122,7 @@ internal class SearchServiceSublistSearchTest : SearchServiceTest() {
                     "accessionNumber" to "ABCDEFG",
                     "bags" to listOf(mapOf("number" to "201")),
                 ),
-            )
+            ),
         )
 
     assertEquals(expected, result)
@@ -142,7 +142,7 @@ internal class SearchServiceSublistSearchTest : SearchServiceTest() {
             sublistCriteria =
                 mapOf(
                     bagsPrefix to
-                        NotNode(child = FieldNode(bagNumberSublistField, listOf("101", "201")))
+                        NotNode(child = FieldNode(bagNumberSublistField, listOf("101", "201"))),
                 ),
         )
 
@@ -159,7 +159,7 @@ internal class SearchServiceSublistSearchTest : SearchServiceTest() {
                     "accessionNumber" to "ABCDEFG",
                     "bags" to listOf(mapOf("number" to "202")),
                 ),
-            )
+            ),
         )
 
     assertEquals(expected, result)
@@ -182,18 +182,18 @@ internal class SearchServiceSublistSearchTest : SearchServiceTest() {
                         listOf(
                             FieldNode(
                                 rootPrefix.resolve(
-                                    "viabilityTests.viabilityTestResults.seedsGerminated"
+                                    "viabilityTests.viabilityTestResults.seedsGerminated",
                                 ),
                                 listOf("10"),
                             ),
                             FieldNode(
                                 rootPrefix.resolve(
-                                    "viabilityTests.viabilityTestResults.recordingDate"
+                                    "viabilityTests.viabilityTestResults.recordingDate",
                                 ),
                                 listOf(epochPlusTwo.toString()),
                             ),
-                        )
-                )
+                        ),
+                ),
         )
 
     val result =
@@ -221,10 +221,10 @@ internal class SearchServiceSublistSearchTest : SearchServiceTest() {
                                         mapOf(
                                             "seedsGerminated" to "10",
                                             "recordingDate" to epochPlusTwo.toString(),
-                                        )
+                                        ),
                                     ),
                             ),
-                        )
+                        ),
                 ),
                 mapOf(
                     "viabilityTests" to
@@ -236,15 +236,15 @@ internal class SearchServiceSublistSearchTest : SearchServiceTest() {
                                         mapOf(
                                             "seedsGerminated" to "10",
                                             "recordingDate" to epochPlusTwo.toString(),
-                                        )
+                                        ),
                                     ),
                             ),
                             mapOf(
                                 "notes" to "THIS IS Viability Test 4",
                             ),
-                        )
+                        ),
                 ),
-            )
+            ),
         )
 
     assertEquals(expected, result)
@@ -267,18 +267,18 @@ internal class SearchServiceSublistSearchTest : SearchServiceTest() {
                         listOf(
                             FieldNode(
                                 rootPrefix.resolve(
-                                    "viabilityTests.viabilityTestResults.seedsGerminated"
+                                    "viabilityTests.viabilityTestResults.seedsGerminated",
                                 ),
                                 listOf("10"),
                             ),
                             FieldNode(
                                 rootPrefix.resolve(
-                                    "viabilityTests.viabilityTestResults.recordingDate"
+                                    "viabilityTests.viabilityTestResults.recordingDate",
                                 ),
                                 listOf(epochPlusOne.toString()),
                             ),
-                        )
-                )
+                        ),
+                ),
         )
 
     val result =
@@ -321,10 +321,10 @@ internal class SearchServiceSublistSearchTest : SearchServiceTest() {
                                         mapOf(
                                             "seedsGerminated" to "10",
                                             "recordingDate" to epochPlusTwo.toString(),
-                                        )
+                                        ),
                                     ),
                             ),
-                        )
+                        ),
                 ),
                 mapOf(
                     "viabilityTests" to
@@ -336,7 +336,7 @@ internal class SearchServiceSublistSearchTest : SearchServiceTest() {
                                         mapOf(
                                             "seedsGerminated" to "10",
                                             "recordingDate" to epochPlusTwo.toString(),
-                                        )
+                                        ),
                                     ),
                             ),
                             mapOf(
@@ -346,12 +346,12 @@ internal class SearchServiceSublistSearchTest : SearchServiceTest() {
                                         mapOf(
                                             "seedsGerminated" to "30",
                                             "recordingDate" to epochPlusOne.toString(),
-                                        )
+                                        ),
                                     ),
                             ),
-                        )
+                        ),
                 ),
-            )
+            ),
         )
 
     assertEquals(expected, result)
@@ -373,19 +373,19 @@ internal class SearchServiceSublistSearchTest : SearchServiceTest() {
                         listOf(
                             FieldNode(
                                 rootPrefix.resolve(
-                                    "viabilityTests.viabilityTestResults.seedsGerminated"
+                                    "viabilityTests.viabilityTestResults.seedsGerminated",
                                 ),
                                 listOf("10"),
                             ),
                             FieldNode(
                                 rootPrefix.resolve(
                                     // recordingDate is not in list of fields
-                                    "viabilityTests.viabilityTestResults.recordingDate"
+                                    "viabilityTests.viabilityTestResults.recordingDate",
                                 ),
                                 listOf(epochPlusTwo.toString()),
                             ),
-                        )
-                )
+                        ),
+                ),
         )
 
     val result =
@@ -410,7 +410,7 @@ internal class SearchServiceSublistSearchTest : SearchServiceTest() {
                                     "this IS Viability Test 3 EXTRA STUFF AND THINGS AND WORDS",
                                 "viabilityTestResults" to listOf(mapOf("seedsGerminated" to "10")),
                             ),
-                        )
+                        ),
                 ),
                 mapOf(
                     "viabilityTests" to
@@ -422,9 +422,9 @@ internal class SearchServiceSublistSearchTest : SearchServiceTest() {
                             mapOf(
                                 "notes" to "THIS IS Viability Test 4",
                             ),
-                        )
+                        ),
                 ),
-            )
+            ),
         )
 
     assertEquals(expected, result)
@@ -444,7 +444,7 @@ internal class SearchServiceSublistSearchTest : SearchServiceTest() {
                 FieldNode(
                     rootPrefix.resolve("viabilityTests.viabilityTestResults.seedsGerminated"),
                     listOf("10"),
-                )
+                ),
         )
 
     val result =
@@ -470,7 +470,7 @@ internal class SearchServiceSublistSearchTest : SearchServiceTest() {
                                     "this IS Viability Test 3 EXTRA STUFF AND THINGS AND WORDS",
                                 "viabilityTestResults" to listOf(mapOf("seedsGerminated" to "10")),
                             ),
-                        )
+                        ),
                 ),
                 mapOf(
                     "viabilityTests" to
@@ -482,9 +482,9 @@ internal class SearchServiceSublistSearchTest : SearchServiceTest() {
                             mapOf(
                                 "notes" to "THIS IS Viability Test 4",
                             ),
-                        )
+                        ),
                 ),
-            )
+            ),
         )
 
     assertEquals(expected, result)
@@ -503,7 +503,7 @@ internal class SearchServiceSublistSearchTest : SearchServiceTest() {
     val sublistCriteria =
         mapOf(
             prefix.relativeSublistPrefix("viabilityTestResults")!! to
-                FieldNode(prefix.resolve("viabilityTestResults.seedsGerminated"), listOf("10"))
+                FieldNode(prefix.resolve("viabilityTestResults.seedsGerminated"), listOf("10")),
         )
 
     val result =
@@ -511,7 +511,7 @@ internal class SearchServiceSublistSearchTest : SearchServiceTest() {
             prefix,
             fields,
             mapOf(
-                prefix to FieldNode(prefix.resolve("accession.facility.id"), listOf("$facilityId"))
+                prefix to FieldNode(prefix.resolve("accession.facility.id"), listOf("$facilityId")),
             ) + sublistCriteria,
             sortOrder,
         )
@@ -574,7 +574,7 @@ internal class SearchServiceSublistSearchTest : SearchServiceTest() {
                             mapOf(
                                 "notes" to "This is Viability Test 2 extra stuff",
                             ),
-                        )
+                        ),
                 ),
                 mapOf(
                     "viabilityTests" to
@@ -583,9 +583,9 @@ internal class SearchServiceSublistSearchTest : SearchServiceTest() {
                                 "notes" to
                                     "this IS Viability Test 3 EXTRA STUFF AND THINGS AND WORDS",
                             ),
-                        )
+                        ),
                 ),
-            )
+            ),
         )
 
     assertEquals(expected, result)

@@ -178,7 +178,7 @@ class ObservationActivityServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               caption = "New caption",
               fileId = fileId,
               triggeredBy = null,
-          )
+          ),
       )
 
       assertTableEquals(
@@ -190,7 +190,7 @@ class ObservationActivityServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               observationId = observationId,
               positionId = null,
               typeId = ObservationMediaType.Plot,
-          )
+          ),
       )
     }
 
@@ -218,7 +218,7 @@ class ObservationActivityServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                       organizationId,
                       plantingSiteId,
                   ),
-          )
+          ),
       )
 
       assertTableEquals(
@@ -230,7 +230,7 @@ class ObservationActivityServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               observationId = observationId,
               positionId = null,
               typeId = ObservationMediaType.Plot,
-          )
+          ),
       )
 
       eventPublisher.assertEventNotPublished<ObservationMediaFileEditedEvent>()
@@ -249,7 +249,7 @@ class ObservationActivityServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               caption = "New caption",
               fileId = fileId,
               triggeredBy = null,
-          )
+          ),
       )
 
       assertTableEmpty(OBSERVATION_MEDIA_FILES)
@@ -309,7 +309,7 @@ class ObservationActivityServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               modifiedBy = systemUser.userId,
               modifiedTime = clock.instant,
               activityStatusId = ActivityStatus.NotVerified,
-          )
+          ),
       )
 
       val activityId = activitiesDao.findAll().single().id!!
@@ -372,14 +372,14 @@ class ObservationActivityServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                   isHiddenOnMap = false,
                   listPosition = 6,
               ),
-          )
+          ),
       )
     }
 
     @Test
     fun `does not create activity if planting site is not associated with a project`() {
       plantingSitesDao.update(
-          plantingSitesDao.fetchOneById(plantingSiteId)!!.copy(projectId = null)
+          plantingSitesDao.fetchOneById(plantingSiteId)!!.copy(projectId = null),
       )
 
       service.on(ObservationCompletedEvent(observationId))
@@ -456,7 +456,7 @@ class ObservationActivityServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               caption = "New caption",
               isHiddenOnMap = false,
               listPosition = 1,
-          )
+          ),
       )
 
       eventPublisher.assertEventPublished(
@@ -466,7 +466,7 @@ class ObservationActivityServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               caption = "New caption",
               fileId = fileId,
               triggeredBy = event,
-          )
+          ),
       )
     }
 
@@ -484,7 +484,7 @@ class ObservationActivityServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               observationId,
               organizationId,
               plantingSiteId,
-          )
+          ),
       )
 
       assertTableEmpty(ACTIVITY_MEDIA_FILES)
@@ -542,7 +542,7 @@ class ObservationActivityServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                   false,
                   2,
               ),
-          )
+          ),
       )
     }
 

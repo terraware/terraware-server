@@ -559,7 +559,7 @@ class ParticipantProjectSpeciesStoreTest : DatabaseTest(), RunsAsUser {
                   projectId = projectId,
                   rationale = "rationale",
                   speciesId = speciesId,
-              )
+              ),
           )
 
       val userId = user.userId
@@ -595,7 +595,7 @@ class ParticipantProjectSpeciesStoreTest : DatabaseTest(), RunsAsUser {
                 projectId = projectId,
                 rationale = "rationale",
                 speciesId = speciesId,
-            )
+            ),
         )
       }
     }
@@ -615,7 +615,7 @@ class ParticipantProjectSpeciesStoreTest : DatabaseTest(), RunsAsUser {
                 projectId = projectId,
                 rationale = "rationale",
                 speciesId = speciesId,
-            )
+            ),
         )
       }
     }
@@ -681,7 +681,7 @@ class ParticipantProjectSpeciesStoreTest : DatabaseTest(), RunsAsUser {
                   speciesId = speciesId2,
                   submissionStatusId = SubmissionStatus.NotSubmitted,
               ),
-          )
+          ),
       )
     }
   }
@@ -752,7 +752,7 @@ class ParticipantProjectSpeciesStoreTest : DatabaseTest(), RunsAsUser {
                       submissionStatus = SubmissionStatus.NotSubmitted,
                   ),
               projectId = projectId,
-          )
+          ),
       )
     }
 
@@ -817,7 +817,7 @@ class ParticipantProjectSpeciesStoreTest : DatabaseTest(), RunsAsUser {
                   speciesId = speciesId3,
                   speciesNativeCategoryId = null,
                   submissionStatusId = SubmissionStatus.NotSubmitted,
-              )
+              ),
           ),
           participantProjectSpeciesDao.findAll(),
       )
@@ -875,7 +875,7 @@ class ParticipantProjectSpeciesStoreTest : DatabaseTest(), RunsAsUser {
                   speciesNativeCategoryId = null,
                   submissionStatusId = SubmissionStatus.NotSubmitted,
               ),
-          )
+          ),
       )
     }
   }

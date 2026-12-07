@@ -106,7 +106,7 @@ internal class PlantingSiteStoreApplyEditTest : BasePlantingSiteStoreTest() {
                   ),
               numPermanentPlots = 0,
               numTemporaryPlots = temporaryTotal,
-          )
+          ),
       )
     }
 
@@ -120,9 +120,9 @@ internal class PlantingSiteStoreApplyEditTest : BasePlantingSiteStoreTest() {
                   listOf(
                       initial.copy(
                           baselinePlotCounts =
-                              initial.baselinePlotCounts.copy(numPermanentPlots = 7)
-                      )
-                  )
+                              initial.baselinePlotCounts.copy(numPermanentPlots = 7),
+                      ),
+                  ),
           )
       val initialRows = dslContext.selectFrom(STRATA).fetch()
 
@@ -145,7 +145,7 @@ internal class PlantingSiteStoreApplyEditTest : BasePlantingSiteStoreTest() {
                   boundary = null,
                   gridOrigin = null,
                   strata = emptyList(),
-              )
+              ),
           )
 
       val edited = store.applyPlantingSiteEdit(calculateSiteEdit(existing, desired))
@@ -251,7 +251,7 @@ internal class PlantingSiteStoreApplyEditTest : BasePlantingSiteStoreTest() {
                 observationType = type,
                 counts = added.plotCounts(type),
             )
-          }
+          },
       )
     }
 
@@ -337,12 +337,12 @@ internal class PlantingSiteStoreApplyEditTest : BasePlantingSiteStoreTest() {
               substratumHistoryId = substratumHistoryId,
               substratumId = deletedSubstratumId,
               substratumName = substratumName,
-          )
+          ),
       )
     }
 
     private fun substratumInfoFromDb(
-        substratumId: SubstratumId
+        substratumId: SubstratumId,
     ): Triple<String, String, SubstratumHistoryId> {
       val sub =
           dslContext
@@ -483,7 +483,7 @@ internal class PlantingSiteStoreApplyEditTest : BasePlantingSiteStoreTest() {
               results.edited,
               results.plantingSiteEdit,
               ReplacementResult(monitoringPlotIds, emptySet()),
-          )
+          ),
       )
     }
 
@@ -534,9 +534,9 @@ internal class PlantingSiteStoreApplyEditTest : BasePlantingSiteStoreTest() {
                                 ),
                             substratumEdits = emptyList(),
                             removedRegion = rectangle(0),
-                        )
+                        ),
                     ),
-            )
+            ),
         )
       }
     }
@@ -914,7 +914,7 @@ internal class PlantingSiteStoreApplyEditTest : BasePlantingSiteStoreTest() {
                         substratum()
                       }
                     },
-                )
+                ),
             )
 
         val sub2Id = edited.strata.single().substrata.single { it.name == "Sub2" }.id
@@ -937,7 +937,7 @@ internal class PlantingSiteStoreApplyEditTest : BasePlantingSiteStoreTest() {
         val adHocPlotId = insertAdHocPlot(existing, x = 30, substratumId = substratumId)
 
         store.applyPlantingSiteEdit(
-            calculateSiteEdit(existing, newSite(width = 600) { stratum { substratum() } })
+            calculateSiteEdit(existing, newSite(width = 600) { stratum { substratum() } }),
         )
 
         assertAdHocPlotSubstratum(adHocPlotId, substratumId)
@@ -952,7 +952,7 @@ internal class PlantingSiteStoreApplyEditTest : BasePlantingSiteStoreTest() {
                     substratum(width = 500)
                     substratum()
                   }
-                }
+                },
             )
         val adHocPlotId =
             insertAdHocPlot(existing, x = 600, substratumId = existing.strata[0].substrata[1].id)
@@ -1108,9 +1108,9 @@ internal class PlantingSiteStoreApplyEditTest : BasePlantingSiteStoreTest() {
                         substrata =
                             stratum.substrata.map { substratum ->
                               substratum.copy(monitoringPlots = emptyList())
-                            }
+                            },
                     )
-                  }
+                  },
           )
 
       val expectedWithoutMonitoringPlots = expected.withoutMonitoringPlots()
@@ -1224,7 +1224,7 @@ internal class PlantingSiteStoreApplyEditTest : BasePlantingSiteStoreTest() {
 
       val editedSubstratumHistories =
           substratumHistoriesDao.fetchByStratumHistoryId(
-              *editedStratumHistories.map { it.id!! }.toTypedArray()
+              *editedStratumHistories.map { it.id!! }.toTypedArray(),
           )
 
       assertTableEquals(
@@ -1245,7 +1245,7 @@ internal class PlantingSiteStoreApplyEditTest : BasePlantingSiteStoreTest() {
           "Substratum histories from edit",
           where =
               SUBSTRATUM_HISTORIES.stratumHistories.PLANTING_SITE_HISTORY_ID.eq(
-                  editedSiteHistory.id
+                  editedSiteHistory.id,
               ),
       )
 

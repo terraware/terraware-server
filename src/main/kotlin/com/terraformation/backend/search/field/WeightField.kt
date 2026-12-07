@@ -89,7 +89,7 @@ class WeightField(
                 quantityModels.size != 2 || quantityModels[0] == null && quantityModels[1] == null
             ) {
               throw IllegalArgumentException(
-                  "Range search must have two values, one or both of which must be non-null"
+                  "Range search must have two values, one or both of which must be non-null",
               )
             }
 
@@ -154,7 +154,7 @@ class WeightField(
     val matches =
         formatRegex.matchEntire(value)
             ?: throw IllegalStateException(
-                "Weight values must be a decimal number optionally followed by a unit name; couldn't interpret $value"
+                "Weight values must be a decimal number optionally followed by a unit name; couldn't interpret $value",
             )
 
     val number =

@@ -59,14 +59,14 @@ class ObservationBiomassDetailsTable(private val tables: SearchTables) : SearchT
             DSL.field(
                 DSL.select(DSL.countDistinct(RECORDED_TREES.TREE_NUMBER))
                     .from(RECORDED_TREES)
-                    .where(sameObservationPlot(table))
+                    .where(sameObservationPlot(table)),
             )
           },
           integerField("numSpecies") { table ->
             DSL.field(
                 DSL.select(DSL.countDistinct(RECORDED_TREES.BIOMASS_SPECIES_ID))
                     .from(RECORDED_TREES)
-                    .where(sameObservationPlot(table))
+                    .where(sameObservationPlot(table)),
             )
           },
           noWater(bigDecimalField("ph", OBSERVATION_BIOMASS_DETAILS.PH)),

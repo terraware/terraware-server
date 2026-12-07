@@ -214,7 +214,7 @@ internal class NurserySearchTest : DatabaseTest(), RunsAsUser {
                   prefix.resolve("facilityInventories.totalQuantity"),
               ),
               mapOf(
-                  prefix to FieldNode(prefix.resolve("organization_id"), listOf("$organizationId"))
+                  prefix to FieldNode(prefix.resolve("organization_id"), listOf("$organizationId")),
               ),
               listOf(
                   SearchSortField(prefix.resolve("species_id")),
@@ -274,7 +274,7 @@ internal class NurserySearchTest : DatabaseTest(), RunsAsUser {
                               ),
                           ),
                   ),
-              )
+              ),
           ),
           results,
       )
@@ -302,7 +302,7 @@ internal class NurserySearchTest : DatabaseTest(), RunsAsUser {
                   prefix.resolve("totalSpecies"),
               ),
               mapOf(
-                  prefix to FieldNode(prefix.resolve("organization_id"), listOf("$organizationId"))
+                  prefix to FieldNode(prefix.resolve("organization_id"), listOf("$organizationId")),
               ),
               listOf(SearchSortField(prefix.resolve("facility_id"))),
           )
@@ -348,7 +348,7 @@ internal class NurserySearchTest : DatabaseTest(), RunsAsUser {
                       "totalQuantity" to number(128 + 256 + 512),
                       "totalSpecies" to number(2),
                   ),
-              )
+              ),
           ),
           results,
       )
@@ -385,8 +385,8 @@ internal class NurserySearchTest : DatabaseTest(), RunsAsUser {
                       "activeGrowthQuantity" to number(128),
                       "readyQuantity" to number(256),
                       "totalQuantity" to number(128 + 256 + 512),
-                  )
-              )
+                  ),
+              ),
           ),
           results,
       )
@@ -571,7 +571,7 @@ internal class NurserySearchTest : DatabaseTest(), RunsAsUser {
                       "seedsSownDate" to "2022-09-10",
                       "version" to number(1),
                   ),
-              )
+              ),
           ),
           results,
       )
@@ -600,8 +600,8 @@ internal class NurserySearchTest : DatabaseTest(), RunsAsUser {
                                   listOf("$organizationId"),
                               ),
                               FieldNode(prefix.resolve("project_id"), listOf(null)),
-                          )
-                      )
+                          ),
+                      ),
               ),
           )
 
@@ -610,8 +610,8 @@ internal class NurserySearchTest : DatabaseTest(), RunsAsUser {
               listOf(
                   mapOf(
                       "id" to "$nonProjectBatchId",
-                  )
-              )
+                  ),
+              ),
           ),
           results,
       )
@@ -674,7 +674,7 @@ internal class NurserySearchTest : DatabaseTest(), RunsAsUser {
                       prefix.resolve("batchWithdrawals.destinationBatch.project_name"),
                       listOf("Project 2"),
                   ),
-              )
+              ),
           )
       val orderBy = listOf(SearchSortField(prefix.resolve("id")))
 
@@ -691,7 +691,7 @@ internal class NurserySearchTest : DatabaseTest(), RunsAsUser {
                               ),
                           ),
                   ),
-              )
+              ),
           )
 
       val actual = searchService.search(prefix, fields, mapOf(prefix to filter), orderBy)
@@ -931,7 +931,7 @@ internal class NurserySearchTest : DatabaseTest(), RunsAsUser {
                       "totalWithdrawn" to number(24),
                       "withdrawnDate" to "2023-03-03",
                   ),
-              )
+              ),
           )
 
       val actual = searchService.search(prefix, fields, mapOf(prefix to NoConditionNode()), orderBy)
@@ -1061,7 +1061,7 @@ internal class NurserySearchTest : DatabaseTest(), RunsAsUser {
                       "totalWithdrawn" to number(8),
                       "withdrawnDate" to "2023-03-03",
                   ),
-              )
+              ),
           )
 
       val actual = searchService.search(prefix, fields, mapOf(prefix to NoConditionNode()), orderBy)
@@ -1116,7 +1116,7 @@ internal class NurserySearchTest : DatabaseTest(), RunsAsUser {
                       "undoesWithdrawalDate" to "2024-01-15",
                       "undoesWithdrawalId" to "$withdrawalId",
                   ),
-              )
+              ),
           )
 
       val actual = searchService.search(prefix, fields, mapOf(prefix to NoConditionNode()), orderBy)
@@ -1180,7 +1180,7 @@ internal class NurserySearchTest : DatabaseTest(), RunsAsUser {
                   mapOf("project_name" to "Project 1"),
                   mapOf("project_name" to "Project 2"),
                   mapOf("project_name" to "Project 3"),
-              )
+              ),
           )
 
       val actual =
@@ -1210,7 +1210,7 @@ internal class NurserySearchTest : DatabaseTest(), RunsAsUser {
               listOf(
                   mapOf("id" to "$speciesId1"),
                   mapOf("id" to "$speciesId2"),
-              )
+              ),
           )
 
       val actual =
@@ -1218,7 +1218,7 @@ internal class NurserySearchTest : DatabaseTest(), RunsAsUser {
               prefix,
               fields,
               mapOf(
-                  prefix to FieldNode(prefix.resolve("organization_id"), listOf("$organizationId"))
+                  prefix to FieldNode(prefix.resolve("organization_id"), listOf("$organizationId")),
               ),
               orderBy,
           )
@@ -1278,8 +1278,8 @@ internal class NurserySearchTest : DatabaseTest(), RunsAsUser {
                               "purpose" to
                                   WithdrawalPurpose.OutPlant.getDisplayName(Locale.ENGLISH),
                           ),
-                  )
-              )
+                  ),
+              ),
           )
 
       val actual = searchService.search(prefix, fields, mapOf(prefix to NoConditionNode()))
@@ -1319,8 +1319,8 @@ internal class NurserySearchTest : DatabaseTest(), RunsAsUser {
                                   "capturedLocalTime" to "2024-06-01T14:00:00",
                               ),
                           ),
-                  )
-              )
+                  ),
+              ),
           )
 
       val actual = searchService.search(prefix, fields, mapOf(prefix to NoConditionNode()), orderBy)

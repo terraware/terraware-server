@@ -238,7 +238,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
             observationPlotsDao,
             observationRequestedSubstrataDao,
             parentFetcher,
-        )
+        ),
     )
   }
   private val plantingSiteStore: PlantingSiteStore by lazy {
@@ -370,7 +370,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
           PlotPrecisionLevel.High,
           mapOf(
               stratumId to
-                  mapOf(ObservationType.BaselineSurvey to { it.copy(variance = BigDecimal("75")) })
+                  mapOf(ObservationType.BaselineSurvey to { it.copy(variance = BigDecimal("75")) }),
           ),
       )
       assertEquals(
@@ -429,7 +429,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                                 numPermanentPlots = 0,
                                 numTemporaryPlots = firstStratumPlotCount,
                             )
-                          }
+                          },
                   ),
               secondStratumId to
                   mapOf(ObservationType.BaselineSurvey to { it.copy(numTemporaryPlots = 2) }),
@@ -469,8 +469,8 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                       secondStratumId to setOf(ObservationType.BaselineSurvey),
                       unrequestedStratumId to setOf(ObservationType.BaselineSurvey),
                   ),
-              )
-          )
+              ),
+          ),
       )
       if (unavailableStrata == 3) {
         assertTableEquals(observationsBefore, "Skipped reassignment preserves observations")
@@ -484,8 +484,8 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                     upcomingId,
                     ObservationType.BaselineSurvey,
                     plantingSiteId,
-                )
-            )
+                ),
+            ),
         )
       }
       service.startObservation(upcomingId)
@@ -576,9 +576,9 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                         numConfigured = configured,
                         stratumId = northStratumId,
                         stratumName = strataDao.fetchOneById(northStratumId)!!.name!!,
-                    )
+                    ),
                 ),
-            )
+            ),
         )
       }
     }
@@ -603,7 +603,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
       assertTableEmpty(OBSERVATION_PLOTS)
       assertTableEmpty(MONITORING_PLOTS, "No temporary plots created")
       eventPublisher.assertEventPublished(
-          ObservationNotStartedEvent(observationId, ObservationType.BaselineSurvey, plantingSiteId)
+          ObservationNotStartedEvent(observationId, ObservationType.BaselineSurvey, plantingSiteId),
       )
       eventPublisher.assertEventNotPublished<ObservationStartedEvent>()
     }
@@ -673,7 +673,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               observationId,
               ObservationType.BiomassMeasurements,
               plantingSiteId,
-          )
+          ),
       )
       eventPublisher.assertEventNotPublished<ObservationStartedEvent>()
     }
@@ -753,7 +753,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
         val plotBoundary = monitoringPlots[observationPlot.monitoringPlotId]!!.boundary!!
         if (plotBoundary.intersection(substratum1Boundary).area < plotBoundary.area * 0.99999) {
           fail(
-              "Plot boundary $plotBoundary does not fall within substratum boundary $substratum1Boundary"
+              "Plot boundary $plotBoundary does not fall within substratum boundary $substratum1Boundary",
           )
         }
       }
@@ -765,7 +765,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
       )
 
       eventPublisher.assertEventPublished(
-          ObservationStartedEvent(observationStore.fetchObservationById(observationId))
+          ObservationStartedEvent(observationStore.fetchObservationById(observationId)),
       )
     }
 
@@ -875,7 +875,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
 
           if (plotBoundary.intersection(substratum1Boundary).area < plotBoundary.area * 0.99999) {
             fail(
-                "Plot boundary $plotBoundary does not fall within substratum boundary $substratum1Boundary"
+                "Plot boundary $plotBoundary does not fall within substratum boundary $substratum1Boundary",
             )
           }
         }
@@ -907,7 +907,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               else ->
                   fail(
                       "Expected 0, 1, or 2 permanent plots in substratum $substratum1Id, but " +
-                          "got $numPermanentPlotsInSubstratum1"
+                          "got $numPermanentPlotsInSubstratum1",
                   )
             }
 
@@ -924,7 +924,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
         )
 
         eventPublisher.assertEventPublished(
-            ObservationStartedEvent(observationStore.fetchObservationById(observationId))
+            ObservationStartedEvent(observationStore.fetchObservationById(observationId)),
         )
 
         when (numPermanentPlotsInSubstratum1) {
@@ -1117,7 +1117,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
       )
 
       eventPublisher.assertEventPublished(
-          ObservationStartedEvent(observationStore.fetchObservationById(observationId))
+          ObservationStartedEvent(observationStore.fetchObservationById(observationId)),
       )
     }
 
@@ -1147,7 +1147,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
       service.startObservation(observationId)
 
       eventPublisher.assertEventPublished(
-          ObservationNotStartedEvent(observationId, ObservationType.Monitoring, plantingSiteId)
+          ObservationNotStartedEvent(observationId, ObservationType.Monitoring, plantingSiteId),
       )
       eventPublisher.assertEventNotPublished<ObservationStartedEvent>()
       eventPublisher.assertEventNotPublished<ObservationPlotsUnderallocatedEvent>()
@@ -1193,7 +1193,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
           "Observation state",
       )
       eventPublisher.assertEventPublished(
-          ObservationStartedEvent(observationStore.fetchObservationById(observationId))
+          ObservationStartedEvent(observationStore.fetchObservationById(observationId)),
       )
       eventPublisher.assertEventNotPublished<ObservationPlotsUnderallocatedEvent>()
     }
@@ -1255,7 +1255,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
       service.startObservation(observationId)
 
       eventPublisher.assertEventPublished(
-          ObservationNotStartedEvent(observationId, ObservationType.Monitoring, plantingSiteId)
+          ObservationNotStartedEvent(observationId, ObservationType.Monitoring, plantingSiteId),
       )
       eventPublisher.assertEventNotPublished<ObservationStartedEvent>()
 
@@ -1501,7 +1501,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                     typeId = ObservationMediaType.Soil,
                     isOriginal = false,
                 ),
-            )
+            ),
         )
 
         val filesRecords = dslContext.fetch(FILES)
@@ -1539,7 +1539,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                 position = ObservationPlotPosition.NortheastCorner,
                 monitoringPlotId = plotId,
                 type = ObservationMediaType.Plot,
-            )
+            ),
         )
       }
 
@@ -1726,7 +1726,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                     plantingSiteId,
                 ),
                 FileReferenceDeletedEvent(fileId),
-            )
+            ),
         )
       }
 
@@ -1811,7 +1811,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                 ObservationMediaType.Quadrat,
                 "new caption",
                 true,
-            )
+            ),
         )
 
         assertTableEquals(expectedFilesRecord)
@@ -1825,7 +1825,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                 observationId = observationId,
                 organizationId = organizationId,
                 plantingSiteId = plantingSiteId,
-            )
+            ),
         )
       }
 
@@ -1917,7 +1917,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                     organizationId,
                     plantingSiteId,
                 ),
-            )
+            ),
         )
 
         assertEquals(
@@ -1992,7 +1992,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               observationId,
               organizationId,
               plantingSiteId,
-          )
+          ),
       )
 
       verify { observationResultsInvalidator.invalidateSite(plantingSiteId) }
@@ -2074,7 +2074,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                       plantingSiteId = inserted.plantingSiteId,
                       requestedSubstratumIds = setOf(inserted.substratumId),
                   )
-                  .copy(observationType = ObservationType.BaselineSurvey)
+                  .copy(observationType = ObservationType.BaselineSurvey),
           )
 
       assertEquals(4, observationsDao.findAll().size, "Existing and new observations persisted")
@@ -2114,7 +2114,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                 plantingSiteId = plantingSiteId,
                 startDate = startDate,
                 endDate = endDate,
-            )
+            ),
         )
       }
     }
@@ -2130,7 +2130,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                 plantingSiteId = plantingSiteId,
                 startDate = startDate,
                 endDate = endDate,
-            )
+            ),
         )
       }
     }
@@ -2146,7 +2146,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                 plantingSiteId = plantingSiteId,
                 startDate = startDate,
                 endDate = endDate,
-            )
+            ),
         )
       }
     }
@@ -2162,7 +2162,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                 plantingSiteId = plantingSiteId,
                 startDate = startDate,
                 endDate = endDate,
-            )
+            ),
         )
       }
     }
@@ -2178,7 +2178,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                 plantingSiteId = plantingSiteId,
                 startDate = startDate,
                 endDate = endDate,
-            )
+            ),
         )
       }
     }
@@ -2274,7 +2274,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
       )
       assertEquals(true, hadPlotsWhenEventPublished, "Observation had plots when event published")
       eventPublisher.assertEventPublished(
-          ObservationScheduledEvent(observationStore.fetchObservationById(observationId))
+          ObservationScheduledEvent(observationStore.fetchObservationById(observationId)),
       )
     }
 
@@ -2333,9 +2333,9 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                       numConfigured = 2,
                       stratumId = stratumId,
                       stratumName = strataDao.fetchOneById(stratumId)!!.name!!,
-                  )
+                  ),
               ),
-          )
+          ),
       )
       assertEquals(
           ObservationState.Upcoming,
@@ -2673,10 +2673,10 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
             [
                 "InProgress",
                 "Overdue",
-            ]
+            ],
     )
     fun `throws exception rescheduling an In-Progress or Overdue observation if there are observed plots`(
-        stateName: String
+        stateName: String,
     ) {
       insertPlantingSite()
       insertStratum(plantNumPermanentPlots = 1, plantNumTemporaryPlots = 1)
@@ -2740,7 +2740,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
       )
 
       eventPublisher.assertEventPublished(
-          ObservationRescheduledEvent(originalObservation, updatedObservation)
+          ObservationRescheduledEvent(originalObservation, updatedObservation),
       )
     }
 
@@ -2764,7 +2764,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
       )
 
       eventPublisher.assertEventPublished(
-          ObservationRescheduledEvent(originalObservation, updatedObservation)
+          ObservationRescheduledEvent(originalObservation, updatedObservation),
       )
     }
 
@@ -2979,7 +2979,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
 
       val plantingSiteIdWithPlantings =
           helper.insertPlantedSite(
-              plantingCreatedTime = Instant.EPOCH.minus(4 * 7, ChronoUnit.DAYS)
+              plantingCreatedTime = Instant.EPOCH.minus(4 * 7, ChronoUnit.DAYS),
           )
       insertPlantingSiteNotification(type = NotificationType.ScheduleObservation)
 
@@ -3061,7 +3061,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
 
       val plantingSiteIdWithPlantings =
           helper.insertPlantedSite(
-              plantingCreatedTime = Instant.EPOCH.minus(6 * 7, ChronoUnit.DAYS)
+              plantingCreatedTime = Instant.EPOCH.minus(6 * 7, ChronoUnit.DAYS),
           )
 
       assertSetEquals(
@@ -3152,7 +3152,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
 
       val plantingSiteIdWithPlantings =
           helper.insertPlantedSite(
-              plantingCreatedTime = Instant.EPOCH.minus(16 * 7, ChronoUnit.DAYS)
+              plantingCreatedTime = Instant.EPOCH.minus(16 * 7, ChronoUnit.DAYS),
           )
       insertPlantingSiteNotification(type = NotificationType.ObservationNotScheduledSupport)
 
@@ -3248,7 +3248,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
     @EnumSource(names = ["InProgress", "Overdue"])
     @ParameterizedTest
     fun `completes observation if no replacement is available for its last incomplete plot`(
-        state: ObservationState
+        state: ObservationState,
     ) {
       observationsDao.update(observationsDao.fetchOneById(observationId)!!.copy(stateId = state))
       insertSubstratum(width = 2, height = 1, plantingCompletedTime = Instant.EPOCH)
@@ -3549,7 +3549,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
       observationsDao.update(
           observationsDao
               .fetchOneById(inserted.observationId)!!
-              .copy(completedTime = Instant.EPOCH, stateId = ObservationState.Completed)
+              .copy(completedTime = Instant.EPOCH, stateId = ObservationState.Completed),
       )
 
       val newObservationId = insertObservation()
@@ -3618,7 +3618,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               justification = "justification",
               observation = observation,
               monitoringPlotId = monitoringPlotId,
-          )
+          ),
       )
     }
 
@@ -3846,7 +3846,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               smallTreesCountHigh = 0,
               soilAssessment = "Soil",
               nextTreeNumber = if (includeSpecies) 2 else 1,
-          )
+          ),
       )
       assertEquals(if (includeSpecies) 1 else 0, recordedTreesDao.count(), "Recorded trees")
       assertEquals(
@@ -3869,7 +3869,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               totalDead = 0,
               totalExisting = 0,
               totalLive = 0,
-          )
+          ),
       )
       assertTableEquals(
           ObservationStratumResultsRecord(
@@ -3881,7 +3881,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               totalDead = 0,
               totalExisting = 0,
               totalLive = 0,
-          )
+          ),
       )
       assertTableEquals(OBSERVATION_SITE_RESULTS, siteResultsBefore)
     }
@@ -3923,7 +3923,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                         certaintyId = Other,
                         speciesName = "Other",
                         statusId = RecordedPlantStatus.Live,
-                    )
+                    ),
                 ),
         )
       }
@@ -4032,7 +4032,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                   gpsCoordinates = point(1),
                   speciesId = speciesId,
                   statusId = RecordedPlantStatus.Live,
-              )
+              ),
           )
 
       service.completePlot(
@@ -4073,7 +4073,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                   gpsCoordinates = point(1),
                   speciesName = "Other",
                   statusId = RecordedPlantStatus.Live,
-              )
+              ),
           )
 
       val missingBiomassDetailsException =
@@ -4168,7 +4168,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                         gpsCoordinates = point(1),
                         speciesName = "Other",
                         statusId = RecordedPlantStatus.Live,
-                    )
+                    ),
                 ),
         )
       }
@@ -4200,7 +4200,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                         gpsCoordinates = point(1),
                         speciesName = "Other",
                         statusId = RecordedPlantStatus.Live,
-                    )
+                    ),
                 ),
         )
       }
@@ -4278,7 +4278,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                   isInvasive = false,
                   isThreatened = false,
                   scientificName = "Shared species",
-              )
+              ),
           )
       val trees =
           listOf(
@@ -4293,7 +4293,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                   treeGrowthForm = TreeGrowthForm.Tree,
                   treeNumber = 1,
                   trunkNumber = 1,
-              )
+              ),
           )
 
       return NewBiomassDetailsModel(
@@ -4792,7 +4792,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               plantingSiteId = plantingSiteId,
               speciesId = speciesId,
               speciesName = null,
-          )
+          ),
       )
 
       eventPublisher.assertEventPublished(
@@ -4832,7 +4832,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                   ),
               organizationId = organizationId,
               plantingSiteId = plantingSiteId,
-          )
+          ),
       )
     }
 
@@ -4861,7 +4861,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               plantingSiteId,
               speciesId,
               null,
-          )
+          ),
       )
 
       eventPublisher.assertEventNotPublished<RateLimitedMonitoringSpeciesTotalsEditedEvent>()
@@ -4902,7 +4902,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               observationId,
               ObservationType.Monitoring,
               inserted.plantingSiteId,
-          )
+          ),
       )
     }
 
@@ -4946,7 +4946,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               observationId,
               ObservationType.Monitoring,
               inserted.plantingSiteId,
-          )
+          ),
       )
     }
 
@@ -4999,7 +4999,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                       ),
               ),
               ReplacementResult(emptySet(), emptySet()),
-          )
+          ),
       )
 
       val plotsAfter = fetchPlotIdsByStratum(observationId)
@@ -5014,7 +5014,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               observationId,
               ObservationType.Monitoring,
               inserted.plantingSiteId,
-          )
+          ),
       )
     }
 
@@ -5042,7 +5042,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               observationId,
               ObservationType.Monitoring,
               inserted.plantingSiteId,
-          )
+          ),
       )
       assertEquals(
           emptySet<MonitoringPlotId>(),
@@ -5118,7 +5118,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               entries
                   .map { it.event }
                   .filterIsInstance<ObservationPlotCreatedEvent>()
-                  .map { it.monitoringPlotId }
+                  .map { it.monitoringPlotId },
           )
           .describedAs("Event log should include creation of deleted temporary plot")
           .contains(temporaryPlotId)
@@ -5183,7 +5183,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                               monitoringPlotEdits = emptyList(),
                               substratumEdits = emptyList(),
                               removedRegion = rectangle(0),
-                          )
+                          ),
                       ),
               ),
               ReplacementResult(emptySet(), emptySet()),
@@ -5259,7 +5259,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               editedStratumId,
               setOf(ObservationType.Monitoring),
               upcomingOnly = upcomingOnly,
-          )
+          ),
       )
 
       val plotsAfter = fetchPlotIdsByStratum(observationId)
@@ -5274,7 +5274,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               observationId,
               ObservationType.Monitoring,
               inserted.plantingSiteId,
-          )
+          ),
       )
     }
 
@@ -5292,7 +5292,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               editedStratumId,
               setOf(ObservationType.BiomassMeasurements),
               upcomingOnly = upcomingOnly,
-          )
+          ),
       )
 
       assertEquals(plotsBefore, fetchPlotIdsByStratum(observationId), "Plots")
@@ -5313,7 +5313,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               inserted.plantingSiteId,
               editedStratumId,
               setOf(ObservationType.Monitoring),
-          )
+          ),
       )
 
       assertNull(
@@ -5336,8 +5336,8 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
           .where(OBSERVATION_PLOTS.OBSERVATION_ID.eq(observationId))
           .and(
               OBSERVATION_PLOTS.MONITORING_PLOT_ID.eq(
-                  fetchTemporaryPlotId(observationId, otherStratumId)
-              )
+                  fetchTemporaryPlotId(observationId, otherStratumId),
+              ),
           )
           .execute()
 
@@ -5350,7 +5350,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               inserted.plantingSiteId,
               editedStratumId,
               setOf(ObservationType.Monitoring),
-          )
+          ),
       )
 
       assertTableEquals(observationsBefore, "Observations")
@@ -5383,7 +5383,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               inserted.plantingSiteId,
               singlePlotStratumId,
               setOf(ObservationType.Monitoring),
-          )
+          ),
       )
 
       assertTableEquals(observationsBefore, "Observations")
@@ -5426,8 +5426,8 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
           .where(OBSERVATION_PLOTS.OBSERVATION_ID.eq(observationId))
           .and(
               OBSERVATION_PLOTS.MONITORING_PLOT_ID.`in`(
-                  fetchPlotIdsByStratum(observationId)[otherStratumId]!!
-              )
+                  fetchPlotIdsByStratum(observationId)[otherStratumId]!!,
+              ),
           )
           .execute()
 
@@ -5437,8 +5437,8 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
           .where(STRATUM_PLOT_SELECTION_PARAMETERS.STRATUM_ID.eq(editedStratumId))
           .and(
               STRATUM_PLOT_SELECTION_PARAMETERS.OBSERVATION_TYPE_ID.eq(
-                  ObservationType.BaselineSurvey
-              )
+                  ObservationType.BaselineSurvey,
+              ),
           )
           .execute()
 
@@ -5451,7 +5451,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               inserted.plantingSiteId,
               editedStratumId,
               setOf(ObservationType.BaselineSurvey),
-          )
+          ),
       )
 
       assertTableEquals(observationsBefore, "Observations")
@@ -5528,7 +5528,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               upcomingObservationId,
               ObservationType.Monitoring,
               inserted.plantingSiteId,
-          )
+          ),
       )
     }
 
@@ -5580,7 +5580,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                   modifiedBy = user.userId,
                   modifiedTime = clock.instant,
                   permanentIndex = null,
-              )
+              ),
           ),
           "Replaced plot should still exist and be unavailable",
           where = MONITORING_PLOTS.ID.eq(plotId),
@@ -5591,7 +5591,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               upcomingObservationId,
               ObservationType.Monitoring,
               inserted.plantingSiteId,
-          )
+          ),
       )
     }
 
@@ -5676,7 +5676,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                       observationType = ObservationType.Monitoring,
                       outcome = AffectedUpcomingObservationOutcome.PlotsReassigned,
                       startDate = LocalDate.of(2023, 1, 1),
-                  )
+                  ),
               ),
               mayDeleteObservation = false,
           ),
@@ -5701,7 +5701,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                       observationType = ObservationType.Monitoring,
                       outcome = AffectedUpcomingObservationOutcome.ObservationDeleted,
                       startDate = LocalDate.of(2023, 1, 1),
-                  )
+                  ),
               ),
               mayDeleteObservation = false,
           ),
@@ -5864,7 +5864,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
   }
 
   private fun insertObservationWithPlots(
-      state: ObservationState = ObservationState.Upcoming
+      state: ObservationState = ObservationState.Upcoming,
   ): ObservationId {
     // Plots can only be assigned to new observations while they're upcoming.
     val observationId = insertObservation(state = ObservationState.Upcoming)
@@ -5889,7 +5889,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
   }
 
   private fun fetchPlotIdsByStratum(
-      observationId: ObservationId
+      observationId: ObservationId,
   ): Map<StratumId, Set<MonitoringPlotId>> {
     val stratumIdField = OBSERVATION_PLOTS.monitoringPlots.substrata.STRATUM_ID
     return dslContext

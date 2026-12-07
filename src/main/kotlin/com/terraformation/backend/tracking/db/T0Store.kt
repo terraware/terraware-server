@@ -100,7 +100,7 @@ class T0Store(
   }
 
   fun fetchMonitoringPlotsT0Status(
-      plantingSiteId: PlantingSiteId
+      plantingSiteId: PlantingSiteId,
   ): List<MonitoringPlotT0StatusModel> {
     requirePermissions { readPlantingSite(plantingSiteId) }
 
@@ -112,7 +112,7 @@ class T0Store(
                 .on(OBSERVATIONS.ID.eq(OBSERVATION_PLOTS.OBSERVATION_ID))
                 .where(OBSERVATION_PLOTS.MONITORING_PLOT_ID.eq(MONITORING_PLOTS.ID))
                 .and(completedObservationsCondition)
-                .and(OBSERVATION_PLOTS.STATUS_ID.eq(ObservationPlotStatus.Completed))
+                .and(OBSERVATION_PLOTS.STATUS_ID.eq(ObservationPlotStatus.Completed)),
         )
 
     val substratumObserved =
@@ -122,9 +122,11 @@ class T0Store(
                 .join(OBSERVATIONS)
                 .on(OBSERVATIONS.ID.eq(OBSERVATION_REQUESTED_SUBSTRATA.OBSERVATION_ID))
                 .where(
-                    OBSERVATION_REQUESTED_SUBSTRATA.SUBSTRATUM_ID.eq(MONITORING_PLOTS.SUBSTRATUM_ID)
+                    OBSERVATION_REQUESTED_SUBSTRATA.SUBSTRATUM_ID.eq(
+                        MONITORING_PLOTS.SUBSTRATUM_ID,
+                    ),
                 )
-                .and(completedObservationsCondition)
+                .and(completedObservationsCondition),
         )
 
     val plotSpecies = permanentPlotSpecies(plantingSiteId, requireObservations = false)
@@ -139,10 +141,10 @@ class T0Store(
                 .leftJoin(PLOT_T0_DENSITIES)
                 .on(
                     PLOT_T0_DENSITIES.MONITORING_PLOT_ID.eq(plotSpeciesPlotId)
-                        .and(PLOT_T0_DENSITIES.SPECIES_ID.eq(plotSpeciesSpeciesId))
+                        .and(PLOT_T0_DENSITIES.SPECIES_ID.eq(plotSpeciesSpeciesId)),
                 )
                 .where(plotSpeciesPlotId.eq(MONITORING_PLOTS.ID))
-                .and(PLOT_T0_DENSITIES.PLOT_DENSITY.isNull)
+                .and(PLOT_T0_DENSITIES.PLOT_DENSITY.isNull),
         )
 
     return with(MONITORING_PLOTS) {
@@ -165,7 +167,7 @@ class T0Store(
 
   /** Fetch Plots with observations and the species densities of each observation */
   fun fetchPlotObservationSpeciesDensities(
-      plantingSiteId: PlantingSiteId
+      plantingSiteId: PlantingSiteId,
   ): List<PlotObservationSpeciesDensityModel> {
     requirePermissions { readPlantingSite(plantingSiteId) }
 
@@ -183,7 +185,7 @@ class T0Store(
           .join(OBSERVATION_PLOTS)
           .on(
               OBSERVATION_PLOTS.OBSERVATION_ID.eq(OBSERVATION_ID)
-                  .and(OBSERVATION_PLOTS.MONITORING_PLOT_ID.eq(MONITORING_PLOT_ID))
+                  .and(OBSERVATION_PLOTS.MONITORING_PLOT_ID.eq(MONITORING_PLOT_ID)),
           )
           .join(OBSERVATIONS)
           .on(OBSERVATIONS.ID.eq(OBSERVATION_ID))
@@ -204,14 +206,14 @@ class T0Store(
                       .on(OBSERVATION_PLOTS.OBSERVATION_ID.eq(OBSERVATIONS.ID))
                       .where(OBSERVATION_PLOTS.IS_PERMANENT.isTrue)
                       .and(OBSERVATION_PLOTS.MONITORING_PLOT_ID.eq(MONITORING_PLOT_ID))
-                      .and(completedObservationsCondition)
-              )
+                      .and(completedObservationsCondition),
+              ),
           )
           .and(
               DSL.or(
                   OBSERVED_PLOT_SPECIES_TOTALS.TOTAL_LIVE.gt(0),
                   OBSERVED_PLOT_SPECIES_TOTALS.TOTAL_DEAD.gt(0),
-              )
+              ),
           )
           .orderBy(MONITORING_PLOT_ID, OBSERVATION_ID, SPECIES_ID)
           .fetchGroups(MONITORING_PLOT_ID.asNonNullable())
@@ -286,7 +288,7 @@ class T0Store(
                 DSL.or(
                     OBSERVED_PLOT_SPECIES_TOTALS.TOTAL_LIVE.gt(0),
                     OBSERVED_PLOT_SPECIES_TOTALS.TOTAL_DEAD.gt(0),
-                )
+                ),
             )
             .and(OBSERVED_PLOT_SPECIES_TOTALS.CERTAINTY_ID.eq(RecordedSpeciesCertainty.Known))
             .andNotExists(
@@ -298,19 +300,19 @@ class T0Store(
                         SUBSTRATUM_POPULATIONS.SUBSTRATUM_ID.eq(MONITORING_PLOTS.SUBSTRATUM_ID)
                             .and(
                                 SUBSTRATUM_POPULATIONS.SPECIES_ID.eq(
-                                    OBSERVED_PLOT_SPECIES_TOTALS.SPECIES_ID
-                                )
+                                    OBSERVED_PLOT_SPECIES_TOTALS.SPECIES_ID,
+                                ),
                             )
                             .and(
                                 DSL.round(
                                         SUBSTRATUM_POPULATIONS.TOTAL_PLANTS.cast(
-                                            SQLDataType.NUMERIC
+                                            SQLDataType.NUMERIC,
                                         ) / SUBSTRATA.AREA_HA,
                                         1,
                                     )
-                                    .ge(BigDecimal.valueOf(0.05))
-                            )
-                    )
+                                    .ge(BigDecimal.valueOf(0.05)),
+                            ),
+                    ),
             )
 
     val combined =
@@ -365,7 +367,7 @@ class T0Store(
               .where(
                   OBSERVATION_ID.eq(observationId)
                       .and(MONITORING_PLOT_ID.eq(monitoringPlotId))
-                      .and(SPECIES_ID.isNotNull)
+                      .and(SPECIES_ID.isNotNull),
               )
               .fetchMap(SPECIES_ID.asNonNullable(), TOTAL_LIVE.plus(TOTAL_DEAD).asNonNullable())
         }
@@ -439,8 +441,8 @@ class T0Store(
                         .from(OBSERVED_PLOT_SPECIES_TOTALS)
                         .where(OBSERVED_PLOT_SPECIES_TOTALS.OBSERVATION_ID.eq(observationId))
                         .and(OBSERVED_PLOT_SPECIES_TOTALS.MONITORING_PLOT_ID.eq(monitoringPlotId))
-                        .and(OBSERVED_PLOT_SPECIES_TOTALS.SPECIES_ID.isNotNull)
-                )
+                        .and(OBSERVED_PLOT_SPECIES_TOTALS.SPECIES_ID.isNotNull),
+                ),
             )
             .execute()
 
@@ -495,7 +497,7 @@ class T0Store(
             T0PlotDataAssignedEvent(
                 monitoringPlotId = monitoringPlotId,
                 observationId = observationId,
-            )
+            ),
         )
 
         if (previousT0Observation?.observationId != observationId) {
@@ -510,7 +512,7 @@ class T0Store(
                   organizationId = plotEventInfo.organizationId,
                   plantingSiteId = plotEventInfo.plantingSiteId,
                   plotNumber = plotEventInfo.plotNumber,
-              )
+              ),
           )
         }
       }
@@ -617,7 +619,7 @@ class T0Store(
                   organizationId = plotEventInfo.organizationId,
                   plantingSiteId = plotEventInfo.plantingSiteId,
                   plotNumber = plotEventInfo.plotNumber,
-              )
+              ),
           )
         }
 
@@ -631,7 +633,7 @@ class T0Store(
                     plantingSiteId = plotEventInfo.plantingSiteId,
                     plotNumber = plotEventInfo.plotNumber,
                     speciesId = change.speciesId,
-                )
+                ),
             )
           } else {
             eventPublisher.publishEvent(
@@ -643,7 +645,7 @@ class T0Store(
                     plantingSiteId = plotEventInfo.plantingSiteId,
                     plotNumber = plotEventInfo.plotNumber,
                     speciesId = change.speciesId,
-                )
+                ),
             )
           }
         }
@@ -737,7 +739,7 @@ class T0Store(
                     speciesId = change.speciesId,
                     stratumId = stratumId,
                     stratumName = stratumEventInfo.stratumName,
-                )
+                ),
             )
           } else {
             eventPublisher.publishEvent(
@@ -750,7 +752,7 @@ class T0Store(
                     speciesId = change.speciesId,
                     stratumId = stratumId,
                     stratumName = stratumEventInfo.stratumName,
-                )
+                ),
             )
           }
         }
@@ -818,26 +820,28 @@ class T0Store(
                 .join(OBSERVED_PLOT_SPECIES_TOTALS)
                 .on(
                     OBSERVED_PLOT_SPECIES_TOTALS.MONITORING_PLOT_ID.eq(
-                        PLOT_T0_OBSERVATIONS.MONITORING_PLOT_ID
-                    )
+                        PLOT_T0_OBSERVATIONS.MONITORING_PLOT_ID,
+                    ),
                 )
                 .leftJoin(PLOT_T0_DENSITIES)
                 .on(
                     PLOT_T0_DENSITIES.MONITORING_PLOT_ID.eq(PLOT_T0_OBSERVATIONS.MONITORING_PLOT_ID)
                         .and(
-                            PLOT_T0_DENSITIES.SPECIES_ID.eq(OBSERVED_PLOT_SPECIES_TOTALS.SPECIES_ID)
-                        )
+                            PLOT_T0_DENSITIES.SPECIES_ID.eq(
+                                OBSERVED_PLOT_SPECIES_TOTALS.SPECIES_ID,
+                            ),
+                        ),
                 )
                 .where(
                     PLOT_T0_OBSERVATIONS.monitoringPlots.PLANTING_SITE_ID.eq(
                         DSL.select(OBSERVATIONS.PLANTING_SITE_ID)
                             .from(OBSERVATIONS)
-                            .where(OBSERVATIONS.ID.eq(observationId))
-                    )
+                            .where(OBSERVATIONS.ID.eq(observationId)),
+                    ),
                 )
                 .and(OBSERVED_PLOT_SPECIES_TOTALS.OBSERVATION_ID.eq(observationId))
                 .and(OBSERVED_PLOT_SPECIES_TOTALS.SPECIES_ID.isNotNull)
-                .and(PLOT_T0_DENSITIES.SPECIES_ID.isNull)
+                .and(PLOT_T0_DENSITIES.SPECIES_ID.isNull),
         )
         .execute()
   }
@@ -855,7 +859,7 @@ class T0Store(
                   .leftJoin(PLOT_T0_OBSERVATIONS)
                   .on(MONITORING_PLOT_ID.eq(PLOT_T0_OBSERVATIONS.MONITORING_PLOT_ID))
                   .where(monitoringPlots.PLANTING_SITE_ID.eq(plantingSiteId))
-                  .orderBy(monitoringPlots.PLOT_NUMBER, SPECIES_ID)
+                  .orderBy(monitoringPlots.PLOT_NUMBER, SPECIES_ID),
           )
           .convertFrom { records ->
             records
@@ -878,14 +882,14 @@ class T0Store(
   }
 
   private fun stratumT0TempMultiset(
-      plantingSiteId: PlantingSiteId
+      plantingSiteId: PlantingSiteId,
   ): Field<List<StratumT0TempDataModel>> {
     return with(STRATUM_T0_TEMP_DENSITIES) {
       DSL.multiset(
               DSL.select(STRATUM_ID, SPECIES_ID, STRATUM_DENSITY)
                   .from(this)
                   .where(strata.PLANTING_SITE_ID.eq(plantingSiteId))
-                  .orderBy(strata.NAME, SPECIES_ID)
+                  .orderBy(strata.NAME, SPECIES_ID),
           )
           .convertFrom { records ->
             records
@@ -907,7 +911,7 @@ class T0Store(
   }
 
   private fun fetchExistingDensities(
-      monitoringPlotId: MonitoringPlotId
+      monitoringPlotId: MonitoringPlotId,
   ): Map<SpeciesId, BigDecimal> =
       with(PLOT_T0_DENSITIES) {
         dslContext
@@ -1012,7 +1016,7 @@ class T0Store(
           }!!
 
   private fun fetchT0Observation(
-      monitoringPlotId: MonitoringPlotId
+      monitoringPlotId: MonitoringPlotId,
   ): PlotT0ObservationUpdatedEventValues? =
       dslContext
           .select(PLOT_T0_OBSERVATIONS.OBSERVATION_ID, OBSERVATIONS.START_DATE)
@@ -1114,7 +1118,7 @@ class T0Store(
                     .from(MONITORING_PLOTS)
                     .join(PLOT_T0_DENSITIES)
                     .on(ID.eq(PLOT_T0_DENSITIES.MONITORING_PLOT_ID))
-                    .where(PLANTING_SITE_ID.eq(plantingSiteId))
+                    .where(PLANTING_SITE_ID.eq(plantingSiteId)),
             )
             .asTable("permanent_plot_species")
       }
@@ -1136,12 +1140,12 @@ class T0Store(
               .leftJoin(PLOT_T0_DENSITIES)
               .on(
                   ID.eq(PLOT_T0_DENSITIES.MONITORING_PLOT_ID)
-                      .and(permSpeciesIdField.eq(PLOT_T0_DENSITIES.SPECIES_ID))
+                      .and(permSpeciesIdField.eq(PLOT_T0_DENSITIES.SPECIES_ID)),
               )
               .leftJoin(SUBSTRATUM_POPULATIONS)
               .on(
                   SUBSTRATUM_ID.eq(SUBSTRATUM_POPULATIONS.SUBSTRATUM_ID)
-                      .and(permSpeciesIdField.eq(SUBSTRATUM_POPULATIONS.SPECIES_ID))
+                      .and(permSpeciesIdField.eq(SUBSTRATUM_POPULATIONS.SPECIES_ID)),
               )
               .leftJoin(SUBSTRATA)
               .on(SUBSTRATUM_POPULATIONS.SUBSTRATUM_ID.eq(SUBSTRATA.ID))
@@ -1155,7 +1159,7 @@ class T0Store(
               .and(PERMANENT_INDEX.isNotNull)
               .and(OBSERVATION_PLOTS.IS_PERMANENT.eq(true))
               .and(PLOT_T0_DENSITIES.PLOT_DENSITY.isNull)
-              .and(completedObservationsCondition)
+              .and(completedObservationsCondition),
       )
     }
   }
@@ -1180,7 +1184,7 @@ class T0Store(
                       .join(OBSERVATIONS)
                       .on(OBSERVATIONS.ID.eq(OBSERVATION_PLOTS.OBSERVATION_ID))
                       .where(PLANTING_SITE_ID.eq(plantingSiteId))
-                      .and(completedObservationsCondition)
+                      .and(completedObservationsCondition),
               )
               .asTable("plot_species")
         }
@@ -1198,12 +1202,12 @@ class T0Store(
               .leftJoin(STRATUM_T0_TEMP_DENSITIES)
               .on(
                   substrata.STRATUM_ID.eq(STRATUM_T0_TEMP_DENSITIES.STRATUM_ID)
-                      .and(tempSpeciesIdField.eq(STRATUM_T0_TEMP_DENSITIES.SPECIES_ID))
+                      .and(tempSpeciesIdField.eq(STRATUM_T0_TEMP_DENSITIES.SPECIES_ID)),
               )
               .leftJoin(SUBSTRATUM_POPULATIONS)
               .on(
                   SUBSTRATUM_ID.eq(SUBSTRATUM_POPULATIONS.SUBSTRATUM_ID)
-                      .and(tempSpeciesIdField.eq(SUBSTRATUM_POPULATIONS.SPECIES_ID))
+                      .and(tempSpeciesIdField.eq(SUBSTRATUM_POPULATIONS.SPECIES_ID)),
               )
               .leftJoin(SUBSTRATA)
               .on(SUBSTRATUM_POPULATIONS.SUBSTRATUM_ID.eq(SUBSTRATA.ID))
@@ -1217,7 +1221,7 @@ class T0Store(
               .and(PERMANENT_INDEX.isNull)
               .and(OBSERVATION_PLOTS.IS_PERMANENT.eq(false))
               .and(STRATUM_T0_TEMP_DENSITIES.STRATUM_DENSITY.isNull)
-              .and(completedObservationsCondition)
+              .and(completedObservationsCondition),
       )
     }
   }
@@ -1240,8 +1244,8 @@ class T0Store(
                         .on(OBSERVATION_PLOTS.MONITORING_PLOT_ID.eq(ID))
                         .join(OBSERVATIONS)
                         .on(OBSERVATIONS.ID.eq(OBSERVATION_PLOTS.OBSERVATION_ID))
-                        .where(completedObservationsCondition)
-                )
+                        .where(completedObservationsCondition),
+                ),
             )
       }
 
@@ -1263,7 +1267,7 @@ class T0Store(
                 DSL.or(
                     OBSERVED_PLOT_SPECIES_TOTALS.TOTAL_LIVE.gt(0),
                     OBSERVED_PLOT_SPECIES_TOTALS.TOTAL_DEAD.gt(0),
-                )
+                ),
             )
       }
 

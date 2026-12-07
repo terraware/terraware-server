@@ -62,7 +62,7 @@ class ProjectDeliverablesTable(tables: SearchTables) : SearchTable() {
           DSL.selectOne()
               .from(PROJECTS)
               .where(table.column(PROJECT_DELIVERABLES.PROJECT_ID).eq(PROJECTS.ID))
-              .and(PROJECTS.ORGANIZATION_ID.`in`(currentUser().organizationRoles.keys))
+              .and(PROJECTS.ORGANIZATION_ID.`in`(currentUser().organizationRoles.keys)),
       )
     }
   }

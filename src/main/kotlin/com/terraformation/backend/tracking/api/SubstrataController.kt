@@ -92,9 +92,9 @@ data class SubstratumSpeciesPayload(
 data class ListSubstratumSpeciesResponsePayload(
     @ArraySchema(
         arraySchema =
-            Schema(oneOf = [PlantingSubzoneSpeciesPayload::class, SubstratumSpeciesPayload::class])
+            Schema(oneOf = [PlantingSubzoneSpeciesPayload::class, SubstratumSpeciesPayload::class]),
     )
-    val species: List<SpeciesPayload>
+    val species: List<SpeciesPayload>,
 ) : SuccessResponsePayload
 
 sealed interface UpdateSubstratumRequestPayloadProps {

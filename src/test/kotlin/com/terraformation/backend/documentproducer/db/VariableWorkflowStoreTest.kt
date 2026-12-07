@@ -39,7 +39,7 @@ class VariableWorkflowStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     insertModule()
     insertDeliverable()
     insertVariableManifestEntry(
-        insertTextVariable(deliverableId = inserted.deliverableId, stableId = stableId)
+        insertTextVariable(deliverableId = inserted.deliverableId, stableId = stableId),
     )
 
     insertValue(variableId = inserted.variableId)
@@ -72,7 +72,7 @@ class VariableWorkflowStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   replacesVariableId = originalVariableId1,
                   stableId = stableId,
                   type = VariableType.Text,
-              )
+              ),
           )
 
       val stableId2 = "$stableId-2"
@@ -91,7 +91,7 @@ class VariableWorkflowStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   replacesVariableId = originalVariableId2,
                   stableId = stableId2,
                   type = VariableType.Text,
-              )
+              ),
           )
 
       val stableId3 = "$stableId-3"
@@ -108,7 +108,7 @@ class VariableWorkflowStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   replacesVariableId = originalVariableId3,
                   stableId = stableId3,
                   type = VariableType.Text,
-              )
+              ),
           )
 
       val currentHistoryId3 =
@@ -192,7 +192,7 @@ class VariableWorkflowStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                       projectId = inserted.projectId,
                       status = VariableWorkflowStatus.InReview,
                       variableId = inserted.variableId,
-                  )
+                  ),
           )
 
       assertEquals(expected, store.fetchCurrentForProject(inserted.projectId))
@@ -233,7 +233,7 @@ class VariableWorkflowStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   replacesVariableId = originalVariableId,
                   stableId = stableId,
                   type = VariableType.Text,
-              )
+              ),
           )
 
       val newWorkflowId =
@@ -314,7 +314,7 @@ class VariableWorkflowStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       }
 
       eventPublisher.assertEventPublished(
-          QuestionsDeliverableReviewedEvent(inserted.deliverableId, inserted.projectId)
+          QuestionsDeliverableReviewedEvent(inserted.deliverableId, inserted.projectId),
       )
     }
 
@@ -344,7 +344,7 @@ class VariableWorkflowStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       }
 
       eventPublisher.assertEventPublished(
-          QuestionsDeliverableReviewedEvent(inserted.deliverableId, inserted.projectId)
+          QuestionsDeliverableReviewedEvent(inserted.deliverableId, inserted.projectId),
       )
     }
 
@@ -376,8 +376,8 @@ class VariableWorkflowStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       val nonDeliverableVariable =
           insertVariableManifestEntry(
               insertTextVariable(
-                  id = insertVariable(deliverableId = null, type = VariableType.Text)
-              )
+                  id = insertVariable(deliverableId = null, type = VariableType.Text),
+              ),
           )
 
       insertValue(variableId = nonDeliverableVariable)

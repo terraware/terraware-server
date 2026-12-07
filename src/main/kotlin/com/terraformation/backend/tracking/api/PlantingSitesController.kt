@@ -140,7 +140,7 @@ class PlantingSitesController(
       @RequestParam
       @Schema(
           description =
-              "include the plantingZones variable in the response. Only used for backwards compatibility; should be false in all new calls of it."
+              "include the plantingZones variable in the response. Only used for backwards compatibility; should be false in all new calls of it.",
       )
       includeZones: Boolean? = true,
       @RequestParam(defaultValue = "true") simplified: Boolean? = true,
@@ -168,7 +168,7 @@ class PlantingSitesController(
       @RequestParam
       @Schema(
           description =
-              "include the plantingZones variable in the response. Only used for backwards compatibility; should be false in all new calls of it."
+              "include the plantingZones variable in the response. Only used for backwards compatibility; should be false in all new calls of it.",
       )
       includeZones: Boolean? = true,
       @RequestParam(defaultValue = "true") simplified: Boolean? = true,
@@ -178,7 +178,7 @@ class PlantingSitesController(
   }
 
   @Operation(
-      summary = "Get whether a survival rate recalculation is in progress for a planting site"
+      summary = "Get whether a survival rate recalculation is in progress for a planting site",
   )
   @GetMapping("/{id}/calculationInProgress")
   fun getSurvivalRateCalculationInProgress(
@@ -202,7 +202,7 @@ class PlantingSitesController(
       @PathVariable id: PlantingSiteId,
       @Parameter(
           description =
-              "Maximum number of seconds to wait for the recalculation to finish. Defaults to 600."
+              "Maximum number of seconds to wait for the recalculation to finish. Defaults to 600.",
       )
       @RequestParam
       maxWaitSeconds: Int? = null,
@@ -217,7 +217,7 @@ class PlantingSitesController(
     )
 
     return GetSurvivalRateCalculationInProgressResponsePayload(
-        observationStore.fetchSurvivalRateCalculationInProgress(id)
+        observationStore.fetchSurvivalRateCalculationInProgress(id),
     )
   }
 
@@ -230,11 +230,11 @@ class PlantingSitesController(
               "had a map have no events.",
   )
   fun listPlantingSiteHistoryEvents(
-      @PathVariable id: PlantingSiteId
+      @PathVariable id: PlantingSiteId,
   ): ListPlantingSiteHistoryEventsResponsePayload {
     val events = plantingSiteStore.fetchSiteHistoryEvents(id)
     return ListPlantingSiteHistoryEventsResponsePayload(
-        events.map { PlantingSiteHistoryEventPayload(it) }
+        events.map { PlantingSiteHistoryEventPayload(it) },
     )
   }
 
@@ -377,7 +377,7 @@ class PlantingSitesController(
         }
 
     return ListPlantingSiteReportedPlantsResponsePayload(
-        totals.map { PlantingSiteReportedPlantsPayload(it) }
+        totals.map { PlantingSiteReportedPlantsPayload(it) },
     )
   }
 
@@ -397,7 +397,7 @@ class PlantingSitesController(
   @Operation(summary = "Creates a new planting site.")
   @PostMapping
   fun createPlantingSite(
-      @RequestBody payload: CreatePlantingSiteRequestPayload
+      @RequestBody payload: CreatePlantingSiteRequestPayload,
   ): CreatePlantingSiteResponsePayload {
     payload.validate()
 
@@ -413,7 +413,7 @@ class PlantingSitesController(
   @Operation(summary = "Validates the definition of a new planting site.")
   @PostMapping("/validate")
   fun validatePlantingSite(
-      @RequestBody payload: CreatePlantingSiteRequestPayload
+      @RequestBody payload: CreatePlantingSiteRequestPayload,
   ): ValidatePlantingSiteResponsePayload {
     payload.validate()
 
@@ -438,7 +438,7 @@ class PlantingSitesController(
 
   @ApiResponse200
   @ApiResponse400(
-      description = "The edited map was malformed, e.g., it listed a stratum ID more than once."
+      description = "The edited map was malformed, e.g., it listed a stratum ID more than once.",
   )
   @ApiResponse404(description = "The site, or a stratum or substratum in the edit, was not found.")
   @ApiResponse(
@@ -451,7 +451,7 @@ class PlantingSitesController(
               Content(
                   mediaType = MediaType.APPLICATION_JSON_VALUE,
                   schema = Schema(implementation = PlantingSiteMapInvalidResponsePayload::class),
-              )
+              ),
           ],
   )
   @Operation(
@@ -477,7 +477,7 @@ class PlantingSitesController(
 
   @ApiResponse200
   @ApiResponse400(
-      description = "The edited map was malformed, e.g., it listed a stratum ID more than once."
+      description = "The edited map was malformed, e.g., it listed a stratum ID more than once.",
   )
   @ApiResponse404(description = "The site, or a stratum or substratum in the edit, was not found.")
   @ApiResponse(
@@ -490,7 +490,7 @@ class PlantingSitesController(
               Content(
                   mediaType = MediaType.APPLICATION_JSON_VALUE,
                   schema = Schema(implementation = PlantingSiteMapInvalidResponsePayload::class),
-              )
+              ),
           ],
   )
   @Operation(
@@ -515,13 +515,13 @@ class PlantingSitesController(
         plantingSiteMapEditService.summarizeEdit(edit, depth ?: PlantingSiteDepth.Substratum)
 
     return SummarizePlantingSiteMapEditResponsePayload(
-        summary.map { PlantingSiteEditSummaryItemPayload.of(it) }
+        summary.map { PlantingSiteEditSummaryItemPayload.of(it) },
     )
   }
 
   @ApiResponse200
   @ApiResponse409(
-      description = "The planting site is in use, e.g., there are plantings allocated to the site."
+      description = "The planting site is in use, e.g., there are plantings allocated to the site.",
   )
   @Operation(
       summary = "Deletes a planting site.",
@@ -544,7 +544,7 @@ data class MonitoringPlotPayload(
     val sizeMeters: Int,
 ) {
   constructor(
-      model: MonitoringPlotModel
+      model: MonitoringPlotModel,
   ) : this(
       boundary = model.boundary,
       elevationMeters = model.elevationMeters,
@@ -563,7 +563,7 @@ data class MonitoringPlotHistoryPayload(
     val sizeMeters: Int,
 ) {
   constructor(
-      model: MonitoringPlotHistoryModel
+      model: MonitoringPlotHistoryModel,
   ) : this(
       boundary = model.boundary,
       id = model.id,
@@ -588,7 +588,7 @@ data class PlantingSubzonePayload(
     val plantingCompletedTime: Instant?,
 ) {
   constructor(
-      model: ExistingSubstratumModel
+      model: ExistingSubstratumModel,
   ) : this(
       areaHa = model.areaHa,
       boundary = model.boundary,
@@ -625,7 +625,7 @@ data class SubstratumResponsePayload(
     val plantingCompletedTime: Instant?,
 ) {
   constructor(
-      model: ExistingSubstratumModel
+      model: ExistingSubstratumModel,
   ) : this(
       areaHa = model.areaHa,
       boundary = model.boundary,
@@ -661,7 +661,7 @@ data class PlantingZonePayload(
     val targetPlantingDensity: BigDecimal,
 ) {
   constructor(
-      model: ExistingStratumModel
+      model: ExistingStratumModel,
   ) : this(
       model.areaHa,
       model.boundary,
@@ -699,7 +699,7 @@ data class StratumResponsePayload(
     @Schema(
         description =
             "When the boundary of this stratum was last modified. Modifications of other " +
-                "attributes of the stratum do not cause this timestamp to change."
+                "attributes of the stratum do not cause this timestamp to change.",
     )
     val boundaryModifiedTime: Instant,
     val id: StratumId,
@@ -715,24 +715,24 @@ data class StratumResponsePayload(
         arraySchema =
             Schema(
                 description =
-                    "Number of plots that will be assigned in observations of specific types."
-            )
+                    "Number of plots that will be assigned in observations of specific types.",
+            ),
     )
     val plotCounts: List<StratumPlotCountsResponsePayload>,
     val substrata: List<SubstratumResponsePayload>,
     @Schema(
         description =
-            "Number of plants per hectare that the stratum should have after planting is completed."
+            "Number of plants per hectare that the stratum should have after planting is completed.",
     )
     val targetPlantDensity: BigDecimal?,
     @Schema(
         description =
-            "Variability snapshot from the most recent completed observation that recorded one."
+            "Variability snapshot from the most recent completed observation that recorded one.",
     )
     val latestObservationVariability: ObservationStratumVariabilityPayload? = null,
 ) {
   constructor(
-      model: ExistingStratumModel
+      model: ExistingStratumModel,
   ) : this(
       areaHa = model.areaHa,
       boundary = model.boundary,
@@ -821,7 +821,7 @@ data class SubstratumHistoryResponsePayload(
     val substratumId: SubstratumId?,
 ) {
   constructor(
-      model: SubstratumHistoryModel
+      model: SubstratumHistoryModel,
   ) : this(
       areaHa = model.areaHa,
       boundary = model.boundary,
@@ -843,7 +843,7 @@ data class StratumHistoryResponsePayload(
     val stratumId: StratumId?,
 ) {
   constructor(
-      model: StratumHistoryModel
+      model: StratumHistoryModel,
   ) : this(
       areaHa = model.areaHa,
       boundary = model.boundary,
@@ -862,7 +862,7 @@ data class PlantingSiteHistoryEventPayload(
     val type: PlantingSiteHistoryEventType,
 ) {
   constructor(
-      model: PlantingSiteHistoryEventModel
+      model: PlantingSiteHistoryEventModel,
   ) : this(
       date = model.createdTime,
       editedByName = model.createdByName,
@@ -883,7 +883,7 @@ data class PlantingSiteHistoryPayload(
     val strata: List<StratumHistoryResponsePayload>,
 ) {
   constructor(
-      model: PlantingSiteHistoryModel
+      model: PlantingSiteHistoryModel,
   ) : this(
       areaHa = model.areaHa,
       boundary = model.boundary,
@@ -902,7 +902,7 @@ data class SubstratumReportedPlantsResponsePayload(
     val totalSpecies: Int,
 ) {
   constructor(
-      substratumTotals: PlantingSiteReportedPlantTotals.Substratum
+      substratumTotals: PlantingSiteReportedPlantTotals.Substratum,
   ) : this(
       id = substratumTotals.id,
       species = substratumTotals.species.map { ReportedSpeciesPayload(it) },
@@ -920,7 +920,7 @@ data class StratumReportedPlantsResponsePayload(
     val totalSpecies: Int,
 ) {
   constructor(
-      stratumTotals: PlantingSiteReportedPlantTotals.Stratum
+      stratumTotals: PlantingSiteReportedPlantTotals.Stratum,
   ) : this(
       id = stratumTotals.id,
       substrata = stratumTotals.substrata.map { SubstratumReportedPlantsResponsePayload(it) },
@@ -940,7 +940,7 @@ data class PlantingSiteReportedPlantsPayload(
     val totalPlants: Int,
 ) {
   constructor(
-      totals: PlantingSiteReportedPlantTotals
+      totals: PlantingSiteReportedPlantTotals,
   ) : this(
       id = totals.id,
       progressPercent = totals.progressPercent,
@@ -955,7 +955,7 @@ data class ReportedSpeciesPayload(
     val totalPlants: Int,
 ) {
   constructor(
-      species: PlantingSiteReportedPlantTotals.Species
+      species: PlantingSiteReportedPlantTotals.Species,
   ) : this(
       id = species.id,
       totalPlants = species.totalPlants,
@@ -969,7 +969,7 @@ data class NewSubstratumPayload(
     @Schema(
         description =
             "Name of this substratum. Two substrata in the same stratum may not have the same name, " +
-                "but using the same substratum name in different strata is valid."
+                "but using the same substratum name in different strata is valid.",
     )
     val name: String,
 ) {
@@ -1006,13 +1006,13 @@ data class NewStratumPayload(
     val initialPlantingDensity: BigDecimal?,
     @Schema(
         description =
-            "Name of this stratum. Two strata in the same planting site may not have the same name."
+            "Name of this stratum. Two strata in the same planting site may not have the same name.",
     )
     val name: String,
     val substrata: List<NewSubstratumPayload>?,
     @Schema(
         description =
-            "Number of plants per hectare that the stratum should have after planting is completed."
+            "Number of plants per hectare that the stratum should have after planting is completed.",
     )
     val targetPlantDensity: BigDecimal?,
 ) {
@@ -1068,8 +1068,8 @@ data class PlantingSiteValidationProblemPayload(
             Schema(
                 description =
                     "If the problem is a conflict between two strata or two substrata, " +
-                        "the list of the conflicting stratum or substratum names."
-            )
+                        "the list of the conflicting stratum or substratum names.",
+            ),
     )
     val conflictsWith: Set<String>?,
     @Schema(description = "If the problem relates to a particular stratum, its name.")
@@ -1078,13 +1078,13 @@ data class PlantingSiteValidationProblemPayload(
         description =
             "If the problem relates to a particular substratum, its name. If this is present, " +
                 "stratum will also be present and will be the name of the stratum that " +
-                "contains this substratum."
+                "contains this substratum.",
     )
     val substratum: String?,
     val problemType: PlantingSiteValidationFailureType,
 ) {
   constructor(
-      model: PlantingSiteValidationFailure
+      model: PlantingSiteValidationFailure,
   ) : this(model.conflictsWith, model.stratumName, model.substratumName, model.type)
 }
 
@@ -1102,7 +1102,7 @@ data class CreatePlantingSiteRequestPayload(
     @Schema(
         description =
             "List of strata to create. If present and not empty, \"boundary\" must also " +
-                "be specified."
+                "be specified.",
     )
     val strata: List<NewStratumPayload>? = null,
     val timeZone: ZoneId?,
@@ -1178,7 +1178,7 @@ data class CreatePlantingSiteRequestPayload(
     return site.copy(
         strata =
             strata?.map { it.toModel(exclusionMultiPolygon, site.defaultPlotPrecisionLevel) }
-                ?: emptyList()
+                ?: emptyList(),
     )
   }
 }
@@ -1189,13 +1189,13 @@ data class GetPlantingSiteHistoryResponsePayload(val site: PlantingSiteHistoryPa
     SuccessResponsePayload
 
 data class ListPlantingSiteHistoryEventsResponsePayload(
-    val events: List<PlantingSiteHistoryEventPayload>
+    val events: List<PlantingSiteHistoryEventPayload>,
 ) : SuccessResponsePayload
 
 data class GetPlantingSiteResponsePayload(val site: PlantingSitePayload) : SuccessResponsePayload
 
 data class GetPlantingSiteReportedPlantsResponsePayload(
-    val site: PlantingSiteReportedPlantsPayload
+    val site: PlantingSiteReportedPlantsPayload,
 ) : SuccessResponsePayload
 
 data class GetSurvivalRateCalculationInProgressResponsePayload(val calculationInProgress: Boolean) :
@@ -1205,7 +1205,7 @@ data class ListPlantingSitesResponsePayload(val sites: List<PlantingSitePayload>
     SuccessResponsePayload
 
 data class ListPlantingSiteReportedPlantsResponsePayload(
-    val sites: List<PlantingSiteReportedPlantsPayload>
+    val sites: List<PlantingSiteReportedPlantsPayload>,
 ) : SuccessResponsePayload
 
 data class UpdatePlantingSiteRequestPayload(
@@ -1230,7 +1230,7 @@ data class UpdatePlantingSiteRequestPayload(
 
 data class SubstratumMapEditPayload(
     @Schema(
-        description = "ID of the existing substratum this represents. Omit to create a substratum."
+        description = "ID of the existing substratum this represents. Omit to create a substratum.",
     )
     val id: SubstratumId? = null,
     @Schema(oneOf = [MultiPolygon::class, Polygon::class]) //
@@ -1238,7 +1238,7 @@ data class SubstratumMapEditPayload(
     @Schema(
         description =
             "Name of this substratum. Two substrata in the same stratum may not have the same name, " +
-                "but using the same substratum name in different strata is valid."
+                "but using the same substratum name in different strata is valid.",
     )
     val name: String,
 ) {
@@ -1256,13 +1256,13 @@ data class StratumMapEditPayload(
     val id: StratumId? = null,
     @Schema(
         description =
-            "Name of this stratum. Two strata in the same planting site may not have the same name."
+            "Name of this stratum. Two strata in the same planting site may not have the same name.",
     )
     val name: String,
     @Schema(
         description =
             "Substrata of this stratum. The stratum's boundary is the union of its substrata's " +
-                "boundaries. Must not be empty."
+                "boundaries. Must not be empty.",
     )
     val substrata: List<SubstratumMapEditPayload>,
 ) {
@@ -1284,13 +1284,13 @@ data class UpdatePlantingSiteMapRequestPayload(
     @Schema(
         description =
             "Strata and substrata. Existing strata and substrata are matched by ID; those that " +
-                "are omitted are deleted. Must not be empty if the site already has strata."
+                "are omitted are deleted. Must not be empty if the site already has strata.",
     )
     val strata: List<StratumMapEditPayload>,
     @Schema(
         description =
             "IDs of edited substrata whose planting completed flags should be cleared. Ignored " +
-                "when summarizing an edit."
+                "when summarizing an edit.",
     )
     val substratumIdsToMarkIncomplete: Set<SubstratumId>? = null,
 ) {
@@ -1307,7 +1307,7 @@ data class SummarizePlantingSiteMapEditResponsePayload(
     @Schema(
         description =
             "Changes the edit would make. Site-wide items come first, followed by each " +
-                "stratum's items."
+                "stratum's items.",
     )
     val summary: List<PlantingSiteEditSummaryItemPayload>,
 ) : SuccessResponsePayload
@@ -1319,8 +1319,8 @@ data class ValidatePlantingSiteResponsePayload(
         arraySchema =
             Schema(
                 description =
-                    "List of validation problems found, if any. Empty if the request is valid."
-            )
+                    "List of validation problems found, if any. Empty if the request is valid.",
+            ),
     )
     val problems: List<PlantingSiteValidationProblemPayload>,
 ) : SuccessResponsePayload

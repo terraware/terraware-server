@@ -70,7 +70,7 @@ class SpeciesUploadsController(
   @GetMapping("/template")
   @Operation(
       summary =
-          "Gets a template file that contains the required header row for species list uploads."
+          "Gets a template file that contains the required header row for species list uploads.",
   )
   @Produces("text/csv")
   fun getSpeciesListUploadTemplate(): ResponseEntity<ByteArray> {

@@ -70,7 +70,7 @@ class VariableValueStoreTest : DatabaseTest(), RunsAsUser {
       val tableVariableId = insertVariableManifestEntry(insertTableVariable())
       val textVariableId =
           insertVariableManifestEntry(
-              insertTextVariable(id = insertVariable(isList = true, type = VariableType.Text))
+              insertTextVariable(id = insertVariable(isList = true, type = VariableType.Text)),
           )
       insertTableColumn(tableVariableId, textVariableId)
 
@@ -99,7 +99,7 @@ class VariableValueStoreTest : DatabaseTest(), RunsAsUser {
     fun `returns deleted value on incremental query`() {
       val variableId =
           insertVariableManifestEntry(
-              insertTextVariable(id = insertVariable(isList = true, type = VariableType.Text))
+              insertTextVariable(id = insertVariable(isList = true, type = VariableType.Text)),
           )
 
       insertValue(variableId = variableId, textValue = "Old")
@@ -110,7 +110,7 @@ class VariableValueStoreTest : DatabaseTest(), RunsAsUser {
               ExistingDeletedValue(
                   existingValueProps(deletedValueId, variableId),
                   VariableType.Text,
-              )
+              ),
           )
 
       val actual = store.listValues(inserted.documentId, minValueId = deletedValueId)
@@ -122,7 +122,7 @@ class VariableValueStoreTest : DatabaseTest(), RunsAsUser {
     fun `omits deleted value on non-incremental query`() {
       val variableId =
           insertVariableManifestEntry(
-              insertTextVariable(id = insertVariable(isList = true, type = VariableType.Text))
+              insertTextVariable(id = insertVariable(isList = true, type = VariableType.Text)),
           )
 
       insertValue(variableId = variableId, textValue = "Old")
@@ -175,7 +175,7 @@ class VariableValueStoreTest : DatabaseTest(), RunsAsUser {
 
         val actual =
             store.updateValues(
-                listOf(AppendValueOperation(NewTextValue(newValueProps(variableId), "new")))
+                listOf(AppendValueOperation(NewTextValue(newValueProps(variableId), "new"))),
             )
 
         val expected =
@@ -188,7 +188,7 @@ class VariableValueStoreTest : DatabaseTest(), RunsAsUser {
       fun `adds values to list variable`() {
         val variableId =
             insertVariableManifestEntry(
-                insertTextVariable(id = insertVariable(isList = true, type = VariableType.Text))
+                insertTextVariable(id = insertVariable(isList = true, type = VariableType.Text)),
             )
 
         val actual =
@@ -196,7 +196,7 @@ class VariableValueStoreTest : DatabaseTest(), RunsAsUser {
                 listOf(
                     AppendValueOperation(NewTextValue(newValueProps(variableId), "first")),
                     AppendValueOperation(NewTextValue(newValueProps(variableId), "second")),
-                )
+                ),
             )
 
         val expected =
@@ -218,7 +218,7 @@ class VariableValueStoreTest : DatabaseTest(), RunsAsUser {
       fun `associates values with newly-inserted rows`() {
         val tableVariableId =
             insertVariableManifestEntry(
-                insertTableVariable(insertVariable(isList = true, type = VariableType.Table))
+                insertTableVariable(insertVariable(isList = true, type = VariableType.Table)),
             )
         val columnVariableId = insertVariableManifestEntry(insertTextVariable())
         insertTableColumn(tableVariableId, columnVariableId)
@@ -228,13 +228,13 @@ class VariableValueStoreTest : DatabaseTest(), RunsAsUser {
                 listOf(
                     AppendValueOperation(NewTableValue(newValueProps(tableVariableId))),
                     AppendValueOperation(
-                        NewTextValue(newValueProps(columnVariableId), "row 0 column")
+                        NewTextValue(newValueProps(columnVariableId), "row 0 column"),
                     ),
                     AppendValueOperation(NewTableValue(newValueProps(tableVariableId))),
                     AppendValueOperation(
-                        NewTextValue(newValueProps(columnVariableId), "row 1 column")
+                        NewTextValue(newValueProps(columnVariableId), "row 1 column"),
                     ),
-                )
+                ),
             )
 
         val expected =
@@ -262,7 +262,7 @@ class VariableValueStoreTest : DatabaseTest(), RunsAsUser {
       fun `renumbers later table rows`() {
         val tableVariableId =
             insertVariableManifestEntry(
-                insertTableVariable(insertVariable(isList = true, type = VariableType.Table))
+                insertTableVariable(insertVariable(isList = true, type = VariableType.Table)),
             )
         val columnVariableId = insertVariableManifestEntry(insertTextVariable())
         insertTableColumn(tableVariableId, columnVariableId)
@@ -311,7 +311,7 @@ class VariableValueStoreTest : DatabaseTest(), RunsAsUser {
       fun `can delete multiple table rows`() {
         val tableVariableId =
             insertVariableManifestEntry(
-                insertTableVariable(insertVariable(isList = true, type = VariableType.Table))
+                insertTableVariable(insertVariable(isList = true, type = VariableType.Table)),
             )
         val columnVariableId = insertVariableManifestEntry(insertTextVariable())
         insertTableColumn(tableVariableId, columnVariableId)
@@ -330,7 +330,7 @@ class VariableValueStoreTest : DatabaseTest(), RunsAsUser {
             listOf(
                 DeleteValueOperation(inserted.projectId, row1Id),
                 DeleteValueOperation(inserted.projectId, row0Id),
-            )
+            ),
         )
 
         val updatedDocument = store.listValues(inserted.documentId)
@@ -354,7 +354,7 @@ class VariableValueStoreTest : DatabaseTest(), RunsAsUser {
       fun `repeatedly adding and deleting values results in correct list positions`() {
         val variableId =
             insertVariableManifestEntry(
-                insertTextVariable(insertVariable(isList = true, type = VariableType.Text))
+                insertTextVariable(insertVariable(isList = true, type = VariableType.Text)),
             )
 
         val append1Result =
@@ -362,7 +362,7 @@ class VariableValueStoreTest : DatabaseTest(), RunsAsUser {
                 listOf(
                     AppendValueOperation(NewTextValue(newValueProps(variableId), "1")),
                     AppendValueOperation(NewTextValue(newValueProps(variableId), "2")),
-                )
+                ),
             )
         store.updateValues(
             listOf(
@@ -371,7 +371,7 @@ class VariableValueStoreTest : DatabaseTest(), RunsAsUser {
                     append1Result.first { it.value == "1" }.id,
                 ),
                 AppendValueOperation(NewTextValue(newValueProps(variableId), "3")),
-            )
+            ),
         )
 
         val round1Values = store.listValues(inserted.documentId)
@@ -385,7 +385,7 @@ class VariableValueStoreTest : DatabaseTest(), RunsAsUser {
             listOf(
                 DeleteValueOperation(inserted.projectId, round1Values.first { it.value == "2" }.id),
                 AppendValueOperation(NewTextValue(newValueProps(variableId), "4")),
-            )
+            ),
         )
 
         val round2Values = store.listValues(inserted.documentId)
@@ -402,16 +402,16 @@ class VariableValueStoreTest : DatabaseTest(), RunsAsUser {
 
         val append1Result =
             store.updateValues(
-                listOf(AppendValueOperation(NewTextValue(newValueProps(variableId), "1")))
+                listOf(AppendValueOperation(NewTextValue(newValueProps(variableId), "1"))),
             )
 
         store.updateValues(
-            listOf(DeleteValueOperation(inserted.projectId, append1Result.first().id))
+            listOf(DeleteValueOperation(inserted.projectId, append1Result.first().id)),
         )
         val round1Values = store.listValues(inserted.documentId)
 
         store.updateValues(
-            listOf(DeleteValueOperation(inserted.projectId, append1Result.first().id))
+            listOf(DeleteValueOperation(inserted.projectId, append1Result.first().id)),
         )
         val round2Values = store.listValues(inserted.documentId)
 
@@ -461,12 +461,12 @@ class VariableValueStoreTest : DatabaseTest(), RunsAsUser {
 
         val updatedValues =
             store.updateValues(
-                listOf(AppendValueOperation(NewTextValue(newValueProps(variableId), "new")))
+                listOf(AppendValueOperation(NewTextValue(newValueProps(variableId), "new"))),
             )
 
         updatedValues.forEach { value ->
           eventPublisher.assertEventPublished(
-              VariableValueUpdatedEvent(inserted.projectId, value.variableId)
+              VariableValueUpdatedEvent(inserted.projectId, value.variableId),
           )
         }
       }
@@ -492,7 +492,7 @@ class VariableValueStoreTest : DatabaseTest(), RunsAsUser {
         val fileId = insertFile()
         store.writeValue(NewImageValue(newValueProps(variableId), ImageValueDetails("", fileId)))
         eventPublisher.assertEventPublished(
-            VariableValueUpdatedEvent(inserted.projectId, variableId)
+            VariableValueUpdatedEvent(inserted.projectId, variableId),
         )
       }
 
@@ -524,7 +524,7 @@ class VariableValueStoreTest : DatabaseTest(), RunsAsUser {
             listOf(
                 AppendValueOperation(NewTextValue(newValueProps(variableId1), "new 1")),
                 AppendValueOperation(NewTextValue(newValueProps(variableId2), "new 2")),
-            )
+            ),
         )
 
         eventPublisher.assertEventPublished(
@@ -566,7 +566,7 @@ class VariableValueStoreTest : DatabaseTest(), RunsAsUser {
         )
 
         store.updateValues(
-            listOf(AppendValueOperation(NewTextValue(newValueProps(variableId), "new 1")))
+            listOf(AppendValueOperation(NewTextValue(newValueProps(variableId), "new 1"))),
         )
 
         eventPublisher.assertEventNotPublished(
@@ -606,7 +606,7 @@ class VariableValueStoreTest : DatabaseTest(), RunsAsUser {
         )
 
         store.updateValues(
-            listOf(AppendValueOperation(NewTextValue(newValueProps(variableId1), "new")))
+            listOf(AppendValueOperation(NewTextValue(newValueProps(variableId1), "new"))),
         )
 
         eventPublisher.assertEventNotPublished<CompletedSectionVariableUpdatedEvent>()
@@ -633,7 +633,7 @@ class VariableValueStoreTest : DatabaseTest(), RunsAsUser {
         )
 
         store.updateValues(
-            listOf(AppendValueOperation(NewTextValue(newValueProps(variableId), "new 1")))
+            listOf(AppendValueOperation(NewTextValue(newValueProps(variableId), "new 1"))),
         )
 
         eventPublisher.assertEventNotPublished<CompletedSectionVariableUpdatedEvent>()
@@ -657,7 +657,7 @@ class VariableValueStoreTest : DatabaseTest(), RunsAsUser {
     fun `returns 0 if there are no existing values`() {
       val variableId =
           insertVariableManifestEntry(
-              insertTextVariable(insertVariable(type = VariableType.Text, isList = true))
+              insertTextVariable(insertVariable(type = VariableType.Text, isList = true)),
           )
 
       assertEquals(0, store.fetchNextListPosition(inserted.projectId, variableId))
@@ -712,7 +712,7 @@ class VariableValueStoreTest : DatabaseTest(), RunsAsUser {
 
       val newVariableId =
           insertTextVariable(
-              insertVariable(replacesVariableId = oldVariableId, type = VariableType.Text)
+              insertVariable(replacesVariableId = oldVariableId, type = VariableType.Text),
           )
 
       every { user.canUpdateInternalVariableWorkflowDetails(projectId) } returns true
@@ -773,7 +773,7 @@ class VariableValueStoreTest : DatabaseTest(), RunsAsUser {
       // The variable is upgraded at some point
       val newVariableId =
           insertTextVariable(
-              insertVariable(replacesVariableId = oldVariableId, type = VariableType.Text)
+              insertVariable(replacesVariableId = oldVariableId, type = VariableType.Text),
           )
 
       // The section has already been updated to use the new variable ID
@@ -833,7 +833,7 @@ class VariableValueStoreTest : DatabaseTest(), RunsAsUser {
 
       val newVariableId =
           insertTextVariable(
-              insertVariable(replacesVariableId = oldVariableId, type = VariableType.Text)
+              insertVariable(replacesVariableId = oldVariableId, type = VariableType.Text),
           )
 
       val otherProjectId = insertProject()

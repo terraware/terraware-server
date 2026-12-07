@@ -29,14 +29,14 @@ class ObservationBiomassSpeciesTable(private val tables: SearchTables) : SearchT
                     .from(OBSERVATION_BIOMASS_DETAILS)
                     .where(
                         OBSERVATION_BIOMASS_DETAILS.OBSERVATION_ID.eq(
-                            thisTable.column(OBSERVATION_BIOMASS_SPECIES.OBSERVATION_ID)
-                        )
+                            thisTable.column(OBSERVATION_BIOMASS_SPECIES.OBSERVATION_ID),
+                        ),
                     )
                     .and(
                         OBSERVATION_BIOMASS_DETAILS.MONITORING_PLOT_ID.eq(
-                            otherTable.column(MONITORING_PLOTS.ID)
-                        )
-                    )
+                            otherTable.column(MONITORING_PLOTS.ID),
+                        ),
+                    ),
             )
           },
           observations.asSingleValueSublist(

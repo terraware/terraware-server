@@ -34,7 +34,7 @@ class ObservationEditedStep(
           )
       ) {
         throw IllegalArgumentException(
-            "Plot $number not in observation ${this@ObservationEditedStep.number}"
+            "Plot $number not in observation ${this@ObservationEditedStep.number}",
         )
       }
     }

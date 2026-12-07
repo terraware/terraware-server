@@ -200,7 +200,7 @@ class BiomassPayloadsTest {
                                       BiomassQuadratSpeciesModel(
                                           abundanceCount = 10,
                                           speciesId = SpeciesId(1),
-                                      )
+                                      ),
                                   ),
                           ),
                       ObservationPlotPosition.NorthwestCorner to
@@ -226,7 +226,7 @@ class BiomassPayloadsTest {
                                       BiomassQuadratSpeciesModel(
                                           abundanceCount = 23,
                                           speciesId = SpeciesId(1),
-                                      )
+                                      ),
                                   ),
                           ),
                       ObservationPlotPosition.SouthwestCorner to

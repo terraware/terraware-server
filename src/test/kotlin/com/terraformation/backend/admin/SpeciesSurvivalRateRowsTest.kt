@@ -125,7 +125,7 @@ class SpeciesSurvivalRateRowsTest {
                 ObservationId(1),
                 null,
                 listOf(species(speciesIdA, survivalRate = 80)),
-            )
+            ),
         )
 
     assertEquals(

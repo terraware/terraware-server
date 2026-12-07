@@ -47,7 +47,7 @@ internal class SearchServiceDateFieldSearchTest : SearchServiceTest() {
                 mapOf("id" to "$accessionId2", "accessionNumber" to "ABCDEFG"),
                 mapOf("id" to "$accessionIdJan2", "accessionNumber" to "JAN2"),
                 mapOf("id" to "$accessionId1", "accessionNumber" to "XYZ"),
-            )
+            ),
         )
     val actual = searchAccessions(facilityId, fields, searchNode)
 
@@ -66,7 +66,7 @@ internal class SearchServiceDateFieldSearchTest : SearchServiceTest() {
             listOf(
                 mapOf("id" to "$accessionIdJan2", "accessionNumber" to "JAN2"),
                 mapOf("id" to "$accessionIdJan8", "accessionNumber" to "JAN8"),
-            )
+            ),
         )
     val actual = searchAccessions(facilityId, fields, searchNode, sortOrder)
 
@@ -99,7 +99,7 @@ internal class SearchServiceDateFieldSearchTest : SearchServiceTest() {
             listOf(
                 mapOf("id" to "$accessionIdJan1", "accessionNumber" to "JAN1"),
                 mapOf("id" to "$accessionIdJan2", "accessionNumber" to "JAN2"),
-            )
+            ),
         )
     val actual = searchAccessions(facilityId, fields, searchNode, sortOrder)
 

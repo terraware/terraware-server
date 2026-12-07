@@ -207,7 +207,7 @@ class ApplicationStore(
                 DSL.select(SUBMISSION_DOCUMENTS.asterisk())
                     .from(SUBMISSION_DOCUMENTS)
                     .where(SUBMISSION_DOCUMENTS.SUBMISSION_ID.eq(SUBMISSIONS.ID))
-                    .orderBy(SUBMISSION_DOCUMENTS.ID)
+                    .orderBy(SUBMISSION_DOCUMENTS.ID),
             )
             .convertFrom { result -> result.map { SubmissionDocumentModel.of(it) } }
 
@@ -371,7 +371,7 @@ class ApplicationStore(
     return if (existing.status == ApplicationStatus.NotSubmitted) {
       if (applicationVariableValues == null) {
         throw IllegalArgumentException(
-            "No pre-screen variable values supplied for pre-screen submission"
+            "No pre-screen variable values supplied for pre-screen submission",
         )
       }
 
@@ -400,7 +400,7 @@ class ApplicationStore(
       }
     } else {
       log.info(
-          "Application $applicationId has status ${existing.status}; ignoring submission request"
+          "Application $applicationId has status ${existing.status}; ignoring submission request",
       )
       ApplicationSubmissionResult(existing, emptyList())
     }
@@ -562,7 +562,7 @@ class ApplicationStore(
                   DSL.or(
                       COUNTRY_CODE.notEqual(countryCode),
                       COUNTRY_CODE.isNull(),
-                  )
+                  ),
               )
               .execute()
         }
@@ -595,7 +595,7 @@ class ApplicationStore(
                     APPLICATIONS.MODIFIED_TIME,
                 )
                 .from(APPLICATIONS)
-                .where(APPLICATIONS.ID.eq(applicationId))
+                .where(APPLICATIONS.ID.eq(applicationId)),
         )
         .execute()
   }
@@ -617,7 +617,7 @@ class ApplicationStore(
                         DSL.value(ApplicationModuleStatus.Incomplete),
                     )
                     .from(MODULES)
-                    .where(MODULES.PHASE_ID.eq(phase))
+                    .where(MODULES.PHASE_ID.eq(phase)),
             )
             .onConflict()
             .doNothing()
@@ -645,7 +645,7 @@ class ApplicationStore(
                 .from(APPLICATION_HISTORIES)
                 .where(APPLICATION_HISTORIES.APPLICATION_ID.eq(APPLICATIONS.ID))
                 .orderBy(APPLICATION_HISTORIES.MODIFIED_TIME.desc())
-                .limit(1)
+                .limit(1),
         )
 
     return dslContext
@@ -704,7 +704,7 @@ class ApplicationStore(
       if (projectCountriesRow.eligible != true) {
         // First, check if the application country is eligible
         problems.add(
-            messages.applicationPreScreenFailureIneligibleCountry(projectCountriesRow.name!!)
+            messages.applicationPreScreenFailureIneligibleCountry(projectCountriesRow.name!!),
         )
       } else if (boundaryCountriesRow != null && boundaryCountriesRow != projectCountriesRow) {
         // Second, check if the provided boundary matches the country
@@ -712,7 +712,7 @@ class ApplicationStore(
             messages.applicationPreScreenFailureMismatchCountries(
                 boundaryCountriesRow.name!!,
                 projectCountriesRow.name!!,
-            )
+            ),
         )
       }
 
@@ -736,7 +736,7 @@ class ApplicationStore(
                 minimumHectares,
                 defaultMaximumHectares,
                 minimumMangroveHectares,
-            )
+            ),
         )
       }
     }

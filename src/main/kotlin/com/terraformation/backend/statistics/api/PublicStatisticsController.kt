@@ -25,7 +25,7 @@ class PublicStatisticsController(private val publicStatisticsStore: PublicStatis
   )
   fun getPublicStatistics(): GetPublicStatisticsResponsePayload {
     return GetPublicStatisticsResponsePayload(
-        PublicStatisticsPayload(publicStatisticsStore.fetchStatistics())
+        PublicStatisticsPayload(publicStatisticsStore.fetchStatistics()),
     )
   }
 }
@@ -39,7 +39,7 @@ data class PublicStatisticsPayload(
     val totalPlantings: Int,
 ) {
   constructor(
-      model: PublicStatisticsModel
+      model: PublicStatisticsModel,
   ) : this(
       totalOrganizations = model.totalOrganizations,
       totalCountries = model.totalCountries,

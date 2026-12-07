@@ -138,7 +138,7 @@ class FunderProjectDetailsModelTest {
                 verraLink = "https://verraLink",
                 publishedBy = UserId(2),
                 publishedTime = Instant.EPOCH,
-            )
+            ),
         )
     val sdgList =
         setOf(SustainableDevelopmentGoal.CleanWater, SustainableDevelopmentGoal.ClimateAction)

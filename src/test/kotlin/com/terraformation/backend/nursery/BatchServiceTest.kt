@@ -93,13 +93,13 @@ internal class BatchServiceTest : DatabaseTest(), RunsAsUser {
                           germinatingQuantityWithdrawn = 0,
                           activeGrowthQuantityWithdrawn = 0,
                           readyQuantityWithdrawn = 1,
-                      )
+                      ),
                   ),
               facilityId = facilityId,
               id = null,
               purpose = WithdrawalPurpose.OutPlant,
               withdrawnDate = LocalDate.EPOCH,
-          )
+          ),
       )
     }
   }
@@ -118,13 +118,13 @@ internal class BatchServiceTest : DatabaseTest(), RunsAsUser {
                           germinatingQuantityWithdrawn = 0,
                           activeGrowthQuantityWithdrawn = 0,
                           readyQuantityWithdrawn = 1,
-                      )
+                      ),
                   ),
               facilityId = facilityId,
               id = null,
               purpose = WithdrawalPurpose.Other,
               withdrawnDate = LocalDate.EPOCH,
-          )
+          ),
       )
     }
   }
@@ -279,7 +279,7 @@ internal class BatchServiceTest : DatabaseTest(), RunsAsUser {
                   id = null,
                   purpose = WithdrawalPurpose.Other,
                   withdrawnDate = LocalDate.EPOCH,
-              )
+              ),
           )
 
       val undoWithdrawal = service.undoWithdrawal(withdrawal.id)

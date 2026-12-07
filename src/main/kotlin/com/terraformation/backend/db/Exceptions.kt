@@ -80,7 +80,7 @@ class AccessionNotFoundException(val accessionId: AccessionId) :
 
 class AccessionSpeciesHasDeliveriesException(val accessionId: AccessionId) :
     MismatchedStateException(
-        "Accession $accessionId has deliveries so its species cannot be changed"
+        "Accession $accessionId has deliveries so its species cannot be changed",
     )
 
 class AutomationNotFoundException(val automationId: AutomationId) :
@@ -190,7 +190,7 @@ class ScientificNameExistsException(val name: String?) :
 
 class SeedFundReportAlreadySubmittedException(val reportId: SeedFundReportId) :
     MismatchedStateException(
-        "Seed Fund Report $reportId has already been submitted and cannot be modified"
+        "Seed Fund Report $reportId has already been submitted and cannot be modified",
     )
 
 class SeedFundReportLockedException(val reportId: SeedFundReportId) :

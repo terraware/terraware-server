@@ -246,7 +246,7 @@ class GeometryFileParser(private val objectMapper: ObjectMapper) {
               val values = tuple.split(',')
               if (values.size < 2) {
                 throw InvalidGeometryFileException(
-                    message = "KML coordinate has fewer than 2 values"
+                    message = "KML coordinate has fewer than 2 values",
                 )
               }
               Coordinate(values[0].toDouble(), values[1].toDouble())
@@ -254,7 +254,7 @@ class GeometryFileParser(private val objectMapper: ObjectMapper) {
 
     if (coordinates.size < 4 || !coordinates.first().equals2D(coordinates.last())) {
       throw InvalidGeometryFileException(
-          message = "KML LinearRing has fewer than 4 coordinates or is not closed"
+          message = "KML LinearRing has fewer than 4 coordinates or is not closed",
       )
     }
   }
@@ -349,12 +349,12 @@ class GeometryFileParser(private val objectMapper: ObjectMapper) {
               totalBytes += count
               if (componentBytes > MAX_COMPONENT_BYTES) {
                 throw ContentFormatException(
-                    "Shapefile component exceeds $MAX_COMPONENT_BYTES uncompressed bytes"
+                    "Shapefile component exceeds $MAX_COMPONENT_BYTES uncompressed bytes",
                 )
               }
               if (totalBytes > MAX_TOTAL_BYTES) {
                 throw ContentFormatException(
-                    "Shapefile exceeds $MAX_TOTAL_BYTES total uncompressed bytes"
+                    "Shapefile exceeds $MAX_TOTAL_BYTES total uncompressed bytes",
                 )
               }
               output.write(buffer, 0, count)

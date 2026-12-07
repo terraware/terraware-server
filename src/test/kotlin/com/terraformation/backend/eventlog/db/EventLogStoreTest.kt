@@ -174,7 +174,7 @@ class EventLogStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               mapOf(
                   OrganizationId(1) to org1Event1Id,
                   OrganizationId(2) to org2Event1Id,
-              )
+              ),
           ),
       )
     }
@@ -212,7 +212,7 @@ class EventLogStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               mapOf(
                   OrganizationId(1) to null,
                   OrganizationId(2) to org2Event1Id,
-              )
+              ),
           ),
       )
     }
@@ -344,7 +344,7 @@ class EventLogStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               payload = JSONB.valueOf(objectMapper.writeValueAsString(expectedEvent)),
               originalEventClass = oldEvent.javaClass.name,
               originalPayload = eventRecord.payload,
-          )
+          ),
       )
     }
 
@@ -379,7 +379,7 @@ class EventLogStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               payload = JSONB.valueOf(objectMapper.writeValueAsString(eventV3)),
               originalEventClass = eventV1.javaClass.name,
               originalPayload = JSONB.valueOf(objectMapper.writeValueAsString(eventV1)),
-          )
+          ),
       )
     }
 
@@ -433,7 +433,7 @@ class EventLogStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               createdTime = clock.instant,
               eventClass = event.javaClass.name,
               payload = JSONB.valueOf("""{"organizationId": 123, "name": "Org"}"""),
-          )
+          ),
       )
     }
   }

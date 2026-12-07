@@ -67,7 +67,7 @@ class BiomassStoreUpdateBiomassQuadratDetailsTest : BaseBiomassStoreTest() {
             organizationId = inserted.organizationId,
             plantingSiteId = inserted.plantingSiteId,
             position = ObservationPlotPosition.NortheastCorner,
-        )
+        ),
     )
   }
 
@@ -101,7 +101,7 @@ class BiomassStoreUpdateBiomassQuadratDetailsTest : BaseBiomassStoreTest() {
             organizationId = inserted.organizationId,
             plantingSiteId = inserted.plantingSiteId,
             position = ObservationPlotPosition.SouthwestCorner,
-        )
+        ),
     )
   }
 

@@ -150,7 +150,7 @@ abstract class CsvImporter(
       log.info(
           "Importing ${uploadsRow.typeId} $uploadId for organization " +
               "${uploadsRow.organizationId} facility ${uploadsRow.facilityId} " +
-              "overwrite $overwriteExisting"
+              "overwrite $overwriteExisting",
       )
 
       uploadStore.updateStatus(uploadId, UploadStatus.Processing)

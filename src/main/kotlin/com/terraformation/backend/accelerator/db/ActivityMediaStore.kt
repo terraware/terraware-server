@@ -37,7 +37,7 @@ class ActivityMediaStore(
 
     return fetchByCondition(
             ACTIVITY_MEDIA_FILES.ACTIVITY_ID.eq(activityId)
-                .and(ACTIVITY_MEDIA_FILES.FILE_ID.eq(fileId))
+                .and(ACTIVITY_MEDIA_FILES.FILE_ID.eq(fileId)),
         )
         .firstOrNull() ?: throw FileNotFoundException(fileId)
   }
@@ -53,7 +53,7 @@ class ActivityMediaStore(
 
     val user = currentUser()
     return fetchByCondition(
-            ACTIVITY_MEDIA_FILES.activities.projects.ORGANIZATION_ID.eq(organizationId)
+            ACTIVITY_MEDIA_FILES.activities.projects.ORGANIZATION_ID.eq(organizationId),
         )
         .filter { user.canReadActivity(it.activityId) }
   }
@@ -141,7 +141,7 @@ class ActivityMediaStore(
               caption = updated.caption,
               fileId = fileId,
               triggeredBy = triggeredBy,
-          )
+          ),
       )
     }
   }

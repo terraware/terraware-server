@@ -48,7 +48,7 @@ data class DraftStratumModel(
     substrata.forEach { substratum ->
       if (!seenSubstratumNames.add(substratum.name)) {
         throw IllegalArgumentException(
-            "Substratum name ${substratum.name} appears more than once in stratum $name"
+            "Substratum name ${substratum.name} appears more than once in stratum $name",
         )
       }
       if (substratum.id != null) {

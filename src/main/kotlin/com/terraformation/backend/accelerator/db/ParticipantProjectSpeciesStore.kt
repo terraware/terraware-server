@@ -114,7 +114,7 @@ class ParticipantProjectSpeciesStore(
 
     return fetch(
         PARTICIPANT_PROJECT_SPECIES.PROJECT_ID.`in`(projectIds)
-            .and(PARTICIPANT_PROJECT_SPECIES.SPECIES_ID.`in`(speciesIds))
+            .and(PARTICIPANT_PROJECT_SPECIES.SPECIES_ID.`in`(speciesIds)),
     )
   }
 
@@ -130,7 +130,7 @@ class ParticipantProjectSpeciesStore(
   }
 
   fun fetchParticipantProjectsForSpecies(
-      speciesId: SpeciesId
+      speciesId: SpeciesId,
   ): List<ParticipantProjectsForSpecies> {
     val today = LocalDate.ofInstant(clock.instant(), TimeZones.UTC)
     val user = currentUser()
@@ -196,7 +196,7 @@ class ParticipantProjectSpeciesStore(
       fetchLastSpeciesTime(projectId, PARTICIPANT_PROJECT_SPECIES.MODIFIED_TIME)
 
   fun fetchOneById(
-      participantProjectSpeciesId: ParticipantProjectSpeciesId
+      participantProjectSpeciesId: ParticipantProjectSpeciesId,
   ): ExistingParticipantProjectSpeciesModel {
     return fetch(PARTICIPANT_PROJECT_SPECIES.ID.eq(participantProjectSpeciesId)).firstOrNull()
         ?: throw ParticipantProjectSpeciesNotFoundException(participantProjectSpeciesId)
@@ -237,11 +237,11 @@ class ParticipantProjectSpeciesStore(
         ParticipantProjectSpeciesEditedEvent(
             newParticipantProjectSpecies =
                 ExistingParticipantProjectSpeciesModel.of(
-                    fetchOneRecordById(participantProjectSpeciesId)
+                    fetchOneRecordById(participantProjectSpeciesId),
                 ),
             oldParticipantProjectSpecies = oldParticipantProjectSpecies,
             projectId = participantProjectSpecies.projectId!!,
-        )
+        ),
     )
   }
 
@@ -276,7 +276,7 @@ class ParticipantProjectSpeciesStore(
   }
 
   private fun fetchOneRecordById(
-      participantProjectSpeciesId: ParticipantProjectSpeciesId
+      participantProjectSpeciesId: ParticipantProjectSpeciesId,
   ): ParticipantProjectSpeciesRecord =
       dslContext.fetchOne(
           PARTICIPANT_PROJECT_SPECIES,

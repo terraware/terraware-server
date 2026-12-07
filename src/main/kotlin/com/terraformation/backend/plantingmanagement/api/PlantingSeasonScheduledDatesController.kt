@@ -47,7 +47,7 @@ class PlantingSeasonScheduledDatesController(
     val models = plantingSeasonScheduledDatesStore.fetchList(plantingSeasonId)
 
     return ListScheduledDatesResponsePayload(
-        scheduledDates = models.map { ScheduledDatePayload(it) }
+        scheduledDates = models.map { ScheduledDatePayload(it) },
     )
   }
 
@@ -183,7 +183,7 @@ data class ScheduledDatePayload(
     val species: List<ScheduledPlantingDateSpeciesResponsePayload>,
 ) {
   constructor(
-      model: ExistingPlantingSeasonScheduledDateModel
+      model: ExistingPlantingSeasonScheduledDateModel,
   ) : this(
       date = model.date,
       scheduledPlantingDateId = model.scheduledPlantingDateId,

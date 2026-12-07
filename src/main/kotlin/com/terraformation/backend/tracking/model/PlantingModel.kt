@@ -16,7 +16,7 @@ data class PlantingModel(
     val type: PlantingType,
 ) {
   constructor(
-      record: Record
+      record: Record,
   ) : this(
       record[PLANTINGS.ID]!!,
       record[PLANTINGS.NOTES],

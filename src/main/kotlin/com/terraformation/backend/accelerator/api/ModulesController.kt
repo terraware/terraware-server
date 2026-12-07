@@ -48,7 +48,7 @@ class ModulesController(
         modules.map { module ->
           val deliverables = deliverableStore.fetchDeliverables(moduleId = module.id)
           ModulePayload(module, deliverables.map { ModuleDeliverablePayload(it) })
-        }
+        },
     )
   }
 
@@ -62,7 +62,7 @@ class ModulesController(
     val model = moduleStore.fetchOneById(moduleId)
     val deliverables = deliverableStore.fetchDeliverables(moduleId = moduleId)
     return GetModuleResponsePayload(
-        ModulePayload(model, deliverables.map { ModuleDeliverablePayload(it) })
+        ModulePayload(model, deliverables.map { ModuleDeliverablePayload(it) }),
     )
   }
 
@@ -70,10 +70,10 @@ class ModulesController(
   @Operation(summary = "Import a list of modules. ")
   @PostMapping("/import", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
   @io.swagger.v3.oas.annotations.parameters.RequestBody(
-      content = [Content(encoding = [Encoding(name = "file", contentType = MediaType.ALL_VALUE)])]
+      content = [Content(encoding = [Encoding(name = "file", contentType = MediaType.ALL_VALUE)])],
   )
   fun importModules(
-      @RequestPart(required = true) file: MultipartFile
+      @RequestPart(required = true) file: MultipartFile,
   ): ImportModuleResponsePayload {
     try {
       file.inputStream.use { inputStream -> modulesImporter.importModules(inputStream) }
@@ -123,7 +123,7 @@ data class ModuleDeliverablePayload(
     val sensitive: Boolean,
 ) {
   constructor(
-      model: ModuleDeliverableModel
+      model: ModuleDeliverableModel,
   ) : this(
       model.category,
       model.descriptionHtml,

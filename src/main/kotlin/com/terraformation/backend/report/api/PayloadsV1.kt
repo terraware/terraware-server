@@ -180,7 +180,7 @@ data class GetReportPayloadV1(
       override val workers: WorkersPayloadV1,
   ) : EditableReportFieldsV1.Nursery {
     constructor(
-        model: SeedFundReportBodyModelV1.Nursery
+        model: SeedFundReportBodyModelV1.Nursery,
     ) : this(
         buildCompletedDate = model.buildCompletedDate,
         buildCompletedDateEditable = model.buildCompletedDateEditable,
@@ -214,7 +214,7 @@ data class GetReportPayloadV1(
       override val workers: WorkersPayloadV1,
   ) : EditableReportFieldsV1.PlantingSite {
     constructor(
-        model: SeedFundReportBodyModelV1.PlantingSite
+        model: SeedFundReportBodyModelV1.PlantingSite,
     ) : this(
         id = model.id,
         mortalityRate = model.mortalityRate,
@@ -235,7 +235,7 @@ data class GetReportPayloadV1(
         override val totalPlanted: Int?,
     ) : EditableReportFieldsV1.PlantingSite.Species {
       constructor(
-          model: SeedFundReportBodyModelV1.PlantingSite.Species
+          model: SeedFundReportBodyModelV1.PlantingSite.Species,
       ) : this(
           id = model.id,
           mortalityRateInField = model.mortalityRateInField,
@@ -260,7 +260,7 @@ data class GetReportPayloadV1(
       override val workers: WorkersPayloadV1,
   ) : EditableReportFieldsV1.SeedBank {
     constructor(
-        model: SeedFundReportBodyModelV1.SeedBank
+        model: SeedFundReportBodyModelV1.SeedBank,
     ) : this(
         buildCompletedDate = model.buildCompletedDate,
         buildCompletedDateEditable = model.buildCompletedDateEditable,
@@ -397,7 +397,7 @@ data class WorkersPayloadV1(
     override val volunteers: Int?,
 ) : EditableReportFieldsV1.Workers {
   constructor(
-      model: SeedFundReportBodyModelV1.Workers
+      model: SeedFundReportBodyModelV1.Workers,
   ) : this(
       femalePaidWorkers = model.femalePaidWorkers,
       paidWorkers = model.paidWorkers,
@@ -429,7 +429,7 @@ data class AnnualDetailsPayloadV1(
     override val sustainableDevelopmentGoals: List<GoalProgressPayloadV1>,
 ) : EditableReportFieldsV1.AnnualDetails {
   constructor(
-      model: SeedFundReportBodyModelV1.AnnualDetails
+      model: SeedFundReportBodyModelV1.AnnualDetails,
   ) : this(
       bestMonthsForObservation = model.bestMonthsForObservation,
       budgetNarrativeSummary = model.budgetNarrativeSummary,
@@ -469,7 +469,7 @@ data class AnnualDetailsPayloadV1(
       override val progress: String?,
   ) : EditableReportFieldsV1.AnnualDetails.GoalProgress {
     constructor(
-        model: SeedFundReportBodyModelV1.AnnualDetails.GoalProgress
+        model: SeedFundReportBodyModelV1.AnnualDetails.GoalProgress,
     ) : this(
         goal = model.goal,
         progress = model.progress,

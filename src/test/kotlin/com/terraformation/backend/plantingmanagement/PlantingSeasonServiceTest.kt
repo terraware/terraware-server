@@ -95,7 +95,7 @@ internal class PlantingSeasonServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                   name = "Spring 2025",
                   plantingSiteId = plantingSiteId,
                   startDate = startDate,
-              )
+              ),
           )
 
       assertTableEquals(
@@ -120,7 +120,7 @@ internal class PlantingSeasonServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                   modifiedBy = user.userId,
                   modifiedTime = Instant.EPOCH,
               ),
-          )
+          ),
       )
     }
 
@@ -136,7 +136,7 @@ internal class PlantingSeasonServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                   name = "Spring 2025",
                   plantingSiteId = plantingSiteId,
                   startDate = startDate,
-              )
+              ),
           )
 
       assertTableEmpty(
@@ -161,7 +161,7 @@ internal class PlantingSeasonServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                           PlantingSeasonSpeciesTargetModel(0, otherSpeciesId, substratumId),
                       ),
                   startDate = startDate,
-              )
+              ),
           )
 
       assertTableEquals(
@@ -186,7 +186,7 @@ internal class PlantingSeasonServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                   speciesId = otherSpeciesId,
                   substratumId = substratumId,
               ),
-          )
+          ),
       )
 
       eventPublisher.assertEventPublished("Created event for first species") {
@@ -214,7 +214,7 @@ internal class PlantingSeasonServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                 speciesTargets =
                     listOf(PlantingSeasonSpeciesTargetModel(10, speciesId, SubstratumId(-1))),
                 startDate = startDate,
-            )
+            ),
         )
       }
     }
@@ -234,7 +234,7 @@ internal class PlantingSeasonServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                 speciesTargets =
                     listOf(PlantingSeasonSpeciesTargetModel(10, speciesId, otherSubstratumId)),
                 startDate = startDate,
-            )
+            ),
         )
       }
     }
@@ -252,7 +252,7 @@ internal class PlantingSeasonServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                 speciesTargets =
                     listOf(PlantingSeasonSpeciesTargetModel(10, otherSpeciesId, substratumId)),
                 startDate = startDate,
-            )
+            ),
         )
       }
     }

@@ -138,8 +138,8 @@ class PlotSettingsPreviewPayloadTest {
                       direct.copy(
                           mode = PlotSelectionMode.PrecisionLevel,
                           plotPrecisionLevel = PlotPrecisionLevel.VeryHigh,
-                      )
-                  )
+                      ),
+                  ),
           )
           .toSettings(model)
     }
@@ -169,7 +169,7 @@ class PlotSettingsPreviewPayloadTest {
                             current = PlaceablePlotCounts(0, 2),
                             proposed = PlaceablePlotCounts(0, 0),
                         ),
-                )
+                ),
         )
 
     fun expectedResponse(
@@ -209,8 +209,8 @@ class PlotSettingsPreviewPayloadTest {
                                 baselineProposed,
                             ),
                         ),
-                )
-            )
+                ),
+            ),
         )
 
     assertEquals(

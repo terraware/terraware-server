@@ -177,7 +177,7 @@ fun GeometryFactory.createRectangle(
           Coordinate(east, north),
           Coordinate(west, north),
           Coordinate(west, south),
-      )
+      ),
   )
 }
 
@@ -428,7 +428,7 @@ fun Geometry.bufferMeters(distanceMeters: Double): Geometry {
             PARAMETER["latitude_of_center",${center.y}],
             PARAMETER["longitude_of_center",${center.x}], UNIT["metre",1]]
           """
-              .trimIndent()
+              .trimIndent(),
       )
   val projected = JTS.transform(this, CRS.findMathTransform(sourceCrs, localCrs))
   val buffered = projected.buffer(distanceMeters)

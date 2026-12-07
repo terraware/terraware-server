@@ -32,7 +32,7 @@ class NullMessageField(
                   } else {
                     searchValue
                   }
-                }
+                },
         )
 
     return original.getConditions(fieldNodeWithNull)

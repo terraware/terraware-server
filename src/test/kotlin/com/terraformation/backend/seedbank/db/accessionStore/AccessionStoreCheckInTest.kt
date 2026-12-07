@@ -34,7 +34,7 @@ internal class AccessionStoreCheckInTest : AccessionStoreTest() {
                 reason = "Accession has been checked in",
                 updatedBy = user.userId,
                 updatedTime = clock.instant(),
-            )
+            ),
         ),
         historyRecords,
     )

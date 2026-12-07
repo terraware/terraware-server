@@ -46,7 +46,7 @@ class ProjectAcceleratorDetailsController(
   fun listProjectAcceleratorDetails(): ListProjectAcceleratorDetailsResponsePayload {
     val models = projectAcceleratorDetailsService.fetchAllParticipantProjectDetails()
     return ListProjectAcceleratorDetailsResponsePayload(
-        models.map { ProjectAcceleratorDetailsPayload(it) }
+        models.map { ProjectAcceleratorDetailsPayload(it) },
     )
   }
 
@@ -57,7 +57,7 @@ class ProjectAcceleratorDetailsController(
       summary = "Gets the accelerator-related details for a project.",
   )
   fun getProjectAcceleratorDetails(
-      @PathVariable projectId: ProjectId
+      @PathVariable projectId: ProjectId,
   ): GetProjectAcceleratorDetailsResponsePayload {
     val model = projectAcceleratorDetailsService.fetchOneById(projectId)
 
@@ -128,7 +128,7 @@ data class ProjectAcceleratorDetailsPayload(
     val whatNeedsToBeTrue: String?,
 ) {
   constructor(
-      model: ProjectAcceleratorDetailsModel
+      model: ProjectAcceleratorDetailsModel,
   ) : this(
       accumulationRate = model.accumulationRate,
       annualCarbon = model.annualCarbon,
@@ -185,7 +185,7 @@ data class IndicatorProgressPayload(
     val progress: BigDecimal,
 ) {
   constructor(
-      model: IndicatorProgressModel
+      model: IndicatorProgressModel,
   ) : this(
       indicator = model.indicator,
       progress = model.progress,
@@ -215,7 +215,7 @@ data class UpdateProjectAcceleratorDetailsRequestPayload(
     @Schema(
         description =
             "Path on Dropbox to use for sensitive document storage. Ignored if the user does not " +
-                "have permission to update project document settings."
+                "have permission to update project document settings.",
     )
     val dropboxFolderPath: String?,
     val failureRisk: String?,
@@ -224,7 +224,7 @@ data class UpdateProjectAcceleratorDetailsRequestPayload(
     @Schema(
         description =
             "URL of Google Drive folder to use for non-sensitive document storage. Ignored if " +
-                "the user does not have permission to update project document settings."
+                "the user does not have permission to update project document settings.",
     )
     val googleFolderUrl: URI?,
     val hubSpotUrl: URI?,

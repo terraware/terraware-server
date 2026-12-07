@@ -47,7 +47,7 @@ class BatchWithdrawalsTable(private val tables: SearchTables) : SearchTable() {
                   .from(BATCHES)
                   .leftJoin(PROJECTS)
                   .on(BATCHES.PROJECT_ID.eq(PROJECTS.ID))
-                  .where(BATCHES.ID.eq(table.column(BATCH_WITHDRAWALS.DESTINATION_BATCH_ID)))
+                  .where(BATCHES.ID.eq(table.column(BATCH_WITHDRAWALS.DESTINATION_BATCH_ID))),
           )
         },
         integerField(

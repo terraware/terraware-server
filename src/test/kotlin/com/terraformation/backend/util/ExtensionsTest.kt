@@ -63,9 +63,9 @@ class ExtensionsTest {
                           CoordinateXY(374817.2842, 661326.4376),
                           CoordinateXY(373926.8137, 661328.268),
                           CoordinateXY(373929.1743, 662471.6669),
-                      )
-                  )
-              )
+                      ),
+                  ),
+              ),
           )
 
       assertEquals(BigDecimal("101.858"), geometry.calculateAreaHectares())
@@ -84,9 +84,9 @@ class ExtensionsTest {
                           CoordinateXY(-76.12762679270281, 5.979015683955292),
                           CoordinateXY(-76.13567116598097, 5.979015684419131),
                           CoordinateXY(-76.13567116641384, 5.989357251936355),
-                      )
-                  )
-              )
+                      ),
+                  ),
+              ),
           )
 
       assertEquals(BigDecimal("101.858"), geometry.calculateAreaHectares())
@@ -105,7 +105,7 @@ class ExtensionsTest {
                           CoordinateXY(-76.12762679270281, 5.979015683955292),
                           CoordinateXY(-76.13567116598097, 5.979015684419131),
                           CoordinateXY(-76.13567116641384, 5.989357251936355),
-                      )
+                      ),
                   ),
                   factory.createPolygon(
                       arrayOf(
@@ -114,9 +114,9 @@ class ExtensionsTest {
                           CoordinateXY(-77.12762679270281, 5.979015683955292),
                           CoordinateXY(-77.13567116598097, 5.979015684419131),
                           CoordinateXY(-77.13567116641384, 5.989357251936355),
-                      )
+                      ),
                   ),
-              )
+              ),
           )
 
       assertEquals(BigDecimal("203.715"), geometry.calculateAreaHectares())
@@ -153,9 +153,9 @@ class ExtensionsTest {
                           CoordinateXY(-8474488.649864046, 666792.2716823813),
                           CoordinateXY(-8475384.145401122, 666792.2717342979),
                           CoordinateXY(-8475384.145449309, 667949.7974625841),
-                      )
-                  )
-              )
+                      ),
+                  ),
+              ),
           )
 
       assertEquals(BigDecimal("101.858"), geometry.calculateAreaHectares())
@@ -186,7 +186,7 @@ class ExtensionsTest {
                   CoordinateXY(0.0, 1.0),
                   CoordinateXY(1.0, 1.0),
                   CoordinateXY(0.0, 0.0),
-              )
+              ),
           )
       val polygon2 =
           factory.createPolygon(
@@ -195,11 +195,11 @@ class ExtensionsTest {
                   CoordinateXY(10.0, 1.0),
                   CoordinateXY(11.0, 1.0),
                   CoordinateXY(10.0, 0.0),
-              )
+              ),
           )
       val geometryCollection =
           factory.createGeometryCollection(
-              arrayOf(polygon1, polygon2, factory.createPoint(CoordinateXY(20.0, 0.0)))
+              arrayOf(polygon1, polygon2, factory.createPoint(CoordinateXY(20.0, 0.0))),
           )
 
       assertEquals(

@@ -155,7 +155,7 @@ class BatchImporter(
             readyQuantity = readyQuantity,
             speciesId = speciesId,
             subLocationIds = subLocationNames.mapNotNull { subLocationIds[it] }.toSet(),
-        )
+        ),
     )
   }
 

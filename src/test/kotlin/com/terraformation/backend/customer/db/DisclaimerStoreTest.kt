@@ -63,7 +63,7 @@ internal class DisclaimerStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   content = "New Disclaimer",
                   effectiveOn = Instant.ofEpochSecond(6000),
               ),
-          )
+          ),
       )
     }
 
@@ -144,7 +144,7 @@ internal class DisclaimerStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   disclaimerId = disclaimerId2,
                   acceptedOn = Instant.ofEpochSecond(6001),
               ),
-          )
+          ),
       )
     }
 
@@ -452,7 +452,7 @@ internal class DisclaimerStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   disclaimerId = disclaimerId,
                   acceptedOn = Instant.ofEpochSecond(6001),
               ),
-          )
+          ),
       )
     }
 
@@ -478,7 +478,7 @@ internal class DisclaimerStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               userId = funderUserId,
               disclaimerId = disclaimerId,
               acceptedOn = Instant.ofEpochSecond(3000),
-          )
+          ),
       )
     }
 

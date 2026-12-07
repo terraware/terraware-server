@@ -45,7 +45,7 @@ class VariableManifestStore(
           )
 
   fun fetchVariableManifestByDocumentTemplate(
-      documentTemplateId: DocumentTemplateId
+      documentTemplateId: DocumentTemplateId,
   ): VariableManifestsRow? =
       dslContext
           .selectFrom(VARIABLE_MANIFESTS)
@@ -59,7 +59,7 @@ class VariableManifestStore(
 
     if (!documentTemplatesDao.existsById(newVariableManifestModel.documentTemplateId)) {
       throw IllegalArgumentException(
-          "Document Template ${newVariableManifestModel.documentTemplateId} does not exist"
+          "Document Template ${newVariableManifestModel.documentTemplateId} does not exist",
       )
     }
 
@@ -79,7 +79,7 @@ class VariableManifestStore(
   }
 
   fun addVariableToManifestEntries(
-      variableManifestEntriesRow: VariableManifestEntriesRow
+      variableManifestEntriesRow: VariableManifestEntriesRow,
   ): VariableManifestEntryId {
     variableManifestEntriesDao.insert(variableManifestEntriesRow)
     return variableManifestEntriesRow.variableManifestEntryId

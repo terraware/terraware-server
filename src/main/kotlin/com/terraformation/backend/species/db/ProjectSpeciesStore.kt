@@ -167,7 +167,7 @@ class ProjectSpeciesStore(
     val numProjects = dslContext.fetchCount(PROJECTS, PROJECTS.ORGANIZATION_ID.eq(organizationId))
     if (numProjects > 1) {
       log.info(
-          "Organization $organizationId has $numProjects projects; not recalculating nativities"
+          "Organization $organizationId has $numProjects projects; not recalculating nativities",
       )
       return
     }
@@ -257,7 +257,7 @@ class ProjectSpeciesStore(
                 .aggregate { _, accumulator, element, _ ->
                   accumulator?.let { it + setOfNotNull(element.projectId) }
                       ?: setOfNotNull(element.projectId)
-                }
+                },
         )
     val now = clock.instant()
     val userId = currentUser().userId
@@ -325,7 +325,7 @@ class ProjectSpeciesStore(
                   ORGANIZATION_ID.eq(organizationId),
                   PENDING_NATIVITY_ID.isNotNull,
                   projectIds?.let { PROJECT_ID.`in`(it) },
-              )
+              ),
           )
           .execute()
     }
@@ -348,7 +348,7 @@ class ProjectSpeciesStore(
                     PROJECT_SPECIES.PROJECT_ID,
                     PROJECT_SPECIES.SPECIES_ID,
                 )
-                .`in`(rows)
+                .`in`(rows),
         )
         .execute()
   }
@@ -385,7 +385,7 @@ class ProjectSpeciesStore(
             .union(
                 DSL.select(PROJECTS.ORGANIZATION_ID)
                     .from(PROJECTS)
-                    .where(PROJECTS.ID.`in`(projectIds))
+                    .where(PROJECTS.ID.`in`(projectIds)),
             )
             .fetch { it.value1() }
 
@@ -447,7 +447,7 @@ class ProjectSpeciesStore(
   }
 
   private fun calculateNativities(
-      speciesIdsByProject: Map<ProjectId, Collection<SpeciesId>>
+      speciesIdsByProject: Map<ProjectId, Collection<SpeciesId>>,
   ): Map<Pair<SpeciesId, ProjectId>, SourcedSpeciesNativity> {
     val locationsByProjectId = getProjectLocations(speciesIdsByProject.keys)
 
@@ -631,9 +631,9 @@ class ProjectSpeciesStore(
             DSL.field(
                     DSL.selectCount()
                         .from(PROJECTS)
-                        .where(PROJECTS.ORGANIZATION_ID.eq(ORGANIZATIONS.ID))
+                        .where(PROJECTS.ORGANIZATION_ID.eq(ORGANIZATIONS.ID)),
                 )
-                .eq(1)
+                .eq(1),
         )
         .where(PROJECTS.ID.`in`(projectIds))
         .fetchMap(PROJECTS.ID.asNonNullable()) { ProjectLocation(it.value2(), it.value3()) }

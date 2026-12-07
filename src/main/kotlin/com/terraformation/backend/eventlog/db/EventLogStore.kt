@@ -55,7 +55,7 @@ class EventLogStore(
   }
 
   inline fun <reified T : PersistentEvent> fetchByOrganizationId(
-      organizationId: OrganizationId
+      organizationId: OrganizationId,
   ): List<EventLogEntry<T>> {
     return fetchByOrganizationId(organizationId, listOf(T::class))
   }
@@ -68,7 +68,7 @@ class EventLogStore(
   }
 
   inline fun <reified T : PersistentEvent> fetchByProjectId(
-      projectId: ProjectId
+      projectId: ProjectId,
   ): List<EventLogEntry<T>> {
     return fetchByProjectId(projectId, listOf(T::class))
   }
@@ -94,7 +94,7 @@ class EventLogStore(
             listOfNotNull(
                 idCondition,
                 if (classConditions.isNotEmpty()) DSL.or(classConditions) else null,
-            )
+            ),
         )
 
     return fetchByCondition(condition, requestedConcreteClasses)
@@ -122,7 +122,7 @@ class EventLogStore(
           listOfNotNull(
               payloadField(id.eventLogPropertyName, SQLDataType.BIGINT).eq(id.value),
               sinceEventLogId?.let { EVENT_LOG.ID.gt(it) },
-          )
+          ),
       )
     }
 
@@ -131,7 +131,7 @@ class EventLogStore(
             listOfNotNull(
                 DSL.or(idConditions),
                 if (classConditions.isNotEmpty()) DSL.or(classConditions) else null,
-            )
+            ),
         )
 
     return fetchByCondition(condition, requestedConcreteClasses)
@@ -152,7 +152,7 @@ class EventLogStore(
                 idCondition,
                 if (classConditions.isNotEmpty()) DSL.or(classConditions) else null,
                 beforeEventLogId?.let { EVENT_LOG.ID.lt(it) },
-            )
+            ),
         )
 
     return fetchLastByCondition(condition, requestedConcreteClasses)
@@ -192,13 +192,13 @@ class EventLogStore(
   }
 
   private fun getLikeConditions(
-      requestedConcreteClasses: List<KClass<out PersistentEvent>>
+      requestedConcreteClasses: List<KClass<out PersistentEvent>>,
   ): List<Condition> = requestedConcreteClasses.map {
     EVENT_LOG.EVENT_CLASS.like(it.java.name.substringBeforeLast('V') + "V%")
   }
 
   private fun <T : PersistentEvent> getConcreteClasses(
-      requestedClasses: Collection<KClass<out T>>
+      requestedClasses: Collection<KClass<out T>>,
   ): List<KClass<out T>> {
     val requestedConcreteClasses = requestedClasses.flatMap { requestedClass ->
       if (requestedClass.isSealed) {
@@ -278,7 +278,7 @@ class EventLogStore(
     if (requestedClasses != null && requestedClasses.none { it.isInstance(eventObject) }) {
       val requestedClassNames = requestedClasses.joinToString()
       throw IllegalStateException(
-          "Event class $className is not on requested list: $requestedClassNames"
+          "Event class $className is not on requested list: $requestedClassNames",
       )
     }
 
@@ -343,7 +343,7 @@ class EventLogStore(
     require(ids.isNotEmpty()) { "No IDs specified" }
 
     return DSL.and(
-        ids.map { payloadField(it.eventLogPropertyName, SQLDataType.BIGINT).eq(it.value) }
+        ids.map { payloadField(it.eventLogPropertyName, SQLDataType.BIGINT).eq(it.value) },
     )
   }
 

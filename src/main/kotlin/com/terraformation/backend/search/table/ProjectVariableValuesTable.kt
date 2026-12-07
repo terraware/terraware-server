@@ -31,14 +31,14 @@ class ProjectVariableValuesTable(tables: SearchTables) : SearchTable() {
                     .from(VARIABLE_SELECT_OPTION_VALUES)
                     .where(
                         VARIABLE_SELECT_OPTION_VALUES.VARIABLE_VALUE_ID.eq(
-                            thisTable.column(PROJECT_VARIABLE_VALUES.VARIABLE_VALUE_ID)
-                        )
+                            thisTable.column(PROJECT_VARIABLE_VALUES.VARIABLE_VALUE_ID),
+                        ),
                     )
                     .and(
                         VARIABLE_SELECT_OPTION_VALUES.OPTION_ID.eq(
-                            otherTable.column(VARIABLE_SELECT_OPTIONS.ID)
-                        )
-                    )
+                            otherTable.column(VARIABLE_SELECT_OPTIONS.ID),
+                        ),
+                    ),
             )
           },
       )
@@ -68,7 +68,7 @@ class ProjectVariableValuesTable(tables: SearchTables) : SearchTable() {
           DSL.selectOne()
               .from(PROJECTS)
               .where(table.column(PROJECT_VARIABLE_VALUES.PROJECT_ID).eq(PROJECTS.ID))
-              .and(PROJECTS.ORGANIZATION_ID.`in`(currentUser().organizationRoles.keys))
+              .and(PROJECTS.ORGANIZATION_ID.`in`(currentUser().organizationRoles.keys)),
       )
     }
   }

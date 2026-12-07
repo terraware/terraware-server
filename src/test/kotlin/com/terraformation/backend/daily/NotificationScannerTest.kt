@@ -86,7 +86,7 @@ class NotificationScannerTest : DatabaseTest(), RunsAsUser {
     facilitiesDao.update(
         facilitiesDao
             .fetchOneById(facilityId)!!
-            .copy(nextNotificationTime = Instant.EPOCH + increment)
+            .copy(nextNotificationTime = Instant.EPOCH + increment),
     )
 
     scanner.sendNotifications()
@@ -147,7 +147,7 @@ class NotificationScannerTest : DatabaseTest(), RunsAsUser {
     facilitiesDao.update(
         facilitiesDao
             .fetchOneById(facilityId)!!
-            .copy(lastNotificationDate = null, timeZone = earlierTimeZone)
+            .copy(lastNotificationDate = null, timeZone = earlierTimeZone),
     )
 
     scanner.sendNotifications()

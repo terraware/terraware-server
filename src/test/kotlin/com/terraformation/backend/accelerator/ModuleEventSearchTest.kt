@@ -84,8 +84,8 @@ class ModuleEventSearchTest : DatabaseTest(), RunsAsUser {
                     "meetingUrl" to "https://meet.google.com",
                     "slidesUrl" to "https://slides.google.com",
                     "recordingUrl" to "https://recording.google.com",
-                )
-            )
+                ),
+            ),
         )
 
     val actual =
@@ -332,8 +332,8 @@ class ModuleEventSearchTest : DatabaseTest(), RunsAsUser {
                             mapOf("id" to "$event2"),
                             mapOf("id" to "$event3"),
                         ),
-                )
-            )
+                ),
+            ),
         )
     val projectActual =
         searchService.search(

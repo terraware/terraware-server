@@ -94,9 +94,9 @@ class EmailNotificationSettingsStore(private val dslContext: DSLContext) {
                           .where(USER_EMAIL_NOTIFICATION_CATEGORIES.USER_ID.eq(userId))
                           .and(
                               USER_EMAIL_NOTIFICATION_CATEGORIES.EMAIL_NOTIFICATION_CATEGORY_ID
-                                  .`in`(categories)
-                          )
-                  )
+                                  .`in`(categories),
+                          ),
+                  ),
               )
         } else {
           DSL.trueCondition()
@@ -139,7 +139,7 @@ class EmailNotificationSettingsStore(private val dslContext: DSLContext) {
             .leftJoin(APPLICATIONS)
             .on(PROJECTS.ID.eq(APPLICATIONS.PROJECT_ID))
             .where(ORGANIZATION_USERS.USER_ID.eq(userId))
-            .and(PROJECTS.PHASE_ID.isNotNull.or(APPLICATIONS.ID.isNotNull))
+            .and(PROJECTS.PHASE_ID.isNotNull.or(APPLICATIONS.ID.isNotNull)),
     )
   }
 }

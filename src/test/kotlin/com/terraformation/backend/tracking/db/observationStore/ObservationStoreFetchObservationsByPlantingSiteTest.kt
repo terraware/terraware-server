@@ -100,7 +100,7 @@ class ObservationStoreFetchObservationsByPlantingSiteTest : BaseObservationStore
                 plantingSiteId = plantingSiteId,
                 startDate = startDate3,
                 state = ObservationState.Upcoming,
-            )
+            ),
         ),
         store.fetchObservationsByPlantingSite(plantingSiteId, isAdHoc = true),
         "Ad-hoc observations",

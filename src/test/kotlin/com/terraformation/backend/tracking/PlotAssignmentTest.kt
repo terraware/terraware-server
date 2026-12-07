@@ -180,9 +180,9 @@ class PlotAssignmentTest : DatabaseTest(), RunsAsUser {
                     numConfigured = 8,
                     stratumId = smallStratum.id,
                     stratumName = smallStratum.name,
-                )
+                ),
             ),
-        )
+        ),
     )
   }
 
@@ -211,7 +211,7 @@ class PlotAssignmentTest : DatabaseTest(), RunsAsUser {
     observationService.startObservation(observationId)
 
     eventPublisher.assertEventPublished(
-        ObservationNotStartedEvent(observationId, ObservationType.Monitoring, plantingSite.id)
+        ObservationNotStartedEvent(observationId, ObservationType.Monitoring, plantingSite.id),
     )
     assertEquals(
         emptyList<Any>(),
@@ -272,7 +272,7 @@ class PlotAssignmentTest : DatabaseTest(), RunsAsUser {
       assertEquals(substratum1.fullName, plot.substratumName, "Plot in unexpected substratum")
       if (!plot.boundary.nearlyCoveredBy(substratum1.boundary)) {
         fail(
-            "Plot boundary ${plot.boundary} not within substratum boundary ${substratum1.boundary}"
+            "Plot boundary ${plot.boundary} not within substratum boundary ${substratum1.boundary}",
         )
       }
     }

@@ -717,7 +717,9 @@ abstract class ObservationScenarioTest : DatabaseTest(), RunsAsUser {
                         MONITORING_PLOTS.SUBSTRATUM_ID,
                     )
                     .from(MONITORING_PLOTS)
-                    .where(MONITORING_PLOTS.PLOT_NUMBER.`in`(observedPlotNames.map { it.toLong() }))
+                    .where(
+                        MONITORING_PLOTS.PLOT_NUMBER.`in`(observedPlotNames.map { it.toLong() }),
+                    ),
             )
             .execute()
       }
@@ -928,7 +930,7 @@ abstract class ObservationScenarioTest : DatabaseTest(), RunsAsUser {
                       MONITORING_PLOTS.SUBSTRATUM_ID,
                   )
                   .from(MONITORING_PLOTS)
-                  .where(MONITORING_PLOTS.PLOT_NUMBER.`in`(observedPlotNames.map { it.toLong() }))
+                  .where(MONITORING_PLOTS.PLOT_NUMBER.`in`(observedPlotNames.map { it.toLong() })),
           )
           .execute()
     }

@@ -74,7 +74,7 @@ internal val observationPlotCoordinatesMultiset =
                 .from(OBSERVED_PLOT_COORDINATES)
                 .where(OBSERVED_PLOT_COORDINATES.OBSERVATION_ID.eq(OBSERVATIONS.ID))
                 .and(OBSERVED_PLOT_COORDINATES.MONITORING_PLOT_ID.eq(MONITORING_PLOTS.ID))
-                .orderBy(OBSERVED_PLOT_COORDINATES.POSITION_ID)
+                .orderBy(OBSERVED_PLOT_COORDINATES.POSITION_ID),
         )
         .convertFrom { result ->
           result.map { record ->
@@ -105,7 +105,7 @@ internal val observationMediaMultiset =
                 .on(OBSERVATION_MEDIA_FILES.FILE_ID.eq(FILES.ID))
                 .where(OBSERVATION_MEDIA_FILES.OBSERVATION_ID.eq(OBSERVATIONS.ID))
                 .and(OBSERVATION_MEDIA_FILES.MONITORING_PLOT_ID.eq(MONITORING_PLOTS.ID))
-                .orderBy(OBSERVATION_MEDIA_FILES.FILE_ID)
+                .orderBy(OBSERVATION_MEDIA_FILES.FILE_ID),
         )
         .convertFrom { result ->
           result.map { record ->
@@ -132,22 +132,22 @@ internal fun plotHasCompletedObservations(
                     .from(OBSERVATION_PLOTS)
                     .where(
                         OBSERVATION_PLOTS.MONITORING_PLOT_ID.eq(monitoringPlotIdField)
-                            .and(OBSERVATION_PLOTS.COMPLETED_TIME.isNotNull)
+                            .and(OBSERVATION_PLOTS.COMPLETED_TIME.isNotNull),
                     )
                     .and(OBSERVATION_PLOTS.COMPLETED_TIME.le(OBSERVATIONS.COMPLETED_TIME))
                     .and(
                         OBSERVATION_PLOTS.observations.OBSERVATION_TYPE_ID.eq(
-                            ObservationType.Monitoring
-                        )
+                            ObservationType.Monitoring,
+                        ),
                     )
                     .orderBy(
                         OBSERVATION_PLOTS.COMPLETED_TIME.desc(),
                         OBSERVATION_PLOTS.OBSERVATION_ID.desc(),
                     )
                     .limit(1)
-                    .asTable("most_recent")
+                    .asTable("most_recent"),
             )
-            .where(DSL.field("most_recent.IS_PERMANENT", Boolean::class.java).eq(isPermanent))
+            .where(DSL.field("most_recent.IS_PERMANENT", Boolean::class.java).eq(isPermanent)),
     )
 
 /**
@@ -238,7 +238,7 @@ private fun biomassSpeciesTotalsQuery(
       .where(
           totals
               .field("observation_id", OBSERVED_SITE_SPECIES_TOTALS.OBSERVATION_ID.dataType)!!
-              .eq(observationIdField)
+              .eq(observationIdField),
       )
       .and(scopeCondition)
       .and(totals.field("biomass_species_id")!!.isNotNull)
@@ -251,13 +251,13 @@ internal val monitoringPlotConditionsMultiset =
             DSL.select(OBSERVATION_PLOT_CONDITIONS.CONDITION_ID)
                 .from(OBSERVATION_PLOT_CONDITIONS)
                 .where(
-                    OBSERVATION_PLOT_CONDITIONS.OBSERVATION_ID.eq(OBSERVATION_PLOTS.OBSERVATION_ID)
+                    OBSERVATION_PLOT_CONDITIONS.OBSERVATION_ID.eq(OBSERVATION_PLOTS.OBSERVATION_ID),
                 )
                 .and(
                     OBSERVATION_PLOT_CONDITIONS.MONITORING_PLOT_ID.eq(
-                        OBSERVATION_PLOTS.MONITORING_PLOT_ID
-                    )
-                )
+                        OBSERVATION_PLOTS.MONITORING_PLOT_ID,
+                    ),
+                ),
         )
         .convertFrom { results ->
           results.map { record -> record[OBSERVATION_PLOT_CONDITIONS.CONDITION_ID]!! }.toSet()
@@ -268,7 +268,7 @@ internal val monitoringPlotOverlappedByMultiset =
             DSL.select(MONITORING_PLOT_OVERLAPS.MONITORING_PLOT_ID)
                 .from(MONITORING_PLOT_OVERLAPS)
                 .where(MONITORING_PLOT_OVERLAPS.OVERLAPS_PLOT_ID.eq(MONITORING_PLOTS.ID))
-                .orderBy(MONITORING_PLOT_OVERLAPS.MONITORING_PLOT_ID)
+                .orderBy(MONITORING_PLOT_OVERLAPS.MONITORING_PLOT_ID),
         )
         .convertFrom { results ->
           results.map { record -> record[MONITORING_PLOT_OVERLAPS.MONITORING_PLOT_ID]!! }.toSet()
@@ -279,7 +279,7 @@ internal val monitoringPlotOverlapsMultiset =
             DSL.select(MONITORING_PLOT_OVERLAPS.OVERLAPS_PLOT_ID)
                 .from(MONITORING_PLOT_OVERLAPS)
                 .where(MONITORING_PLOT_OVERLAPS.MONITORING_PLOT_ID.eq(MONITORING_PLOTS.ID))
-                .orderBy(MONITORING_PLOT_OVERLAPS.OVERLAPS_PLOT_ID)
+                .orderBy(MONITORING_PLOT_OVERLAPS.OVERLAPS_PLOT_ID),
         )
         .convertFrom { results ->
           results.map { record -> record[MONITORING_PLOT_OVERLAPS.OVERLAPS_PLOT_ID]!! }.toSet()
@@ -306,7 +306,7 @@ internal val monitoringPlotSpeciesMultiset = run {
                     SURVIVAL_RATE,
                     DSL.`when`(
                         PLOT_T0_DENSITIES.PLOT_DENSITY.isNotNull.or(
-                            STRATUM_T0_TEMP_DENSITIES.STRATUM_DENSITY.isNotNull
+                            STRATUM_T0_TEMP_DENSITIES.STRATUM_DENSITY.isNotNull,
                         ),
                         DSL.inline(BigDecimal.ZERO),
                     ),
@@ -327,8 +327,8 @@ internal val monitoringPlotSpeciesMultiset = run {
             .from(
                 plotTotals.where(
                     OBSERVATION_ID.eq(OBSERVATIONS.ID)
-                        .and(MONITORING_PLOT_ID.eq(MONITORING_PLOTS.ID))
-                )
+                        .and(MONITORING_PLOT_ID.eq(MONITORING_PLOTS.ID)),
+                ),
             )
             // full outer join because we want survival rate to be 0 if a species wasn't
             // observed but has t0 density data set
@@ -336,24 +336,24 @@ internal val monitoringPlotSpeciesMultiset = run {
             .on(
                 PLOT_T0_DENSITIES.MONITORING_PLOT_ID.eq(MONITORING_PLOT_ID)
                     .and(PLOT_T0_DENSITIES.SPECIES_ID.eq(SPECIES_ID))
-                    .and(OBSERVATION_PLOTS.IS_PERMANENT.eq(true))
+                    .and(OBSERVATION_PLOTS.IS_PERMANENT.eq(true)),
             )
             .fullOuterJoin(STRATUM_T0_TEMP_DENSITIES)
             .on(
                 STRATUM_T0_TEMP_DENSITIES.STRATUM_ID.eq(
                         OBSERVATION_PLOTS.monitoringPlotHistories.substratumHistories
                             .stratumHistories
-                            .STRATUM_ID
+                            .STRATUM_ID,
                     )
                     .and(STRATUM_T0_TEMP_DENSITIES.SPECIES_ID.eq(SPECIES_ID))
                     .and(OBSERVATION_PLOTS.IS_PERMANENT.eq(false))
-                    .and(MONITORING_PLOTS.IS_AD_HOC.eq(false))
+                    .and(MONITORING_PLOTS.IS_AD_HOC.eq(false)),
             )
             .where(
                 MONITORING_PLOT_ID.isNotNull
                     .or(
                         OBSERVATION_PLOTS.IS_PERMANENT.eq(true)
-                            .and(PLOT_T0_DENSITIES.MONITORING_PLOT_ID.eq(MONITORING_PLOTS.ID))
+                            .and(PLOT_T0_DENSITIES.MONITORING_PLOT_ID.eq(MONITORING_PLOTS.ID)),
                     )
                     .or(
                         MONITORING_PLOT_ID.isNull
@@ -363,10 +363,10 @@ internal val monitoringPlotSpeciesMultiset = run {
                                 STRATUM_T0_TEMP_DENSITIES.STRATUM_ID.eq(
                                     OBSERVATION_PLOTS.monitoringPlotHistories.substratumHistories
                                         .stratumHistories
-                                        .STRATUM_ID
-                                )
-                            )
-                    )
+                                        .STRATUM_ID,
+                                ),
+                            ),
+                    ),
             )
             .and(OBSERVATION_PLOTS.STATUS_ID.eq(ObservationPlotStatus.Completed))
             .orderBy(SPECIES_ID, SPECIES_NAME),
@@ -392,7 +392,7 @@ internal val recordedPlantsMultiset =
                 .from(RECORDED_PLANTS)
                 .where(RECORDED_PLANTS.OBSERVATION_ID.eq(OBSERVATIONS.ID))
                 .and(RECORDED_PLANTS.MONITORING_PLOT_ID.eq(MONITORING_PLOTS.ID))
-                .orderBy(RECORDED_PLANTS.ID)
+                .orderBy(RECORDED_PLANTS.ID),
         )
         .convertFrom { results ->
           results.map { record ->
@@ -439,8 +439,8 @@ internal fun substratumSpeciesMultiset(): Field<List<ObservationSpeciesResultsMo
             .join(STRATUM_T0_TEMP_DENSITIES)
             .on(
                 STRATUM_T0_TEMP_DENSITIES.STRATUM_ID.eq(
-                    substratumHistories.stratumHistories.STRATUM_ID
-                )
+                    substratumHistories.stratumHistories.STRATUM_ID,
+                ),
             )
             .where(plotHasCompletedObservations(MONITORING_PLOT_ID, false))
             .and(observationIdForPlot(MONITORING_PLOT_ID, OBSERVATIONS.ID, false).isNotNull)
@@ -506,12 +506,12 @@ internal fun substratumSpeciesMultiset(): Field<List<ObservationSpeciesResultsMo
             .on(
                 tempSubstratumCol
                     .eq(DSL.coalesce(SUBSTRATUM_ID, permSubstratumCol))
-                    .and(tempSpeciesCol.eq(DSL.coalesce(SPECIES_ID, permSpeciesCol)))
+                    .and(tempSpeciesCol.eq(DSL.coalesce(SPECIES_ID, permSpeciesCol))),
             )
             .where(
                 SUBSTRATUM_HISTORY_ID.eq(SUBSTRATUM_HISTORIES.ID)
                     .or(permSubstratumCol.eq(SUBSTRATUM_HISTORIES.SUBSTRATUM_ID))
-                    .or(tempSubstratumCol.eq(SUBSTRATUM_HISTORIES.SUBSTRATUM_ID))
+                    .or(tempSubstratumCol.eq(SUBSTRATUM_HISTORIES.SUBSTRATUM_ID)),
             )
             .orderBy(SPECIES_ID, SPECIES_NAME),
         substratumTotals,
@@ -557,8 +557,8 @@ internal fun stratumSpeciesMultiset(): Field<List<ObservationSpeciesResultsModel
             .join(STRATUM_T0_TEMP_DENSITIES)
             .on(
                 STRATUM_T0_TEMP_DENSITIES.STRATUM_ID.eq(
-                    substratumHistories.stratumHistories.STRATUM_ID
-                )
+                    substratumHistories.stratumHistories.STRATUM_ID,
+                ),
             )
             .where(plotHasCompletedObservations(MONITORING_PLOT_ID, false))
             .and(observationIdForPlot(MONITORING_PLOT_ID, OBSERVATIONS.ID, false).isNotNull)
@@ -605,16 +605,16 @@ internal fun stratumSpeciesMultiset(): Field<List<ObservationSpeciesResultsModel
                 .on(SUBSTRATUM_ID.eq(SUBSTRATA.ID))
                 .where(
                     SUBSTRATA.STRATUM_ID.eq(stratumTotals.STRATUM_ID)
-                        .and(SPECIES_ID.eq(stratumTotals.SPECIES_ID))
+                        .and(SPECIES_ID.eq(stratumTotals.SPECIES_ID)),
                 )
                 .and(
                     OBSERVATION_ID.eq(
                         latestObservationForSubstratumField(
                             stratumTotals.OBSERVATION_ID,
                             SUBSTRATUM_ID,
-                        )
-                    )
-                )
+                        ),
+                    ),
+                ),
         )
       }
 
@@ -649,12 +649,12 @@ internal fun stratumSpeciesMultiset(): Field<List<ObservationSpeciesResultsModel
             .on(
                 tempStratumCol
                     .eq(DSL.coalesce(STRATUM_ID, permStratumCol))
-                    .and(tempSpeciesCol.eq(DSL.coalesce(SPECIES_ID, permSpeciesCol)))
+                    .and(tempSpeciesCol.eq(DSL.coalesce(SPECIES_ID, permSpeciesCol))),
             )
             .where(
                 STRATUM_HISTORY_ID.eq(STRATUM_HISTORIES.ID)
                     .or(permStratumCol.eq(STRATUM_HISTORIES.STRATUM_ID))
-                    .or(tempStratumCol.eq(STRATUM_HISTORIES.STRATUM_ID))
+                    .or(tempStratumCol.eq(STRATUM_HISTORIES.STRATUM_ID)),
             )
             .orderBy(SPECIES_ID, SPECIES_NAME),
         stratumTotals,
@@ -671,9 +671,9 @@ internal val stratumPlantingCompletedField =
                 .where(SUBSTRATA.STRATUM_ID.eq(STRATUM_HISTORIES.STRATUM_ID))
                 .and(
                     SUBSTRATA.PLANTING_COMPLETED_TIME.gt(OBSERVATIONS.COMPLETED_TIME)
-                        .or(SUBSTRATA.PLANTING_COMPLETED_TIME.isNull)
-                )
-        )
+                        .or(SUBSTRATA.PLANTING_COMPLETED_TIME.isNull),
+                ),
+        ),
     )
 
 internal fun plantingSiteSpeciesMultiset(): Field<List<ObservationSpeciesResultsModel>> {
@@ -706,8 +706,8 @@ internal fun plantingSiteSpeciesMultiset(): Field<List<ObservationSpeciesResults
             .join(STRATUM_T0_TEMP_DENSITIES)
             .on(
                 STRATUM_T0_TEMP_DENSITIES.STRATUM_ID.eq(
-                    substratumHistories.stratumHistories.STRATUM_ID
-                )
+                    substratumHistories.stratumHistories.STRATUM_ID,
+                ),
             )
             .join(MONITORING_PLOTS)
             .on(MONITORING_PLOT_HISTORIES.MONITORING_PLOT_ID.eq(MONITORING_PLOTS.ID))
@@ -764,20 +764,20 @@ internal fun plantingSiteSpeciesMultiset(): Field<List<ObservationSpeciesResults
                                         .and(CERTAINTY_ID.eq(RecordedSpeciesCertainty.Other))
                                         .and(
                                             siteTotals.CERTAINTY_ID.eq(
-                                                RecordedSpeciesCertainty.Other
-                                            )
-                                        )
-                                )
-                        )
+                                                RecordedSpeciesCertainty.Other,
+                                            ),
+                                        ),
+                                ),
+                        ),
                 )
                 .and(
                     OBSERVATION_ID.eq(
                         latestObservationForSubstratumField(
                             siteTotals.OBSERVATION_ID,
                             SUBSTRATUM_ID,
-                        )
-                    )
-                )
+                        ),
+                    ),
+                ),
         )
       }
 
@@ -812,12 +812,12 @@ internal fun plantingSiteSpeciesMultiset(): Field<List<ObservationSpeciesResults
             .on(
                 tempSiteCol
                     .eq(DSL.coalesce(PLANTING_SITE_ID, permSiteCol))
-                    .and(tempSpeciesCol.eq(DSL.coalesce(SPECIES_ID, permSpeciesCol)))
+                    .and(tempSpeciesCol.eq(DSL.coalesce(SPECIES_ID, permSpeciesCol))),
             )
             .where(
                 PLANTING_SITE_HISTORY_ID.eq(PLANTING_SITE_HISTORIES.ID)
                     .or(permSiteCol.eq(PLANTING_SITE_HISTORIES.PLANTING_SITE_ID))
-                    .or(tempSiteCol.eq(PLANTING_SITE_HISTORIES.PLANTING_SITE_ID))
+                    .or(tempSiteCol.eq(PLANTING_SITE_HISTORIES.PLANTING_SITE_ID)),
             )
             .orderBy(SPECIES_ID, SPECIES_NAME),
         siteTotals,

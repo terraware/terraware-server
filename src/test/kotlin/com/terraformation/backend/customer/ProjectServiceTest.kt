@@ -377,7 +377,7 @@ class ProjectServiceTest : DatabaseTest(), RunsAsUser {
                   modifiedBy = user.userId,
                   modifiedTime = clock.instant,
               ),
-          )
+          ),
       )
     }
   }

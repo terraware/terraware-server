@@ -48,18 +48,18 @@ class ObservationSubstratumResultTable(private val tables: SearchTables) : Searc
                             .where(
                                 MONITORING_PLOT_HISTORIES.ID.eq(
                                     otherTable.column(
-                                        OBSERVATION_PLOT_RESULTS.MONITORING_PLOT_HISTORY_ID
-                                    )
-                                )
+                                        OBSERVATION_PLOT_RESULTS.MONITORING_PLOT_HISTORY_ID,
+                                    ),
+                                ),
                             )
                             .and(
                                 MONITORING_PLOT_HISTORIES.SUBSTRATUM_HISTORY_ID.eq(
                                     thisTable.column(
-                                        OBSERVATION_SUBSTRATUM_RESULTS.SUBSTRATUM_HISTORY_ID
-                                    )
-                                )
-                            )
-                    )
+                                        OBSERVATION_SUBSTRATUM_RESULTS.SUBSTRATUM_HISTORY_ID,
+                                    ),
+                                ),
+                            ),
+                    ),
                 )
           },
       )

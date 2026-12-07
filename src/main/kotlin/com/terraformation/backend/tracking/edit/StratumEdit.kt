@@ -57,7 +57,7 @@ sealed interface StratumEdit {
           this is Update &&
           existingModel.name == desiredModel.name &&
           existingModel.initialPlantingDensity.equalsIgnoreScale(
-              desiredModel.initialPlantingDensity
+              desiredModel.initialPlantingDensity,
           ) &&
           substratumEdits.all { it.isNoOp() }
 

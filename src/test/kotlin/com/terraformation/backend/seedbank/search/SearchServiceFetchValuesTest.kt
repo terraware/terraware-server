@@ -82,10 +82,12 @@ internal class SearchServiceFetchValuesTest : SearchServiceTest() {
   @Test
   fun `enum sort fields sort on localized display names`() {
     accessionsDao.update(
-        accessionsDao.fetchOneById(accessionId1)!!.copy(stateId = AccessionState.AwaitingProcessing)
+        accessionsDao
+            .fetchOneById(accessionId1)!!
+            .copy(stateId = AccessionState.AwaitingProcessing),
     )
     accessionsDao.update(
-        accessionsDao.fetchOneById(accessionId2)!!.copy(stateId = AccessionState.Drying)
+        accessionsDao.fetchOneById(accessionId2)!!.copy(stateId = AccessionState.Drying),
     )
     val sortOrder = listOf(SearchSortField(stateField))
     val englishValues =
@@ -155,7 +157,7 @@ internal class SearchServiceFetchValuesTest : SearchServiceTest() {
             speciesNameField,
             mapOf(
                 rootPrefix to
-                    FieldNode(accessionNumberField, listOf("xyzz"), SearchFilterType.Fuzzy)
+                    FieldNode(accessionNumberField, listOf("xyzz"), SearchFilterType.Fuzzy),
             ),
         )
     assertEquals(listOf(SearchValuesResult("Kousa Dogwood")), values)
@@ -169,7 +171,11 @@ internal class SearchServiceFetchValuesTest : SearchServiceTest() {
             speciesNameField,
             mapOf(
                 rootPrefix to
-                    FieldNode(accessionNumberField, listOf("xyzz"), SearchFilterType.PartialOrFuzzy)
+                    FieldNode(
+                        accessionNumberField,
+                        listOf("xyzz"),
+                        SearchFilterType.PartialOrFuzzy,
+                    ),
             ),
         )
     assertEquals(listOf(SearchValuesResult("Kousa Dogwood")), values)
@@ -185,7 +191,7 @@ internal class SearchServiceFetchValuesTest : SearchServiceTest() {
             stateId = AccessionState.Processing,
             speciesId = speciesId2,
             treesCollectedFrom = 2,
-        )
+        ),
     )
     val values =
         searchService.fetchValues(
@@ -193,7 +199,11 @@ internal class SearchServiceFetchValuesTest : SearchServiceTest() {
             accessionNumberField,
             mapOf(
                 rootPrefix to
-                    FieldNode(accessionNumberField, listOf("abcd"), SearchFilterType.PartialOrFuzzy)
+                    FieldNode(
+                        accessionNumberField,
+                        listOf("abcd"),
+                        SearchFilterType.PartialOrFuzzy,
+                    ),
             ),
         )
     assertEquals(listOf(SearchValuesResult("ABCD"), SearchValuesResult("ZABCDY")), values)
@@ -202,10 +212,10 @@ internal class SearchServiceFetchValuesTest : SearchServiceTest() {
   @Test
   fun `exact-or-fuzzy search of collection site name with value that is an exact substring match`() {
     accessionsDao.update(
-        accessionsDao.fetchOneById(accessionId1)!!.copy(collectionSiteName = "Location 10")
+        accessionsDao.fetchOneById(accessionId1)!!.copy(collectionSiteName = "Location 10"),
     )
     accessionsDao.update(
-        accessionsDao.fetchOneById(accessionId2)!!.copy(collectionSiteName = "Location 11")
+        accessionsDao.fetchOneById(accessionId2)!!.copy(collectionSiteName = "Location 11"),
     )
     insertAccession(
         AccessionsRow(
@@ -214,7 +224,7 @@ internal class SearchServiceFetchValuesTest : SearchServiceTest() {
             speciesId = speciesId2,
             treesCollectedFrom = 2,
             collectionSiteName = "Location 2",
-        )
+        ),
     )
     val values =
         searchService.fetchValues(
@@ -226,7 +236,7 @@ internal class SearchServiceFetchValuesTest : SearchServiceTest() {
                         collectionSiteNameField,
                         listOf("location 1"),
                         SearchFilterType.PartialOrFuzzy,
-                    )
+                    ),
             ),
         )
     assertEquals(
@@ -242,7 +252,7 @@ internal class SearchServiceFetchValuesTest : SearchServiceTest() {
             rootPrefix,
             speciesNameField,
             mapOf(
-                rootPrefix to FieldNode(accessionNumberField, listOf("a"), SearchFilterType.Fuzzy)
+                rootPrefix to FieldNode(accessionNumberField, listOf("a"), SearchFilterType.Fuzzy),
             ),
         )
     assertEquals(listOf(SearchValuesResult("Other Dogwood")), values)
@@ -255,7 +265,7 @@ internal class SearchServiceFetchValuesTest : SearchServiceTest() {
             rootPrefix,
             speciesNameField,
             mapOf(
-                rootPrefix to FieldNode(speciesNameField, listOf("dogwod"), SearchFilterType.Fuzzy)
+                rootPrefix to FieldNode(speciesNameField, listOf("dogwod"), SearchFilterType.Fuzzy),
             ),
         )
     assertEquals(
@@ -271,7 +281,7 @@ internal class SearchServiceFetchValuesTest : SearchServiceTest() {
             rootPrefix,
             stateField,
             mapOf(
-                rootPrefix to FieldNode(speciesNameField, listOf("dogwod"), SearchFilterType.Fuzzy)
+                rootPrefix to FieldNode(speciesNameField, listOf("dogwod"), SearchFilterType.Fuzzy),
             ),
         )
     assertEquals(listOf(SearchValuesResult("In Storage"), SearchValuesResult("Processing")), values)
@@ -299,7 +309,7 @@ internal class SearchServiceFetchValuesTest : SearchServiceTest() {
   @Test
   fun `can filter on computed column value`() {
     accessionsDao.update(
-        accessionsDao.fetchOneById(accessionId1)!!.copy(stateId = AccessionState.UsedUp)
+        accessionsDao.fetchOneById(accessionId1)!!.copy(stateId = AccessionState.UsedUp),
     )
     val values =
         searchService.fetchValues(

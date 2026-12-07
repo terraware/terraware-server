@@ -293,7 +293,7 @@ class SubmissionService(
       val documentId = submissionDocument.id!!
 
       eventPublisher.publishEvent(
-          DeliverableDocumentUploadedEvent(deliverableId, documentId, projectId)
+          DeliverableDocumentUploadedEvent(deliverableId, documentId, projectId),
       )
 
       return documentId
@@ -381,7 +381,7 @@ class SubmissionService(
             documentStoreFolder,
             fileName,
             exception,
-        )
+        ),
     )
 
     if (exception != null) {

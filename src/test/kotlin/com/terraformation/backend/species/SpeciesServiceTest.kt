@@ -122,7 +122,7 @@ internal class SpeciesServiceTest : DatabaseTest(), RunsAsUser {
     fun `checks for problems with species data`() {
       val speciesId =
           service.createSpecies(
-              NewSpeciesModel(organizationId = organizationId, scientificName = "Scientific name")
+              NewSpeciesModel(organizationId = organizationId, scientificName = "Scientific name"),
           )
 
       verify { speciesChecker.checkSpecies(speciesId) }
@@ -143,7 +143,7 @@ internal class SpeciesServiceTest : DatabaseTest(), RunsAsUser {
                   familyName = "Family",
                   organizationId = organizationId,
                   scientificName = "Scientific name",
-              )
+              ),
           )
 
       val speciesModel = speciesStore.fetchSpeciesById(speciesId)
@@ -174,7 +174,7 @@ internal class SpeciesServiceTest : DatabaseTest(), RunsAsUser {
                   organizationId = organizationId,
                   projectIds = setOf(projectId),
                   scientificName = "Scientific name",
-              )
+              ),
           )
 
       assertTableEquals(
@@ -185,7 +185,7 @@ internal class SpeciesServiceTest : DatabaseTest(), RunsAsUser {
               pendingNativityId = SpeciesNativity.Invasive,
               projectId = projectId,
               speciesId = speciesId,
-          )
+          ),
       )
     }
 
@@ -203,7 +203,7 @@ internal class SpeciesServiceTest : DatabaseTest(), RunsAsUser {
               NewSpeciesModel(
                   organizationId = locatedOrganizationId,
                   scientificName = "Scientific name",
-              )
+              ),
           )
 
       assertTableEquals(
@@ -213,7 +213,7 @@ internal class SpeciesServiceTest : DatabaseTest(), RunsAsUser {
               pendingNativityDatasetTypeId = ExternalDatasetType.GRIIS,
               pendingNativityId = SpeciesNativity.Invasive,
               speciesId = speciesId,
-          )
+          ),
       )
     }
 
@@ -230,7 +230,7 @@ internal class SpeciesServiceTest : DatabaseTest(), RunsAsUser {
       )
 
       service.createSpecies(
-          NewSpeciesModel(organizationId = organizationId, scientificName = "Correct name")
+          NewSpeciesModel(organizationId = organizationId, scientificName = "Correct name"),
       )
 
       assertTableEquals(expectedProblems)
@@ -274,8 +274,8 @@ internal class SpeciesServiceTest : DatabaseTest(), RunsAsUser {
                       modifiedTime = clock.instant(),
                       organizationId = inserted.organizationId,
                       scientificName = "New name",
-                  )
-          )
+                  ),
+          ),
       )
     }
 
@@ -409,7 +409,7 @@ internal class SpeciesServiceTest : DatabaseTest(), RunsAsUser {
               pendingNativityId = SpeciesNativity.Invasive,
               projectId = projectId,
               speciesId = speciesId,
-          )
+          ),
       )
     }
 
@@ -494,7 +494,7 @@ internal class SpeciesServiceTest : DatabaseTest(), RunsAsUser {
                   familyName = "Family",
                   organizationId = organizationId,
                   scientificName = "Incorrect name",
-              )
+              ),
           )
 
       val problemsRow =
@@ -522,11 +522,11 @@ internal class SpeciesServiceTest : DatabaseTest(), RunsAsUser {
     @Test
     fun `throws exception if suggested scientific name is already in use`() {
       service.createSpecies(
-          NewSpeciesModel(organizationId = organizationId, scientificName = "Correct name")
+          NewSpeciesModel(organizationId = organizationId, scientificName = "Correct name"),
       )
       val speciesIdWithOutdatedName =
           service.createSpecies(
-              NewSpeciesModel(organizationId = organizationId, scientificName = "Outdated name")
+              NewSpeciesModel(organizationId = organizationId, scientificName = "Outdated name"),
           )
       val problemsRow =
           SpeciesProblemsRow(
@@ -560,11 +560,11 @@ internal class SpeciesServiceTest : DatabaseTest(), RunsAsUser {
               changedTo = ProjectUpdatedEventValues(countryCode = null),
               organizationId = organizationId,
               projectId = inserted.projectId,
-          )
+          ),
       )
 
       assertTableEquals(
-          ProjectSpeciesRecord(organizationId, inserted.projectId, inserted.speciesId)
+          ProjectSpeciesRecord(organizationId, inserted.projectId, inserted.speciesId),
       )
 
       assertIsEventListener<ProjectUpdatedEvent>(service)
@@ -584,7 +584,7 @@ internal class SpeciesServiceTest : DatabaseTest(), RunsAsUser {
               changedTo = ProjectUpdatedEventValues(description = "Y"),
               organizationId = organizationId,
               projectId = inserted.projectId,
-          )
+          ),
       )
 
       assertTableEquals(before)
@@ -604,7 +604,7 @@ internal class SpeciesServiceTest : DatabaseTest(), RunsAsUser {
       service.on(OrganizationLocationUpdatedEvent(null, null, organizationId))
 
       assertTableEquals(
-          ProjectSpeciesRecord(organizationId, inserted.projectId, inserted.speciesId)
+          ProjectSpeciesRecord(organizationId, inserted.projectId, inserted.speciesId),
       )
 
       assertIsEventListener<OrganizationLocationUpdatedEvent>(service)
@@ -642,7 +642,7 @@ internal class SpeciesServiceTest : DatabaseTest(), RunsAsUser {
               organizationId = organizationId,
               pendingNativityId = SpeciesNativity.Unknown,
               speciesId = speciesId,
-          )
+          ),
       )
 
       assertIsEventListener<SpeciesImportedEvent>(service)

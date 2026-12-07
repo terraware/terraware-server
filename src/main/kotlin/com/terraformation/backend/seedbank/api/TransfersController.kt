@@ -60,7 +60,7 @@ data class CreateNurseryTransferRequestPayload(
         description =
             "If this transfer should add to an existing batch, the batch's ID. Default is to " +
                 "create a new batch. The batch must be at the facility specified by " +
-                "destinationFacilityId, and it must be of the same species as the accession."
+                "destinationFacilityId, and it must be of the same species as the accession.",
     )
     val batchId: BatchId?,
     val date: LocalDate,
@@ -81,7 +81,7 @@ data class CreateNurseryTransferRequestPayload(
         description =
             "ID of the user who withdrew the seeds. Default is the current user's ID. If " +
                 "non-null, the current user must have permission to read the referenced user's " +
-                "membership details in the organization."
+                "membership details in the organization.",
     )
     val withdrawnByUserId: UserId? = null,
 ) {

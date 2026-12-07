@@ -35,7 +35,7 @@ class FilesController(
   )
   @PostMapping("/batches")
   fun createFileBatch(
-      @RequestBody payload: CreateFileBatchRequestPayload
+      @RequestBody payload: CreateFileBatchRequestPayload,
   ): CreateFileBatchResponsePayload {
     val fileBatchId = fileService.createFileBatch(payload.type)
     return CreateFileBatchResponsePayload(fileBatchId)
@@ -50,7 +50,7 @@ class FilesController(
   )
   @PostMapping("/batches/{fileBatchId}/finish")
   fun finishUploadingFileBatch(
-      @PathVariable fileBatchId: FileBatchId
+      @PathVariable fileBatchId: FileBatchId,
   ): SimpleSuccessResponsePayload {
     fileService.finishUploadingFileBatch(fileBatchId)
     return SimpleSuccessResponsePayload()
@@ -66,7 +66,7 @@ class FilesController(
   )
   @Valid
   fun getFileForToken(
-      @PathVariable @Size(min = 8) token: String
+      @PathVariable @Size(min = 8) token: String,
   ): ResponseEntity<InputStreamResource> {
     return fileService.readFileForToken(token).toResponseEntity()
   }

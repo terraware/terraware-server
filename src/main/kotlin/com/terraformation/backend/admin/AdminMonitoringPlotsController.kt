@@ -71,7 +71,7 @@ class AdminMonitoringPlotsController(
             else WKTReader(geometryFactory).read(coordinatesStr).coordinates[0]
       } else {
         throw IllegalArgumentException(
-            "Monitoring plot ID or grid origin + target coordinates must be specified"
+            "Monitoring plot ID or grid origin + target coordinates must be specified",
         )
       }
 

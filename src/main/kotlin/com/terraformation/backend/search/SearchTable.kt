@@ -113,7 +113,7 @@ abstract class SearchTable {
     get() = visibilitySublistName?.let { sublistName ->
       getSublistOrNull(sublistName)
           ?: throw IllegalStateException(
-              "BUG! Visibility sublist $sublistName not found in table $name"
+              "BUG! Visibility sublist $sublistName not found in table $name",
           )
     }
 

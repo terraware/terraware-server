@@ -65,22 +65,22 @@ internal class BatchStoreUpdateQuantitiesTest : BatchStoreTest() {
             BatchStageDetailsRecord(
                 initialQuantities
                     .getValue(BatchStage.Germinating)
-                    .copy(quantity = 1, latestObservedQuantity = 1)
+                    .copy(quantity = 1, latestObservedQuantity = 1),
             ),
             BatchStageDetailsRecord(
                 initialQuantities
                     .getValue(BatchStage.ActiveGrowth)
-                    .copy(quantity = 2, latestObservedQuantity = 2)
+                    .copy(quantity = 2, latestObservedQuantity = 2),
             ),
             BatchStageDetailsRecord(
                 initialQuantities
                     .getValue(BatchStage.HardeningOff)
-                    .copy(quantity = 4, latestObservedQuantity = 4)
+                    .copy(quantity = 4, latestObservedQuantity = 4),
             ),
             BatchStageDetailsRecord(
                 initialQuantities
                     .getValue(BatchStage.Ready)
-                    .copy(quantity = 3, latestObservedQuantity = 3)
+                    .copy(quantity = 3, latestObservedQuantity = 3),
             ),
         ),
     )
@@ -98,7 +98,7 @@ internal class BatchStoreUpdateQuantitiesTest : BatchStoreTest() {
             notes = "Some notes",
             readyQuantity = 3,
             version = 2,
-        )
+        ),
     )
   }
 
@@ -136,16 +136,16 @@ internal class BatchStoreUpdateQuantitiesTest : BatchStoreTest() {
     assertTableEquals(
         listOf(
             BatchStageDetailsRecord(
-                initialQuantities.getValue(BatchStage.Germinating).copy(quantity = 1)
+                initialQuantities.getValue(BatchStage.Germinating).copy(quantity = 1),
             ),
             BatchStageDetailsRecord(
-                initialQuantities.getValue(BatchStage.ActiveGrowth).copy(quantity = 2)
+                initialQuantities.getValue(BatchStage.ActiveGrowth).copy(quantity = 2),
             ),
             BatchStageDetailsRecord(
-                initialQuantities.getValue(BatchStage.HardeningOff).copy(quantity = 4)
+                initialQuantities.getValue(BatchStage.HardeningOff).copy(quantity = 4),
             ),
             BatchStageDetailsRecord(
-                initialQuantities.getValue(BatchStage.Ready).copy(quantity = 3)
+                initialQuantities.getValue(BatchStage.Ready).copy(quantity = 3),
             ),
         ),
     )

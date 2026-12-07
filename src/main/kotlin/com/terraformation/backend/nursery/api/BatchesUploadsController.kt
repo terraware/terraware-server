@@ -34,7 +34,7 @@ class BatchesUploadsController(
   @GetMapping("/template")
   @Operation(
       summary =
-          "Gets a template file that contains the required header row for seedling batch uploads."
+          "Gets a template file that contains the required header row for seedling batch uploads.",
   )
   @Produces("text/csv")
   fun getSeedlingBatchesUploadTemplate(): ResponseEntity<ByteArray> {
@@ -79,7 +79,7 @@ class BatchesUploadsController(
       description = "Clients may poll this endpoint to monitor the progress of the file.",
   )
   fun getSeedlingBatchesListUploadStatus(
-      @PathVariable uploadId: UploadId
+      @PathVariable uploadId: UploadId,
   ): GetUploadStatusResponsePayload {
     val model = uploadStore.fetchOneById(uploadId)
     return GetUploadStatusResponsePayload(model)

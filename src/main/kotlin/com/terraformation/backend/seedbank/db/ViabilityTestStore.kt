@@ -79,7 +79,7 @@ class ViabilityTestStore(
   }
 
   fun viabilityTestsMultiset(
-      idField: Field<AccessionId?> = ACCESSIONS.ID
+      idField: Field<AccessionId?> = ACCESSIONS.ID,
   ): Field<List<ViabilityTestModel>> {
     val viabilityTestResultsMultiset = viabilityTestResultsMultiset()
 
@@ -98,7 +98,7 @@ class ViabilityTestStore(
                   .leftJoin(USERS)
                   .on(WITHDRAWALS.WITHDRAWN_BY.eq(USERS.ID))
                   .where(ACCESSION_ID.eq(idField))
-                  .orderBy(ID)
+                  .orderBy(ID),
           )
           .convertFrom { result ->
             result.map { record -> convertToModel(record, viabilityTestResultsMultiset) }
@@ -218,7 +218,7 @@ class ViabilityTestStore(
             accessionId = accessionId,
             facilityId = facilityId,
             organizationId = organizationId,
-        )
+        ),
     )
 
     return calculatedTest.copy(id = testId)
@@ -263,7 +263,7 @@ class ViabilityTestStore(
                 accessionId = accessionId,
                 facilityId = facilityId,
                 organizationId = organizationId,
-            )
+            ),
         )
       }
     }
@@ -279,7 +279,7 @@ class ViabilityTestStore(
             val existingTest =
                 existingById[testId]
                     ?: throw IllegalArgumentException(
-                        "Viability test IDs must refer to existing tests; leave ID off to insert a new test."
+                        "Viability test IDs must refer to existing tests; leave ID off to insert a new test.",
                     )
             if (!desiredTest.fieldsEqual(existingTest)) {
               with(VIABILITY_TESTS) {
@@ -321,7 +321,7 @@ class ViabilityTestStore(
                           existingTest.substrateNotes.nullIfEquals(desiredTest.substrateNotes),
                       totalSeedsGerminated =
                           existingTest.totalSeedsGerminated.nullIfEquals(
-                              desiredTest.totalSeedsGerminated
+                              desiredTest.totalSeedsGerminated,
                           ),
                       treatment = existingTest.treatment.nullIfEquals(desiredTest.treatment),
                       viabilityPercent =
@@ -345,7 +345,7 @@ class ViabilityTestStore(
                       substrate = desiredTest.substrate.nullIfEquals(existingTest.substrate),
                       totalSeedsGerminated =
                           desiredTest.totalSeedsGerminated.nullIfEquals(
-                              existingTest.totalSeedsGerminated
+                              existingTest.totalSeedsGerminated,
                           ),
                       treatment = desiredTest.treatment.nullIfEquals(existingTest.treatment),
                       viabilityPercent =
@@ -368,7 +368,7 @@ class ViabilityTestStore(
                         accessionId = accessionId,
                         facilityId = facilityId,
                         organizationId = organizationId,
-                    )
+                    ),
                 )
               }
             }

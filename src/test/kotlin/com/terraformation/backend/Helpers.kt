@@ -95,7 +95,7 @@ fun assertEqualsIgnoreScale(expected: BigDecimal, actual: BigDecimal?, message: 
 fun point(x: Number, y: Number = x, z: Number? = null, srid: Int = SRID.LONG_LAT): Point {
   val geometryFactory = GeometryFactory(PrecisionModel(), srid)
   return geometryFactory.createPoint(
-      Coordinate(x.toDouble(), y.toDouble(), z?.toDouble() ?: Coordinate.NULL_ORDINATE)
+      Coordinate(x.toDouble(), y.toDouble(), z?.toDouble() ?: Coordinate.NULL_ORDINATE),
   )
 }
 
@@ -115,7 +115,7 @@ fun polygon(
           CoordinateXY(right.toDouble(), top.toDouble()),
           CoordinateXY(left.toDouble(), top.toDouble()),
           CoordinateXY(left.toDouble(), bottom.toDouble()),
-      )
+      ),
   )
 }
 
@@ -294,7 +294,7 @@ fun <T : Any, FAKE_ID : Any, ACTUAL_ID : Any> mapTo1IndexedIds(
         val actualId =
             getIdFunc(entity)
                 ?: throw IllegalArgumentException(
-                    "Null ID in ${entity.javaClass.simpleName} at index $index"
+                    "Null ID in ${entity.javaClass.simpleName} at index $index",
                 )
         fakeId to actualId
       }

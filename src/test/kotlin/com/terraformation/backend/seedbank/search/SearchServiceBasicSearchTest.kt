@@ -52,7 +52,7 @@ internal class SearchServiceBasicSearchTest : SearchServiceTest() {
                     "bagNumber" to "B",
                     "accessionNumber" to "XYZ",
                 ),
-            )
+            ),
         )
 
     assertEquals(expected, result)
@@ -86,7 +86,7 @@ internal class SearchServiceBasicSearchTest : SearchServiceTest() {
                     "id" to "$accessionId2",
                     "accessionNumber" to "ABCDEFG",
                 ),
-            )
+            ),
         )
 
     assertEquals(expected, result)
@@ -118,7 +118,7 @@ internal class SearchServiceBasicSearchTest : SearchServiceTest() {
                     "plantsCollectedFrom" to "1",
                     "active" to "Active",
                 ),
-            )
+            ),
         )
 
     assertEquals(expected, result)
@@ -139,7 +139,7 @@ internal class SearchServiceBasicSearchTest : SearchServiceTest() {
                 mapOf("scientificName" to "Å x"),
                 mapOf("scientificName" to "Kousa Dogwood"),
                 mapOf("scientificName" to "Other Dogwood"),
-            )
+            ),
         )
 
     val swedishExpected =
@@ -149,7 +149,7 @@ internal class SearchServiceBasicSearchTest : SearchServiceTest() {
                 mapOf("scientificName" to "Kousa Dogwood"),
                 mapOf("scientificName" to "Other Dogwood"),
                 mapOf("scientificName" to "Å x"),
-            )
+            ),
         )
 
     val englishResult =
@@ -178,7 +178,7 @@ internal class SearchServiceBasicSearchTest : SearchServiceTest() {
   @Test
   fun `can filter on computed fields whose raw values are being queried`() {
     accessionsDao.update(
-        accessionsDao.fetchOneById(accessionId1)!!.copy(stateId = AccessionState.UsedUp)
+        accessionsDao.fetchOneById(accessionId1)!!.copy(stateId = AccessionState.UsedUp),
     )
 
     val fields = listOf(accessionNumberField, stateField)
@@ -188,7 +188,9 @@ internal class SearchServiceBasicSearchTest : SearchServiceTest() {
 
     val expected =
         SearchResults(
-            listOf(mapOf("id" to "$accessionId1", "accessionNumber" to "XYZ", "state" to "Used Up"))
+            listOf(
+                mapOf("id" to "$accessionId1", "accessionNumber" to "XYZ", "state" to "Used Up"),
+            ),
         )
 
     assertEquals(expected, result)
@@ -197,7 +199,7 @@ internal class SearchServiceBasicSearchTest : SearchServiceTest() {
   @Test
   fun `exact search on text fields is case- and accent-insensitive`() {
     accessionsDao.update(
-        accessionsDao.fetchOneById(accessionId2)!!.copy(processingNotes = "ʻSómé Mätching Nótes")
+        accessionsDao.fetchOneById(accessionId2)!!.copy(processingNotes = "ʻSómé Mätching Nótes"),
     )
 
     val fields = listOf(accessionNumberField)
@@ -273,7 +275,7 @@ internal class SearchServiceBasicSearchTest : SearchServiceTest() {
             listOf(
                 mapOf("name" to unitedStates),
                 mapOf("name" to togo),
-            )
+            ),
         )
 
     assertEquals(expected, result)
@@ -299,8 +301,8 @@ internal class SearchServiceBasicSearchTest : SearchServiceTest() {
                     "id" to "$accessionId1",
                     "accessionNumber" to "XYZ",
                     "species_checkedTime" to checkedTimeString,
-                )
-            )
+                ),
+            ),
         )
 
     assertEquals(expected, result)
@@ -324,7 +326,7 @@ internal class SearchServiceBasicSearchTest : SearchServiceTest() {
             listOf(
                 mapOf("id" to "$accessionId2", "accessionNumber" to "ABCDEFG"),
                 mapOf("id" to "$accessionId1", "accessionNumber" to "XYZ"),
-            )
+            ),
         )
 
     val actual =

@@ -60,7 +60,7 @@ class ReportIndicatorsController(private val indicatorStore: ReportIndicatorStor
   fun listAutoCalculatedIndicators(): ListAutoCalculatedIndicatorsResponsePayload {
     val indicators = indicatorStore.fetchAutoCalculatedIndicators()
     return ListAutoCalculatedIndicatorsResponsePayload(
-        indicators.map { AutoCalculatedIndicatorPayload(it) }
+        indicators.map { AutoCalculatedIndicatorPayload(it) },
     )
   }
 }
@@ -85,13 +85,13 @@ data class AutoCalculatedIndicatorPayload(
 data class CreateCommonIndicatorRequestPayload(@field:Valid val indicator: NewIndicatorPayload)
 
 data class ListCommonIndicatorsResponsePayload(
-    val indicators: List<ExistingCommonIndicatorPayload>
+    val indicators: List<ExistingCommonIndicatorPayload>,
 ) : SuccessResponsePayload
 
 data class ListAutoCalculatedIndicatorsResponsePayload(
-    val indicators: List<AutoCalculatedIndicatorPayload>
+    val indicators: List<AutoCalculatedIndicatorPayload>,
 ) : SuccessResponsePayload
 
 data class UpdateCommonIndicatorRequestPayload(
-    @field:Valid val indicator: ExistingCommonIndicatorPayload
+    @field:Valid val indicator: ExistingCommonIndicatorPayload,
 )

@@ -38,7 +38,7 @@ class NotificationsController(private val notificationStore: NotificationStore) 
   fun readAll(
       @RequestParam
       @Schema(description = "If set, return notifications relevant to that organization.")
-      organizationId: OrganizationId?
+      organizationId: OrganizationId?,
   ): GetNotificationsResponsePayload {
     val notifications = notificationStore.fetchByOrganization(organizationId)
     return GetNotificationsResponsePayload(notifications.map { NotificationPayload(it) })
@@ -65,7 +65,7 @@ class NotificationsController(private val notificationStore: NotificationStore) 
   @PutMapping()
   @Operation(summary = "Update notifications as read or unread")
   fun markAllRead(
-      @RequestBody @Valid payload: UpdateNotificationsRequestPayload
+      @RequestBody @Valid payload: UpdateNotificationsRequestPayload,
   ): SimpleSuccessResponsePayload {
     notificationStore.markAllRead(payload.read, payload.organizationId)
     return SimpleSuccessResponsePayload()
@@ -85,7 +85,7 @@ data class NotificationPayload(
     val isRead: Boolean,
 ) {
   constructor(
-      model: NotificationModel
+      model: NotificationModel,
   ) : this(
       model.id,
       model.notificationType.notificationCriticalityId,

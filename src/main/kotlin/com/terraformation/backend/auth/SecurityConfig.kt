@@ -187,8 +187,8 @@ class SecurityConfig(
                           PathPatternRequestMatcher.withDefaults()
                               .matcher(HttpMethod.GET, "/api/v1/login"),
                           PathPatternRequestMatcher.withDefaults().matcher("/admin/**"),
-                      )
-                  )
+                      ),
+                  ),
               )
             }
       }

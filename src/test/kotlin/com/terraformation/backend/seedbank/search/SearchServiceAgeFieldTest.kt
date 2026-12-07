@@ -58,7 +58,7 @@ internal class SearchServiceAgeFieldTest : SearchServiceTest() {
                     "collectedDate" to "2019-01-01",
                 ),
                 mapOf("id" to "${accessionIds[4]}"),
-            )
+            ),
         )
     val actual =
         searchService.search(
@@ -84,7 +84,7 @@ internal class SearchServiceAgeFieldTest : SearchServiceTest() {
                 // Oldest first, meaning ascending date order
                 mapOf("id" to "$accessionId2", "ageMonths" to "0", "collectedDate" to "2020-06-01"),
                 mapOf("id" to "$accessionId1", "ageMonths" to "0", "collectedDate" to "2020-06-02"),
-            )
+            ),
         )
 
     val actual =
@@ -111,7 +111,7 @@ internal class SearchServiceAgeFieldTest : SearchServiceTest() {
                 // Youngest first, meaning reverse date order
                 mapOf("id" to "$accessionId1", "ageYears" to "0", "collectedDate" to "2020-06-02"),
                 mapOf("id" to "$accessionId2", "ageYears" to "0", "collectedDate" to "2020-06-01"),
-            )
+            ),
         )
 
     val actual =
@@ -218,7 +218,7 @@ internal class SearchServiceAgeFieldTest : SearchServiceTest() {
 
     val expected =
         SearchResults(
-            listOf(mapOf("id" to "$accessionId1", "collectedTime" to "2020-06-01T00:00:00Z"))
+            listOf(mapOf("id" to "$accessionId1", "collectedTime" to "2020-06-01T00:00:00Z")),
         )
 
     val actual =
@@ -239,7 +239,7 @@ internal class SearchServiceAgeFieldTest : SearchServiceTest() {
           accession.copy(
               collectedDate = collectedDate,
               collectedTime = collectedDate?.atStartOfDay(ZoneOffset.UTC)?.toInstant(),
-          )
+          ),
       )
     }
   }

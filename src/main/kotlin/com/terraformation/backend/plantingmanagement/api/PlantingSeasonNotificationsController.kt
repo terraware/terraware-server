@@ -49,12 +49,12 @@ class PlantingSeasonNotificationsController(
           plantingSeasonNotificationsService.getNotifications(organizationId, notificationPage)
         } else {
           throw IllegalArgumentException(
-              "Either organizationId or plantingSeasonId must be specified."
+              "Either organizationId or plantingSeasonId must be specified.",
           )
         }
 
     return GetPlantingSeasonNotificationsResponsePayload(
-        notifications.map { PlantingSeasonNotificationGroupPayload(it) }
+        notifications.map { PlantingSeasonNotificationGroupPayload(it) },
     )
   }
 
@@ -86,13 +86,13 @@ data class DismissPlantingSeasonNotificationsRequestPayload(
     @Schema(
         description =
             "The last event log id returned for the list of notifications within the specified " +
-                "page. All notifications up to and including this event will be dismissed."
+                "page. All notifications up to and including this event will be dismissed.",
     )
     val lastEventLogId: EventLogId,
 )
 
 data class GetPlantingSeasonNotificationsResponsePayload(
-    val notifications: List<PlantingSeasonNotificationGroupPayload>
+    val notifications: List<PlantingSeasonNotificationGroupPayload>,
 ) : SuccessResponsePayload
 
 data class PlantingSeasonNotificationPayload(
@@ -101,7 +101,7 @@ data class PlantingSeasonNotificationPayload(
     val dates: Set<LocalDate>? = null,
 ) {
   constructor(
-      model: PlantingSeasonNotificationModel
+      model: PlantingSeasonNotificationModel,
   ) : this(
       type = model.type,
       speciesScientificNames = model.speciesScientificNames,
@@ -116,14 +116,14 @@ data class PlantingSeasonNotificationGroupPayload(
     @Schema(
         description =
             "The last event log id returned for the list of notifications within the specified " +
-                "page. This can be used to dismiss the notifications for this page."
+                "page. This can be used to dismiss the notifications for this page.",
     )
     val lastEventLogId: EventLogId,
     val notificationPage: PlantingSeasonNotificationPage,
     val notifications: List<PlantingSeasonNotificationPayload>,
 ) {
   constructor(
-      model: PlantingSeasonNotificationGroupModel
+      model: PlantingSeasonNotificationGroupModel,
   ) : this(
       plantingSeasonId = model.plantingSeasonId,
       plantingSeasonName = model.plantingSeasonName,

@@ -111,7 +111,7 @@ class SeedFundReportFileServiceTest : DatabaseTest(), RunsAsUser {
               FileReferenceDeletedEvent(fileId2),
               FileReferenceDeletedEvent(photoId1),
               FileReferenceDeletedEvent(photoId2),
-          )
+          ),
       )
       assertTableEmpty(SEED_FUND_REPORT_PHOTOS)
       assertTableEmpty(SEED_FUND_REPORT_FILES)
@@ -164,7 +164,7 @@ class SeedFundReportFileServiceTest : DatabaseTest(), RunsAsUser {
       storePhoto(insertSeedFundReport(year = 1990))
 
       seedFundReportPhotosDao.update(
-          seedFundReportPhotosDao.fetchOneByFileId(fileId2)!!.copy(caption = "caption")
+          seedFundReportPhotosDao.fetchOneByFileId(fileId2)!!.copy(caption = "caption"),
       )
 
       val expected =
@@ -335,7 +335,7 @@ class SeedFundReportFileServiceTest : DatabaseTest(), RunsAsUser {
               newCaption,
               ExistingFileMetadata(MediaType.IMAGE_JPEG_VALUE, "upload.jpg", fileId, 0, URI("/")),
               seedFundReportId,
-          )
+          ),
       )
 
       val row = seedFundReportPhotosDao.fetchOneByFileId(fileId)
@@ -355,7 +355,7 @@ class SeedFundReportFileServiceTest : DatabaseTest(), RunsAsUser {
                 "caption",
                 ExistingFileMetadata(MediaType.IMAGE_JPEG_VALUE, "upload.jpg", fileId, 0, URI("/")),
                 seedFundReportId,
-            )
+            ),
         )
       }
     }

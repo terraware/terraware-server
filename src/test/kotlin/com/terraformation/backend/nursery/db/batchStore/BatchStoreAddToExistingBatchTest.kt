@@ -34,7 +34,7 @@ internal class BatchStoreAddToExistingBatchTest : BatchStoreTest() {
     clock.instant = batchCreatedTime
     batch =
         store.create(
-            makeNewBatchModel().copy(accessionId = originalAccessionId, germinatingQuantity = 10)
+            makeNewBatchModel().copy(accessionId = originalAccessionId, germinatingQuantity = 10),
         )
 
     batchId = batch.id
@@ -120,7 +120,7 @@ internal class BatchStoreAddToExistingBatchTest : BatchStoreTest() {
                 readyQuantity = 2,
                 version = 2,
             ),
-        )
+        ),
     )
   }
 

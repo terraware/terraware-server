@@ -47,7 +47,7 @@ data class StratumT0DensityUpdatedEventV1(
               "density",
               messages.exactNumericValueOrNull(changedFrom.density),
               messages.exactNumericValueOrNull(changedTo.density),
-          )
+          ),
       )
 }
 

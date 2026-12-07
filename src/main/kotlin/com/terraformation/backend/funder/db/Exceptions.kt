@@ -12,7 +12,7 @@ class CannotPublishUnverifiedActivityException(activityId: ActivityId) :
 class ObservationResultsPendingException(activityId: ActivityId) :
     MismatchedStateException(
         "Activity $activityId has observation results that are still being calculated and thus " +
-            "may not be published"
+            "may not be published",
     )
 
 class FundingEntityNotFoundException : EntityNotFoundException {

@@ -57,7 +57,7 @@ class FundingProjectsController(
 
     val models = funderProjectService.fetchListByProjectIds(projectIds)
     return GetFundingProjectResponsePayload(
-        projects = models.map { FunderProjectDetailsPayload(it) }
+        projects = models.map { FunderProjectDetailsPayload(it) },
     )
   }
 
@@ -81,7 +81,7 @@ data class GetFundingProjectResponsePayload(
 ) : SuccessResponsePayload
 
 data class GetPublishedProjectResponsePayload(
-    val projects: List<PublishedProjectPayload> = emptyList()
+    val projects: List<PublishedProjectPayload> = emptyList(),
 ) : SuccessResponsePayload
 
 data class PublishedProjectPayload(
@@ -89,7 +89,7 @@ data class PublishedProjectPayload(
     val projectId: ProjectId,
 ) {
   constructor(
-      model: PublishedProjectNameModel
+      model: PublishedProjectNameModel,
   ) : this(
       dealName = model.dealName,
       projectId = model.projectId,
@@ -125,7 +125,7 @@ data class FunderProjectDetailsPayload(
     val verraLink: URI?,
 ) {
   constructor(
-      model: FunderProjectDetailsModel
+      model: FunderProjectDetailsModel,
   ) : this(
       accumulationRate = model.accumulationRate,
       annualCarbon = model.annualCarbon,

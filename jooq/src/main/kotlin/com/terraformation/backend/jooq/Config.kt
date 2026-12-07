@@ -35,7 +35,7 @@ val ENUM_TABLES =
                                 "internal_interest_id",
                                 "InternalInterest",
                                 true,
-                            )
+                            ),
                         ),
                 ),
                 EnumTable("deliverable_types"),
@@ -223,7 +223,7 @@ val ENUM_TABLES =
                                 "notification_criticality_id",
                                 "NotificationCriticality",
                                 true,
-                            )
+                            ),
                         ),
                     isLocalizable = false,
                 ),
@@ -370,7 +370,7 @@ val ENUM_TABLES =
                     listOf(".*\\.plot_precision_level_id", ".*\\.default_plot_precision_level_id"),
                     additionalColumns =
                         listOf(
-                            EnumTableColumnInfo("target_margin_of_error", "java.math.BigDecimal")
+                            EnumTableColumnInfo("target_margin_of_error", "java.math.BigDecimal"),
                         ),
                 ),
                 EnumTable("plot_selection_modes"),
@@ -760,7 +760,7 @@ val EMBEDDABLES =
                         "observation_plots",
                         "recorded_trees",
                     )
-                    .joinToString("|", prefix = "tracking.")
+                    .joinToString("|", prefix = "tracking."),
             )
             .withColumns("observation_id", "monitoring_plot_id"),
         EmbeddableDefinitionType()
@@ -771,7 +771,7 @@ val EMBEDDABLES =
             .withName("observation_stratum_history_id")
             .withTables(
                 listOf("observation_stratum_results", "observation_stratum_variability")
-                    .joinToString("|") { "tracking.$it" }
+                    .joinToString("|") { "tracking.$it" },
             )
             .withColumns("observation_id", "stratum_history_id"),
         EmbeddableDefinitionType()

@@ -77,7 +77,7 @@ internal class PlantingSeasonStoreTransitionTest : DatabaseTest(), RunsAsUser {
         "Season should be Active at midnight in site timezone",
     )
     eventPublisher.assertEventPublished(
-        PlantingSeasonStartedEvent(plantingSiteId, plantingSeasonId)
+        PlantingSeasonStartedEvent(plantingSiteId, plantingSeasonId),
     )
 
     clock.instant = endDate.plusDays(1).toInstant(timeZone)
@@ -90,7 +90,7 @@ internal class PlantingSeasonStoreTransitionTest : DatabaseTest(), RunsAsUser {
         "Season should be PastEndDate after end date in site timezone",
     )
     eventPublisher.assertEventPublished(
-        PlantingSeasonPastEndDateEvent(plantingSiteId, plantingSeasonId)
+        PlantingSeasonPastEndDateEvent(plantingSiteId, plantingSeasonId),
     )
 
     clock.instant = endDate.plusDays(2).toInstant(timeZone)
@@ -98,7 +98,7 @@ internal class PlantingSeasonStoreTransitionTest : DatabaseTest(), RunsAsUser {
 
     store.transitionPlantingSeasons()
     eventPublisher.assertNoEventsPublished(
-        "Should not publish any events if planting season already in correct state"
+        "Should not publish any events if planting season already in correct state",
     )
   }
 
@@ -141,7 +141,7 @@ internal class PlantingSeasonStoreTransitionTest : DatabaseTest(), RunsAsUser {
         "Season should be Active at midnight in org timezone",
     )
     eventPublisher.assertEventPublished(
-        PlantingSeasonStartedEvent(plantingSiteId, plantingSeasonId)
+        PlantingSeasonStartedEvent(plantingSiteId, plantingSeasonId),
     )
 
     clock.instant = endDate.plusDays(1).toInstant(timeZone)
@@ -154,7 +154,7 @@ internal class PlantingSeasonStoreTransitionTest : DatabaseTest(), RunsAsUser {
         "Season should be PastEndDate after end date in org timezone",
     )
     eventPublisher.assertEventPublished(
-        PlantingSeasonPastEndDateEvent(plantingSiteId, plantingSeasonId)
+        PlantingSeasonPastEndDateEvent(plantingSiteId, plantingSeasonId),
     )
 
     clock.instant = endDate.plusDays(2).toInstant(timeZone)
@@ -162,7 +162,7 @@ internal class PlantingSeasonStoreTransitionTest : DatabaseTest(), RunsAsUser {
 
     store.transitionPlantingSeasons()
     eventPublisher.assertNoEventsPublished(
-        "Should not publish any events if planting season already in correct state"
+        "Should not publish any events if planting season already in correct state",
     )
   }
 }

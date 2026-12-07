@@ -284,7 +284,7 @@ class DeliverableDueDateStoreTest : DatabaseTest(), RunsAsUser {
                   inserted.deliverableId,
                   inserted.projectId,
                   LocalDate.of(2024, 5, 1),
-              )
+              ),
           ),
           deliverableProjectDueDatesDao.findAll(),
           "Row exists before deletion",

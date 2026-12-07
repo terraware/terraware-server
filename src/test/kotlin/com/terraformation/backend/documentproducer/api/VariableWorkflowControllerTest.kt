@@ -62,7 +62,7 @@ class VariableWorkflowControllerTest : ControllerIntegrationTest() {
                     projectId = inserted.projectId,
                     variableId = inserted.variableId,
                     variableWorkflowStatusId = VariableWorkflowStatus.NeedsTranslation,
-                )
+                ),
             ),
             variableWorkflowHistoryDao.findAll().map { it.copy(id = null) },
             "Should have inserted new history row",

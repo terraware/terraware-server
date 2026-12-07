@@ -142,7 +142,7 @@ class ReportService(
                   reportId = reportId,
                   caption = caption,
                   deleted = false,
-              )
+              ),
           )
         }
 
@@ -301,10 +301,10 @@ private data class ComparedIndicatorValues(
     val supportingDocumentUrl: URI?,
 ) {
   constructor(
-      model: PublishedReportIndicatorModel<*>
+      model: PublishedReportIndicatorModel<*>,
   ) : this(model.value, model.progressNotes, model.supportingDocumentUrl)
 
   constructor(
-      entry: ReportIndicatorEntryModel
+      entry: ReportIndicatorEntryModel,
   ) : this(entry.value, entry.progressNotes, entry.supportingDocumentUrl)
 }
