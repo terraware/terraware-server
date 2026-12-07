@@ -29,10 +29,14 @@ import io.mockk.just
 import io.mockk.mockk
 import io.mockk.runs
 import io.mockk.verify
+import jakarta.ws.rs.NotSupportedException
+import java.io.ByteArrayInputStream
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.ValueSource
@@ -88,13 +92,64 @@ class SupportServiceTest : DatabaseTest() {
 
     val result =
         service.attachTemporaryFile(
-            contentType = MediaType.parseMediaType("video/ogg"),
             filename = "video.ogv",
-            openStream = { content.inputStream().buffered() },
-            size = content.size.toLong(),
+            sizedInputStream =
+                SizedInputStream(
+                    content.inputStream(),
+                    content.size.toLong(),
+                    MediaType.parseMediaType("video/ogg"),
+                ),
         )
 
     assertEquals(attachments, result)
+  }
+
+  @Test
+  fun `streams bytes beyond the detection prefix without reopening the input`() {
+    val jpeg = javaClass.getResourceAsStream("/file/pixel.jpg")!!.use { it.readAllBytes() }
+    val content = jpeg + ByteArray(128 * 1024) { it.toByte() }
+    val stream =
+        object : ByteArrayInputStream(content) {
+          override fun markSupported() = false
+
+          override fun reset() = error("Stream cannot be reset")
+        }
+    val attachments = listOf(TemporaryAttachmentModel("123", "photo.jpg"))
+    every { atlassianHttpClient.attachTemporaryFile("photo.jpg", any()) } answers
+        {
+          val upload = secondArg<SizedInputStream>()
+          assertTrue(stream.available() > 0)
+          assertEquals(content.size.toLong(), upload.size)
+          assertArrayEquals(content, upload.readAllBytes())
+          AttachTemporaryFileResponse(attachments)
+        }
+
+    val result =
+        service.attachTemporaryFile(
+            filename = "photo.jpg",
+            sizedInputStream =
+                SizedInputStream(stream, content.size.toLong(), MediaType.IMAGE_JPEG),
+        )
+
+    assertEquals(attachments, result)
+  }
+
+  @Test
+  fun `rejects unsupported detected content before uploading`() {
+    val content = "This is not a video".toByteArray()
+
+    assertThrows<NotSupportedException> {
+      service.attachTemporaryFile(
+          filename = "video.mp4",
+          sizedInputStream =
+              SizedInputStream(
+                  content.inputStream(),
+                  content.size.toLong(),
+                  MediaType.parseMediaType("video/mp4"),
+              ),
+      )
+    }
+    verify { atlassianHttpClient wasNot Called }
   }
 
   @ParameterizedTest

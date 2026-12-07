@@ -7,6 +7,7 @@ import com.terraformation.backend.api.ApiResponse415
 import com.terraformation.backend.api.SuccessResponsePayload
 import com.terraformation.backend.api.SupportEndpoint
 import com.terraformation.backend.api.getFilename
+import com.terraformation.backend.file.SizedInputStream
 import com.terraformation.backend.log.perClassLogger
 import com.terraformation.backend.support.SUPPORTED_CONTENT_TYPES_STRING
 import com.terraformation.backend.support.SupportService
@@ -85,10 +86,8 @@ class SupportController(private val service: SupportService) {
     val temporaryAttachments =
         try {
           service.attachTemporaryFile(
-              contentType = contentType,
               filename = file.getFilename(),
-              openStream = { file.inputStream },
-              size = file.size,
+              sizedInputStream = SizedInputStream(file.inputStream, file.size, contentType),
           )
         } catch (e: NotSupportedException) {
           throw e

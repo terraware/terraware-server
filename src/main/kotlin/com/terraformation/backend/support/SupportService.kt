@@ -20,9 +20,10 @@ import com.terraformation.backend.support.atlassian.model.TemporaryAttachmentMod
 import jakarta.inject.Named
 import jakarta.mail.internet.InternetAddress
 import jakarta.ws.rs.NotSupportedException
-import java.io.InputStream
+import java.io.SequenceInputStream
 import java.util.Locale
 import org.apache.tika.Tika
+import org.apache.tika.mime.MimeTypes
 import org.springframework.context.event.EventListener
 import org.springframework.http.MediaType
 import org.springframework.security.access.AccessDeniedException
@@ -126,11 +127,9 @@ class SupportService(
 
   fun attachTemporaryFile(
       filename: String,
-      size: Long,
-      contentType: MediaType?,
-      openStream: () -> InputStream,
-  ): List<TemporaryAttachmentModel> {
-    contentType?.let {
+      sizedInputStream: SizedInputStream,
+  ): List<TemporaryAttachmentModel> = sizedInputStream.use { stream ->
+    stream.contentType?.let {
       if (!isContentTypeSupported(it)) {
         throw NotSupportedException(
             "$it is not a supported content type. Must be one of $SUPPORTED_CONTENT_TYPES_STRING"
@@ -138,17 +137,20 @@ class SupportService(
       }
     }
 
-    val tikaContentType = openStream().use { MediaType.parseMediaType(Tika().detect(it)) }
+    val prefix = stream.readNBytes(MimeTypes.getDefaultMimeTypes().minLength)
+    val tikaContentType = MediaType.parseMediaType(Tika().detect(prefix))
     if (!isContentTypeSupported(tikaContentType)) {
       throw NotSupportedException(
           "File detected to be $tikaContentType, which is not supported. Must be one of $SUPPORTED_CONTENT_TYPES_STRING"
       )
     }
 
-    return openStream().use {
-      atlassianHttpClient
-          .attachTemporaryFile(filename, SizedInputStream(it, size, contentType))
-          .temporaryAttachments
-    }
+    val uploadStream = SequenceInputStream(prefix.inputStream(), stream)
+    atlassianHttpClient
+        .attachTemporaryFile(
+            filename,
+            SizedInputStream(uploadStream, stream.size, stream.contentType),
+        )
+        .temporaryAttachments
   }
 }
