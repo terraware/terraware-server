@@ -31,7 +31,7 @@ plugins {
   id("com.github.johnrengelman.processes") version "0.5.0"
   id("org.springdoc.openapi-gradle-plugin") version "2.1.0"
 
-  id("com.github.jk1.dependency-license-report") version "3.1.5"
+  id("com.github.jk1.dependency-license-report") version "3.1.6"
 
   id("terraware-jooq")
 }
@@ -103,13 +103,13 @@ dependencies {
   implementation("ch.qos.logback.access:logback-access-tomcat:2.0.16")
   implementation("com.drewnoakes:metadata-extractor:2.22.0")
   implementation("com.dropbox.core:dropbox-core-sdk:8.0.2")
-  implementation("com.google.api-client:google-api-client:2.9.2")
+  implementation("com.google.api-client:google-api-client:2.9.3")
   implementation("com.google.auth:google-auth-library-oauth2-http:1.58.0")
   implementation("com.google.apis:google-api-services-drive:v3-rev20261106-2.9.2")
   implementation("com.opencsv:opencsv:5.12.0")
   implementation("com.squarespace.cldr-engine:cldr-engine:1.16.0")
   implementation("commons-codec:commons-codec:1.23.0")
-  implementation("com.webauthn4j:webauthn4j-core:0.32.0.RELEASE")
+  implementation("com.webauthn4j:webauthn4j-core:0.32.1.RELEASE")
   implementation("commons-validator:commons-validator:1.11.0")
   implementation("dev.akkinoc.spring.boot:logback-access-spring-boot-starter:5.2.0")
   implementation("io.ktor:ktor-client-auth:$ktorVersion")
@@ -122,8 +122,8 @@ dependencies {
   implementation("net.coobird:thumbnailator:0.4.21")
   implementation("net.sf.geographiclib:GeographicLib-Java:2.1")
   implementation("org.apache.commons:commons-statistics-distribution:1.3")
-  implementation("org.apache.tika:tika-core:3.4.0")
-  implementation("org.apache.tika:tika-parser-audiovideo-module:3.4.0")
+  implementation("org.apache.tika:tika-core:4.2.0")
+  implementation("org.apache.tika:tika-parser-audiovideo-module:4.2.0")
   implementation("org.bouncycastle:bcpkix-jdk18on:1.87")
   implementation("org.flywaydb:flyway-core:$flywayVersion")
   implementation("org.flywaydb:flyway-database-postgresql:$flywayVersion")
@@ -134,7 +134,7 @@ dependencies {
   implementation("org.geotools.xsd:gt-xsd-core:$geoToolsVersion")
   implementation("org.geotools.xsd:gt-xsd-kml:$geoToolsVersion")
   implementation("org.glassfish.jersey.core:jersey-common:4.0.3")
-  implementation("org.jobrunr:jobrunr-spring-boot-4-starter:9.0.5")
+  implementation("org.jobrunr:jobrunr-spring-boot-4-starter:9.1.0")
   implementation("org.jooq:jooq:$jooqVersion")
   implementation("org.locationtech.jts:jts-core:$jtsVersion")
   implementation("org.locationtech.jts.io:jts-io-common:$jtsVersion")
@@ -151,9 +151,9 @@ dependencies {
 
   implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:$springDocVersion")
 
-  testImplementation("com.webauthn4j:webauthn4j-test:0.32.0.RELEASE")
+  testImplementation("com.webauthn4j:webauthn4j-test:0.32.1.RELEASE")
   testImplementation("io.ktor:ktor-client-mock:$ktorVersion")
-  testImplementation("io.mockk:mockk:1.14.12")
+  testImplementation("io.mockk:mockk:1.14.13")
   testImplementation("org.geotools:gt-epsg-hsql:$geoToolsVersion")
   testImplementation("org.hsqldb:hsqldb:2.7.4")
   testImplementation("org.junit.platform:junit-platform-launcher")
