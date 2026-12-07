@@ -43,6 +43,20 @@ import org.locationtech.jts.geom.util.GeometryFixer
 /** Transforms a Collection to null if it is empty. */
 fun <T : Collection<*>> T.orNull(): T? = ifEmpty { null }
 
+/**
+ * Applies a transformation to a value if a condition is true, or returns the value unchanged if the
+ * condition is false. Useful for conditionally adding clauses to jOOQ queries.
+ */
+inline fun <T> T.letIf(condition: Boolean, block: (T) -> T): T =
+    if (condition) block(this) else this
+
+/**
+ * Applies a transformation to a value and a non-null value, or returns the value unchanged if the
+ * value is null. Useful for conditionally adding clauses to jOOQ queries.
+ */
+inline fun <T, V : Any> T.letIfNotNull(value: V?, block: (T, V) -> T): T =
+    if (value != null) block(this, value) else this
+
 /** Returns null if this value is equal to another value, or this value if they differ. */
 fun <T : Any?> T.nullIfEquals(other: T): T? = if (this == other) null else this
 

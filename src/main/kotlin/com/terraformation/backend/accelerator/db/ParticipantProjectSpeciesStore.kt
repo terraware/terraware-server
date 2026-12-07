@@ -252,7 +252,7 @@ class ParticipantProjectSpeciesStore(
       dslContext
           .select(PARTICIPANT_PROJECT_SPECIES.asterisk())
           .from(PARTICIPANT_PROJECT_SPECIES)
-          .apply { condition?.let { where(it) } }
+          .where(condition ?: DSL.noCondition())
           .orderBy(ID)
           .fetch { ParticipantProjectSpeciesModel.of(it) }
           .filter { user.canReadParticipantProjectSpecies(it.id) }

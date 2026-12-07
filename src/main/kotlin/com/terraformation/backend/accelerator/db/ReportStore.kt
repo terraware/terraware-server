@@ -41,6 +41,7 @@ import com.terraformation.backend.db.accelerator.ReportQuarter
 import com.terraformation.backend.db.accelerator.ReportStatus
 import com.terraformation.backend.db.accelerator.tables.daos.ReportsDao
 import com.terraformation.backend.db.accelerator.tables.pojos.ReportsRow
+import com.terraformation.backend.db.accelerator.tables.records.ReportAutoCalculatedIndicatorsRecord
 import com.terraformation.backend.db.accelerator.tables.references.AUTO_CALCULATED_INDICATORS
 import com.terraformation.backend.db.accelerator.tables.references.AUTO_CALCULATED_INDICATOR_TARGETS
 import com.terraformation.backend.db.accelerator.tables.references.COMMON_INDICATORS
@@ -102,6 +103,8 @@ import com.terraformation.backend.db.tracking.tables.references.SUBSTRATA
 import com.terraformation.backend.db.tracking.tables.references.SUBSTRATUM_HISTORIES
 import com.terraformation.backend.i18n.Messages
 import com.terraformation.backend.tracking.db.substratumObservedAtOrBefore
+import com.terraformation.backend.util.letIf
+import com.terraformation.backend.util.letIfNotNull
 import jakarta.inject.Named
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -114,6 +117,7 @@ import java.time.ZoneId
 import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.Field
+import org.jooq.InsertSetMoreStep
 import org.jooq.Record
 import org.jooq.Table
 import org.jooq.TableField
@@ -1040,7 +1044,7 @@ class ReportStore(
       val reportEndDate = startDate.minusDays(1)
 
       val quarter =
-          when (reportStartDate.month) {
+          when (reportStartDate.month!!) {
             Month.JANUARY,
             Month.FEBRUARY,
             Month.MARCH -> ReportQuarter.Q1
@@ -1472,41 +1476,25 @@ class ReportStore(
         table.field("modified_by", SQLDataType.BIGINT.asConvertedDataType(UserIdConverter()))
     val modifiedTimeField = table.field("modified_time", Instant::class.java)
 
-    var insertQuery = dslContext.insertInto(table).set()
-
-    val iterator = entries.iterator()
-
-    while (iterator.hasNext()) {
-      val (indicatorId, entry) = iterator.next()
-      insertQuery =
-          insertQuery
+    val insertQuery =
+        entries.entries.fold(null as InsertSetMoreStep<*>?) { q, (indicatorId, entry) ->
+          (q?.newRecord() ?: dslContext.insertInto(table))
               .set(reportIdField, reportId)
               .set(indicatorIdField, indicatorId)
               .set(valueField, entry.value)
               .set(projectsCommentsField, entry.projectsComments)
               .set(supportingDocumentUrlField, entry.supportingDocumentUrl)
               .set(statusField, entry.status)
-              .apply {
-                if (modifiedByField != null) {
-                  this.set(modifiedByField, currentUser().userId)
-                }
+              .letIfNotNull(modifiedByField) { query, field ->
+                query.set(field, currentUser().userId)
               }
-              .apply {
-                if (modifiedTimeField != null) {
-                  this.set(modifiedTimeField, clock.instant())
-                }
+              .letIfNotNull(modifiedTimeField) { query, field ->
+                query.set(field, clock.instant())
               }
-              .apply {
-                if (updateProgressNotes && progressNotesField != null) {
-                  this.set(progressNotesField, entry.progressNotes)
-                }
+              .letIfNotNull(progressNotesField?.takeIf { updateProgressNotes }) { query, field ->
+                query.set(field, entry.progressNotes)
               }
-              .apply {
-                if (iterator.hasNext()) {
-                  this.newRecord()
-                }
-              }
-    }
+        }!!
 
     val rowsUpdated =
         insertQuery
@@ -1607,24 +1595,14 @@ class ReportStore(
     val yearField = table.field("year", Int::class.java)!!
     val targetField = table.field("target", BigDecimal::class.java)!!
 
-    var insertQuery = dslContext.insertInto(table).set()
-
-    val iterator = targets.iterator()
-
-    while (iterator.hasNext()) {
-      val (indicatorId, target) = iterator.next()
-      insertQuery =
-          insertQuery
+    val insertQuery =
+        targets.entries.fold(null as InsertSetMoreStep<*>?) { query, (indicatorId, target) ->
+          (query?.newRecord() ?: dslContext.insertInto(table))
               .set(projectIdField, projectId)
               .set(indicatorIdField, indicatorId)
               .set(yearField, year)
               .set(targetField, target)
-              .apply {
-                if (iterator.hasNext()) {
-                  this.newRecord()
-                }
-              }
-    }
+        }!!
 
     insertQuery
         .onConflict(projectIdField, indicatorIdField, yearField)
@@ -1742,14 +1720,11 @@ class ReportStore(
       return 0
     }
 
-    var insertQuery = dslContext.insertInto(REPORT_AUTO_CALCULATED_INDICATORS).set()
-
-    val iterator = entries.iterator()
-
-    while (iterator.hasNext()) {
-      val (indicatorId, entry) = iterator.next()
-      insertQuery =
-          insertQuery
+    val insertQuery =
+        entries.entries.fold(null as InsertSetMoreStep<ReportAutoCalculatedIndicatorsRecord>?) {
+            query,
+            (indicatorId, entry) ->
+          (query?.newRecord() ?: dslContext.insertInto(REPORT_AUTO_CALCULATED_INDICATORS))
               .set(REPORT_AUTO_CALCULATED_INDICATORS.REPORT_ID, reportId)
               .set(REPORT_AUTO_CALCULATED_INDICATORS.AUTO_CALCULATED_INDICATOR_ID, indicatorId)
               .set(
@@ -1763,18 +1738,11 @@ class ReportStore(
               .set(REPORT_AUTO_CALCULATED_INDICATORS.STATUS_ID, entry.status)
               .set(REPORT_AUTO_CALCULATED_INDICATORS.MODIFIED_BY, currentUser().userId)
               .set(REPORT_AUTO_CALCULATED_INDICATORS.MODIFIED_TIME, clock.instant())
-              .apply {
-                if (updateProgressNotes) {
-                  this.set(REPORT_AUTO_CALCULATED_INDICATORS.OVERRIDE_VALUE, entry.value)
-                  this.set(REPORT_AUTO_CALCULATED_INDICATORS.PROGRESS_NOTES, entry.progressNotes)
-                }
+              .letIf(updateProgressNotes) {
+                it.set(REPORT_AUTO_CALCULATED_INDICATORS.OVERRIDE_VALUE, entry.value)
+                    .set(REPORT_AUTO_CALCULATED_INDICATORS.PROGRESS_NOTES, entry.progressNotes)
               }
-              .apply {
-                if (iterator.hasNext()) {
-                  this.newRecord()
-                }
-              }
-    }
+        }!!
 
     val rowsUpdated =
         insertQuery

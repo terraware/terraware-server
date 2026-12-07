@@ -242,7 +242,7 @@ class ModuleEventStore(
               .from(this)
               .join(MODULES)
               .on(EVENTS.MODULE_ID.eq(MODULES.ID))
-              .apply { condition?.let { where(it) } }
+              .where(condition ?: DSL.noCondition())
               .orderBy(START_TIME, END_TIME, ID)
               .fetch { EventModel.of(it, projectsField) }
         }
