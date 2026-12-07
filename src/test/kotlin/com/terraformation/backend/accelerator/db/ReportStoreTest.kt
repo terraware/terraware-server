@@ -4701,7 +4701,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
   @Nested
   inner class UpdateProjectReportConfig {
     @Test
-    fun `rejects end dates before the latest submitted or approved report`() {
+    fun `rejects end dates before the latest submitted report including one needing updates`() {
       val startDate = LocalDate.of(2025, Month.JANUARY, 1)
       val minEndDate = LocalDate.of(2025, Month.SEPTEMBER, 30)
       val originalEndDate = LocalDate.of(2025, Month.DECEMBER, 31)
@@ -4709,7 +4709,8 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       val configId = store.fetchProjectReportConfigs(projectId).single().id
       val originalConfigRows = dslContext.fetch(PROJECT_REPORT_CONFIGS)
 
-      for (status in listOf(ReportStatus.Submitted, ReportStatus.Approved)) {
+      for (status in
+          listOf(ReportStatus.Submitted, ReportStatus.Approved, ReportStatus.NeedsUpdate)) {
         dslContext
             .update(REPORTS)
             .set(REPORTS.STATUS_ID, status)

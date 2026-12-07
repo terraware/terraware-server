@@ -1334,7 +1334,13 @@ class ReportStore(
                         .where(condition)
                 )
             )
-            .and(REPORTS.STATUS_ID.`in`(ReportStatus.Submitted, ReportStatus.Approved))
+            .and(
+                REPORTS.STATUS_ID.`in`(
+                    ReportStatus.Submitted,
+                    ReportStatus.Approved,
+                    ReportStatus.NeedsUpdate,
+                )
+            )
             .fetchSingle()
             .value1()
     if (lastSubmittedEndDate != null && endDate.isBefore(lastSubmittedEndDate)) {
