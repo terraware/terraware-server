@@ -1,3 +1,4 @@
+fda71f2e Update Apache Tika to 4.2.0 (#5591)
 67a8be29 Update dependencies (#5588)
 16dbe50d Add test checks to REVIEW.md and a branch-name rule to AGENTS.md (#5590)
 b55c62ac SW-9407 Validate rescheduling while holding the observation lock (#5582)
