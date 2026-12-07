@@ -498,7 +498,9 @@ class ReportStore(
           with(PROJECT_REPORT_CONFIGS) {
             fetchConfigsByCondition(
                 REPORTING_START_DATE.le(lastQuarterEnd)
-                    .and(REPORTING_END_DATE.isNull.or(REPORTING_END_DATE.ge(quarterStarts.first()))),
+                    .and(
+                        REPORTING_END_DATE.isNull.or(REPORTING_END_DATE.ge(quarterStarts.first()))
+                    ),
                 lockConfigs = true,
             )
           }
