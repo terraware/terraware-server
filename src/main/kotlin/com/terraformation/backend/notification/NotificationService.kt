@@ -1,6 +1,5 @@
 package com.terraformation.backend.notification
 
-import com.terraformation.backend.accelerator.PartnerReportingNotifier.Companion.acceleratorAdminRoles
 import com.terraformation.backend.accelerator.ProjectAcceleratorDetailsService
 import com.terraformation.backend.accelerator.db.ActivityStore
 import com.terraformation.backend.accelerator.db.DeliverableStore
@@ -40,6 +39,7 @@ import com.terraformation.backend.customer.model.OrganizationModel
 import com.terraformation.backend.customer.model.SystemUser
 import com.terraformation.backend.customer.model.TerrawareUser
 import com.terraformation.backend.customer.model.requirePermissions
+import com.terraformation.backend.customer.shouldBeTfContact
 import com.terraformation.backend.daily.NotificationJobFinishedEvent
 import com.terraformation.backend.daily.NotificationJobStartedEvent
 import com.terraformation.backend.daily.NotificationJobSucceededEvent
@@ -1239,7 +1239,7 @@ class NotificationService(
                   webAppUrls.fullAcceleratorConsoleReportIndicators(event.projectId).toString(),
           )
 
-      sendToAcceleratorAdmins(appContent, emailContent)
+      sendToProjectTfContacts(event.projectId, event.actorId, appContent, emailContent)
     }
   }
 
@@ -1850,8 +1850,21 @@ class NotificationService(
     }
   }
 
-  private fun sendToAcceleratorAdmins(appContent: AppContent, emailContent: EmailTemplateModel) {
-    val recipients = userStore.fetchWithGlobalRoles(acceleratorAdminRoles)
+  private fun sendToProjectTfContacts(
+      projectId: ProjectId,
+      actorId: UserId,
+      appContent: AppContent,
+      emailContent: EmailTemplateModel,
+  ) {
+    val contactIds =
+        projectStore
+            .fetchInternalUsers(projectId)
+            .filter { it.projectInternalRoleId?.shouldBeTfContact() == true }
+            .mapNotNull { it.userId }
+            .toSet() - actorId
+    if (contactIds.isEmpty()) return
+
+    val recipients = userStore.fetchManyById(contactIds)
     dispatchApp(recipients, appContent, appOrgId = null)
     dispatchEmail(recipients, emailContent, requireOptIn = true)
   }

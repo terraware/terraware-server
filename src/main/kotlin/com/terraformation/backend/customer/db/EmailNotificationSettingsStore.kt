@@ -6,7 +6,6 @@ import com.terraformation.backend.customer.model.TerrawareUser
 import com.terraformation.backend.db.accelerator.tables.references.APPLICATIONS
 import com.terraformation.backend.db.asNonNullable
 import com.terraformation.backend.db.default_schema.EmailNotificationCategory
-import com.terraformation.backend.db.default_schema.GlobalRole
 import com.terraformation.backend.db.default_schema.UserId
 import com.terraformation.backend.db.default_schema.UserType
 import com.terraformation.backend.db.default_schema.tables.references.ORGANIZATION_USERS
@@ -122,11 +121,7 @@ class EmailNotificationSettingsStore(private val dslContext: DSLContext) {
   private fun fetchApplicableCategories(user: TerrawareUser): List<EmailNotificationCategory> {
     return when (user.userType) {
       UserType.Individual ->
-          if (
-              GlobalRole.AcceleratorAdmin in user.globalRoles ||
-                  GlobalRole.SuperAdmin in user.globalRoles ||
-                  isMemberOfAcceleratorOrganization(user.userId)
-          ) {
+          if (isMemberOfAcceleratorOrganization(user.userId)) {
             EmailNotificationCategory.entries
           } else {
             EmailNotificationCategory.entries - EmailNotificationCategory.Accelerator

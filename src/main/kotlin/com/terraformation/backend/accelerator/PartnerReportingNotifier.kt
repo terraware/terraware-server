@@ -27,17 +27,22 @@ class PartnerReportingNotifier(
 
     try {
       eventPublisher.publishEvent(
-          PartnerProjectIndicatorAddedEvent(user.fullName ?: user.email, indicatorName, projectId)
+          PartnerProjectIndicatorAddedEvent(
+              user.fullName ?: user.email,
+              indicatorName,
+              projectId,
+              user.userId,
+          )
       )
     } catch (e: Exception) {
       log.error(
-          "Failed to notify Accelerator admins of an indicator added to project $projectId",
+          "Failed to notify project TF contacts of an indicator added to project $projectId",
           e,
       )
     }
   }
 
   companion object {
-    val acceleratorAdminRoles = setOf(GlobalRole.AcceleratorAdmin, GlobalRole.SuperAdmin)
+    private val acceleratorAdminRoles = setOf(GlobalRole.AcceleratorAdmin, GlobalRole.SuperAdmin)
   }
 }

@@ -686,7 +686,12 @@ class ReportIndicatorStoreTest : DatabaseTest(), RunsAsDatabaseUser {
 
         if (orgAdmin) {
           eventPublisher.assertEventPublished(
-              PartnerProjectIndicatorAddedEvent(user.fullName ?: user.email, model.name, projectId)
+              PartnerProjectIndicatorAddedEvent(
+                  user.fullName ?: user.email,
+                  model.name,
+                  projectId,
+                  user.userId,
+              )
           )
         } else {
           eventPublisher.assertNoEventsPublished("Accelerator admin is also an organization admin")
