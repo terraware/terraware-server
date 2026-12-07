@@ -1322,6 +1322,27 @@ class ReportStore(
       startDate: LocalDate,
       endDate: LocalDate,
   ): Int = dslContext.transactionResult { _ ->
+    val lastSubmittedEndDate =
+        dslContext
+            .select(DSL.max(REPORTS.END_DATE))
+            .from(REPORTS)
+            .where(
+                REPORTS.CONFIG_ID.`in`(
+                    dslContext
+                        .select(PROJECT_REPORT_CONFIGS.ID)
+                        .from(PROJECT_REPORT_CONFIGS)
+                        .where(condition)
+                )
+            )
+            .and(REPORTS.STATUS_ID.`in`(ReportStatus.Submitted, ReportStatus.Approved))
+            .fetchSingle()
+            .value1()
+    if (lastSubmittedEndDate != null && endDate.isBefore(lastSubmittedEndDate)) {
+      throw IllegalArgumentException(
+          "End date can't be before $lastSubmittedEndDate, because reports up to that date have already been submitted."
+      )
+    }
+
     val updated =
         with(PROJECT_REPORT_CONFIGS) {
           dslContext

@@ -4701,6 +4701,39 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
   @Nested
   inner class UpdateProjectReportConfig {
     @Test
+    fun `rejects end dates before the latest submitted or approved report`() {
+      val startDate = LocalDate.of(2025, Month.JANUARY, 1)
+      val minEndDate = LocalDate.of(2025, Month.SEPTEMBER, 30)
+      val originalEndDate = LocalDate.of(2025, Month.DECEMBER, 31)
+      store.updateProjectReportConfig(projectId, startDate, originalEndDate, null)
+      val configId = store.fetchProjectReportConfigs(projectId).single().id
+      val originalConfigRows = dslContext.fetch(PROJECT_REPORT_CONFIGS)
+
+      for (status in listOf(ReportStatus.Submitted, ReportStatus.Approved)) {
+        dslContext
+            .update(REPORTS)
+            .set(REPORTS.STATUS_ID, status)
+            .set(REPORTS.SUBMITTED_BY, user.userId)
+            .set(REPORTS.SUBMITTED_TIME, clock.instant)
+            .where(REPORTS.CONFIG_ID.eq(configId))
+            .and(REPORTS.END_DATE.eq(minEndDate))
+            .execute()
+
+        val invalidEndDate = minEndDate.minusDays(1)
+        assertThrows<IllegalArgumentException> {
+          store.updateProjectReportConfig(projectId, startDate, invalidEndDate, null)
+        }
+        assertThrows<IllegalArgumentException> {
+          store.updateProjectReportConfig(configId, startDate, invalidEndDate, null)
+        }
+        assertTableEquals(originalConfigRows)
+      }
+
+      store.updateProjectReportConfig(projectId, startDate, minEndDate, null)
+      assertEquals(minEndDate, store.fetchProjectReportConfigs(projectId).single().reportingEndDate)
+    }
+
+    @Test
     fun `limits reporting dates to 100 years apart`() {
       val startDate = LocalDate.of(2024, Month.FEBRUARY, 29)
       val maxEndDate = LocalDate.of(2124, Month.FEBRUARY, 29)
