@@ -99,7 +99,7 @@ class DeliverableStore(
                 DSL.select(SUBMISSION_DOCUMENTS.asterisk())
                     .from(SUBMISSION_DOCUMENTS)
                     .where(SUBMISSION_DOCUMENTS.SUBMISSION_ID.eq(SUBMISSIONS.ID))
-                    .orderBy(SUBMISSION_DOCUMENTS.ID)
+                    .orderBy(SUBMISSION_DOCUMENTS.ID),
             )
             .convertFrom { result -> result.map { SubmissionDocumentModel.of(it) } }
 
@@ -120,7 +120,7 @@ class DeliverableStore(
                 } else {
                   null
                 },
-            )
+            ),
         )
 
     // All the fields we query, minus the due date since it varies depending on whether or not we're
@@ -231,7 +231,7 @@ class DeliverableStore(
                       .on(DELIVERABLES.ID.eq(DELIVERABLE_DOCUMENTS.DELIVERABLE_ID))
                       .and(DELIVERABLES.ID.eq(DELIVERABLE_PROJECT_DUE_DATES.DELIVERABLE_ID))
                       .where(conditions)
-                      .and(applicationCondition)
+                      .and(applicationCondition),
               )
               .orderBy(deliverableIdField, projectIdField)
         }

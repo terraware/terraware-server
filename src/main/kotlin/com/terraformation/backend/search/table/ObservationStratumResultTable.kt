@@ -50,16 +50,18 @@ class ObservationStratumResultTable(private val tables: SearchTables) : SearchTa
                             .where(
                                 SUBSTRATUM_HISTORIES.ID.eq(
                                     otherTable.column(
-                                        OBSERVATION_SUBSTRATUM_RESULTS.SUBSTRATUM_HISTORY_ID
-                                    )
-                                )
+                                        OBSERVATION_SUBSTRATUM_RESULTS.SUBSTRATUM_HISTORY_ID,
+                                    ),
+                                ),
                             )
                             .and(
                                 SUBSTRATUM_HISTORIES.STRATUM_HISTORY_ID.eq(
-                                    thisTable.column(OBSERVATION_STRATUM_RESULTS.STRATUM_HISTORY_ID)
-                                )
-                            )
-                    )
+                                    thisTable.column(
+                                        OBSERVATION_STRATUM_RESULTS.STRATUM_HISTORY_ID,
+                                    ),
+                                ),
+                            ),
+                    ),
                 )
           },
       )

@@ -91,7 +91,7 @@ internal class PlantingDateRequestsStoreTest : DatabaseTest(), RunsAsDatabaseUse
               modifiedTime = now,
               scheduledPlantingDateId = scheduledPlantingDateId,
               statusId = PlantingDateRequestStatus.Fulfilled,
-          )
+          ),
       )
       eventPublisher.assertEventPublished(
           PlantingDateRequestUpdatedEvent(
@@ -109,7 +109,7 @@ internal class PlantingDateRequestsStoreTest : DatabaseTest(), RunsAsDatabaseUse
               plantingSeasonId = plantingSeasonId,
               plantingSiteId = plantingSiteId,
               scheduledPlantingDateId = scheduledPlantingDateId,
-          )
+          ),
       )
     }
 
@@ -179,7 +179,7 @@ internal class PlantingDateRequestsStoreTest : DatabaseTest(), RunsAsDatabaseUse
               modifiedTime = clock.instant,
               scheduledPlantingDateId = scheduledPlantingDateId,
               statusId = PlantingDateRequestStatus.Pending,
-          )
+          ),
       )
 
       assertTableEmpty(PLANTING_DATE_REQUEST_SPECIES)
@@ -205,7 +205,7 @@ internal class PlantingDateRequestsStoreTest : DatabaseTest(), RunsAsDatabaseUse
               modifiedTime = clock.instant,
               scheduledPlantingDateId = scheduledPlantingDateId,
               statusId = PlantingDateRequestStatus.Pending,
-          )
+          ),
       )
 
       assertTableEquals(
@@ -222,7 +222,7 @@ internal class PlantingDateRequestsStoreTest : DatabaseTest(), RunsAsDatabaseUse
                   speciesId = speciesId2,
                   quantity = 10,
               ),
-          )
+          ),
       )
     }
 
@@ -244,7 +244,7 @@ internal class PlantingDateRequestsStoreTest : DatabaseTest(), RunsAsDatabaseUse
               notes = "notes",
               scheduledPlantingDateId = scheduledPlantingDateId,
               statusId = PlantingDateRequestStatus.Pending,
-          )
+          ),
       )
 
       assertTableEmpty(PLANTING_DATE_REQUEST_SPECIES)
@@ -287,7 +287,7 @@ internal class PlantingDateRequestsStoreTest : DatabaseTest(), RunsAsDatabaseUse
               plantingSiteId = plantingSiteId,
               scheduledPlantingDateId = scheduledPlantingDateId,
               status = PlantingDateRequestStatus.Pending,
-          )
+          ),
       )
       eventPublisher.assertEventPublished(
           PlantingDateRequestSpeciesCreatedEvent(
@@ -301,7 +301,7 @@ internal class PlantingDateRequestsStoreTest : DatabaseTest(), RunsAsDatabaseUse
               substratumHistoryId = substratumHistoryId,
               substratumId = substratumId,
               substratumName = "1",
-          )
+          ),
       )
     }
 
@@ -316,7 +316,7 @@ internal class PlantingDateRequestsStoreTest : DatabaseTest(), RunsAsDatabaseUse
               organizationId = organizationId,
               plantingSeasonId = plantingSeasonId,
               scheduledPlantingDateId = scheduledPlantingDateId,
-          )
+          ),
       )
     }
 
@@ -358,7 +358,7 @@ internal class PlantingDateRequestsStoreTest : DatabaseTest(), RunsAsDatabaseUse
               notes = "updated notes",
               scheduledPlantingDateId = scheduledPlantingDateId,
               statusId = PlantingDateRequestStatus.Fulfilled,
-          )
+          ),
       )
     }
 
@@ -385,7 +385,7 @@ internal class PlantingDateRequestsStoreTest : DatabaseTest(), RunsAsDatabaseUse
               notes = "new notes",
               scheduledPlantingDateId = scheduledPlantingDateId,
               statusId = PlantingDateRequestStatus.Pending,
-          )
+          ),
       )
 
       assertTableEquals(
@@ -394,7 +394,7 @@ internal class PlantingDateRequestsStoreTest : DatabaseTest(), RunsAsDatabaseUse
               substratumId = substratumId,
               speciesId = speciesId,
               quantity = 10,
-          )
+          ),
       )
 
       eventPublisher.assertEventPublished(
@@ -407,7 +407,7 @@ internal class PlantingDateRequestsStoreTest : DatabaseTest(), RunsAsDatabaseUse
               plantingSeasonId = plantingSeasonId,
               plantingSiteId = plantingSiteId,
               scheduledPlantingDateId = scheduledPlantingDateId,
-          )
+          ),
       )
     }
 
@@ -442,7 +442,7 @@ internal class PlantingDateRequestsStoreTest : DatabaseTest(), RunsAsDatabaseUse
               modifiedTime = clock.instant,
               scheduledPlantingDateId = scheduledPlantingDateId,
               statusId = PlantingDateRequestStatus.Partial,
-          )
+          ),
       )
       eventPublisher.assertEventPublished(
           PlantingDateRequestUpdatedEvent(
@@ -460,7 +460,7 @@ internal class PlantingDateRequestsStoreTest : DatabaseTest(), RunsAsDatabaseUse
               plantingSeasonId = plantingSeasonId,
               plantingSiteId = plantingSiteId,
               scheduledPlantingDateId = scheduledPlantingDateId,
-          )
+          ),
       )
     }
 
@@ -526,7 +526,7 @@ internal class PlantingDateRequestsStoreTest : DatabaseTest(), RunsAsDatabaseUse
               substratumHistoryId = substratumHistoryId,
               substratumId = substratumId,
               substratumName = "1",
-          )
+          ),
       )
       eventPublisher.assertEventPublished(
           PlantingDateRequestSpeciesUpdatedEvent(
@@ -541,7 +541,7 @@ internal class PlantingDateRequestsStoreTest : DatabaseTest(), RunsAsDatabaseUse
               substratumHistoryId = substratumHistoryId,
               substratumId = substratumId,
               substratumName = "1",
-          )
+          ),
       )
       eventPublisher.assertEventPublished(
           PlantingDateRequestSpeciesDeletedEvent(
@@ -554,7 +554,7 @@ internal class PlantingDateRequestsStoreTest : DatabaseTest(), RunsAsDatabaseUse
               substratumHistoryId = substratumHistoryId,
               substratumId = substratumId,
               substratumName = "1",
-          )
+          ),
       )
     }
 
@@ -665,13 +665,13 @@ internal class PlantingDateRequestsStoreTest : DatabaseTest(), RunsAsDatabaseUse
                   PlantingDateRequestUpdatedEventValues(status = PlantingDateRequestStatus.Pending),
               changedTo =
                   PlantingDateRequestUpdatedEventValues(
-                      status = PlantingDateRequestStatus.Fulfilled
+                      status = PlantingDateRequestStatus.Fulfilled,
                   ),
               organizationId = organizationId,
               plantingSeasonId = plantingSeasonId,
               plantingSiteId = plantingSiteId,
               scheduledPlantingDateId = scheduledPlantingDateId,
-          )
+          ),
       )
     }
 
@@ -740,7 +740,7 @@ internal class PlantingDateRequestsStoreTest : DatabaseTest(), RunsAsDatabaseUse
               modifiedTime = originalModifiedTime,
               scheduledPlantingDateId = scheduledPlantingDateId,
               statusId = PlantingDateRequestStatus.Pending,
-          )
+          ),
       )
       eventPublisher.assertEventPublished(
           PlantingDateRequestUpdatedEvent(
@@ -758,7 +758,7 @@ internal class PlantingDateRequestsStoreTest : DatabaseTest(), RunsAsDatabaseUse
               plantingSeasonId = plantingSeasonId,
               plantingSiteId = plantingSiteId,
               scheduledPlantingDateId = scheduledPlantingDateId,
-          )
+          ),
       )
     }
 
@@ -780,7 +780,7 @@ internal class PlantingDateRequestsStoreTest : DatabaseTest(), RunsAsDatabaseUse
               modifiedTime = Instant.EPOCH,
               scheduledPlantingDateId = scheduledPlantingDateId,
               statusId = PlantingDateRequestStatus.Fulfilled,
-          )
+          ),
       )
     }
 

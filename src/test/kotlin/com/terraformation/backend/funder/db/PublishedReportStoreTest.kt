@@ -321,7 +321,7 @@ class PublishedReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                       PublishedCumulativeIndicatorProgressModel(
                           quarter = ReportQuarter.Q1,
                           value = BigDecimal(20),
-                      )
+                      ),
                   ),
               description = "Common Indicator Description",
               indicatorId = commonIndicatorId,
@@ -1143,7 +1143,7 @@ class PublishedReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                               PublishedCumulativeIndicatorProgressModel(
                                   quarter = ReportQuarter.Q1,
                                   value = BigDecimal(6),
-                              )
+                              ),
                           ),
                       description = AutoCalculatedIndicator.SeedsCollected.description,
                       endOfProjectTarget = BigDecimal.valueOf(400),
@@ -1177,7 +1177,7 @@ class PublishedReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                               PublishedCumulativeIndicatorProgressModel(
                                   quarter = ReportQuarter.Q1,
                                   value = BigDecimal(180),
-                              )
+                              ),
                           ),
                       description = "Common Indicator Description 2",
                       endOfProjectTarget = BigDecimal.valueOf(250),
@@ -1202,7 +1202,7 @@ class PublishedReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                               PublishedCumulativeIndicatorProgressModel(
                                   quarter = ReportQuarter.Q1,
                                   value = BigDecimal(120),
-                              )
+                              ),
                           ),
                       description = "Common Indicator Description 1",
                       endOfProjectTarget = null,
@@ -1240,7 +1240,7 @@ class PublishedReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                               PublishedCumulativeIndicatorProgressModel(
                                   quarter = ReportQuarter.Q1,
                                   value = BigDecimal(40),
-                              )
+                              ),
                           ),
                       description = "Project Indicator Description 1",
                       endOfProjectTarget = null,

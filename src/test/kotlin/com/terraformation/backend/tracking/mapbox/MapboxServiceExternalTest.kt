@@ -38,7 +38,7 @@ class MapboxServiceExternalTest : RunsAsUser {
                 TerrawareServerConfig.MapboxConfig(
                     apiToken = apiToken,
                     temporaryTokenExpirationMinutes = 30L,
-                )
+                ),
         )
 
     val httpClient = HttpClientConfig().httpClient(Java.create(), jacksonObjectMapper())

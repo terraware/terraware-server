@@ -196,7 +196,7 @@ internal class GbifImporterTest : DatabaseTest(), RunsAsUser {
             ExternalDatasetImportsRecord(
                 externalDatasetTypeId = ExternalDatasetType.GBIF,
                 importedTime = clock.instant,
-            )
+            ),
         ),
         where = EXTERNAL_DATASET_IMPORTS.EXTERNAL_DATASET_TYPE_ID.eq(ExternalDatasetType.GBIF),
     )

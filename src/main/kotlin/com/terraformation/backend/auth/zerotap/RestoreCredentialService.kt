@@ -62,7 +62,7 @@ class RestoreCredentialService(
     restoreCredentialStore.createChallenge(challenge, user.userId, config.zeroTap.challengeLifetime)
     log.debug(
         "Restore credential registration challenge ${challenge.toBase64Url()} issued to user " +
-            "${user.userId} for RP ID ${rpId()}"
+            "${user.userId} for RP ID ${rpId()}",
     )
 
     val options =
@@ -112,18 +112,18 @@ class RestoreCredentialService(
         "Registration from user $userId: client data " +
             "${describe(registrationData.collectedClientData)}, attestation format " +
             "${registrationData.attestationObject?.format}, " +
-            "authenticator data ${describe(registrationData.attestationObject?.authenticatorData)}"
+            "authenticator data ${describe(registrationData.attestationObject?.authenticatorData)}",
     )
 
     val challenge =
         registrationData.collectedClientData?.challenge?.value
             ?: throw invalidCredential(
-                "Registration from user $userId failed: no challenge in client data"
+                "Registration from user $userId failed: no challenge in client data",
             )
 
     if (!restoreCredentialStore.consumeChallenge(challenge, userId)) {
       throw invalidCredential(
-          "Registration from user $userId failed: ${describeChallengeFailure(challenge, userId)}"
+          "Registration from user $userId failed: ${describeChallengeFailure(challenge, userId)}",
       )
     }
 
@@ -141,7 +141,7 @@ class RestoreCredentialService(
     log.debug(
         "Registered restore credential ${attestedCredentialData.credentialId.toBase64Url()} " +
             "for user $userId: algorithm ${attestedCredentialData.coseKey.algorithm}, " +
-            "AAGUID ${attestedCredentialData.aaguid}"
+            "AAGUID ${attestedCredentialData.aaguid}",
     )
 
     restoreCredentialStore.createCredential(
@@ -162,7 +162,7 @@ class RestoreCredentialService(
     restoreCredentialStore.createChallenge(challenge, null, config.zeroTap.challengeLifetime)
     log.debug(
         "Restore credential authentication challenge ${challenge.toBase64Url()} issued for " +
-            "RP ID ${rpId()}"
+            "RP ID ${rpId()}",
     )
 
     val options =
@@ -201,7 +201,7 @@ class RestoreCredentialService(
         "Authentication with credential $credentialIdString: user handle " +
             "${authenticationData.userHandle?.toBase64Url()}, client data " +
             "${describe(authenticationData.collectedClientData)}, authenticator data " +
-            describe(authenticationData.authenticatorData)
+            describe(authenticationData.authenticatorData),
     )
 
     val challenge =
@@ -211,7 +211,7 @@ class RestoreCredentialService(
     if (!restoreCredentialStore.consumeChallenge(challenge, null)) {
       throw notAccepted(
           "Authentication with $credentialIdString failed: " +
-              describeChallengeFailure(challenge, null)
+              describeChallengeFailure(challenge, null),
       )
     }
 
@@ -222,12 +222,12 @@ class RestoreCredentialService(
               if (ownerId == null) {
                 log.debug(
                     "Authentication with $credentialIdString failed: credential not found; it " +
-                        "was never registered, was already used, or was deleted at sign-out"
+                        "was never registered, was already used, or was deleted at sign-out",
                 )
               } else {
                 log.debug(
                     "Authentication with $credentialIdString failed: credential belongs to user " +
-                        "$ownerId, who is deleted or has no Keycloak ID"
+                        "$ownerId, who is deleted or has no Keycloak ID",
                 )
               }
             }
@@ -253,7 +253,7 @@ class RestoreCredentialService(
     } catch (e: VerificationException) {
       throw notAccepted(
           "Authentication with $credentialIdString for user ${credential.userId} failed " +
-              "verification: $e"
+              "verification: $e",
       )
     }
 
@@ -263,7 +263,7 @@ class RestoreCredentialService(
     if (!restoreCredentialStore.deleteCredential(credentialId)) {
       throw notAccepted(
           "Authentication with $credentialIdString failed: credential was used by a " +
-              "concurrent request"
+              "concurrent request",
       )
     }
 

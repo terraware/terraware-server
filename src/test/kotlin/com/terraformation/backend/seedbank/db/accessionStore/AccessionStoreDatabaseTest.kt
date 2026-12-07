@@ -88,7 +88,7 @@ internal class AccessionStoreDatabaseTest : AccessionStoreTest() {
             AccessionCollectorsRecord(existing.id, 0, "Second", organizationId),
             AccessionCollectorsRecord(initial.id, 0, "primary", organizationId),
             AccessionCollectorsRecord(initial.id, 1, "Second", organizationId),
-        )
+        ),
     )
   }
 
@@ -128,7 +128,7 @@ internal class AccessionStoreDatabaseTest : AccessionStoreTest() {
                         latitude = BigDecimal.ONE,
                         longitude = BigDecimal.TEN,
                         accuracy = BigDecimal(3),
-                    )
+                    ),
                 ),
             collectionSiteCountryCode = "UG",
             collectionSiteCountrySubdivision = "subdivision",
@@ -197,7 +197,7 @@ internal class AccessionStoreDatabaseTest : AccessionStoreTest() {
             AccessionCollectorsRecord(stored.id, 0, "primary collector", organizationId),
             AccessionCollectorsRecord(stored.id, 1, "second1", organizationId),
             AccessionCollectorsRecord(stored.id, 2, "second2", organizationId),
-        )
+        ),
     )
 
     // Old species ID was null, so this doesn't count as a change.
@@ -213,7 +213,7 @@ internal class AccessionStoreDatabaseTest : AccessionStoreTest() {
     store.update(initial.copy(speciesId = speciesId2))
 
     publisher.assertEventPublished(
-        AccessionSpeciesChangedEvent(initial.id!!, speciesId1, speciesId2)
+        AccessionSpeciesChangedEvent(initial.id!!, speciesId1, speciesId2),
     )
   }
 
@@ -264,7 +264,7 @@ internal class AccessionStoreDatabaseTest : AccessionStoreTest() {
                         latitude = BigDecimal.ONE,
                         longitude = BigDecimal.TEN,
                         accuracy = BigDecimal(3),
-                    )
+                    ),
                 ),
             collectors = listOf("collector 1", "collector 2"),
             facilityId = facilityId,
@@ -352,7 +352,7 @@ internal class AccessionStoreDatabaseTest : AccessionStoreTest() {
         store.fetchOneById(
             store
                 .create(accessionModel(facilityId = seedBankFacilityId, speciesId = speciesId))
-                .id!!
+                .id!!,
         )
     assertFalse(
         otherAccession.hasDeliveries,

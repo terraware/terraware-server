@@ -72,7 +72,7 @@ class ObservationResultsStoreV2(private val dslContext: DSLContext) {
   private val scheduledBiomassField =
       DSL.field(
               OBSERVATIONS.OBSERVATION_TYPE_ID.eq(ObservationType.BiomassMeasurements)
-                  .and(OBSERVATIONS.IS_AD_HOC.isFalse)
+                  .and(OBSERVATIONS.IS_AD_HOC.isFalse),
           )
           .`as`("scheduled_biomass")
 
@@ -92,7 +92,7 @@ class ObservationResultsStoreV2(private val dslContext: DSLContext) {
             DSL.field(
                 DSL.select(DSL.max(currentSiteHistories.ID))
                     .from(currentSiteHistories)
-                    .where(currentSiteHistories.PLANTING_SITE_ID.eq(OBSERVATIONS.PLANTING_SITE_ID))
+                    .where(currentSiteHistories.PLANTING_SITE_ID.eq(OBSERVATIONS.PLANTING_SITE_ID)),
             ),
         )
       }
@@ -173,8 +173,8 @@ class ObservationResultsStoreV2(private val dslContext: DSLContext) {
                     DSL.exists(
                         DSL.selectOne()
                             .from(PLOT_T0_DENSITIES)
-                            .where(PLOT_T0_DENSITIES.MONITORING_PLOT_ID.eq(MONITORING_PLOTS.ID))
-                    )
+                            .where(PLOT_T0_DENSITIES.MONITORING_PLOT_ID.eq(MONITORING_PLOTS.ID)),
+                    ),
                 ),
             )
             .otherwise(
@@ -184,18 +184,18 @@ class ObservationResultsStoreV2(private val dslContext: DSLContext) {
                             .from(STRATUM_T0_TEMP_DENSITIES)
                             .where(
                                 STRATUM_T0_TEMP_DENSITIES.STRATUM_ID.eq(
-                                    plotSubstratumHistories.stratumHistories.STRATUM_ID
-                                )
-                            )
-                    )
-                )
+                                    plotSubstratumHistories.stratumHistories.STRATUM_ID,
+                                ),
+                            ),
+                    ),
+                ),
             )
 
     val isRolledForwardFromDeletedSubstratumField =
         DSL.field(
             SUBSTRATUM_HISTORIES.SUBSTRATUM_ID.isNull.and(
-                OBSERVATION_DEPENDENT_SUBSTRATA.DEPENDS_ON_OBSERVATION_ID.ne(observationId)
-            )
+                OBSERVATION_DEPENDENT_SUBSTRATA.DEPENDS_ON_OBSERVATION_ID.ne(observationId),
+            ),
         )
 
     return dslContext
@@ -220,15 +220,15 @@ class ObservationResultsStoreV2(private val dslContext: DSLContext) {
         .join(OBSERVATION_PLOTS)
         .on(
             OBSERVATION_PLOTS.OBSERVATION_ID.eq(
-                OBSERVATION_DEPENDENT_SUBSTRATA.DEPENDS_ON_OBSERVATION_ID
-            )
+                OBSERVATION_DEPENDENT_SUBSTRATA.DEPENDS_ON_OBSERVATION_ID,
+            ),
         )
         .join(MONITORING_PLOT_HISTORIES)
         .on(MONITORING_PLOT_HISTORIES.ID.eq(OBSERVATION_PLOTS.MONITORING_PLOT_HISTORY_ID))
         .and(
             MONITORING_PLOT_HISTORIES.SUBSTRATUM_HISTORY_ID.eq(
-                OBSERVATION_DEPENDENT_SUBSTRATA.DEPENDS_ON_SUBSTRATUM_HISTORY_ID
-            )
+                OBSERVATION_DEPENDENT_SUBSTRATA.DEPENDS_ON_SUBSTRATUM_HISTORY_ID,
+            ),
         )
         .join(plotSubstratumHistories)
         .on(plotSubstratumHistories.ID.eq(MONITORING_PLOT_HISTORIES.SUBSTRATUM_HISTORY_ID))
@@ -291,7 +291,7 @@ class ObservationResultsStoreV2(private val dslContext: DSLContext) {
           .leftJoin(OBSERVATION_SITE_RESULTS)
           .on(
               OBSERVATION_SITE_RESULTS.PLANTING_SITE_ID.eq(PLANTING_SITES.ID)
-                  .and(OBSERVATION_SITE_RESULTS.OBSERVATION_ID.eq(latestSiteObservationId()))
+                  .and(OBSERVATION_SITE_RESULTS.OBSERVATION_ID.eq(latestSiteObservationId())),
           )
           .leftJoin(siteObservations)
           .on(siteObservations.ID.eq(OBSERVATION_SITE_RESULTS.OBSERVATION_ID))
@@ -385,8 +385,8 @@ class ObservationResultsStoreV2(private val dslContext: DSLContext) {
                 .join(MONITORING_PLOT_HISTORIES)
                 .on(
                     OBSERVATION_PLOTS.MONITORING_PLOT_ID.eq(
-                        MONITORING_PLOT_HISTORIES.MONITORING_PLOT_ID
-                    )
+                        MONITORING_PLOT_HISTORIES.MONITORING_PLOT_ID,
+                    ),
                 )
                 .join(observedPlotHistories)
                 .on(OBSERVATION_PLOTS.MONITORING_PLOT_HISTORY_ID.eq(observedPlotHistories.ID))
@@ -395,7 +395,7 @@ class ObservationResultsStoreV2(private val dslContext: DSLContext) {
                 .leftJoin(OBSERVATION_PLOT_RESULTS)
                 .on(
                     OBSERVATION_PLOT_RESULTS.OBSERVATION_ID.eq(OBSERVATIONS.ID)
-                        .and(OBSERVATION_PLOT_RESULTS.MONITORING_PLOT_ID.eq(MONITORING_PLOTS.ID))
+                        .and(OBSERVATION_PLOT_RESULTS.MONITORING_PLOT_ID.eq(MONITORING_PLOTS.ID)),
                 )
                 .leftJoin(SUBSTRATA)
                 .on(MONITORING_PLOTS.SUBSTRATUM_ID.eq(SUBSTRATA.ID))
@@ -408,19 +408,19 @@ class ObservationResultsStoreV2(private val dslContext: DSLContext) {
                                 OBSERVATIONS.PLANTING_SITE_HISTORY_ID.isNull,
                                 MONITORING_PLOT_HISTORIES.SUBSTRATUM_HISTORY_ID,
                             )
-                            .otherwise(observedPlotHistories.SUBSTRATUM_HISTORY_ID)
-                    )
+                            .otherwise(observedPlotHistories.SUBSTRATUM_HISTORY_ID),
+                    ),
                 )
                 .leftJoin(plotStratumHistories)
                 .on(plotSubstratumHistories.STRATUM_HISTORY_ID.eq(plotStratumHistories.ID))
                 .where(OBSERVATION_PLOTS.OBSERVATION_ID.eq(OBSERVATIONS.ID))
                 .and(
                     MONITORING_PLOT_HISTORIES.PLANTING_SITE_HISTORY_ID.eq(
-                        effectivePlantingSiteHistoryIdField
-                    )
+                        effectivePlantingSiteHistoryIdField,
+                    ),
                 )
                 .and(condition)
-                .orderBy(MONITORING_PLOTS.ID)
+                .orderBy(MONITORING_PLOTS.ID),
         )
         .convertFrom { results ->
           results.map { record: Record ->
@@ -546,9 +546,9 @@ class ObservationResultsStoreV2(private val dslContext: DSLContext) {
                   .join(MONITORING_PLOT_HISTORIES)
                   .on(OBSERVATION_PLOTS.MONITORING_PLOT_HISTORY_ID.eq(MONITORING_PLOT_HISTORIES.ID))
                   .where(
-                      MONITORING_PLOT_HISTORIES.SUBSTRATUM_HISTORY_ID.eq(SUBSTRATUM_HISTORIES.ID)
+                      MONITORING_PLOT_HISTORIES.SUBSTRATUM_HISTORY_ID.eq(SUBSTRATUM_HISTORIES.ID),
                   )
-                  .and(OBSERVATION_PLOTS.OBSERVATION_ID.eq(OBSERVATIONS.ID))
+                  .and(OBSERVATION_PLOTS.OBSERVATION_ID.eq(OBSERVATIONS.ID)),
           )
           .convertFrom { result -> result.map { AreaCompletionResults.of(it) } }
 
@@ -557,7 +557,7 @@ class ObservationResultsStoreV2(private val dslContext: DSLContext) {
    * dev are read from [OBSERVATION_SUBSTRATUM_RESULTS].
    */
   private fun substrataMultiset(
-      depth: ObservationResultsDepth
+      depth: ObservationResultsDepth,
   ): Field<List<ObservationSubstratumResultsModel>> {
     val plotsField =
         when (depth) {
@@ -596,7 +596,7 @@ class ObservationResultsStoreV2(private val dslContext: DSLContext) {
                 .leftJoin(OBSERVATION_SUBSTRATUM_RESULTS)
                 .on(
                     OBSERVATION_SUBSTRATUM_RESULTS.SUBSTRATUM_HISTORY_ID.eq(SUBSTRATUM_HISTORIES.ID)
-                        .and(OBSERVATION_SUBSTRATUM_RESULTS.OBSERVATION_ID.eq(OBSERVATIONS.ID))
+                        .and(OBSERVATION_SUBSTRATUM_RESULTS.OBSERVATION_ID.eq(OBSERVATIONS.ID)),
                 )
                 .where(
                     SUBSTRATUM_HISTORIES.ID.`in`(
@@ -605,19 +605,19 @@ class ObservationResultsStoreV2(private val dslContext: DSLContext) {
                             .join(OBSERVATION_PLOTS)
                             .on(
                                 MONITORING_PLOT_HISTORIES.MONITORING_PLOT_ID.eq(
-                                    OBSERVATION_PLOTS.MONITORING_PLOT_ID
-                                )
+                                    OBSERVATION_PLOTS.MONITORING_PLOT_ID,
+                                ),
                             )
                             .where(OBSERVATION_PLOTS.OBSERVATION_ID.eq(OBSERVATIONS.ID))
                             .and(SUBSTRATUM_HISTORIES.STRATUM_HISTORY_ID.eq(STRATUM_HISTORIES.ID))
                             .and(
                                 MONITORING_PLOT_HISTORIES.PLANTING_SITE_HISTORY_ID.eq(
-                                    effectivePlantingSiteHistoryIdField
-                                )
-                            )
-                    )
+                                    effectivePlantingSiteHistoryIdField,
+                                ),
+                            ),
+                    ),
                 )
-                .orderBy(SUBSTRATUM_HISTORIES.SUBSTRATUM_ID, SUBSTRATUM_HISTORIES.ID)
+                .orderBy(SUBSTRATUM_HISTORIES.SUBSTRATUM_ID, SUBSTRATUM_HISTORIES.ID),
         )
         .convertFrom { results ->
           results.map { record: Record ->
@@ -705,7 +705,7 @@ class ObservationResultsStoreV2(private val dslContext: DSLContext) {
                   .join(SUBSTRATUM_HISTORIES)
                   .on(MONITORING_PLOT_HISTORIES.SUBSTRATUM_HISTORY_ID.eq(SUBSTRATUM_HISTORIES.ID))
                   .where(SUBSTRATUM_HISTORIES.STRATUM_HISTORY_ID.eq(STRATUM_HISTORIES.ID))
-                  .and(OBSERVATION_PLOTS.OBSERVATION_ID.eq(OBSERVATIONS.ID))
+                  .and(OBSERVATION_PLOTS.OBSERVATION_ID.eq(OBSERVATIONS.ID)),
           )
           .convertFrom { result -> result.map { AreaCompletionResults.of(it) } }
 
@@ -728,7 +728,7 @@ class ObservationResultsStoreV2(private val dslContext: DSLContext) {
    * are read from [OBSERVATION_STRATUM_RESULTS].
    */
   private fun stratumMultiset(
-      depth: ObservationResultsDepth
+      depth: ObservationResultsDepth,
   ): Field<List<ObservationStratumResultsModel>> {
     val substrataField =
         when (depth) {
@@ -788,12 +788,12 @@ class ObservationResultsStoreV2(private val dslContext: DSLContext) {
                 .leftJoin(OBSERVATION_STRATUM_RESULTS)
                 .on(
                     OBSERVATION_STRATUM_RESULTS.STRATUM_HISTORY_ID.eq(STRATUM_HISTORIES.ID)
-                        .and(OBSERVATION_STRATUM_RESULTS.OBSERVATION_ID.eq(OBSERVATIONS.ID))
+                        .and(OBSERVATION_STRATUM_RESULTS.OBSERVATION_ID.eq(OBSERVATIONS.ID)),
                 )
                 .where(
                     STRATUM_HISTORIES.PLANTING_SITE_HISTORY_ID.eq(
-                        effectivePlantingSiteHistoryIdField
-                    )
+                        effectivePlantingSiteHistoryIdField,
+                    ),
                 )
                 .and(
                     STRATUM_HISTORIES.ID.`in`(
@@ -802,25 +802,25 @@ class ObservationResultsStoreV2(private val dslContext: DSLContext) {
                                 .join(MONITORING_PLOT_HISTORIES)
                                 .on(
                                     OBSERVATION_PLOTS.MONITORING_PLOT_ID.eq(
-                                        MONITORING_PLOT_HISTORIES.MONITORING_PLOT_ID
-                                    )
+                                        MONITORING_PLOT_HISTORIES.MONITORING_PLOT_ID,
+                                    ),
                                 )
                                 .join(SUBSTRATUM_HISTORIES)
                                 .on(
                                     MONITORING_PLOT_HISTORIES.SUBSTRATUM_HISTORY_ID.eq(
-                                        SUBSTRATUM_HISTORIES.ID
-                                    )
+                                        SUBSTRATUM_HISTORIES.ID,
+                                    ),
                                 )
                                 .where(OBSERVATION_PLOTS.OBSERVATION_ID.eq(OBSERVATIONS.ID))
                                 .and(
                                     MONITORING_PLOT_HISTORIES.PLANTING_SITE_HISTORY_ID.eq(
-                                        effectivePlantingSiteHistoryIdField
-                                    )
-                                )
+                                        effectivePlantingSiteHistoryIdField,
+                                    ),
+                                ),
                         )
-                        .or(hasObservationStratumVariability)
+                        .or(hasObservationStratumVariability),
                 )
-                .orderBy(STRATUM_HISTORIES.STRATUM_ID, STRATUM_HISTORIES.ID)
+                .orderBy(STRATUM_HISTORIES.STRATUM_ID, STRATUM_HISTORIES.ID),
         )
         .convertFrom { results ->
           results.map { record: Record ->
@@ -1049,7 +1049,7 @@ class ObservationResultsStoreV2(private val dslContext: DSLContext) {
                           substrata =
                               stratum.substrata.map { substratum ->
                                 substratum.copy(monitoringPlots = emptyList())
-                              }
+                              },
                       )
                     },
             )
@@ -1128,28 +1128,28 @@ class ObservationResultsStoreV2(private val dslContext: DSLContext) {
 
   private val substratumSpeciesTotalsCondition: Condition =
       OBSERVED_SUBSTRATUM_SPECIES_TOTALS.OBSERVATION_ID.eq(
-              OBSERVATION_SUBSTRATUM_RESULTS.OBSERVATION_ID
+              OBSERVATION_SUBSTRATUM_RESULTS.OBSERVATION_ID,
           )
           .and(
               OBSERVED_SUBSTRATUM_SPECIES_TOTALS.SUBSTRATUM_HISTORY_ID.eq(
-                  OBSERVATION_SUBSTRATUM_RESULTS.SUBSTRATUM_HISTORY_ID
-              )
+                  OBSERVATION_SUBSTRATUM_RESULTS.SUBSTRATUM_HISTORY_ID,
+              ),
           )
 
   private val stratumSpeciesTotalsCondition: Condition =
       OBSERVED_STRATUM_SPECIES_TOTALS.OBSERVATION_ID.eq(OBSERVATION_STRATUM_RESULTS.OBSERVATION_ID)
           .and(
               OBSERVED_STRATUM_SPECIES_TOTALS.STRATUM_HISTORY_ID.eq(
-                  OBSERVATION_STRATUM_RESULTS.STRATUM_HISTORY_ID
-              )
+                  OBSERVATION_STRATUM_RESULTS.STRATUM_HISTORY_ID,
+              ),
           )
 
   private val siteSpeciesTotalsCondition: Condition =
       OBSERVED_SITE_SPECIES_TOTALS.OBSERVATION_ID.eq(OBSERVATION_SITE_RESULTS.OBSERVATION_ID)
           .and(
               OBSERVED_SITE_SPECIES_TOTALS.PLANTING_SITE_HISTORY_ID.eq(
-                  OBSERVATION_SITE_RESULTS.PLANTING_SITE_HISTORY_ID
-              )
+                  OBSERVATION_SITE_RESULTS.PLANTING_SITE_HISTORY_ID,
+              ),
           )
 
   private fun totalPlantCount(
@@ -1191,7 +1191,7 @@ class ObservationResultsStoreV2(private val dslContext: DSLContext) {
       DSL.field(
           DSL.select(DSL.sum(totalLive.plus(totalDead)).cast(SQLDataType.INTEGER))
               .from(speciesTotals)
-              .where(condition)
+              .where(condition),
       )
 
   private fun totalSpeciesField(
@@ -1210,12 +1210,12 @@ class ObservationResultsStoreV2(private val dslContext: DSLContext) {
                               .filterWhere(
                                   certainty
                                       .ne(RecordedSpeciesCertainty.Unknown)
-                                      .and(totalLive.plus(totalExisting).gt(0))
-                              )
-                      )
+                                      .and(totalLive.plus(totalExisting).gt(0)),
+                              ),
+                      ),
               )
               .from(speciesTotals)
-              .where(condition)
+              .where(condition),
       )
 
   private fun anyPlotCompletedCondition(
@@ -1229,7 +1229,7 @@ class ObservationResultsStoreV2(private val dslContext: DSLContext) {
               .on(OBSERVATION_PLOTS.MONITORING_PLOT_HISTORY_ID.eq(MONITORING_PLOT_HISTORIES.ID))
               .where(OBSERVATION_PLOTS.OBSERVATION_ID.eq(observationIdField))
               .and(OBSERVATION_PLOTS.COMPLETED_TIME.isNotNull)
-              .and(plotsInAreaCondition)
+              .and(plotsInAreaCondition),
       )
 
   // Each level joins its own alias of OBSERVATIONS so the nested queries don't shadow each other.
@@ -1254,12 +1254,12 @@ class ObservationResultsStoreV2(private val dslContext: DSLContext) {
                 anyPlotCompletedCondition(
                     results.OBSERVATION_ID,
                     MONITORING_PLOT_HISTORIES.SUBSTRATUM_HISTORY_ID.eq(
-                        results.SUBSTRATUM_HISTORY_ID
+                        results.SUBSTRATUM_HISTORY_ID,
                     ),
-                )
+                ),
             )
             .orderBy(observations.COMPLETED_TIME.desc(), observations.ID.desc())
-            .limit(1)
+            .limit(1),
     )
   }
 
@@ -1284,14 +1284,14 @@ class ObservationResultsStoreV2(private val dslContext: DSLContext) {
                             .from(SUBSTRATUM_HISTORIES)
                             .where(
                                 SUBSTRATUM_HISTORIES.STRATUM_HISTORY_ID.eq(
-                                    results.STRATUM_HISTORY_ID
-                                )
-                            )
+                                    results.STRATUM_HISTORY_ID,
+                                ),
+                            ),
                     ),
-                )
+                ),
             )
             .orderBy(observations.COMPLETED_TIME.desc(), observations.ID.desc())
-            .limit(1)
+            .limit(1),
     )
   }
 
@@ -1310,7 +1310,7 @@ class ObservationResultsStoreV2(private val dslContext: DSLContext) {
             .and(observations.IS_AD_HOC.isFalse)
             .and(anyPlotCompletedCondition(results.OBSERVATION_ID, DSL.trueCondition()))
             .orderBy(observations.COMPLETED_TIME.desc(), observations.ID.desc())
-            .limit(1)
+            .limit(1),
     )
   }
 
@@ -1382,14 +1382,14 @@ class ObservationResultsStoreV2(private val dslContext: DSLContext) {
                       OBSERVATION_SUBSTRATUM_RESULTS.SUBSTRATUM_ID.eq(SUBSTRATA.ID)
                           .and(
                               OBSERVATION_SUBSTRATUM_RESULTS.OBSERVATION_ID.eq(
-                                  latestSubstratumObservationId()
-                              )
-                          )
+                                  latestSubstratumObservationId(),
+                              ),
+                          ),
                   )
                   .leftJoin(substratumObservations)
                   .on(substratumObservations.ID.eq(OBSERVATION_SUBSTRATUM_RESULTS.OBSERVATION_ID))
                   .where(SUBSTRATA.STRATUM_ID.eq(STRATA.ID))
-                  .orderBy(SUBSTRATA.NAME, SUBSTRATA.ID)
+                  .orderBy(SUBSTRATA.NAME, SUBSTRATA.ID),
           )
           .convertFrom { result ->
             result.map { record ->
@@ -1423,14 +1423,14 @@ class ObservationResultsStoreV2(private val dslContext: DSLContext) {
                       OBSERVATION_STRATUM_RESULTS.STRATUM_ID.eq(STRATA.ID)
                           .and(
                               OBSERVATION_STRATUM_RESULTS.OBSERVATION_ID.eq(
-                                  latestStratumObservationId()
-                              )
-                          )
+                                  latestStratumObservationId(),
+                              ),
+                          ),
                   )
                   .leftJoin(stratumObservations)
                   .on(stratumObservations.ID.eq(OBSERVATION_STRATUM_RESULTS.OBSERVATION_ID))
                   .where(STRATA.PLANTING_SITE_ID.eq(PLANTING_SITES.ID))
-                  .orderBy(STRATA.NAME, STRATA.ID)
+                  .orderBy(STRATA.NAME, STRATA.ID),
           )
           .convertFrom { result ->
             result.map { record ->

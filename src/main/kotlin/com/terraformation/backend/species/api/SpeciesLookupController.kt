@@ -36,7 +36,7 @@ class SpeciesLookupController(
   @GetMapping("/names")
   @Operation(
       description =
-          "Gets a list of known scientific names whose words begin with particular letters."
+          "Gets a list of known scientific names whose words begin with particular letters.",
   )
   fun listSpeciesNames(
       @RequestParam
@@ -104,7 +104,7 @@ data class SpeciesLookupNamesResponsePayload(
     val names: List<String>,
     @Schema(
         description =
-            "True if there were more matching names than could be included in the response."
+            "True if there were more matching names than could be included in the response.",
     )
     val partial: Boolean,
 ) : SuccessResponsePayload
@@ -116,7 +116,7 @@ data class SpeciesLookupCommonNamePayload(
         description =
             "ISO 639-1 two-letter language code indicating the name's language. Some common " +
                 "names in the server's taxonomic database are not tagged with languages; this " +
-                "value will not be present for those names."
+                "value will not be present for those names.",
     )
     val language: String?,
 ) {
@@ -127,7 +127,7 @@ data class SpeciesLookupCommonNamePayload(
 data class SpeciesLookupDetailsResponsePayload(
     val scientificName: String,
     @ArraySchema(
-        arraySchema = Schema(description = "List of known common names for the species, if any.")
+        arraySchema = Schema(description = "List of known common names for the species, if any."),
     )
     val commonNames: List<SpeciesLookupCommonNamePayload>?,
     @Schema(
@@ -142,13 +142,13 @@ data class SpeciesLookupDetailsResponsePayload(
     @Schema(
         description =
             "If this is not the accepted name for the species, the type of problem the name has. " +
-                "Currently, this will always be \"Name Is Synonym\"."
+                "Currently, this will always be \"Name Is Synonym\".",
     )
     val problemType: SpeciesProblemType?,
     @Schema(
         description =
             "If this is not the accepted name for the species, the name to suggest as an " +
-                "alternative."
+                "alternative.",
     )
     val suggestedScientificName: String?,
 ) : SuccessResponsePayload {

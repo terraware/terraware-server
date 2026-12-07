@@ -832,10 +832,10 @@ internal class PermissionTest : DatabaseTest() {
           [
               "Admin",
               "TerraformationContact",
-          ]
+          ],
   )
   fun `admin equivalent role grants all permissions except deleting organization`(
-      roleName: String
+      roleName: String,
   ) {
     givenRole(org1Id, Role.valueOf(roleName))
 
@@ -1462,7 +1462,7 @@ internal class PermissionTest : DatabaseTest() {
     deviceManagersDao.update(
         deviceManagersDao
             .fetchOneById(getDatabaseId(deviceManagerId))!!
-            .copy(facilityId = getDatabaseId(facilityId), userId = userId)
+            .copy(facilityId = getDatabaseId(facilityId), userId = userId),
     )
 
     givenRole(org1Id, Role.Contributor)

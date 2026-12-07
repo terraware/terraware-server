@@ -197,9 +197,9 @@ class AdminSplatsController(
                     .from(THUMBNAILS)
                     .where(THUMBNAILS.FILE_ID.eq(FILES.ID))
                     .and(
-                        THUMBNAILS.IS_FULL_SIZE.eq(true).or(THUMBNAILS.HEIGHT.eq(THUMBNAIL_HEIGHT))
-                    )
-            )
+                        THUMBNAILS.IS_FULL_SIZE.eq(true).or(THUMBNAILS.HEIGHT.eq(THUMBNAIL_HEIGHT)),
+                    ),
+            ),
         )
 
     val splats =

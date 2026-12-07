@@ -97,7 +97,7 @@ class DeviceService(
       } else {
         log.debug(
             "Keeping automation ${existingAutomation.name} for device $deviceId because it " +
-                "is of type ${existingAutomation.type}"
+                "is of type ${existingAutomation.type}",
         )
       }
     }

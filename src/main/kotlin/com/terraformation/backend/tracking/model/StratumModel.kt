@@ -104,7 +104,7 @@ data class StratumPlotCounts(
           }
           is PlotSelectionSetting.Direct -> {
             require(
-                if (baseline) setting.numPermanentPlots == 0 else setting.numPermanentPlots >= 1
+                if (baseline) setting.numPermanentPlots == 0 else setting.numPermanentPlots >= 1,
             ) {
               "Permanent plot count must be ${if (baseline) "zero" else "at least one"}"
             }
@@ -218,7 +218,7 @@ data class StratumModel<
       }
 
   fun withPlotCounts(
-      countsByType: Map<ObservationType, StratumPlotCounts>
+      countsByType: Map<ObservationType, StratumPlotCounts>,
   ): StratumModel<SID, SSID, TIMESTAMP> =
       copy(
           baselinePlotCounts = countsByType[ObservationType.BaselineSurvey] ?: baselinePlotCounts,
@@ -324,7 +324,7 @@ data class StratumModel<
                   substratum.monitoringPlots.count { plot -> isPermanent(plot, permanentPlotIds) }
                 }
                     .thenBy { if (it.id != null && it.id in requestedSubstratumIds) 0 else 1 }
-                    .thenBy { it.id?.value ?: 0L }
+                    .thenBy { it.id?.value ?: 0L },
             )
             .mapIndexed { index, substratum ->
               val numPlots =
@@ -593,7 +593,7 @@ data class StratumModel<
             Coordinate(middle.x + width, middle.y),
             Coordinate(middle.x, middle.y + height),
             middle.coordinate,
-        )
+        ),
     )
   }
 
@@ -665,7 +665,7 @@ data class StratumModel<
                   setOf(otherSubstratum.name),
                   substratum.name,
                   name,
-              )
+              ),
           )
         }
       }

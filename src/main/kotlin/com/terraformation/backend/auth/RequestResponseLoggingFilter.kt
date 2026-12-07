@@ -32,7 +32,7 @@ import org.springframework.web.util.ContentCachingResponseWrapper
  * discrete values in structured logs without requiring extra parsing.
  */
 class RequestResponseLoggingFilter(
-    private val requestLogConfig: TerrawareServerConfig.RequestLogConfig
+    private val requestLogConfig: TerrawareServerConfig.RequestLogConfig,
 ) : Filter {
   /** Log up to this many bytes of each payload. */
   private val maxPayloadSize = 10000

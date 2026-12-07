@@ -55,7 +55,7 @@ abstract class SingleColumnSearchField<T : Any> : SearchField {
                   field.likeIgnoreCase(DSL.concat(value, suffix)), // phrase as a prefix
                   field.likeIgnoreCase(DSL.concat(prefix, value)), // phrase as a suffix
               )
-            }
+            },
     )
   }
 

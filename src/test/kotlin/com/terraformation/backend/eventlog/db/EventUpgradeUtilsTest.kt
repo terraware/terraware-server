@@ -112,7 +112,7 @@ class EventUpgradeUtilsTest : DatabaseTest(), RunsAsDatabaseUser {
               changedFrom = OrganizationRenamedEventV2.Values("Old name"),
               changedTo = OrganizationRenamedEventV2.Values("Middle name"),
               organizationId = organizationId,
-          )
+          ),
       )
 
       testUpgrade(
@@ -136,7 +136,7 @@ class EventUpgradeUtilsTest : DatabaseTest(), RunsAsDatabaseUser {
               name = "Old name",
               organizationId = organizationId,
               projectId = projectId,
-          )
+          ),
       )
 
       testUpgrade(
@@ -158,7 +158,7 @@ class EventUpgradeUtilsTest : DatabaseTest(), RunsAsDatabaseUser {
               name = "Old name",
               organizationId = organizationId,
               projectId = projectId,
-          )
+          ),
       )
       insertEvent(ProjectRenamedEventV1("Middle name", organizationId, projectId))
 
@@ -183,7 +183,7 @@ class EventUpgradeUtilsTest : DatabaseTest(), RunsAsDatabaseUser {
               name = "Old name",
               organizationId = organizationId,
               projectId = projectId,
-          )
+          ),
       )
       insertEvent(
           ProjectRenamedEventV2(
@@ -191,7 +191,7 @@ class EventUpgradeUtilsTest : DatabaseTest(), RunsAsDatabaseUser {
               changedTo = ProjectRenamedEventV2.Values("Middle name"),
               organizationId = organizationId,
               projectId = projectId,
-          )
+          ),
       )
 
       testUpgrade(
@@ -267,14 +267,14 @@ class EventUpgradeUtilsTest : DatabaseTest(), RunsAsDatabaseUser {
                 withdrawalId,
                 changedFrom = WithdrawalUpdatedEventValues(destination = "Lab"),
                 changedTo = WithdrawalUpdatedEventValues(destination = "Nursery"),
-            )
+            ),
         )
         insertEvent(
             updatedEvent(
                 withdrawalId,
                 changedFrom = WithdrawalUpdatedEventValues(destination = "Nursery"),
                 changedTo = WithdrawalUpdatedEventValues(destination = "Greenhouse"),
-            )
+            ),
         )
 
         assertEquals(
@@ -300,14 +300,14 @@ class EventUpgradeUtilsTest : DatabaseTest(), RunsAsDatabaseUser {
                 withdrawalId,
                 changedFrom = WithdrawalUpdatedEventValues(withdrawnByUserId = user.userId),
                 changedTo = WithdrawalUpdatedEventValues(withdrawnByUserId = otherUserId),
-            )
+            ),
         )
         insertEvent(
             updatedEvent(
                 withdrawalId,
                 changedFrom = WithdrawalUpdatedEventValues(destination = "Lab"),
                 changedTo = WithdrawalUpdatedEventValues(destination = "Greenhouse"),
-            )
+            ),
         )
 
         val upgraded = upgrade(withdrawalId)
@@ -327,7 +327,7 @@ class EventUpgradeUtilsTest : DatabaseTest(), RunsAsDatabaseUser {
                 withdrawalId,
                 changedFrom = WithdrawalUpdatedEventValues(destination = null),
                 changedTo = WithdrawalUpdatedEventValues(destination = "Lab"),
-            )
+            ),
         )
 
         assertNull(
@@ -592,14 +592,14 @@ class EventUpgradeUtilsTest : DatabaseTest(), RunsAsDatabaseUser {
               viabilityTestId,
               changedFrom = ViabilityTestUpdatedEventValues(notes = "initial notes"),
               changedTo = ViabilityTestUpdatedEventValues(notes = "middle notes"),
-          )
+          ),
       )
       insertEvent(
           updatedEvent(
               viabilityTestId,
               changedFrom = ViabilityTestUpdatedEventValues(notes = "middle notes"),
               changedTo = ViabilityTestUpdatedEventValues(notes = "current notes"),
-          )
+          ),
       )
 
       assertEquals(
@@ -733,7 +733,7 @@ class EventUpgradeUtilsTest : DatabaseTest(), RunsAsDatabaseUser {
               scientificName = null,
               speciesId = snapshotSpeciesId,
               speciesName = "Name captured when species was created",
-          )
+          ),
       )
       dslContext
           .deleteFrom(OBSERVATION_BIOMASS_SPECIES)
@@ -785,7 +785,7 @@ class EventUpgradeUtilsTest : DatabaseTest(), RunsAsDatabaseUser {
               scientificName = "Other species",
               speciesId = null,
               speciesName = "Other species",
-          )
+          ),
       )
 
       val mergedUpdate = speciesUpdatedEvent(mergedBiomassSpeciesId)

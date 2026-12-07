@@ -159,7 +159,7 @@ class AdminEventLogController(
    * can extend off the right side of the screen.
    */
   private fun listAllProperties(
-      selectedClasses: List<KClass<out PersistentEvent>>
+      selectedClasses: List<KClass<out PersistentEvent>>,
   ): List<TableColumn> {
     val propertyCountMap = mutableMapOf<String, Int>()
 

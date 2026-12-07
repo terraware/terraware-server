@@ -35,7 +35,7 @@ data class BiomassSpeciesPayload(
     val speciesId: SpeciesId?,
 ) {
   constructor(
-      model: BiomassSpeciesModel
+      model: BiomassSpeciesModel,
   ) : this(
       isInvasive = model.isInvasive,
       isThreatened = model.isThreatened,
@@ -223,7 +223,7 @@ data class NewShrubPayload(
             treeGrowthForm = TreeGrowthForm.Shrub,
             treeNumber = treeNumber,
             trunkNumber = 1,
-        )
+        ),
     )
   }
 }
@@ -301,19 +301,19 @@ data class BiomassTreeSpeciesResultsPayload(
     @Schema(
         description =
             "Scientific name of the species. Only set for species that were recorded by name " +
-                "rather than by species ID."
+                "rather than by species ID.",
     )
     val speciesName: String?,
     @Schema(
         description =
             "Number of live recorded trees and shrubs of this species. A multi-trunk tree " +
-                "counts as one tree if any of its trunks is live."
+                "counts as one tree if any of its trunks is live.",
     )
     val totalLive: Int,
     @Schema(
         description =
             "Number of dead recorded trees and shrubs of this species. A multi-trunk tree " +
-                "counts as one dead tree only if all of its trunks are dead."
+                "counts as one dead tree only if all of its trunks are dead.",
     )
     val totalDead: Int,
 )
@@ -325,14 +325,14 @@ data class ExistingBiomassMeasurementPayload(
     val herbaceousCoverPercent: Int,
     @Schema(
         description =
-            "Only valid for Mangrove forests. A null value indicates that there was no water."
+            "Only valid for Mangrove forests. A null value indicates that there was no water.",
     )
     val ph: BigDecimal?,
     val quadrats: List<ExistingBiomassQuadratPayload>,
     @Schema(
         description =
             "Measured in ppt. Only valid for Mangrove forests. A null value indicates that there " +
-                "was no water."
+                "was no water.",
     )
     val salinity: BigDecimal?,
     val smallTreeCountLow: Int,
@@ -342,29 +342,29 @@ data class ExistingBiomassMeasurementPayload(
     @Schema(
         description =
             "Low or high tide. Only valid for Mangrove forests. A null value indicates that " +
-                "there was no water."
+                "there was no water.",
     )
     val tide: MangroveTide?,
     @Schema(
         description =
             "Time when tide is observed. Only valid for Mangrove forests. A null value indicates " +
-                "that there was no water."
+                "that there was no water.",
     )
     val tideTime: Instant?,
     @Schema(
         description =
             "Number of dead recorded trees and shrubs across all species. A multi-trunk tree " +
-                "counts as one dead tree only if all of its trunks are dead."
+                "counts as one dead tree only if all of its trunks are dead.",
     )
     val totalDead: Int,
     @Schema(
         description =
             "Number of live recorded trees and shrubs across all species. A multi-trunk tree " +
-                "counts as one tree if any of its trunks is live."
+                "counts as one tree if any of its trunks is live.",
     )
     val totalLive: Int,
     @ArraySchema(
-        arraySchema = Schema(description = "Live and dead plant counts per recorded species.")
+        arraySchema = Schema(description = "Live and dead plant counts per recorded species."),
     )
     val treeSpecies: List<BiomassTreeSpeciesResultsPayload>,
     val treeSpeciesCount: Int,
@@ -372,7 +372,7 @@ data class ExistingBiomassMeasurementPayload(
     @Schema(
         description =
             "Measured in centimeters. Only valid for Mangrove forests. A null value indicates " +
-                "that there was no water."
+                "that there was no water.",
     )
     val waterDepth: Int?,
 ) {
@@ -446,7 +446,7 @@ data class ExistingBiomassMeasurementPayload(
 @Schema(
     description =
         "Measurements for terrestrial and mangrove biomass observations. Water measurements must " +
-            "either all be present or all be absent if forestType is Mangrove."
+            "either all be present or all be absent if forestType is Mangrove.",
 )
 data class NewBiomassMeasurementPayload(
     val description: String?,
@@ -477,13 +477,13 @@ data class NewBiomassMeasurementPayload(
     @Schema(
         description =
             "Low or high tide. Only valid for Mangrove forests. A null value indicates that " +
-                "there was no water."
+                "there was no water.",
     )
     val tide: MangroveTide?,
     @Schema(
         description =
             "Time when tide is observed. Only valid for Mangrove forests. A null value " +
-                "indicates that there was no water."
+                "indicates that there was no water.",
     )
     val tideTime: Instant?,
     val trees: List<NewTreePayload>,
@@ -491,13 +491,13 @@ data class NewBiomassMeasurementPayload(
         description =
             "List of herbaceous and tree species. Includes all recorded quadrat and additional " +
                 "herbaceous species and recorded tree species. Species not assigned to a quadrat or " +
-                "recorded trees will be saved as an additional herbaceous species."
+                "recorded trees will be saved as an additional herbaceous species.",
     )
     val species: List<BiomassSpeciesPayload>,
     @Schema(
         description =
             "Measured in centimeters. Only valid for Mangrove forests. A null value indicates " +
-                "that there was no water."
+                "that there was no water.",
     )
     val waterDepth: Int?,
 ) {

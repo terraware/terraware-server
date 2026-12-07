@@ -215,7 +215,7 @@ class SeedFundReportStore(
             .where(SEED_FUND_REPORTS.ID.eq(reportId))
             .and(
                 SEED_FUND_REPORTS.LOCKED_BY.eq(currentUser().userId)
-                    .or(SEED_FUND_REPORTS.LOCKED_BY.isNull)
+                    .or(SEED_FUND_REPORTS.LOCKED_BY.isNull),
             )
             .and(SEED_FUND_REPORTS.STATUS_ID.notEqual(SeedFundReportStatus.Submitted))
             .execute()
@@ -302,7 +302,7 @@ class SeedFundReportStore(
       val metadata = SeedFundReportMetadata(row)
 
       log.info(
-          "Created ${row.year}-Q${row.quarter} report ${row.id} for organization $organizationId"
+          "Created ${row.year}-Q${row.quarter} report ${row.id} for organization $organizationId",
       )
 
       eventPublisher.publishEvent(SeedFundReportCreatedEvent(metadata))
@@ -394,8 +394,8 @@ class SeedFundReportStore(
               PROJECT_REPORT_SETTINGS.PROJECT_ID.`in`(
                   DSL.select(PROJECTS.ID)
                       .from(PROJECTS)
-                      .where(PROJECTS.ORGANIZATION_ID.eq(model.organizationId))
-              )
+                      .where(PROJECTS.ORGANIZATION_ID.eq(model.organizationId)),
+              ),
           )
           .execute()
 
@@ -426,20 +426,22 @@ class SeedFundReportStore(
             DSL.selectOne()
                 .from(SEED_FUND_REPORTS)
                 .where(
-                    SEED_FUND_REPORTS.ORGANIZATION_ID.eq(ORGANIZATION_INTERNAL_TAGS.ORGANIZATION_ID)
+                    SEED_FUND_REPORTS.ORGANIZATION_ID.eq(
+                        ORGANIZATION_INTERNAL_TAGS.ORGANIZATION_ID,
+                    ),
                 )
                 .and(SEED_FUND_REPORTS.QUARTER.eq(lastQuarter.quarter))
-                .and(SEED_FUND_REPORTS.YEAR.eq(lastQuarter.year))
+                .and(SEED_FUND_REPORTS.YEAR.eq(lastQuarter.year)),
         )
         .andNotExists(
             DSL.selectOne()
                 .from(ORGANIZATION_REPORT_SETTINGS)
                 .where(
                     ORGANIZATION_REPORT_SETTINGS.ORGANIZATION_ID.eq(
-                        ORGANIZATION_INTERNAL_TAGS.ORGANIZATION_ID
-                    )
+                        ORGANIZATION_INTERNAL_TAGS.ORGANIZATION_ID,
+                    ),
                 )
-                .and(ORGANIZATION_REPORT_SETTINGS.IS_ENABLED.isFalse)
+                .and(ORGANIZATION_REPORT_SETTINGS.IS_ENABLED.isFalse),
         )
         .orderBy(ORGANIZATION_INTERNAL_TAGS.ORGANIZATION_ID)
         .fetch(ORGANIZATION_INTERNAL_TAGS.ORGANIZATION_ID.asNonNullable())
@@ -465,13 +467,13 @@ class SeedFundReportStore(
                 .from(SEED_FUND_REPORTS)
                 .where(SEED_FUND_REPORTS.PROJECT_ID.eq(PROJECTS.ID))
                 .and(SEED_FUND_REPORTS.QUARTER.eq(lastQuarter.quarter))
-                .and(SEED_FUND_REPORTS.YEAR.eq(lastQuarter.year))
+                .and(SEED_FUND_REPORTS.YEAR.eq(lastQuarter.year)),
         )
         .andNotExists(
             DSL.selectOne()
                 .from(PROJECT_REPORT_SETTINGS)
                 .where(PROJECT_REPORT_SETTINGS.PROJECT_ID.eq(PROJECTS.ID))
-                .and(PROJECT_REPORT_SETTINGS.IS_ENABLED.isFalse)
+                .and(PROJECT_REPORT_SETTINGS.IS_ENABLED.isFalse),
         )
         .orderBy(PROJECTS.ID)
         .fetch()

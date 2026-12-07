@@ -166,8 +166,8 @@ class AdminSimplifyPlantingSitesController(
             .leftJoin(SIMPLIFIED_PLANTING_SITE_HISTORIES)
             .on(
                 PLANTING_SITE_HISTORIES.ID.eq(
-                    SIMPLIFIED_PLANTING_SITE_HISTORIES.PLANTING_SITE_HISTORY_ID
-                )
+                    SIMPLIFIED_PLANTING_SITE_HISTORIES.PLANTING_SITE_HISTORY_ID,
+                ),
             )
             .where(PLANTING_SITE_HISTORIES.PLANTING_SITE_ID.eq(plantingSiteId))
             .orderBy(PLANTING_SITE_HISTORIES.ID.desc())
@@ -272,7 +272,7 @@ class AdminSimplifyPlantingSitesController(
               .on(PLANTING_SITE_HISTORIES.PLANTING_SITE_ID.eq(PLANTING_SITES.ID))
               .where(
                   plantingSiteId?.let(PLANTING_SITE_HISTORIES.PLANTING_SITE_ID::eq)
-                      ?: DSL.noCondition()
+                      ?: DSL.noCondition(),
               )
               .and(organizationId?.let(PLANTING_SITES.ORGANIZATION_ID::eq) ?: DSL.noCondition())
               .and(unsimplifiedHistoryCondition(unsimplifiedOnly))
@@ -346,7 +346,7 @@ class AdminSimplifyPlantingSitesController(
                         SIMPLIFIED_PLANTING_SITES.PLANTING_SITE_ID.isNotNull,
                         numVerticesField(PLANTING_SITES.BOUNDARY),
                     )
-                    .otherwise(0)
+                    .otherwise(0),
             ),
             BigDecimal.ZERO,
         )
@@ -391,7 +391,7 @@ class AdminSimplifyPlantingSitesController(
                         SIMPLIFIED_PLANTING_SITE_HISTORIES.PLANTING_SITE_HISTORY_ID.isNotNull,
                         numVerticesField(PLANTING_SITE_HISTORIES.BOUNDARY),
                     )
-                    .otherwise(0)
+                    .otherwise(0),
             ),
             BigDecimal.ZERO,
         )
@@ -415,8 +415,8 @@ class AdminSimplifyPlantingSitesController(
         .leftJoin(SIMPLIFIED_PLANTING_SITE_HISTORIES)
         .on(
             PLANTING_SITE_HISTORIES.ID.eq(
-                SIMPLIFIED_PLANTING_SITE_HISTORIES.PLANTING_SITE_HISTORY_ID
-            )
+                SIMPLIFIED_PLANTING_SITE_HISTORIES.PLANTING_SITE_HISTORY_ID,
+            ),
         )
         .groupBy(PLANTING_SITES.ORGANIZATION_ID)
         .fetch { record ->
@@ -440,7 +440,7 @@ class AdminSimplifyPlantingSitesController(
         DSL.notExists(
             DSL.selectOne()
                 .from(SIMPLIFIED_PLANTING_SITES)
-                .where(SIMPLIFIED_PLANTING_SITES.PLANTING_SITE_ID.eq(PLANTING_SITES.ID))
+                .where(SIMPLIFIED_PLANTING_SITES.PLANTING_SITE_ID.eq(PLANTING_SITES.ID)),
         )
       } else {
         DSL.noCondition()
@@ -453,9 +453,9 @@ class AdminSimplifyPlantingSitesController(
                 .from(SIMPLIFIED_PLANTING_SITE_HISTORIES)
                 .where(
                     SIMPLIFIED_PLANTING_SITE_HISTORIES.PLANTING_SITE_HISTORY_ID.eq(
-                        PLANTING_SITE_HISTORIES.ID
-                    )
-                )
+                        PLANTING_SITE_HISTORIES.ID,
+                    ),
+                ),
         )
       } else {
         DSL.noCondition()

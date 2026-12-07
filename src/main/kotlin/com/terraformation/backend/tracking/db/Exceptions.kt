@@ -21,7 +21,7 @@ import com.terraformation.backend.tracking.model.PlantingSiteValidationFailure
 import java.time.LocalDate
 
 class AdHocPlotNotAllowedException(
-    message: String = "Ad-hoc plots are not allowed for this operation"
+    message: String = "Ad-hoc plots are not allowed for this operation",
 ) : MismatchedStateException(message)
 
 class BiomassSpeciesNotFoundException(val speciesId: SpeciesId?, val speciesName: String?) :
@@ -34,7 +34,7 @@ class CrossDeliveryReassignmentNotAllowedException(
 ) :
     MismatchedStateException(
         "Planting $plantingId is in delivery $plantingDeliveryId; cannot reassign to " +
-            "delivery $destinationDeliveryId"
+            "delivery $destinationDeliveryId",
     )
 
 class CrossOrganizationDeliveryNotAllowedException(
@@ -43,7 +43,7 @@ class CrossOrganizationDeliveryNotAllowedException(
 ) :
     MismatchedStateException(
         "Cannot transfer from nursery $facilityId to planting site $plantingSiteId because they " +
-            "are in different organizations"
+            "are in different organizations",
     )
 
 class CrossOrganizationReassignmentNotAllowedException(
@@ -52,12 +52,12 @@ class CrossOrganizationReassignmentNotAllowedException(
 ) :
     MismatchedStateException(
         "Cannot reassign planting $plantingId to substratum $substratumId because they are in " +
-            "different organizations"
+            "different organizations",
     )
 
 class DeliveryMissingSubstratumException(val plantingSiteId: PlantingSiteId) :
     MismatchedStateException(
-        "Deliveries to planting site $plantingSiteId must include substratum IDs"
+        "Deliveries to planting site $plantingSiteId must include substratum IDs",
     )
 
 class DeliveryNotFoundException(val deliveryId: DeliveryId) :
@@ -77,7 +77,7 @@ class InvalidObservationStartDateException(val startDate: LocalDate) :
 
 class InvalidObservationEndDateException(val startDate: LocalDate, val endDate: LocalDate) :
     IllegalArgumentException(
-        "Observation end date $endDate should be after and within two months of the start date $startDate"
+        "Observation end date $endDate should be after and within two months of the start date $startDate",
     )
 
 class ObservationAlreadyEndedException(val observationId: ObservationId) :
@@ -121,7 +121,7 @@ class PlantingSiteNotFoundException(val plantingSiteId: PlantingSiteId) :
 
 class AcceleratorPlotSettingsNotEditableException(val plantingSiteId: PlantingSiteId) :
     MismatchedStateException(
-        "Plot settings for accelerator planting site $plantingSiteId cannot be edited"
+        "Plot settings for accelerator planting site $plantingSiteId cannot be edited",
     )
 
 class PlantingSiteMapInvalidException(val problems: List<PlantingSiteValidationFailure>) :
@@ -147,7 +147,7 @@ class PlotNotInObservationException(
     val monitoringPlotId: MonitoringPlotId,
 ) :
     EntityNotFoundException(
-        "Monitoring plot $monitoringPlotId is not assigned to observation $observationId"
+        "Monitoring plot $monitoringPlotId is not assigned to observation $observationId",
     )
 
 class PlotSizeNotReplaceableException(
@@ -155,32 +155,32 @@ class PlotSizeNotReplaceableException(
     val monitoringPlotId: MonitoringPlotId,
 ) :
     MismatchedStateException(
-        "Monitoring plot $monitoringPlotId has old size; can't replace it in observation $observationId"
+        "Monitoring plot $monitoringPlotId has old size; can't replace it in observation $observationId",
     )
 
 class ReassignmentExistsException(val plantingId: PlantingId) :
     MismatchedStateException(
-        "Cannot reassign from planting $plantingId because it already has a reassignment"
+        "Cannot reassign from planting $plantingId because it already has a reassignment",
     )
 
 class ReassignmentOfReassignmentNotAllowedException(val plantingId: PlantingId) :
     MismatchedStateException(
-        "Cannot reassign from planting $plantingId because it is a reassignment"
+        "Cannot reassign from planting $plantingId because it is a reassignment",
     )
 
 class ReassignmentOfUndoneWithdrawalNotAllowedException(val deliveryId: DeliveryId) :
     MismatchedStateException(
-        "Cannot reassign delivery $deliveryId because its withdrawal has been undone"
+        "Cannot reassign delivery $deliveryId because its withdrawal has been undone",
     )
 
 class ReassignmentOfUndoNotAllowedException(val deliveryId: DeliveryId) :
     MismatchedStateException(
-        "Cannot reassign delivery $deliveryId because it is an undo of another delivery"
+        "Cannot reassign delivery $deliveryId because it is an undo of another delivery",
     )
 
 class ReassignmentTooLargeException(val plantingId: PlantingId) :
     MismatchedStateException(
-        "Cannot reassign more plants from planting $plantingId than were originally delivered"
+        "Cannot reassign more plants from planting $plantingId than were originally delivered",
     )
 
 class ReassignmentToSamePlotNotAllowedException(val plantingId: PlantingId) :
@@ -191,7 +191,7 @@ class RecordedTreeNotFoundException(val recordedTreeId: RecordedTreeId) :
 
 class ScheduleObservationWithoutPlantsException(val plantingSiteId: PlantingSiteId) :
     IllegalArgumentException(
-        "Cannot schedule observation in planting site $plantingSiteId which has no reported plants in substrata"
+        "Cannot schedule observation in planting site $plantingSiteId which has no reported plants in substrata",
     )
 
 class ShapefilesInvalidException(val problems: List<String>) :
@@ -210,7 +210,7 @@ class PlotCountRecommendationNotAvailableException(
     val observationId: ObservationId,
 ) :
     MismatchedStateException(
-        "No unresolved current plot count recommendation for stratum $stratumId and observation $observationId"
+        "No unresolved current plot count recommendation for stratum $stratumId and observation $observationId",
     )
 
 class SubstratumNotFoundException(val substratumId: SubstratumId) :

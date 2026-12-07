@@ -231,18 +231,18 @@ data class BatchHistorySubLocationPayload(
     @Schema(
         description =
             "The ID of the sub-location if it still exists. If it was subsequently deleted, this " +
-                "will be null but the name will still be present."
+                "will be null but the name will still be present.",
     )
     val id: SubLocationId?,
     @Schema(
         description =
             "The name of the sub-location at the time the details were edited. If the " +
-                "sub-location was subsequently renamed or deleted, this name remains the same."
+                "sub-location was subsequently renamed or deleted, this name remains the same.",
     )
     val name: String,
 ) {
   constructor(
-      row: BatchDetailsHistorySubLocationsRow
+      row: BatchDetailsHistorySubLocationsRow,
   ) : this(row.subLocationId, row.subLocationName!!)
 }
 
@@ -259,13 +259,13 @@ data class BatchHistoryDetailsEditedPayload(
     @Schema(
         description =
             "The ID of the batch's project if the project still exists. If the project was " +
-                "subsequently deleted, this will be null but the project name will still be set."
+                "subsequently deleted, this will be null but the project name will still be set.",
     )
     val projectId: ProjectId?,
     @Schema(
         description =
             "The name of the project at the time the details were edited. If the project was " +
-                "subsequently renamed or deleted, this name remains the same."
+                "subsequently renamed or deleted, this name remains the same.",
     )
     val projectName: String?,
     val readyByDate: LocalDate?,
@@ -317,7 +317,7 @@ data class BatchHistoryQuantityEditedPayload(
     override val version: Int,
 ) : BatchHistoryPayload, BatchHistoryPayloadCommonProps {
   constructor(
-      row: BatchQuantityHistoryRow
+      row: BatchQuantityHistoryRow,
   ) : this(
       activeGrowthQuantity = row.activeGrowthQuantity!!,
       createdBy = row.createdBy!!,
@@ -354,7 +354,7 @@ data class BatchHistoryStatusChangedPayload(
     override val version: Int,
 ) : BatchHistoryPayload, BatchHistoryPayloadCommonProps {
   constructor(
-      row: BatchQuantityHistoryRow
+      row: BatchQuantityHistoryRow,
   ) : this(
       activeGrowthQuantity = row.activeGrowthQuantity!!,
       createdBy = row.createdBy!!,

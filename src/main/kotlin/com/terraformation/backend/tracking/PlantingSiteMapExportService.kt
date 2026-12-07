@@ -31,13 +31,13 @@ class PlantingSiteMapExportService(
         plantingSiteStore.fetchSiteHistoryById(siteId, historyId, PlantingSiteDepth.Substratum)
     if (history.boundary.isEmpty) {
       throw PlantingSiteHistoryIncompleteException(
-          "Planting site history $historyId has no boundary"
+          "Planting site history $historyId has no boundary",
       )
     }
     val areaHa =
         history.areaHa
             ?: throw PlantingSiteHistoryIncompleteException(
-                "Planting site history $historyId has no area"
+                "Planting site history $historyId has no area",
             )
     val site = plantingSiteStore.fetchSiteById(siteId, PlantingSiteDepth.Site)
 

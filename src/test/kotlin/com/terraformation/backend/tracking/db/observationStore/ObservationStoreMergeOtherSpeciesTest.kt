@@ -91,7 +91,7 @@ class ObservationStoreMergeOtherSpeciesTest : BaseObservationStoreTest() {
                 speciesName = "Species to merge",
                 statusId = RecordedPlantStatus.Live,
             ),
-        )
+        ),
     )
   }
 
@@ -361,7 +361,7 @@ class ObservationStoreMergeOtherSpeciesTest : BaseObservationStoreTest() {
   }
 
   private fun ObservedPlotSpeciesTotalsRecord.toSubstratum(
-      substratumId: SubstratumId = inserted.substratumId
+      substratumId: SubstratumId = inserted.substratumId,
   ) =
       ObservedSubstratumSpeciesTotalsRecord(
           observationId = observationId,
@@ -393,7 +393,7 @@ class ObservationStoreMergeOtherSpeciesTest : BaseObservationStoreTest() {
       )
 
   private fun ObservedPlotSpeciesTotalsRecord.toSite(
-      plantingSiteId: PlantingSiteId = inserted.plantingSiteId
+      plantingSiteId: PlantingSiteId = inserted.plantingSiteId,
   ) =
       ObservedSiteSpeciesTotalsRecord(
           observationId = observationId,

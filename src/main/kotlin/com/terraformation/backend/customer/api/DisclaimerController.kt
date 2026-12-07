@@ -37,7 +37,7 @@ data class DisclaimerPayload(
     val acceptedOn: Instant?,
 ) {
   constructor(
-      model: UserDisclaimerModel
+      model: UserDisclaimerModel,
   ) : this(
       content = model.content,
       effectiveOn = model.effectiveOn,

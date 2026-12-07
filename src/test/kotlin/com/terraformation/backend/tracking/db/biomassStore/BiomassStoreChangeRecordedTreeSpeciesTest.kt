@@ -113,7 +113,7 @@ class BiomassStoreChangeRecordedTreeSpeciesTest : BaseBiomassStoreTest() {
             updateEvent,
             updateEvent.copy(recordedTreeId = secondTrunkId),
             speciesDeletedEvent,
-        )
+        ),
     )
     changeSpecies(newTreeId, null, "Other tree")
     changeSpecies(secondTrunkId, null, "Other tree")

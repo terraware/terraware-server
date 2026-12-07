@@ -108,7 +108,7 @@ data class RecordedTreeModel<TreeId : RecordedTreeId?>(
         }
         if (diameterAtBreastHeightCm != null) {
           throw IllegalArgumentException(
-              "Tree $treeNumber: diameterAtBreastHeight not allowed for Shrub"
+              "Tree $treeNumber: diameterAtBreastHeight not allowed for Shrub",
           )
         }
         if (heightM != null) {
@@ -116,7 +116,7 @@ data class RecordedTreeModel<TreeId : RecordedTreeId?>(
         }
         if (pointOfMeasurementM != null) {
           throw IllegalArgumentException(
-              "Tree $treeNumber: pointOfMeasurement not allowed for Shrub"
+              "Tree $treeNumber: pointOfMeasurement not allowed for Shrub",
           )
         }
         if (shrubDiameterCm == null) {
@@ -124,7 +124,7 @@ data class RecordedTreeModel<TreeId : RecordedTreeId?>(
         }
         if (treeCrownDiameterCm != null) {
           throw IllegalArgumentException(
-              "Tree $treeNumber: treeCrownDiameter not allowed for Shrub"
+              "Tree $treeNumber: treeCrownDiameter not allowed for Shrub",
           )
         }
         if (trunkNumber != 1) {
@@ -134,7 +134,7 @@ data class RecordedTreeModel<TreeId : RecordedTreeId?>(
       TreeGrowthForm.Tree -> {
         if (diameterAtBreastHeightCm == null) {
           throw IllegalArgumentException(
-              "Tree $treeNumber: diameterAtBreastHeight missing for Tree"
+              "Tree $treeNumber: diameterAtBreastHeight missing for Tree",
           )
         }
         if (pointOfMeasurementM == null) {
@@ -153,7 +153,7 @@ data class RecordedTreeModel<TreeId : RecordedTreeId?>(
       TreeGrowthForm.Trunk -> {
         if (diameterAtBreastHeightCm == null) {
           throw IllegalArgumentException(
-              "Tree $treeNumber: diameterAtBreastHeight missing for Trunk"
+              "Tree $treeNumber: diameterAtBreastHeight missing for Trunk",
           )
         }
         if (pointOfMeasurementM == null) {
@@ -231,7 +231,7 @@ data class BiomassDetailsModel<
         BiomassForestType.Mangrove -> {
           if (nonNullWaterValues.size != 5) {
             throw IllegalStateException(
-                "Water measurements must either all be set or all be absent"
+                "Water measurements must either all be set or all be absent",
             )
           }
         }
@@ -261,7 +261,7 @@ data class BiomassDetailsModel<
 
         if (trees[0].treeGrowthForm != TreeGrowthForm.Trunk) {
           throw IllegalStateException(
-              "Tree $treeNumber consists of multiple trunks, but does not have growth form Trunk"
+              "Tree $treeNumber consists of multiple trunks, but does not have growth form Trunk",
           )
         }
 

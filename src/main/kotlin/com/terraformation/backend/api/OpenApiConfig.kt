@@ -244,7 +244,7 @@ class OpenApiConfig(private val keycloakInfo: KeycloakInfo) : OpenApiCustomizer 
     }
 
     throw IllegalStateException(
-        "Unable to determine discriminator value for subclass ${subclass.qualifiedName} of ${superclass.qualifiedName}"
+        "Unable to determine discriminator value for subclass ${subclass.qualifiedName} of ${superclass.qualifiedName}",
     )
   }
 

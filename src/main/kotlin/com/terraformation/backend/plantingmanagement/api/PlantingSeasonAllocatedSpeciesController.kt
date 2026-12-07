@@ -26,7 +26,7 @@ class PlantingSeasonAllocatedSpeciesController(
   @ApiResponseSimpleSuccess
   @ApiResponse404
   @Operation(
-      summary = "Creates or updates the allocated quantity of a species for a planting season."
+      summary = "Creates or updates the allocated quantity of a species for a planting season.",
   )
   @PutMapping
   fun upsertAllocatedSpecies(

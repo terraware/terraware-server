@@ -77,7 +77,7 @@ class ThumbnailService(
     val converter =
         jpegConverters.firstOrNull { it.canConvertToJpeg(mimeType) }
             ?: throw UnsupportedMediaTypeException(
-                "Cannot generate thumbnails for files of type $mimeType"
+                "Cannot generate thumbnails for files of type $mimeType",
             )
 
     val jpegImage = converter.convertToJpeg(fileId)

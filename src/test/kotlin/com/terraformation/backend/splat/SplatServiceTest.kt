@@ -239,7 +239,7 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                   title = "New Annotation 2",
                   position = position2.toPoint(),
               ),
-          )
+          ),
       )
     }
 
@@ -283,7 +283,7 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               label = "Updated Label",
               position = updatedPosition.toPoint(),
               cameraPosition = updatedCameraPosition.toPoint(),
-          )
+          ),
       )
     }
 
@@ -337,7 +337,7 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                   title = "Annotation 2",
                   position = position2.toPoint(),
               ),
-          )
+          ),
       )
     }
 
@@ -388,7 +388,7 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                   title = "New Annotation",
                   position = position3.toPoint(),
               ),
-          )
+          ),
       )
     }
 
@@ -457,7 +457,7 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                   title = "Annotation 2", // not updated
                   position = position2.toPoint(),
               ),
-          )
+          ),
       )
     }
 
@@ -507,7 +507,7 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               organizationId = organizationId,
               uploadedByUserId = user.userId,
               videoUploadedTime = Instant.EPOCH,
-          )
+          ),
       )
     }
 
@@ -583,7 +583,7 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               organizationId = organizationId,
               uploadedByUserId = user.userId,
               videoUploadedTime = Instant.EPOCH,
-          )
+          ),
       )
     }
 
@@ -596,7 +596,7 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
 
       assertTableEmpty(SPLAT_ADDITIONAL_FILES)
       assertTableEquals(
-          OrganizationMediaFilesRecord(fileId = orgFileId, organizationId = organizationId)
+          OrganizationMediaFilesRecord(fileId = orgFileId, organizationId = organizationId),
       )
 
       eventPublisher.assertEventPublished(FileReferenceDeletedEvent(additionalFileId))
@@ -630,7 +630,7 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               organizationId = organizationId,
               uploadedByUserId = user.userId,
               videoUploadedTime = Instant.EPOCH,
-          )
+          ),
       )
     }
 
@@ -974,7 +974,7 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               createdTime = clock.instant(),
               assetStatusId = AssetStatus.Ready,
               completedTime = clock.instant(),
-          )
+          ),
       )
     }
   }
@@ -1003,7 +1003,7 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               assetStatusId = AssetStatus.Errored,
               completedTime = clock.instant(),
               errorMessage = errorMessage,
-          )
+          ),
       )
     }
   }
@@ -1028,7 +1028,7 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               organizationId = organizationId,
               uploadedByUserId = user.userId,
               videoUploadedTime = clock.instant(),
-          )
+          ),
       )
     }
 
@@ -1046,7 +1046,7 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               organizationId = organizationId,
               needsAttention = false,
               splatStorageUrl = URI("s3://bucket/splat"),
-          )
+          ),
       )
     }
 
@@ -1069,7 +1069,7 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               splatStorageUrl = URI("s3://bucket/splat"),
               skyColor = "#87CEEB",
               groundColor = "#8B4513",
-          )
+          ),
       )
     }
 
@@ -1091,7 +1091,7 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               needsAttention = false,
               splatStorageUrl = URI("s3://bucket/splat"),
               averageCameraHeight = BigDecimal("5.75"),
-          )
+          ),
       )
     }
 
@@ -1117,7 +1117,7 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               needsAttention = false,
               splatStorageUrl = URI("s3://bucket/splat"),
               averageCameraHeight = BigDecimal("3.0"),
-          )
+          ),
       )
     }
 
@@ -1147,7 +1147,7 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               splatStorageUrl = URI("s3://bucket/splat"),
               skyColor = null,
               groundColor = null,
-          )
+          ),
       )
     }
 
@@ -1167,7 +1167,7 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               splatStorageUrl = URI("s3://bucket/splat"),
               skyColor = null,
               groundColor = null,
-          )
+          ),
       )
     }
 
@@ -1235,7 +1235,7 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               organizationId = organizationId,
               uploadedByUserId = user.userId,
               videoUploadedTime = clock.instant(),
-          )
+          ),
       )
     }
   }
@@ -1273,7 +1273,7 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               splatStorageUrl = URI("s3://bucket/video.sog"),
               organizationId = organizationId,
               needsAttention = false,
-          )
+          ),
       )
     }
 
@@ -1292,7 +1292,7 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               createdTime = clock.instant(),
               assetStatusId = AssetStatus.Preparing,
               resultsStorageUrl = URI("s3://bucket/video_birdnet.json"),
-          )
+          ),
       )
     }
 
@@ -1324,7 +1324,7 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               createdBy = user.userId,
               createdTime = Instant.EPOCH,
               assetStatusId = AssetStatus.Preparing,
-          )
+          ),
       )
     }
   }
@@ -1406,7 +1406,7 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               splatStorageUrl = URI("s3://bucket/video.sog"),
               organizationId = organizationId,
               needsAttention = false,
-          )
+          ),
       )
 
       verify(exactly = 1) { sqsTemplate.send(any<String>(), any<SplatterRequestMessage>()) }
@@ -1427,7 +1427,7 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               createdTime = clock.instant(),
               assetStatusId = AssetStatus.Preparing,
               resultsStorageUrl = URI("s3://bucket/video_birdnet.json"),
-          )
+          ),
       )
     }
 
@@ -1505,7 +1505,7 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               splatStorageUrl = URI("s3://bucket/splat"),
               organizationId = organizationId,
               needsAttention = false,
-          )
+          ),
       )
     }
 
@@ -1576,7 +1576,7 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               OrganizationMediaFilesRecord(fileId = orgFileId, organizationId = organizationId),
               OrganizationMediaFilesRecord(fileId = oldImuFileId, organizationId = organizationId),
               OrganizationMediaFilesRecord(fileId = newImuFileId, organizationId = organizationId),
-          )
+          ),
       )
 
       eventPublisher.assertEventNotPublished(FileReferenceDeletedEvent(oldImuFileId))
@@ -1605,7 +1605,7 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               fileId = imuFileId,
               splatFileId = orgFileId,
               type = "imu",
-          )
+          ),
       )
 
       assertEquals(
@@ -1878,8 +1878,8 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                   label = "Label",
                   position = position.toPoint(),
                   cameraPosition = cameraPos.toPoint(),
-              )
-          )
+              ),
+          ),
       )
     }
 
@@ -1986,7 +1986,7 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               organizationId = organizationId,
               uploadedByUserId = user.userId,
               videoUploadedTime = Instant.EPOCH,
-          )
+          ),
       )
     }
 
@@ -2076,7 +2076,7 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               organizationId = organizationId,
               uploadedByUserId = user.userId,
               videoUploadedTime = Instant.EPOCH,
-          )
+          ),
       )
     }
 
@@ -2124,7 +2124,7 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               needsAttention = false,
               organizationId = organizationId,
               splatStorageUrl = URI("s3://bucket/1.sog"),
-          )
+          ),
       )
 
       verify(exactly = 1) { sqsTemplate.send(any<String>(), any<SplatterRequestMessage>()) }
@@ -2210,7 +2210,7 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               needsAttention = false,
               organizationId = organizationId,
               splatStorageUrl = URI("s3://bucket/video.sog"),
-          )
+          ),
       )
 
       assertTableEquals(
@@ -2230,7 +2230,7 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                   splatFileId = videoFileId,
                   type = "session-meta",
               ),
-          )
+          ),
       )
       assertEquals(
           SplatterRequestFileLocation("bucket", "video.mp4"),
@@ -2335,7 +2335,7 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               fileId = framesFileId,
               splatFileId = videoFileId,
               type = "frames",
-          )
+          ),
       )
       assertEquals(
           listOf(
@@ -2343,7 +2343,7 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                   "bucket",
                   "frames.jsonl",
                   "frames",
-              )
+              ),
           ),
           messageSlot.captured.additionalFiles,
           "Request additional files",
@@ -2393,7 +2393,7 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               fileId = additionalFileId,
               splatFileId = videoFileId,
               type = expectedType,
-          )
+          ),
       )
       assertEquals(
           listOf(SplatterRequestFileLocation("bucket", "additional.json", expectedType)),

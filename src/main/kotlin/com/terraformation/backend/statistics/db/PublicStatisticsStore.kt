@@ -69,9 +69,9 @@ class PublicStatisticsStore(
                   .and(USERS.EMAIL.likeIgnoreCase("%@terraformation.com"))
                   .and(
                       ORGANIZATION_USERS.ORGANIZATION_ID.notIn(
-                          taggedOrganizationIds(InternalTagIds.Internal)
-                      )
-                  )
+                          taggedOrganizationIds(InternalTagIds.Internal),
+                      ),
+                  ),
           )
 
   private val cachedStatistics: PublicStatisticsModel by lazy { computeStatistics() }
@@ -148,7 +148,7 @@ class PublicStatisticsStore(
               .where(ORGANIZATION_ID.notIn(excludedOrganizationIds))
               .groupBy(BATCHES.ID)
               .having(
-                  DSL.sum(BATCH_STAGE_DETAILS.QUANTITY).le(MAX_SEEDLINGS_IN_BATCH.toBigDecimal())
+                  DSL.sum(BATCH_STAGE_DETAILS.QUANTITY).le(MAX_SEEDLINGS_IN_BATCH.toBigDecimal()),
               )
               .asTable("batch_totals")
       return dslContext

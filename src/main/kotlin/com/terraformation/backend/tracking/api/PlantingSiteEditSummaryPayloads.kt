@@ -13,7 +13,7 @@ import java.math.BigDecimal
 @Schema(
     description =
         "One change that a planting site map edit would make. The type property determines " +
-            "which other properties are present."
+            "which other properties are present.",
 )
 sealed interface PlantingSiteEditSummaryItemPayload {
   companion object {
@@ -86,7 +86,7 @@ sealed interface PlantingSiteEditSummaryItemPayload {
 @Schema(
     description =
         "In-progress observations would be abandoned because they have incomplete plots in " +
-            "edited strata."
+            "edited strata.",
 )
 data class ObservationsAbandonedPayload(val observationIds: List<ObservationId>) :
     PlantingSiteEditSummaryItemPayload
@@ -95,7 +95,7 @@ data class ObservationsAbandonedPayload(val observationIds: List<ObservationId>)
 @Schema(
     description =
         "Incomplete plots in edited strata would be replaced with newly-selected plots in these " +
-            "observations."
+            "observations.",
 )
 data class ObservationPlotsReassignedPayload(val observationIds: List<ObservationId>) :
     PlantingSiteEditSummaryItemPayload
@@ -124,7 +124,7 @@ data class StratumUpdatedPayload(
     val areaHaDifference: BigDecimal,
     @Schema(
         description =
-            "Percentage of the stratum's new boundary that overlaps with its existing boundary."
+            "Percentage of the stratum's new boundary that overlaps with its existing boundary.",
     )
     val overlapPercent: Double,
     val numPermanentPlots: Int,
@@ -151,7 +151,7 @@ data class SubstratumUpdatedPayload(
     val areaHaDifference: BigDecimal,
     @Schema(
         description =
-            "Percentage of the substratum's new boundary that overlaps with its existing boundary."
+            "Percentage of the substratum's new boundary that overlaps with its existing boundary.",
     )
     val overlapPercent: Double,
 ) : PlantingSiteEditSummaryItemPayload
@@ -163,7 +163,7 @@ data class PermanentPlotCreatedPayload(
     val substratumName: String?,
     val permanentIndex: Int?,
     @Schema(
-        description = "True if the plot would be in an area that was already part of the stratum."
+        description = "True if the plot would be in an area that was already part of the stratum.",
     )
     val inExistingArea: Boolean,
 ) : PlantingSiteEditSummaryItemPayload
@@ -172,7 +172,7 @@ data class PermanentPlotCreatedPayload(
 @Schema(
     description =
         "An existing monitoring plot would move into this substratum and/or get a new " +
-            "permanent index."
+            "permanent index.",
 )
 data class PlotAdoptedPayload(
     val stratumName: String,
@@ -194,7 +194,7 @@ data class PlotEjectedPayload(
 @JsonTypeName("PlotAccepted")
 @Schema(
     description =
-        "An existing monitoring plot would stay in its substratum with the same permanent index."
+        "An existing monitoring plot would stay in its substratum with the same permanent index.",
 )
 data class PlotAcceptedPayload(
     val stratumName: String,

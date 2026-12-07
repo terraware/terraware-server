@@ -179,7 +179,7 @@ class RateLimitedEventPublisherImpl(
             // event has been deferred in the meantime; delete the rate limiting record since it
             // no longer matters.
             log.debug(
-                "Deleting rate limit record for event ${record.eventClass} ${record.rateLimitKey}"
+                "Deleting rate limit record for event ${record.eventClass} ${record.rateLimitKey}",
             )
             dslContext
                 .deleteFrom(RATE_LIMITED_EVENTS)

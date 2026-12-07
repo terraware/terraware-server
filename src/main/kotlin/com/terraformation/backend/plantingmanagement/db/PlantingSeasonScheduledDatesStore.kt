@@ -39,7 +39,7 @@ class PlantingSeasonScheduledDatesStore(
     private val seasonHelper: SeasonHelper,
 ) {
   fun fetchList(
-      plantingSeasonId: PlantingSeasonId
+      plantingSeasonId: PlantingSeasonId,
   ): List<ExistingPlantingSeasonScheduledDateModel> {
     requirePermissions { readPlantingSeason(plantingSeasonId) }
 
@@ -54,7 +54,7 @@ class PlantingSeasonScheduledDatesStore(
 
     return fetchByCondition(
             SCHEDULED_PLANTING_DATES.ID.eq(scheduledPlantingDateId)
-                .and(SCHEDULED_PLANTING_DATES.PLANTING_SEASON_ID.eq(plantingSeasonId))
+                .and(SCHEDULED_PLANTING_DATES.PLANTING_SEASON_ID.eq(plantingSeasonId)),
         )
         .firstOrNull()
         ?: throw PlantingSeasonScheduledDateNotFoundException(scheduledPlantingDateId)
@@ -122,7 +122,7 @@ class PlantingSeasonScheduledDatesStore(
               plantingSeasonId = model.plantingSeasonId,
               plantingSiteId = plantingSiteId,
               scheduledPlantingDateId = newScheduledDateId,
-          )
+          ),
       )
 
       model.species.forEach { species ->
@@ -141,7 +141,7 @@ class PlantingSeasonScheduledDatesStore(
                 substratumHistoryId = info.substratumHistoryId,
                 substratumId = species.substratumId,
                 substratumName = info.substratumName,
-            )
+            ),
         )
       }
 
@@ -195,7 +195,7 @@ class PlantingSeasonScheduledDatesStore(
                 plantingSeasonId = model.plantingSeasonId,
                 plantingSiteId = plantingSiteId,
                 scheduledPlantingDateId = scheduledDateId,
-            )
+            ),
         )
       }
 
@@ -232,7 +232,7 @@ class PlantingSeasonScheduledDatesStore(
                   substratumHistoryId = substratumInfo.substratumHistoryId,
                   substratumId = substratumId,
                   substratumName = substratumInfo.substratumName,
-              )
+              ),
           )
         }
 
@@ -260,7 +260,7 @@ class PlantingSeasonScheduledDatesStore(
                   substratumHistoryId = substratumInfo.substratumHistoryId,
                   substratumId = species.substratumId,
                   substratumName = substratumInfo.substratumName,
-              )
+              ),
           )
         }
 
@@ -297,7 +297,7 @@ class PlantingSeasonScheduledDatesStore(
                     substratumHistoryId = substratumInfo.substratumHistoryId,
                     substratumId = newSpecies.substratumId,
                     substratumName = substratumInfo.substratumName,
-                )
+                ),
             )
           }
         }
@@ -335,7 +335,7 @@ class PlantingSeasonScheduledDatesStore(
             plantingSeasonId = plantingSeasonId,
             plantingSiteId = plantingSiteId,
             scheduledPlantingDateId = scheduledDateId,
-        )
+        ),
     )
   }
 
@@ -356,8 +356,8 @@ class PlantingSeasonScheduledDatesStore(
             .join(SCHEDULED_PLANTING_DATES)
             .on(
                 SCHEDULED_PLANTING_DATE_SPECIES.SCHEDULED_PLANTING_DATE_ID.eq(
-                    SCHEDULED_PLANTING_DATES.ID
-                )
+                    SCHEDULED_PLANTING_DATES.ID,
+                ),
             )
             .join(PLANTING_SEASONS)
             .on(SCHEDULED_PLANTING_DATES.PLANTING_SEASON_ID.eq(PLANTING_SEASONS.ID))
@@ -388,13 +388,13 @@ class PlantingSeasonScheduledDatesStore(
               substratumHistoryId = substratumInfo.substratumHistoryId,
               substratumId = substratumId,
               substratumName = substratumInfo.substratumName,
-          )
+          ),
       )
     }
   }
 
   private fun fetchByCondition(
-      condition: Condition
+      condition: Condition,
   ): List<ExistingPlantingSeasonScheduledDateModel> {
     val speciesMultiset =
         with(SCHEDULED_PLANTING_DATE_SPECIES) {
@@ -409,12 +409,12 @@ class PlantingSeasonScheduledDatesStore(
                       .leftJoin(PLANTING_SEASON_ALLOCATED_SPECIES)
                       .on(
                           PLANTING_SEASON_ALLOCATED_SPECIES.PLANTING_SEASON_ID.eq(
-                                  scheduledPlantingDates.PLANTING_SEASON_ID
+                                  scheduledPlantingDates.PLANTING_SEASON_ID,
                               )
-                              .and(PLANTING_SEASON_ALLOCATED_SPECIES.SPECIES_ID.eq(SPECIES_ID))
+                              .and(PLANTING_SEASON_ALLOCATED_SPECIES.SPECIES_ID.eq(SPECIES_ID)),
                       )
                       .where(SCHEDULED_PLANTING_DATE_ID.eq(SCHEDULED_PLANTING_DATES.ID))
-                      .orderBy(SPECIES_ID, SUBSTRATUM_ID)
+                      .orderBy(SPECIES_ID, SUBSTRATUM_ID),
               )
               .convertFrom { result ->
                 result.map { record ->

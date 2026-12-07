@@ -56,7 +56,7 @@ class FundingEntityUserStoreTest : DatabaseTest(), RunsAsUser {
 
     assertEquals(fundingEntityId, store.getFundingEntityId(testUserId))
     assertTableEquals(
-        FundingEntityUsersRecord(fundingEntityId = fundingEntityId, userId = testUserId)
+        FundingEntityUsersRecord(fundingEntityId = fundingEntityId, userId = testUserId),
     )
   }
 

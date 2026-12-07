@@ -47,7 +47,7 @@ class DocumentsTable(tables: SearchTables) : SearchTable() {
                       .from(DOCUMENT_SAVED_VERSIONS)
                       .where(DOCUMENT_ID.eq(table.column(DOCUMENTS.ID)))
                       .orderBy(ID.desc())
-                      .limit(1)
+                      .limit(1),
               )
             }
           },

@@ -136,7 +136,7 @@ class FailureReportingServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               organizationId = organizationId,
               uploadedByUserId = uploadedByUserId,
               videoUploadedTime = videoUploadedTime,
-          )
+          ),
       )
 
       verify {
@@ -175,7 +175,7 @@ class FailureReportingServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               organizationId = organizationId,
               uploadedByUserId = uploadedByUserId,
               videoUploadedTime = videoUploadedTime,
-          )
+          ),
       )
 
       assertSupportRequestNotSubmitted()
@@ -193,7 +193,7 @@ class FailureReportingServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               organizationId = organizationId,
               uploadedByUserId = uploadedByUserId,
               videoUploadedTime = videoUploadedTime,
-          )
+          ),
       )
 
       verify {
@@ -228,7 +228,7 @@ class FailureReportingServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               organizationId = organizationId,
               uploadedByUserId = uploadedByUserId,
               videoUploadedTime = videoUploadedTime,
-          )
+          ),
       )
 
       assertSupportRequestNotSubmitted()
@@ -245,7 +245,7 @@ class FailureReportingServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               organizationId = organizationId,
               uploadedByUserId = uploadedByUserId,
               videoUploadedTime = videoUploadedTime,
-          )
+          ),
       )
 
       verify {
@@ -281,7 +281,7 @@ class FailureReportingServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               organizationId = organizationId,
               uploadedByUserId = uploadedByUserId,
               videoUploadedTime = videoUploadedTime,
-          )
+          ),
       )
 
       assertSupportRequestNotSubmitted()

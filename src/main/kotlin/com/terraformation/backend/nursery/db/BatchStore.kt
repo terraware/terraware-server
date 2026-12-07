@@ -405,9 +405,9 @@ class BatchStore(
                 DSL.sum(
                     BATCH_WITHDRAWALS.ACTIVE_GROWTH_QUANTITY_WITHDRAWN.plus(
                         BATCH_WITHDRAWALS.HARDENING_OFF_QUANTITY_WITHDRAWN.plus(
-                            BATCH_WITHDRAWALS.READY_QUANTITY_WITHDRAWN
-                        )
-                    )
+                            BATCH_WITHDRAWALS.READY_QUANTITY_WITHDRAWN,
+                        ),
+                    ),
                 ),
             )
             .from(BATCHES)
@@ -838,7 +838,7 @@ class BatchStore(
             withdrawal.batchWithdrawals.size
     ) {
       throw IllegalArgumentException(
-          "Cannot withdraw from the same batch more than once in a single withdrawal"
+          "Cannot withdraw from the same batch more than once in a single withdrawal",
       )
     }
 
@@ -881,8 +881,8 @@ class BatchStore(
                 .from(PLANTING_DATE_REQUESTS)
                 .where(
                     PLANTING_DATE_REQUESTS.SCHEDULED_PLANTING_DATE_ID.eq(
-                        scheduledPlantingDateRequestId
-                    )
+                        scheduledPlantingDateRequestId,
+                    ),
                 )
                 .fetchOne(PLANTING_DATE_REQUESTS.STATUS_ID)
                 ?: throw PlantingSeasonDateRequestNotFoundException(scheduledPlantingDateRequestId)
@@ -1010,7 +1010,7 @@ class BatchStore(
             WithdrawalAssociatedWithPlantingDateRequestEvent(
                 isUndo = withdrawal.purpose == WithdrawalPurpose.Undo,
                 scheduledPlantingDateRequestId = withdrawal.scheduledPlantingDateRequestId,
-            )
+            ),
         )
       }
 
@@ -1026,7 +1026,7 @@ class BatchStore(
                 plantingSiteId = plantingSiteId,
                 withdrawalDate = withdrawal.withdrawnDate,
                 withdrawalId = withdrawalId,
-            )
+            ),
         )
       }
 
@@ -1257,7 +1257,7 @@ class BatchStore(
           throw BatchStaleException(batchId, version)
         } else {
           log.error(
-              "BUG! Update of batch $batchId version $version touched 0 rows but version is correct"
+              "BUG! Update of batch $batchId version $version touched 0 rows but version is correct",
           )
           throw IllegalStateException("Batch $batchId versions are inconsistent")
         }
@@ -1380,11 +1380,11 @@ class BatchStore(
                 BATCH_WITHDRAWALS.GERMINATING_QUANTITY_WITHDRAWN.plus(
                     BATCH_WITHDRAWALS.ACTIVE_GROWTH_QUANTITY_WITHDRAWN.plus(
                         BATCH_WITHDRAWALS.HARDENING_OFF_QUANTITY_WITHDRAWN.plus(
-                            BATCH_WITHDRAWALS.READY_QUANTITY_WITHDRAWN
-                        )
-                    )
-                )
-            )
+                            BATCH_WITHDRAWALS.READY_QUANTITY_WITHDRAWN,
+                        ),
+                    ),
+                ),
+            ),
         )
         .from(BATCH_WITHDRAWALS)
         .where(BATCH_WITHDRAWALS.BATCH_ID.eq(batchId))
@@ -1408,9 +1408,9 @@ class BatchStore(
                         DSL.selectOne()
                             .from(BATCH_STAGE_DETAILS)
                             .where(BATCH_STAGE_DETAILS.BATCH_ID.eq(BATCHES.ID))
-                            .and(BATCH_STAGE_DETAILS.QUANTITY.gt(0))
-                    )
-            )
+                            .and(BATCH_STAGE_DETAILS.QUANTITY.gt(0)),
+                    ),
+            ),
         )
         .orderBy(SPECIES.ID)
         .fetchInto(SpeciesRow::class.java)
@@ -1423,7 +1423,7 @@ class BatchStore(
   ): NurseryStats {
     if (facilityId == null && projectId == null && organizationId == null) {
       throw IllegalArgumentException(
-          "Stats must be calculated by facility, project, or organization"
+          "Stats must be calculated by facility, project, or organization",
       )
     }
 
@@ -1437,9 +1437,9 @@ class BatchStore(
         DSL.sum(
             BATCH_WITHDRAWALS.ACTIVE_GROWTH_QUANTITY_WITHDRAWN.plus(
                 BATCH_WITHDRAWALS.HARDENING_OFF_QUANTITY_WITHDRAWN.plus(
-                    BATCH_WITHDRAWALS.READY_QUANTITY_WITHDRAWN
-                )
-            )
+                    BATCH_WITHDRAWALS.READY_QUANTITY_WITHDRAWN,
+                ),
+            ),
         )
     val undoneWithdrawals = WITHDRAWALS.`as`("undone_withdrawals")
     val effectivePurpose =
@@ -1477,7 +1477,7 @@ class BatchStore(
             DSL.selectOne()
                 .from(BATCH_STAGE_DETAILS)
                 .where(BATCH_STAGE_DETAILS.BATCH_ID.eq(BATCHES.ID))
-                .and(BATCH_STAGE_DETAILS.QUANTITY.gt(0))
+                .and(BATCH_STAGE_DETAILS.QUANTITY.gt(0)),
         )
     val batchTotals =
         dslContext
@@ -1615,7 +1615,7 @@ class BatchStore(
                 DSL.case_()
                     .`when`(transfer.DESTINATION_BATCH_ID.eq(batchId), quantity)
                     .`when`(transfer.BATCH_ID.eq(batchId), quantity.neg())
-                    .otherwise(0)
+                    .otherwise(0),
             )
             .cast(SQLDataType.INTEGER)
             .`as`(alias)
@@ -1657,9 +1657,11 @@ class BatchStore(
                     .on(undoHistory.WITHDRAWAL_ID.eq(undoWithdrawal.ID))
                     .where(undoHistory.BATCH_ID.eq(batchId))
                     .and(
-                        undoWithdrawal.UNDOES_WITHDRAWAL_ID.eq(BATCH_QUANTITY_HISTORY.WITHDRAWAL_ID)
-                    )
-            )
+                        undoWithdrawal.UNDOES_WITHDRAWAL_ID.eq(
+                            BATCH_QUANTITY_HISTORY.WITHDRAWAL_ID,
+                        ),
+                    ),
+            ),
         )
 
     return dslContext
@@ -1926,13 +1928,13 @@ class BatchStore(
                           .where(SEEDBANK_WITHDRAWALS.BATCH_ID.eq(batchId))
                           .and(SEEDBANK_WITHDRAWALS.ACCESSION_ID.eq(accessionId))
                           .and(
-                              SEEDBANK_WITHDRAWALS.PURPOSE_ID.eq(SeedbankWithdrawalPurpose.Nursery)
+                              SEEDBANK_WITHDRAWALS.PURPOSE_ID.eq(SeedbankWithdrawalPurpose.Nursery),
                           )
                           .and(
                               SEEDBANK_WITHDRAWALS.CREATED_TIME.between(
                                   createdTimeStart,
                                   createdTimeEnd,
-                              )
+                              ),
                           )
                           .fetch(SEEDBANK_WITHDRAWALS.DATE)
                           .singleOrNull()

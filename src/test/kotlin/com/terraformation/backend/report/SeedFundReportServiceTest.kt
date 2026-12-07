@@ -1026,7 +1026,7 @@ class SeedFundReportServiceTest : DatabaseTest(), RunsAsUser {
               changedTo = ProjectRenamedEventValues(name = "New Name"),
               organizationId = organizationId,
               projectId = projectId,
-          )
+          ),
       )
 
       assertEquals(

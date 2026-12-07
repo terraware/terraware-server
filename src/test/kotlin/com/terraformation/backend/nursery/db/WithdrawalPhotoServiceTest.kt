@@ -205,7 +205,7 @@ internal class WithdrawalPhotoServiceTest : DatabaseTest(), RunsAsUser {
         setOf(
             FileReferenceDeletedEvent(fileId1),
             FileReferenceDeletedEvent(fileId2),
-        )
+        ),
     )
 
     assertIsEventListener<OrganizationDeletionStartedEvent>(service)

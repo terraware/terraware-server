@@ -326,7 +326,7 @@ class ThumbnailStore(
         }
 
     return log.debugWithTiming(
-        "Resizing image from ${originalImage.width} x ${originalImage.height} to $newWidth x $newHeight"
+        "Resizing image from ${originalImage.width} x ${originalImage.height} to $newWidth x $newHeight",
     ) {
       Thumbnails.of(newImage)
           .imageType(BufferedImage.TYPE_INT_RGB)

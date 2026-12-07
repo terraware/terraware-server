@@ -60,8 +60,8 @@ internal class TimeseriesControllerTest : RunsAsUser {
 
     controller.recordTimeseriesValues(
         RecordTimeseriesValuesRequestPayload(
-            listOf(TimeseriesValuesPayload(deviceId1, "ts1", valuePayloads("1", "2", "3")))
-        )
+            listOf(TimeseriesValuesPayload(deviceId1, "ts1", valuePayloads("1", "2", "3"))),
+        ),
     )
 
     verify { facilityStore.updateLastTimeseriesTimes(listOf(deviceId1)) }
@@ -96,8 +96,8 @@ internal class TimeseriesControllerTest : RunsAsUser {
                     TimeseriesValuesPayload(deviceId1, "ts1", valuePayloads("v10", "v11", "v12")),
                     TimeseriesValuesPayload(deviceId1, "ts2", valuePayloads("v20", "v21")),
                     TimeseriesValuesPayload(deviceId2, "ts1", valuePayloads("v30", "v31")),
-                )
-            )
+                ),
+            ),
         )
 
     val expected =
@@ -128,8 +128,8 @@ internal class TimeseriesControllerTest : RunsAsUser {
                         valuePayloads("v30", "v31"),
                         "Timeseries not found",
                     ),
-                )
-            )
+                ),
+            ),
         )
 
     assertEquals(expected, actual)
@@ -144,8 +144,8 @@ internal class TimeseriesControllerTest : RunsAsUser {
     val response =
         controller.recordTimeseriesValues(
             RecordTimeseriesValuesRequestPayload(
-                listOf(TimeseriesValuesPayload(deviceId1, "ts1", valuePayloads("1", "2", "3")))
-            )
+                listOf(TimeseriesValuesPayload(deviceId1, "ts1", valuePayloads("1", "2", "3"))),
+            ),
         )
 
     assertNull(response.body!!.failures, "Failures list")
@@ -159,8 +159,8 @@ internal class TimeseriesControllerTest : RunsAsUser {
     val response =
         controller.recordTimeseriesValues(
             RecordTimeseriesValuesRequestPayload(
-                listOf(TimeseriesValuesPayload(deviceId1, "ts1", valuePayloads("1", "2", "3")))
-            )
+                listOf(TimeseriesValuesPayload(deviceId1, "ts1", valuePayloads("1", "2", "3"))),
+            ),
         )
 
     val expected =

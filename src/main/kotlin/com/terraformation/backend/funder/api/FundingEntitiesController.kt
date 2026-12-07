@@ -63,7 +63,7 @@ class FundingEntitiesController(
   @Operation(summary = "Creates a new funding entity")
   @PostMapping
   fun createFundingEntity(
-      @RequestBody @Valid payload: CreateFundingEntityRequestPayload
+      @RequestBody @Valid payload: CreateFundingEntityRequestPayload,
   ): GetFundingEntityResponsePayload {
     val model = fundingEntityService.create(payload.name, payload.projects)
 
@@ -86,7 +86,7 @@ class FundingEntitiesController(
   )
   @DeleteMapping("/{fundingEntityId}")
   fun deleteFundingEntity(
-      @PathVariable fundingEntityId: FundingEntityId
+      @PathVariable fundingEntityId: FundingEntityId,
   ): SimpleSuccessResponsePayload {
     fundingEntityService.deleteFundingEntity(fundingEntityId)
     return SimpleSuccessResponsePayload()
@@ -151,7 +151,7 @@ data class FundingEntityPayload(
     val projects: List<FundingProjectPayload>,
 ) {
   constructor(
-      model: FundingEntityModel
+      model: FundingEntityModel,
   ) : this(
       id = model.id,
       name = model.name,
@@ -185,7 +185,7 @@ data class FunderPayload(
     val lastName: String?,
 ) {
   constructor(
-      user: FunderUserModel
+      user: FunderUserModel,
   ) : this(
       userId = user.userId,
       accountCreated = user.accountCreated,
@@ -201,7 +201,7 @@ data class FundingProjectPayload(
     val dealName: String,
 ) {
   constructor(
-      model: FundingProjectModel
+      model: FundingProjectModel,
   ) : this(
       projectId = model.projectId,
       dealName = model.dealName,

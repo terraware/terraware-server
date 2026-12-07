@@ -92,7 +92,7 @@ internal class BatchPhotoServiceTest : DatabaseTest(), RunsAsUser {
                   deletedBy = null,
                   deletedTime = null,
                   fileId = fileId,
-              )
+              ),
           ),
           batchPhotosDao.findAll().map { it.copy(id = null) },
       )
@@ -204,7 +204,7 @@ internal class BatchPhotoServiceTest : DatabaseTest(), RunsAsUser {
                   deletedBy = user.userId,
                   deletedTime = deletedTime,
                   fileId = null,
-              )
+              ),
           ),
           batchPhotosDao.findAll().map { it.copy(id = null) },
       )
@@ -255,7 +255,7 @@ internal class BatchPhotoServiceTest : DatabaseTest(), RunsAsUser {
                 createdTime = clock.instant(),
                 fileId = otherOrgFileId,
                 id = otherBatchPhotoId,
-            )
+            ),
         ),
         batchPhotosDao.findAll(),
         "Remaining photos",
@@ -266,7 +266,7 @@ internal class BatchPhotoServiceTest : DatabaseTest(), RunsAsUser {
             FileReferenceDeletedEvent(fileId1),
             FileReferenceDeletedEvent(fileId2),
             FileReferenceDeletedEvent(fileId3),
-        )
+        ),
     )
 
     assertIsEventListener<OrganizationDeletionStartedEvent>(service)
@@ -291,7 +291,7 @@ internal class BatchPhotoServiceTest : DatabaseTest(), RunsAsUser {
                 createdTime = clock.instant(),
                 fileId = otherBatchFileId,
                 id = otherBatchPhotoId,
-            )
+            ),
         ),
         batchPhotosDao.findAll(),
         "Remaining photos",
@@ -301,7 +301,7 @@ internal class BatchPhotoServiceTest : DatabaseTest(), RunsAsUser {
         setOf(
             FileReferenceDeletedEvent(fileId1),
             FileReferenceDeletedEvent(fileId2),
-        )
+        ),
     )
 
     assertIsEventListener<BatchDeletionStartedEvent>(service)

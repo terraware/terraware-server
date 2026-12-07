@@ -139,7 +139,7 @@ class EmailNotificationSettingsStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               EmailNotificationCategory.SeedBank to false,
               EmailNotificationCategory.Nursery to true,
               EmailNotificationCategory.PlantingAndObservations to true,
-          )
+          ),
       )
 
       assertTableEquals(
@@ -153,7 +153,7 @@ class EmailNotificationSettingsStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   user.userId,
                   EmailNotificationCategory.PlantingAndObservations,
               ),
-          )
+          ),
       )
     }
 

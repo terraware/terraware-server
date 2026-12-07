@@ -79,7 +79,7 @@ internal class AccessionServiceSearchSummaryTest : DatabaseTest(), RunsAsUser {
             remainingQuantity = BigDecimal.TEN,
             remainingUnitsId = SeedQuantityUnits.Seeds,
             speciesId = speciesId1,
-        )
+        ),
     )
     insertAccession(
         AccessionsRow(
@@ -87,7 +87,7 @@ internal class AccessionServiceSearchSummaryTest : DatabaseTest(), RunsAsUser {
             remainingQuantity = BigDecimal.ONE,
             remainingUnitsId = SeedQuantityUnits.Kilograms,
             speciesId = speciesId2,
-        )
+        ),
     )
 
     val accessionNumberField =

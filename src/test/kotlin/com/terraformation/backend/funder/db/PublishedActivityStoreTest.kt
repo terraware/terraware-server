@@ -290,7 +290,7 @@ class PublishedActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               projectId = projectId,
               publishedBy = user.userId,
               publishedTime = Instant.EPOCH,
-          )
+          ),
       )
 
       assertTableEquals(
@@ -313,7 +313,7 @@ class PublishedActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   isHiddenOnMap = true,
                   listPosition = 2,
               ),
-          )
+          ),
       )
     }
 
@@ -322,7 +322,7 @@ class PublishedActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       insertUserGlobalRole(role = GlobalRole.TFExpert)
 
       activitiesDao.update(
-          activitiesDao.fetchOneById(activityId)!!.copy(activityTypeId = ActivityType.Monitoring)
+          activitiesDao.fetchOneById(activityId)!!.copy(activityTypeId = ActivityType.Monitoring),
       )
       insertPlantingSite()
       insertStratum()
@@ -349,7 +349,7 @@ class PublishedActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               projectId = projectId,
               publishedBy = user.userId,
               publishedTime = Instant.EPOCH,
-          )
+          ),
       )
 
       assertTableEquals(
@@ -359,7 +359,7 @@ class PublishedActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               livePlants = 123,
               plantDensity = 4,
               survivalRate = 56,
-          )
+          ),
       )
 
       assertTableEquals(
@@ -371,7 +371,7 @@ class PublishedActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               isCoverPhoto = true,
               isHiddenOnMap = false,
               listPosition = 1,
-          )
+          ),
       )
 
       assertTableEquals(
@@ -381,7 +381,7 @@ class PublishedActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               monitoringPlotId = monitoringPlotId,
               positionId = ObservationPlotPosition.NorthwestCorner,
               typeId = ObservationMediaType.Plot,
-          )
+          ),
       )
     }
 
@@ -390,7 +390,7 @@ class PublishedActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       insertUserGlobalRole(role = GlobalRole.TFExpert)
 
       activitiesDao.update(
-          activitiesDao.fetchOneById(activityId)!!.copy(activityTypeId = ActivityType.Monitoring)
+          activitiesDao.fetchOneById(activityId)!!.copy(activityTypeId = ActivityType.Monitoring),
       )
       insertPlantingSite()
       insertStratum()
@@ -433,7 +433,7 @@ class PublishedActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               isHighlight = false,
               publishedBy = user.userId,
               publishedTime = clock.instant(),
-          )
+          ),
       )
     }
 
@@ -521,7 +521,7 @@ class PublishedActivityStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   isHiddenOnMap = true,
                   listPosition = 2,
               ),
-          )
+          ),
       )
 
       assertTableEquals(filesBefore)

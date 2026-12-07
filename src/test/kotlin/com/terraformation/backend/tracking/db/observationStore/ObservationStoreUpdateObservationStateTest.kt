@@ -41,7 +41,7 @@ class ObservationStoreUpdateObservationStateTest : BaseObservationStoreTest() {
         store.fetchObservationById(observationId),
     )
     eventPublisher.assertEventPublished(
-        ObservationStateUpdatedEvent(observationId, ObservationState.Completed)
+        ObservationStateUpdatedEvent(observationId, ObservationState.Completed),
     )
   }
 

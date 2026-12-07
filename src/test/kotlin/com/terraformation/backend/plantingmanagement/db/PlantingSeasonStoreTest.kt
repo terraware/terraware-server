@@ -73,7 +73,7 @@ internal class PlantingSeasonStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   name = "Spring 2025",
                   plantingSiteId = plantingSiteId,
                   startDate = startDate,
-              )
+              ),
           )
 
       assertTableEquals(
@@ -88,7 +88,7 @@ internal class PlantingSeasonStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               createdTime = clock.instant,
               modifiedBy = user.userId,
               modifiedTime = clock.instant,
-          )
+          ),
       )
 
       eventPublisher.assertEventPublished(
@@ -100,7 +100,7 @@ internal class PlantingSeasonStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               plantingSiteId = plantingSiteId,
               startDate = startDate,
               status = PlantingSeasonStatus.Upcoming,
-          )
+          ),
       )
     }
 
@@ -117,7 +117,7 @@ internal class PlantingSeasonStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   name = "Spring 2025",
                   plantingSiteId = plantingSiteId,
                   startDate = startDate,
-              )
+              ),
           )
 
       assertTableEquals(
@@ -132,7 +132,7 @@ internal class PlantingSeasonStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               createdTime = clock.instant,
               modifiedBy = user.userId,
               modifiedTime = clock.instant,
-          )
+          ),
       )
     }
 
@@ -149,7 +149,7 @@ internal class PlantingSeasonStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   name = "Spring 2024",
                   plantingSiteId = plantingSiteId,
                   startDate = startDate,
-              )
+              ),
           )
 
       assertTableEquals(
@@ -164,7 +164,7 @@ internal class PlantingSeasonStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               createdTime = clock.instant,
               modifiedBy = user.userId,
               modifiedTime = clock.instant,
-          )
+          ),
       )
     }
 
@@ -180,7 +180,7 @@ internal class PlantingSeasonStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   name = "Spring 2025",
                   plantingSiteId = plantingSiteId,
                   startDate = startDate,
-              )
+              ),
           )
 
       eventPublisher.assertEventPublished(
@@ -189,7 +189,7 @@ internal class PlantingSeasonStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               plantingSiteId = plantingSiteId,
               startDate = startDate,
               endDate = endDate,
-          )
+          ),
       )
     }
 
@@ -205,7 +205,7 @@ internal class PlantingSeasonStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                 name = "Spring 2025",
                 plantingSiteId = plantingSiteId,
                 startDate = LocalDate.of(2025, 1, 1),
-            )
+            ),
         )
       }
     }
@@ -221,7 +221,7 @@ internal class PlantingSeasonStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                 name = "Spring 2025",
                 plantingSiteId = plantingSiteId,
                 startDate = LocalDate.of(2025, 1, 1),
-            )
+            ),
         )
       }
     }
@@ -273,7 +273,7 @@ internal class PlantingSeasonStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                               substratumId = substratumId,
                               speciesId = speciesId,
                               quantity = 10,
-                          )
+                          ),
                       ),
                   startDate = LocalDate.of(2025, 1, 1),
                   status = PlantingSeasonStatus.Upcoming,
@@ -289,7 +289,7 @@ internal class PlantingSeasonStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                               substratumId = substratumId,
                               speciesId = speciesId,
                               quantity = 20,
-                          )
+                          ),
                       ),
                   startDate = LocalDate.of(2025, 9, 1),
                   status = PlantingSeasonStatus.Upcoming,
@@ -396,8 +396,8 @@ internal class PlantingSeasonStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                           substratumId = substratumId,
                           speciesId = speciesId,
                           quantity = 42,
-                      )
-                  )
+                      ),
+                  ),
           ),
           store.fetchById(id),
           "Season with species targets",
@@ -444,7 +444,7 @@ internal class PlantingSeasonStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               createdTime = Instant.EPOCH,
               modifiedBy = user.userId,
               modifiedTime = clock.instant,
-          )
+          ),
       )
 
       eventPublisher.assertEventPublished(
@@ -466,7 +466,7 @@ internal class PlantingSeasonStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               organizationId = organizationId,
               plantingSeasonId = id,
               plantingSiteId = plantingSiteId,
-          )
+          ),
       )
     }
 
@@ -499,7 +499,7 @@ internal class PlantingSeasonStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               createdTime = Instant.EPOCH,
               modifiedBy = user.userId,
               modifiedTime = clock.instant,
-          )
+          ),
       )
 
       eventPublisher.assertEventPublished(
@@ -510,7 +510,7 @@ internal class PlantingSeasonStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               oldEndDate = oldEndDate,
               newStartDate = newStartDate,
               newEndDate = newEndDate,
-          )
+          ),
       )
 
       eventPublisher.assertEventPublished(
@@ -528,7 +528,7 @@ internal class PlantingSeasonStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               organizationId = organizationId,
               plantingSeasonId = plantingSeasonId,
               plantingSiteId = plantingSiteId,
-          )
+          ),
       )
     }
 
@@ -561,7 +561,7 @@ internal class PlantingSeasonStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               createdTime = Instant.EPOCH,
               modifiedBy = user.userId,
               modifiedTime = clock.instant,
-          )
+          ),
       )
 
       eventPublisher.assertEventPublished(
@@ -572,7 +572,7 @@ internal class PlantingSeasonStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               oldEndDate = oldEndDate,
               newStartDate = newStartDate,
               newEndDate = newEndDate,
-          )
+          ),
       )
     }
 
@@ -611,7 +611,7 @@ internal class PlantingSeasonStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               createdTime = Instant.EPOCH,
               modifiedBy = user.userId,
               modifiedTime = Instant.EPOCH,
-          )
+          ),
       )
 
       eventPublisher.assertEventNotPublished<PlantingSeasonRescheduledEvent>()
@@ -665,7 +665,7 @@ internal class PlantingSeasonStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               organizationId = organizationId,
               plantingSeasonId = id,
               plantingSiteId = plantingSiteId,
-          )
+          ),
       )
     }
 
@@ -707,7 +707,7 @@ internal class PlantingSeasonStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               createdTime = Instant.EPOCH,
               modifiedBy = user.userId,
               modifiedTime = clock.instant,
-          )
+          ),
       )
 
       eventPublisher.assertEventPublished(
@@ -723,7 +723,7 @@ internal class PlantingSeasonStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               organizationId = organizationId,
               plantingSeasonId = id,
               plantingSiteId = plantingSiteId,
-          )
+          ),
       )
     }
 

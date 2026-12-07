@@ -51,10 +51,10 @@ class ParticipantProjectSpeciesController(
   @PostMapping("/projects/species/assign")
   @Operation(
       summary =
-          "Creates a new participant project species entry for every project ID and species ID pairing."
+          "Creates a new participant project species entry for every project ID and species ID pairing.",
   )
   fun assignParticipantProjectSpecies(
-      @RequestBody payload: AssignParticipantProjectSpeciesPayload
+      @RequestBody payload: AssignParticipantProjectSpeciesPayload,
   ): SimpleSuccessResponsePayload {
     participantProjectSpeciesService.create(payload.projectIds, payload.speciesIds)
     return SimpleSuccessResponsePayload()
@@ -64,7 +64,7 @@ class ParticipantProjectSpeciesController(
   @PostMapping("/projects/species")
   @Operation(summary = "Creates a new participant project species entry.")
   fun createParticipantProjectSpecies(
-      @RequestBody payload: CreateParticipantProjectSpeciesPayload
+      @RequestBody payload: CreateParticipantProjectSpeciesPayload,
   ): GetParticipantProjectSpeciesResponsePayload {
     val model =
         participantProjectSpeciesService.create(
@@ -74,7 +74,7 @@ class ParticipantProjectSpeciesController(
                 rationale = payload.rationale,
                 speciesId = payload.speciesId,
                 speciesNativeCategory = payload.speciesNativeCategory,
-            )
+            ),
         )
 
     return GetParticipantProjectSpeciesResponsePayload(ParticipantProjectSpeciesPayload(model))
@@ -85,7 +85,7 @@ class ParticipantProjectSpeciesController(
   @DeleteMapping("/projects/species")
   @Operation(summary = "Deletes participant project species entries.")
   fun deleteParticipantProjectSpecies(
-      @RequestBody payload: DeleteParticipantProjectSpeciesPayload
+      @RequestBody payload: DeleteParticipantProjectSpeciesPayload,
   ): SimpleSuccessResponsePayload {
     participantProjectSpeciesStore.delete(payload.participantProjectSpeciesIds)
 
@@ -97,7 +97,7 @@ class ParticipantProjectSpeciesController(
   @GetMapping("/projects/species/{participantProjectSpeciesId}")
   @Operation(summary = "Gets information about a participant project species.")
   fun getParticipantProjectSpecies(
-      @PathVariable participantProjectSpeciesId: ParticipantProjectSpeciesId
+      @PathVariable participantProjectSpeciesId: ParticipantProjectSpeciesId,
   ): GetParticipantProjectSpeciesResponsePayload {
     val model = participantProjectSpeciesStore.fetchOneById(participantProjectSpeciesId)
 
@@ -112,7 +112,7 @@ class ParticipantProjectSpeciesController(
               Content(
                   schema = Schema(type = "string", format = "binary"),
                   mediaType = MediaType.ALL_VALUE,
-              )
+              ),
           ],
   )
   @GetMapping("/projects/{projectId}/species/snapshots/{deliverableId}")
@@ -136,15 +136,15 @@ class ParticipantProjectSpeciesController(
   @GetMapping("/species/{speciesId}/projects")
   @Operation(
       summary =
-          "Gets all participant projects associated to a species with active deliverable information if applicable."
+          "Gets all participant projects associated to a species with active deliverable information if applicable.",
   )
   fun getProjectsForSpecies(
-      @PathVariable speciesId: SpeciesId
+      @PathVariable speciesId: SpeciesId,
   ): GetParticipantProjectsForSpeciesResponsePayload {
     val results = participantProjectSpeciesStore.fetchParticipantProjectsForSpecies(speciesId)
 
     return GetParticipantProjectsForSpeciesResponsePayload(
-        results.map { ParticipantProjectForSpeciesPayload(it) }
+        results.map { ParticipantProjectForSpeciesPayload(it) },
     )
   }
 
@@ -153,12 +153,12 @@ class ParticipantProjectSpeciesController(
   @GetMapping("/projects/{projectId}/species")
   @Operation(summary = "Gets all species associated to a participant project.")
   fun getSpeciesForProject(
-      @PathVariable projectId: ProjectId
+      @PathVariable projectId: ProjectId,
   ): GetSpeciesForParticipantProjectsResponsePayload {
     val results = participantProjectSpeciesStore.fetchSpeciesForParticipantProject(projectId)
 
     return GetSpeciesForParticipantProjectsResponsePayload(
-        results.map { SpeciesForParticipantProjectPayload(it) }
+        results.map { SpeciesForParticipantProjectPayload(it) },
     )
   }
 
@@ -203,7 +203,7 @@ data class ParticipantProjectSpeciesPayload(
     val submissionStatus: SubmissionStatus,
 ) {
   constructor(
-      model: ExistingParticipantProjectSpeciesModel
+      model: ExistingParticipantProjectSpeciesModel,
   ) : this(
       feedback = model.feedback,
       id = model.id,
@@ -224,7 +224,7 @@ data class ParticipantProjectForSpeciesPayload(
     @Schema(
         description =
             "This deliverable ID is associated with the project's active or most recent module, " +
-                "if any."
+                "if any.",
     )
     val deliverableId: DeliverableId?,
     val participantProjectSpeciesId: ParticipantProjectSpeciesId,
@@ -235,7 +235,7 @@ data class ParticipantProjectForSpeciesPayload(
     val speciesId: SpeciesId,
 ) {
   constructor(
-      model: ParticipantProjectsForSpecies
+      model: ParticipantProjectsForSpecies,
   ) : this(
       deliverableId = model.deliverableId,
       participantProjectSpeciesId = model.participantProjectSpeciesId,
@@ -257,7 +257,7 @@ data class SpeciesForParticipantProjectPayload(
     val project: ProjectPayload,
 ) {
   constructor(
-      model: SpeciesForParticipantProject
+      model: SpeciesForParticipantProject,
   ) : this(
       participantProjectSpecies = ParticipantProjectSpeciesPayload(model.participantProjectSpecies),
       project = ProjectPayload(model.project),

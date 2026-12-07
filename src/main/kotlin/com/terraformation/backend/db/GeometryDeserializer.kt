@@ -95,7 +95,7 @@ open class GeometryDeserializer(private val validateTopology: Boolean = true) :
 
   /** Returns a deserializer for a specific geometry type. */
   inline fun <reified T : Geometry> forSubclass(
-      subclass: Class<T> = T::class.java
+      subclass: Class<T> = T::class.java,
   ): ValueDeserializer<T> {
     return SubclassDeserializer(subclass)
   }

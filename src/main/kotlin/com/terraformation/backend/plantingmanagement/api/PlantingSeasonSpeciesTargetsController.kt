@@ -44,7 +44,7 @@ class PlantingSeasonSpeciesTargetsController(
   @ApiResponse404
   @Operation(
       summary =
-          "Creates or updates the target quantity for a species in a substratum for a planting season."
+          "Creates or updates the target quantity for a species in a substratum for a planting season.",
   )
   @PutMapping
   fun upsertSpeciesTarget(
@@ -89,7 +89,7 @@ data class SpeciesTargetPayload(
     val substratumId: SubstratumId,
 ) {
   constructor(
-      model: PlantingSeasonSpeciesTargetModel
+      model: PlantingSeasonSpeciesTargetModel,
   ) : this(
       quantity = model.quantity,
       speciesId = model.speciesId,

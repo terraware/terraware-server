@@ -107,7 +107,7 @@ class GriisImporter(
     if (responsePayload.aaData.size >= RESOURCE_PAGE_SIZE) {
       log.error(
           "GRIIS resource list has grown past $RESOURCE_PAGE_SIZE resources; increase " +
-              "fetch size or implement pagination"
+              "fetch size or implement pagination",
       )
     }
 
@@ -217,12 +217,12 @@ class GriisImporter(
           val distribution =
               distributions[taxon.taxonId]
                   ?: throw IllegalArgumentException(
-                      "Taxon ID ${taxon.taxonId} not present in distributions list"
+                      "Taxon ID ${taxon.taxonId} not present in distributions list",
                   )
           val profile =
               speciesProfiles[taxon.taxonId]
                   ?: throw IllegalArgumentException(
-                      "Taxon ID ${taxon.taxonId} not present in species profiles list"
+                      "Taxon ID ${taxon.taxonId} not present in species profiles list",
                   )
 
           // We'll do substring searches on the establishment means and occurrence status, so

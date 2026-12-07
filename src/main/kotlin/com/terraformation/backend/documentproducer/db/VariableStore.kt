@@ -166,7 +166,7 @@ class VariableStore(
           .andNotExists(
               DSL.selectOne()
                   .from(replacementVariables)
-                  .where(replacementVariables.REPLACES_VARIABLE_ID.eq(ID))
+                  .where(replacementVariables.REPLACES_VARIABLE_ID.eq(ID)),
           )
           .groupBy(STABLE_ID)
           .fetch()
@@ -186,13 +186,13 @@ class VariableStore(
           .andNotExists(
               DSL.selectOne()
                   .from(VARIABLE_TABLE_COLUMNS)
-                  .where(VARIABLE_ID.eq(VARIABLE_TABLE_COLUMNS.VARIABLE_ID))
+                  .where(VARIABLE_ID.eq(VARIABLE_TABLE_COLUMNS.VARIABLE_ID)),
           )
           .andNotExists(
               DSL.selectOne()
                   .from(VARIABLE_SECTIONS)
                   .where(VARIABLE_ID.eq(VARIABLE_SECTIONS.VARIABLE_ID))
-                  .and(VARIABLE_SECTIONS.PARENT_VARIABLE_ID.isNotNull)
+                  .and(VARIABLE_SECTIONS.PARENT_VARIABLE_ID.isNotNull),
           )
           .orderBy(POSITION)
           .fetch()
@@ -214,13 +214,13 @@ class VariableStore(
           .andNotExists(
               DSL.selectOne()
                   .from(VARIABLE_TABLE_COLUMNS)
-                  .where(VARIABLE_ID.eq(VARIABLE_TABLE_COLUMNS.VARIABLE_ID))
+                  .where(VARIABLE_ID.eq(VARIABLE_TABLE_COLUMNS.VARIABLE_ID)),
           )
           .andNotExists(
               DSL.selectOne()
                   .from(VARIABLE_SECTIONS)
                   .where(VARIABLE_ID.eq(VARIABLE_SECTIONS.VARIABLE_ID))
-                  .and(VARIABLE_SECTIONS.PARENT_VARIABLE_ID.isNotNull)
+                  .and(VARIABLE_SECTIONS.PARENT_VARIABLE_ID.isNotNull),
           )
           .orderBy(POSITION)
           .fetch(VARIABLE_ID.asNonNullable())
@@ -234,7 +234,7 @@ class VariableStore(
    * This is left in to ensure that, when fetching, cycles may be detected.
    */
   fun fetchManifestVariablesWithSubSectionsAndTableColumns(
-      manifestId: VariableManifestId
+      manifestId: VariableManifestId,
   ): List<Variable> {
     return with(VARIABLE_MANIFEST_ENTRIES) {
       dslContext
@@ -244,7 +244,7 @@ class VariableStore(
           .andNotExists(
               DSL.selectOne()
                   .from(VARIABLE_TABLE_COLUMNS)
-                  .where(VARIABLE_ID.eq(VARIABLE_TABLE_COLUMNS.VARIABLE_ID))
+                  .where(VARIABLE_ID.eq(VARIABLE_TABLE_COLUMNS.VARIABLE_ID)),
           )
           .orderBy(POSITION)
           .fetch(VARIABLE_ID.asNonNullable())
@@ -266,7 +266,7 @@ class VariableStore(
           .andNotExists(
               DSL.selectOne()
                   .from(VARIABLE_TABLE_COLUMNS)
-                  .where(ID.eq(VARIABLE_TABLE_COLUMNS.VARIABLE_ID))
+                  .where(ID.eq(VARIABLE_TABLE_COLUMNS.VARIABLE_ID)),
           )
           .groupBy(STABLE_ID)
           .fetch(DSL.max(ID))

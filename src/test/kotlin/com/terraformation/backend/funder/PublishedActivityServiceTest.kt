@@ -125,10 +125,10 @@ class PublishedActivityServiceTest : DatabaseTest(), RunsAsDatabaseUser {
       eventPublisher.assertEventPublished(FileReferenceDeletedEvent(activityFileId))
 
       assertRemainingPublishedActivityIds(
-          setOf(otherActivityId, otherProjectActivityId, otherOrganizationActivityId)
+          setOf(otherActivityId, otherProjectActivityId, otherOrganizationActivityId),
       )
       assertRemainingFileIds(
-          setOf(otherActivityFileId, otherProjectActivityFileId, otherOrganizationActivityFileId)
+          setOf(otherActivityFileId, otherProjectActivityFileId, otherOrganizationActivityFileId),
       )
 
       assertTableEmpty(PUBLISHED_ACTIVITY_OBSERVATION_MEDIA_FILES)
@@ -162,11 +162,11 @@ class PublishedActivityServiceTest : DatabaseTest(), RunsAsDatabaseUser {
           setOf(
               FileReferenceDeletedEvent(activityFileId),
               FileReferenceDeletedEvent(otherActivityFileId),
-          )
+          ),
       )
 
       assertRemainingPublishedActivityIds(
-          setOf(otherProjectActivityId, otherOrganizationActivityId)
+          setOf(otherProjectActivityId, otherOrganizationActivityId),
       )
       assertRemainingFileIds(setOf(otherProjectActivityFileId, otherOrganizationActivityFileId))
 
@@ -184,7 +184,7 @@ class PublishedActivityServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               FileReferenceDeletedEvent(activityFileId),
               FileReferenceDeletedEvent(otherActivityFileId),
               FileReferenceDeletedEvent(otherProjectActivityFileId),
-          )
+          ),
       )
 
       assertRemainingPublishedActivityIds(setOf(otherOrganizationActivityId))

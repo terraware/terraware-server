@@ -28,7 +28,7 @@ class TimeZonesController(private val timeZones: TimeZones) {
                   "English is the default.",
           example = "zh-CN",
       )
-      localeName: String?
+      localeName: String?,
   ): ListTimeZoneNamesResponsePayload {
     val locale = localeName?.let { Locale.forLanguageTag(it) } ?: currentLocale()
     val payloads = timeZones.getTimeZoneNames(locale).map { TimeZonePayload(it.key, it.value) }

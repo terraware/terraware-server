@@ -73,7 +73,7 @@ class BiomassStoreCreateBiomassQuadratSpeciesTest : BaseBiomassStoreTest() {
                 speciesId = knownSpeciesId,
                 speciesName = "Known species",
             ),
-        )
+        ),
     )
 
     val otherSpeciesName = "Other species"

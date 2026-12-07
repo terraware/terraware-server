@@ -101,7 +101,7 @@ class VariableValueStore(
   private val log = perClassLogger()
 
   fun fetchBaseProperties(
-      valueIds: Collection<VariableValueId>
+      valueIds: Collection<VariableValueId>,
   ): Map<VariableValueId, BaseVariableValueProperties<VariableValueId>> {
     return with(VARIABLE_VALUES) {
       dslContext
@@ -145,7 +145,7 @@ class VariableValueStore(
     val conditions =
         listOfNotNull(
             VARIABLE_VALUES.PROJECT_ID.eq(
-                DSL.select(DOCUMENTS.PROJECT_ID).from(DOCUMENTS).where(DOCUMENTS.ID.eq(documentId))
+                DSL.select(DOCUMENTS.PROJECT_ID).from(DOCUMENTS).where(DOCUMENTS.ID.eq(documentId)),
             ),
             minValueId?.let { VARIABLE_VALUES.ID.ge(it) },
             maxValueId?.let { VARIABLE_VALUES.ID.le(it) },
@@ -170,7 +170,7 @@ class VariableValueStore(
                   DSL.selectOne()
                       .from(DELIVERABLE_VARIABLES)
                       .where(DELIVERABLE_VARIABLES.VARIABLE_ID.eq(VARIABLE_VALUES.VARIABLE_ID))
-                      .and(DELIVERABLE_VARIABLES.DELIVERABLE_ID.eq(deliverableId))
+                      .and(DELIVERABLE_VARIABLES.DELIVERABLE_ID.eq(deliverableId)),
               )
             },
             minValueId?.let { VARIABLE_VALUES.ID.ge(it) },
@@ -193,7 +193,7 @@ class VariableValueStore(
 
   /** For each variable, returns which projects have values for it. */
   fun fetchProjectsWithValues(
-      variableIds: Collection<VariableId>
+      variableIds: Collection<VariableId>,
   ): Map<VariableId, Set<ProjectId>> {
     return with(VARIABLE_VALUES) {
       dslContext
@@ -222,7 +222,7 @@ class VariableValueStore(
                         .and(VARIABLE_VALUES.VARIABLE_ID.eq(variableId))
                         .and(VARIABLE_VALUES.IS_DELETED.isFalse),
                 )
-                .else_(0)
+                .else_(0),
         )
         .from(VARIABLES)
         .where(VARIABLES.ID.eq(variableId))
@@ -243,7 +243,7 @@ class VariableValueStore(
                     .where(variableValues2.VARIABLE_ID.eq(VARIABLE_VALUES.VARIABLE_ID))
                     .and(variableValues2.PROJECT_ID.eq(VARIABLE_VALUES.PROJECT_ID))
                     .and(variableValues2.LIST_POSITION.eq(VARIABLE_VALUES.LIST_POSITION))
-                    .and(variableValues2.ID.gt(VARIABLE_VALUES.ID))
+                    .and(variableValues2.ID.gt(VARIABLE_VALUES.ID)),
             ),
         )
 
@@ -258,7 +258,7 @@ class VariableValueStore(
         DSL.multiset(
                 DSL.select(VARIABLE_SELECT_OPTION_VALUES.OPTION_ID)
                     .from(VARIABLE_SELECT_OPTION_VALUES)
-                    .where(VARIABLE_SELECT_OPTION_VALUES.VARIABLE_VALUE_ID.eq(VARIABLE_VALUES.ID))
+                    .where(VARIABLE_SELECT_OPTION_VALUES.VARIABLE_VALUE_ID.eq(VARIABLE_VALUES.ID)),
             )
             .convertFrom { result ->
               result.map { record -> record[VARIABLE_SELECT_OPTION_VALUES.OPTION_ID] }.toSet()
@@ -419,9 +419,9 @@ class VariableValueStore(
                     listOfNotNull(
                         VARIABLE_VALUES.PROJECT_ID.eq(projectId),
                         variableId?.let { VARIABLE_VALUES.VARIABLE_ID.eq(it) },
-                    )
+                    ),
                 )
-                .and(VARIABLE_MANIFEST_ENTRIES.VARIABLE_MANIFEST_ID.eq(manifestId))
+                .and(VARIABLE_MANIFEST_ENTRIES.VARIABLE_MANIFEST_ID.eq(manifestId)),
         )
     if (hasValues) {
       throw IllegalStateException("Can only populate initial values of variables without values")
@@ -434,7 +434,7 @@ class VariableValueStore(
                 listOfNotNull(
                     VARIABLE_SECTION_DEFAULT_VALUES.VARIABLE_MANIFEST_ID.eq(manifestId),
                     variableId?.let { VARIABLE_SECTION_DEFAULT_VALUES.VARIABLE_ID.eq(it) },
-                )
+                ),
             )
             .orderBy(
                 VARIABLE_SECTION_DEFAULT_VALUES.VARIABLE_ID,
@@ -458,7 +458,7 @@ class VariableValueStore(
                           null,
                       ),
                       fragment,
-                  )
+                  ),
               )
             }
 
@@ -512,7 +512,7 @@ class VariableValueStore(
                       sectionValueVariable.usageType,
                       sectionValueVariable.displayStyle,
                   ),
-              )
+              ),
           )
         }
       }
@@ -675,7 +675,7 @@ class VariableValueStore(
                   VARIABLE_VALUE_TABLE_ROWS.TABLE_ROW_VALUE_ID.eq(containingRowId)
                 } else {
                   VARIABLE_VALUE_TABLE_ROWS.TABLE_ROW_VALUE_ID.isNull
-                }
+                },
             )
             .and(VARIABLE_VALUES.ID.gt(valueId))
             .fetch()
@@ -689,7 +689,7 @@ class VariableValueStore(
     val maxListPosition =
         fetchMaxListPosition(projectId, variableId, containingRowId)
             ?: throw IllegalStateException(
-                "Project $projectId variable $variableId has values but no max list position"
+                "Project $projectId variable $variableId has values but no max list position",
             )
 
     val deletedValue =
@@ -764,7 +764,7 @@ class VariableValueStore(
                       .and(deletedRows.TABLE_ROW_VALUE_ID.eq(valueId))
                       .and(deletedValues.LIST_POSITION.eq(VARIABLE_VALUES.LIST_POSITION))
                       .and(deletedValues.IS_DELETED.isTrue)
-                      .and(deletedValues.ID.gt(VARIABLE_VALUES.ID))
+                      .and(deletedValues.ID.gt(VARIABLE_VALUES.ID)),
               )
               .orderBy(VARIABLE_VALUES.LIST_POSITION.desc())
               .fetch(VARIABLE_VALUE_TABLE_ROWS.VARIABLE_VALUE_ID.asNonNullable())
@@ -897,7 +897,7 @@ class VariableValueStore(
 
     if (rowValueId != null) {
       variableValueTableRowsDao.insert(
-          VariableValueTableRowsRow(tableRowValueId = rowValueId, variableValueId = valueId)
+          VariableValueTableRowsRow(tableRowValueId = rowValueId, variableValueId = valueId),
       )
     }
 
@@ -925,7 +925,7 @@ class VariableValueStore(
             variableId = value.variableId,
             variableTypeId = VariableType.Image,
             variableValueId = valueId,
-        )
+        ),
     )
   }
 
@@ -937,7 +937,7 @@ class VariableValueStore(
             variableId = value.variableId,
             variableTypeId = VariableType.Link,
             variableValueId = valueId,
-        )
+        ),
     )
   }
 
@@ -1043,7 +1043,7 @@ class VariableValueStore(
                   .and(deletedValues.PROJECT_ID.eq(projectId))
                   .and(deletedValues.LIST_POSITION.eq(VARIABLE_VALUES.LIST_POSITION))
                   .and(deletedValues.IS_DELETED.isTrue)
-                  .and(deletedValues.ID.gt(VARIABLE_VALUES.ID))
+                  .and(deletedValues.ID.gt(VARIABLE_VALUES.ID)),
           )
           .fetchOne()
           ?.value1()
@@ -1067,7 +1067,7 @@ class VariableValueStore(
                   .and(deletedRows.TABLE_ROW_VALUE_ID.eq(rowValueId))
                   .and(deletedValues.LIST_POSITION.eq(VARIABLE_VALUES.LIST_POSITION))
                   .and(deletedValues.IS_DELETED.isTrue)
-                  .and(deletedValues.ID.gt(VARIABLE_VALUES.ID))
+                  .and(deletedValues.ID.gt(VARIABLE_VALUES.ID)),
           )
           .fetchOne()
           ?.value1()
@@ -1114,7 +1114,7 @@ class VariableValueStore(
                     .where(VARIABLE_VALUES.VARIABLE_ID.eq(newerValuesTable.VARIABLE_ID))
                     .and(VARIABLE_VALUES.PROJECT_ID.eq(projectId))
                     .and(VARIABLE_VALUES.LIST_POSITION.eq(newerValuesTable.LIST_POSITION))
-                    .and(VARIABLE_VALUES.ID.lt(newerValuesTable.ID))
+                    .and(VARIABLE_VALUES.ID.lt(newerValuesTable.ID)),
             )
             .fetch { record ->
               CompletedSectionVariableUpdatedEvent(
@@ -1126,7 +1126,7 @@ class VariableValueStore(
             }
 
     fun addParentEvents(
-        event: CompletedSectionVariableUpdatedEvent
+        event: CompletedSectionVariableUpdatedEvent,
     ): List<CompletedSectionVariableUpdatedEvent> {
       val parentSectionId =
           dslContext
@@ -1154,7 +1154,7 @@ class VariableValueStore(
               .from(VARIABLE_WORKFLOW_HISTORY)
               .where(
                   DSL.row(PROJECT_ID, VARIABLE_ID)
-                      .`in`(allSectionEvents.map { DSL.row(projectId, it.sectionVariableId) })
+                      .`in`(allSectionEvents.map { DSL.row(projectId, it.sectionVariableId) }),
               )
               .orderBy(PROJECT_ID, VARIABLE_ID, ID.desc())
               .fetch { (projectId, variableId, status) ->

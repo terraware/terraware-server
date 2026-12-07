@@ -73,7 +73,7 @@ class ObservationStoreCompletePlotTest : BaseObservationStoreTest() {
   @ParameterizedTest
   @EnumSource(ObservationType::class, names = ["Monitoring"], mode = EnumSource.Mode.EXCLUDE)
   fun `rejects plants for non-monitoring observations before completing plot`(
-      type: ObservationType
+      type: ObservationType,
   ) {
     val biomassObservationId = insertObservation(observationType = type)
     val biomassPlotId = insertMonitoringPlot()
@@ -90,7 +90,7 @@ class ObservationStoreCompletePlotTest : BaseObservationStoreTest() {
                 gpsCoordinates = point(1),
                 speciesName = "Other",
                 statusId = RecordedPlantStatus.Live,
-            )
+            ),
         )
 
     val exception =
@@ -1037,7 +1037,7 @@ class ObservationStoreCompletePlotTest : BaseObservationStoreTest() {
     val newRow =
         observationPlotsDao
             .fetchByObservationPlotId(
-                ObservationPlotId(inserted.observationId, inserted.monitoringPlotId)
+                ObservationPlotId(inserted.observationId, inserted.monitoringPlotId),
             )
             .single()
             .copy(
@@ -1093,7 +1093,7 @@ class ObservationStoreCompletePlotTest : BaseObservationStoreTest() {
             stratumHistoryId = inserted.stratumHistoryId,
             sampledPlotCount = 1,
             configuredPlotCountAtCompletion = 11,
-        )
+        ),
     )
 
     eventPublisher.assertEventPublished(ObservationCompletedEvent(observationId))
@@ -1195,7 +1195,7 @@ class ObservationStoreCompletePlotTest : BaseObservationStoreTest() {
             estimatedPlotCountBest = 271,
             estimatedPlotCountHigh = plotCountRange.high.plotCounts.deployableTotal,
             recommendedPlotCount = if (mode == PlotSelectionMode.Direct) null else 271,
-        )
+        ),
     )
   }
 
@@ -2829,7 +2829,7 @@ class ObservationStoreCompletePlotTest : BaseObservationStoreTest() {
   @ParameterizedTest
   @EnumSource(ObservationType::class)
   fun `does not update substratum observed time or aggregates for ad-hoc plots in substrata`(
-      type: ObservationType
+      type: ObservationType,
   ) {
     val speciesId = insertSpecies()
     val adHocPlotId = insertMonitoringPlot(isAdHoc = true)

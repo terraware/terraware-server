@@ -175,7 +175,7 @@ class SavedTableViewStoreTest : DatabaseTest(), RunsAsUser {
               settings = settings,
               tableName = "species",
               userId = user.userId,
-          )
+          ),
       )
     }
 
@@ -191,7 +191,7 @@ class SavedTableViewStoreTest : DatabaseTest(), RunsAsUser {
               settings = settings,
               tableName = "species",
               userId = user.userId,
-          )
+          ),
       )
     }
 
@@ -208,7 +208,7 @@ class SavedTableViewStoreTest : DatabaseTest(), RunsAsUser {
               settings = settings,
               tableName = "species",
               userId = user.userId,
-          )
+          ),
       )
     }
 
@@ -260,7 +260,7 @@ class SavedTableViewStoreTest : DatabaseTest(), RunsAsUser {
                   tableName = "species",
                   userId = otherUserId,
               ),
-          )
+          ),
       )
     }
 
@@ -310,7 +310,7 @@ class SavedTableViewStoreTest : DatabaseTest(), RunsAsUser {
               settings = settings,
               tableName = "species",
               userId = user.userId,
-          )
+          ),
       )
     }
 
@@ -328,7 +328,7 @@ class SavedTableViewStoreTest : DatabaseTest(), RunsAsUser {
               settings = newSettings,
               tableName = "species",
               userId = user.userId,
-          )
+          ),
       )
     }
 
@@ -347,7 +347,7 @@ class SavedTableViewStoreTest : DatabaseTest(), RunsAsUser {
               settings = newSettings,
               tableName = "species",
               userId = user.userId,
-          )
+          ),
       )
     }
 
@@ -365,7 +365,7 @@ class SavedTableViewStoreTest : DatabaseTest(), RunsAsUser {
               settings = newSettings,
               tableName = "species",
               userId = user.userId,
-          )
+          ),
       )
     }
 
@@ -406,7 +406,7 @@ class SavedTableViewStoreTest : DatabaseTest(), RunsAsUser {
               settings = settings,
               tableName = "species",
               userId = otherUserId,
-          )
+          ),
       )
     }
 
@@ -437,7 +437,7 @@ class SavedTableViewStoreTest : DatabaseTest(), RunsAsUser {
               settings = settings,
               tableName = "species",
               userId = user.userId,
-          )
+          ),
       )
     }
 
@@ -461,7 +461,7 @@ class SavedTableViewStoreTest : DatabaseTest(), RunsAsUser {
               settings = settings,
               tableName = "species",
               userId = otherUserId,
-          )
+          ),
       )
     }
 
@@ -481,7 +481,7 @@ class SavedTableViewStoreTest : DatabaseTest(), RunsAsUser {
               settings = settings,
               tableName = "species",
               userId = user.userId,
-          )
+          ),
       )
     }
   }

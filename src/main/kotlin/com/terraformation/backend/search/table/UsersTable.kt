@@ -65,15 +65,15 @@ class UsersTable(private val tables: SearchTables) : SearchTable() {
                             .where(table.column(USERS.ID).eq(ORGANIZATION_USERS.USER_ID))
                             .and(
                                 ORGANIZATION_USERS.ORGANIZATION_ID.`in`(
-                                    currentUser().organizationRoles.keys
-                                )
-                            )
+                                    currentUser().organizationRoles.keys,
+                                ),
+                            ),
                     ),
                     if (currentUser().canReadAllAcceleratorDetails()) {
                       DSL.exists(
                           DSL.selectOne()
                               .from(PROJECT_INTERNAL_USERS)
-                              .where(table.column(USERS.ID).eq(PROJECT_INTERNAL_USERS.USER_ID))
+                              .where(table.column(USERS.ID).eq(PROJECT_INTERNAL_USERS.USER_ID)),
                       )
                     } else {
                       DSL.exists(
@@ -84,13 +84,13 @@ class UsersTable(private val tables: SearchTables) : SearchTable() {
                               .where(table.column(USERS.ID).eq(PROJECT_INTERNAL_USERS.USER_ID))
                               .and(
                                   PROJECTS.ORGANIZATION_ID.`in`(
-                                      currentUser().organizationRoles.keys
-                                  )
-                              )
+                                      currentUser().organizationRoles.keys,
+                                  ),
+                              ),
                       )
                     },
-                )
-            )
+                ),
+            ),
         )
   }
 }

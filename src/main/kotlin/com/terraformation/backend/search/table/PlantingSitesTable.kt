@@ -52,7 +52,7 @@ class PlantingSitesTable(tables: SearchTables) : SearchTable() {
                     otherTable
                         .column(MONITORING_PLOTS.SUBSTRATUM_ID)
                         .isNull
-                        .or(otherTable.column(MONITORING_PLOTS.IS_AD_HOC).isTrue)
+                        .or(otherTable.column(MONITORING_PLOTS.IS_AD_HOC).isTrue),
                 )
           },
           plantingSiteHistories.asMultiValueSublist(
@@ -86,14 +86,14 @@ class PlantingSitesTable(tables: SearchTables) : SearchTable() {
                     .on(SCHEDULED_PLANTING_DATES.PLANTING_SEASON_ID.eq(PLANTING_SEASONS.ID))
                     .where(
                         SCHEDULED_PLANTING_DATES.ID.eq(
-                            otherTable.column(PLANTING_DATE_REQUESTS.SCHEDULED_PLANTING_DATE_ID)
-                        )
+                            otherTable.column(PLANTING_DATE_REQUESTS.SCHEDULED_PLANTING_DATE_ID),
+                        ),
                     )
                     .and(
                         PLANTING_SEASONS.PLANTING_SITE_ID.eq(
-                            thisTable.column(PLANTING_SITE_SUMMARIES.ID)
-                        )
-                    )
+                            thisTable.column(PLANTING_SITE_SUMMARIES.ID),
+                        ),
+                    ),
             )
           },
           plantingSeasons.asMultiValueSublist(
@@ -148,9 +148,9 @@ class PlantingSitesTable(tables: SearchTables) : SearchTable() {
                     .from(PLANTING_SITE_POPULATIONS)
                     .where(
                         PLANTING_SITE_POPULATIONS.PLANTING_SITE_ID.eq(
-                            table.column(PLANTING_SITE_SUMMARIES.ID)
-                        )
-                    )
+                            table.column(PLANTING_SITE_SUMMARIES.ID),
+                        ),
+                    ),
             )
           },
       )

@@ -124,7 +124,7 @@ internal class AccessionServiceTest : DatabaseTest(), RunsAsUser {
                         date = LocalDate.EPOCH,
                         id = withdrawalId,
                         withdrawn = seeds(5),
-                    )
+                    ),
                 ),
         )
 

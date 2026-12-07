@@ -61,7 +61,7 @@ class FacilityServiceTest {
     service.on(OrganizationTimeZoneChangedEvent(organizationId, null, ZoneOffset.UTC))
 
     publisher.assertExactEventsPublished(
-        listOf(FacilityTimeZoneChangedEvent(facilityWithoutTimeZone))
+        listOf(FacilityTimeZoneChangedEvent(facilityWithoutTimeZone)),
     )
     assertIsEventListener<OrganizationTimeZoneChangedEvent>(service)
   }

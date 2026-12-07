@@ -715,12 +715,12 @@ class TrackingSearchTest : DatabaseTest(), RunsAsUser {
                                                     mapOf(
                                                         "quantity" to "18",
                                                         "species_scientificName" to "Species 1",
-                                                    )
+                                                    ),
                                                 ),
                                             "status" to "Partial",
                                             "withdrawals" to
                                                 listOf(mapOf("id" to "$withdrawalId1")),
-                                        )
+                                        ),
                                     ),
                                 "allocatedSpecies" to
                                     listOf(
@@ -772,7 +772,7 @@ class TrackingSearchTest : DatabaseTest(), RunsAsUser {
                                             "quantity" to "11",
                                             "species" to mapOf("scientificName" to "Species 2"),
                                             "substratum" to mapOf("name" to "4"),
-                                        )
+                                        ),
                                     ),
                                 "startDate" to "1970-01-01",
                                 "status" to "Active",
@@ -799,7 +799,7 @@ class TrackingSearchTest : DatabaseTest(), RunsAsUser {
                                             "quantity" to "12",
                                             "species" to mapOf("scientificName" to "Species 2"),
                                             "substratum" to mapOf("name" to "4"),
-                                        )
+                                        ),
                                     ),
                                 "startDate" to "1970-03-01",
                                 "status" to "Upcoming",
@@ -813,7 +813,7 @@ class TrackingSearchTest : DatabaseTest(), RunsAsUser {
                                     listOf(
                                         mapOf(
                                             "stratumId" to "$stratumId2",
-                                        )
+                                        ),
                                     ),
                                 "targetPlants" to "101",
                             ),
@@ -876,7 +876,7 @@ class TrackingSearchTest : DatabaseTest(), RunsAsUser {
                                                                         "1970-01-01T00:00:00Z",
                                                                     "id" to
                                                                         "$monitoringPlotHistoryId5",
-                                                                )
+                                                                ),
                                                             ),
                                                         "id" to "$monitoringPlotId5",
                                                         "northeastLatitude" to "8",
@@ -898,7 +898,7 @@ class TrackingSearchTest : DatabaseTest(), RunsAsUser {
                                                                         "1970-01-01T00:00:00Z",
                                                                     "id" to
                                                                         "$monitoringPlotHistoryId6",
-                                                                )
+                                                                ),
                                                             ),
                                                         "id" to "$monitoringPlotId6",
                                                         "northeastLatitude" to "9",
@@ -957,7 +957,7 @@ class TrackingSearchTest : DatabaseTest(), RunsAsUser {
                                                                         "1970-01-01T00:00:00Z",
                                                                     "id" to
                                                                         "$monitoringPlotHistoryId7",
-                                                                )
+                                                                ),
                                                             ),
                                                         "id" to "$monitoringPlotId7",
                                                         "northeastLatitude" to "10",
@@ -979,7 +979,7 @@ class TrackingSearchTest : DatabaseTest(), RunsAsUser {
                                                                         "1970-01-01T00:00:00Z",
                                                                     "id" to
                                                                         "$monitoringPlotHistoryId8",
-                                                                )
+                                                                ),
                                                             ),
                                                         "id" to "$monitoringPlotId8",
                                                         "northeastLatitude" to "11.01234568",
@@ -1307,8 +1307,8 @@ class TrackingSearchTest : DatabaseTest(), RunsAsUser {
                     "exteriorPlots" to
                         listOf(mapOf("id" to "$adHocPlotId"), mapOf("id" to "$exteriorPlotId")),
                     "monitoringPlots" to listOf(mapOf("id" to "$regularPlotId")),
-                )
-            )
+                ),
+            ),
         ),
         searchService.search(
             sitePrefix,
@@ -1325,8 +1325,8 @@ class TrackingSearchTest : DatabaseTest(), RunsAsUser {
                 mapOf(
                     "id" to "$substratumId",
                     "monitoringPlots" to listOf(mapOf("id" to "$regularPlotId")),
-                )
-            )
+                ),
+            ),
         ),
         searchService.search(
             substratumPrefix,
@@ -1343,8 +1343,8 @@ class TrackingSearchTest : DatabaseTest(), RunsAsUser {
                 mapOf(
                     "id" to "$substratumHistoryId",
                     "monitoringPlotHistories" to listOf(mapOf("id" to "$regularPlotHistoryId")),
-                )
-            )
+                ),
+            ),
         ),
         searchService.search(
             historyPrefix,

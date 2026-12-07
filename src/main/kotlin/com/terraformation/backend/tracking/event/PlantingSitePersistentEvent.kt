@@ -27,7 +27,7 @@ data class SurvivalRateIncludesTempPlotsChangedEventV1(
               "survivalRateIncludesTempPlots",
               messages.booleanOrNull(changedFrom.survivalRateIncludesTempPlots),
               messages.booleanOrNull(changedTo.survivalRateIncludesTempPlots),
-          )
+          ),
       )
 }
 

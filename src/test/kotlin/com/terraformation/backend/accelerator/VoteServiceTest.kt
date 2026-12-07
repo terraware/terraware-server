@@ -57,7 +57,7 @@ class VoteServiceTest : DatabaseTest(), RunsAsDatabaseUser {
           setOf(
               votesRecord(userId = voter1, projectId = projectId1),
               votesRecord(userId = voter2, projectId = projectId1),
-          )
+          ),
       )
     }
 

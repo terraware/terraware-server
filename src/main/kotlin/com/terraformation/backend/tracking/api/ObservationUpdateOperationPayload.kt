@@ -51,11 +51,11 @@ data class CreateQuadratSpeciesOperationPayload(
     val position: ObservationPlotPosition,
     @Schema(
         description =
-            "ID of species to add. Exactly one of this or scientificName must be specified."
+            "ID of species to add. Exactly one of this or scientificName must be specified.",
     )
     val speciesId: SpeciesId?,
     @Schema(
-        description = "Name of species to add. Exactly one of this or speciesId must be specified."
+        description = "Name of species to add. Exactly one of this or speciesId must be specified.",
     )
     val scientificName: String?,
 ) : ObservationUpdateOperationPayload
@@ -65,12 +65,12 @@ data class DeleteQuadratSpeciesOperationPayload(
     val position: ObservationPlotPosition,
     @Schema(
         description =
-            "ID of species to delete. Exactly one of this or scientificName must be specified."
+            "ID of species to delete. Exactly one of this or scientificName must be specified.",
     )
     val speciesId: SpeciesId?,
     @Schema(
         description =
-            "Name of species to delete. Exactly one of this or speciesId must be specified."
+            "Name of species to delete. Exactly one of this or speciesId must be specified.",
     )
     val scientificName: String?,
 ) : ObservationUpdateOperationPayload
@@ -108,12 +108,12 @@ data class BiomassSpeciesUpdateOperationPayload(
 data class CreateBiomassSpeciesOperationPayload(
     @Schema(
         description =
-            "ID of species to add. Exactly one of this or scientificName must be specified."
+            "ID of species to add. Exactly one of this or scientificName must be specified.",
     )
     val speciesId: SpeciesId?,
     @Schema(
         description =
-            "Scientific name of species to add. Exactly one of this or speciesId must be specified."
+            "Scientific name of species to add. Exactly one of this or speciesId must be specified.",
     )
     val scientificName: String?,
     @Schema(description = "Common name of the species.") //
@@ -128,12 +128,12 @@ data class CreateBiomassSpeciesOperationPayload(
 data class DeleteBiomassSpeciesOperationPayload(
     @Schema(
         description =
-            "ID of species to delete. Exactly one of this or scientificName must be specified."
+            "ID of species to delete. Exactly one of this or scientificName must be specified.",
     )
     val speciesId: SpeciesId?,
     @Schema(
         description =
-            "Name of species to delete. Exactly one of this or speciesId must be specified."
+            "Name of species to delete. Exactly one of this or speciesId must be specified.",
     )
     val scientificName: String?,
 ) : ObservationUpdateOperationPayload
@@ -176,11 +176,11 @@ data class BiomassUpdateOperationPayload(
 data class MonitoringSpeciesUpdateOperationPayload(
     val certainty: RecordedSpeciesCertainty,
     @Schema(
-        description = "Required if certainty is Known. Ignored if certainty is Other or Unknown."
+        description = "Required if certainty is Known. Ignored if certainty is Other or Unknown.",
     )
     val speciesId: SpeciesId?,
     @Schema(
-        description = "Required if certainty is Other. Ignored if certainty is Known or Unknown."
+        description = "Required if certainty is Other. Ignored if certainty is Known or Unknown.",
     )
     val speciesName: String?,
     val totalDead: Int?,
@@ -222,12 +222,12 @@ data class RecordedTreeUpdateOperationPayload(
     val recordedTreeId: RecordedTreeId,
     @Schema(
         description =
-            "Optional. If set, changes the species of every trunk of this tree. At most one of speciesId and scientificName may be specified."
+            "Optional. If set, changes the species of every trunk of this tree. At most one of speciesId and scientificName may be specified.",
     )
     val speciesId: SpeciesId? = null,
     @Schema(
         description =
-            "Optional. If set, changes the species of every trunk of this tree. At most one of speciesId and scientificName may be specified."
+            "Optional. If set, changes the species of every trunk of this tree. At most one of speciesId and scientificName may be specified.",
     )
     val scientificName: String? = null,
     @Schema(description = "Only valid for Tree and Trunk growth forms.") //
@@ -260,7 +260,7 @@ data class RecordedTreeUpdateOperationPayload(
 @JsonTypeName("CreateRecordedTree")
 @Schema(
     description =
-        "Creates a recorded tree. The server assigns the recorded-tree ID and tree number."
+        "Creates a recorded tree. The server assigns the recorded-tree ID and tree number.",
 )
 data class CreateRecordedTreeOperationPayload(
     @Schema(description = "Exactly one of speciesId and scientificName must be specified.")
@@ -277,15 +277,15 @@ data class CreateRecordedTreeOperationPayload(
     val isDead: Boolean,
     @Schema(
         description =
-            "Measured in centimeters. Required for Tree growth forms; not allowed for Shrubs."
+            "Measured in centimeters. Required for Tree growth forms; not allowed for Shrubs.",
     )
     val diameterAtBreastHeight: BigDecimal?,
     @Schema(
-        description = "Measured in meters. Required for Tree growth forms; not allowed for Shrubs."
+        description = "Measured in meters. Required for Tree growth forms; not allowed for Shrubs.",
     )
     val pointOfMeasurement: BigDecimal?,
     @Schema(
-        description = "Measured in meters. Required for Tree growth forms; not allowed for Shrubs."
+        description = "Measured in meters. Required for Tree growth forms; not allowed for Shrubs.",
     )
     val height: BigDecimal?,
     @Schema(description = "Measured in centimeters. Required for Shrubs; not allowed for Trees.")
@@ -321,5 +321,5 @@ data class CreateRecordedTreeOperationPayload(
 @Schema(description = "Deletes one recorded-tree record, which represents one trunk.")
 data class DeleteRecordedTreeOperationPayload(
     @Schema(description = "ID of the recorded-tree record to delete.")
-    val recordedTreeId: RecordedTreeId
+    val recordedTreeId: RecordedTreeId,
 ) : ObservationUpdateOperationPayload

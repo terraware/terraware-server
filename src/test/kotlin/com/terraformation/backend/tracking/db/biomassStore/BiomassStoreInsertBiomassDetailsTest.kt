@@ -57,7 +57,7 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
   @ParameterizedTest
   @EnumSource(ObservationType::class, names = ["BiomassMeasurements", "BaselineSurvey"])
   fun `inserts required biomass detail, quadrat species and details, trees and branches`(
-      type: ObservationType
+      type: ObservationType,
   ) {
     observationId = insertObservation(observationType = type)
     insertObservationPlot(claimedBy = user.userId, claimedTime = clock.instant)
@@ -85,7 +85,7 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                                     BiomassQuadratSpeciesModel(
                                         abundanceCount = 10,
                                         speciesId = herbaceousSpeciesId1,
-                                    )
+                                    ),
                                 ),
                         ),
                     ObservationPlotPosition.NorthwestCorner to
@@ -111,7 +111,7 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                                     BiomassQuadratSpeciesModel(
                                         abundanceCount = 23,
                                         speciesId = herbaceousSpeciesId1,
-                                    )
+                                    ),
                                 ),
                         ),
                     ObservationPlotPosition.SouthwestCorner to
@@ -256,7 +256,7 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
             tide = MangroveTide.High,
             tideTime = Instant.ofEpochSecond(123),
             waterDepthCm = 2,
-        )
+        ),
     )
 
     val biomassSpeciesIdsBySpeciesKey =
@@ -349,7 +349,7 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                       } ?: record.scientificName ?: error("Expected a biomass species name"),
               )
             }
-            .toSet()
+            .toSet(),
     )
 
     assertTableEquals(
@@ -395,7 +395,7 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                   record.positionId!!,
               )
             }
-            .toSet()
+            .toSet(),
     )
 
     assertTableEquals(
@@ -559,7 +559,7 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                 treeNumber = 3,
                 trunkNumber = 2,
             ),
-        )
+        ),
     )
   }
 
@@ -584,9 +584,9 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                                     BiomassQuadratSpeciesModel(
                                         abundanceCount = 1,
                                         speciesId = measuredSpeciesId,
-                                    )
-                                )
-                        )
+                                    ),
+                                ),
+                        ),
                 ),
             smallTreeCountRange = 0 to 10,
             soilAssessment = "soil",
@@ -638,7 +638,7 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                         isInvasive = true,
                         isThreatened = true,
                         scientificName = "Shared species",
-                    )
+                    ),
                 ),
             plotId = null,
         )
@@ -660,7 +660,7 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                         isInvasive = false,
                         isThreatened = false,
                         scientificName = "Shared species",
-                    )
+                    ),
                 ),
             trees =
                 listOf(
@@ -675,7 +675,7 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                         treeGrowthForm = TreeGrowthForm.Tree,
                         treeNumber = 1,
                         trunkNumber = 1,
-                    )
+                    ),
                 ),
         ),
     )

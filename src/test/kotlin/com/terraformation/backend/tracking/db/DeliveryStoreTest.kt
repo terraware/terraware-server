@@ -179,7 +179,7 @@ internal class DeliveryStoreTest : DatabaseTest(), RunsAsUser {
     fun `requires that planting site be owned by same organization as withdrawal`() {
       val otherOrgId = insertOrganization()
       plantingSitesDao.update(
-          plantingSitesDao.fetchOneById(plantingSiteId)!!.copy(organizationId = otherOrgId)
+          plantingSitesDao.fetchOneById(plantingSiteId)!!.copy(organizationId = otherOrgId),
       )
 
       assertThrows<CrossOrganizationDeliveryNotAllowedException> {
@@ -332,7 +332,7 @@ internal class DeliveryStoreTest : DatabaseTest(), RunsAsUser {
                   numPlants = 30,
                   notes = "moved sites",
                   toSubstratumId = otherSiteSubstratumId,
-              )
+              ),
           ),
       )
 
@@ -389,7 +389,7 @@ internal class DeliveryStoreTest : DatabaseTest(), RunsAsUser {
                   fromPlantingId = species1PlantingId,
                   numPlants = 10,
                   toSubstratumId = otherSiteSubstratumId,
-              )
+              ),
           ),
       )
 
@@ -400,7 +400,7 @@ internal class DeliveryStoreTest : DatabaseTest(), RunsAsUser {
                   fromPlantingId = species2PlantingId,
                   numPlants = 20,
                   toSubstratumId = otherSiteSubstratumId,
-              )
+              ),
           ),
       )
 
@@ -420,7 +420,7 @@ internal class DeliveryStoreTest : DatabaseTest(), RunsAsUser {
                   fromPlantingId = species1PlantingId,
                   numPlants = 30,
                   toSubstratumId = otherSiteSubstratumId,
-              )
+              ),
           ),
       )
 
@@ -429,21 +429,21 @@ internal class DeliveryStoreTest : DatabaseTest(), RunsAsUser {
               PlantingSitePopulationsRecord(plantingSiteId, speciesId1, 70),
               PlantingSitePopulationsRecord(plantingSiteId, speciesId2, 100),
               PlantingSitePopulationsRecord(otherPlantingSiteId, speciesId1, 30),
-          )
+          ),
       )
       assertTableEquals(
           listOf(
               StratumPopulationsRecord(stratumId, speciesId1, 70),
               StratumPopulationsRecord(stratumId, speciesId2, 100),
               StratumPopulationsRecord(otherSiteStratumId, speciesId1, 30),
-          )
+          ),
       )
       assertTableEquals(
           listOf(
               SubstratumPopulationsRecord(substratumId, speciesId1, 70),
               SubstratumPopulationsRecord(substratumId, speciesId2, 100),
               SubstratumPopulationsRecord(otherSiteSubstratumId, speciesId1, 30),
-          )
+          ),
       )
     }
 
@@ -467,7 +467,7 @@ internal class DeliveryStoreTest : DatabaseTest(), RunsAsUser {
                     fromPlantingId = otherDeliveryPlantingId,
                     numPlants = 1,
                     toSubstratumId = otherSubstratumId,
-                )
+                ),
             ),
         )
       }
@@ -482,7 +482,7 @@ internal class DeliveryStoreTest : DatabaseTest(), RunsAsUser {
                     fromPlantingId = otherDeliveryPlantingId,
                     numPlants = 1,
                     toSubstratumId = otherSubstratumId,
-                )
+                ),
             ),
         )
       }
@@ -498,7 +498,7 @@ internal class DeliveryStoreTest : DatabaseTest(), RunsAsUser {
                     fromPlantingId = species1PlantingId,
                     numPlants = 1,
                     toSubstratumId = substratumId,
-                )
+                ),
             ),
         )
       }
@@ -514,7 +514,7 @@ internal class DeliveryStoreTest : DatabaseTest(), RunsAsUser {
                     fromPlantingId = species1PlantingId,
                     numPlants = 10000,
                     toSubstratumId = otherSubstratumId,
-                )
+                ),
             ),
         )
       }
@@ -559,7 +559,7 @@ internal class DeliveryStoreTest : DatabaseTest(), RunsAsUser {
       assertAll(
           {
             assertThrows<ReassignmentOfUndoneWithdrawalNotAllowedException>(
-                "Reassigning delivery whose withdrawal was undone"
+                "Reassigning delivery whose withdrawal was undone",
             ) {
               store.reassignDelivery(deliveryId, listOf(reassignment))
             }
@@ -609,7 +609,7 @@ internal class DeliveryStoreTest : DatabaseTest(), RunsAsUser {
                     fromPlantingId = species1PlantingId,
                     numPlants = 1,
                     toSubstratumId = otherOrgSubstratumId,
-                )
+                ),
             ),
         )
       }
@@ -630,7 +630,7 @@ internal class DeliveryStoreTest : DatabaseTest(), RunsAsUser {
                     fromPlantingId = species1PlantingId,
                     numPlants = 1,
                     toSubstratumId = otherSiteSubstratumId,
-                )
+                ),
             ),
         )
       }
@@ -951,7 +951,7 @@ internal class DeliveryStoreTest : DatabaseTest(), RunsAsUser {
                   fromPlantingId = plantingId,
                   numPlants = 30,
                   toSubstratumId = otherSiteSubstratumId,
-              )
+              ),
           ),
       )
 

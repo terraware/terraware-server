@@ -316,7 +316,7 @@ class DraftPlantingSiteStore(
             DSL.select(boundaryField, DRAFT_SUBSTRATA.ID, DRAFT_SUBSTRATA.NAME)
                 .from(DRAFT_SUBSTRATA)
                 .where(DRAFT_SUBSTRATA.DRAFT_STRATUM_ID.eq(DRAFT_STRATA.ID))
-                .orderBy(DRAFT_SUBSTRATA.ID)
+                .orderBy(DRAFT_SUBSTRATA.ID),
         )
         .convertFrom { result ->
           result.map { record: Record ->
@@ -343,7 +343,7 @@ class DraftPlantingSiteStore(
                 )
                 .from(DRAFT_STRATA)
                 .where(DRAFT_STRATA.DRAFT_PLANTING_SITE_ID.eq(DRAFT_PLANTING_SITES.ID))
-                .orderBy(DRAFT_STRATA.ID)
+                .orderBy(DRAFT_STRATA.ID),
         )
         .convertFrom { result ->
           result.map { record: Record ->

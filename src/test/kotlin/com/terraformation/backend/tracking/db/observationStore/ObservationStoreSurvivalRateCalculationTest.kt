@@ -432,7 +432,7 @@ class ObservationStoreSurvivalRateCalculationTest : ObservationScenarioTest() {
                     speciesId2 to (100.0 * 18 / 23),
                     speciesId3 to (100.0 * 27 / 31),
                     null to 100.0 * (9 + 18 + 27) / (15 + 23 + 31),
-                )
+                ),
         )
     val survivalRates1: Map<SpeciesId?, Double?> =
         mapOf(
@@ -466,7 +466,7 @@ class ObservationStoreSurvivalRateCalculationTest : ObservationScenarioTest() {
                     gpsCoordinates = point(102),
                     speciesName = "Who knows",
                     statusId = RecordedPlantStatus.Existing,
-                )
+                ),
             )
     observationStore.completePlot(
         observationId,
@@ -488,7 +488,7 @@ class ObservationStoreSurvivalRateCalculationTest : ObservationScenarioTest() {
                     speciesId2 to (100.0 * 17 / 19),
                     speciesId3 to null,
                     null to 100.0 * (10 + 17) / (9 + 19),
-                )
+                ),
         )
     val survivalRates1And2: Map<SpeciesId?, Double?> =
         mapOf(
@@ -1022,7 +1022,7 @@ class ObservationStoreSurvivalRateCalculationTest : ObservationScenarioTest() {
                 gpsCoordinates = point(1),
                 speciesId = species1,
                 statusId = RecordedPlantStatus.Live,
-            )
+            ),
         ),
     )
     observationResultsRecalculator.recalculateAllSites()
@@ -1058,7 +1058,7 @@ class ObservationStoreSurvivalRateCalculationTest : ObservationScenarioTest() {
                 gpsCoordinates = point(1),
                 speciesId = species1,
                 statusId = RecordedPlantStatus.Live,
-            )
+            ),
         ),
     )
     observationResultsRecalculator.recalculateAllSites()
@@ -1083,7 +1083,7 @@ class ObservationStoreSurvivalRateCalculationTest : ObservationScenarioTest() {
                 gpsCoordinates = point(1),
                 speciesId = species1,
                 statusId = RecordedPlantStatus.Live,
-            )
+            ),
         ),
     )
     observationResultsRecalculator.recalculateAllSites()

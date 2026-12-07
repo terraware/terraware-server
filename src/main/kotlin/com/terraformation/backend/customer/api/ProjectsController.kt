@@ -50,10 +50,10 @@ class ProjectsController(
       @Parameter(
           description =
               "If specified, list projects in this organization. If absent, list projects in all " +
-                  "the user's organizations."
+                  "the user's organizations.",
       )
       @RequestParam(required = false)
-      organizationId: OrganizationId? = null
+      organizationId: OrganizationId? = null,
   ): ListProjectsResponsePayload {
     val projects =
         organizationId?.let { projectStore.fetchByOrganizationId(organizationId) }
@@ -73,7 +73,7 @@ class ProjectsController(
   @Operation(summary = "Creates a new project.")
   @PostMapping
   fun createProject(
-      @RequestBody payload: CreateProjectRequestPayload
+      @RequestBody payload: CreateProjectRequestPayload,
   ): CreateProjectResponsePayload {
     val projectId =
         projectStore.create(
@@ -84,7 +84,7 @@ class ProjectsController(
                 id = null,
                 name = payload.name,
                 organizationId = payload.organizationId,
-            )
+            ),
         )
 
     return CreateProjectResponsePayload(projectId)
@@ -151,7 +151,7 @@ class ProjectsController(
     val users = userStore.fetchManyById(projectInternalUsers.keys.filterNotNull())
 
     return ListProjectInternalUsersResponsePayload(
-        users.map { ProjectInternalUserResponsePayload(it, projectInternalUsers[it.userId]!!) }
+        users.map { ProjectInternalUserResponsePayload(it, projectInternalUsers[it.userId]!!) },
     )
   }
 
@@ -182,7 +182,7 @@ data class ProjectPayload(
     val phase: AcceleratorPhase?,
 ) {
   constructor(
-      model: ExistingProjectModel
+      model: ExistingProjectModel,
   ) : this(
       botanicalCountryCode = model.botanicalCountryCode,
       countryCode = model.countryCode,
@@ -273,7 +273,7 @@ data class ProjectInternalUserResponsePayload(
 }
 
 data class ListProjectInternalUsersResponsePayload(
-    val users: List<ProjectInternalUserResponsePayload>
+    val users: List<ProjectInternalUserResponsePayload>,
 ) : SuccessResponsePayload
 
 data class UpdateProjectLocationRequestPayload(

@@ -71,7 +71,7 @@ class SubmissionServiceTest : DatabaseTest(), RunsAsUser {
     @Test
     fun `publishes event and throws exception if project accelerator details not configured`() {
       assertEventAndException<ProjectDocumentSettingsNotConfiguredException>(
-          FailureReason.ProjectNotConfigured
+          FailureReason.ProjectNotConfigured,
       )
     }
 
@@ -80,7 +80,7 @@ class SubmissionServiceTest : DatabaseTest(), RunsAsUser {
       insertProjectAcceleratorDetails()
 
       assertEventAndException<ProjectDocumentSettingsNotConfiguredException>(
-          FailureReason.FileNamingNotConfigured
+          FailureReason.FileNamingNotConfigured,
       )
     }
 
@@ -92,7 +92,7 @@ class SubmissionServiceTest : DatabaseTest(), RunsAsUser {
       insertProjectAcceleratorDetails(fileNaming = "xyz")
 
       assertEventAndException<ProjectDocumentSettingsNotConfiguredException>(
-          FailureReason.FolderNotConfigured
+          FailureReason.FolderNotConfigured,
       )
     }
 
@@ -231,7 +231,7 @@ class SubmissionServiceTest : DatabaseTest(), RunsAsUser {
               folder,
               fileName,
               cause,
-          )
+          ),
       )
     }
 
@@ -249,7 +249,7 @@ class SubmissionServiceTest : DatabaseTest(), RunsAsUser {
   private fun configureMockGoogleDrive() {
     every { config.accelerator } returns
         TerrawareServerConfig.AcceleratorConfig(
-            applicationGoogleFolderId = googleDriveParentFolderId
+            applicationGoogleFolderId = googleDriveParentFolderId,
         )
     every {
       googleDriveWriter.findOrCreateFolders(googleDriveId, googleDriveParentFolderId, any())

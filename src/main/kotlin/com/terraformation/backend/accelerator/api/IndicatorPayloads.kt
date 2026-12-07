@@ -32,7 +32,7 @@ data class ExistingProjectIndicatorPayload(
     @field:Size(max = 25) val unit: String? = null,
 ) {
   constructor(
-      model: ExistingProjectIndicatorModel
+      model: ExistingProjectIndicatorModel,
   ) : this(
       active = model.active,
       category = model.category,
@@ -92,7 +92,7 @@ data class ExistingCommonIndicatorPayload(
     @field:Size(max = 25) val unit: String? = null,
 ) {
   constructor(
-      model: ExistingCommonIndicatorModel
+      model: ExistingCommonIndicatorModel,
   ) : this(
       active = model.active,
       category = model.category,

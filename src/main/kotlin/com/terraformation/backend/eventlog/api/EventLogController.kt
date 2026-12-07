@@ -32,7 +32,7 @@ class EventLogController(
   @Operation(summary = "Lists the entries from the event log that relate to a particular entity.")
   @PostMapping("/list")
   fun listEventLogEntries(
-      @RequestBody payload: ListEventLogEntriesRequestPayload
+      @RequestBody payload: ListEventLogEntriesRequestPayload,
   ): ListEventLogEntriesResponsePayload {
     requirePermissions { readOrganization(payload.organizationId) }
 
@@ -66,7 +66,7 @@ class EventLogController(
             "For example, if you specify observationId and monitoringPlotId, you will only get " +
             "events related to one monitoring plot in one observation, whereas if you specify " +
             "just observationId, you will get events related to all monitoring plots in that " +
-            "observation. The subjects property may be used to narrow the search further."
+            "observation. The subjects property may be used to narrow the search further.",
 )
 data class ListEventLogEntriesRequestPayload(
     val accessionId: AccessionId? = null,
@@ -83,7 +83,7 @@ data class ListEventLogEntriesRequestPayload(
         description =
             "If specified, only return event log entries for specific subject types. This can be " +
                 "used to narrow the scope of the results in cases where there might be events " +
-                "related to child entities and you don't care about those."
+                "related to child entities and you don't care about those.",
     )
     val subjects: Set<EventSubjectName>? = null,
 )

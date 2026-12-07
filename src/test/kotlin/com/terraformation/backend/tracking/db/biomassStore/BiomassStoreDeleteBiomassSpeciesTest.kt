@@ -75,7 +75,7 @@ class BiomassStoreDeleteBiomassSpeciesTest : BaseBiomassStoreTest() {
                 speciesId = speciesId,
                 speciesName = "Existing species",
             ),
-        )
+        ),
     )
   }
 
@@ -129,8 +129,8 @@ class BiomassStoreDeleteBiomassSpeciesTest : BaseBiomassStoreTest() {
                 plantingSiteId = inserted.plantingSiteId,
                 speciesId = speciesId,
                 speciesName = "Shared additional species",
-            )
-        )
+            ),
+        ),
     )
 
     eventPublisher.clear()

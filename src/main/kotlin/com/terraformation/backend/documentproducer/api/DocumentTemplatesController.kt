@@ -41,11 +41,11 @@ data class DocumentTemplatePayload(
     val id: DocumentTemplateId,
     val name: String,
     @Schema(
-        description = "ID of the most recent variable manifest for the document template, if any."
+        description = "ID of the most recent variable manifest for the document template, if any.",
     )
     val variableManifestId: VariableManifestId?,
 )
 
 data class ListDocumentTemplatesResponsePayload(
-    val documentTemplates: List<DocumentTemplatePayload>
+    val documentTemplates: List<DocumentTemplatePayload>,
 ) : SuccessResponsePayload

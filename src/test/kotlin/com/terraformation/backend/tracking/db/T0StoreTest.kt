@@ -169,7 +169,7 @@ internal class T0StoreTest : DatabaseTest(), RunsAsDatabaseUser {
                                   SpeciesDensityModel(
                                       speciesId = speciesId1,
                                       density = BigDecimal.valueOf(11),
-                                  )
+                                  ),
                               ),
                       ),
                       PlotT0DataModel(
@@ -543,9 +543,9 @@ internal class T0StoreTest : DatabaseTest(), RunsAsDatabaseUser {
                                           density = BigDecimal.TWO.toPlantsPerHectare(),
                                       ),
                                   ),
-                          )
+                          ),
                       ),
-              )
+              ),
           )
 
       assertEquals(
@@ -843,7 +843,7 @@ internal class T0StoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   modifiedBy = user.userId,
                   createdTime = clock.instant(),
                   modifiedTime = clock.instant(),
-              )
+              ),
           ),
           "Should connect plot to observation",
       )
@@ -859,7 +859,7 @@ internal class T0StoreTest : DatabaseTest(), RunsAsDatabaseUser {
           T0PlotDataAssignedEvent(
               monitoringPlotId = monitoringPlotId,
               observationId = observationId,
-          )
+          ),
       )
     }
 
@@ -910,7 +910,7 @@ internal class T0StoreTest : DatabaseTest(), RunsAsDatabaseUser {
               organizationId = inserted.organizationId,
               plantingSiteId = plantingSiteId,
               plotNumber = 2,
-          )
+          ),
       )
     }
 
@@ -931,7 +931,7 @@ internal class T0StoreTest : DatabaseTest(), RunsAsDatabaseUser {
               plantingSiteId = plantingSiteId,
               speciesId = speciesId1,
               speciesName = null,
-          )
+          ),
       )
 
       eventPublisher.assertEventNotPublished<PersistentEvent>()
@@ -960,7 +960,7 @@ internal class T0StoreTest : DatabaseTest(), RunsAsDatabaseUser {
               organizationId = inserted.organizationId,
               plantingSiteId = plantingSiteId,
               plotNumber = 2,
-          )
+          ),
       )
       eventPublisher.assertEventNotPublished<PlotT0DensityPersistentEvent>()
 
@@ -1062,7 +1062,7 @@ internal class T0StoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   modifiedBy = user.userId,
                   createdTime = clock.instant(),
                   modifiedTime = clock.instant(),
-              )
+              ),
           ),
           "Should have updated existing observation",
       )
@@ -1084,7 +1084,7 @@ internal class T0StoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   monitoringPlotId = monitoringPlotId,
                   observationId = secondObservationId,
               ),
-          )
+          ),
       )
     }
 
@@ -1141,7 +1141,7 @@ internal class T0StoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   monitoringPlotId = monitoringPlotId,
                   observationId = observationId,
               ),
-          )
+          ),
       )
     }
 
@@ -1239,7 +1239,7 @@ internal class T0StoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   modifiedBy = user.userId,
                   createdTime = clock.instant(),
                   modifiedTime = clock.instant(),
-              )
+              ),
           ),
           "Should connect plot to observation",
       )
@@ -1303,7 +1303,7 @@ internal class T0StoreTest : DatabaseTest(), RunsAsDatabaseUser {
               .from(PLOT_T0_DENSITIES)
               .where(
                   PLOT_T0_DENSITIES.MONITORING_PLOT_ID.eq(monitoringPlotId)
-                      .and(PLOT_T0_DENSITIES.SPECIES_ID.eq(speciesId2))
+                      .and(PLOT_T0_DENSITIES.SPECIES_ID.eq(speciesId2)),
               )
               .fetchOne(PLOT_T0_DENSITIES.PLOT_DENSITY)!!
 
@@ -1321,7 +1321,7 @@ internal class T0StoreTest : DatabaseTest(), RunsAsDatabaseUser {
               updatedEvent(speciesId1, initialDensity1, changedDensity1),
               updatedEvent(speciesId3, initialDensity3, null),
               createdEvent(speciesId4, createdDensity4),
-          )
+          ),
       )
 
       eventPublisher.clear()
@@ -1334,7 +1334,7 @@ internal class T0StoreTest : DatabaseTest(), RunsAsDatabaseUser {
               updatedEvent(speciesId1, changedDensity1, null),
               updatedEvent(speciesId2, unchangedDensity, null),
               updatedEvent(speciesId4, createdDensity4, null),
-          )
+          ),
       )
     }
 
@@ -1395,7 +1395,7 @@ internal class T0StoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   plotNumber = 2,
                   speciesId = newSpeciesId,
               ),
-          )
+          ),
       )
     }
 
@@ -1460,7 +1460,7 @@ internal class T0StoreTest : DatabaseTest(), RunsAsDatabaseUser {
       )
 
       eventPublisher.assertEventPublished(
-          T0PlotDataAssignedEvent(monitoringPlotId = monitoringPlotId)
+          T0PlotDataAssignedEvent(monitoringPlotId = monitoringPlotId),
       )
     }
 
@@ -1536,7 +1536,7 @@ internal class T0StoreTest : DatabaseTest(), RunsAsDatabaseUser {
               T0PlotDataAssignedEvent(
                   monitoringPlotId = monitoringPlotId,
               ),
-          )
+          ),
       )
     }
 
@@ -1581,7 +1581,7 @@ internal class T0StoreTest : DatabaseTest(), RunsAsDatabaseUser {
               T0PlotDataAssignedEvent(
                   monitoringPlotId = monitoringPlotId,
               ),
-          )
+          ),
       )
     }
 
@@ -1629,7 +1629,7 @@ internal class T0StoreTest : DatabaseTest(), RunsAsDatabaseUser {
       )
 
       eventPublisher.assertEventsPublished(
-          listOf(T0PlotDataAssignedEvent(monitoringPlotId = monitoringPlotId))
+          listOf(T0PlotDataAssignedEvent(monitoringPlotId = monitoringPlotId)),
       )
     }
 
@@ -1712,7 +1712,7 @@ internal class T0StoreTest : DatabaseTest(), RunsAsDatabaseUser {
               .from(STRATUM_T0_TEMP_DENSITIES)
               .where(
                   STRATUM_T0_TEMP_DENSITIES.STRATUM_ID.eq(stratumId)
-                      .and(STRATUM_T0_TEMP_DENSITIES.SPECIES_ID.eq(speciesId2))
+                      .and(STRATUM_T0_TEMP_DENSITIES.SPECIES_ID.eq(speciesId2)),
               )
               .fetchOne(STRATUM_T0_TEMP_DENSITIES.STRATUM_DENSITY)!!
 
@@ -1730,7 +1730,7 @@ internal class T0StoreTest : DatabaseTest(), RunsAsDatabaseUser {
               updatedEvent(speciesId1, initialDensity1, changedDensity1),
               updatedEvent(speciesId3, initialDensity3, null),
               createdEvent(speciesId4, createdDensity4),
-          )
+          ),
       )
 
       eventPublisher.clear()
@@ -1746,7 +1746,7 @@ internal class T0StoreTest : DatabaseTest(), RunsAsDatabaseUser {
               updatedEvent(speciesId1, changedDensity1, null),
               updatedEvent(speciesId2, unchangedDensity, null),
               updatedEvent(speciesId4, createdDensity4, null),
-          )
+          ),
       )
     }
 
@@ -1859,7 +1859,7 @@ internal class T0StoreTest : DatabaseTest(), RunsAsDatabaseUser {
           listOf(
               T0StratumDataAssignedEvent(stratumId = stratumId),
               T0StratumDataAssignedEvent(stratumId = stratumId),
-          )
+          ),
       )
     }
 
@@ -1900,7 +1900,7 @@ internal class T0StoreTest : DatabaseTest(), RunsAsDatabaseUser {
           listOf(
               T0StratumDataAssignedEvent(stratumId = stratumId),
               T0StratumDataAssignedEvent(stratumId = stratumId),
-          )
+          ),
       )
     }
 
@@ -1977,8 +1977,8 @@ internal class T0StoreTest : DatabaseTest(), RunsAsDatabaseUser {
 
       assertTableEquals(
           listOf(
-              plotDensityRecord(monitoringPlotId, speciesId1, BigDecimal.ONE.toPlantsPerHectare())
-          )
+              plotDensityRecord(monitoringPlotId, speciesId1, BigDecimal.ONE.toPlantsPerHectare()),
+          ),
       )
     }
 
@@ -2008,7 +2008,7 @@ internal class T0StoreTest : DatabaseTest(), RunsAsDatabaseUser {
           listOf(
               plotDensityRecord(monitoringPlotId, speciesId1, BigDecimal.TEN.toPlantsPerHectare()),
               plotDensityRecord(monitoringPlotId, speciesId2, BigDecimal.ZERO),
-          )
+          ),
       )
     }
 
@@ -2070,8 +2070,8 @@ internal class T0StoreTest : DatabaseTest(), RunsAsDatabaseUser {
 
       assertTableEquals(
           listOf(
-              plotDensityRecord(monitoringPlotId, speciesId1, BigDecimal.TEN.toPlantsPerHectare())
-          )
+              plotDensityRecord(monitoringPlotId, speciesId1, BigDecimal.TEN.toPlantsPerHectare()),
+          ),
       )
     }
   }
@@ -2098,7 +2098,7 @@ internal class T0StoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   observed = true,
                   substratumObserved = false,
                   t0set = true,
-              )
+              ),
           ),
           store.fetchMonitoringPlotsT0Status(plantingSiteId),
       )
@@ -2280,7 +2280,7 @@ internal class T0StoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   observed = true,
                   substratumObserved = false,
                   t0set = true,
-              )
+              ),
           ),
           store.fetchMonitoringPlotsT0Status(plantingSiteId),
       )
@@ -2418,7 +2418,7 @@ internal class T0StoreTest : DatabaseTest(), RunsAsDatabaseUser {
       density.toBigDecimal().toPlantsPerHectare()
 
   private fun createSpeciesDensityList(
-      vararg densities: Pair<SpeciesId, BigDecimal?>
+      vararg densities: Pair<SpeciesId, BigDecimal?>,
   ): List<OptionalSpeciesDensityModel> {
     return densities.map { OptionalSpeciesDensityModel(speciesId = it.first, density = it.second) }
   }

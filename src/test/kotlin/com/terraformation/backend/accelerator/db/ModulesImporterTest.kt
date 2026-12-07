@@ -114,7 +114,7 @@ class ModulesImporterTest : DatabaseTest(), RunsAsUser {
                   modifiedBy = user.userId,
                   modifiedTime = clock.instant,
               ),
-          )
+          ),
       )
 
       eventPublisher.assertEventPublished { event -> event is ModulesUploadedEvent }

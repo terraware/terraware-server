@@ -58,7 +58,7 @@ class TrackingStatsStore(
                 DSL.rowNumber()
                     .over(
                         DSL.partitionBy(OBSERVATION_STRATUM_RESULTS.STRATUM_ID)
-                            .orderBy(OBSERVATIONS.COMPLETED_TIME.desc())
+                            .orderBy(OBSERVATIONS.COMPLETED_TIME.desc()),
                     )
                     .`as`(rowNumField),
             )
@@ -76,7 +76,7 @@ class TrackingStatsStore(
         dslContext
             .select(
                 DSL.sum(survivalRateField.mul(survivalRateAreaField))
-                    .div(DSL.nullif(DSL.sum(survivalRateAreaField), BigDecimal.ZERO))
+                    .div(DSL.nullif(DSL.sum(survivalRateAreaField), BigDecimal.ZERO)),
             )
             .from(resultsPartitionedBySite)
             .where(rowNumField.eq(1))

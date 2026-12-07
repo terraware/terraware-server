@@ -157,7 +157,7 @@ class ObservationCompletedStep(
       }
       require(
           !isPermanent ||
-              (!this@ObservationCompletedStep.isAdHoc && type != ObservationType.BaselineSurvey)
+              (!this@ObservationCompletedStep.isAdHoc && type != ObservationType.BaselineSurvey),
       ) {
         "Plots in ad hoc observations and baseline surveys can't be permanent"
       }
@@ -179,7 +179,7 @@ class ObservationCompletedStep(
 
       if (herbaceousCoverPercent != null) {
         require(
-            type == ObservationType.BiomassMeasurements || type == ObservationType.BaselineSurvey
+            type == ObservationType.BiomassMeasurements || type == ObservationType.BaselineSurvey,
         ) {
           "Not a biomass observation"
         }
@@ -239,7 +239,7 @@ class ObservationCompletedStep(
         shrubDiameterCm: Int? = if (growthForm == TreeGrowthForm.Shrub) 10 else null,
     ): RecordedTreeId {
       require(
-          type == ObservationType.BiomassMeasurements || type == ObservationType.BaselineSurvey
+          type == ObservationType.BiomassMeasurements || type == ObservationType.BaselineSurvey,
       ) {
         "Not a biomass observation"
       }

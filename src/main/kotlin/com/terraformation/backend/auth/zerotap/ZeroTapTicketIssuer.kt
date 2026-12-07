@@ -64,7 +64,7 @@ class ZeroTapTicketIssuer(
 
     log.debug(
         "Issuing zero-tap ticket ${claims.id} for subject $authId: issuer $issuer, audience " +
-            "${config.zeroTap.audience}, expires ${claims.expiresAt}"
+            "${config.zeroTap.audience}, expires ${claims.expiresAt}",
     )
 
     return jwtEncoder.encode(JwtEncoderParameters.from(header, claims)).tokenValue
@@ -94,14 +94,14 @@ class ZeroTapTicketIssuer(
                     publicPoint.affineYCoord.toBigInteger(),
                 ),
                 privateKey.params,
-            )
+            ),
         ) as ECPublicKey
 
     val jwk = ECKey.Builder(Curve.P_256, publicKey).privateKey(privateKey).build()
     val fingerprint = Base64.encode(MessageDigest.getInstance("SHA-256").digest(publicKey.encoded))
     log.debug(
         "Zero-tap tickets will be signed for issuer $issuer with the private key for public key " +
-            "${Base64.encode(publicKey.encoded)} (spkiSha256=$fingerprint)"
+            "${Base64.encode(publicKey.encoded)} (spkiSha256=$fingerprint)",
     )
     return NimbusJwtEncoder(ImmutableJWKSet(JWKSet(jwk)))
   }

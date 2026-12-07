@@ -169,7 +169,7 @@ class AcceleratorVariablesUpdaterTest : DatabaseTest(), RunsAsUser {
         updater.on(VariableValueUpdatedEvent(projectId, dealNameVariableId))
 
         assertTableEquals(
-            ProjectAcceleratorDetailsRecord(projectId = projectId, dealName = "New deal name")
+            ProjectAcceleratorDetailsRecord(projectId = projectId, dealName = "New deal name"),
         )
       }
 
@@ -189,7 +189,7 @@ class AcceleratorVariablesUpdaterTest : DatabaseTest(), RunsAsUser {
                 projectId = projectId,
                 dealDescription = "Deal description",
                 dealName = "New deal name",
-            )
+            ),
         )
       }
     }
@@ -220,7 +220,7 @@ class AcceleratorVariablesUpdaterTest : DatabaseTest(), RunsAsUser {
               changedTo = ProjectUpdatedEventValues(countryCode = "BR"),
               organizationId = organizationId,
               projectId = projectId,
-          )
+          ),
       )
 
       assertEquals(
@@ -237,7 +237,7 @@ class AcceleratorVariablesUpdaterTest : DatabaseTest(), RunsAsUser {
               changedTo = ProjectUpdatedEventValues(countryCode = "BR"),
               organizationId = organizationId,
               projectId = projectId,
-          )
+          ),
       )
 
       assertNull(acceleratorProjectVariableValuesService.fetchValues(projectId).countryCode)
@@ -253,7 +253,7 @@ class AcceleratorVariablesUpdaterTest : DatabaseTest(), RunsAsUser {
               changedTo = ProjectUpdatedEventValues(countryCode = null, description = "new"),
               organizationId = organizationId,
               projectId = projectId,
-          )
+          ),
       )
 
       assertNull(acceleratorProjectVariableValuesService.fetchValues(projectId).countryCode)
@@ -270,7 +270,7 @@ class AcceleratorVariablesUpdaterTest : DatabaseTest(), RunsAsUser {
               changedTo = ProjectUpdatedEventValues(countryCode = null),
               organizationId = organizationId,
               projectId = projectId,
-          )
+          ),
       )
 
       assertNull(acceleratorProjectVariableValuesService.fetchValues(projectId).countryCode)
@@ -287,7 +287,7 @@ class AcceleratorVariablesUpdaterTest : DatabaseTest(), RunsAsUser {
               changedTo = ProjectUpdatedEventValues(countryCode = "BR"),
               organizationId = organizationId,
               projectId = projectId,
-          )
+          ),
       )
 
       eventPublisher.assertEventNotPublished<VariableValueUpdatedEvent>()

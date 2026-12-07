@@ -12,7 +12,7 @@ class PlantingSeasonNotFoundException(val plantingSeasonId: PlantingSeasonId) :
 
 class PlantingSeasonExistsException(plantingSiteId: PlantingSiteId, name: String) :
     MismatchedStateException(
-        "Planting Site $plantingSiteId already has a planting season with name $name"
+        "Planting Site $plantingSiteId already has a planting season with name $name",
     )
 
 class PlantingSeasonScheduledDateExistsException(
@@ -20,11 +20,11 @@ class PlantingSeasonScheduledDateExistsException(
     date: LocalDate,
 ) :
     MismatchedStateException(
-        "Planting Season $plantingSeasonId already has a scheduled planting date for $date"
+        "Planting Season $plantingSeasonId already has a scheduled planting date for $date",
     )
 
 class PlantingSeasonScheduledDateNotFoundException(
-    scheduledPlantingDateId: ScheduledPlantingDateId
+    scheduledPlantingDateId: ScheduledPlantingDateId,
 ) : EntityNotFoundException("Scheduled planting date $scheduledPlantingDateId not found")
 
 class PlantingSeasonClosedException(val plantingSeasonId: PlantingSeasonId) :
@@ -34,17 +34,17 @@ class PlantingSeasonDateRequestExistsException(
     scheduledPlantingDateId: ScheduledPlantingDateId,
 ) :
     MismatchedStateException(
-        "Date request already exists for scheduled planting date $scheduledPlantingDateId"
+        "Date request already exists for scheduled planting date $scheduledPlantingDateId",
     )
 
 class PlantingSeasonDateRequestNotFoundException(scheduledPlantingDateId: ScheduledPlantingDateId) :
     EntityNotFoundException(
-        "Planting date request for scheduled planting date $scheduledPlantingDateId not found"
+        "Planting date request for scheduled planting date $scheduledPlantingDateId not found",
     )
 
 class PlantingSeasonDateRequestFulfilledException(
-    scheduledPlantingDateId: ScheduledPlantingDateId
+    scheduledPlantingDateId: ScheduledPlantingDateId,
 ) :
     MismatchedStateException(
-        "Planting date request for scheduled planting date $scheduledPlantingDateId is already fulfilled"
+        "Planting date request for scheduled planting date $scheduledPlantingDateId is already fulfilled",
     )

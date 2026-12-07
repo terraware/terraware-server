@@ -20,7 +20,10 @@ internal class ViabilityTestModelTest {
           ViabilityTestModel(
               testResults =
                   listOf(
-                      ViabilityTestResultModel(recordingDate = LocalDate.EPOCH, seedsGerminated = 1)
+                      ViabilityTestResultModel(
+                          recordingDate = LocalDate.EPOCH,
+                          seedsGerminated = 1,
+                      ),
                   ),
               testType = ViabilityTestType.Cut,
           )

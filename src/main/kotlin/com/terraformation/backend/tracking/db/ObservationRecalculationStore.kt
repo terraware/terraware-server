@@ -84,7 +84,7 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
             .on(
                 OBSERVATION_PLOTS.OBSERVATION_ID.eq(OBSERVATION_PLOT_RESULTS.OBSERVATION_ID),
                 OBSERVATION_PLOTS.MONITORING_PLOT_ID.eq(
-                    OBSERVATION_PLOT_RESULTS.MONITORING_PLOT_ID
+                    OBSERVATION_PLOT_RESULTS.MONITORING_PLOT_ID,
                 ),
             )
     val flaggedCondition =
@@ -96,7 +96,7 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
                     .from(OBSERVATIONS)
                     .where(OBSERVATIONS.ID.eq(OBSERVATION_PLOT_RESULTS.OBSERVATION_ID))
                     .and(OBSERVATIONS.OBSERVATION_TYPE_ID.eq(ObservationType.BiomassMeasurements))
-                    .and(OBSERVATIONS.IS_AD_HOC.isFalse)
+                    .and(OBSERVATIONS.IS_AD_HOC.isFalse),
             ),
         )
 
@@ -108,7 +108,7 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
                   .from(flaggedPlots)
                   .where(flaggedCondition)
                   .and(OBSERVATION_PLOT_RESULTS.OBSERVATION_ID.eq(OBSERVATION_ID))
-                  .and(OBSERVATION_PLOT_RESULTS.MONITORING_PLOT_ID.eq(MONITORING_PLOT_ID))
+                  .and(OBSERVATION_PLOT_RESULTS.MONITORING_PLOT_ID.eq(MONITORING_PLOT_ID)),
           )
           .execute()
 
@@ -127,14 +127,14 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
                   DSL.selectOne()
                       .from(OBSERVATION_PLOT_RESULTS)
                       .where(
-                          OBSERVATION_PLOT_RESULTS.OBSERVATION_ID.eq(RECORDED_TREES.OBSERVATION_ID)
+                          OBSERVATION_PLOT_RESULTS.OBSERVATION_ID.eq(RECORDED_TREES.OBSERVATION_ID),
                       )
                       .and(
                           OBSERVATION_PLOT_RESULTS.MONITORING_PLOT_ID.eq(
-                              RECORDED_TREES.MONITORING_PLOT_ID
-                          )
+                              RECORDED_TREES.MONITORING_PLOT_ID,
+                          ),
                       )
-                      .and(flaggedCondition)
+                      .and(flaggedCondition),
               )
               .groupBy(
                   RECORDED_TREES.OBSERVATION_ID,
@@ -196,10 +196,10 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
                   .join(OBSERVATION_BIOMASS_SPECIES)
                   .on(
                       OBSERVATION_BIOMASS_SPECIES.OBSERVATION_ID.eq(
-                          trees.field(RECORDED_TREES.OBSERVATION_ID)
+                          trees.field(RECORDED_TREES.OBSERVATION_ID),
                       ),
                       OBSERVATION_BIOMASS_SPECIES.ID.eq(
-                          trees.field(RECORDED_TREES.BIOMASS_SPECIES_ID)
+                          trees.field(RECORDED_TREES.BIOMASS_SPECIES_ID),
                       ),
                   )
                   .where(flaggedCondition)
@@ -212,7 +212,7 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
                       OBSERVATION_BIOMASS_SPECIES.ID,
                       OBSERVATION_BIOMASS_SPECIES.SPECIES_ID,
                       OBSERVATION_BIOMASS_SPECIES.SCIENTIFIC_NAME,
-                  )
+                  ),
           )
           .execute()
     }
@@ -225,15 +225,15 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
                 .from(OBSERVATION_PLOT_RESULTS)
                 .where(
                     OBSERVATION_PLOT_RESULTS.OBSERVATION_ID.eq(
-                        OBSERVED_PLOT_SPECIES_TOTALS.OBSERVATION_ID
-                    )
+                        OBSERVED_PLOT_SPECIES_TOTALS.OBSERVATION_ID,
+                    ),
                 )
                 .and(
                     OBSERVATION_PLOT_RESULTS.MONITORING_PLOT_ID.eq(
-                        OBSERVED_PLOT_SPECIES_TOTALS.MONITORING_PLOT_ID
-                    )
+                        OBSERVED_PLOT_SPECIES_TOTALS.MONITORING_PLOT_ID,
+                    ),
                 )
-                .and(OBSERVATION_PLOT_RESULTS.NEEDS_RECALCULATION.eq(true))
+                .and(OBSERVATION_PLOT_RESULTS.NEEDS_RECALCULATION.eq(true)),
         )
 
     with(OBSERVED_PLOT_SPECIES_TOTALS) {
@@ -258,7 +258,7 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
               DSL.select(rollup(field))
                   .from(totals)
                   .where(totals.OBSERVATION_ID.eq(OBSERVATION_ID))
-                  .and(totals.MONITORING_PLOT_ID.eq(MONITORING_PLOT_ID))
+                  .and(totals.MONITORING_PLOT_ID.eq(MONITORING_PLOT_ID)),
           )
 
       val plantDensity =
@@ -270,15 +270,15 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
                                   .times(DSL.inline(SQUARE_METERS_PER_HECTARE))
                                   .div(
                                       MONITORING_PLOTS.SIZE_METERS.times(
-                                              MONITORING_PLOTS.SIZE_METERS
+                                              MONITORING_PLOTS.SIZE_METERS,
                                           )
-                                          .cast(SQLDataType.NUMERIC)
-                                  )
+                                          .cast(SQLDataType.NUMERIC),
+                                  ),
                           )
-                          .cast(SQLDataType.INTEGER)
+                          .cast(SQLDataType.INTEGER),
                   )
                   .from(MONITORING_PLOTS)
-                  .where(MONITORING_PLOTS.ID.eq(MONITORING_PLOT_ID))
+                  .where(MONITORING_PLOTS.ID.eq(MONITORING_PLOT_ID)),
           )
 
       dslContext
@@ -300,14 +300,16 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
                 DSL.selectOne()
                     .from(OBSERVATION_PLOT_RESULTS)
                     .where(
-                        OBSERVATION_PLOT_RESULTS.OBSERVATION_ID.eq(OBSERVATION_PLOTS.OBSERVATION_ID)
+                        OBSERVATION_PLOT_RESULTS.OBSERVATION_ID.eq(
+                            OBSERVATION_PLOTS.OBSERVATION_ID,
+                        ),
                     )
                     .and(
                         OBSERVATION_PLOT_RESULTS.MONITORING_PLOT_ID.eq(
-                            OBSERVATION_PLOTS.MONITORING_PLOT_ID
-                        )
+                            OBSERVATION_PLOTS.MONITORING_PLOT_ID,
+                        ),
                     )
-                    .and(OBSERVATION_PLOT_RESULTS.NEEDS_RECALCULATION.isTrue)
+                    .and(OBSERVATION_PLOT_RESULTS.NEEDS_RECALCULATION.isTrue),
             ),
         )
 
@@ -343,7 +345,7 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
             OBSERVATION_SUBSTRATUM_RESULTS,
             speciesTotals.OBSERVATION_ID,
             OBSERVATION_SUBSTRATUM_RESULTS.SUBSTRATUM_HISTORY_ID.eq(
-                speciesTotals.SUBSTRATUM_HISTORY_ID
+                speciesTotals.SUBSTRATUM_HISTORY_ID,
             ),
         )
 
@@ -384,7 +386,7 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
               DSL.select(rollup(field))
                   .from(totals)
                   .where(totals.OBSERVATION_ID.eq(OBSERVATION_ID))
-                  .and(totals.SUBSTRATUM_HISTORY_ID.eq(SUBSTRATUM_HISTORY_ID))
+                  .and(totals.SUBSTRATUM_HISTORY_ID.eq(SUBSTRATUM_HISTORY_ID)),
           )
 
       dslContext
@@ -440,9 +442,9 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
                 .where(OBSERVATION_STRATUM_RESULTS.OBSERVATION_ID.eq(speciesTotals.OBSERVATION_ID))
                 .and(
                     OBSERVATION_STRATUM_RESULTS.STRATUM_HISTORY_ID.eq(
-                        speciesTotals.STRATUM_HISTORY_ID
-                    )
-                )
+                        speciesTotals.STRATUM_HISTORY_ID,
+                    ),
+                ),
         )
         .execute()
 
@@ -493,7 +495,7 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
               DSL.select(rollup(field))
                   .from(totals)
                   .where(totals.OBSERVATION_ID.eq(OBSERVATION_ID))
-                  .and(totals.STRATUM_HISTORY_ID.eq(STRATUM_HISTORY_ID))
+                  .and(totals.STRATUM_HISTORY_ID.eq(STRATUM_HISTORY_ID)),
           )
 
       dslContext
@@ -618,7 +620,7 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
               DSL.select(rollup(field))
                   .from(totals)
                   .where(totals.OBSERVATION_ID.eq(OBSERVATION_ID))
-                  .and(totals.PLANTING_SITE_ID.eq(PLANTING_SITE_ID))
+                  .and(totals.PLANTING_SITE_ID.eq(PLANTING_SITE_ID)),
           )
 
       // Site density rolls each substratum's plots forward from its latest observation, including
@@ -642,9 +644,9 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
                           latestObservationForSubstratumField(
                               OBSERVATION_ID,
                               densitySubstrata.SUBSTRATUM_ID,
-                          )
-                      )
-                  )
+                          ),
+                      ),
+                  ),
           )
 
       dslContext
@@ -754,8 +756,8 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
                 DSL.countDistinct(RECORDED_TREES.TREE_NUMBER)
                     .filterWhere(
                         IS_LIVE_TREE_CONDITION.and(
-                            RECORDED_TREES.DIAMETER_AT_BREAST_HEIGHT_CM.ge(LARGE_TREE_MIN_DBH_CM)
-                        )
+                            RECORDED_TREES.DIAMETER_AT_BREAST_HEIGHT_CM.ge(LARGE_TREE_MIN_DBH_CM),
+                        ),
                     )
                     .`as`("num_large_trees"),
                 DSL.countDistinct(RECORDED_TREES.TREE_NUMBER)
@@ -804,9 +806,9 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
                             OBSERVATIONS.OBSERVATION_TYPE_ID.`in`(
                                 ObservationType.BiomassMeasurements,
                                 ObservationType.BaselineSurvey,
-                            )
-                        )
-                )
+                            ),
+                        ),
+                ),
             )
             .groupBy(
                 OBSERVATION_PLOTS.OBSERVATION_ID,
@@ -859,20 +861,20 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
                     .join(OBSERVATION_STRATUM_RESULTS)
                     .on(
                         OBSERVATION_STRATUM_RESULTS.STRATUM_HISTORY_ID.eq(
-                            SUBSTRATUM_HISTORIES.STRATUM_HISTORY_ID
-                        )
+                            SUBSTRATUM_HISTORIES.STRATUM_HISTORY_ID,
+                        ),
                     )
                     .where(
                         MONITORING_PLOT_HISTORIES.ID.eq(
-                            OBSERVATION_PLOTS.MONITORING_PLOT_HISTORY_ID
-                        )
+                            OBSERVATION_PLOTS.MONITORING_PLOT_HISTORY_ID,
+                        ),
                     )
                     .and(
                         OBSERVATION_STRATUM_RESULTS.OBSERVATION_ID.eq(
-                            OBSERVATION_PLOTS.OBSERVATION_ID
-                        )
+                            OBSERVATION_PLOTS.OBSERVATION_ID,
+                        ),
                     )
-                    .and(OBSERVATION_STRATUM_RESULTS.NEEDS_RECALCULATION.isTrue)
+                    .and(OBSERVATION_STRATUM_RESULTS.NEEDS_RECALCULATION.isTrue),
             ),
         )
 
@@ -992,7 +994,7 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
                 table.field("total_dead")!!,
                 table.field("total_existing")!!,
                 table.field("permanent_live")!!,
-            )
+            ),
         )
         .select(
             DSL.select(
@@ -1011,7 +1013,7 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
                                 plots.observationPlots.IS_PERMANENT.isTrue,
                                 plotSpecies.TOTAL_LIVE,
                             )
-                            .else_(DSL.inline(0))
+                            .else_(DSL.inline(0)),
                     ),
                 )
                 .from(plots.table)
@@ -1025,7 +1027,7 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
                     plotSpecies.SPECIES_ID,
                     plotSpecies.SPECIES_NAME,
                     plotSpecies.BIOMASS_SPECIES_ID,
-                )
+                ),
         )
         .execute()
   }
@@ -1076,8 +1078,8 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
                     latestObservationForSubstratumField(
                         OBSERVATIONS.ID,
                         substratumSpecies.SUBSTRATUM_ID,
-                    )
-                )
+                    ),
+                ),
             )
             .groupBy(
                 OBSERVATIONS.ID,
@@ -1133,7 +1135,7 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
                 speciesIdField,
                 speciesNameField,
                 permanentLiveField,
-            )
+            ),
         )
         .select(
             DSL.select(
@@ -1146,7 +1148,7 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
                     rfPermanentLive,
                 )
                 .from(rolledForward)
-                .whereNotExists(DSL.selectOne().from(table).where(matchesRolledForward))
+                .whereNotExists(DSL.selectOne().from(table).where(matchesRolledForward)),
         )
         .execute()
   }
@@ -1181,13 +1183,13 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
                         OBSERVATIONS.STATE_ID.`in`(
                             ObservationState.Completed,
                             ObservationState.Abandoned,
-                        )
+                        ),
                     )
                     .or(
                         OBSERVATIONS.plantingSites.SURVIVAL_RATE_INCLUDES_TEMP_PLOTS.isTrue.and(
-                            speciesIdField.isNotNull
-                        )
-                    )
+                            speciesIdField.isNotNull,
+                        ),
+                    ),
             ),
             DSL.exists(
                 DSL.selectOne()
@@ -1195,7 +1197,7 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
                     .where(gatingPlots.observationId.eq(observationIdField))
                     .and(gatingPlots.plotSpecies.SPECIES_ID.eq(speciesIdField))
                     .and(gatingPlots.observationPlots.IS_PERMANENT.isTrue)
-                    .and(plotInScopeCondition(gatingPlots))
+                    .and(plotInScopeCondition(gatingPlots)),
             ),
         )
 
@@ -1239,7 +1241,7 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
                     .from(OBSERVATION_PLOTS)
                     .where(scope.observationPlotsCondition(observationIdField))
                     .and(OBSERVATION_PLOTS.COMPLETED_TIME.isNull)
-                    .and(OBSERVATION_PLOTS.STATUS_ID.ne(ObservationPlotStatus.NotObserved))
+                    .and(OBSERVATION_PLOTS.STATUS_ID.ne(ObservationPlotStatus.NotObserved)),
             ),
         )
 
@@ -1292,7 +1294,7 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
             .from(resultsTable)
             .where(resultsObservationId.eq(observationIdField))
             .and(scopeCondition)
-            .and(needsRecalculation.eq(true))
+            .and(needsRecalculation.eq(true)),
     )
   }
 
@@ -1303,7 +1305,7 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
       observationIdField.`in`(
           DSL.select(OBSERVATIONS.ID)
               .from(OBSERVATIONS)
-              .where(OBSERVATIONS.PLANTING_SITE_ID.eq(plantingSiteId))
+              .where(OBSERVATIONS.PLANTING_SITE_ID.eq(plantingSiteId)),
       )
 
   private fun plantMonitoringValue(
@@ -1312,25 +1314,25 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
   ): Field<Int?> = DSL.`when`(plantMonitoringObservationCondition(observationIdField), value)
 
   private fun plantMonitoringObservationCondition(
-      observationIdField: Field<ObservationId?>
+      observationIdField: Field<ObservationId?>,
   ): Condition =
       DSL.field(
               DSL.select(OBSERVATIONS.OBSERVATION_TYPE_ID)
                   .from(OBSERVATIONS)
-                  .where(OBSERVATIONS.ID.eq(observationIdField))
+                  .where(OBSERVATIONS.ID.eq(observationIdField)),
           )
           .eq(ObservationType.Monitoring)
 
   private fun nonAdHocObservationCondition(observationIdField: Field<ObservationId?>): Condition =
       observationIdField.`in`(
-          DSL.select(OBSERVATIONS.ID).from(OBSERVATIONS).where(OBSERVATIONS.IS_AD_HOC.isFalse)
+          DSL.select(OBSERVATIONS.ID).from(OBSERVATIONS).where(OBSERVATIONS.IS_AD_HOC.isFalse),
       )
 
   private fun observationEndedCondition(observationIdField: Field<ObservationId?>): Condition =
       DSL.field(
               DSL.select(OBSERVATIONS.STATE_ID)
                   .from(OBSERVATIONS)
-                  .where(OBSERVATIONS.ID.eq(observationIdField))
+                  .where(OBSERVATIONS.ID.eq(observationIdField)),
           )
           .`in`(ObservationState.Completed, ObservationState.Abandoned)
 
@@ -1341,13 +1343,13 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
     /** Live recorded trees and trunks. */
     val IS_LIVE_TREE_CONDITION: Condition =
         RECORDED_TREES.IS_DEAD.isFalse.and(
-            RECORDED_TREES.TREE_GROWTH_FORM_ID.`in`(TreeGrowthForm.Tree, TreeGrowthForm.Trunk)
+            RECORDED_TREES.TREE_GROWTH_FORM_ID.`in`(TreeGrowthForm.Tree, TreeGrowthForm.Trunk),
         )
 
     /** Live recorded shrubs. */
     val IS_LIVE_SHRUB_CONDITION: Condition =
         RECORDED_TREES.IS_DEAD.isFalse.and(
-            RECORDED_TREES.TREE_GROWTH_FORM_ID.eq(TreeGrowthForm.Shrub)
+            RECORDED_TREES.TREE_GROWTH_FORM_ID.eq(TreeGrowthForm.Shrub),
         )
   }
 }

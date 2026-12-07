@@ -113,7 +113,7 @@ internal class PlantingSeasonSpeciesTargetsStoreTest : DatabaseTest(), RunsAsDat
                   substratumId = substratumId,
                   speciesId = speciesId,
                   quantity = 5,
-              )
+              ),
           ),
           result,
       )
@@ -143,7 +143,7 @@ internal class PlantingSeasonSpeciesTargetsStoreTest : DatabaseTest(), RunsAsDat
               createdTime = clock.instant,
               modifiedBy = user.userId,
               modifiedTime = clock.instant,
-          )
+          ),
       )
 
       eventPublisher.assertEventPublished(
@@ -157,7 +157,7 @@ internal class PlantingSeasonSpeciesTargetsStoreTest : DatabaseTest(), RunsAsDat
               substratumHistoryId = inserted.substratumHistoryId,
               substratumId = substratumId,
               substratumName = "1",
-          )
+          ),
       )
     }
 
@@ -178,7 +178,7 @@ internal class PlantingSeasonSpeciesTargetsStoreTest : DatabaseTest(), RunsAsDat
               createdTime = Instant.EPOCH,
               modifiedBy = user.userId,
               modifiedTime = clock.instant,
-          )
+          ),
       )
 
       eventPublisher.assertEventPublished(
@@ -193,7 +193,7 @@ internal class PlantingSeasonSpeciesTargetsStoreTest : DatabaseTest(), RunsAsDat
               substratumHistoryId = inserted.substratumHistoryId,
               substratumId = substratumId,
               substratumName = "1",
-          )
+          ),
       )
     }
 
@@ -286,7 +286,7 @@ internal class PlantingSeasonSpeciesTargetsStoreTest : DatabaseTest(), RunsAsDat
                   modifiedBy = user.userId,
                   modifiedTime = laterTime,
               ),
-          )
+          ),
       )
 
       val createdEvent =
@@ -306,7 +306,7 @@ internal class PlantingSeasonSpeciesTargetsStoreTest : DatabaseTest(), RunsAsDat
           setOf(
               createdEvent,
               createdEvent.copy(speciesId = speciesId2),
-          )
+          ),
       )
     }
   }
@@ -330,7 +330,7 @@ internal class PlantingSeasonSpeciesTargetsStoreTest : DatabaseTest(), RunsAsDat
               createdTime = Instant.EPOCH,
               modifiedBy = user.userId,
               modifiedTime = clock.instant,
-          )
+          ),
       )
 
       eventPublisher.assertEventPublished(
@@ -343,7 +343,7 @@ internal class PlantingSeasonSpeciesTargetsStoreTest : DatabaseTest(), RunsAsDat
               substratumHistoryId = inserted.substratumHistoryId,
               substratumId = substratumId,
               substratumName = "1",
-          )
+          ),
       )
     }
 
@@ -393,7 +393,7 @@ internal class PlantingSeasonSpeciesTargetsStoreTest : DatabaseTest(), RunsAsDat
                         stratumName = "S1",
                         substratumId = substratumId,
                         substratumName = substratumName,
-                    )
+                    ),
                 ),
             organizationId = organizationId,
             plantingSeasonId = plantingSeasonId,
@@ -415,7 +415,7 @@ internal class PlantingSeasonSpeciesTargetsStoreTest : DatabaseTest(), RunsAsDat
       store.upsert(plantingSeasonId, otherSubstratumId, speciesId, quantity = 7)
 
       eventPublisher.assertEventPublished(
-          quantitiesChangedEvent(0, 7, substratumId = otherSubstratumId, substratumName = "2")
+          quantitiesChangedEvent(0, 7, substratumId = otherSubstratumId, substratumName = "2"),
       )
     }
 
@@ -435,7 +435,7 @@ internal class PlantingSeasonSpeciesTargetsStoreTest : DatabaseTest(), RunsAsDat
       store.upsert(plantingSeasonId, substratumId, speciesId, quantity = 5)
 
       eventPublisher.assertEventNotPublished<
-          RateLimitedPlantingSeasonTargetQuantitiesChangedEvent
+          RateLimitedPlantingSeasonTargetQuantitiesChangedEvent,
       >()
     }
 

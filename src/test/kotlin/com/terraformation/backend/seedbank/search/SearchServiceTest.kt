@@ -150,7 +150,7 @@ internal abstract class SearchServiceTest : DatabaseTest(), RunsAsUser {
                 totalWithdrawnWeightQuantity = BigDecimal(5),
                 totalWithdrawnWeightUnitsId = SeedQuantityUnits.Kilograms,
                 treesCollectedFrom = 1,
-            )
+            ),
         )
 
     insertAccessionCollector(name = "collector 1")
@@ -164,7 +164,7 @@ internal abstract class SearchServiceTest : DatabaseTest(), RunsAsUser {
                 stateId = AccessionState.Processing,
                 speciesId = speciesId2,
                 treesCollectedFrom = 2,
-            )
+            ),
         )
   }
 

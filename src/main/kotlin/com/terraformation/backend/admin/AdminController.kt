@@ -162,7 +162,7 @@ class AdminController(
                     organization.name,
                     "Test missing-contact notification",
                     "This is a test notification sent from the Terraware admin console.",
-                )
+                ),
             )
         if (issueKey == null) {
           redirectAttributes.failureMessage =

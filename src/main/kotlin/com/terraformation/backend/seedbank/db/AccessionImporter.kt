@@ -221,7 +221,7 @@ class AccessionImporter(
               remaining = SeedQuantityModel.of(quantity, units),
               speciesId = speciesId,
               state = status,
-          )
+          ),
       )
     } else {
       accessionStore.create(
@@ -250,7 +250,7 @@ class AccessionImporter(
               source = DataSource.FileImport,
               speciesId = speciesId,
               state = status,
-          )
+          ),
       )
     }
   }

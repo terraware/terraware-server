@@ -66,8 +66,8 @@ class EntityLocker(
               PLANTING_SITES.ID.eq(
                   DSL.select(OBSERVATIONS.PLANTING_SITE_ID)
                       .from(OBSERVATIONS)
-                      .where(OBSERVATIONS.ID.eq(observationId))
-              )
+                      .where(OBSERVATIONS.ID.eq(observationId)),
+              ),
           )
           .forUpdate()
           .execute()

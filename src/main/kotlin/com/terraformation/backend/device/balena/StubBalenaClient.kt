@@ -26,7 +26,7 @@ class StubBalenaClient : BalenaClient {
     val tokenExcerpt = token.substring(0, 8) + "..."
     log.info(
         "Would configure Balena device $balenaId with facility $facilityId, token $tokenExcerpt, " +
-            "overwrite $overwrite"
+            "overwrite $overwrite",
     )
   }
 

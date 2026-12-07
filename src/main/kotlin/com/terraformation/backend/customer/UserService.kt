@@ -46,7 +46,7 @@ class UserService(
                 userId = user.userId,
                 email = user.email,
                 invitedBy = currentUser().userId,
-            )
+            ),
         )
       }
 

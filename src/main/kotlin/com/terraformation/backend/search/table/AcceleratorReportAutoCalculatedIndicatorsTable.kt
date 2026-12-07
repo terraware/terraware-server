@@ -41,8 +41,8 @@ class AcceleratorReportAutoCalculatedIndicatorsTable(tables: SearchTables) : Sea
             .on(settings.PROJECT_ID.eq(reportsForSettings.PROJECT_ID))
             .and(
                 settings.AUTO_CALCULATED_INDICATOR_ID.eq(
-                    REPORT_AUTO_CALCULATED_INDICATORS.AUTO_CALCULATED_INDICATOR_ID
-                )
+                    REPORT_AUTO_CALCULATED_INDICATORS.AUTO_CALCULATED_INDICATOR_ID,
+                ),
             )
             .asTable("report_auto_calculated_indicators_with_settings")
 
@@ -108,7 +108,7 @@ class AcceleratorReportAutoCalculatedIndicatorsTable(tables: SearchTables) : Sea
               .join(PROJECTS)
               .on(REPORTS.PROJECT_ID.eq(PROJECTS.ID))
               .where(REPORTS.ID.eq(table.column(REPORT_AUTO_CALCULATED_INDICATORS.REPORT_ID)))
-              .and(PROJECTS.ORGANIZATION_ID.`in`(organizationIds))
+              .and(PROJECTS.ORGANIZATION_ID.`in`(organizationIds)),
       )
     }
   }

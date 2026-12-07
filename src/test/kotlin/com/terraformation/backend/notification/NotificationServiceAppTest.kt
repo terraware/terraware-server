@@ -489,7 +489,7 @@ internal class NotificationServiceAppTest : DatabaseTest(), RunsAsUser {
                 quarter = 3,
                 status = SeedFundReportStatus.New,
                 year = 2023,
-            )
+            ),
         ),
         listOf(commonValues.copy(userId = admin), commonValues.copy(userId = owner)),
     )
@@ -742,7 +742,7 @@ internal class NotificationServiceAppTest : DatabaseTest(), RunsAsUser {
                 plantingSiteId = inserted.plantingSiteId,
                 startDate = startDate,
                 state = ObservationState.InProgress,
-            )
+            ),
         ),
         type = NotificationType.ObservationStarted,
         title =
@@ -785,8 +785,8 @@ internal class NotificationServiceAppTest : DatabaseTest(), RunsAsUser {
                 plantingSiteId = inserted.plantingSiteId,
                 startDate = startDate,
                 state = ObservationState.InProgress,
-            )
-        )
+            ),
+        ),
     )
 
     assertNotifications(emptyList())
@@ -811,7 +811,7 @@ internal class NotificationServiceAppTest : DatabaseTest(), RunsAsUser {
                 plantingSiteId = inserted.plantingSiteId,
                 startDate = startDate,
                 state = ObservationState.Upcoming,
-            )
+            ),
         ),
         type = NotificationType.ObservationUpcoming,
         title = "Upcoming Plant Monitoring Observation",
@@ -848,7 +848,7 @@ internal class NotificationServiceAppTest : DatabaseTest(), RunsAsUser {
                 plantingSiteId = inserted.plantingSiteId,
                 startDate = startDate,
                 state = ObservationState.Upcoming,
-            )
+            ),
         ),
         type = NotificationType.ObservationUpcoming,
         title = "Upcoming Baseline Survey",
@@ -1283,7 +1283,7 @@ internal class NotificationServiceAppTest : DatabaseTest(), RunsAsUser {
     val documentId = insertDocument(name = "My Document")
     val sectionVariableId =
         insertVariableManifestEntry(
-            insertSectionVariable(insertVariable(type = VariableType.Section, name = "Overview"))
+            insertSectionVariable(insertVariable(type = VariableType.Section, name = "Overview")),
         )
     insertVariableOwner(ownedBy = user.userId)
 
@@ -1426,8 +1426,8 @@ internal class NotificationServiceAppTest : DatabaseTest(), RunsAsUser {
                 organizationId = organizationId,
                 title = title,
                 userId = userId,
-            )
-        )
+            ),
+        ),
     )
   }
 

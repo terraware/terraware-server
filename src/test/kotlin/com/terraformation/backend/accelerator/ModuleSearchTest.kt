@@ -80,8 +80,8 @@ class ModuleSearchTest : DatabaseTest(), RunsAsUser {
                     "phase" to
                         AcceleratorPhase.Phase1FeasibilityStudy.getDisplayName(Locales.GIBBERISH),
                     "workshopDescription" to "Workshop ideas",
-                )
-            )
+                ),
+            ),
         )
 
     val actual =

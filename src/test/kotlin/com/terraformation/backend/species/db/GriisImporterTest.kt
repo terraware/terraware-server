@@ -46,7 +46,7 @@ class GriisImporterTest : DatabaseTest() {
               publicationDate = LocalDate.of(2026, 6, 22),
               resourceName = "test",
               updatedTime = updatedTime,
-          )
+          ),
       )
 
       val resourceId = dslContext.fetchValue(GRIIS_RESOURCES.ID)!!
@@ -64,7 +64,7 @@ class GriisImporterTest : DatabaseTest() {
               taxonId = 100001L,
               taxonomicStatus = "accepted",
               taxonRank = "species",
-          )
+          ),
       )
 
       assertTableEquals(
@@ -73,7 +73,7 @@ class GriisImporterTest : DatabaseTest() {
                   externalDatasetTypeId = ExternalDatasetType.GRIIS,
                   importedTime = clock.instant,
                   lastPublicationDate = LocalDate.of(2026, 6, 22),
-              )
+              ),
           ),
           where = EXTERNAL_DATASET_IMPORTS.EXTERNAL_DATASET_TYPE_ID.eq(ExternalDatasetType.GRIIS),
       )

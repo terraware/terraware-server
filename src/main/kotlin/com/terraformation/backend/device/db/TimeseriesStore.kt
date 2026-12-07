@@ -28,7 +28,7 @@ class TimeseriesStore(private val clock: Clock, private val dslContext: DSLConte
               DSL.selectFrom(TIMESERIES_VALUES)
                   .where(TIMESERIES_VALUES.TIMESERIES_ID.eq(TIMESERIES.ID))
                   .orderBy(TIMESERIES_VALUES.CREATED_TIME.desc())
-                  .limit(1)
+                  .limit(1),
           )
           .convertFrom { result -> result.firstOrNull()?.let { TimeseriesValueModel.ofRecord(it) } }
 

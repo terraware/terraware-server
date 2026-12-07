@@ -148,7 +148,7 @@ internal class PlantingSeasonNotificationsServiceTest : DatabaseTest(), RunsAsDa
               model(
                   updatedEvent.id,
                   listOf(targetAdded(speciesName1), targetUpdated(speciesName1)),
-              )
+              ),
           ),
           service.getNotifications(
               plantingSeasonId,
@@ -199,7 +199,7 @@ internal class PlantingSeasonNotificationsServiceTest : DatabaseTest(), RunsAsDa
                   event.id,
                   listOf(targetAdded(speciesName1)),
                   notificationPage = PlantingSeasonNotificationPage.Inventory,
-              )
+              ),
           ),
           service.getNotifications(plantingSeasonId, PlantingSeasonNotificationPage.Inventory),
           "Inventory page should still show the undismissed notification",
@@ -218,7 +218,7 @@ internal class PlantingSeasonNotificationsServiceTest : DatabaseTest(), RunsAsDa
                   expected.id,
                   listOf(targetAdded(speciesName1)),
                   notificationPage = PlantingSeasonNotificationPage.InventoryPlanning,
-              )
+              ),
           ),
           service.getNotifications(
               plantingSeasonId,
@@ -239,7 +239,7 @@ internal class PlantingSeasonNotificationsServiceTest : DatabaseTest(), RunsAsDa
                   target.id,
                   listOf(targetAdded(speciesName1)),
                   notificationPage = PlantingSeasonNotificationPage.InventoryPlanning,
-              )
+              ),
           ),
           service.getNotifications(
               plantingSeasonId,
@@ -287,7 +287,7 @@ internal class PlantingSeasonNotificationsServiceTest : DatabaseTest(), RunsAsDa
                   event.id,
                   listOf(allocationQuantitiesUpdated),
                   notificationPage = PlantingSeasonNotificationPage.PlantingSeasonPlanning,
-              )
+              ),
           ),
           service.getNotifications(
               plantingSeasonId,
@@ -306,7 +306,7 @@ internal class PlantingSeasonNotificationsServiceTest : DatabaseTest(), RunsAsDa
                   event.id,
                   listOf(seasonWithdrawalRecorded),
                   notificationPage = PlantingSeasonNotificationPage.PlantingSeasonPlanning,
-              )
+              ),
           ),
           service.getNotifications(
               plantingSeasonId,
@@ -328,7 +328,7 @@ internal class PlantingSeasonNotificationsServiceTest : DatabaseTest(), RunsAsDa
               model(
                   latest.id,
                   listOf(targetAdded(speciesName1), targetUpdated(speciesName1), closed),
-              )
+              ),
           ),
           service.getNotifications(
               plantingSeasonId,
@@ -351,7 +351,7 @@ internal class PlantingSeasonNotificationsServiceTest : DatabaseTest(), RunsAsDa
                   latest.id,
                   listOf(allocationQuantitiesUpdated, seasonWithdrawalRecorded, pastEndDate),
                   notificationPage = PlantingSeasonNotificationPage.PlantingSeasonPlanning,
-              )
+              ),
           ),
           service.getNotifications(
               plantingSeasonId,
@@ -381,7 +381,7 @@ internal class PlantingSeasonNotificationsServiceTest : DatabaseTest(), RunsAsDa
                       closed,
                   ),
                   notificationPage = PlantingSeasonNotificationPage.Inventory,
-              )
+              ),
           ),
           service.getNotifications(
               plantingSeasonId,
@@ -402,7 +402,7 @@ internal class PlantingSeasonNotificationsServiceTest : DatabaseTest(), RunsAsDa
                   latest.id,
                   listOf(scheduledPlantingDateRequested(LocalDate.EPOCH), closed),
                   notificationPage = PlantingSeasonNotificationPage.Withdrawals,
-              )
+              ),
           ),
           service.getNotifications(
               plantingSeasonId,
@@ -423,7 +423,7 @@ internal class PlantingSeasonNotificationsServiceTest : DatabaseTest(), RunsAsDa
                   latest.id,
                   listOf(allocationQuantitiesUpdated),
                   notificationPage = PlantingSeasonNotificationPage.PlantingSeasonPlanning,
-              )
+              ),
           ),
           service.getNotifications(
               plantingSeasonId,
@@ -697,7 +697,7 @@ internal class PlantingSeasonNotificationsServiceTest : DatabaseTest(), RunsAsDa
               model(
                   close.id,
                   listOf(targetAdded(speciesName1), targetUpdated(speciesName1), closed),
-              )
+              ),
           ),
           service.getNotifications(
               plantingSeasonId,
@@ -779,7 +779,7 @@ internal class PlantingSeasonNotificationsServiceTest : DatabaseTest(), RunsAsDa
                   event.id,
                   listOf(targetAdded(speciesName1)),
                   notificationPage = PlantingSeasonNotificationPage.Inventory,
-              )
+              ),
           ),
           service.getNotifications(plantingSeasonId, PlantingSeasonNotificationPage.Inventory),
           "Inventory page should still show the undismissed notification",
@@ -792,7 +792,7 @@ internal class PlantingSeasonNotificationsServiceTest : DatabaseTest(), RunsAsDa
                   listOf(targetAdded(speciesName1)),
                   plantingSeasonId = otherSeasonId,
                   plantingSeasonName = "Other Season",
-              )
+              ),
           ),
           service.getNotifications(otherSeasonId, PlantingSeasonNotificationPage.InventoryPlanning),
           "Other planting season should still show the undismissed notification",

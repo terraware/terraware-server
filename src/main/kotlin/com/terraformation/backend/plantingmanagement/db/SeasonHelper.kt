@@ -29,7 +29,7 @@ class SeasonHelper(private val dslContext: DSLContext) {
 
   /** Returns information about a collection of substrata for inclusion in persistent events. */
   fun fetchSubstrataInfo(
-      substratumIds: Collection<SubstratumId>
+      substratumIds: Collection<SubstratumId>,
   ): Map<SubstratumId, SubstratumInfo> {
     if (substratumIds.isEmpty()) return emptyMap()
 
@@ -37,7 +37,7 @@ class SeasonHelper(private val dslContext: DSLContext) {
         DSL.field(
             DSL.select(DSL.max(SUBSTRATUM_HISTORIES.ID))
                 .from(SUBSTRATUM_HISTORIES)
-                .where(SUBSTRATUM_HISTORIES.SUBSTRATUM_ID.eq(SUBSTRATA.ID))
+                .where(SUBSTRATUM_HISTORIES.SUBSTRATUM_ID.eq(SUBSTRATA.ID)),
         )
 
     val substrata =
@@ -70,7 +70,7 @@ class SeasonHelper(private val dslContext: DSLContext) {
   }
 
   fun fetchPlantingSiteAndOrganization(
-      plantingSeasonId: PlantingSeasonId
+      plantingSeasonId: PlantingSeasonId,
   ): Pair<PlantingSiteId, OrganizationId> {
     return dslContext
         .select(PLANTING_SITES.ID.asNonNullable(), PLANTING_SITES.ORGANIZATION_ID.asNonNullable())

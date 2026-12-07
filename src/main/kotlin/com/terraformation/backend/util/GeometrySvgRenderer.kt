@@ -135,7 +135,7 @@ class GeometrySvgRenderer {
           if (coordinate.x < 0.0) {
             coordinate.x += MERCATOR_WORLD_WIDTH
           }
-        }
+        },
     )
     unwrapped.geometryChanged()
 

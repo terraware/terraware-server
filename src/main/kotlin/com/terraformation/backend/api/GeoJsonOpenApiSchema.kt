@@ -66,7 +66,7 @@ abstract class GeoJsonOpenApiSchema {
       allOf = [Geometry::class],
       externalDocs =
           ExternalDocumentation(
-              url = "https://datatracker.ietf.org/doc/html/rfc7946#section-3.1.2"
+              url = "https://datatracker.ietf.org/doc/html/rfc7946#section-3.1.2",
           ),
   )
   internal abstract class Point(
@@ -101,7 +101,7 @@ abstract class GeoJsonOpenApiSchema {
                       "equivalent, and they MUST contain identical values.",
               externalDocs =
                   ExternalDocumentation(
-                      url = "https://datatracker.ietf.org/doc/html/rfc7946#section-3.1.6"
+                      url = "https://datatracker.ietf.org/doc/html/rfc7946#section-3.1.6",
                   ),
           ),
   )
@@ -114,7 +114,9 @@ abstract class GeoJsonOpenApiSchema {
 
   @Schema(
       externalDocs =
-          ExternalDocumentation(url = "https://datatracker.ietf.org/doc/html/rfc7946#section-3.1.4")
+          ExternalDocumentation(
+              url = "https://datatracker.ietf.org/doc/html/rfc7946#section-3.1.4",
+          ),
   )
   internal abstract class LineString(val coordinates: LineStringPositions) : Geometry {
     @get:Schema(allowableValues = ["LineString"], type = "string")
@@ -124,7 +126,9 @@ abstract class GeoJsonOpenApiSchema {
 
   @Schema(
       externalDocs =
-          ExternalDocumentation(url = "https://datatracker.ietf.org/doc/html/rfc7946#section-3.1.6")
+          ExternalDocumentation(
+              url = "https://datatracker.ietf.org/doc/html/rfc7946#section-3.1.6",
+          ),
   )
   internal abstract class Polygon(val coordinates: List<LinearRing>) : Geometry {
     @get:Schema(allowableValues = ["Polygon"], type = "string")
@@ -134,7 +138,9 @@ abstract class GeoJsonOpenApiSchema {
 
   @Schema(
       externalDocs =
-          ExternalDocumentation(url = "https://datatracker.ietf.org/doc/html/rfc7946#section-3.1.3")
+          ExternalDocumentation(
+              url = "https://datatracker.ietf.org/doc/html/rfc7946#section-3.1.3",
+          ),
   )
   internal abstract class MultiPoint(val coordinates: List<Position>) : Geometry {
     @get:Schema(allowableValues = ["MultiPoint"], type = "string")
@@ -144,7 +150,9 @@ abstract class GeoJsonOpenApiSchema {
 
   @Schema(
       externalDocs =
-          ExternalDocumentation(url = "https://datatracker.ietf.org/doc/html/rfc7946#section-3.1.5")
+          ExternalDocumentation(
+              url = "https://datatracker.ietf.org/doc/html/rfc7946#section-3.1.5",
+          ),
   )
   internal abstract class MultiLineString(val coordinates: List<LineStringPositions>) : Geometry {
     @get:Schema(allowableValues = ["MultiLineString"], type = "string")
@@ -154,7 +162,9 @@ abstract class GeoJsonOpenApiSchema {
 
   @Schema(
       externalDocs =
-          ExternalDocumentation(url = "https://datatracker.ietf.org/doc/html/rfc7946#section-3.1.7")
+          ExternalDocumentation(
+              url = "https://datatracker.ietf.org/doc/html/rfc7946#section-3.1.7",
+          ),
   )
   internal abstract class MultiPolygon(val coordinates: List<List<LinearRing>>) : Geometry {
     @get:Schema(allowableValues = ["MultiPolygon"], type = "string")
@@ -164,11 +174,13 @@ abstract class GeoJsonOpenApiSchema {
 
   @Schema(
       externalDocs =
-          ExternalDocumentation(url = "https://datatracker.ietf.org/doc/html/rfc7946#section-3.1.8")
+          ExternalDocumentation(
+              url = "https://datatracker.ietf.org/doc/html/rfc7946#section-3.1.8",
+          ),
   )
   internal abstract class GeometryCollection(
       @get:ArraySchema(schema = Schema(ref = "#/components/schemas/Geometry"))
-      val geometries: List<Geometry>
+      val geometries: List<Geometry>,
   ) : Geometry {
     @get:Schema(allowableValues = ["GeometryCollection"], type = "string")
     override val type: GeoJsonGeometryType
@@ -180,7 +192,7 @@ abstract class GeoJsonOpenApiSchema {
           "Coordinate reference system used for X and Y coordinates in this geometry. By " +
               "default, coordinates are in WGS 84, with longitude and latitude in degrees. " +
               "In that case, this element is not present. Otherwise, it specifies which " +
-              "coordinate system to use."
+              "coordinate system to use.",
   )
   internal abstract class CRS(
       @Schema(
@@ -200,10 +212,10 @@ abstract class GeoJsonOpenApiSchema {
           example = "EPSG:4326",
           externalDocs =
               ExternalDocumentation(
-                  url = "https://en.wikipedia.org/wiki/EPSG_Geodetic_Parameter_Dataset"
+                  url = "https://en.wikipedia.org/wiki/EPSG_Geodetic_Parameter_Dataset",
               ),
       )
-      val name: String
+      val name: String,
   )
 
   companion object {

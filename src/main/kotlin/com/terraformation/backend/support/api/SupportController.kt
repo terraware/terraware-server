@@ -41,7 +41,7 @@ class SupportController(private val service: SupportService) {
     return ListSupportRequestTypesResponsePayload(
         service.listSupportRequestTypes().mapNotNull { type ->
           ApiSupportRequestType.entries.firstOrNull { it.supportRequestType == type }
-        }
+        },
     )
   }
 
@@ -49,7 +49,7 @@ class SupportController(private val service: SupportService) {
   @PostMapping
   @Operation(summary = "Submit support request types.")
   fun submitRequest(
-      @RequestBody payload: SubmitSupportRequestPayload
+      @RequestBody payload: SubmitSupportRequestPayload,
   ): SubmitSupportRequestResponsePayload {
     val issueKey =
         service.submitServiceRequest(
@@ -75,9 +75,10 @@ class SupportController(private val service: SupportService) {
       content =
           [
               Content(
-                  encoding = [Encoding(name = "file", contentType = SUPPORTED_CONTENT_TYPES_STRING)]
-              )
-          ]
+                  encoding =
+                      [Encoding(name = "file", contentType = SUPPORTED_CONTENT_TYPES_STRING)],
+              ),
+          ],
   )
   fun uploadAttachment(
       @RequestPart("file", required = true) file: MultipartFile,
@@ -136,7 +137,7 @@ data class TemporaryAttachment(
     val filename: String,
 ) {
   constructor(
-      model: TemporaryAttachmentModel
+      model: TemporaryAttachmentModel,
   ) : this(temporaryAttachmentId = model.temporaryAttachmentId, filename = model.fileName)
 }
 

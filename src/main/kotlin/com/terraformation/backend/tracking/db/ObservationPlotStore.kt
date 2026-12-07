@@ -58,7 +58,7 @@ class ObservationPlotStore(
             DSL.and(
                 OBSERVATION_PLOTS.OBSERVATION_ID.eq(observationId),
                 OBSERVATION_PLOTS.MONITORING_PLOT_ID.eq(plotId),
-            )
+            ),
         )
         .firstOrNull() ?: throw ObservationPlotNotFoundException(observationId, plotId)
   }
@@ -71,11 +71,13 @@ class ObservationPlotStore(
         }
     val claimedByNameField =
         DSL.field(
-            DSL.select(fullNameField).from(USERS).where(USERS.ID.eq(OBSERVATION_PLOTS.CLAIMED_BY))
+            DSL.select(fullNameField).from(USERS).where(USERS.ID.eq(OBSERVATION_PLOTS.CLAIMED_BY)),
         )
     val completedByNameField =
         DSL.field(
-            DSL.select(fullNameField).from(USERS).where(USERS.ID.eq(OBSERVATION_PLOTS.COMPLETED_BY))
+            DSL.select(fullNameField)
+                .from(USERS)
+                .where(USERS.ID.eq(OBSERVATION_PLOTS.COMPLETED_BY)),
         )
 
     val earlierObservationPlots = OBSERVATION_PLOTS.`as`("earlier_plots")
@@ -85,10 +87,10 @@ class ObservationPlotStore(
                 .from(earlierObservationPlots)
                 .where(
                     earlierObservationPlots.MONITORING_PLOT_ID.eq(
-                        OBSERVATION_PLOTS.MONITORING_PLOT_ID
-                    )
+                        OBSERVATION_PLOTS.MONITORING_PLOT_ID,
+                    ),
                 )
-                .and(earlierObservationPlots.OBSERVATION_ID.lt(OBSERVATION_PLOTS.OBSERVATION_ID))
+                .and(earlierObservationPlots.OBSERVATION_ID.lt(OBSERVATION_PLOTS.OBSERVATION_ID)),
         )
 
     return dslContext
@@ -160,7 +162,7 @@ class ObservationPlotStore(
                 OBSERVATIONS.PLANTING_SITE_ID.eq(plantingSiteId),
                 OBSERVATIONS.IS_AD_HOC.eq(isAdHoc),
                 observationTypes?.let { OBSERVATIONS.OBSERVATION_TYPE_ID.`in`(it) },
-            )
+            ),
         )
         .groupBy(OBSERVATION_PLOTS.OBSERVATION_ID)
         .fetchMap(OBSERVATION_PLOTS.OBSERVATION_ID.asNonNullable()) { record ->
@@ -217,7 +219,7 @@ class ObservationPlotStore(
                 OBSERVATIONS.plantingSites.ORGANIZATION_ID.eq(organizationId),
                 OBSERVATIONS.IS_AD_HOC.eq(isAdHoc),
                 observationTypes?.let { OBSERVATIONS.OBSERVATION_TYPE_ID.`in`(it) },
-            )
+            ),
         )
         .groupBy(OBSERVATION_PLOTS.OBSERVATION_ID)
         .fetchMap(OBSERVATION_PLOTS.OBSERVATION_ID.asNonNullable()) { record ->
@@ -235,7 +237,7 @@ class ObservationPlotStore(
     return dslContext.fetchExists(
         DSL.selectOne()
             .from(OBSERVATION_PLOTS)
-            .where(OBSERVATION_PLOTS.OBSERVATION_ID.eq(observationId))
+            .where(OBSERVATION_PLOTS.OBSERVATION_ID.eq(observationId)),
     )
   }
 
@@ -269,7 +271,7 @@ class ObservationPlotStore(
         DSL.selectOne()
             .from(OBSERVATION_PLOTS)
             .where(OBSERVATION_PLOTS.OBSERVATION_ID.eq(observationId))
-            .and(OBSERVATION_PLOTS.STATUS_ID.eq(ObservationPlotStatus.Completed))
+            .and(OBSERVATION_PLOTS.STATUS_ID.eq(ObservationPlotStatus.Completed)),
     )
   }
 
@@ -391,8 +393,8 @@ class ObservationPlotStore(
                 OBSERVATION_PLOTS.STATUS_ID.eq(ObservationPlotStatus.Unclaimed)
                     .or(
                         OBSERVATION_PLOTS.STATUS_ID.eq(ObservationPlotStatus.Claimed)
-                            .and(OBSERVATION_PLOTS.CLAIMED_BY.eq(currentUser().userId))
-                    )
+                            .and(OBSERVATION_PLOTS.CLAIMED_BY.eq(currentUser().userId)),
+                    ),
             )
             .execute()
 
@@ -466,7 +468,7 @@ class ObservationPlotStore(
         .and(OBSERVATION_PLOTS.IS_PERMANENT)
         .and(
             excludeObservationId?.let { OBSERVATION_PLOTS.OBSERVATION_ID.ne(it) }
-                ?: DSL.noCondition()
+                ?: DSL.noCondition(),
         )
         .fetchSet(OBSERVATION_PLOTS.MONITORING_PLOT_ID.asNonNullable())
   }
@@ -484,7 +486,7 @@ class ObservationPlotStore(
 
     if (currentState != ObservationState.Abandoned) {
       throw IllegalStateException(
-          "Observation state is $currentState; can only delete plots from abandoned observations"
+          "Observation state is $currentState; can only delete plots from abandoned observations",
       )
     }
 
@@ -505,7 +507,7 @@ class ObservationPlotStore(
                           .from(innerObservationPlots)
                           .where(innerObservationPlots.MONITORING_PLOT_ID.eq(MONITORING_PLOT_ID))
                           .and(innerObservationPlots.STATUS_ID.eq(ObservationPlotStatus.Completed))
-                          .and(innerObservationPlots.OBSERVATION_ID.`in`(retainFromObservationIds))
+                          .and(innerObservationPlots.OBSERVATION_ID.`in`(retainFromObservationIds)),
                   )
                   .fetch(MONITORING_PLOT_ID.asNonNullable())
             } else {
@@ -557,9 +559,9 @@ class ObservationPlotStore(
                           DSL.selectOne()
                               .from(MONITORING_PLOTS)
                               .where(MONITORING_PLOTS.ID.eq(MONITORING_PLOT_ID))
-                              .and(MONITORING_PLOTS.SUBSTRATUM_ID.isNull)
+                              .and(MONITORING_PLOTS.SUBSTRATUM_ID.isNull),
                       ),
-                  )
+                  ),
               )
               .returning(MONITORING_PLOT_ID)
               .fetch(MONITORING_PLOT_ID.asNonNullable())
@@ -611,7 +613,7 @@ class ObservationPlotStore(
           .andNotExists(
               DSL.selectOne()
                   .from(OBSERVATION_PLOTS)
-                  .where(OBSERVATION_PLOTS.MONITORING_PLOT_ID.eq(ID))
+                  .where(OBSERVATION_PLOTS.MONITORING_PLOT_ID.eq(ID)),
           )
           .execute()
     }
@@ -691,7 +693,7 @@ class ObservationPlotStore(
               organizationId = organizationId,
               plantingSiteId = plantingSiteId,
               plotNumber = plotNumbers.getValue(plotId),
-          )
+          ),
       )
     }
   }
@@ -710,7 +712,7 @@ class ObservationPlotStore(
 
     if (isAdHoc != true) {
       throw IllegalStateException(
-          "BUG! Only an ad-hoc plot in the planting site can be added to an ad-hoc observation."
+          "BUG! Only an ad-hoc plot in the planting site can be added to an ad-hoc observation.",
       )
     }
   }
@@ -734,7 +736,7 @@ class ObservationPlotStore(
                 DSL.or(
                     plantingSiteField.ne(plantingSiteId),
                     MONITORING_PLOTS.IS_AD_HOC.isTrue(),
-                )
+                ),
             )
             .limit(1)
             .fetchOne()
@@ -742,11 +744,11 @@ class ObservationPlotStore(
     if (nonMatchingPlot != null) {
       if (nonMatchingPlot[plantingSiteField] != plantingSiteId) {
         throw IllegalStateException(
-            "BUG! Plot ${nonMatchingPlot[MONITORING_PLOTS.ID]} is in site ${nonMatchingPlot[plantingSiteField]}, not $plantingSiteId"
+            "BUG! Plot ${nonMatchingPlot[MONITORING_PLOTS.ID]} is in site ${nonMatchingPlot[plantingSiteField]}, not $plantingSiteId",
         )
       } else {
         throw IllegalStateException(
-            "BUG! Plot ${nonMatchingPlot[MONITORING_PLOTS.ID]} is an ad-hoc plot"
+            "BUG! Plot ${nonMatchingPlot[MONITORING_PLOTS.ID]} is an ad-hoc plot",
         )
       }
     }
@@ -773,7 +775,7 @@ internal fun observationPlotInStrataCondition(strata: AffectedStrata): Condition
           },
           if (strata.deletedStableIds.isNotEmpty()) {
             STRATUM_HISTORIES.STRATUM_ID.isNull.and(
-                STRATUM_HISTORIES.STABLE_ID.`in`(strata.deletedStableIds)
+                STRATUM_HISTORIES.STABLE_ID.`in`(strata.deletedStableIds),
             )
           } else {
             null
@@ -790,6 +792,6 @@ internal fun observationPlotInStrataCondition(strata: AffectedStrata): Condition
           .join(STRATUM_HISTORIES)
           .on(SUBSTRATUM_HISTORIES.STRATUM_HISTORY_ID.eq(STRATUM_HISTORIES.ID))
           .where(MONITORING_PLOT_HISTORIES.ID.eq(OBSERVATION_PLOTS.MONITORING_PLOT_HISTORY_ID))
-          .and(stratumCondition)
+          .and(stratumCondition),
   )
 }

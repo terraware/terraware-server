@@ -100,7 +100,7 @@ internal abstract class AccessionStoreTest : DatabaseTest(), RunsAsDatabaseUser 
                   seedsTested = 5,
                   startDate = LocalDate.of(2021, 4, 1),
                   testType = ViabilityTestType.Lab,
-              )
+              ),
           )
         }
   }

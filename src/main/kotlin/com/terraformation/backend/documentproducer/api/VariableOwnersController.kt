@@ -31,7 +31,7 @@ class VariableOwnersController(
     val owners = variableOwnerStore.listOwners(projectId)
 
     return ListVariableOwnersResponsePayload(
-        owners.entries.map { VariableOwnersResponseElement(it.value, it.key) }
+        owners.entries.map { VariableOwnersResponseElement(it.value, it.key) },
     )
   }
 
@@ -58,7 +58,7 @@ data class ListVariableOwnersResponsePayload(val variables: List<VariableOwnersR
 
 data class UpdateVariableOwnerRequestPayload(
     @Schema(
-        description = "New owner of the variable, or null if the variable should have no owner."
+        description = "New owner of the variable, or null if the variable should have no owner.",
     )
-    val ownedBy: UserId?
+    val ownedBy: UserId?,
 )

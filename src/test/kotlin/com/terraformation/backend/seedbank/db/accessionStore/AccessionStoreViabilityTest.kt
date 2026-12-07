@@ -41,7 +41,7 @@ internal class AccessionStoreViabilityTest : AccessionStoreTest() {
                       substrate = ViabilityTestSubstrate.Other,
                       substrateNotes = "Peat moss",
                       testType = ViabilityTestType.Lab,
-                  )
+                  ),
               )
             }
 
@@ -55,7 +55,7 @@ internal class AccessionStoreViabilityTest : AccessionStoreTest() {
                 substrateId = ViabilityTestSubstrate.Other,
                 substrateNotes = "Peat moss",
                 testType = ViabilityTestType.Lab,
-            )
+            ),
         ),
         updatedTests.map { it.copy(id = null) },
     )
@@ -76,7 +76,7 @@ internal class AccessionStoreViabilityTest : AccessionStoreTest() {
             .andAdvanceClock(Duration.ofSeconds(1))
             .andUpdate {
               it.addViabilityTest(
-                  ViabilityTestModel(seedsTested = 1, testType = ViabilityTestType.Lab)
+                  ViabilityTestModel(seedsTested = 1, testType = ViabilityTestType.Lab),
               )
             }
 
@@ -93,8 +93,8 @@ internal class AccessionStoreViabilityTest : AccessionStoreTest() {
                         substrateNotes = "Newsprint",
                         testType = ViabilityTestType.Lab,
                         treatment = SeedTreatment.Scarify,
-                    )
-                )
+                    ),
+                ),
         )
     store.update(desired)
 
@@ -111,7 +111,7 @@ internal class AccessionStoreViabilityTest : AccessionStoreTest() {
                 substrateNotes = "Newsprint",
                 notes = "notes",
                 seedsSown = 5,
-            )
+            ),
         ),
         updatedTests,
     )
@@ -127,7 +127,7 @@ internal class AccessionStoreViabilityTest : AccessionStoreTest() {
             .andAdvanceClock(Duration.ofSeconds(1))
             .andUpdate {
               it.addViabilityTest(
-                  ViabilityTestModel(seedsTested = 50, testType = ViabilityTestType.Lab)
+                  ViabilityTestModel(seedsTested = 50, testType = ViabilityTestType.Lab),
               )
             }
 
@@ -182,8 +182,8 @@ internal class AccessionStoreViabilityTest : AccessionStoreTest() {
                         substrate = ViabilityTestSubstrate.Paper,
                         testType = ViabilityTestType.Lab,
                         treatment = SeedTreatment.Scarify,
-                    )
-                )
+                    ),
+                ),
         )
 
     assertThrows<IllegalArgumentException> { store.update(desired) }
@@ -199,7 +199,7 @@ internal class AccessionStoreViabilityTest : AccessionStoreTest() {
               it.copy(
                   viabilityTests =
                       listOf(
-                          ViabilityTestModel(seedsTested = 200, testType = ViabilityTestType.Lab)
+                          ViabilityTestModel(seedsTested = 200, testType = ViabilityTestType.Lab),
                       ),
               )
             }
@@ -215,11 +215,11 @@ internal class AccessionStoreViabilityTest : AccessionStoreTest() {
                                 ViabilityTestResultModel(
                                     recordingDate = localDate,
                                     seedsGerminated = 75,
-                                )
+                                ),
                             ),
                         testType = ViabilityTestType.Lab,
-                    )
-                )
+                    ),
+                ),
         )
     store.update(desired)
 
@@ -259,7 +259,7 @@ internal class AccessionStoreViabilityTest : AccessionStoreTest() {
                                       seedsGerminated = 456,
                                   ),
                               ),
-                      )
+                      ),
                   ),
           )
         }
@@ -274,10 +274,10 @@ internal class AccessionStoreViabilityTest : AccessionStoreTest() {
                                 ViabilityTestResultModel(
                                     recordingDate = localDate,
                                     seedsGerminated = 75,
-                                )
-                            )
-                    )
-                )
+                                ),
+                            ),
+                    ),
+                ),
         )
     store.update(desired)
     val testResults = viabilityTestResultsDao.fetchByTestId(initial.viabilityTests[0].id!!)
@@ -310,7 +310,7 @@ internal class AccessionStoreViabilityTest : AccessionStoreTest() {
                 withdrawn = SeedQuantityModel(BigDecimal(5), SeedQuantityUnits.Seeds),
                 withdrawnByName = "First Last",
                 withdrawnByUserId = user.userId,
-            )
+            ),
         ),
         accession.withdrawals.map { it.copy(id = null) },
     )
@@ -388,7 +388,7 @@ internal class AccessionStoreViabilityTest : AccessionStoreTest() {
 
     val updated =
         store.updateAndFetch(
-            initial.copy(withdrawals = listOf(modifiedInitialWithdrawal, newWithdrawal))
+            initial.copy(withdrawals = listOf(modifiedInitialWithdrawal, newWithdrawal)),
         )
 
     assertEquals(initial.withdrawals, updated.withdrawals)
@@ -402,7 +402,9 @@ internal class AccessionStoreViabilityTest : AccessionStoreTest() {
             .andUpdate {
               it.copy(
                   viabilityTests =
-                      listOf(ViabilityTestModel(testType = ViabilityTestType.Lab, seedsTested = 10))
+                      listOf(
+                          ViabilityTestModel(testType = ViabilityTestType.Lab, seedsTested = 10),
+                      ),
               )
             }
 

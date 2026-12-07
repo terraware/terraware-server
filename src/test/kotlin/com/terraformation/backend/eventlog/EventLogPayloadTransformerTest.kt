@@ -228,7 +228,7 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
 
     val actual =
         transformer.eventsToPayloads(
-            listOf(uploadEntry, editEntry, uploadDeletedEntry, deleteEntry)
+            listOf(uploadEntry, editEntry, uploadDeletedEntry, deleteEntry),
         )
 
     assertEquals(expected, actual)
@@ -291,7 +291,7 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
             changedTo = listOf("after"),
             calculatedValues =
                 listOf(
-                    CalculatedValuePayload("conditions", "condiciones de la parcela", listOf("4"))
+                    CalculatedValuePayload("conditions", "condiciones de la parcela", listOf("4")),
                 ),
         ),
         action,
@@ -332,7 +332,7 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
                 timestamp = entry.createdTime,
                 userId = knownUserId,
                 userName = "Known User",
-            )
+            ),
         )
 
     assertEquals(expected, transformer.eventsToPayloads(listOf(entry)))
@@ -442,11 +442,11 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
             AccessionQuantityUpdatedEvent(
                 changedFrom =
                     AccessionQuantityUpdatedEventValues(
-                        quantity = SeedQuantityModel(BigDecimal(10), SeedQuantityUnits.Seeds)
+                        quantity = SeedQuantityModel(BigDecimal(10), SeedQuantityUnits.Seeds),
                     ),
                 changedTo =
                     AccessionQuantityUpdatedEventValues(
-                        quantity = SeedQuantityModel(BigDecimal.ONE, SeedQuantityUnits.Seeds)
+                        quantity = SeedQuantityModel(BigDecimal.ONE, SeedQuantityUnits.Seeds),
                     ),
                 accessionId = accessionId,
                 facilityId = facilityId,
@@ -476,7 +476,7 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
                 timestamp = entry.createdTime,
                 userId = knownUserId,
                 userName = "Known User",
-            )
+            ),
         ),
         Locales.ENGLISH.use { transformer.eventsToPayloads(listOf(entry)) },
         "English",
@@ -639,7 +639,7 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
                             CreatedFieldPayload("viabilityTestId", listOf("30")),
                             CreatedFieldPayload("withdrawnByUserId", listOf("$knownUserId")),
                             CreatedFieldPayload("withdrawnQuantity", listOf("300 seeds")),
-                        )
+                        ),
                     ),
                 subject = subject,
                 eventId = createEntry.id,
@@ -784,7 +784,7 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
                             CreatedFieldPayload("substrateNotes", listOf("Very sticky")),
                             CreatedFieldPayload("testType", listOf("Lab")),
                             CreatedFieldPayload("treatment", listOf("Soak")),
-                        )
+                        ),
                     ),
                 subject = subject,
                 eventId = createEntry.id,
@@ -950,7 +950,7 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
                             speciesName = "Species name",
                         ),
                     ),
-                )
+                ),
             )
             .single()
 
@@ -1004,7 +1004,7 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
                         speciesName = "Species name",
                     ),
                 ),
-            )
+            ),
         )
 
     val deletedKnownSubject =
@@ -1060,7 +1060,7 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
                             speciesName = "Species name",
                         ),
                     ),
-                )
+                ),
             )
             .single()
 
@@ -1105,7 +1105,7 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
             listOf(
                 eventLogEntry(knownUserId, createdEvent),
                 eventLogEntry(knownUserId, updatedEvent),
-            )
+            ),
         )
 
     assertEquals(
@@ -1126,11 +1126,11 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
         SurvivalRateIncludesTempPlotsChangedEvent(
             changedFrom =
                 SurvivalRateIncludesTempPlotsChangedEventValues(
-                    survivalRateIncludesTempPlots = false
+                    survivalRateIncludesTempPlots = false,
                 ),
             changedTo =
                 SurvivalRateIncludesTempPlotsChangedEventValues(
-                    survivalRateIncludesTempPlots = true
+                    survivalRateIncludesTempPlots = true,
                 ),
             organizationId = organizationId,
             plantingSiteId = plantingSiteId,
@@ -1548,7 +1548,7 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
                 timestamp = entry.createdTime,
                 userId = knownUserId,
                 userName = "Known User",
-            )
+            ),
         ),
         payloads.take(1),
     )

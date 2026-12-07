@@ -14,7 +14,7 @@ class CreateAccessionRequestPayloadV2Test {
   fun `accepts collected time with time zone`() {
     val payload =
         objectMapper.readValue<CreateAccessionRequestPayloadV2>(
-            """{ "collectedTime": "2026-08-13T11:08:00-08:00", "facilityId": 1 }"""
+            """{ "collectedTime": "2026-08-13T11:08:00-08:00", "facilityId": 1 }""",
         )
 
     assertEquals(
@@ -27,7 +27,7 @@ class CreateAccessionRequestPayloadV2Test {
   fun `treats collected time without time zone as UTC`() {
     val payload =
         objectMapper.readValue<CreateAccessionRequestPayloadV2>(
-            """{ "collectedTime": "2026-08-13T11:08:00", "facilityId": 1 }"""
+            """{ "collectedTime": "2026-08-13T11:08:00", "facilityId": 1 }""",
         )
 
     assertEquals(

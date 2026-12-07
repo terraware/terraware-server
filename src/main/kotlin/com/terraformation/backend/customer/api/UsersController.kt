@@ -90,7 +90,7 @@ class UsersController(private val clock: InstantSource, private val userStore: U
   @PutMapping("/me/cookies")
   @Operation(summary = "Updates the current user's cookie consent selection.")
   fun updateCookieConsent(
-      @RequestBody payload: UpdateUserCookieConsentRequestPayload
+      @RequestBody payload: UpdateUserCookieConsentRequestPayload,
   ): SimpleSuccessResponsePayload {
     val user = currentUser()
     if (user is IndividualUser) {
@@ -123,9 +123,9 @@ class UsersController(private val clock: InstantSource, private val userStore: U
       @Schema(
           description =
               "If present, get the user's per-organization preferences for this organization. " +
-                  "If not present, get the user's global preferences."
+                  "If not present, get the user's global preferences.",
       )
-      organizationId: OrganizationId?
+      organizationId: OrganizationId?,
   ): GetUserPreferencesResponsePayload {
     val preferences = userStore.fetchPreferences(organizationId)
     return GetUserPreferencesResponsePayload(preferences)
@@ -134,7 +134,7 @@ class UsersController(private val clock: InstantSource, private val userStore: U
   @PutMapping("/me/preferences")
   @Operation(summary = "Updates the current user's preferences.")
   fun updateUserPreferences(
-      @RequestBody payload: UpdateUserPreferencesRequestPayload
+      @RequestBody payload: UpdateUserPreferencesRequestPayload,
   ): SimpleSuccessResponsePayload {
     userStore.updatePreferences(payload.organizationId, payload.preferences)
     return SimpleSuccessResponsePayload()
@@ -147,7 +147,7 @@ class UsersController(private val clock: InstantSource, private val userStore: U
   fun searchUsers(
       @RequestParam
       @Schema(description = "The email to use when searching for a user")
-      email: String
+      email: String,
   ): GetUserResponsePayload {
     val user = userStore.fetchByEmailAccelerator(email)
     if (user != null) {
@@ -173,13 +173,13 @@ data class UserProfilePayload(
     @Schema(
         description =
             "If true, the user has consented to the use of analytics cookies. If false, the " +
-                "user has declined. If null, the user has not made a consent selection yet."
+                "user has declined. If null, the user has not made a consent selection yet.",
     )
     val cookiesConsented: Boolean?,
     @Schema(
         description =
             "If the user has selected whether or not to consent to analytics cookies, the date " +
-                "and time of the selection."
+                "and time of the selection.",
     )
     val cookiesConsentedTime: Instant?,
     @Schema(description = "Two-letter code of the user's country.", example = "US")
@@ -187,7 +187,7 @@ data class UserProfilePayload(
     @Schema(
         description =
             "User's unique ID. This should not be shown to the user, but is a required input to " +
-                "some API endpoints."
+                "some API endpoints.",
     )
     val id: UserId,
     val email: String,
@@ -201,7 +201,7 @@ data class UserProfilePayload(
     val userType: UserType,
 ) {
   constructor(
-      user: TerrawareUser
+      user: TerrawareUser,
   ) : this(
       user.cookiesConsented,
       user.cookiesConsentedTime,
@@ -232,7 +232,7 @@ data class UpdateUserRequestPayload(
 data class UpdateUserCookieConsentRequestPayload(
     @Schema(
         description =
-            "If true, the user consents to the use of analytics cookies. If false, they decline."
+            "If true, the user consents to the use of analytics cookies. If false, they decline.",
     )
     val cookiesConsented: Boolean,
 )
@@ -240,14 +240,14 @@ data class UpdateUserCookieConsentRequestPayload(
 @JsonInclude(JsonInclude.Include.ALWAYS)
 data class GetUserPreferencesResponsePayload(
     @Schema(description = "The user's preferences, or null if no preferences have been stored yet.")
-    val preferences: ArbitraryJsonObject?
+    val preferences: ArbitraryJsonObject?,
 ) : SuccessResponsePayload
 
 data class UpdateUserPreferencesRequestPayload(
     @Schema(
         description =
             "If present, update the user's per-organization preferences for this organization. " +
-                "If not present, update the user's global preferences."
+                "If not present, update the user's global preferences.",
     )
     val organizationId: OrganizationId?,
     val preferences: ArbitraryJsonObject,

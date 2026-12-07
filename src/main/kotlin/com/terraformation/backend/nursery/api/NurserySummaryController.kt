@@ -21,10 +21,10 @@ class NurserySummaryController(
 ) {
   @GetMapping
   @Operation(
-      summary = "Get a summary of the numbers of plants in all the nurseries in an organization."
+      summary = "Get a summary of the numbers of plants in all the nurseries in an organization.",
   )
   fun getOrganizationNurserySummary(
-      @RequestParam organizationId: OrganizationId
+      @RequestParam organizationId: OrganizationId,
   ): GetOrganizationNurserySummaryResponsePayload {
     val stats = batchStore.getNurseryStats(organizationId = organizationId)
 
@@ -54,7 +54,7 @@ data class OrganizationNurserySummaryPayload(
     val totalWithdrawn: Long,
 ) {
   constructor(
-      stats: NurseryStats
+      stats: NurseryStats,
   ) : this(
       activeGrowthQuantity = stats.totalActiveGrowth,
       batchesWithInventory = stats.batchesWithInventory,
@@ -74,5 +74,5 @@ data class OrganizationNurserySummaryPayload(
 }
 
 data class GetOrganizationNurserySummaryResponsePayload(
-    val summary: OrganizationNurserySummaryPayload
+    val summary: OrganizationNurserySummaryPayload,
 ) : SuccessResponsePayload

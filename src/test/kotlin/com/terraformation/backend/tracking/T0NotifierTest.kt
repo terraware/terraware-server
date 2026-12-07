@@ -20,11 +20,11 @@ class T0NotifierTest {
         SurvivalRateIncludesTempPlotsChangedEvent(
             changedFrom =
                 SurvivalRateIncludesTempPlotsChangedEventValues(
-                    survivalRateIncludesTempPlots = false
+                    survivalRateIncludesTempPlots = false,
                 ),
             changedTo =
                 SurvivalRateIncludesTempPlotsChangedEventValues(
-                    survivalRateIncludesTempPlots = true
+                    survivalRateIncludesTempPlots = true,
                 ),
             organizationId = OrganizationId(1),
             plantingSiteId = PlantingSiteId(2),
@@ -39,7 +39,7 @@ class T0NotifierTest {
             plantingSiteId = PlantingSiteId(2),
             previousSiteTempSetting = false,
             newSiteTempSetting = true,
-        )
+        ),
     )
     assertIsEventListener<SurvivalRateIncludesTempPlotsChangedEvent>(notifier)
   }

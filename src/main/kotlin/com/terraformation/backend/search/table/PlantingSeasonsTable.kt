@@ -35,14 +35,14 @@ class PlantingSeasonsTable(private val tables: SearchTables) : SearchTable() {
                     .from(SCHEDULED_PLANTING_DATES)
                     .where(
                         SCHEDULED_PLANTING_DATES.ID.eq(
-                            otherTable.column(PLANTING_DATE_REQUESTS.SCHEDULED_PLANTING_DATE_ID)
-                        )
+                            otherTable.column(PLANTING_DATE_REQUESTS.SCHEDULED_PLANTING_DATE_ID),
+                        ),
                     )
                     .and(
                         SCHEDULED_PLANTING_DATES.PLANTING_SEASON_ID.eq(
-                            thisTable.column(PLANTING_SEASONS.ID)
-                        )
-                    )
+                            thisTable.column(PLANTING_SEASONS.ID),
+                        ),
+                    ),
             )
           },
           plantingSites.asSingleValueSublist(

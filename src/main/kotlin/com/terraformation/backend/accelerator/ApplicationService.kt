@@ -109,7 +109,7 @@ class ApplicationService(
     } else {
       log.debug(
           "Not setting internal name for application $applicationId because boundary is not " +
-              "all in one country: $countries"
+              "all in one country: $countries",
       )
     }
   }
@@ -127,7 +127,7 @@ class ApplicationService(
 
     if (submission == null) {
       log.error(
-          "Submission not found for deliverable $boundaryDeliverableId and project $projectId"
+          "Submission not found for deliverable $boundaryDeliverableId and project $projectId",
       )
     }
 

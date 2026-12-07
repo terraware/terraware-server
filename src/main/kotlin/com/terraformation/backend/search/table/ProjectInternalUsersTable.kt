@@ -45,7 +45,7 @@ class ProjectInternalUsersTable(tables: SearchTables) : SearchTable() {
           DSL.selectOne()
               .from(PROJECTS)
               .where(PROJECTS.ID.eq(table.column(PROJECT_INTERNAL_USERS.PROJECT_ID)))
-              .and(PROJECTS.ORGANIZATION_ID.`in`(currentUser().organizationRoles.keys))
+              .and(PROJECTS.ORGANIZATION_ID.`in`(currentUser().organizationRoles.keys)),
       )
     }
   }

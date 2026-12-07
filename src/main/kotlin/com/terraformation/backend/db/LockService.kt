@@ -72,7 +72,7 @@ class LockService(private val dslContext: DSLContext) {
                 Boolean::class.java,
                 DSL.value(lockType.key.toInt()),
                 DSL.value(foldedId),
-            )
+            ),
         )
         .fetchOne()
         ?.value1() == true

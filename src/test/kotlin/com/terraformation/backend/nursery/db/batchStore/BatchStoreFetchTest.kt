@@ -151,7 +151,7 @@ internal class BatchStoreFetchTest : BatchStoreTest() {
                         activeGrowthQuantityWithdrawn = 0,
                         hardeningOffQuantityWithdrawn = 0,
                         readyQuantityWithdrawn = 1,
-                    )
+                    ),
                 ),
             facilityId = facilityId,
             id = withdrawalId,
@@ -176,7 +176,7 @@ internal class BatchStoreFetchTest : BatchStoreTest() {
                         activeGrowthQuantityWithdrawn = 0,
                         hardeningOffQuantityWithdrawn = 0,
                         readyQuantityWithdrawn = -1,
-                    )
+                    ),
                 ),
             facilityId = facilityId,
             id = undoWithdrawalId,

@@ -71,7 +71,7 @@ class EventUpgradeUtils(
         original.speciesId?.let(::getSpeciesScientificName)
             ?: original.scientificName
             ?: throw IllegalStateException(
-                "Biomass species ${original.biomassSpeciesId} has no scientific name"
+                "Biomass species ${original.biomassSpeciesId} has no scientific name",
             )
 
     return BiomassSpeciesCreatedEventV2(
@@ -129,7 +129,7 @@ class EventUpgradeUtils(
         speciesId?.let(::getSpeciesScientificName)
             ?: currentRow[OBSERVATION_BIOMASS_SPECIES.SCIENTIFIC_NAME]
             ?: throw IllegalStateException(
-                "Biomass species $biomassSpeciesId has no scientific name"
+                "Biomass species $biomassSpeciesId has no scientific name",
             )
 
     return BiomassSpeciesIdentity(speciesId = speciesId, speciesName = speciesName)

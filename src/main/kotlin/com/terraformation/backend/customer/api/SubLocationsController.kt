@@ -37,7 +37,7 @@ class SubLocationsController(
     val accessionCounts = accessionStore.countActiveBySubLocation(facilityId)
 
     return ListSubLocationsResponsePayload(
-        locations.map { SubLocationPayload(it, accessionCounts[it.id!!], null) }
+        locations.map { SubLocationPayload(it, accessionCounts[it.id!!], null) },
     )
   }
 
@@ -55,7 +55,7 @@ class SubLocationsController(
 
   @ApiResponse200
   @ApiResponse409(
-      description = "A sub-location with the requested name already exists at the facility."
+      description = "A sub-location with the requested name already exists at the facility.",
   )
   @Operation(summary = "Creates a new sub-location at a facility.")
   @PostMapping
@@ -73,13 +73,13 @@ class SubLocationsController(
             facilityId = facilityId,
             id = id,
             name = payload.name,
-        )
+        ),
     )
   }
 
   @ApiResponse200
   @ApiResponse409(
-      description = "A sub-location with the requested name already exists at the facility."
+      description = "A sub-location with the requested name already exists at the facility.",
   )
   @Operation(summary = "Updates the name of a sub-location at a facility.")
   @PutMapping("/{subLocationId}")
@@ -100,7 +100,7 @@ class SubLocationsController(
 
   @ApiResponse200
   @ApiResponse409(
-      description = "The sub-location is in use, e.g., there are seeds or seedlings stored there."
+      description = "The sub-location is in use, e.g., there are seeds or seedlings stored there.",
   )
   @DeleteMapping("/{subLocationId}")
   @Operation(
@@ -125,13 +125,13 @@ class SubLocationsController(
 data class SubLocationPayload(
     @Schema(
         description =
-            "If this sub-location is at a seed bank, the number of active accessions stored there."
+            "If this sub-location is at a seed bank, the number of active accessions stored there.",
     )
     val activeAccessions: Int?,
     @Schema(
         description =
             "If this sub-location is at a nursery, the number of batches stored there that have " +
-                "seedlings."
+                "seedlings.",
     )
     val activeBatches: Int? = null,
     val facilityId: FacilityId,

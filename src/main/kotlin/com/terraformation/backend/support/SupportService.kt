@@ -52,7 +52,7 @@ class SupportService(
     val senderAddress = config.email.senderAddress
     if (senderAddress == null) {
       log.error(
-          "Unable to file missing-contact support request for organization ${event.organizationId}: email sender address is not configured"
+          "Unable to file missing-contact support request for organization ${event.organizationId}: email sender address is not configured",
       )
       return null
     }
@@ -132,7 +132,7 @@ class SupportService(
     stream.contentType?.let {
       if (!isContentTypeSupported(it)) {
         throw NotSupportedException(
-            "$it is not a supported content type. Must be one of $SUPPORTED_CONTENT_TYPES_STRING"
+            "$it is not a supported content type. Must be one of $SUPPORTED_CONTENT_TYPES_STRING",
         )
       }
     }
@@ -141,7 +141,7 @@ class SupportService(
     val tikaContentType = MediaType.parseMediaType(Tika().detect(prefix))
     if (!isContentTypeSupported(tikaContentType)) {
       throw NotSupportedException(
-          "File detected to be $tikaContentType, which is not supported. Must be one of $SUPPORTED_CONTENT_TYPES_STRING"
+          "File detected to be $tikaContentType, which is not supported. Must be one of $SUPPORTED_CONTENT_TYPES_STRING",
       )
     }
 

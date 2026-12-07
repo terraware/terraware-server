@@ -137,8 +137,8 @@ class ProjectVariableSearchTest : DatabaseTest(), RunsAsUser {
                                 "variableId" to "$variableId2",
                             ),
                         ),
-                )
-            )
+                ),
+            ),
         )
 
     val actual =
@@ -174,10 +174,10 @@ class ProjectVariableSearchTest : DatabaseTest(), RunsAsUser {
                         listOf(
                             mapOf(
                                 "variableId" to "$variableId1",
-                            )
+                            ),
                         ),
-                )
-            )
+                ),
+            ),
         )
 
     val actual =

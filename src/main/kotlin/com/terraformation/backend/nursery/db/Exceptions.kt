@@ -32,7 +32,7 @@ class CrossOrganizationNurseryTransferNotAllowedException(
 ) :
     MismatchedStateException(
         "Cannot transfer from facility $facilityId to facility $destinationFacilityId because " +
-            "they are in different organizations"
+            "they are in different organizations",
     )
 
 class UndoOfNurseryTransferNotAllowedException(val withdrawalId: WithdrawalId) :
@@ -40,7 +40,7 @@ class UndoOfNurseryTransferNotAllowedException(val withdrawalId: WithdrawalId) :
 
 class UndoOfUndoNotAllowedException(val withdrawalId: WithdrawalId) :
     MismatchedStateException(
-        "Cannot undo withdrawal $withdrawalId that was an undo of another withdrawal"
+        "Cannot undo withdrawal $withdrawalId that was an undo of another withdrawal",
     )
 
 class WithdrawalAlreadyUndoneException(val withdrawalId: WithdrawalId) :

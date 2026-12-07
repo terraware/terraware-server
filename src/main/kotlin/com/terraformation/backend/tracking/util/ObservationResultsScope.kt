@@ -97,7 +97,7 @@ interface ObservationResultsScope<ID : Any, HistoryId : Any> :
       DSL.field(
           DSL.select(DSL.avg(OBSERVATION_PLOT_RESULTS.PLANT_DENSITY).cast(SQLDataType.INTEGER))
               .from(OBSERVATION_PLOT_RESULTS)
-              .where(latestPlotResultsCondition(OBSERVATION_PLOT_RESULTS, observationIdField))
+              .where(latestPlotResultsCondition(OBSERVATION_PLOT_RESULTS, observationIdField)),
       )
 
   /**
@@ -111,7 +111,7 @@ interface ObservationResultsScope<ID : Any, HistoryId : Any> :
           DSL.select(DSL.avg(OBSERVATION_PLOT_RESULTS.PLANT_DENSITY).cast(SQLDataType.INTEGER))
               .from(OBSERVATION_PLOT_RESULTS)
               .where(plotResultsCondition)
-              .and(OBSERVATION_PLOT_RESULTS.OBSERVATION_ID.eq(observationIdField))
+              .and(OBSERVATION_PLOT_RESULTS.OBSERVATION_ID.eq(observationIdField)),
       )
 
   /**
@@ -122,10 +122,10 @@ interface ObservationResultsScope<ID : Any, HistoryId : Any> :
   fun latestPlantDensityStdDevField(observationIdField: Field<ObservationId?>): Field<Int?> =
       DSL.field(
           DSL.select(
-                  DSL.stddevSamp(OBSERVATION_PLOT_RESULTS.PLANT_DENSITY).cast(SQLDataType.INTEGER)
+                  DSL.stddevSamp(OBSERVATION_PLOT_RESULTS.PLANT_DENSITY).cast(SQLDataType.INTEGER),
               )
               .from(OBSERVATION_PLOT_RESULTS)
-              .where(latestPlotResultsCondition(OBSERVATION_PLOT_RESULTS, observationIdField))
+              .where(latestPlotResultsCondition(OBSERVATION_PLOT_RESULTS, observationIdField)),
       )
 }
 
@@ -145,7 +145,7 @@ class ObservationResultsSubstratum(
 
   override val plotResultsCondition =
       OBSERVATION_PLOT_RESULTS.monitoringPlotHistories.SUBSTRATUM_HISTORY_ID.`in`(
-          substratumHistorySelect
+          substratumHistorySelect,
       )
 
   override val observedTotalsCondition =
@@ -153,7 +153,7 @@ class ObservationResultsSubstratum(
 
   override val observedTotalsPlantingSiteTempCondition =
       OBSERVATION_SUBSTRATUM_RESULTS.substrata.plantingSites.SURVIVAL_RATE_INCLUDES_TEMP_PLOTS.eq(
-          true
+          true,
       )
 
   override val observedTotalsScopeField = OBSERVATION_SUBSTRATUM_RESULTS.SUBSTRATUM_ID
@@ -171,7 +171,7 @@ class ObservationResultsSubstratum(
           .STRATUM_ID
 
   override fun anyChildHasNullSurvivalRateCondition(
-      observationIdField: Field<ObservationId?>
+      observationIdField: Field<ObservationId?>,
   ): Condition =
       DSL.exists(
           DSL.selectOne()
@@ -179,8 +179,8 @@ class ObservationResultsSubstratum(
               .where(OBSERVATION_PLOT_RESULTS.OBSERVATION_ID.eq(observationIdField))
               .and(
                   OBSERVATION_PLOT_RESULTS.monitoringPlotHistories.SUBSTRATUM_HISTORY_ID.`in`(
-                      substratumHistorySelect
-                  )
+                      substratumHistorySelect,
+                  ),
               )
               .and(
                   DSL.or(
@@ -190,16 +190,16 @@ class ObservationResultsSubstratum(
                                   .from(PLOT_T0_DENSITIES)
                                   .where(
                                       PLOT_T0_DENSITIES.MONITORING_PLOT_ID.eq(
-                                          OBSERVATION_PLOT_RESULTS.MONITORING_PLOT_ID
-                                      )
-                                  )
-                          )
+                                          OBSERVATION_PLOT_RESULTS.MONITORING_PLOT_ID,
+                                      ),
+                                  ),
+                          ),
                       ),
                       OBSERVATION_PLOT_RESULTS.observationPlots.IS_PERMANENT.isFalse
                           .and(
                               OBSERVATION_PLOT_RESULTS.monitoringPlotHistories.plantingSites
                                   .SURVIVAL_RATE_INCLUDES_TEMP_PLOTS
-                                  .isTrue
+                                  .isTrue,
                           )
                           .and(
                               DSL.or(
@@ -208,20 +208,20 @@ class ObservationResultsSubstratum(
                                   plotStratumIdField.isNull,
                                   plotStratumIdField.notIn(
                                       DSL.select(STRATUM_T0_TEMP_DENSITIES.STRATUM_ID)
-                                          .from(STRATUM_T0_TEMP_DENSITIES)
+                                          .from(STRATUM_T0_TEMP_DENSITIES),
                                   ),
-                              )
+                              ),
                           ),
-                  )
-              )
+                  ),
+              ),
       )
 
   override fun observationPlotsCondition(observationIdField: Field<ObservationId?>) =
       OBSERVATION_PLOTS.OBSERVATION_ID.eq(observationIdField)
           .and(
               OBSERVATION_PLOTS.monitoringPlotHistories.SUBSTRATUM_HISTORY_ID.`in`(
-                  substratumHistorySelect
-              )
+                  substratumHistorySelect,
+              ),
           )
 
   override fun latestPlotResultsCondition(
@@ -238,14 +238,14 @@ class ObservationResultsSubstratum(
       permPlotsTable.monitoringPlotHistories.SUBSTRATUM_HISTORY_ID.`in`(substratumHistorySelect)
 
   override fun survivalRateAreaValue(
-      observationIdField: Field<ObservationId?>
+      observationIdField: Field<ObservationId?>,
   ): Field<BigDecimal?> =
       DSL.field(
           DSL.select(SUBSTRATUM_HISTORIES.AREA_HA)
               .from(SUBSTRATUM_HISTORIES)
               .where(
-                  SUBSTRATUM_HISTORIES.ID.eq(OBSERVATION_SUBSTRATUM_RESULTS.SUBSTRATUM_HISTORY_ID)
-              )
+                  SUBSTRATUM_HISTORIES.ID.eq(OBSERVATION_SUBSTRATUM_RESULTS.SUBSTRATUM_HISTORY_ID),
+              ),
       )
 }
 
@@ -265,7 +265,7 @@ class ObservationResultsStratum(
 
   override val plotResultsCondition =
       OBSERVATION_PLOT_RESULTS.monitoringPlotHistories.substratumHistories.STRATUM_HISTORY_ID.`in`(
-          stratumHistorySelect
+          stratumHistorySelect,
       )
 
   override val observedTotalsCondition =
@@ -284,7 +284,7 @@ class ObservationResultsStratum(
       if (plotId == null) DSL.falseCondition() else plotField.eq(plotId)
 
   override fun anyChildHasNullSurvivalRateCondition(
-      observationIdField: Field<ObservationId?>
+      observationIdField: Field<ObservationId?>,
   ): Condition =
       DSL.exists(
           DSL.selectOne()
@@ -294,10 +294,10 @@ class ObservationResultsStratum(
               .join(OBSERVATION_SUBSTRATUM_RESULTS)
               .on(
                   OBSERVATION_SUBSTRATUM_RESULTS.OBSERVATION_ID.eq(
-                      OBSERVATION_DEPENDENT_SUBSTRATA.DEPENDS_ON_OBSERVATION_ID
+                      OBSERVATION_DEPENDENT_SUBSTRATA.DEPENDS_ON_OBSERVATION_ID,
                   ),
                   OBSERVATION_SUBSTRATUM_RESULTS.SUBSTRATUM_HISTORY_ID.eq(
-                      OBSERVATION_DEPENDENT_SUBSTRATA.DEPENDS_ON_SUBSTRATUM_HISTORY_ID
+                      OBSERVATION_DEPENDENT_SUBSTRATA.DEPENDS_ON_SUBSTRATUM_HISTORY_ID,
                   ),
               )
               .where(OBSERVATION_DEPENDENT_SUBSTRATA.OBSERVATION_ID.eq(observationIdField))
@@ -305,11 +305,11 @@ class ObservationResultsStratum(
               .and(
                   DSL.or(
                       OBSERVATION_DEPENDENT_SUBSTRATA.DEPENDS_ON_OBSERVATION_ID.eq(
-                          observationIdField
+                          observationIdField,
                       ),
                       // Rolled-forward totals skip substrata that have since been deleted.
                       SUBSTRATUM_HISTORIES.SUBSTRATUM_ID.isNotNull,
-                  )
+                  ),
               )
               .and(OBSERVATION_SUBSTRATUM_RESULTS.SURVIVAL_RATE.isNull)
               .and(
@@ -320,26 +320,26 @@ class ObservationResultsStratum(
                               .from(OBSERVATION_PLOT_RESULTS)
                               .where(
                                   OBSERVATION_PLOT_RESULTS.OBSERVATION_ID.eq(
-                                      OBSERVATION_SUBSTRATUM_RESULTS.OBSERVATION_ID
-                                  )
+                                      OBSERVATION_SUBSTRATUM_RESULTS.OBSERVATION_ID,
+                                  ),
                               )
                               .and(
                                   OBSERVATION_PLOT_RESULTS.monitoringPlotHistories
                                       .SUBSTRATUM_HISTORY_ID
-                                      .eq(OBSERVATION_SUBSTRATUM_RESULTS.SUBSTRATUM_HISTORY_ID)
+                                      .eq(OBSERVATION_SUBSTRATUM_RESULTS.SUBSTRATUM_HISTORY_ID),
                               )
-                              .and(OBSERVATION_PLOT_RESULTS.observationPlots.IS_PERMANENT.isTrue)
+                              .and(OBSERVATION_PLOT_RESULTS.observationPlots.IS_PERMANENT.isTrue),
                       ),
-                  )
-              )
+                  ),
+              ),
       )
 
   override fun observationPlotsCondition(observationIdField: Field<ObservationId?>) =
       OBSERVATION_PLOTS.OBSERVATION_ID.eq(observationIdField)
           .and(
               OBSERVATION_PLOTS.monitoringPlotHistories.substratumHistories.STRATUM_HISTORY_ID.`in`(
-                  stratumHistorySelect
-              )
+                  stratumHistorySelect,
+              ),
           )
 
   override fun latestPlotResultsCondition(
@@ -347,22 +347,22 @@ class ObservationResultsStratum(
       observationIdField: Field<ObservationId?>,
   ) =
       plotResults.monitoringPlotHistories.substratumHistories.STRATUM_HISTORY_ID.`in`(
-              stratumHistorySelect
+              stratumHistorySelect,
           )
           .and(
               plotResults.OBSERVATION_ID.eq(
                   latestObservationForSubstratumField(
                       observationIdField,
                       plotResults.monitoringPlotHistories.substratumHistories.SUBSTRATUM_ID,
-                  )
-              )
+                  ),
+              ),
           )
 
   override fun tempStratumCondition(tempStratumTable: ObservationPlots) =
       STRATUM_T0_TEMP_DENSITIES.STRATUM_ID.`in`(
           DSL.select(STRATUM_HISTORIES.STRATUM_ID)
               .from(STRATUM_HISTORIES)
-              .where(STRATUM_HISTORIES.ID.eq(OBSERVATION_STRATUM_RESULTS.STRATUM_HISTORY_ID))
+              .where(STRATUM_HISTORIES.ID.eq(OBSERVATION_STRATUM_RESULTS.STRATUM_HISTORY_ID)),
       )
 
   override fun t0DensityCondition(permPlotsTable: ObservationPlots) =
@@ -371,28 +371,28 @@ class ObservationResultsStratum(
               .from(SUBSTRATUM_HISTORIES)
               .where(
                   SUBSTRATUM_HISTORIES.STRATUM_HISTORY_ID.eq(
-                      OBSERVATION_STRATUM_RESULTS.STRATUM_HISTORY_ID
-                  )
-              )
+                      OBSERVATION_STRATUM_RESULTS.STRATUM_HISTORY_ID,
+                  ),
+              ),
       )
 
   override fun survivalRateAreaValue(
-      observationIdField: Field<ObservationId?>
+      observationIdField: Field<ObservationId?>,
   ): Field<BigDecimal?> =
       DSL.field(
           DSL.select(DSL.sum(SUBSTRATUM_HISTORIES.AREA_HA))
               .from(SUBSTRATUM_HISTORIES)
               .where(
                   SUBSTRATUM_HISTORIES.STRATUM_HISTORY_ID.eq(
-                      OBSERVATION_STRATUM_RESULTS.STRATUM_HISTORY_ID
-                  )
+                      OBSERVATION_STRATUM_RESULTS.STRATUM_HISTORY_ID,
+                  ),
               )
               .and(
                   substratumObservedAtOrBefore(
                       SUBSTRATUM_HISTORIES.SUBSTRATUM_ID,
                       observationIdField,
-                  )
-              )
+                  ),
+              ),
       )
 }
 
@@ -427,7 +427,7 @@ class ObservationResultsSite(
 
   private fun latestStratumResultsCondition(observationIdField: Field<ObservationId?>): Condition =
       STRATUM_HISTORIES.PLANTING_SITE_HISTORY_ID.eq(
-              OBSERVATION_SITE_RESULTS.PLANTING_SITE_HISTORY_ID
+              OBSERVATION_SITE_RESULTS.PLANTING_SITE_HISTORY_ID,
           )
           .and(
               OBSERVATION_STRATUM_RESULTS.OBSERVATION_ID.eq(
@@ -435,18 +435,18 @@ class ObservationResultsSite(
                       observationIdField,
                       STRATUM_HISTORIES.ID,
                       STRATUM_HISTORIES.STRATUM_ID,
-                  )
-              )
+                  ),
+              ),
           )
 
   override fun anyChildHasNullSurvivalRateCondition(
-      observationIdField: Field<ObservationId?>
+      observationIdField: Field<ObservationId?>,
   ): Condition =
       DSL.exists(
           DSL.selectOne()
               .from(latestStratumResults)
               .where(latestStratumResultsCondition(observationIdField))
-              .and(OBSERVATION_STRATUM_RESULTS.SURVIVAL_RATE.isNull)
+              .and(OBSERVATION_STRATUM_RESULTS.SURVIVAL_RATE.isNull),
       )
 
   /**
@@ -467,19 +467,19 @@ class ObservationResultsSite(
             DSL.select(
                     DSL.sum(
                             OBSERVATION_STRATUM_RESULTS.SURVIVAL_RATE_AREA.mul(
-                                OBSERVATION_STRATUM_RESULTS.SURVIVAL_RATE
-                            )
+                                OBSERVATION_STRATUM_RESULTS.SURVIVAL_RATE,
+                            ),
                         )
                         .div(
                             DSL.nullif(
                                 DSL.sum(OBSERVATION_STRATUM_RESULTS.SURVIVAL_RATE_AREA),
                                 BigDecimal.ZERO,
-                            )
-                        )
+                            ),
+                        ),
                 )
                 .from(latestStratumResults)
                 .where(latestStratumResultsCondition(observationIdField))
-                .and(OBSERVATION_STRATUM_RESULTS.SURVIVAL_RATE.isNotNull)
+                .and(OBSERVATION_STRATUM_RESULTS.SURVIVAL_RATE.isNotNull),
         )
 
     return DSL.case_()
@@ -507,8 +507,8 @@ class ObservationResultsSite(
                   latestObservationForSubstratumField(
                       observationIdField,
                       plotResults.monitoringPlotHistories.substratumHistories.SUBSTRATUM_ID,
-                  )
-              )
+                  ),
+              ),
           )
 
   override fun tempStratumCondition(tempStratumTable: ObservationPlots) =
@@ -518,13 +518,13 @@ class ObservationResultsSite(
       PLOT_T0_DENSITIES.monitoringPlots.PLANTING_SITE_ID.eq(siteSelect)
 
   override fun survivalRateAreaValue(
-      observationIdField: Field<ObservationId?>
+      observationIdField: Field<ObservationId?>,
   ): Field<BigDecimal?> =
       DSL.field(
           DSL.select(DSL.sum(OBSERVATION_STRATUM_RESULTS.SURVIVAL_RATE_AREA))
               .from(latestStratumResults)
               .where(latestStratumResultsCondition(observationIdField))
-              .and(OBSERVATION_STRATUM_RESULTS.SURVIVAL_RATE.isNotNull)
+              .and(OBSERVATION_STRATUM_RESULTS.SURVIVAL_RATE.isNotNull),
       )
 }
 
@@ -547,7 +547,7 @@ object ObservationResultsPlotRow :
 
   override val observedTotalsPlantingSiteTempCondition =
       OBSERVATION_PLOT_RESULTS.monitoringPlots.plantingSites.SURVIVAL_RATE_INCLUDES_TEMP_PLOTS.eq(
-          true
+          true,
       )
 
   override val observedTotalsScopeField = OBSERVATION_PLOT_RESULTS.MONITORING_PLOT_ID

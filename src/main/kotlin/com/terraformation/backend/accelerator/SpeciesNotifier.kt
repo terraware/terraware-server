@@ -23,7 +23,7 @@ class SpeciesNotifier(
             deliverableId = event.deliverableId,
             projectId = event.participantProjectSpecies.projectId,
             speciesId = event.participantProjectSpecies.speciesId,
-        )
+        ),
     )
   }
 
@@ -43,7 +43,7 @@ class SpeciesNotifier(
                 deliverableSubmission.deliverableId,
                 event.projectId,
                 event.newParticipantProjectSpecies.speciesId,
-            )
+            ),
         )
       }
     }

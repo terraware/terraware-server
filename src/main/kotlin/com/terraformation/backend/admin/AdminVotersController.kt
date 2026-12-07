@@ -55,8 +55,8 @@ class AdminVotersController(
         userStore
             .fetchManyById(
                 defaultVoters.union(
-                    projectVoters.values.reduce { acc, userIds -> acc.union(userIds) }
-                )
+                    projectVoters.values.reduce { acc, userIds -> acc.union(userIds) },
+                ),
             )
             .associateBy { it.userId }
 

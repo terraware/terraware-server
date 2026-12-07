@@ -40,7 +40,7 @@ class PlantingSiteSpeciesTargetsController(
     val models = plantingSiteSpeciesTargetStore.fetchByPlantingSiteId(plantingSiteId)
 
     return ListPlantingSiteSpeciesTargetsResponsePayload(
-        models.map { PlantingSiteSpeciesTargetPayload(it) }
+        models.map { PlantingSiteSpeciesTargetPayload(it) },
     )
   }
 
@@ -91,7 +91,7 @@ data class PlantingSiteSpeciesTargetPayload(
     val targetPlants: Long?,
 ) {
   constructor(
-      model: PlantingSiteSpeciesTargetModel
+      model: PlantingSiteSpeciesTargetModel,
   ) : this(
       speciesId = model.speciesId,
       stratumIds = model.stratumIds,
@@ -103,7 +103,7 @@ data class UpdatePlantingSiteSpeciesTargetRequestPayload(
     @Schema(
         description =
             "Strata of the planting site where the species is targeted for planting. There is no " +
-                "target number of plants at the stratum level."
+                "target number of plants at the stratum level.",
     )
     val stratumIds: Set<StratumId> = emptySet(),
     @Min(0)
@@ -119,5 +119,5 @@ data class UpdatePlantingSiteSpeciesTargetRequestPayload(
 }
 
 data class ListPlantingSiteSpeciesTargetsResponsePayload(
-    val targets: List<PlantingSiteSpeciesTargetPayload>
+    val targets: List<PlantingSiteSpeciesTargetPayload>,
 ) : SuccessResponsePayload

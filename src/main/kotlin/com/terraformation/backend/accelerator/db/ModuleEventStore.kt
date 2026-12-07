@@ -53,7 +53,7 @@ class ModuleEventStore(
                   DSL.selectOne()
                       .from(EVENT_PROJECTS)
                       .where(EVENT_PROJECTS.PROJECT_ID.eq(it))
-                      .and(EVENT_PROJECTS.EVENT_ID.eq(EVENTS.ID))
+                      .and(EVENT_PROJECTS.EVENT_ID.eq(EVENTS.ID)),
               )
             },
             moduleId?.let { EVENTS.MODULE_ID.eq(it) },

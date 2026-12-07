@@ -137,7 +137,7 @@ internal class FacilityStoreTest : DatabaseTest(), RunsAsUser {
     val subLocationId = insertSubLocation()
     val accessionId =
         insertAccession(
-            AccessionsRow(stateId = AccessionState.UsedUp, subLocationId = subLocationId)
+            AccessionsRow(stateId = AccessionState.UsedUp, subLocationId = subLocationId),
         )
 
     store.deleteSubLocation(subLocationId)
@@ -234,7 +234,11 @@ internal class FacilityStoreTest : DatabaseTest(), RunsAsUser {
 
     val initial = facilitiesDao.fetchOneById(facilityId)!!
     facilitiesDao.update(
-        initial.copy(lastTimeseriesTime = null, idleAfterTime = null, idleSinceTime = Instant.EPOCH)
+        initial.copy(
+            lastTimeseriesTime = null,
+            idleAfterTime = null,
+            idleSinceTime = Instant.EPOCH,
+        ),
     )
 
     val expected =
@@ -273,7 +277,7 @@ internal class FacilityStoreTest : DatabaseTest(), RunsAsUser {
 
     val initial = facilitiesDao.fetchOneById(facilityId)!!
     facilitiesDao.update(
-        initial.copy(lastTimeseriesTime = Instant.EPOCH, idleAfterTime = clock.instant())
+        initial.copy(lastTimeseriesTime = Instant.EPOCH, idleAfterTime = clock.instant()),
     )
 
     store.withIdleFacilities {}
@@ -287,7 +291,7 @@ internal class FacilityStoreTest : DatabaseTest(), RunsAsUser {
 
     val initial = facilitiesDao.fetchOneById(facilityId)!!
     facilitiesDao.update(
-        initial.copy(lastTimeseriesTime = Instant.EPOCH, idleAfterTime = clock.instant())
+        initial.copy(lastTimeseriesTime = Instant.EPOCH, idleAfterTime = clock.instant()),
     )
 
     try {
@@ -311,7 +315,7 @@ internal class FacilityStoreTest : DatabaseTest(), RunsAsUser {
                 name = "Test",
                 organizationId = organizationId,
                 type = FacilityType.SeedBank,
-            )
+            ),
         )
 
     val expected =
@@ -338,7 +342,7 @@ internal class FacilityStoreTest : DatabaseTest(), RunsAsUser {
                 organizationId = organizationId,
                 subLocationNames = setOf("SL1", "SL2"),
                 type = FacilityType.SeedBank,
-            )
+            ),
         )
     val subLocations = store.fetchSubLocations(model.id)
 
@@ -374,7 +378,7 @@ internal class FacilityStoreTest : DatabaseTest(), RunsAsUser {
                 organizationId = organizationId,
                 subLocationNames = emptySet(),
                 type = FacilityType.SeedBank,
-            )
+            ),
         )
     val subLocations = store.fetchSubLocations(model.id)
 
@@ -390,7 +394,7 @@ internal class FacilityStoreTest : DatabaseTest(), RunsAsUser {
                 organizationId = organizationId,
                 subLocationNames = emptySet(),
                 type = FacilityType.Desalination,
-            )
+            ),
         )
     val subLocations = store.fetchSubLocations(model.id)
 
@@ -414,7 +418,7 @@ internal class FacilityStoreTest : DatabaseTest(), RunsAsUser {
                 subLocationNames = emptySet(),
                 timeZone = timeZone,
                 type = FacilityType.SeedBank,
-            )
+            ),
         )
 
     val expected =
@@ -460,7 +464,7 @@ internal class FacilityStoreTest : DatabaseTest(), RunsAsUser {
                 name = "Test",
                 organizationId = organizationId,
                 type = FacilityType.Nursery,
-            )
+            ),
         )
 
     assertEquals(3, facilitiesDao.fetchOneById(model.id)?.facilityNumber, "Facility number")
@@ -469,7 +473,7 @@ internal class FacilityStoreTest : DatabaseTest(), RunsAsUser {
   @Test
   fun `create uses organization time zone if facility time zone not set`() {
     organizationsDao.update(
-        organizationsDao.fetchOneById(organizationId)!!.copy(timeZone = timeZone)
+        organizationsDao.fetchOneById(organizationId)!!.copy(timeZone = timeZone),
     )
 
     val model =
@@ -478,7 +482,7 @@ internal class FacilityStoreTest : DatabaseTest(), RunsAsUser {
                 name = "Test",
                 organizationId = organizationId,
                 type = FacilityType.Nursery,
-            )
+            ),
         )
 
     assertNull(model.timeZone, "Facility time zone should be null")
@@ -496,7 +500,7 @@ internal class FacilityStoreTest : DatabaseTest(), RunsAsUser {
                 name = "Test",
                 organizationId = organizationId,
                 type = FacilityType.Nursery,
-            )
+            ),
         )
 
     assertNull(model.timeZone, "Facility time zone should be null")
@@ -517,7 +521,7 @@ internal class FacilityStoreTest : DatabaseTest(), RunsAsUser {
               name = "Test",
               organizationId = organizationId,
               type = FacilityType.SeedBank,
-          )
+          ),
       )
     }
   }
@@ -544,7 +548,7 @@ internal class FacilityStoreTest : DatabaseTest(), RunsAsUser {
                 subLocationNames = emptySet(),
                 timeZone = timeZone,
                 type = FacilityType.Nursery,
-            )
+            ),
         )
 
     clock.instant = Instant.ofEpochSecond(5)
@@ -609,7 +613,7 @@ internal class FacilityStoreTest : DatabaseTest(), RunsAsUser {
   fun `update uses organization time zone if facility time zone is cleared`() {
     val orgTimeZone = ZoneId.of("Asia/Calcutta")
     organizationsDao.update(
-        organizationsDao.fetchOneById(organizationId)!!.copy(timeZone = orgTimeZone)
+        organizationsDao.fetchOneById(organizationId)!!.copy(timeZone = orgTimeZone),
     )
 
     store.update(store.fetchOneById(facilityId).copy(timeZone = null))

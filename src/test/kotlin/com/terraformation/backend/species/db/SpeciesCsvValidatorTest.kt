@@ -67,7 +67,7 @@ internal class SpeciesCsvValidatorTest {
                       position = 1,
                       typeId = type,
                       uploadId = uploadId,
-                  )
+                  ),
               ),
       )
     }
@@ -111,7 +111,7 @@ internal class SpeciesCsvValidatorTest {
                 "Name-name Name-name-name",
                 "Name–name Name–name–name", // en-dashes are converted to hyphens
                 "Name—name Name—name—name", // em-dashes are converted to hyphens
-            ]
+            ],
     )
     fun `valid name formats are accepted`(scientificName: String) {
       assertValidationResults(csvWithScientificName(scientificName))
@@ -163,7 +163,7 @@ internal class SpeciesCsvValidatorTest {
                       typeId = DuplicateValue,
                       uploadId = uploadId,
                       value = "Renamed d (Initial d)",
-                  )
+                  ),
               ),
       )
     }
@@ -185,7 +185,7 @@ internal class SpeciesCsvValidatorTest {
                         typeId = MalformedValue,
                         uploadId = uploadId,
                         value = "Bogus",
-                    )
+                    ),
                 ),
         )
       }
@@ -212,7 +212,7 @@ internal class SpeciesCsvValidatorTest {
                       typeId = type,
                       uploadId = uploadId,
                       value = value,
-                  )
+                  ),
               ),
       )
     }
@@ -261,7 +261,7 @@ internal class SpeciesCsvValidatorTest {
                       typeId = type,
                       uploadId = uploadId,
                       value = value,
-                  )
+                  ),
               ),
       )
     }

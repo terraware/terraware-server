@@ -88,7 +88,7 @@ class ObservationStoreUpdateObservedPlotCoordinatesTest : BaseObservationStoreTe
                 plantingSiteId = inserted.plantingSiteId,
                 position = ObservationPlotPosition.SouthwestCorner,
             ),
-        )
+        ),
     )
   }
 }

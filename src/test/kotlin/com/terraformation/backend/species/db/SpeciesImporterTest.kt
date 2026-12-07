@@ -231,8 +231,8 @@ internal class SpeciesImporterTest : DatabaseTest(), RunsAsUser {
                 field = "Scientific Name",
                 message = messages.speciesCsvScientificNameExists(),
                 value = "Existing name",
-            )
-        )
+            ),
+        ),
     )
   }
 
@@ -262,8 +262,8 @@ internal class SpeciesImporterTest : DatabaseTest(), RunsAsUser {
                 field = "Scientific Name",
                 message = messages.speciesCsvScientificNameExists(),
                 value = "Corrected name (Initial name)",
-            )
-        )
+            ),
+        ),
     )
   }
 
@@ -308,8 +308,8 @@ internal class SpeciesImporterTest : DatabaseTest(), RunsAsUser {
                 position = 1,
                 field = null,
                 message = messages.csvBadHeader(),
-            )
-        )
+            ),
+        ),
     )
   }
 
@@ -337,7 +337,7 @@ internal class SpeciesImporterTest : DatabaseTest(), RunsAsUser {
         sizedInputStream(
             "$header\nNew—name a–b," + // note the dash types in the scientific name
                 "Common,Family,NT,false,\"Shrub\nHerb\",Recalcitrant,\"Tundra \r\n Mangroves \r\n\"," +
-                "Native,\"Pioneer\nMature\",Eco role,Local uses,\"Wildling harvest\nOther\",Facts\n"
+                "Native,\"Pioneer\nMature\",Eco role,Local uses,\"Wildling harvest\nOther\",Facts\n",
         )
     val uploadId =
         insertUpload(
@@ -352,7 +352,7 @@ internal class SpeciesImporterTest : DatabaseTest(), RunsAsUser {
     val newSpeciesId = speciesDao.findAll().map { it.id!! }.maxOf { it }
 
     eventPublisher.assertExactEventsPublished(
-        listOf(SpeciesImportedEvent(alreadyExisted = false, speciesId = newSpeciesId))
+        listOf(SpeciesImportedEvent(alreadyExisted = false, speciesId = newSpeciesId)),
     )
 
     assertTableEquals(
@@ -386,28 +386,28 @@ internal class SpeciesImporterTest : DatabaseTest(), RunsAsUser {
                 scientificName = "New-name a-b", // dashes replaced by hyphens
                 seedStorageBehaviorId = SeedStorageBehavior.Recalcitrant,
             ),
-        )
+        ),
     )
 
     assertTableEquals(
         setOf(
             SpeciesEcosystemTypesRecord(newSpeciesId, EcosystemType.Tundra),
             SpeciesEcosystemTypesRecord(newSpeciesId, EcosystemType.Mangroves),
-        )
+        ),
     )
 
     assertTableEquals(
         setOf(
             SpeciesGrowthFormsRecord(newSpeciesId, GrowthForm.Herb),
             SpeciesGrowthFormsRecord(newSpeciesId, GrowthForm.Shrub),
-        )
+        ),
     )
 
     assertTableEquals(
         setOf(
             SpeciesSuccessionalGroupsRecord(newSpeciesId, SuccessionalGroup.Pioneer),
             SpeciesSuccessionalGroupsRecord(newSpeciesId, SuccessionalGroup.Mature),
-        )
+        ),
     )
 
     assertTableEquals(
@@ -420,7 +420,7 @@ internal class SpeciesImporterTest : DatabaseTest(), RunsAsUser {
                 newSpeciesId,
                 PlantMaterialSourcingMethod.WildlingHarvest,
             ),
-        )
+        ),
     )
 
     assertStatus(UploadStatus.Completed)
@@ -445,7 +445,7 @@ internal class SpeciesImporterTest : DatabaseTest(), RunsAsUser {
             "$header\n" +
                 "Existing name,Common,Family,en,false,Shrub,Recalcitrant,Tundra,,,,,,\n" +
                 "Initial name,New common,NewFamily,lc,true,Shrub,Recalcitrant,,Native," +
-                "Mature,Eco,Local,Other,Facts"
+                "Mature,Eco,Local,Other,Facts",
         )
     val uploadId =
         insertUpload(
@@ -510,7 +510,7 @@ internal class SpeciesImporterTest : DatabaseTest(), RunsAsUser {
                 scientificName = "New name",
                 seedStorageBehaviorId = SeedStorageBehavior.Recalcitrant,
             ),
-        )
+        ),
     )
 
     assertTableEquals(SpeciesEcosystemTypesRecord(speciesId1, EcosystemType.Tundra))
@@ -519,11 +519,11 @@ internal class SpeciesImporterTest : DatabaseTest(), RunsAsUser {
         setOf(
             SpeciesGrowthFormsRecord(speciesId1, GrowthForm.Shrub),
             SpeciesGrowthFormsRecord(speciesId2, GrowthForm.Shrub),
-        )
+        ),
     )
 
     assertTableEquals(
-        SpeciesPlantMaterialSourcingMethodsRecord(speciesId2, PlantMaterialSourcingMethod.Other)
+        SpeciesPlantMaterialSourcingMethodsRecord(speciesId2, PlantMaterialSourcingMethod.Other),
     )
 
     assertTableEquals(SpeciesSuccessionalGroupsRecord(speciesId2, SuccessionalGroup.Mature))
@@ -535,7 +535,7 @@ internal class SpeciesImporterTest : DatabaseTest(), RunsAsUser {
   fun `importCsv prefers current name over initial name when updating existing species`() {
     every { fileStore.read(storageUrl) } returns
         sizedInputStream(
-            "$header\nDuplicate name,New common,NewFamily,vu,true,Shrub,Recalcitrant,,,,,,,"
+            "$header\nDuplicate name,New common,NewFamily,vu,true,Shrub,Recalcitrant,,,,,,,",
         )
     val uploadId =
         insertUpload(
@@ -583,7 +583,7 @@ internal class SpeciesImporterTest : DatabaseTest(), RunsAsUser {
                 organizationId = organizationId,
                 scientificName = "Nonduplicate name",
             ),
-        )
+        ),
     )
     assertStatus(UploadStatus.Completed)
   }
@@ -594,7 +594,7 @@ internal class SpeciesImporterTest : DatabaseTest(), RunsAsUser {
         sizedInputStream(
             "$header\n" +
                 "Existing name,Common,Family,EN,false,Shrub,Recalcitrant,Tundra,,,,,,\n" +
-                "Initial name,New common,NewFamily,LC,true,Shrub,Recalcitrant,,,,,,,"
+                "Initial name,New common,NewFamily,LC,true,Shrub,Recalcitrant,,,,,,,",
         )
     val uploadId =
         insertUpload(
@@ -629,7 +629,7 @@ internal class SpeciesImporterTest : DatabaseTest(), RunsAsUser {
         setOf(
             SpeciesImportedEvent(alreadyExisted = true, speciesId = existingSpeciesId),
             SpeciesImportedEvent(alreadyExisted = true, speciesId = renamedSpeciesId),
-        )
+        ),
     )
   }
 
@@ -637,7 +637,7 @@ internal class SpeciesImporterTest : DatabaseTest(), RunsAsUser {
   fun `importCsv updates existing deleted species even if overwrite flag is not set`() {
     every { fileStore.read(storageUrl) } returns
         sizedInputStream(
-            "$header\nExisting name,Common,Family,EN,false,Shrub,Recalcitrant,Tundra,,,,,,\n"
+            "$header\nExisting name,Common,Family,EN,false,Shrub,Recalcitrant,Tundra,,,,,,\n",
         )
     val uploadId =
         insertUpload(
@@ -672,7 +672,7 @@ internal class SpeciesImporterTest : DatabaseTest(), RunsAsUser {
             rare = false,
             scientificName = "Existing name",
             seedStorageBehaviorId = SeedStorageBehavior.Recalcitrant,
-        )
+        ),
     )
 
     assertTableEquals(SpeciesEcosystemTypesRecord(speciesId1, EcosystemType.Tundra))
@@ -682,7 +682,7 @@ internal class SpeciesImporterTest : DatabaseTest(), RunsAsUser {
     assertStatus(UploadStatus.Completed)
 
     eventPublisher.assertEventPublished(
-        SpeciesImportedEvent(alreadyExisted = false, speciesId = speciesId1)
+        SpeciesImportedEvent(alreadyExisted = false, speciesId = speciesId1),
     )
   }
 
@@ -690,7 +690,7 @@ internal class SpeciesImporterTest : DatabaseTest(), RunsAsUser {
   fun `importCsv does not apply renames from deleted species`() {
     every { fileStore.read(storageUrl) } returns
         sizedInputStream(
-            "$header\nInitial name,New common,NewFamily,,true,Shrub,Recalcitrant,,,,,,,"
+            "$header\nInitial name,New common,NewFamily,,true,Shrub,Recalcitrant,,,,,,,",
         )
     val uploadId =
         insertUpload(
@@ -735,7 +735,7 @@ internal class SpeciesImporterTest : DatabaseTest(), RunsAsUser {
                 scientificName = "Initial name",
                 seedStorageBehaviorId = SeedStorageBehavior.Recalcitrant,
             ),
-        )
+        ),
     )
 
     assertStatus(UploadStatus.Completed)
@@ -811,7 +811,7 @@ internal class SpeciesImporterTest : DatabaseTest(), RunsAsUser {
         sizedInputStream(
             "$header\n" +
                 "New name,,,EW,$gibberishTrue,$gibberishShrub,$gibberishRecalcitrant," +
-                "$gibberishMangroves,,$gibberishEarlySecondary,,,$gibberishSeedlingPurchase,\n"
+                "$gibberishMangroves,,$gibberishEarlySecondary,,,$gibberishSeedlingPurchase,\n",
         )
     val uploadId =
         insertUpload(
@@ -838,19 +838,19 @@ internal class SpeciesImporterTest : DatabaseTest(), RunsAsUser {
             rare = true,
             scientificName = "New name",
             seedStorageBehaviorId = SeedStorageBehavior.Recalcitrant,
-        )
+        ),
     )
     assertTableEquals(
         SpeciesSuccessionalGroupsRecord(
             speciesId = speciesId,
             successionalGroupId = SuccessionalGroup.EarlySecondary,
-        )
+        ),
     )
     assertTableEquals(
         SpeciesPlantMaterialSourcingMethodsRecord(
             plantMaterialSourcingMethodId = PlantMaterialSourcingMethod.SeedlingPurchase,
             speciesId = speciesId,
-        )
+        ),
     )
   }
 

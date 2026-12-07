@@ -36,7 +36,7 @@ class AdminNurseryRatesController(
               .join(BATCH_STAGE_DETAILS)
               .on(
                   BATCH_STAGE_DETAILS.BATCH_ID.eq(BATCHES.ID)
-                      .and(BATCH_STAGE_DETAILS.STAGE_ID.eq(BatchStage.Germinating))
+                      .and(BATCH_STAGE_DETAILS.STAGE_ID.eq(BatchStage.Germinating)),
               )
               .where(GERMINATION_RATE.isNull.and(BATCH_STAGE_DETAILS.QUANTITY.eq(0)))
               .or(LOSS_RATE.isNull)
@@ -70,7 +70,7 @@ class AdminNurseryRatesController(
                 .join(BATCH_STAGE_DETAILS)
                 .on(
                     BATCH_STAGE_DETAILS.BATCH_ID.eq(BATCHES.ID)
-                        .and(BATCH_STAGE_DETAILS.STAGE_ID.eq(BatchStage.Germinating))
+                        .and(BATCH_STAGE_DETAILS.STAGE_ID.eq(BatchStage.Germinating)),
                 )
                 .where(GERMINATION_RATE.isNull.and(BATCH_STAGE_DETAILS.QUANTITY.eq(0)))
                 .or(LOSS_RATE.isNull)

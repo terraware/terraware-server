@@ -57,7 +57,7 @@ class ImagesController(
               "Maximum desired width in pixels. If neither this nor maxHeight is specified, the " +
                   "full-sized original image will be returned. If this is specified, an image no " +
                   "wider than this will be returned. The image may be narrower than this value " +
-                  "if needed to preserve the aspect ratio of the original."
+                  "if needed to preserve the aspect ratio of the original.",
       )
       maxWidth: Int? = null,
       @RequestParam
@@ -66,7 +66,7 @@ class ImagesController(
               "Maximum desired height in pixels. If neither this nor maxWidth is specified, the " +
                   "full-sized original image will be returned. If this is specified, an image no " +
                   "taller than this will be returned. The image may be shorter than this value " +
-                  "if needed to preserve the aspect ratio of the original."
+                  "if needed to preserve the aspect ratio of the original.",
       )
       maxHeight: Int? = null,
   ): ResponseEntity<InputStreamResource> {

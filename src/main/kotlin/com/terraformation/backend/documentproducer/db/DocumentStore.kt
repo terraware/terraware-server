@@ -46,7 +46,7 @@ class DocumentStore(
 
     if (!documentTemplatesDao.existsById(newDocumentModel.documentTemplateId)) {
       throw IllegalArgumentException(
-          "Document Template ${newDocumentModel.documentTemplateId} does not exist"
+          "Document Template ${newDocumentModel.documentTemplateId} does not exist",
       )
     }
 
@@ -165,7 +165,7 @@ class DocumentStore(
             DSL.select(DSL.min(DOCUMENT_SAVED_VERSIONS.ID))
                 .from(DOCUMENT_SAVED_VERSIONS)
                 .where(DOCUMENT_SAVED_VERSIONS.DOCUMENT_ID.eq(documentId))
-                .and(DOCUMENT_SAVED_VERSIONS.MAX_VARIABLE_VALUE_ID.ge(VARIABLE_VALUES.ID))
+                .and(DOCUMENT_SAVED_VERSIONS.MAX_VARIABLE_VALUE_ID.ge(VARIABLE_VALUES.ID)),
         )
     val nextSavedVersionIdField = subquery.field(DSL.min(DOCUMENT_SAVED_VERSIONS.ID))
 
@@ -252,7 +252,7 @@ class DocumentStore(
           DSL.field(
               DSL.select(DSL.max(ID))
                   .from(DOCUMENT_SAVED_VERSIONS)
-                  .where(DOCUMENT_ID.eq(DOCUMENTS.ID))
+                  .where(DOCUMENT_ID.eq(DOCUMENTS.ID)),
           )
         }
 

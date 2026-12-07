@@ -295,8 +295,8 @@ class StratumModelTest : BaseStratumModelTest() {
                               monitoringPlotModels(
                                   permanentIds = listOf(10, 11, 12, 13),
                                   temporaryIds = listOf(14),
-                              )
-                      )
+                              ),
+                      ),
                   ),
           )
 
@@ -316,7 +316,7 @@ class StratumModelTest : BaseStratumModelTest() {
               plantNumTemporaryPlots = 1,
               substrata =
                   listOf(
-                      substratumModel(plots = listOf(monitoringPlotModel(10, permanentIndex = 2)))
+                      substratumModel(plots = listOf(monitoringPlotModel(10, permanentIndex = 2))),
                   ),
           )
 
@@ -338,8 +338,8 @@ class StratumModelTest : BaseStratumModelTest() {
               substrata =
                   listOf(
                       substratumModel(
-                          plots = monitoringPlotModels(temporaryIds = listOf(10, 11, 12))
-                      )
+                          plots = monitoringPlotModels(temporaryIds = listOf(10, 11, 12)),
+                      ),
                   ),
           )
 
@@ -398,8 +398,8 @@ class StratumModelTest : BaseStratumModelTest() {
                               listOf(
                                   monitoringPlotModel(10),
                                   monitoringPlotModel(11, isAvailable = false),
-                              )
-                      )
+                              ),
+                      ),
                   ),
           )
 
@@ -461,7 +461,7 @@ class StratumModelTest : BaseStratumModelTest() {
                           id = 2,
                           plots =
                               listOf(
-                                  monitoringPlotModel(boundary = substratum2PlotBoundary, id = 20)
+                                  monitoringPlotModel(boundary = substratum2PlotBoundary, id = 20),
                               ),
                       ),
                   ),
@@ -979,7 +979,7 @@ class StratumModelTest : BaseStratumModelTest() {
       assertThat(square!!.intersection(targetArea).area)
           .describedAs(
               "Area of the part of the square that is inside the only region the square should " +
-                  "fit inside"
+                  "fit inside",
           )
           .isGreaterThanOrEqualTo(square.area * 0.999)
     }
@@ -1062,7 +1062,7 @@ class StratumModelTest : BaseStratumModelTest() {
                       substratumModel(
                           boundary = siteBoundary,
                           plots = listOf(existingPlot, unavailablePlot),
-                      )
+                      ),
                   ),
           )
       val expected =
@@ -1124,9 +1124,9 @@ class StratumModelTest : BaseStratumModelTest() {
                                   monitoringPlotModel(
                                       boundary = existingPlotPolygon,
                                       permanentIndex = 1,
-                                  )
+                                  ),
                               ),
-                      )
+                      ),
                   ),
           )
 

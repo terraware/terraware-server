@@ -192,7 +192,7 @@ internal class AccessionModelValidationRulesTest : AccessionModelTest() {
               seedsTested = 1,
               substrate = ViabilityTestSubstrate.Paper,
               testType = ViabilityTestType.Nursery,
-          )
+          ),
       )
     }
   }

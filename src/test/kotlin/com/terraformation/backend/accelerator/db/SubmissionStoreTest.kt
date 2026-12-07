@@ -247,7 +247,7 @@ class SubmissionStoreTest : DatabaseTest(), RunsAsUser {
                   modifiedTime = clock.instant,
                   projectId = projectId,
                   submissionStatusId = SubmissionStatus.NotSubmitted,
-              )
+              ),
           ),
           submissionsDao.findAll(),
       )
@@ -276,7 +276,7 @@ class SubmissionStoreTest : DatabaseTest(), RunsAsUser {
                   modifiedTime = clock.instant,
                   projectId = projectId,
                   submissionStatusId = SubmissionStatus.Completed,
-              )
+              ),
           ),
           submissionsDao.findAll(),
       )
@@ -344,7 +344,7 @@ class SubmissionStoreTest : DatabaseTest(), RunsAsUser {
                   modifiedTime = clock.instant,
                   projectId = projectId,
                   submissionStatusId = SubmissionStatus.InReview,
-              )
+              ),
           ),
           submissionsDao.findAll(),
       )
@@ -383,7 +383,7 @@ class SubmissionStoreTest : DatabaseTest(), RunsAsUser {
                   modifiedTime = clock.instant,
                   projectId = projectId,
                   submissionStatusId = SubmissionStatus.Approved,
-              )
+              ),
           ),
           submissionsDao.findAll(),
       )
@@ -411,7 +411,7 @@ class SubmissionStoreTest : DatabaseTest(), RunsAsUser {
               SubmissionStatus.InReview,
               SubmissionStatus.Rejected,
               submissionId,
-          )
+          ),
       )
     }
 

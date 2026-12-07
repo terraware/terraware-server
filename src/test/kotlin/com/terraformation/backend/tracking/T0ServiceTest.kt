@@ -90,7 +90,7 @@ internal class T0ServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                     otherSitePlotId,
                     densityData = listOf(SpeciesDensityModel(speciesId1, BigDecimal.TEN)),
                 ),
-            )
+            ),
         )
       }
     }
@@ -110,7 +110,7 @@ internal class T0ServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                     otherSitePlotId,
                     densityData = listOf(SpeciesDensityModel(speciesId1, BigDecimal.TEN)),
                 ),
-            )
+            ),
         )
       }
     }
@@ -147,7 +147,7 @@ internal class T0ServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                           SpeciesDensityModel(speciesId2, BigDecimal.valueOf(200)),
                       ),
               ),
-          )
+          ),
       )
 
       assertTableEquals(
@@ -159,7 +159,7 @@ internal class T0ServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                   modifiedBy = user.userId,
                   createdTime = clock.instant(),
                   modifiedTime = clock.instant(),
-              )
+              ),
           ),
           "Should have inserted one observation",
       )
@@ -218,7 +218,7 @@ internal class T0ServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                           ),
                       ),
                   ),
-          )
+          ),
       )
     }
 
@@ -235,7 +235,7 @@ internal class T0ServiceTest : DatabaseTest(), RunsAsDatabaseUser {
           listOf(
               PlotT0DataModel(monitoringPlotId2, observationId = observationId2),
               PlotT0DataModel(monitoringPlotId1, observationId = observationId),
-          )
+          ),
       )
 
       eventPublisher.assertEventsPublished(
@@ -266,7 +266,7 @@ internal class T0ServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                   plantingSiteId = inserted.plantingSiteId,
                   plotNumber = 2L,
               ),
-          )
+          ),
       )
     }
 
@@ -282,7 +282,7 @@ internal class T0ServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                   stratumId1,
                   densityData = listOf(SpeciesDensityModel(speciesId1, BigDecimal.TEN)),
               ),
-          )
+          ),
       )
 
       eventPublisher.assertEventsPublished(
@@ -303,7 +303,7 @@ internal class T0ServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                   stratumId = stratumId2,
                   stratumName = "S2",
               ),
-          )
+          ),
       )
     }
   }
@@ -327,7 +327,7 @@ internal class T0ServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                     otherStratumId,
                     densityData = listOf(SpeciesDensityModel(speciesId1, BigDecimal.TEN)),
                 ),
-            )
+            ),
         )
       }
     }
@@ -348,7 +348,7 @@ internal class T0ServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                     otherStratumId,
                     densityData = listOf(SpeciesDensityModel(speciesId1, BigDecimal.TEN)),
                 ),
-            )
+            ),
         )
       }
     }
@@ -372,7 +372,7 @@ internal class T0ServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                           SpeciesDensityModel(speciesId2, BigDecimal.valueOf(400)),
                       ),
               ),
-          )
+          ),
       )
 
       assertTableEquals(
@@ -424,7 +424,7 @@ internal class T0ServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                           ),
                       ),
                   ),
-          )
+          ),
       )
     }
   }

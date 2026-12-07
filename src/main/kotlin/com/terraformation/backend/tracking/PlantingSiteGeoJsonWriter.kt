@@ -30,7 +30,7 @@ class PlantingSiteGeoJsonWriter(objectMapper: ObjectMapper) {
         geometry.factory.createMultiPolygon(
             Array(geometry.numGeometries) { index ->
               OrientationTransformer.transformCCW(geometry.getGeometryN(index) as Polygon)
-            }
+            },
         )
     oriented.srid = geometry.srid
     return mapOf("type" to "Feature", "geometry" to oriented, "properties" to feature.properties)

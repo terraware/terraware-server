@@ -30,7 +30,7 @@ internal class AccessionStoreWithdrawalTest : AccessionStoreTest() {
             withQuantity.copy(
                 state = AccessionState.Drying,
                 withdrawals = listOf(WithdrawalModel(date = LocalDate.EPOCH, withdrawn = seeds(1))),
-            )
+            ),
         )
 
     assertEquals(AccessionState.UsedUp, updated.state)
@@ -48,7 +48,7 @@ internal class AccessionStoreWithdrawalTest : AccessionStoreTest() {
                       date = LocalDate.EPOCH,
                       purpose = WithdrawalPurpose.Other,
                       withdrawn = seeds(10),
-                  )
+                  ),
               )
             }
 
@@ -87,7 +87,7 @@ internal class AccessionStoreWithdrawalTest : AccessionStoreTest() {
                       date = LocalDate.EPOCH,
                       purpose = WithdrawalPurpose.Other,
                       withdrawn = kilograms(500),
-                  )
+                  ),
               )
             }
 
@@ -108,14 +108,14 @@ internal class AccessionStoreWithdrawalTest : AccessionStoreTest() {
                       date = LocalDate.EPOCH,
                       purpose = WithdrawalPurpose.Other,
                       withdrawn = grams(13),
-                  )
+                  ),
               )
               .addWithdrawal(
                   WithdrawalModel(
                       date = LocalDate.EPOCH,
                       purpose = WithdrawalPurpose.Nursery,
                       withdrawn = seeds(20),
-                  )
+                  ),
               )
         }
 
@@ -161,7 +161,7 @@ internal class AccessionStoreWithdrawalTest : AccessionStoreTest() {
                 remaining = grams(100),
                 subsetCount = 10,
                 subsetWeightQuantity = grams(1),
-            )
+            ),
     )
 
     val withdrawal = store.fetchOneById(accessionId).withdrawals.single()

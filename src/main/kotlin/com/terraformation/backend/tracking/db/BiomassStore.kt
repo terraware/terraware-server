@@ -130,7 +130,7 @@ class BiomassStore(
               .and(MONITORING_PLOT_ID.eq(plotId))
               .fetchOne()
               ?: throw IllegalStateException(
-                  "Plot $plotId is not part of observation $observationId"
+                  "Plot $plotId is not part of observation $observationId",
               )
         }
 
@@ -193,7 +193,7 @@ class BiomassStore(
               tide = observationBiomassDetailsRecord.tideId,
               tideTime = observationBiomassDetailsRecord.tideTime,
               waterDepthCm = observationBiomassDetailsRecord.waterDepthCm,
-          )
+          ),
       )
 
       model.species.forEach { speciesModel ->
@@ -204,7 +204,7 @@ class BiomassStore(
                   .where(OBSERVATION_ID.eq(observationId))
                   .and(
                       speciesModel.speciesId?.let { SPECIES_ID.eq(it) }
-                          ?: SCIENTIFIC_NAME.eq(speciesModel.scientificName)
+                          ?: SCIENTIFIC_NAME.eq(speciesModel.scientificName),
                   )
                   .fetchOne()
             }
@@ -236,7 +236,7 @@ class BiomassStore(
                   scientificName = speciesModel.scientificName,
                   speciesId = speciesModel.speciesId,
                   speciesName = getBiomassSpeciesName(record.speciesId, record.scientificName),
-              )
+              ),
           )
         }
       }
@@ -293,7 +293,7 @@ class BiomassStore(
                 organizationId = organizationId,
                 plantingSiteId = plantingSiteId,
                 position = position,
-            )
+            ),
         )
       }
 
@@ -308,7 +308,7 @@ class BiomassStore(
                       biomassSpeciesIdsBySpeciesIdentifiers[
                           BiomassSpeciesKey(it.speciesId, it.speciesName)]
                           ?: throw IllegalArgumentException(
-                              "Biomass species ${it.speciesName ?: "#${it.speciesId}"} not found."
+                              "Biomass species ${it.speciesName ?: "#${it.speciesId}"} not found.",
                           ),
                   abundanceCount = it.abundanceCount,
               )
@@ -325,7 +325,7 @@ class BiomassStore(
                         biomassSpeciesIdsBySpeciesIdentifiers[
                             BiomassSpeciesKey(treeModel.speciesId, treeModel.speciesName)]
                             ?: throw IllegalArgumentException(
-                                "Biomass species ${treeModel.speciesName ?: "#${treeModel.speciesId}"} not found."
+                                "Biomass species ${treeModel.speciesName ?: "#${treeModel.speciesId}"} not found.",
                             ),
                     treeNumber = treeModel.treeNumber,
                     trunkNumber = treeModel.trunkNumber,
@@ -393,7 +393,7 @@ class BiomassStore(
                 treeGrowthForm = treeModel.treeGrowthForm,
                 treeNumber = treeModel.treeNumber,
                 trunkNumber = treeModel.trunkNumber,
-            )
+            ),
         )
       }
     }
@@ -436,7 +436,7 @@ class BiomassStore(
               .from(OBSERVATION_BIOMASS_DETAILS)
               .where(
                   OBSERVATION_BIOMASS_DETAILS.OBSERVATION_ID.eq(observationId)
-                      .and(OBSERVATION_BIOMASS_DETAILS.MONITORING_PLOT_ID.eq(monitoringPlotId))
+                      .and(OBSERVATION_BIOMASS_DETAILS.MONITORING_PLOT_ID.eq(monitoringPlotId)),
               )
               .fetchOne()
               ?.value1() ?: throw ObservationPlotNotFoundException(observationId, monitoringPlotId)
@@ -457,7 +457,7 @@ class BiomassStore(
           .set(OBSERVATION_BIOMASS_DETAILS.NEXT_TREE_NUMBER, treeNumber + 1)
           .where(
               OBSERVATION_BIOMASS_DETAILS.OBSERVATION_ID.eq(observationId)
-                  .and(OBSERVATION_BIOMASS_DETAILS.MONITORING_PLOT_ID.eq(monitoringPlotId))
+                  .and(OBSERVATION_BIOMASS_DETAILS.MONITORING_PLOT_ID.eq(monitoringPlotId)),
           )
           .execute()
 
@@ -508,7 +508,7 @@ class BiomassStore(
               treeGrowthForm = newTree.treeGrowthForm,
               treeNumber = newTree.treeNumber,
               trunkNumber = newTree.trunkNumber,
-          )
+          ),
       )
     }
   }
@@ -531,7 +531,7 @@ class BiomassStore(
     if (otherBiomassSpeciesId == null) {
       log.warn(
           "Biomass observation $observationId does not contain species name $otherSpeciesName; " +
-              "merge is a no-op"
+              "merge is a no-op",
       )
       return
     }
@@ -582,7 +582,7 @@ class BiomassStore(
                   .from(quadratSpeciesTable2)
                   .where(quadratSpeciesTable2.BIOMASS_SPECIES_ID.eq(targetBiomassSpeciesId))
                   .and(quadratSpeciesTable2.POSITION_ID.eq(POSITION_ID))
-                  .and(quadratSpeciesTable2.MONITORING_PLOT_ID.eq(MONITORING_PLOT_ID))
+                  .and(quadratSpeciesTable2.MONITORING_PLOT_ID.eq(MONITORING_PLOT_ID)),
           )
           .execute()
 
@@ -596,11 +596,11 @@ class BiomassStore(
                           DSL.select(quadratSpeciesTable2.ABUNDANCE_COUNT)
                               .from(quadratSpeciesTable2)
                               .where(
-                                  quadratSpeciesTable2.BIOMASS_SPECIES_ID.eq(otherBiomassSpeciesId)
+                                  quadratSpeciesTable2.BIOMASS_SPECIES_ID.eq(otherBiomassSpeciesId),
                               )
                               .and(quadratSpeciesTable2.POSITION_ID.eq(POSITION_ID))
-                              .and(quadratSpeciesTable2.MONITORING_PLOT_ID.eq(MONITORING_PLOT_ID))
-                      )
+                              .and(quadratSpeciesTable2.MONITORING_PLOT_ID.eq(MONITORING_PLOT_ID)),
+                      ),
                   ),
                   DSL.value(25),
               ),
@@ -611,7 +611,7 @@ class BiomassStore(
                   .from(quadratSpeciesTable2)
                   .where(quadratSpeciesTable2.BIOMASS_SPECIES_ID.eq(otherBiomassSpeciesId))
                   .and(quadratSpeciesTable2.POSITION_ID.eq(POSITION_ID))
-                  .and(quadratSpeciesTable2.MONITORING_PLOT_ID.eq(MONITORING_PLOT_ID))
+                  .and(quadratSpeciesTable2.MONITORING_PLOT_ID.eq(MONITORING_PLOT_ID)),
           )
           .execute()
     }
@@ -657,7 +657,7 @@ class BiomassStore(
                   .from(additionalSpeciesTable2)
                   .where(additionalSpeciesTable2.BIOMASS_SPECIES_ID.eq(targetBiomassSpeciesId))
                   .and(additionalSpeciesTable2.OBSERVATION_ID.eq(OBSERVATION_ID))
-                  .and(additionalSpeciesTable2.MONITORING_PLOT_ID.eq(MONITORING_PLOT_ID))
+                  .and(additionalSpeciesTable2.MONITORING_PLOT_ID.eq(MONITORING_PLOT_ID)),
           )
           .execute()
 
@@ -675,7 +675,7 @@ class BiomassStore(
                           .from(RECORDED_TREES)
                           .where(RECORDED_TREES.BIOMASS_SPECIES_ID.eq(BIOMASS_SPECIES_ID))
                           .and(RECORDED_TREES.OBSERVATION_ID.eq(OBSERVATION_ID))
-                          .and(RECORDED_TREES.MONITORING_PLOT_ID.eq(MONITORING_PLOT_ID))
+                          .and(RECORDED_TREES.MONITORING_PLOT_ID.eq(MONITORING_PLOT_ID)),
                   )
                   .or(
                       DSL.exists(
@@ -683,21 +683,21 @@ class BiomassStore(
                               .from(OBSERVATION_BIOMASS_QUADRAT_SPECIES)
                               .where(
                                   OBSERVATION_BIOMASS_QUADRAT_SPECIES.BIOMASS_SPECIES_ID.eq(
-                                      BIOMASS_SPECIES_ID
-                                  )
+                                      BIOMASS_SPECIES_ID,
+                                  ),
                               )
                               .and(
                                   OBSERVATION_BIOMASS_QUADRAT_SPECIES.OBSERVATION_ID.eq(
-                                      OBSERVATION_ID
-                                  )
+                                      OBSERVATION_ID,
+                                  ),
                               )
                               .and(
                                   OBSERVATION_BIOMASS_QUADRAT_SPECIES.MONITORING_PLOT_ID.eq(
-                                      MONITORING_PLOT_ID
-                                  )
-                              )
-                      )
-                  )
+                                      MONITORING_PLOT_ID,
+                                  ),
+                              ),
+                      ),
+                  ),
           )
           .execute()
     }
@@ -778,7 +778,7 @@ class BiomassStore(
                   observationId = observationId,
                   organizationId = organizationId,
                   plantingSiteId = plantingSiteId,
-              )
+              ),
           )
         }
       }
@@ -844,7 +844,7 @@ class BiomassStore(
                         biomassSpeciesRecord[OBSERVATION_BIOMASS_SPECIES.SPECIES_ID],
                         biomassSpeciesRecord[OBSERVATION_BIOMASS_SPECIES.SCIENTIFIC_NAME],
                     ),
-            )
+            ),
         )
       }
     }
@@ -903,11 +903,13 @@ class BiomassStore(
                     OBSERVATION_BIOMASS_ADDITIONAL_SPECIES.OBSERVATION_ID.eq(observationId)
                         .and(
                             OBSERVATION_BIOMASS_ADDITIONAL_SPECIES.MONITORING_PLOT_ID.eq(
-                                monitoringPlotId
-                            )
+                                monitoringPlotId,
+                            ),
                         )
                         .and(
-                            OBSERVATION_BIOMASS_ADDITIONAL_SPECIES.BIOMASS_SPECIES_ID.eq(existingId)
+                            OBSERVATION_BIOMASS_ADDITIONAL_SPECIES.BIOMASS_SPECIES_ID.eq(
+                                existingId,
+                            ),
                         ),
                 )
             val isMeasuredInPlot =
@@ -922,13 +924,13 @@ class BiomassStore(
                         OBSERVATION_BIOMASS_QUADRAT_SPECIES.OBSERVATION_ID.eq(observationId)
                             .and(
                                 OBSERVATION_BIOMASS_QUADRAT_SPECIES.MONITORING_PLOT_ID.eq(
-                                    monitoringPlotId
-                                )
+                                    monitoringPlotId,
+                                ),
                             )
                             .and(
                                 OBSERVATION_BIOMASS_QUADRAT_SPECIES.BIOMASS_SPECIES_ID.eq(
-                                    existingId
-                                )
+                                    existingId,
+                                ),
                             ),
                     )
             if (isAdditionalInPlot || isMeasuredInPlot) {
@@ -958,7 +960,7 @@ class BiomassStore(
                       ?: throw ObservationNotFoundException(observationId),
               speciesId = speciesId,
               speciesName = getBiomassSpeciesName(speciesId, scientificName),
-          )
+          ),
       )
     }
   }
@@ -994,7 +996,7 @@ class BiomassStore(
           )
       if (hasRecordedTreesInPlot || hasQuadratSpeciesInPlot) {
         throw IllegalArgumentException(
-            "Biomass species is still referenced by trees or quadrat entries"
+            "Biomass species is still referenced by trees or quadrat entries",
         )
       }
 
@@ -1023,7 +1025,7 @@ class BiomassStore(
                 speciesId = biomassSpecies.speciesId,
                 speciesName =
                     getBiomassSpeciesName(biomassSpecies.speciesId, biomassSpecies.scientificName),
-            )
+            ),
         )
       }
 
@@ -1102,7 +1104,7 @@ class BiomassStore(
                     organizationId,
                     plantingSiteId,
                     position,
-                )
+                ),
             )
           } else {
             dslContext
@@ -1122,7 +1124,7 @@ class BiomassStore(
                     organizationId,
                     plantingSiteId,
                     position,
-                )
+                ),
             )
           }
         }
@@ -1201,7 +1203,7 @@ class BiomassStore(
                         biomassSpeciesRecord[OBSERVATION_BIOMASS_SPECIES.SPECIES_ID],
                         biomassSpeciesRecord[OBSERVATION_BIOMASS_SPECIES.SCIENTIFIC_NAME],
                     ),
-            )
+            ),
         )
       }
     }
@@ -1280,7 +1282,7 @@ class BiomassStore(
                 organizationId = organizationId,
                 plantingSiteId = observation.plantingSiteId,
                 position = position,
-            )
+            ),
         )
       }
 
@@ -1316,7 +1318,7 @@ class BiomassStore(
               position = position,
               speciesId = speciesId,
               speciesName = getBiomassSpeciesName(speciesId, scientificName),
-          )
+          ),
       )
     }
   }
@@ -1377,7 +1379,7 @@ class BiomassStore(
                       biomassSpecies[OBSERVATION_BIOMASS_SPECIES.SPECIES_ID],
                       biomassSpecies[OBSERVATION_BIOMASS_SPECIES.SCIENTIFIC_NAME],
                   ),
-          )
+          ),
       )
 
       deleteBiomassSpeciesIfUnreferenced(biomassSpeciesId, monitoringPlotId)
@@ -1444,7 +1446,7 @@ class BiomassStore(
                   organizationId = organizationId,
                   plantingSiteId = observation.plantingSiteId,
                   recordedTreeId = recordedTreeId,
-              )
+              ),
           )
         }
       }
@@ -1534,7 +1536,7 @@ class BiomassStore(
                 organizationId = organizationId,
                 plantingSiteId = observation.plantingSiteId,
                 recordedTreeId = id,
-            )
+            ),
         )
       }
 
@@ -1567,7 +1569,7 @@ class BiomassStore(
               .where(OBSERVATION_BIOMASS_SPECIES.ID.eq(recordedTree.biomassSpeciesId))
               .fetchOne()
               ?: throw IllegalStateException(
-                  "Biomass species ${recordedTree.biomassSpeciesId} not found"
+                  "Biomass species ${recordedTree.biomassSpeciesId} not found",
               )
       val organizationId =
           parentFetcher.getOrganizationId(observationId)
@@ -1592,7 +1594,7 @@ class BiomassStore(
               treeGrowthForm = recordedTree.treeGrowthFormId!!,
               treeNumber = recordedTree.treeNumber!!,
               trunkNumber = recordedTree.trunkNumber!!,
-          )
+          ),
       )
 
       deleteBiomassSpeciesIfUnreferenced(recordedTree.biomassSpeciesId!!, monitoringPlotId)
@@ -1650,7 +1652,7 @@ class BiomassStore(
       speciesId?.let { dslContext.fetchValue(SPECIES.SCIENTIFIC_NAME, SPECIES.ID.eq(it)) }
           ?: scientificName
           ?: throw IllegalStateException(
-              "Biomass species must have a species ID or scientific name"
+              "Biomass species must have a species ID or scientific name",
           )
 
   /**
@@ -1744,7 +1746,7 @@ class BiomassStore(
             scientificName = scientificName,
             speciesId = speciesId,
             speciesName = getBiomassSpeciesName(speciesId, scientificName),
-        )
+        ),
     )
 
     return record.id!!
@@ -1817,7 +1819,7 @@ class BiomassStore(
             scientificName = record.scientificName,
             speciesId = record.speciesId,
             speciesName = getBiomassSpeciesName(record.speciesId, record.scientificName),
-        )
+        ),
     )
   }
 
@@ -1832,7 +1834,7 @@ class BiomassStore(
                   updated.diameterAtBreastHeightCm == null &&
                   updated.heightM == null &&
                   updated.pointOfMeasurementM == null &&
-                  updated.treeCrownDiameterCm == null
+                  updated.treeCrownDiameterCm == null,
           ) {
             "Tree measurements may not be edited on shrubs"
           }

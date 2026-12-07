@@ -516,7 +516,7 @@ class ProjectAcceleratorDetailsStoreTest : DatabaseTest(), RunsAsUser {
         existing.copy(maxCarbonAccumulation = BigDecimal(50))
       }
       eventPublisher.assertEventNotPublished<ParticipantProjectFileNamingUpdatedEvent>(
-          "File naming not updated"
+          "File naming not updated",
       )
 
       store.update(projectId, existingValues) { existing.copy(fileNaming = "new naming") }
@@ -592,7 +592,7 @@ class ProjectAcceleratorDetailsStoreTest : DatabaseTest(), RunsAsUser {
       )
 
       eventPublisher.assertEventPublished(
-          ProjectPhaseUpdatedEvent(projectId, AcceleratorPhase.Phase1FeasibilityStudy)
+          ProjectPhaseUpdatedEvent(projectId, AcceleratorPhase.Phase1FeasibilityStudy),
       )
     }
 
@@ -694,7 +694,7 @@ class ProjectAcceleratorDetailsStoreTest : DatabaseTest(), RunsAsUser {
               dropboxFolderPath = null,
               googleFolderUrl = null,
               numCommunities = 5,
-          )
+          ),
       )
     }
 
@@ -719,7 +719,7 @@ class ProjectAcceleratorDetailsStoreTest : DatabaseTest(), RunsAsUser {
               fileNaming = "test-naming",
               dropboxFolderPath = "/dropbox/test",
               googleFolderUrl = URI("https://drive.google.com/test"),
-          )
+          ),
       )
     }
 
@@ -739,7 +739,7 @@ class ProjectAcceleratorDetailsStoreTest : DatabaseTest(), RunsAsUser {
               changedTo = ProjectUpdatedEventValues(countryCode = "JP"),
               organizationId = inserted.organizationId,
               projectId = projectId,
-          )
+          ),
       )
     }
 

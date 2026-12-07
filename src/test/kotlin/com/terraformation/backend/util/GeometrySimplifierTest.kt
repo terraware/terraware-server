@@ -42,7 +42,7 @@ class GeometrySimplifierTest {
                 Coordinate(6.0, 11.1), // divot of 1.1m
                 Coordinate(0.0, 10.0),
                 Coordinate(0.0, 0.0),
-            )
+            ),
         )
 
     val expectedSimplifiedPolygon2 =
@@ -55,7 +55,7 @@ class GeometrySimplifierTest {
                 Coordinate(6.0, 11.1), // divot of 1.1m
                 Coordinate(0.0, 10.0),
                 Coordinate(0.0, 0.0),
-            )
+            ),
         )
 
     val expectedSimplifiedPolygon3 =
@@ -68,7 +68,7 @@ class GeometrySimplifierTest {
                 // 1.1m divot removed
                 Coordinate(0.0, 10.0),
                 Coordinate(0.0, 0.0),
-            )
+            ),
         )
 
     val actualSimplifiedPolygon1 = simplifier.simplify(originalPolygon, 0.5)

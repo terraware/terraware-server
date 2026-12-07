@@ -66,7 +66,7 @@ class ImagesControllerTest : ControllerIntegrationTest() {
 
       mockMvc
           .get(
-              "/api/v1/document-producer/projects/${inserted.projectId}/images/$imageValueId?maxWidth=320"
+              "/api/v1/document-producer/projects/${inserted.projectId}/images/$imageValueId?maxWidth=320",
           )
           .andExpect {
             status { isOk() }

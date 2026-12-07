@@ -73,7 +73,7 @@ class PlantingSiteImporter(
   ): NewPlantingSiteModel {
     if (shapefiles.isEmpty() || shapefiles.size > 2) {
       throw ShapefilesInvalidException(
-          "Expected substrata and optionally exclusions but found ${shapefiles.size} shapefiles"
+          "Expected substrata and optionally exclusions but found ${shapefiles.size} shapefiles",
       )
     }
 
@@ -99,7 +99,7 @@ class PlantingSiteImporter(
         substrataFile
             ?: throw ShapefilesInvalidException(
                 "Substrata shapefile features must include one of these properties: " +
-                    substratumNameProperties.joinToString()
+                    substratumNameProperties.joinToString(),
             ),
         exclusionsFile,
         gridOrigin,
@@ -277,7 +277,7 @@ class PlantingSiteImporter(
                 val fullName = "$stratumName-$name"
                 val stableId =
                     StableId(
-                        substratumFeature.getProperty(substratumStableIdProperties) ?: fullName
+                        substratumFeature.getProperty(substratumStableIdProperties) ?: fullName,
                     )
 
                 SubstratumModel.create(

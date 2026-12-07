@@ -19,7 +19,7 @@ class ProjectAutoCalculatedIndicatorNotFoundException(
     indicatorId: AutoCalculatedIndicator,
 ) :
     EntityNotFoundException(
-        "Auto-calculated indicator $indicatorId not found for project $projectId"
+        "Auto-calculated indicator $indicatorId not found for project $projectId",
     )
 
 class ActivityNotFoundException(id: ActivityId) : EntityNotFoundException("Activity $id not found")
@@ -29,7 +29,7 @@ class ApplicationNotFoundException(id: ApplicationId) :
 
 class CannotDeleteObservationActivityMediaException(activityId: ActivityId) :
     MismatchedStateException(
-        "Activity $activityId is an observation; media files can only be deleted from the observation"
+        "Activity $activityId is an observation; media files can only be deleted from the observation",
     )
 
 class CannotDeletePublishedActivityException(activityId: ActivityId) :
@@ -79,7 +79,7 @@ class ProjectNotInAcceleratorPhaseException(
     expectedPhase: AcceleratorPhase? = null,
 ) :
     MismatchedStateException(
-        "Project $id is not currently in ${expectedPhase ?: "an accelerator phase"}"
+        "Project $id is not currently in ${expectedPhase ?: "an accelerator phase"}",
     )
 
 class ProjectVoteNotFoundException(
@@ -88,7 +88,7 @@ class ProjectVoteNotFoundException(
     userId: UserId? = null,
 ) :
     EntityNotFoundException(
-        "Vote not found for project $projectId, phase ${phase?.id}, user $userId"
+        "Vote not found for project $projectId, phase ${phase?.id}, user $userId",
     )
 
 class SubmissionDocumentNotFoundException(id: SubmissionDocumentId) :
@@ -102,10 +102,10 @@ class SubmissionForProjectDeliverableNotFoundException(
     projectId: ProjectId,
 ) :
     EntityNotFoundException(
-        "Submission not found for deliverable $deliverableId and project $projectId"
+        "Submission not found for deliverable $deliverableId and project $projectId",
     )
 
 class SubmissionSnapshotNotFoundException(id: SubmissionId) :
     EntityNotFoundException(
-        "Participant Project Species snapshot data for submission $id not found"
+        "Participant Project Species snapshot data for submission $id not found",
     )

@@ -93,7 +93,7 @@ class ObservationActivityService(
 
         if (projectId == null) {
           log.debug(
-              "Planting site ${plantingSite.id} not associated with a project; no activity created"
+              "Planting site ${plantingSite.id} not associated with a project; no activity created",
           )
           return@run
         }
@@ -101,7 +101,7 @@ class ObservationActivityService(
         val project = projectStore.fetchOneById(projectId)
         if (project.phase == null) {
           log.debug(
-              "Planting site ${plantingSite.id} project is not in an accelerator phase; no activity created"
+              "Planting site ${plantingSite.id} project is not in an accelerator phase; no activity created",
           )
           return@run
         }
@@ -116,7 +116,7 @@ class ObservationActivityService(
                       activityType = ActivityType.Monitoring,
                       description = null,
                       projectId = projectId,
-                  )
+                  ),
               )
 
           dslContext

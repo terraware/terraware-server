@@ -17,7 +17,7 @@ class GeolocationStore(private val dslContext: DSLContext, private val clock: Cl
     return DSL.multiset(
             DSL.selectFrom(GEOLOCATIONS)
                 .where(GEOLOCATIONS.ACCESSION_ID.eq(idField))
-                .orderBy(GEOLOCATIONS.LATITUDE, GEOLOCATIONS.LONGITUDE)
+                .orderBy(GEOLOCATIONS.LATITUDE, GEOLOCATIONS.LONGITUDE),
         )
         .convertFrom { result ->
           result
@@ -50,7 +50,7 @@ class GeolocationStore(private val dslContext: DSLContext, private val clock: Cl
               .where(ACCESSION_ID.eq(accessionId))
               .and(
                   DSL.row(LATITUDE, LONGITUDE)
-                      .`in`(deleted.map { DSL.row(it.latitude, it.longitude) })
+                      .`in`(deleted.map { DSL.row(it.latitude, it.longitude) }),
               )
               .execute()
         }

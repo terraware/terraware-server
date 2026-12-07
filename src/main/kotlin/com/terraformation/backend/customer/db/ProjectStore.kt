@@ -109,7 +109,7 @@ class ProjectStore(
               name = model.name,
               organizationId = model.organizationId,
               projectId = projectId,
-          )
+          ),
       )
 
       // If we are transitioning from 1 project to 2 projects, the existing project should inherit
@@ -157,7 +157,7 @@ class ProjectStore(
       projectsDao.deleteById(projectId)
 
       eventPublisher.publishEvent(
-          ProjectDeletedEvent(organizationId = organizationId, projectId = projectId)
+          ProjectDeletedEvent(organizationId = organizationId, projectId = projectId),
       )
     }
   }
@@ -211,7 +211,7 @@ class ProjectStore(
                 changedTo = ProjectRenamedEventValues(name = updated.name),
                 organizationId = existing.organizationId,
                 projectId = projectId,
-            )
+            ),
         )
       }
 
@@ -226,7 +226,7 @@ class ProjectStore(
                     ProjectUpdatedEventValues(
                         botanicalCountryCode =
                             existing.botanicalCountryCode.nullIfEquals(
-                                updated.botanicalCountryCode
+                                updated.botanicalCountryCode,
                             ),
                         countryCode = existing.countryCode.nullIfEquals(updated.countryCode),
                         description = existing.description.nullIfEquals(updated.description),
@@ -235,14 +235,14 @@ class ProjectStore(
                     ProjectUpdatedEventValues(
                         botanicalCountryCode =
                             updated.botanicalCountryCode.nullIfEquals(
-                                existing.botanicalCountryCode
+                                existing.botanicalCountryCode,
                             ),
                         countryCode = updated.countryCode.nullIfEquals(existing.countryCode),
                         description = updated.description.nullIfEquals(existing.description),
                     ),
                 organizationId = existing.organizationId,
                 projectId = projectId,
-            )
+            ),
         )
       }
     }
@@ -300,7 +300,7 @@ class ProjectStore(
                   user.userId,
                   user.role,
                   user.roleName,
-              )
+              ),
           )
         }
       }
@@ -324,7 +324,7 @@ class ProjectStore(
 
         userIdsDeleted.forEach { userId ->
           eventPublisher.publishEvent(
-              ProjectInternalUserRemovedEvent(projectId, organizationId, userId)
+              ProjectInternalUserRemovedEvent(projectId, organizationId, userId),
           )
         }
       }

@@ -47,7 +47,7 @@ class ExpectedStoredResultsStep(val scenario: ObservationScenario, val observati
                 .where(
                     table
                         .field("observation_id", OBSERVATION_SITE_RESULTS.OBSERVATION_ID.dataType)!!
-                        .eq(observationId)
+                        .eq(observationId),
                 )
                 .fetch()
           }
@@ -66,7 +66,7 @@ class ExpectedStoredResultsStep(val scenario: ObservationScenario, val observati
           .where(
               table
                   .field("observation_id", OBSERVED_SITE_SPECIES_TOTALS.OBSERVATION_ID.dataType)!!
-                  .eq(observationId)
+                  .eq(observationId),
           )
           .fetch()
     }
@@ -86,7 +86,7 @@ class ExpectedStoredResultsStep(val scenario: ObservationScenario, val observati
                   observationId = observationId,
                   plantingSiteHistoryId = siteHistoryId,
                   plantingSiteId = scenario.plantingSiteId,
-              )
+              ),
           ),
           init,
       )
@@ -108,7 +108,7 @@ class ExpectedStoredResultsStep(val scenario: ObservationScenario, val observati
               observationId = observationId,
               stratumHistoryId = stratumHistoryId,
               stratumId = scenario.stratumIds.getValue(number),
-          )
+          ),
       ) {
     fun substratum(number: Int, init: Substratum.() -> Unit): Substratum {
       val substratumHistoryId =
@@ -132,7 +132,7 @@ class ExpectedStoredResultsStep(val scenario: ObservationScenario, val observati
                 observationId = observationId,
                 substratumHistoryId = substratumHistoryId,
                 substratumId = scenario.substratumIds.getValue(number),
-            )
+            ),
         ) {
       fun plot(number: Long, init: ExpectedResult.() -> Unit): ExpectedResult =
           this@ExpectedStoredResultsStep.plot(number, init)
@@ -155,7 +155,7 @@ class ExpectedStoredResultsStep(val scenario: ObservationScenario, val observati
                 monitoringPlotHistoryId = plotHistoryId,
                 monitoringPlotId = plotId,
                 observationId = observationId,
-            )
+            ),
         ),
         init,
     )
@@ -221,7 +221,7 @@ class ExpectedStoredResultsStep(val scenario: ObservationScenario, val observati
                   "total_existing" to totalExisting,
                   "permanent_live" to permanentLive,
                   "survival_rate" to survivalRate,
-              )
+              ),
       )
       expectedSpecies.add(expected)
     }

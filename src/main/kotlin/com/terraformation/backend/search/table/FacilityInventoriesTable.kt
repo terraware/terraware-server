@@ -38,7 +38,7 @@ class FacilityInventoriesTable(private val tables: SearchTables) : SearchTable()
                 .and(
                     thisTable
                         .column(FACILITY_INVENTORIES.SPECIES_ID)
-                        .eq(otherTable.column(BATCHES.SPECIES_ID))
+                        .eq(otherTable.column(BATCHES.SPECIES_ID)),
                 )
           },
           facilities.asSingleValueSublist(

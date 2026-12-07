@@ -77,7 +77,7 @@ class SubstrataTable(private val tables: SearchTables) : SearchTable() {
             DSL.field(
                 DSL.select(DSL.sum(SUBSTRATUM_POPULATIONS.TOTAL_PLANTS))
                     .from(SUBSTRATUM_POPULATIONS)
-                    .where(SUBSTRATUM_POPULATIONS.SUBSTRATUM_ID.eq(table.column(SUBSTRATA.ID)))
+                    .where(SUBSTRATUM_POPULATIONS.SUBSTRATUM_ID.eq(table.column(SUBSTRATA.ID))),
             )
           },
       )

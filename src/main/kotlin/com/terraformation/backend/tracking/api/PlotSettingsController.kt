@@ -137,12 +137,12 @@ data class UpdatePlotSettingsRequestPayload(
                 description =
                     "Settings to merge into existing strata. Omit to update only the site default.",
                 requiredMode = Schema.RequiredMode.NOT_REQUIRED,
-            )
+            ),
     )
     val strata: List<UpdateStratumPlotSettingPayload> = emptyList(),
 ) {
   fun toSettings(
-      site: ExistingPlantingSiteModel
+      site: ExistingPlantingSiteModel,
   ): Map<StratumId, Map<ObservationType, StratumPlotCounts>> =
       toEdits(site).mapValues { (id, edits) ->
         val stratum = site.strata.first { it.id == id }
@@ -150,7 +150,7 @@ data class UpdatePlotSettingsRequestPayload(
       }
 
   fun toEdits(
-      site: ExistingPlantingSiteModel
+      site: ExistingPlantingSiteModel,
   ): Map<StratumId, Map<ObservationType, (StratumPlotCounts) -> StratumPlotCounts>> {
     val expanded = strata.flatMap { entry ->
       (entry.observationType?.let { listOf(it) } ?: ObservationType.entries).map { type ->
@@ -209,7 +209,7 @@ data class UpdateStratumPlotSettingPayload(
             "Selects required fields: PrecisionLevel requires plotPrecisionLevel; " +
                 "Custom requires confidenceLevel, targetMarginOfError, and variability; " +
                 "Direct requires numPermanentPlots and numTemporaryPlots. " +
-                "Fields for other modes are ignored."
+                "Fields for other modes are ignored.",
     )
     val mode: PlotSelectionMode,
     @Schema(description = "Required in PrecisionLevel mode; ignored otherwise.")
@@ -255,12 +255,12 @@ data class UpdateStratumPlotSettingPayload(
       when (mode) {
         PlotSelectionMode.PrecisionLevel ->
             PlotSelectionSetting.PrecisionLevel(
-                requireNotNull(plotPrecisionLevel) { "plotPrecisionLevel is required" }
+                requireNotNull(plotPrecisionLevel) { "plotPrecisionLevel is required" },
             )
         PlotSelectionMode.Custom ->
             PlotSelectionSetting.Custom(
                 requireNotNull(
-                    ConfidenceLevel.entries.firstOrNull { it.percent == confidenceLevel }
+                    ConfidenceLevel.entries.firstOrNull { it.percent == confidenceLevel },
                 ) {
                   "Invalid or missing confidenceLevel"
                 },
@@ -316,7 +316,7 @@ data class PlotSelectionSettingPayload(
     val plotPrecisionLevel: PlotPrecisionLevel?,
     @Schema(
         description =
-            "Confidence percentage in any mode, or null for a nonstandard stored Student's t."
+            "Confidence percentage in any mode, or null for a nonstandard stored Student's t.",
     )
     val confidenceLevel: Int?,
     val targetMarginOfError: BigDecimal,
@@ -326,18 +326,18 @@ data class PlotSelectionSettingPayload(
     val numTemporaryPlots: Int,
     @Schema(
         description =
-            "Permanent plots that fit in the stratum, or null if the planting site has no map."
+            "Permanent plots that fit in the stratum, or null if the planting site has no map.",
     )
     val numPlaceablePermanentPlots: Int?,
     @Schema(
         description =
-            "Temporary plots that fit in the stratum, or null if the planting site has no map."
+            "Temporary plots that fit in the stratum, or null if the planting site has no map.",
     )
     val numPlaceableTemporaryPlots: Int?,
     @Schema(
         description =
             "Unrounded expected precision percentage in any mode, or null for a nonstandard " +
-                "stored Student's t or fewer than two plots."
+                "stored Student's t or fewer than two plots.",
     )
     val expectedPrecision: Double?,
 ) {

@@ -166,7 +166,7 @@ class ProjectOverallScoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   modifiedBy = user.userId,
                   modifiedTime = clock.instant,
               ),
-          )
+          ),
       )
     }
 

@@ -136,7 +136,7 @@ class PlotSettingsPayloadTest {
                     direct.copy(
                         numPermanentPlots = 7000,
                         numTemporaryPlots = 3000,
-                    )
+                    ),
                 ),
             )
             .toSettings(site)

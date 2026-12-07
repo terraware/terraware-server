@@ -267,7 +267,7 @@ class WebAppUrls(
 
   fun deliverable(deliverableId: DeliverableId, projectId: ProjectId): URI {
     return UriBuilder.fromPath(
-            "/deliverables/${deliverableId.value}/submissions/${projectId.value}"
+            "/deliverables/${deliverableId.value}/submissions/${projectId.value}",
         )
         .build()
   }
@@ -283,7 +283,7 @@ class WebAppUrls(
 
   fun acceleratorConsoleDeliverable(deliverableId: DeliverableId, projectId: ProjectId): URI {
     return UriBuilder.fromPath(
-            "/accelerator/deliverables/${deliverableId.value}/submissions/${projectId.value}"
+            "/accelerator/deliverables/${deliverableId.value}/submissions/${projectId.value}",
         )
         .build()
   }

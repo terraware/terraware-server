@@ -126,7 +126,7 @@ class MediaFilesTable(tables: SearchTables) : SearchTable() {
             DSL.field(
                 DSL.select(BIRDNET_RESULTS.ASSET_STATUS_ID)
                     .from(BIRDNET_RESULTS)
-                    .where(BIRDNET_RESULTS.FILE_ID.eq(table.column(fileIdColumn)))
+                    .where(BIRDNET_RESULTS.FILE_ID.eq(table.column(fileIdColumn))),
             )
           },
           textField("caption", captionColumn),

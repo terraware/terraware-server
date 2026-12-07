@@ -98,7 +98,7 @@ class OrganizationsController(
   @Operation(summary = "Creates a new organization.")
   @PostMapping
   fun createOrganization(
-      @RequestBody @Valid payload: CreateOrganizationRequestPayload
+      @RequestBody @Valid payload: CreateOrganizationRequestPayload,
   ): GetOrganizationResponsePayload {
     val model =
         organizationStore.createWithAdmin(
@@ -141,7 +141,7 @@ class OrganizationsController(
   )
   @DeleteMapping("/{organizationId}")
   fun deleteOrganization(
-      @PathVariable organizationId: OrganizationId
+      @PathVariable organizationId: OrganizationId,
   ): SimpleSuccessResponsePayload {
     try {
       organizationService.deleteOrganization(organizationId)
@@ -154,7 +154,7 @@ class OrganizationsController(
   @Operation(summary = "Lists the features available to an organization.")
   @GetMapping("/{organizationId}/features")
   fun listOrganizationFeatures(
-      @PathVariable organizationId: OrganizationId
+      @PathVariable organizationId: OrganizationId,
   ): ListOrganizationFeaturesResponsePayload {
     val features = organizationFeatureStore.listOrganizationFeatureProjects(organizationId)
     return ListOrganizationFeaturesResponsePayload(features)
@@ -163,11 +163,11 @@ class OrganizationsController(
   @Operation(summary = "Lists the roles in an organization.")
   @GetMapping("/{organizationId}/roles")
   fun listOrganizationRoles(
-      @PathVariable organizationId: OrganizationId
+      @PathVariable organizationId: OrganizationId,
   ): ListOrganizationRolesResponsePayload {
     val roleCounts = organizationStore.countRoleUsers(organizationId)
     return ListOrganizationRolesResponsePayload(
-        roleCounts.map { (role, count) -> OrganizationRolePayload(role, count) }
+        roleCounts.map { (role, count) -> OrganizationRolePayload(role, count) },
     )
   }
 
@@ -205,7 +205,7 @@ class OrganizationsController(
           organizationStore.fetchUser(organizationId, userId)
         } catch (e: UserNotFoundException) {
           throw NotFoundException(
-              "User $userId does not exist or is not a member of organization $organizationId"
+              "User $userId does not exist or is not a member of organization $organizationId",
           )
         }
 
@@ -215,7 +215,7 @@ class OrganizationsController(
   @ApiResponseSimpleSuccess
   @ApiResponse404("The user is not a member of the organization.")
   @ApiResponse409(
-      "The user is the organization's only owner and an organization must have at least one owner."
+      "The user is the organization's only owner and an organization must have at least one owner.",
   )
   @DeleteMapping("/{organizationId}/users/{userId}")
   @Operation(
@@ -239,7 +239,7 @@ class OrganizationsController(
   @ApiResponse404("The user is not a member of the organization.")
   @ApiResponse409(
       "An organization must have at least one owner; cannot change the role of an " +
-          "organization's only owner."
+          "organization's only owner.",
   )
   @PutMapping("/{organizationId}/users/{userId}")
   @Operation(
@@ -258,7 +258,7 @@ class OrganizationsController(
       organizationStore.setUserRole(organizationId, userId, payload.role)
     } catch (e: UserNotFoundException) {
       throw NotFoundException(
-          "User $userId does not exist or is not a member of organization $organizationId"
+          "User $userId does not exist or is not a member of organization $organizationId",
       )
     } catch (e: CannotRemoveLastOwnerException) {
       throw WebApplicationException(e.message, Response.Status.CONFLICT)
@@ -387,8 +387,8 @@ data class OrganizationPayload(
         arraySchema =
             Schema(
                 description =
-                    "This organization's facilities. Only included if depth is \"Facility\"."
-            )
+                    "This organization's facilities. Only included if depth is \"Facility\".",
+            ),
     )
     val facilities: List<FacilityPayload>?,
     val id: OrganizationId,
@@ -398,13 +398,13 @@ data class OrganizationPayload(
     @Schema(
         description =
             "The current user's role in the organization. Absent if the current user is not a " +
-                "member of the organization but is able to read it thanks to a global role."
+                "member of the organization but is able to read it thanks to a global role.",
     )
     val role: Role?,
     val tfContactUser: TerraformationContactUserPayload?,
     val timeZone: ZoneId?,
     @Schema(
-        description = "The total number of users in the organization, including the current user."
+        description = "The total number of users in the organization, including the current user.",
     )
     val totalUsers: Int,
     val website: String?,
@@ -460,19 +460,19 @@ data class OrganizationUserPayload(
     @Schema(
         description =
             "The user's first name. Not present if the user has been added to the organization " +
-                "but has not signed up for an account yet."
+                "but has not signed up for an account yet.",
     )
     val firstName: String?,
     @Schema(
         description =
             "The user's last name. Not present if the user has been added to the organization " +
-                "but has not signed up for an account yet."
+                "but has not signed up for an account yet.",
     )
     val lastName: String?,
     val role: Role,
 ) {
   constructor(
-      model: OrganizationUserModel
+      model: OrganizationUserModel,
   ) : this(
       addedTime = model.createdTime.truncatedTo(ChronoUnit.SECONDS),
       email = model.email,
@@ -498,7 +498,7 @@ data class ListOrganizationFeaturesResponsePayload(
     val virtualWalkthrough: OrganizationFeaturePayload,
 ) : SuccessResponsePayload {
   constructor(
-      features: Map<OrganizationFeature, OrganizationFeatureModel>
+      features: Map<OrganizationFeature, OrganizationFeatureModel>,
   ) : this(
       applications = OrganizationFeaturePayload(features[OrganizationFeature.Applications]),
       deliverables = OrganizationFeaturePayload(features[OrganizationFeature.Deliverables]),
@@ -520,7 +520,7 @@ data class CreateOrganizationUserResponsePayload(
     @Schema(
         description = "The ID of the newly-added user.",
     )
-    val id: UserId
+    val id: UserId,
 ) : SuccessResponsePayload
 
 data class ListOrganizationsResponsePayload(val organizations: List<OrganizationPayload>) :

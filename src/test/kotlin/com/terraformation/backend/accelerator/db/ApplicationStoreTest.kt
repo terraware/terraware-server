@@ -119,7 +119,7 @@ class ApplicationStoreTest : DatabaseTest(), RunsAsUser {
               modifiedBy = user.userId,
               modifiedTime = now,
               projectId = inserted.projectId,
-          )
+          ),
       )
 
       assertTableEquals(
@@ -128,7 +128,7 @@ class ApplicationStoreTest : DatabaseTest(), RunsAsUser {
               applicationStatusId = ApplicationStatus.NotSubmitted,
               modifiedBy = user.userId,
               modifiedTime = now,
-          )
+          ),
       )
 
       assertTableEquals(
@@ -143,7 +143,7 @@ class ApplicationStoreTest : DatabaseTest(), RunsAsUser {
                   moduleId = applicationModuleId,
                   applicationModuleStatusId = ApplicationModuleStatus.Incomplete,
               ),
-          )
+          ),
       )
     }
 
@@ -335,7 +335,7 @@ class ApplicationStoreTest : DatabaseTest(), RunsAsUser {
                     projectId = org1ProjectId1,
                     projectName = "Project A",
                     status = ApplicationStatus.ExpertReview,
-                )
+                ),
             ),
             store.fetchByProjectId(org1ProjectId1),
         )
@@ -1167,7 +1167,7 @@ class ApplicationStoreTest : DatabaseTest(), RunsAsUser {
                   applicationStatusId = ApplicationStatus.NotSubmitted,
                   modifiedBy = user.userId,
                   modifiedTime = clock.instant,
-              )
+              ),
           ),
           applicationsDao.findAll(),
       )
@@ -1179,7 +1179,7 @@ class ApplicationStoreTest : DatabaseTest(), RunsAsUser {
                   modifiedBy = user.userId,
                   modifiedTime = clock.instant,
                   applicationStatusId = ApplicationStatus.NotSubmitted,
-              )
+              ),
           ),
           applicationHistoriesDao.findAll().map { it.copy(id = null) },
       )
@@ -1255,7 +1255,7 @@ class ApplicationStoreTest : DatabaseTest(), RunsAsUser {
                   internalComment = "internal comment",
                   modifiedBy = user.userId,
                   modifiedTime = clock.instant,
-              )
+              ),
           ),
           applicationsDao.findAll(),
       )
@@ -1269,7 +1269,7 @@ class ApplicationStoreTest : DatabaseTest(), RunsAsUser {
                   applicationStatusId = ApplicationStatus.SourcingTeamReview,
                   internalComment = "internal comment",
                   feedback = "feedback",
-              )
+              ),
           ),
           applicationHistoriesDao.findAll().map { it.copy(id = null) },
       )
@@ -1317,7 +1317,7 @@ class ApplicationStoreTest : DatabaseTest(), RunsAsUser {
 
       assertEquals(
           listOf(
-              messages.applicationPreScreenFailureMismatchCountries("United States", "Tanzania")
+              messages.applicationPreScreenFailureMismatchCountries("United States", "Tanzania"),
           ),
           result.problems,
       )
@@ -1336,7 +1336,7 @@ class ApplicationStoreTest : DatabaseTest(), RunsAsUser {
     }
 
     @MethodSource(
-        "com.terraformation.backend.accelerator.db.ApplicationStoreTest#siteLocationsAndSizes"
+        "com.terraformation.backend.accelerator.db.ApplicationStoreTest#siteLocationsAndSizes",
     )
     @ParameterizedTest
     fun `detects land use hectares below minimum`(
@@ -1370,7 +1370,7 @@ class ApplicationStoreTest : DatabaseTest(), RunsAsUser {
                   minTotalHectares,
                   100000,
                   minMangroveHectares,
-              )
+              ),
           ),
           result.problems,
           country,
@@ -1379,7 +1379,7 @@ class ApplicationStoreTest : DatabaseTest(), RunsAsUser {
     }
 
     @MethodSource(
-        "com.terraformation.backend.accelerator.db.ApplicationStoreTest#siteLocationsAndSizes"
+        "com.terraformation.backend.accelerator.db.ApplicationStoreTest#siteLocationsAndSizes",
     )
     @ParameterizedTest
     fun `passes minimum land use hectares with total hectares`(
@@ -1414,7 +1414,7 @@ class ApplicationStoreTest : DatabaseTest(), RunsAsUser {
     }
 
     @MethodSource(
-        "com.terraformation.backend.accelerator.db.ApplicationStoreTest#siteLocationsAndSizes"
+        "com.terraformation.backend.accelerator.db.ApplicationStoreTest#siteLocationsAndSizes",
     )
     @ParameterizedTest
     fun `passes minimum land use hectares with mangrove hectares`(
@@ -1559,7 +1559,7 @@ class ApplicationStoreTest : DatabaseTest(), RunsAsUser {
                   internalName = "USA_$organizationName",
                   modifiedBy = user.userId,
                   modifiedTime = clock.instant,
-              )
+              ),
           ),
           applicationsDao.findAll(),
       )
@@ -1627,7 +1627,7 @@ class ApplicationStoreTest : DatabaseTest(), RunsAsUser {
                   internalName = "USA_$organizationName",
                   modifiedBy = user.userId,
                   modifiedTime = clock.instant,
-              )
+              ),
           ),
           applicationsDao.findAll(),
       )
@@ -1655,7 +1655,7 @@ class ApplicationStoreTest : DatabaseTest(), RunsAsUser {
                   internalName = "USA_$organizationName",
                   modifiedBy = user.userId,
                   modifiedTime = clock.instant,
-              )
+              ),
           ),
           applicationsDao.findAll(),
       )
@@ -1668,7 +1668,7 @@ class ApplicationStoreTest : DatabaseTest(), RunsAsUser {
                   modifiedBy = user.userId,
                   modifiedTime = clock.instant,
                   applicationStatusId = ApplicationStatus.PassedPreScreen,
-              )
+              ),
           ),
           applicationHistoriesDao.findAll().map { it.copy(id = null) },
       )
@@ -1685,7 +1685,7 @@ class ApplicationStoreTest : DatabaseTest(), RunsAsUser {
                   moduleId = moduleId2,
                   applicationModuleStatusId = ApplicationModuleStatus.Incomplete,
               ),
-          )
+          ),
       )
     }
 
@@ -1711,7 +1711,7 @@ class ApplicationStoreTest : DatabaseTest(), RunsAsUser {
                   applicationStatusId = ApplicationStatus.Submitted,
                   modifiedBy = user.userId,
                   modifiedTime = clock.instant,
-              )
+              ),
           ),
           applicationsDao.findAll(),
       )
@@ -1724,7 +1724,7 @@ class ApplicationStoreTest : DatabaseTest(), RunsAsUser {
                   modifiedBy = user.userId,
                   modifiedTime = clock.instant,
                   applicationStatusId = ApplicationStatus.Submitted,
-              )
+              ),
           ),
           applicationHistoriesDao.findAll().map { it.copy(id = null) },
       )
@@ -1859,7 +1859,7 @@ class ApplicationStoreTest : DatabaseTest(), RunsAsUser {
                   boundary = applicationRow.boundary,
                   modifiedBy = user.userId,
                   modifiedTime = clock.instant,
-              )
+              ),
           ),
           applicationHistoriesDao.findAll().map { it.copy(id = null) },
       )
@@ -1911,7 +1911,7 @@ class ApplicationStoreTest : DatabaseTest(), RunsAsUser {
 
       store.updateCountryCode(applicationId, "US")
       eventPublisher.assertEventNotPublished<ApplicationInternalNameUpdatedEvent>(
-          "Country and internal name not updated"
+          "Country and internal name not updated",
       )
     }
 

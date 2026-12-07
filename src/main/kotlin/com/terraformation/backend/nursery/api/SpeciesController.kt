@@ -41,7 +41,8 @@ data class SpeciesSummaryNurseryPayload(
 data class SpeciesSummaryPayload(
     val activeGrowthQuantity: Long,
     @Schema(
-        description = "Time in each nursery stage, counting only seedlings that finished the stage."
+        description =
+            "Time in each nursery stage, counting only seedlings that finished the stage.",
     )
     val averageTimeInStage: SpeciesTimeInStagePayload,
     val germinatingQuantity: Long,
@@ -57,7 +58,7 @@ data class SpeciesSummaryPayload(
     val readyQuantity: Long,
     val speciesId: SpeciesId,
     @Schema(
-        description = "Total number of germinated plants that have been withdrawn due to death."
+        description = "Total number of germinated plants that have been withdrawn due to death.",
     )
     val totalDead: Long,
     @Schema(description = "Total number of germinated plants currently in inventory.")
@@ -66,7 +67,7 @@ data class SpeciesSummaryPayload(
     val totalWithdrawn: Long,
 ) {
   constructor(
-      summary: SpeciesSummary
+      summary: SpeciesSummary,
   ) : this(
       activeGrowthQuantity = summary.activeGrowthQuantity,
       averageTimeInStage = SpeciesTimeInStagePayload.of(summary.averageTimeInStage),
@@ -93,28 +94,28 @@ data class SpeciesStageTimePayload(
         description =
             "Seedling-weighted average days in this stage, counting only seedlings that finished " +
                 "the stage, rounded to the nearest day. 0 means less than one day. Null when " +
-                "fewer than 3 batches contribute."
+                "fewer than 3 batches contribute.",
     )
     val days: Int?,
     @Schema(
         description =
             "Upper quartile of per-batch average days for seedlings that finished the stage, " +
                 "rounded to the nearest day. 0 means less than one day. Null when fewer than " +
-                "5 batches have at least 10 finished seedlings or days is null."
+                "5 batches have at least 10 finished seedlings or days is null.",
     )
     val typicalMaxDays: Int?,
     @Schema(
         description =
             "Lower quartile of per-batch average days for seedlings that finished the stage, " +
                 "rounded to the nearest day. 0 means less than one day. Null when fewer than " +
-                "5 batches have at least 10 finished seedlings or days is null."
+                "5 batches have at least 10 finished seedlings or days is null.",
     )
     val typicalMinDays: Int?,
     @Schema(description = "Number of batches with at least 10 seedlings that finished this stage.")
     val typicalRangeBatchCount: Int,
 ) {
   constructor(
-      model: SpeciesStageTimeModel
+      model: SpeciesStageTimeModel,
   ) : this(
       batchCount = model.batchCount,
       days = StageTimeCalculator.roundDays(model.averageDays),

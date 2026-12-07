@@ -134,7 +134,7 @@ class DraftPlantingSiteServiceTest : RunsAsUser {
                   "\"geometry\":{\"type\":\"LineString\",\"coordinates\":[[0,0],[1,1]]}}," +
                   "{\"type\":\"Feature\",\"properties\":{}," +
                   "\"geometry\":{\"type\":\"Point\",\"coordinates\":[2,2]}}]}",
-          ]
+          ],
   )
   fun `rejects files with no polygons`(content: String) {
     assertThrows<NoPolygonsException> {
@@ -209,7 +209,7 @@ class DraftPlantingSiteServiceTest : RunsAsUser {
     val result =
         parseShapes(
             "GEOMETRYCOLLECTION (POLYGON ((0 0, 2 0, 2 2, 0 2, 0 0)), " +
-                "POLYGON ((1 0, 3 0, 3 2, 1 2, 1 0)))"
+                "POLYGON ((1 0, 3 0, 3 2, 1 2, 1 0)))",
         )
 
     assertEquals(1, result.geometry.numGeometries)
@@ -226,7 +226,7 @@ class DraftPlantingSiteServiceTest : RunsAsUser {
               "LINESTRING (20 20, 21 21)",
               "MULTIPOINT ((10 10))",
               "MULTILINESTRING ((20 20, 21 21))",
-          ]
+          ],
   )
   fun `ignores nonpolygonal shapes mixed with polygons`(shape: String) {
     val result = parseShapes("GEOMETRYCOLLECTION (POLYGON ((0 0, 2 0, 2 2, 0 2, 0 0)), $shape)")
@@ -259,7 +259,7 @@ class DraftPlantingSiteServiceTest : RunsAsUser {
               "GEOMETRYCOLLECTION (POLYGON ((0 0, 2 2, 0 2, 2 0, 0 0)), " +
                   "POLYGON ((-1 -1, 3 -1, 3 3, -1 3, -1 -1)))",
               "MULTIPOLYGON (((0 0, 2 0, 2 2, 0 2, 0 0)), ((1 0, 3 0, 3 2, 1 2, 1 0)))",
-          ]
+          ],
   )
   fun `rejects invalid shapes before union`(wkt: String) {
     assertThrows<InvalidGeometryException> { parseShapes(wkt) }
@@ -270,7 +270,7 @@ class DraftPlantingSiteServiceTest : RunsAsUser {
     val result =
         parseShapes(
             "MULTIPOLYGON (((0 0, 30 0, 30 30, 0 30, 0 0),(1 1, 1 2, 2 2, 2 1, 1 1)), " +
-                "((40 40, 40.000001 40, 40 40.000001, 40 40)))"
+                "((40 40, 40.000001 40, 40 40.000001, 40 40)))",
         )
 
     assertEquals(2, result.numPolygons)

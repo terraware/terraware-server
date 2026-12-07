@@ -87,7 +87,7 @@ internal class BalenaPollerTest : DatabaseTest(), RunsAsUser {
                 isOnline = false,
                 refreshedTime = Instant.EPOCH,
                 sensorKitId = "$balenaId",
-            )
+            ),
         )
     val actual = deviceManagersDao.findAll().onEach { it.id = null }
 
@@ -134,7 +134,7 @@ internal class BalenaPollerTest : DatabaseTest(), RunsAsUser {
                 lastConnectivityEvent = device.lastConnectivityEvent,
                 refreshedTime = clock.instant(),
                 updateProgress = device.overallProgress,
-            )
+            ),
         )
     val actual = deviceManagersDao.findAll()
 

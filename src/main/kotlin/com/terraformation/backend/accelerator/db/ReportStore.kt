@@ -164,7 +164,7 @@ class ReportStore(
                     year?.let { DSL.year(REPORTS.END_DATE).eq(it) },
                     futureCondition,
                     archivedCondition,
-                )
+                ),
             ),
         includeIndicators = includeIndicators,
     )
@@ -205,7 +205,7 @@ class ReportStore(
   }
 
   fun fetchReportProjectIndicatorTargets(
-      projectId: ProjectId
+      projectId: ProjectId,
   ): List<ReportProjectIndicatorTargetModel> {
     requirePermissions { readProjectReports(projectId) }
 
@@ -224,7 +224,7 @@ class ReportStore(
   }
 
   fun fetchReportCommonIndicatorTargets(
-      projectId: ProjectId
+      projectId: ProjectId,
   ): List<ReportCommonIndicatorTargetModel> {
     requirePermissions { readProjectReports(projectId) }
 
@@ -243,7 +243,7 @@ class ReportStore(
   }
 
   fun fetchReportAutoCalculatedIndicatorTargets(
-      projectId: ProjectId
+      projectId: ProjectId,
   ): List<ReportAutoCalculatedIndicatorTargetModel> {
     requirePermissions { readProjectReports(projectId) }
 
@@ -282,7 +282,7 @@ class ReportStore(
   }
 
   fun fetchAutoCalculatedIndicatorTargets(
-      projectId: ProjectId
+      projectId: ProjectId,
   ): List<AutoCalculatedIndicatorTargetsModel> {
     requirePermissions { readProjectReports(projectId) }
 
@@ -388,7 +388,7 @@ class ReportStore(
                       AUTO_CALCULATED_INDICATORS.ID,
                       AUTO_CALCULATED_INDICATORS.REF_ID,
                   )
-                  .from(AUTO_CALCULATED_INDICATORS)
+                  .from(AUTO_CALCULATED_INDICATORS),
           )
           .onConflictDoNothing()
           .execute()
@@ -401,8 +401,8 @@ class ReportStore(
                 reportingStartDate = reportingStartDate,
                 reportingEndDate = reportingEndDate,
                 logframeUrl = null,
-            )
-        )
+            ),
+        ),
     )
   }
 
@@ -502,13 +502,13 @@ class ReportStore(
       if (report.status !in ReportModel.submittedStatuses) {
         throw IllegalStateException(
             "Cannot change the status of report $reportId because it has " +
-                "not been submitted. Current status: ${report.status.name}."
+                "not been submitted. Current status: ${report.status.name}.",
         )
       }
       if (status !in ReportModel.submittedStatuses) {
         throw IllegalStateException(
             "Cannot update the status of a report to ${status.name} " +
-                "because it is not a submitted status."
+                "because it is not a submitted status.",
         )
       }
     }
@@ -617,7 +617,7 @@ class ReportStore(
 
       if (rowsUpdated < 1) {
         throw IllegalArgumentException(
-            "Report $reportId is not in an expected status: ${expectedStatuses.joinToString()}"
+            "Report $reportId is not in an expected status: ${expectedStatuses.joinToString()}",
         )
       }
 
@@ -642,7 +642,7 @@ class ReportStore(
   private fun requirePartnerReport(report: ReportModel) {
     if (!parentFetcher.isReportingPartner(report.projectId)) {
       throw IllegalArgumentException(
-          "Report ${report.id} does not belong to an Accelerator project"
+          "Report ${report.id} does not belong to an Accelerator project",
       )
     }
   }
@@ -669,7 +669,7 @@ class ReportStore(
                 parentFetcher.isReportingPartner(report.projectId))
     ) {
       throw IllegalStateException(
-          "Cannot update values for report $reportId of status ${report.status.name}"
+          "Cannot update values for report $reportId of status ${report.status.name}",
       )
     }
 
@@ -707,7 +707,7 @@ class ReportStore(
 
     if (report.status != ReportStatus.Approved) {
       throw IllegalStateException(
-          "Report $reportId cannot be published because the status is ${report.status.name}"
+          "Report $reportId cannot be published because the status is ${report.status.name}",
       )
     }
 
@@ -1067,7 +1067,7 @@ class ReportStore(
               createdTime = now,
               modifiedBy = systemUser.userId,
               modifiedTime = now,
-          )
+          ),
       )
     } while (!startDate.isAfter(config.reportingEndDate))
 
@@ -1081,7 +1081,7 @@ class ReportStore(
   private fun validateReportingRange(startDate: LocalDate, endDate: LocalDate) {
     if (endDate.isAfter(startDate.plusYears(100))) {
       throw IllegalArgumentException(
-          "Reporting end date cannot be more than 100 years after the start date."
+          "Reporting end date cannot be more than 100 years after the start date.",
       )
     }
   }
@@ -1107,7 +1107,7 @@ class ReportStore(
                 submittedBy = null,
                 submittedTime = null,
             )
-          }
+          },
       )
       return
     }
@@ -1140,7 +1140,7 @@ class ReportStore(
                   modifiedTime = clock.instant(),
                   submittedBy = null,
                   submittedTime = null,
-              )
+              ),
           )
         }
 
@@ -1163,7 +1163,7 @@ class ReportStore(
                   modifiedTime = clock.instant(),
                   submittedBy = null,
                   submittedTime = null,
-              )
+              ),
           )
           break
         }
@@ -1186,7 +1186,7 @@ class ReportStore(
                   submittedBy = null,
                   submittedTime = null,
                   upcomingNotificationSentTime = null,
-              )
+              ),
           )
         }
 
@@ -1204,7 +1204,7 @@ class ReportStore(
         existingReportIterator
             .asSequence()
             .filter { it.statusId != ReportStatus.NotNeeded }
-            .map { it.copy(statusId = ReportStatus.NotNeeded) }
+            .map { it.copy(statusId = ReportStatus.NotNeeded) },
     )
 
     // Mark any unmatched new reports to be added
@@ -1304,7 +1304,7 @@ class ReportStore(
   }
 
   private fun fetchConfigsByCondition(
-      condition: Condition
+      condition: Condition,
   ): List<ExistingProjectReportConfigModel> {
     return with(PROJECT_REPORT_CONFIGS) {
       dslContext
@@ -1712,7 +1712,7 @@ class ReportStore(
                   .from(AUTO_CALCULATED_INDICATORS)
                   .join(REPORTS)
                   .on(REPORTS.ID.eq(reportId))
-                  .where(AUTO_CALCULATED_INDICATORS.ID.`in`(indicators))
+                  .where(AUTO_CALCULATED_INDICATORS.ID.`in`(indicators)),
           )
           .onConflict(REPORT_ID, AUTO_CALCULATED_INDICATOR_ID)
           .doUpdate()
@@ -1815,7 +1815,7 @@ class ReportStore(
               DSL.select(REPORT_ACHIEVEMENTS.ACHIEVEMENT)
                   .from(REPORT_ACHIEVEMENTS)
                   .where(REPORT_ACHIEVEMENTS.REPORT_ID.eq(REPORTS.ID))
-                  .orderBy(REPORT_ACHIEVEMENTS.POSITION)
+                  .orderBy(REPORT_ACHIEVEMENTS.POSITION),
           )
           .convertFrom { results ->
             results.map { it[REPORT_ACHIEVEMENTS.ACHIEVEMENT.asNonNullable()] }
@@ -1826,7 +1826,7 @@ class ReportStore(
               DSL.select(REPORT_CHALLENGES.CHALLENGE, REPORT_CHALLENGES.MITIGATION_PLAN)
                   .from(REPORT_CHALLENGES)
                   .where(REPORT_CHALLENGES.REPORT_ID.eq(REPORTS.ID))
-                  .orderBy(REPORT_CHALLENGES.POSITION)
+                  .orderBy(REPORT_CHALLENGES.POSITION),
           )
           .convertFrom { results -> results.map { ReportChallengeModel.of(it) } }
 
@@ -1862,7 +1862,7 @@ class ReportStore(
                         .and(rciForProgress.COMMON_INDICATOR_ID.eq(COMMON_INDICATORS.ID))
                         .and(rciForProgress.VALUE.isNotNull)
                         .and(reportsForProgress.REPORT_QUARTER_ID.le(REPORTS.REPORT_QUARTER_ID))
-                        .orderBy(reportsForProgress.REPORT_QUARTER_ID)
+                        .orderBy(reportsForProgress.REPORT_QUARTER_ID),
                 )
                 .convertFrom { results ->
                   results.map { record ->
@@ -1898,10 +1898,10 @@ class ReportStore(
                 .leftJoin(COMMON_INDICATOR_TARGETS)
                 .on(
                     COMMON_INDICATOR_TARGETS.COMMON_INDICATOR_ID.eq(COMMON_INDICATORS.ID)
-                        .and(COMMON_INDICATOR_TARGETS.PROJECT_ID.eq(REPORTS.PROJECT_ID))
+                        .and(COMMON_INDICATOR_TARGETS.PROJECT_ID.eq(REPORTS.PROJECT_ID)),
                 )
                 .where(PROJECT_COMMON_INDICATORS.ACTIVE.isTrue)
-                .orderBy(PROJECT_COMMON_INDICATORS.REF_ID.asc().nullsLast(), COMMON_INDICATORS.ID)
+                .orderBy(PROJECT_COMMON_INDICATORS.REF_ID.asc().nullsLast(), COMMON_INDICATORS.ID),
         )
         .convertFrom { results ->
           results.map {
@@ -1919,7 +1919,7 @@ class ReportStore(
                   .from(REPORT_PHOTOS)
                   .where(REPORT_PHOTOS.REPORT_ID.eq(REPORTS.ID))
                   .and(REPORT_PHOTOS.DELETED.isFalse)
-                  .orderBy(REPORT_PHOTOS.FILE_ID)
+                  .orderBy(REPORT_PHOTOS.FILE_ID),
           )
           .convertFrom { results -> results.map { ReportPhotoModel.of(it) } }
 
@@ -1955,7 +1955,7 @@ class ReportStore(
                         .and(rpiForProgress.PROJECT_INDICATOR_ID.eq(PROJECT_INDICATORS.ID))
                         .and(rpiForProgress.VALUE.isNotNull)
                         .and(reportsForProgress.REPORT_QUARTER_ID.le(REPORTS.REPORT_QUARTER_ID))
-                        .orderBy(reportsForProgress.REPORT_QUARTER_ID)
+                        .orderBy(reportsForProgress.REPORT_QUARTER_ID),
                 )
                 .convertFrom { results ->
                   results.map { record ->
@@ -1987,11 +1987,11 @@ class ReportStore(
                 .leftJoin(PROJECT_INDICATOR_TARGETS)
                 .on(
                     PROJECT_INDICATOR_TARGETS.PROJECT_INDICATOR_ID.eq(PROJECT_INDICATORS.ID)
-                        .and(PROJECT_INDICATOR_TARGETS.PROJECT_ID.eq(REPORTS.PROJECT_ID))
+                        .and(PROJECT_INDICATOR_TARGETS.PROJECT_ID.eq(REPORTS.PROJECT_ID)),
                 )
                 .where(PROJECT_INDICATORS.PROJECT_ID.eq(REPORTS.PROJECT_ID))
                 .and(PROJECT_INDICATORS.ACTIVE.isTrue)
-                .orderBy(PROJECT_INDICATORS.REF_ID.asc().nullsLast(), PROJECT_INDICATORS.ID)
+                .orderBy(PROJECT_INDICATORS.REF_ID.asc().nullsLast(), PROJECT_INDICATORS.ID),
         )
         .convertFrom { results ->
           results.map {
@@ -2010,9 +2010,9 @@ class ReportStore(
                   DSL.selectOne()
                       .from(ORGANIZATION_USERS)
                       .where(USER_ID.eq(USERS.ID))
-                      .and(ORGANIZATION_ID.`in`(currentUser().organizationRoles.keys))
+                      .and(ORGANIZATION_ID.`in`(currentUser().organizationRoles.keys)),
               )
-            }
+            },
         )
       }
 
@@ -2029,7 +2029,7 @@ class ReportStore(
                       DELETED_TIME,
                   )
                   .from(USERS)
-                  .where(ID.`in`(REPORTS.CREATED_BY, REPORTS.MODIFIED_BY, REPORTS.SUBMITTED_BY))
+                  .where(ID.`in`(REPORTS.CREATED_BY, REPORTS.MODIFIED_BY, REPORTS.SUBMITTED_BY)),
           )
           .convertFrom { results ->
             results
@@ -2064,7 +2064,7 @@ class ReportStore(
 
   // Timezone for a planting site. Defaults to planting site, then organization, then UTC
   private fun plantingSiteTimeZoneField(
-      plantingSiteIdField: Field<PlantingSiteId?>
+      plantingSiteIdField: Field<PlantingSiteId?>,
   ): Field<ZoneId> {
     return DSL.field(
             DSL.select(
@@ -2072,12 +2072,12 @@ class ReportStore(
                         PLANTING_SITES.TIME_ZONE,
                         ORGANIZATIONS.TIME_ZONE,
                         DSL.value("UTC"),
-                    )
+                    ),
                 )
                 .from(PLANTING_SITES)
                 .join(ORGANIZATIONS)
                 .on(PLANTING_SITES.ORGANIZATION_ID.eq(ORGANIZATIONS.ID))
-                .where(PLANTING_SITES.ID.eq(plantingSiteIdField))
+                .where(PLANTING_SITES.ID.eq(plantingSiteIdField)),
         )
         .asNonNullable()
   }
@@ -2091,7 +2091,7 @@ class ReportStore(
                       OBSERVATIONS.COMPLETED_TIME,
                       plantingSiteTimeZoneField(OBSERVATIONS.PLANTING_SITE_ID),
                   )
-                  .le(REPORTS.END_DATE)
+                  .le(REPORTS.END_DATE),
           )
           .and(OBSERVATIONS.plantingSites.PROJECT_ID.eq(REPORTS.PROJECT_ID))
           .and(OBSERVATIONS.IS_AD_HOC.isFalse)
@@ -2123,9 +2123,9 @@ class ReportStore(
             .join(OBSERVATION_SITE_RESULTS)
             .on(
                 OBSERVATION_SITE_RESULTS.OBSERVATION_ID.eq(
-                        OBSERVATION_STRATUM_RESULTS.OBSERVATION_ID
+                        OBSERVATION_STRATUM_RESULTS.OBSERVATION_ID,
                     )
-                    .and(OBSERVATION_SITE_RESULTS.SURVIVAL_RATE.isNotNull)
+                    .and(OBSERVATION_SITE_RESULTS.SURVIVAL_RATE.isNotNull),
             )
             .join(STRATUM_HISTORIES)
             .on(STRATUM_HISTORIES.ID.eq(OBSERVATION_STRATUM_RESULTS.STRATUM_HISTORY_ID))
@@ -2139,7 +2139,7 @@ class ReportStore(
                 substratumObservedAtOrBefore(
                     SUBSTRATUM_HISTORIES.SUBSTRATUM_ID,
                     OBSERVATION_STRATUM_RESULTS.OBSERVATION_ID,
-                )
+                ),
             )
             .fetchOne()
 
@@ -2160,7 +2160,7 @@ class ReportStore(
                     DSL.sum(READY_QUANTITY_WITHDRAWN) +
                         DSL.sum(GERMINATING_QUANTITY_WITHDRAWN) +
                         DSL.sum(ACTIVE_GROWTH_QUANTITY_WITHDRAWN) +
-                        DSL.sum(HARDENING_OFF_QUANTITY_WITHDRAWN)
+                        DSL.sum(HARDENING_OFF_QUANTITY_WITHDRAWN),
                 )
                 .from(this)
                 .join(WITHDRAWAL_SUMMARIES)
@@ -2168,7 +2168,7 @@ class ReportStore(
                 .where(BATCH_ID.eq(BATCHES.ID))
                 .and(WITHDRAWAL_SUMMARIES.PURPOSE_ID.notEqual(WithdrawalPurpose.NurseryTransfer))
                 .and(WITHDRAWAL_SUMMARIES.PURPOSE_ID.notEqual(WithdrawalPurpose.Undo))
-                .and(WITHDRAWAL_SUMMARIES.UNDONE_BY_WITHDRAWAL_ID.isNull)
+                .and(WITHDRAWAL_SUMMARIES.UNDONE_BY_WITHDRAWAL_ID.isNull),
         )
       }
 
@@ -2180,13 +2180,13 @@ class ReportStore(
                         DSL.field(
                             DSL.select(DSL.sum(BATCH_STAGE_DETAILS.QUANTITY))
                                 .from(BATCH_STAGE_DETAILS)
-                                .where(BATCH_STAGE_DETAILS.BATCH_ID.eq(BATCHES.ID))
-                        )
-                    ) + DSL.coalesce(DSL.sum(withdrawnSeedlingsField), 0)
+                                .where(BATCH_STAGE_DETAILS.BATCH_ID.eq(BATCHES.ID)),
+                        ),
+                    ) + DSL.coalesce(DSL.sum(withdrawnSeedlingsField), 0),
                 )
                 .from(this)
                 .where(PROJECT_ID.eq(REPORTS.PROJECT_ID))
-                .and(ADDED_DATE.between(REPORTS.START_DATE, REPORTS.END_DATE))
+                .and(ADDED_DATE.between(REPORTS.START_DATE, REPORTS.END_DATE)),
         )
       }
 
@@ -2196,7 +2196,7 @@ class ReportStore(
             DSL.select(DSL.sum(EST_SEED_COUNT) + DSL.sum(TOTAL_WITHDRAWN_COUNT))
                 .from(this)
                 .where(PROJECT_ID.eq(REPORTS.PROJECT_ID))
-                .and(COLLECTED_DATE.between(REPORTS.START_DATE, REPORTS.END_DATE))
+                .and(COLLECTED_DATE.between(REPORTS.START_DATE, REPORTS.END_DATE)),
         )
       }
 
@@ -2219,14 +2219,14 @@ class ReportStore(
                                 WITHDRAWAL_SUMMARIES.WITHDRAWN_DATE.between(
                                     REPORTS.START_DATE,
                                     REPORTS.END_DATE,
-                                )
+                                ),
                             )
                             .and(PLANTING_SITES.PROJECT_ID.eq(REPORTS.PROJECT_ID))
                             .and(WITHDRAWAL_SUMMARIES.PURPOSE_ID.notEqual(WithdrawalPurpose.Undo))
                             .and(WITHDRAWAL_SUMMARIES.UNDONE_BY_WITHDRAWAL_ID.isNull)
                             .groupBy(SPECIES_ID)
-                            .having(DSL.sum(NUM_PLANTS).ge(BigDecimal.ZERO))
-                    )
+                            .having(DSL.sum(NUM_PLANTS).ge(BigDecimal.ZERO)),
+                    ),
             )
             .convertFrom { it?.toBigDecimal() }
       }
@@ -2246,11 +2246,11 @@ class ReportStore(
                     WITHDRAWAL_SUMMARIES.WITHDRAWN_DATE.between(
                         REPORTS.START_DATE,
                         REPORTS.END_DATE,
-                    )
+                    ),
                 )
                 .and(PLANTING_SITES.PROJECT_ID.eq(REPORTS.PROJECT_ID))
                 .and(WITHDRAWAL_SUMMARIES.PURPOSE_ID.notEqual(WithdrawalPurpose.Undo))
-                .and(WITHDRAWAL_SUMMARIES.UNDONE_BY_WITHDRAWAL_ID.isNull)
+                .and(WITHDRAWAL_SUMMARIES.UNDONE_BY_WITHDRAWAL_ID.isNull),
         )
       }
 
@@ -2266,9 +2266,9 @@ class ReportStore(
                             PLANTING_COMPLETED_TIME,
                             plantingSiteTimeZoneField(PLANTING_SITE_ID),
                         )
-                        .between(REPORTS.START_DATE, REPORTS.END_DATE)
+                        .between(REPORTS.START_DATE, REPORTS.END_DATE),
                 )
-                .and(PLANTING_SITES.PROJECT_ID.eq(REPORTS.PROJECT_ID))
+                .and(PLANTING_SITES.PROJECT_ID.eq(REPORTS.PROJECT_ID)),
         )
       }
 
@@ -2318,8 +2318,8 @@ class ReportStore(
                         DSL.coalesce(
                             REPORT_AUTO_CALCULATED_INDICATORS.OVERRIDE_VALUE,
                             REPORT_AUTO_CALCULATED_INDICATORS.SYSTEM_VALUE,
-                        )
-                    )
+                        ),
+                    ),
                 )
                 .from(REPORT_AUTO_CALCULATED_INDICATORS)
                 .join(reportsForSum)
@@ -2328,8 +2328,8 @@ class ReportStore(
                 .and(reportsForSum.PROJECT_ID.eq(REPORTS.PROJECT_ID))
                 .and(
                     REPORT_AUTO_CALCULATED_INDICATORS.AUTO_CALCULATED_INDICATOR_ID.eq(
-                        AUTO_CALCULATED_INDICATORS.ID
-                    )
+                        AUTO_CALCULATED_INDICATORS.ID,
+                    ),
                 ),
         )
 
@@ -2351,12 +2351,12 @@ class ReportStore(
                         .and(reportsForProgress.PROJECT_ID.eq(REPORTS.PROJECT_ID))
                         .and(
                             raciForProgress.AUTO_CALCULATED_INDICATOR_ID.eq(
-                                AUTO_CALCULATED_INDICATORS.ID
-                            )
+                                AUTO_CALCULATED_INDICATORS.ID,
+                            ),
                         )
                         .and(effectiveValue.isNotNull)
                         .and(reportsForProgress.REPORT_QUARTER_ID.le(REPORTS.REPORT_QUARTER_ID))
-                        .orderBy(reportsForProgress.REPORT_QUARTER_ID)
+                        .orderBy(reportsForProgress.REPORT_QUARTER_ID),
                 )
                 .convertFrom { results ->
                   results.map { record ->
@@ -2383,37 +2383,37 @@ class ReportStore(
                 .join(PROJECT_AUTO_CALCULATED_INDICATORS)
                 .on(
                     PROJECT_AUTO_CALCULATED_INDICATORS.AUTO_CALCULATED_INDICATOR_ID.eq(
-                        AUTO_CALCULATED_INDICATORS.ID
-                    )
+                        AUTO_CALCULATED_INDICATORS.ID,
+                    ),
                 )
                 .and(PROJECT_AUTO_CALCULATED_INDICATORS.PROJECT_ID.eq(REPORTS.PROJECT_ID))
                 .leftJoin(REPORT_AUTO_CALCULATED_INDICATORS)
                 .on(
                     AUTO_CALCULATED_INDICATORS.ID.eq(
-                        REPORT_AUTO_CALCULATED_INDICATORS.AUTO_CALCULATED_INDICATOR_ID
-                    )
+                        REPORT_AUTO_CALCULATED_INDICATORS.AUTO_CALCULATED_INDICATOR_ID,
+                    ),
                 )
                 .and(REPORTS.ID.eq(REPORT_AUTO_CALCULATED_INDICATORS.REPORT_ID))
                 .leftJoin(REPORT_AUTO_CALCULATED_INDICATOR_TARGETS)
                 .on(
                     REPORT_AUTO_CALCULATED_INDICATOR_TARGETS.AUTO_CALCULATED_INDICATOR_ID.eq(
-                        AUTO_CALCULATED_INDICATORS.ID
-                    )
+                        AUTO_CALCULATED_INDICATORS.ID,
+                    ),
                 )
                 .and(REPORT_AUTO_CALCULATED_INDICATOR_TARGETS.PROJECT_ID.eq(REPORTS.PROJECT_ID))
                 .and(REPORT_AUTO_CALCULATED_INDICATOR_TARGETS.YEAR.eq(DSL.year(REPORTS.END_DATE)))
                 .leftJoin(AUTO_CALCULATED_INDICATOR_TARGETS)
                 .on(
                     AUTO_CALCULATED_INDICATOR_TARGETS.AUTO_CALCULATED_INDICATOR_ID.eq(
-                            AUTO_CALCULATED_INDICATORS.ID
+                            AUTO_CALCULATED_INDICATORS.ID,
                         )
-                        .and(AUTO_CALCULATED_INDICATOR_TARGETS.PROJECT_ID.eq(REPORTS.PROJECT_ID))
+                        .and(AUTO_CALCULATED_INDICATOR_TARGETS.PROJECT_ID.eq(REPORTS.PROJECT_ID)),
                 )
                 .where(PROJECT_AUTO_CALCULATED_INDICATORS.ACTIVE.isTrue)
                 .orderBy(
                     PROJECT_AUTO_CALCULATED_INDICATORS.REF_ID.asc().nullsLast(),
                     AUTO_CALCULATED_INDICATORS.ID,
-                )
+                ),
         )
         .convertFrom { results ->
           results.map {

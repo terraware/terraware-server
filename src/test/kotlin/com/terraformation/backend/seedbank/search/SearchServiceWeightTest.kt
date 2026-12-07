@@ -22,7 +22,7 @@ internal class SearchServiceWeightTest : SearchServiceTest() {
                 remainingGrams = otherWeight.grams,
                 remainingQuantity = otherWeight.quantity,
                 remainingUnitsId = otherWeight.units,
-            )
+            ),
     )
     accessionsDao.update(
         accessionsDao
@@ -31,7 +31,7 @@ internal class SearchServiceWeightTest : SearchServiceTest() {
                 remainingGrams = BigDecimal(1000),
                 remainingQuantity = BigDecimal(1),
                 remainingUnitsId = SeedQuantityUnits.Kilograms,
-            )
+            ),
     )
   }
 
@@ -106,8 +106,8 @@ internal class SearchServiceWeightTest : SearchServiceTest() {
                     "remainingMilligrams" to "1,000,000",
                     "remainingOunces" to "35.274",
                     "remainingPounds" to "2.20462",
-                )
-            )
+                ),
+            ),
         )
 
     val result = searchAccessions(facilityId, fields, searchNode)
@@ -140,7 +140,7 @@ internal class SearchServiceWeightTest : SearchServiceTest() {
                   listOf(
                       mapOf("accessionNumber" to "ABCDEFG", "id" to "$accessionId2"),
                       mapOf("accessionNumber" to "XYZ", "id" to "$accessionId1"),
-                  )
+                  ),
               )
 
           val result = searchAccessions(facilityId, emptyList(), searchNode)

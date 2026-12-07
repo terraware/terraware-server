@@ -81,7 +81,7 @@ class AcceleratorProjectServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                         AcceleratorPhase.Phase0DueDiligence to VoteOption.Yes,
                         AcceleratorPhase.Phase1FeasibilityStudy to VoteOption.No,
                     ),
-            )
+            ),
         ),
         service.listAcceleratorProjects(),
     )

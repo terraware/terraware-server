@@ -35,7 +35,7 @@ class SummaryController(
   @Operation(
       summary =
           "Get summary statistics about a specific seed bank or all seed banks within an " +
-              "organization."
+              "organization.",
   )
   fun getSeedBankSummary(
       @RequestParam
@@ -55,11 +55,11 @@ class SummaryController(
 
   @Operation(
       summary =
-          "Get summary statistics about accessions that match a specified set of search criteria."
+          "Get summary statistics about accessions that match a specified set of search criteria.",
   )
   @PostMapping
   fun summarizeAccessionSearch(
-      @RequestBody payload: SummarizeAccessionSearchRequestPayload
+      @RequestBody payload: SummarizeAccessionSearchRequestPayload,
   ): SummarizeAccessionSearchResponsePayload {
     val stats = accessionService.getSearchSummaryStatistics(payload.toSearchNode(accessionsPrefix))
 
@@ -109,12 +109,12 @@ data class SeedCountSummaryPayload(
     @Schema(
         description =
             "Total number of seeds remaining. The sum of subtotalBySeedCount and " +
-                "subtotalByWeightEstimate."
+                "subtotalByWeightEstimate.",
     )
     val total: Long,
     @Schema(
         description =
-            "Total number of seeds remaining in accessions whose quantities are measured in seeds."
+            "Total number of seeds remaining in accessions whose quantities are measured in seeds.",
     )
     val subtotalBySeedCount: Long,
     @Schema(
@@ -122,18 +122,18 @@ data class SeedCountSummaryPayload(
             "Estimated total number of seeds remaining in accessions whose quantities are " +
                 "measured by weight. This estimate is based on the subset weight and count. " +
                 "Accessions measured by weight that don't have subset weights and counts are not " +
-                "included in this estimate."
+                "included in this estimate.",
     )
     val subtotalByWeightEstimate: Long,
     @Schema(
         description =
             "Number of accessions that are measured by weight and don't have subset weight and " +
-                "count data. The system cannot estimate how many seeds they have."
+                "count data. The system cannot estimate how many seeds they have.",
     )
     val unknownQuantityAccessions: Int,
 ) {
   constructor(
-      summary: AccessionSummaryStatistics
+      summary: AccessionSummaryStatistics,
   ) : this(
       summary.totalSeedsRemaining,
       summary.subtotalBySeedCount,
@@ -152,6 +152,6 @@ data class SummarizeAccessionSearchResponsePayload(
     val seedsRemaining: SeedCountSummaryPayload,
 ) : SuccessResponsePayload {
   constructor(
-      summary: AccessionSummaryStatistics
+      summary: AccessionSummaryStatistics,
   ) : this(summary.accessions, summary.species, SeedCountSummaryPayload(summary))
 }

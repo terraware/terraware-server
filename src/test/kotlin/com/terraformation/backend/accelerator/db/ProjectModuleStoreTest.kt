@@ -257,7 +257,7 @@ class ProjectModuleStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               title = "Module title",
               startDate = LocalDate.of(2024, 1, 1),
               endDate = LocalDate.of(2024, 1, 3),
-          )
+          ),
       )
     }
 
@@ -289,7 +289,7 @@ class ProjectModuleStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               title = "New module title",
               startDate = LocalDate.of(2024, 2, 1),
               endDate = LocalDate.of(2024, 2, 3),
-          )
+          ),
       )
     }
   }

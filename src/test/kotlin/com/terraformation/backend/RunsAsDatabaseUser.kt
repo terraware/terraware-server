@@ -108,7 +108,7 @@ interface RunsAsDatabaseUser : RunsAsUser {
                     "\nEarlier:" +
                     "\n${earlierCheck.prettyPrintStack()}" +
                     "\nLater:" +
-                    "\n${laterCheck.prettyPrintStack()}"
+                    "\n${laterCheck.prettyPrintStack()}",
             )
           }
         }

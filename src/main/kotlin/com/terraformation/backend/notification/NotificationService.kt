@@ -315,7 +315,7 @@ class NotificationService(
       val organization = organizationStore.fetchOneById(organizationId)
 
       log.info(
-          "Creating notification for user $userId being added to organization $organizationId."
+          "Creating notification for user $userId being added to organization $organizationId.",
       )
 
       val appContent =
@@ -570,7 +570,7 @@ class NotificationService(
   @EventListener
   fun on(event: ScheduleObservationNotificationEvent) {
     log.info(
-        "Creating notifications for scheduling observations in planting site ${event.plantingSiteId}"
+        "Creating notifications for scheduling observations in planting site ${event.plantingSiteId}",
     )
     val plantingSite = plantingSiteStore.fetchSiteById(event.plantingSiteId, PlantingSiteDepth.Site)
     val observationsFullUrl =
@@ -603,7 +603,7 @@ class NotificationService(
   @EventListener
   fun on(event: ScheduleObservationReminderNotificationEvent) {
     log.info(
-        "Creating notifications reminding to schedule observations in planting site ${event.plantingSiteId}"
+        "Creating notifications reminding to schedule observations in planting site ${event.plantingSiteId}",
     )
     val plantingSite = plantingSiteStore.fetchSiteById(event.plantingSiteId, PlantingSiteDepth.Site)
     val observationsFullUrl =
@@ -724,7 +724,7 @@ class NotificationService(
   @EventListener
   fun on(event: PlantingSeasonStartedEvent) {
     log.info(
-        "Creating notifications for start of planting season ${event.plantingSeasonId} at site ${event.plantingSiteId}"
+        "Creating notifications for start of planting season ${event.plantingSeasonId} at site ${event.plantingSiteId}",
     )
     val plantingSite = plantingSiteStore.fetchSiteById(event.plantingSiteId, PlantingSiteDepth.Site)
 
@@ -753,7 +753,7 @@ class NotificationService(
   @EventListener
   fun on(event: PlantingSeasonNotScheduledNotificationEvent) {
     log.info(
-        "Creating notifications for planting season not scheduled at site ${event.plantingSiteId}"
+        "Creating notifications for planting season not scheduled at site ${event.plantingSiteId}",
     )
     val plantingSite = plantingSiteStore.fetchSiteById(event.plantingSiteId, PlantingSiteDepth.Site)
 
@@ -924,13 +924,13 @@ class NotificationService(
           } else {
             log.error(
                 "Got deliverable ready notification for deliverable ${event.deliverableId} in " +
-                    "project ${event.projectId} but it has no submission"
+                    "project ${event.projectId} but it has no submission",
             )
             null
           }
 
       log.info(
-          "Creating notifications for project ${event.projectId} deliverable ${event.deliverableId} ready for review"
+          "Creating notifications for project ${event.projectId} deliverable ${event.deliverableId} ready for review",
       )
 
       sendToAccelerator(
@@ -1048,13 +1048,13 @@ class NotificationService(
   ) {
     systemUser.run {
       log.info(
-          "Creating notifications for $logReason in deliverable $deliverableId in project $projectId"
+          "Creating notifications for $logReason in deliverable $deliverableId in project $projectId",
       )
 
       val (project, projectName) = fetchProjectWithDealName(projectId)
       if (project.phase == null) {
         log.error(
-            "Got participant project species notification for non-accelerator project $projectId"
+            "Got participant project species notification for non-accelerator project $projectId",
         )
         return@run
       }
@@ -1453,7 +1453,7 @@ class NotificationService(
           } catch (e: PlantingSeasonScheduledDateNotFoundException) {
             log.info(
                 "Scheduled planting date ${event.scheduledPlantingDateId} no longer exists; not " +
-                    "sending notification"
+                    "sending notification",
             )
             return@run
           }
@@ -1901,7 +1901,7 @@ class NotificationService(
   }
 
   private fun fetchPlantingSeasonOrNull(
-      plantingSeasonId: PlantingSeasonId
+      plantingSeasonId: PlantingSeasonId,
   ): ExistingPlantingSeasonModel? {
     return try {
       plantingSeasonStore.fetchById(plantingSeasonId)
@@ -1957,7 +1957,7 @@ class NotificationService(
   ) {
     if (!parentFetcher.hasAcceleratorOrApplicationProjects(organization.id)) {
       log.info(
-          "Organization ${organization.id} has no accelerator or application projects, so not sending TF contact notification"
+          "Organization ${organization.id} has no accelerator or application projects, so not sending TF contact notification",
       )
       return
     }
@@ -1972,7 +1972,7 @@ class NotificationService(
                 organization.name,
                 renderSupportTemplate(emailContent, "subject.ftl"),
                 renderSupportTemplate(emailContent, "supportBody.ftl"),
-            )
+            ),
         )
       }
     } else {

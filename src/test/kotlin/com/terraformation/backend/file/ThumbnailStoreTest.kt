@@ -320,7 +320,7 @@ internal class ThumbnailStoreTest : DatabaseTest(), RunsAsUser {
               createdTime = Instant.EPOCH,
               size = photoJpegData.size,
               storageUrl = storageUrl,
-          )
+          ),
       )
     }
 
@@ -340,7 +340,7 @@ internal class ThumbnailStoreTest : DatabaseTest(), RunsAsUser {
               createdTime = Instant.EPOCH,
               size = photoJpegData.size,
               storageUrl = row.storageUrl,
-          )
+          ),
       )
     }
 
@@ -367,7 +367,7 @@ internal class ThumbnailStoreTest : DatabaseTest(), RunsAsUser {
               createdTime = Instant.EPOCH,
               size = actual.size.toInt(),
               storageUrl = existingRow.storageUrl!!,
-          )
+          ),
       )
     }
   }

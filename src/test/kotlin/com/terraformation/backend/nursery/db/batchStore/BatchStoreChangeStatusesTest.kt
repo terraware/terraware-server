@@ -67,16 +67,16 @@ internal class BatchStoreChangeStatusesTest : BatchStoreTest() {
     assertTableEquals(
         listOf(
             BatchStageDetailsRecord(
-                initialQuantities.getValue(BatchStage.Germinating).copy(quantity = 8)
+                initialQuantities.getValue(BatchStage.Germinating).copy(quantity = 8),
             ),
             BatchStageDetailsRecord(
-                initialQuantities.getValue(BatchStage.ActiveGrowth).copy(quantity = 15)
+                initialQuantities.getValue(BatchStage.ActiveGrowth).copy(quantity = 15),
             ),
             BatchStageDetailsRecord(
-                initialQuantities.getValue(BatchStage.HardeningOff).copy(quantity = 42)
+                initialQuantities.getValue(BatchStage.HardeningOff).copy(quantity = 42),
             ),
             BatchStageDetailsRecord(
-                initialQuantities.getValue(BatchStage.Ready).copy(quantity = 35)
+                initialQuantities.getValue(BatchStage.Ready).copy(quantity = 35),
             ),
         ),
     )
@@ -150,16 +150,16 @@ internal class BatchStoreChangeStatusesTest : BatchStoreTest() {
     assertTableEquals(
         listOf(
             BatchStageDetailsRecord(
-                initialQuantities.getValue(BatchStage.Germinating).copy(quantity = 7)
+                initialQuantities.getValue(BatchStage.Germinating).copy(quantity = 7),
             ),
             BatchStageDetailsRecord(
-                initialQuantities.getValue(BatchStage.ActiveGrowth).copy(quantity = 20)
+                initialQuantities.getValue(BatchStage.ActiveGrowth).copy(quantity = 20),
             ),
             BatchStageDetailsRecord(
-                initialQuantities.getValue(BatchStage.HardeningOff).copy(quantity = 43)
+                initialQuantities.getValue(BatchStage.HardeningOff).copy(quantity = 43),
             ),
             BatchStageDetailsRecord(
-                initialQuantities.getValue(BatchStage.Ready).copy(quantity = 30)
+                initialQuantities.getValue(BatchStage.Ready).copy(quantity = 30),
             ),
         ),
     )
@@ -177,7 +177,7 @@ internal class BatchStoreChangeStatusesTest : BatchStoreTest() {
                 readyQuantity = 30,
                 version = 2,
                 effectiveTime = updateTime,
-            )
+            ),
         ),
         batchQuantityHistoryDao.findAll().map { it.copy(id = null) },
     )

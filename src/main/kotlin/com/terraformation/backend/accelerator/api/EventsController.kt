@@ -66,7 +66,7 @@ class EventsController(
                 null
               }
           ModuleEvent(model, moduleStore.fetchOneById(model.moduleId).name, projects)
-        }
+        },
     )
   }
 
@@ -178,7 +178,7 @@ data class ModuleEventProject(
     val projectName: String,
 ) {
   constructor(
-      model: AcceleratorProjectModel
+      model: AcceleratorProjectModel,
   ) : this(
       model.projectId,
       model.projectName,

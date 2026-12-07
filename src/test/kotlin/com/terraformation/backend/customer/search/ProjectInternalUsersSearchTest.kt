@@ -66,7 +66,7 @@ class ProjectInternalUsersSearchTest : DatabaseTest(), RunsAsUser {
                     "roleName" to "Other",
                     "user_id" to "$other",
                 ),
-            )
+            ),
         )
 
     val actual =
@@ -110,7 +110,7 @@ class ProjectInternalUsersSearchTest : DatabaseTest(), RunsAsUser {
                     "user_id" to "$otherOrgUser",
                     "project_organization_id" to "$otherOrg",
                 ),
-            )
+            ),
         )
 
     val actual =
@@ -156,14 +156,14 @@ class ProjectInternalUsersSearchTest : DatabaseTest(), RunsAsUser {
                             mapOf(
                                 "user_firstName" to "Project",
                                 "user_lastName" to "Lead",
-                            )
+                            ),
                         ),
                 ),
                 mapOf(
                     "id" to "$project2",
                     "name" to "Project 2",
                 ),
-            )
+            ),
         )
 
     val actual =
@@ -172,7 +172,7 @@ class ProjectInternalUsersSearchTest : DatabaseTest(), RunsAsUser {
             fields,
             mapOf(
                 prefix.relativeSublistPrefix("internalUsers")!! to
-                    FieldNode(prefix.resolve("internalUsers.role"), listOf("Project Lead"))
+                    FieldNode(prefix.resolve("internalUsers.role"), listOf("Project Lead")),
             ),
         )
 

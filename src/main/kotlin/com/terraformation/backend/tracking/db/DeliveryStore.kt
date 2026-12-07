@@ -52,7 +52,7 @@ class DeliveryStore(
               DSL.select(PLANTINGS.asterisk())
                   .from(PLANTINGS)
                   .where(PLANTINGS.DELIVERY_ID.eq(DELIVERIES.ID))
-                  .orderBy(PLANTINGS.ID)
+                  .orderBy(PLANTINGS.ID),
           )
           .convertFrom { result -> result.map { PlantingModel(it) } }
 
@@ -63,7 +63,7 @@ class DeliveryStore(
               DSL.select(reassignmentDeliveries.ID)
                   .from(reassignmentDeliveries)
                   .where(reassignmentDeliveries.REASSIGNED_FROM_DELIVERY_ID.eq(DELIVERIES.ID))
-                  .orderBy(reassignmentDeliveries.ID)
+                  .orderBy(reassignmentDeliveries.ID),
           )
           .convertFrom { result -> result.map { it[reassignmentDeliveries.ID]!! } }
 
@@ -151,7 +151,7 @@ class DeliveryStore(
 
       log.info(
           "Created delivery $deliveryId to planting site $plantingSiteId plot $substratumId with " +
-              "plantings $plantingIds"
+              "plantings $plantingIds",
       )
 
       deliveryId
@@ -429,7 +429,7 @@ class DeliveryStore(
               substratumId = originalPlanting.substratumId,
               plantingTypeId = plantingType,
               speciesId = originalPlanting.speciesId,
-          )
+          ),
       )
 
       addToPopulations(
@@ -464,8 +464,8 @@ class DeliveryStore(
                 STRATUM_ID.`in`(
                     DSL.select(STRATA.ID)
                         .from(STRATA)
-                        .where(STRATA.PLANTING_SITE_ID.eq(plantingSiteId))
-                )
+                        .where(STRATA.PLANTING_SITE_ID.eq(plantingSiteId)),
+                ),
             )
             .execute()
 
@@ -488,7 +488,7 @@ class DeliveryStore(
                       .on(SUBSTRATUM_ID.eq(SUBSTRATA.ID))
                       .where(SUBSTRATA.PLANTING_SITE_ID.eq(plantingSiteId))
                       .groupBy(SUBSTRATA.STRATUM_ID, SPECIES_ID)
-                }
+                },
             )
             .execute()
       }
@@ -527,7 +527,7 @@ class DeliveryStore(
                       .on(STRATUM_ID.eq(STRATA.ID))
                       .where(STRATA.PLANTING_SITE_ID.eq(plantingSiteId))
                       .groupBy(SPECIES_ID)
-                }
+                },
             )
             .execute()
       }
@@ -561,8 +561,8 @@ class DeliveryStore(
                       .from(PLANTINGS)
                       .where(PLANTINGS.SUBSTRATUM_ID.eq(SUBSTRATUM_POPULATIONS.SUBSTRATUM_ID))
                       .groupBy(PLANTINGS.SPECIES_ID)
-                      .having(DSL.sum(PLANTINGS.NUM_PLANTS).gt(BigDecimal.ZERO))
-              )
+                      .having(DSL.sum(PLANTINGS.NUM_PLANTS).gt(BigDecimal.ZERO)),
+              ),
           )
           .execute()
 
@@ -585,7 +585,7 @@ class DeliveryStore(
                   .join(SUBSTRATA)
                   .on(PLANTINGS.SUBSTRATUM_ID.eq(SUBSTRATA.ID))
                   .where(SUBSTRATA.PLANTING_SITE_ID.eq(plantingSiteId))
-                  .groupBy(PLANTINGS.SUBSTRATUM_ID, PLANTINGS.SPECIES_ID)
+                  .groupBy(PLANTINGS.SUBSTRATUM_ID, PLANTINGS.SPECIES_ID),
           )
           .onConflict(
               SUBSTRATUM_POPULATIONS.SUBSTRATUM_ID,
@@ -731,8 +731,8 @@ class DeliveryStore(
               STRATUM_POPULATIONS.STRATUM_ID.`in`(
                   DSL.select(SUBSTRATA.STRATUM_ID)
                       .from(SUBSTRATA)
-                      .where(SUBSTRATA.ID.`in`(substratumIds))
-              )
+                      .where(SUBSTRATA.ID.`in`(substratumIds)),
+              ),
           )
           .and(STRATUM_POPULATIONS.SPECIES_ID.`in`(speciesIds))
           .and(STRATUM_POPULATIONS.TOTAL_PLANTS.le(0))
@@ -742,7 +742,7 @@ class DeliveryStore(
 
   private fun plantingSiteHasSubstrata(plantingSiteId: PlantingSiteId): Boolean {
     return dslContext.fetchExists(
-        DSL.selectOne().from(SUBSTRATA).where(SUBSTRATA.PLANTING_SITE_ID.eq(plantingSiteId))
+        DSL.selectOne().from(SUBSTRATA).where(SUBSTRATA.PLANTING_SITE_ID.eq(plantingSiteId)),
     )
   }
 
@@ -752,7 +752,7 @@ class DeliveryStore(
             .from(WITHDRAWALS)
             .join(DELIVERIES)
             .on(WITHDRAWALS.UNDOES_WITHDRAWAL_ID.eq(DELIVERIES.WITHDRAWAL_ID))
-            .where(DELIVERIES.ID.eq(deliveryId))
+            .where(DELIVERIES.ID.eq(deliveryId)),
     )
   }
 

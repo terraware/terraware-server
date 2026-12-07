@@ -20,7 +20,7 @@ internal object PlantingSiteMapWriterFixtures {
         wktReader.read(
             "POLYGON ((-138.001 27.001, -138.001 27.021, -137.981 27.021, " +
                 "-137.981 27.001, -138.001 27.001), (-137.997 27.003, -137.990 27.003, " +
-                "-137.990 27.010, -137.997 27.010, -137.997 27.003))"
+                "-137.990 27.010, -137.997 27.010, -137.997 27.003))",
         )
     val substratumBoundary =
         siteBoundary.factory
@@ -30,7 +30,7 @@ internal object PlantingSiteMapWriterFixtures {
         wktReader
             .read(
                 "POLYGON ((-138.115 26.900, -138.114 26.900, -138.114 26.901, " +
-                    "-138.115 26.901, -138.115 26.900))"
+                    "-138.115 26.901, -138.115 26.900))",
             )
             .toMultiPolygon()
 
@@ -43,7 +43,7 @@ internal object PlantingSiteMapWriterFixtures {
         PlantingSiteMapLayer(
             "substrata",
             listOf(
-                PlantingSiteMapFeature(substratumBoundary, "Sous-strate <N°1>", BigDecimal("2.5"))
+                PlantingSiteMapFeature(substratumBoundary, "Sous-strate <N°1>", BigDecimal("2.5")),
             ),
         ),
         PlantingSiteMapLayer(

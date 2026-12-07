@@ -114,7 +114,7 @@ class DeliverableFilesRenamer(
             // Recreate the proper filename by the document model
             val extension =
                 sanitizeForFilename(
-                    existing.originalName?.substringAfterLast('.')?.let { ".$it" } ?: ""
+                    existing.originalName?.substringAfterLast('.')?.let { ".$it" } ?: "",
                 )
 
             val createdDateUtc = LocalDate.ofInstant(existing.createdTime, ZoneOffset.UTC)
@@ -143,7 +143,7 @@ class DeliverableFilesRenamer(
                           DSL.or(
                               SUBMISSION_DOCUMENTS.NAME.like(namePattern),
                               SUBMISSION_DOCUMENTS.NAME.eq("$baseName$extension"),
-                          )
+                          ),
                       )
                       .fetch(SUBMISSION_DOCUMENTS.NAME.asNonNullable())
 

@@ -20,7 +20,7 @@ class AutoCalculatedIndicatorsTable(tables: SearchTables) : SearchTable() {
               "reportIndicators",
               AUTO_CALCULATED_INDICATORS.ID,
               REPORT_AUTO_CALCULATED_INDICATORS.AUTO_CALCULATED_INDICATOR_ID,
-          )
+          ),
       )
     }
   }

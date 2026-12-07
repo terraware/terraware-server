@@ -40,7 +40,7 @@ internal class AccessionStoreHistoryTest : AccessionStoreTest() {
                 historyTypeId = AccessionQuantityHistoryType.Observed,
                 remainingQuantity = BigDecimal.TEN,
                 remainingUnitsId = SeedQuantityUnits.Seeds,
-            )
+            ),
         ),
         accessionQuantityHistoryDao.findAll().map { it.copy(id = null) },
     )
@@ -61,7 +61,7 @@ internal class AccessionStoreHistoryTest : AccessionStoreTest() {
   fun `uses facility time zone to calculate dates`() {
     val earlierZoneThanUtc = ZoneId.of("America/New_York")
     facilitiesDao.update(
-        facilitiesDao.fetchOneById(facilityId)!!.copy(timeZone = earlierZoneThanUtc)
+        facilitiesDao.fetchOneById(facilityId)!!.copy(timeZone = earlierZoneThanUtc),
     )
 
     // Creation happens at Instant.EPOCH, which is 1969-12-31 in New York
@@ -160,9 +160,9 @@ internal class AccessionStoreHistoryTest : AccessionStoreTest() {
                             purpose = WithdrawalPurpose.Nursery,
                             withdrawn = seeds(1),
                             withdrawnByUserId = firstWithdrawerUserId,
-                        )
-                    )
-            )
+                        ),
+                    ),
+            ),
         )
 
     clock.instant = secondWithdrawalTime
@@ -177,9 +177,9 @@ internal class AccessionStoreHistoryTest : AccessionStoreTest() {
                             startDate = LocalDate.ofInstant(secondWithdrawalTime, ZoneOffset.UTC),
                             testType = ViabilityTestType.Lab,
                             withdrawnByUserId = viabilityTesterUserId,
-                        )
-                    )
-            )
+                        ),
+                    ),
+            ),
         )
 
     clock.instant = backdatedWithdrawalTime
@@ -195,8 +195,8 @@ internal class AccessionStoreHistoryTest : AccessionStoreTest() {
                         date = LocalDate.ofInstant(firstWithdrawalTime, ZoneOffset.UTC),
                         staffResponsible = "Backdated Withdrawer",
                         withdrawn = seeds(70),
-                    )
-        )
+                    ),
+        ),
     )
 
     // V1 COMPATIBILITY: Test the fallback to the staffResponsible field for withdrawals without
@@ -205,7 +205,7 @@ internal class AccessionStoreHistoryTest : AccessionStoreTest() {
         withdrawalsDao
             .fetchByStaffResponsible("Backdated Withdrawer")
             .first()
-            .copy(withdrawnBy = null)
+            .copy(withdrawnBy = null),
     )
 
     val expected =
@@ -301,7 +301,7 @@ internal class AccessionStoreHistoryTest : AccessionStoreTest() {
                 reason = "Accession created",
                 updatedBy = user.userId,
                 updatedTime = clock.instant(),
-            )
+            ),
         ),
         historyRecords,
     )

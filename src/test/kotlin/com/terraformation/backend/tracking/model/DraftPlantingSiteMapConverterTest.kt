@@ -84,9 +84,9 @@ class DraftPlantingSiteMapConverterTest {
                                   id = null,
                                   name = "1",
                                   boundary = substratumBoundary,
-                              )
+                              ),
                           ),
-                  )
+                  ),
               ),
       )
 
@@ -131,7 +131,7 @@ class DraftPlantingSiteMapConverterTest {
                       boundary = boundary,
                       initialPlantingDensity = density,
                       substrata = substrata,
-                  )
+                  ),
               ),
       )
 
@@ -144,7 +144,7 @@ class DraftPlantingSiteMapConverterTest {
                     .readerFor(Geometry::class.java)
                     .withAttribute(GeometryDeserializer.SKIP_VALIDATION, true)
                     .readValue<Geometry>(bowtie)
-                    .toMultiPolygon()
+                    .toMultiPolygon(),
         )
 
     assertEquals(expected, parse(stratumJson(boundary = bowtie)))
@@ -163,8 +163,8 @@ class DraftPlantingSiteMapConverterTest {
       parse(
           stratumJson(
               boundary =
-                  """{"type":"GeometryCollection","geometries":[{"type":"Point","coordinates":[1,2]}]}"""
-          )
+                  """{"type":"GeometryCollection","geometries":[{"type":"Point","coordinates":[1,2]}]}""",
+          ),
       )
     }
   }
@@ -234,7 +234,7 @@ class DraftPlantingSiteMapConverterTest {
             {"siteType": "detailed", "strata": [
               {"name": "A", "boundary": ${geoJson(stratumBoundary)}, "substrata": $substratum}
             ]}
-            """
+            """,
         )
       }
     }
@@ -257,7 +257,7 @@ class DraftPlantingSiteMapConverterTest {
             {"siteType": "detailed", "strata": [
               {"name": "A", "boundary": ${geoJson(stratumBoundary)}, "substrata": null}
             ]}
-            """
+            """,
         ),
         "Null substrata",
     )
@@ -276,7 +276,7 @@ class DraftPlantingSiteMapConverterTest {
                 strataKey = "plantingZones",
                 substrataKey = "plantingSubzones",
                 densityKey = "targetPlantingDensity",
-            )
+            ),
         )
 
     assertEquals(expectedMap, actual)
@@ -326,7 +326,7 @@ class DraftPlantingSiteMapConverterTest {
                                         id = null,
                                         name = "1",
                                         boundary = substratumBoundary,
-                                    )
+                                    ),
                                 ),
                         ),
                         DraftStratumModel(
@@ -340,10 +340,10 @@ class DraftPlantingSiteMapConverterTest {
                                         id = null,
                                         name = "2",
                                         boundary = substratumBoundary,
-                                    )
+                                    ),
                                 ),
                         ),
-                    )
+                    ),
             )
 
     assertEquals(expected, parse(json))
@@ -504,10 +504,10 @@ class DraftPlantingSiteMapConverterTest {
                                         .single()
                                         .substrata
                                         .single()
-                                        .copy(id = DraftSubstratumId(20))
+                                        .copy(id = DraftSubstratumId(20)),
                                 ),
-                        )
-                )
+                        ),
+                ),
         )
 
     val expected =
@@ -532,7 +532,7 @@ class DraftPlantingSiteMapConverterTest {
                 }
               ]
             }
-            """
+            """,
         )
 
     assertEquals(expected, objectMapper.readTree(converter.generate(map).data()))
@@ -577,7 +577,7 @@ class DraftPlantingSiteMapConverterTest {
               "plantingSeasons": [],
               "strata": []
             }
-            """
+            """,
         )
 
     assertEquals(expected, objectMapper.readTree(converter.generate(map).data()))
@@ -599,10 +599,10 @@ class DraftPlantingSiteMapConverterTest {
                                         .single()
                                         .substrata
                                         .single()
-                                        .copy(id = DraftSubstratumId(20))
+                                        .copy(id = DraftSubstratumId(20)),
                                 ),
-                        )
-                )
+                        ),
+                ),
         )
 
     assertEquals(expectedMap, converter.parse(converter.generate(withIds)))

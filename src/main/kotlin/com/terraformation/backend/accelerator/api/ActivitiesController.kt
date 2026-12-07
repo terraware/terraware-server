@@ -86,7 +86,7 @@ class ActivitiesController(
   @Operation(summary = "Creates a new activity.")
   @PostMapping
   fun createActivity(
-      @RequestBody payload: CreateActivityRequestPayload
+      @RequestBody payload: CreateActivityRequestPayload,
   ): GetActivityResponsePayload {
     val activity = activityStore.create(payload.toModel())
 
@@ -221,7 +221,7 @@ data class ActivityObservationMediaFilePayload(
     val type: ObservationMediaType,
 ) {
   constructor(
-      observation: ActivityMediaModel.Observation
+      observation: ActivityMediaModel.Observation,
   ) : this(
       monitoringPlotNumber = observation.monitoringPlotNumber,
       position = observation.position,
@@ -240,13 +240,13 @@ data class ActivityMediaFilePayload(
     val listPosition: Int,
     @Schema(
         description =
-            "If this file is from an observation, additional observation-specific data about it."
+            "If this file is from an observation, additional observation-specific data about it.",
     )
     val observation: ActivityObservationMediaFilePayload? = null,
     val type: ActivityMediaType,
 ) {
   constructor(
-      model: ActivityMediaModel
+      model: ActivityMediaModel,
   ) : this(
       caption = model.caption,
       capturedDate = model.capturedDate,
@@ -266,14 +266,14 @@ data class ActivityObservationPayload(
     @Schema(
         description =
             "If this was an ad-hoc observation, its plot number. Not set for assigned " +
-                "observations because they can include multiple plots."
+                "observations because they can include multiple plots.",
     )
     val monitoringPlotNumber: Long?,
     val observationId: ObservationId,
     val observationType: ObservationType,
 ) {
   constructor(
-      model: ExistingActivityModel.Observation
+      model: ExistingActivityModel.Observation,
   ) : this(
       isAdHoc = model.isAdHoc,
       monitoringPlotNumber = model.monitoringPlotNumber,
@@ -294,7 +294,7 @@ data class ActivityPayload(
     val type: ActivityType,
 ) {
   constructor(
-      model: ExistingActivityModel
+      model: ExistingActivityModel,
   ) : this(
       date = model.activityDate,
       description = model.description,
@@ -343,7 +343,7 @@ data class UpdateActivityMediaRequestPayload(
 data class UpdateActivityRequestPayload(
     val date: LocalDate,
     @Schema(
-        description = "Required for user-created activities; optional for system-generated ones."
+        description = "Required for user-created activities; optional for system-generated ones.",
     )
     val description: String?,
     val status: ActivityStatus,

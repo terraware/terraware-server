@@ -65,7 +65,7 @@ class DeviceStore(private val devicesDao: DevicesDao) {
     // existing one; they can't attempt to move a device to a different facility.
     if (devicesRow.facilityId != null && devicesRow.facilityId != existing.facilityId) {
       throw IllegalArgumentException(
-          "Devices may not be moved between facilities; create a new device instead."
+          "Devices may not be moved between facilities; create a new device instead.",
       )
     }
 
@@ -75,7 +75,7 @@ class DeviceStore(private val devicesDao: DevicesDao) {
             createdBy = existing.createdBy,
             facilityId = existing.facilityId,
             modifiedBy = currentUser().userId,
-        )
+        ),
     )
   }
 }

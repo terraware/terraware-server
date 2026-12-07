@@ -94,7 +94,7 @@ class SiteEditedStep(
       val stratumId =
           scenario.stratumIds[number]
               ?: throw IllegalArgumentException(
-                  "Stratum $number was not declared before being deleted"
+                  "Stratum $number was not declared before being deleted",
               )
       assertFalse(
           test.dslContext.fetchExists(STRATA, STRATA.ID.eq(stratumId)),
@@ -106,7 +106,7 @@ class SiteEditedStep(
       val substratumId =
           scenario.substratumIds[number]
               ?: throw IllegalArgumentException(
-                  "Substratum $number was not declared before being deleted"
+                  "Substratum $number was not declared before being deleted",
               )
       assertFalse(
           test.dslContext.fetchExists(SUBSTRATA, SUBSTRATA.ID.eq(substratumId)),

@@ -87,7 +87,7 @@ class SpeciesStore(
                     )
                     .from(PROJECT_SPECIES)
                     .where(SPECIES_ID.eq(SPECIES.ID))
-                    .orderBy(PROJECT_ID)
+                    .orderBy(PROJECT_ID),
             )
             .convertFrom { result ->
               result.map { record -> ExistingSpeciesProjectModel.of(record) }
@@ -98,7 +98,7 @@ class SpeciesStore(
       DSL.multiset(
               DSL.select(SPECIES_ECOSYSTEM_TYPES.ECOSYSTEM_TYPE_ID)
                   .from(SPECIES_ECOSYSTEM_TYPES)
-                  .where(SPECIES_ECOSYSTEM_TYPES.SPECIES_ID.eq(SPECIES.ID))
+                  .where(SPECIES_ECOSYSTEM_TYPES.SPECIES_ID.eq(SPECIES.ID)),
           )
           .convertFrom { result ->
             result
@@ -110,7 +110,7 @@ class SpeciesStore(
       DSL.multiset(
               DSL.select(SPECIES_GROWTH_FORMS.GROWTH_FORM_ID)
                   .from(SPECIES_GROWTH_FORMS)
-                  .where(SPECIES_GROWTH_FORMS.SPECIES_ID.eq(SPECIES.ID))
+                  .where(SPECIES_GROWTH_FORMS.SPECIES_ID.eq(SPECIES.ID)),
           )
           .convertFrom { result ->
             result.mapNotNull { record -> record[SPECIES_GROWTH_FORMS.GROWTH_FORM_ID] }.toSet()
@@ -120,7 +120,7 @@ class SpeciesStore(
       DSL.multiset(
               DSL.select(SPECIES_PLANT_MATERIAL_SOURCING_METHODS.PLANT_MATERIAL_SOURCING_METHOD_ID)
                   .from(SPECIES_PLANT_MATERIAL_SOURCING_METHODS)
-                  .where(SPECIES_PLANT_MATERIAL_SOURCING_METHODS.SPECIES_ID.eq(SPECIES.ID))
+                  .where(SPECIES_PLANT_MATERIAL_SOURCING_METHODS.SPECIES_ID.eq(SPECIES.ID)),
           )
           .convertFrom { result ->
             result
@@ -134,7 +134,7 @@ class SpeciesStore(
       DSL.multiset(
               DSL.select(SPECIES_SUCCESSIONAL_GROUPS.SUCCESSIONAL_GROUP_ID)
                   .from(SPECIES_SUCCESSIONAL_GROUPS)
-                  .where(SPECIES_SUCCESSIONAL_GROUPS.SPECIES_ID.eq(SPECIES.ID))
+                  .where(SPECIES_SUCCESSIONAL_GROUPS.SPECIES_ID.eq(SPECIES.ID)),
           )
           .convertFrom { result ->
             result
@@ -151,19 +151,21 @@ class SpeciesStore(
   private val usedInObservations: Condition =
       DSL.or(
           DSL.exists(
-              DSL.selectOne().from(RECORDED_PLANTS).where(RECORDED_PLANTS.SPECIES_ID.eq(SPECIES.ID))
+              DSL.selectOne()
+                  .from(RECORDED_PLANTS)
+                  .where(RECORDED_PLANTS.SPECIES_ID.eq(SPECIES.ID)),
           ),
           DSL.exists(
               DSL.selectOne()
                   .from(OBSERVATION_BIOMASS_SPECIES)
-                  .where(OBSERVATION_BIOMASS_SPECIES.SPECIES_ID.eq(SPECIES.ID))
+                  .where(OBSERVATION_BIOMASS_SPECIES.SPECIES_ID.eq(SPECIES.ID)),
           ),
           // Observed site, stratum, substratum, and plot totals have the same species, so checking
           // one of them is sufficient.
           DSL.exists(
               DSL.selectOne()
                   .from(OBSERVED_PLOT_SPECIES_TOTALS)
-                  .where(OBSERVED_PLOT_SPECIES_TOTALS.SPECIES_ID.eq(SPECIES.ID))
+                  .where(OBSERVED_PLOT_SPECIES_TOTALS.SPECIES_ID.eq(SPECIES.ID)),
           ),
       )
 
@@ -237,8 +239,8 @@ class SpeciesStore(
             SPECIES.ID.`in`(
                 DSL.select(PLANTINGS.SPECIES_ID)
                     .from(PLANTINGS)
-                    .where(PLANTINGS.PLANTING_SITE_ID.eq(plantingSiteId))
-            )
+                    .where(PLANTINGS.PLANTING_SITE_ID.eq(plantingSiteId)),
+            ),
         )
         .and(SPECIES.DELETED_TIME.isNull)
         .fetch {
@@ -287,13 +289,13 @@ class SpeciesStore(
                             .join(SUBSTRATA)
                             .on(
                                 OBSERVED_SITE_SPECIES_TOTALS.PLANTING_SITE_ID.eq(
-                                    SUBSTRATA.PLANTING_SITE_ID
-                                )
+                                    SUBSTRATA.PLANTING_SITE_ID,
+                                ),
                             )
                             .where(SUBSTRATA.ID.eq(substratumId))
-                            .and(OBSERVED_SITE_SPECIES_TOTALS.SPECIES_ID.isNotNull)
-                    )
-            )
+                            .and(OBSERVED_SITE_SPECIES_TOTALS.SPECIES_ID.isNotNull),
+                    ),
+            ),
         )
         .and(SPECIES.DELETED_TIME.isNull)
         .orderBy(SPECIES.ID)
@@ -523,7 +525,7 @@ class SpeciesStore(
 
       if (model.ecosystemTypes.isNotEmpty()) {
         speciesEcosystemTypesDao.insert(
-            model.ecosystemTypes.map { SpeciesEcosystemTypesRow(speciesId, it) }
+            model.ecosystemTypes.map { SpeciesEcosystemTypesRow(speciesId, it) },
         )
       }
 
@@ -643,7 +645,7 @@ class SpeciesStore(
           removeCollidingSuggestedNames(model.organizationId, model.scientificName)
         }
         eventPublisher.publishEvent(
-            SpeciesImportedEvent(alreadyExisted = !wasDeleted, existingIdByCurrentName)
+            SpeciesImportedEvent(alreadyExisted = !wasDeleted, existingIdByCurrentName),
         )
         existingIdByCurrentName
       } else {
@@ -696,7 +698,7 @@ class SpeciesStore(
           removeCollidingSuggestedNames(model.organizationId, model.scientificName)
 
           eventPublisher.publishEvent(
-              SpeciesImportedEvent(alreadyExisted = false, speciesId = newSpeciesId)
+              SpeciesImportedEvent(alreadyExisted = false, speciesId = newSpeciesId),
           )
 
           newSpeciesId
@@ -705,7 +707,7 @@ class SpeciesStore(
             updateExisting(existingIdByInitialName)
           }
           eventPublisher.publishEvent(
-              SpeciesImportedEvent(alreadyExisted = true, speciesId = existingIdByInitialName)
+              SpeciesImportedEvent(alreadyExisted = true, speciesId = existingIdByInitialName),
           )
           existingIdByInitialName
         }
@@ -928,8 +930,8 @@ class SpeciesStore(
               SPECIES_ID.`in`(
                   DSL.select(SPECIES.ID)
                       .from(SPECIES)
-                      .where(SPECIES.ORGANIZATION_ID.eq(organizationId))
-              )
+                      .where(SPECIES.ORGANIZATION_ID.eq(organizationId)),
+              ),
           )
           .and(SUGGESTED_VALUE.eq(scientificName))
           .execute()

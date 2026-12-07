@@ -130,7 +130,7 @@ class TestEventPublisher : ApplicationEventPublisher, RateLimitedEventPublisher 
 
   /** Asserts that no event of a particular type has been published. */
   inline fun <reified T : Any> assertEventNotPublished(
-      message: String = "Expected no events of type ${T::class.java.name}"
+      message: String = "Expected no events of type ${T::class.java.name}",
   ) {
     assertEventNotPublished(T::class.java, message)
   }

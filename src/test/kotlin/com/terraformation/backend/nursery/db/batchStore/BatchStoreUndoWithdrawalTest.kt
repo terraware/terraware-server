@@ -174,7 +174,7 @@ internal class BatchStoreUndoWithdrawalTest : BatchStoreTest() {
                 withdrawalId = undoWithdrawal.id,
                 version = 3,
                 effectiveTime = clock.instant,
-            )
+            ),
         ),
         quantityHistories.filter { it.batchId == batch1Id && it.withdrawalId == undoWithdrawal.id },
         "Should have created quantity history entry for undo on batch whose quantity was updated",
@@ -216,7 +216,7 @@ internal class BatchStoreUndoWithdrawalTest : BatchStoreTest() {
                         activeGrowthQuantityWithdrawn = -2,
                         readyQuantityWithdrawn = -3,
                         hardeningOffQuantityWithdrawn = -4,
-                    )
+                    ),
                 ),
             facilityId = facilityId,
             id = undoWithdrawal.id,
@@ -234,7 +234,7 @@ internal class BatchStoreUndoWithdrawalTest : BatchStoreTest() {
         WithdrawalAssociatedWithPlantingDateRequestEvent(
             isUndo = true,
             scheduledPlantingDateRequestId = scheduledPlantingDateId,
-        )
+        ),
     )
   }
 
@@ -290,7 +290,7 @@ internal class BatchStoreUndoWithdrawalTest : BatchStoreTest() {
                   activeGrowthQuantityWithdrawn = 2,
                   readyQuantityWithdrawn = 3,
                   hardeningOffQuantityWithdrawn = 4,
-              )
+              ),
           ),
       customPurpose: String? = null,
       destinationFacilityId: FacilityId? = null,
@@ -311,7 +311,7 @@ internal class BatchStoreUndoWithdrawalTest : BatchStoreTest() {
                 purpose = purpose,
                 scheduledPlantingDateRequestId = scheduledPlantingDateRequestId,
                 withdrawnDate = withdrawnDate,
-            )
+            ),
         )
         .id
   }

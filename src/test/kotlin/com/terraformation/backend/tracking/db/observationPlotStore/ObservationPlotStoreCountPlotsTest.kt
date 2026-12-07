@@ -84,7 +84,7 @@ class ObservationPlotStoreCountPlotsTest : BaseObservationPlotStoreTest() {
                       totalIncomplete = 1,
                       totalPlots = 1,
                       totalUnclaimed = 1,
-                  )
+                  ),
           ),
           store.countPlots(plantingSiteId, true),
           "counting ad-hoc",

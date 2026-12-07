@@ -130,8 +130,8 @@ class AcceleratorSearchTest : DatabaseTest(), RunsAsUser {
                             mapOf("landUseModelType" to "Mangroves"),
                             mapOf("landUseModelType" to "Silvopasture"),
                         ),
-                )
-            )
+                ),
+            ),
         )
 
     assertJsonEquals(
@@ -159,7 +159,7 @@ class AcceleratorSearchTest : DatabaseTest(), RunsAsUser {
             listOf(
                 mapOf("name" to "Organization 1"),
                 mapOf("name" to "Organization 2"),
-            )
+            ),
         )
 
     assertJsonEquals(
@@ -275,8 +275,8 @@ class AcceleratorSearchTest : DatabaseTest(), RunsAsUser {
                 mapOf(
                     "id" to "${inserted.projectId}",
                     "name" to "Project 1",
-                )
-            )
+                ),
+            ),
         )
 
     assertJsonEquals(
@@ -304,8 +304,8 @@ class AcceleratorSearchTest : DatabaseTest(), RunsAsUser {
                 mapOf(
                     "acceleratorDetails_dealStage" to "Phase 0 (Doc Review)",
                     "landUseModelTypes_landUseModelType" to "Monoculture".toGibberish(),
-                )
-            )
+                ),
+            ),
         )
 
     val actual =
@@ -361,7 +361,7 @@ class AcceleratorSearchTest : DatabaseTest(), RunsAsUser {
                             mapOf("project_id" to "$projectId2"),
                             mapOf("project_id" to "$projectId3"),
                         ),
-                )
+                ),
             ),
             cursor = null,
         )
@@ -372,7 +372,7 @@ class AcceleratorSearchTest : DatabaseTest(), RunsAsUser {
             fields,
             mapOf(
                 prefix to
-                    FieldNode(prefix.resolve("projectModules.project_id"), listOf("$projectId1"))
+                    FieldNode(prefix.resolve("projectModules.project_id"), listOf("$projectId1")),
             ),
         )
 

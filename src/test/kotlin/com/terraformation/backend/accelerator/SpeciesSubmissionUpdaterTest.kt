@@ -72,7 +72,7 @@ class SpeciesSubmissionUpdaterTest : DatabaseTest(), RunsAsUser {
                       speciesId = speciesId,
                       submissionStatus = SubmissionStatus.NotSubmitted,
                   ),
-          )
+          ),
       )
 
       val userId = currentUser().userId
@@ -127,7 +127,7 @@ class SpeciesSubmissionUpdaterTest : DatabaseTest(), RunsAsUser {
                       speciesId = speciesId,
                       submissionStatus = SubmissionStatus.NotSubmitted,
                   ),
-          )
+          ),
       )
 
       val after = submissionsDao.fetchOneById(submissionId)

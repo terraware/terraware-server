@@ -25,7 +25,7 @@ internal class SearchServicePermissionTest : SearchServiceTest() {
             listOf(
                 mapOf("id" to "$accessionId2", "accessionNumber" to "ABCDEFG"),
                 mapOf("id" to "$accessionId1", "accessionNumber" to "XYZ"),
-            )
+            ),
         )
 
     val actual =

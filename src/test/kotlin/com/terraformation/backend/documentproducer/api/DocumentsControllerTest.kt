@@ -183,7 +183,7 @@ class DocumentsControllerTest : ControllerIntegrationTest() {
                     }
                   ]
                 }"""
-                  .trimIndent()
+                  .trimIndent(),
           )
     }
 
@@ -214,7 +214,7 @@ class DocumentsControllerTest : ControllerIntegrationTest() {
                     }
                   ]
                 }"""
-                  .trimIndent()
+                  .trimIndent(),
           )
     }
   }
@@ -247,7 +247,7 @@ class DocumentsControllerTest : ControllerIntegrationTest() {
                     "variableManifestId": ${inserted.variableManifestId}
                   }
                 }"""
-                  .trimIndent()
+                  .trimIndent(),
           )
     }
   }
@@ -339,7 +339,7 @@ class DocumentsControllerTest : ControllerIntegrationTest() {
                   },
                   "status": "ok"
                 }"""
-                  .trimIndent()
+                  .trimIndent(),
           )
     }
 
@@ -627,7 +627,7 @@ class DocumentsControllerTest : ControllerIntegrationTest() {
                   ],
                   "status": "ok"
                 }"""
-                  .trimIndent()
+                  .trimIndent(),
           )
     }
 
@@ -670,7 +670,7 @@ class DocumentsControllerTest : ControllerIntegrationTest() {
       val newVariableId =
           insertVariableManifestEntry(
               insertTextVariable(
-                  insertVariable(type = VariableType.Text, replacesVariableId = oldVariableId)
+                  insertVariable(type = VariableType.Text, replacesVariableId = oldVariableId),
               ),
               manifestId = newManifestId,
           )
@@ -696,7 +696,7 @@ class DocumentsControllerTest : ControllerIntegrationTest() {
                   textValue = "1",
                   variableId = newVariableId,
                   variableTypeId = VariableType.Text,
-              )
+              ),
           ),
           variableValuesDao.fetchByVariableId(newVariableId).map { it.copy(id = null) },
           "Should have inserted new value",

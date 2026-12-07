@@ -53,7 +53,7 @@ class ParticipantProjectSpeciesServiceTest : DatabaseTest(), RunsAsUser {
             eventPublisher,
             participantProjectSpeciesDao,
             projectsDao,
-        )
+        ),
     )
   }
 
@@ -107,7 +107,7 @@ class ParticipantProjectSpeciesServiceTest : DatabaseTest(), RunsAsUser {
                   projectId = projectId,
                   rationale = "rationale",
                   speciesId = speciesId,
-              )
+              ),
           )
 
       val userId = currentUser().userId
@@ -122,7 +122,7 @@ class ParticipantProjectSpeciesServiceTest : DatabaseTest(), RunsAsUser {
               modifiedTime = now,
               projectId = projectId,
               submissionStatusId = SubmissionStatus.NotSubmitted,
-          )
+          ),
       )
 
       assertTableEquals(
@@ -136,14 +136,14 @@ class ParticipantProjectSpeciesServiceTest : DatabaseTest(), RunsAsUser {
               rationale = "rationale",
               speciesId = speciesId,
               submissionStatusId = SubmissionStatus.NotSubmitted,
-          )
+          ),
       )
 
       eventPublisher.assertEventPublished(
           ParticipantProjectSpeciesAddedEvent(
               deliverableId = deliverableId,
               participantProjectSpecies = existingModel,
-          )
+          ),
       )
     }
 
@@ -169,7 +169,7 @@ class ParticipantProjectSpeciesServiceTest : DatabaseTest(), RunsAsUser {
               projectId = projectId,
               rationale = "rationale",
               speciesId = speciesId,
-          )
+          ),
       )
 
       val userId = currentUser().userId
@@ -230,7 +230,7 @@ class ParticipantProjectSpeciesServiceTest : DatabaseTest(), RunsAsUser {
                   projectId = projectId2,
                   submissionStatusId = SubmissionStatus.NotSubmitted,
               ),
-          )
+          ),
       )
 
       eventPublisher.assertEventsPublished(
@@ -239,7 +239,7 @@ class ParticipantProjectSpeciesServiceTest : DatabaseTest(), RunsAsUser {
                 deliverableId = deliverableId,
                 participantProjectSpecies = it,
             )
-          }
+          },
       )
 
       // This test is to ensure that we do not over-fetch deliverable submissions for projects
@@ -319,7 +319,7 @@ class ParticipantProjectSpeciesServiceTest : DatabaseTest(), RunsAsUser {
                   projectId = projectId2,
                   submissionStatusId = SubmissionStatus.NotSubmitted,
               ),
-          )
+          ),
       )
 
       eventPublisher.assertEventsPublished(
@@ -328,7 +328,7 @@ class ParticipantProjectSpeciesServiceTest : DatabaseTest(), RunsAsUser {
                 deliverableId = deliverableIdMostRecent,
                 participantProjectSpecies = it,
             )
-          }
+          },
       )
 
       // This test is to ensure that we do not over-fetch deliverable submissions for projects
@@ -352,7 +352,7 @@ class ParticipantProjectSpeciesServiceTest : DatabaseTest(), RunsAsUser {
       assertTableEmpty(SUBMISSIONS)
 
       eventPublisher.assertNoEventsPublished(
-          "No events published for species added to deliverables"
+          "No events published for species added to deliverables",
       )
 
       // This test is to ensure that we do not over-fetch deliverable submissions for projects
@@ -404,8 +404,8 @@ class ParticipantProjectSpeciesServiceTest : DatabaseTest(), RunsAsUser {
                       modifiedTime = Instant.EPOCH,
                       organizationId = inserted.organizationId,
                       scientificName = "Species 1",
-                  )
-          )
+                  ),
+          ),
       )
 
       verify(exactly = 1) {
@@ -436,8 +436,8 @@ class ParticipantProjectSpeciesServiceTest : DatabaseTest(), RunsAsUser {
                       modifiedTime = Instant.EPOCH,
                       organizationId = inserted.organizationId,
                       scientificName = "Species 1",
-                  )
-          )
+                  ),
+          ),
       )
 
       verify(exactly = 0) { participantProjectSpeciesStore.update(any(), any()) }
@@ -493,7 +493,7 @@ class ParticipantProjectSpeciesServiceTest : DatabaseTest(), RunsAsUser {
               oldStatus = SubmissionStatus.InReview,
               newStatus = SubmissionStatus.Approved,
               submissionId = submissionId,
-          )
+          ),
       )
 
       val submissionSnapshot = submissionSnapshotsDao.fetchBySubmissionId(submissionId).first()
@@ -542,7 +542,7 @@ class ParticipantProjectSpeciesServiceTest : DatabaseTest(), RunsAsUser {
               oldStatus = SubmissionStatus.NotSubmitted,
               newStatus = SubmissionStatus.InReview,
               submissionId = submissionId,
-          )
+          ),
       )
 
       assertTableEmpty(SUBMISSION_SNAPSHOTS)
@@ -569,7 +569,7 @@ class ParticipantProjectSpeciesServiceTest : DatabaseTest(), RunsAsUser {
               oldStatus = SubmissionStatus.InReview,
               newStatus = SubmissionStatus.Approved,
               submissionId = submissionId,
-          )
+          ),
       )
 
       assertTableEmpty(SUBMISSION_SNAPSHOTS)

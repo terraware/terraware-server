@@ -42,9 +42,9 @@ class WithdrawalsTable(private val tables: SearchTables) : SearchTable() {
                     .from(WITHDRAWAL_CUSTOM_PURPOSES)
                     .where(
                         WITHDRAWAL_CUSTOM_PURPOSES.ID.eq(
-                            table.column(WITHDRAWALS.CUSTOM_PURPOSE_ID)
-                        )
-                    )
+                            table.column(WITHDRAWALS.CUSTOM_PURPOSE_ID),
+                        ),
+                    ),
             )
           },
           dateField("date", WITHDRAWALS.DATE),

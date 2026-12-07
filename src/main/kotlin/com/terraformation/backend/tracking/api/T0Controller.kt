@@ -49,7 +49,7 @@ class T0Controller(
   @Operation(summary = "Get whether or not all T0 Data has been set for a planting site")
   @GetMapping("/site/{plantingSiteId}/allSet")
   fun getAllT0SiteDataSet(
-      @PathVariable plantingSiteId: PlantingSiteId
+      @PathVariable plantingSiteId: PlantingSiteId,
   ): GetAllSiteT0DataSetResponsePayload {
     val allSet = t0Store.fetchAllT0SiteDataSet(plantingSiteId)
     val plots = t0Store.fetchMonitoringPlotsT0Status(plantingSiteId)
@@ -62,16 +62,16 @@ class T0Controller(
 
   @Operation(
       summary =
-          "Lists all permanent plots with completed observations, and the observations' recorded species for a planting site"
+          "Lists all permanent plots with completed observations, and the observations' recorded species for a planting site",
   )
   @GetMapping("/site/{plantingSiteId}/observations")
   fun getPlotObservationDensitiesForPlantingSite(
-      @PathVariable plantingSiteId: PlantingSiteId
+      @PathVariable plantingSiteId: PlantingSiteId,
   ): GetSitePlotObservationDensitiesResponsePayload {
     val plotData = t0Store.fetchPlotObservationSpeciesDensities(plantingSiteId)
 
     return GetSitePlotObservationDensitiesResponsePayload(
-        plotData.map { PlotObservationSpeciesDensityPayload(it) }
+        plotData.map { PlotObservationSpeciesDensityPayload(it) },
     )
   }
 
@@ -85,7 +85,7 @@ class T0Controller(
   )
   @GetMapping("/site/{plantingSiteId}/species")
   fun getT0SpeciesForPlantingSite(
-      @PathVariable plantingSiteId: PlantingSiteId
+      @PathVariable plantingSiteId: PlantingSiteId,
   ): GetSitePlotSpeciesResponsePayload {
     val plots = t0Store.fetchSiteSpeciesByPlot(plantingSiteId)
 
@@ -109,7 +109,7 @@ class T0Controller(
   @Operation(summary = "Assign T0 Data for a planting site, only applicable to temporary plots")
   @PostMapping("/site/temp")
   fun assignT0TempSiteData(
-      @RequestBody payload: AssignSiteT0TempDataRequestPayload
+      @RequestBody payload: AssignSiteT0TempDataRequestPayload,
   ): SimpleSuccessResponsePayload {
     t0Service.assignT0TempStratumData(payload.strata.map { it.toModel() })
 
@@ -122,7 +122,7 @@ data class SpeciesDensityPayload(
     @JsonAlias("plotDensity") val density: BigDecimal,
 ) {
   constructor(
-      model: SpeciesDensityModel
+      model: SpeciesDensityModel,
   ) : this(
       speciesId = model.speciesId,
       density = model.density,
@@ -140,7 +140,7 @@ data class PlotT0DataPayload(
     val densityData: List<SpeciesDensityPayload>,
 ) {
   constructor(
-      model: PlotT0DataModel
+      model: PlotT0DataModel,
   ) : this(
       monitoringPlotId = model.monitoringPlotId,
       observationId = model.observationId,
@@ -160,7 +160,7 @@ data class StratumT0DataPayload(
     val densityData: List<SpeciesDensityPayload> = emptyList(),
 ) {
   constructor(
-      model: StratumT0TempDataModel
+      model: StratumT0TempDataModel,
   ) : this(
       stratumId = model.stratumId,
       densityData = model.densityData.map { SpeciesDensityPayload(it) },
@@ -180,7 +180,7 @@ data class SiteT0DataResponsePayload(
     val strata: List<StratumT0DataPayload> = emptyList(),
 ) {
   constructor(
-      model: SiteT0DataModel
+      model: SiteT0DataModel,
   ) : this(
       plantingSiteId = model.plantingSiteId,
       survivalRateIncludesTempPlots = model.survivalRateIncludesTempPlots,
@@ -194,7 +194,7 @@ data class OptionalSpeciesDensityPayload(
     val density: BigDecimal?,
 ) {
   constructor(
-      model: OptionalSpeciesDensityModel
+      model: OptionalSpeciesDensityModel,
   ) : this(
       speciesId = model.speciesId,
       density = model.density,
@@ -206,7 +206,7 @@ data class PlotSpeciesDensitiesPayload(
     val species: List<OptionalSpeciesDensityPayload>,
 ) {
   constructor(
-      model: PlotSpeciesModel
+      model: PlotSpeciesModel,
   ) : this(
       monitoringPlotId = model.monitoringPlotId,
       species = model.species.map { OptionalSpeciesDensityPayload(it) },
@@ -226,7 +226,7 @@ data class MonitoringPlotT0StatusPayload(
     val t0set: Boolean,
 ) {
   constructor(
-      model: MonitoringPlotT0StatusModel
+      model: MonitoringPlotT0StatusModel,
   ) : this(
       monitoringPlotId = model.monitoringPlotId,
       observed = model.observed,
@@ -255,7 +255,7 @@ data class PlotObservationSpeciesDensityPayload(
     val observations: List<ObservationSpeciesDensityPayload>,
 ) {
   constructor(
-      model: PlotObservationSpeciesDensityModel
+      model: PlotObservationSpeciesDensityModel,
   ) : this(
       monitoringPlotId = model.monitoringPlotId,
       observations = model.observations.map { ObservationSpeciesDensityPayload(it) },
@@ -269,7 +269,7 @@ data class ObservationSpeciesDensityPayload(
     val species: List<SpeciesDensityPayload>,
 ) {
   constructor(
-      model: ObservationSpeciesDensityModel
+      model: ObservationSpeciesDensityModel,
   ) : this(
       observationCompletedTime = model.observationCompletedTime,
       observationId = model.observationId,
@@ -279,5 +279,5 @@ data class ObservationSpeciesDensityPayload(
 }
 
 data class GetSitePlotObservationDensitiesResponsePayload(
-    val data: List<PlotObservationSpeciesDensityPayload>
+    val data: List<PlotObservationSpeciesDensityPayload>,
 ) : SuccessResponsePayload

@@ -75,7 +75,7 @@ internal class UserServiceTest : DatabaseTest(), RunsAsUser {
               email = email,
               invitedBy = user.userId,
               userId = storedUser.userId,
-          )
+          ),
       )
     }
 

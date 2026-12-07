@@ -28,12 +28,12 @@ class RestoreCredentialsController(
             ?: throw ServiceUnavailableException("Zero-tap sign-in is not enabled")
 
   @Operation(
-      summary = "Gets options for creating an Android restore credential for the current user."
+      summary = "Gets options for creating an Android restore credential for the current user.",
   )
   @PostMapping("/options")
   fun getRestoreCredentialCreationOptions(): GetRestoreCredentialCreationOptionsResponsePayload {
     return GetRestoreCredentialCreationOptionsResponsePayload(
-        restoreCredentialService.createRegistrationOptions()
+        restoreCredentialService.createRegistrationOptions(),
     )
   }
 
@@ -53,7 +53,7 @@ class RestoreCredentialsController(
   @Operation(summary = "Registers an Android restore credential for the current user.")
   @PostMapping
   fun registerRestoreCredential(
-      @RequestBody payload: RegisterRestoreCredentialRequestPayload
+      @RequestBody payload: RegisterRestoreCredentialRequestPayload,
   ): SimpleSuccessResponsePayload {
     restoreCredentialService.register(payload.registrationResponseJson)
     return SimpleSuccessResponsePayload()
@@ -64,7 +64,7 @@ data class GetRestoreCredentialCreationOptionsResponsePayload(
     @Schema(
         description =
             "WebAuthn credential creation options to pass to Credential Manager's " +
-                "CreateRestoreCredentialRequest."
+                "CreateRestoreCredentialRequest.",
     )
     val requestJson: String,
 ) : SuccessResponsePayload
@@ -72,7 +72,7 @@ data class GetRestoreCredentialCreationOptionsResponsePayload(
 data class RegisterRestoreCredentialRequestPayload(
     @Schema(
         description =
-            "Registration response JSON from Credential Manager's CreateRestoreCredentialResponse."
+            "Registration response JSON from Credential Manager's CreateRestoreCredentialResponse.",
     )
     val registrationResponseJson: String,
 )

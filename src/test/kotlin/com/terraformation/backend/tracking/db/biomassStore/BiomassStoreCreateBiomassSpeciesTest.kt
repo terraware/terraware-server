@@ -128,7 +128,7 @@ class BiomassStoreCreateBiomassSpeciesTest : BaseBiomassStoreTest() {
                 speciesId = null,
                 speciesName = "Other species",
             ),
-        )
+        ),
     )
   }
 
@@ -169,8 +169,8 @@ class BiomassStoreCreateBiomassSpeciesTest : BaseBiomassStoreTest() {
                 plantingSiteId = inserted.plantingSiteId,
                 speciesId = speciesId,
                 speciesName = "Shared species",
-            )
-        )
+            ),
+        ),
     )
   }
 

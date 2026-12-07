@@ -183,7 +183,7 @@ class WithdrawalCustomPurposeHelperTest : DatabaseTest(), RunsAsDatabaseUser {
             isArchived = true
             modifiedTime = clock.instant()
             name = "DONATION"
-          }
+          },
       )
       assertEquals(
           emptyList<WithdrawalCustomPurposeModel>(),
@@ -199,7 +199,7 @@ class WithdrawalCustomPurposeHelperTest : DatabaseTest(), RunsAsDatabaseUser {
           expected.apply {
             isArchived = false
             modifiedTime = clock.instant()
-          }
+          },
       )
       assertEquals(
           listOf(WithdrawalCustomPurposeModel(purposeId, false, "DONATION")),

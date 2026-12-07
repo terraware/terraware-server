@@ -173,12 +173,12 @@ data class AccessionModel(
     if (quantity == null) {
       if (viabilityTests.isNotEmpty()) {
         throw IllegalArgumentException(
-            "Cannot create viability tests before setting total accession size"
+            "Cannot create viability tests before setting total accession size",
         )
       }
       if (withdrawals.isNotEmpty()) {
         throw IllegalArgumentException(
-            "Cannot withdraw from accession before setting total accession size"
+            "Cannot withdraw from accession before setting total accession size",
         )
       }
     }
@@ -195,7 +195,7 @@ data class AccessionModel(
               remaining?.units != SeedQuantityUnits.Seeds
       ) {
         throw IllegalArgumentException(
-            "Cannot change remaining quantity from seeds to weight without subset weight and count"
+            "Cannot change remaining quantity from seeds to weight without subset weight and count",
         )
       }
       if (
@@ -203,7 +203,7 @@ data class AccessionModel(
               remaining?.units == SeedQuantityUnits.Seeds
       ) {
         throw IllegalArgumentException(
-            "Cannot change remaining quantity from weight to seeds without subset weight and count"
+            "Cannot change remaining quantity from weight to seeds without subset weight and count",
         )
       }
     }
@@ -357,7 +357,7 @@ data class AccessionModel(
   }
 
   private fun calculateTotalWithdrawnWeight(
-      newWithdrawals: List<WithdrawalModel>
+      newWithdrawals: List<WithdrawalModel>,
   ): SeedQuantityModel? {
     return newWithdrawals.mapNotNull { it.estimatedWeight }.reduceOrNull { a, b -> a + b }
   }

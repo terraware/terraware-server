@@ -61,7 +61,7 @@ fun main(args: Array<String>) {
   val expectedProviders = "SPI,CLDR"
   if (System.getProperty("java.locale.providers") != expectedProviders) {
     throw RuntimeException(
-        "Please add -Djava.locale.providers=$expectedProviders to the JVM's command-line arguments."
+        "Please add -Djava.locale.providers=$expectedProviders to the JVM's command-line arguments.",
     )
   }
 

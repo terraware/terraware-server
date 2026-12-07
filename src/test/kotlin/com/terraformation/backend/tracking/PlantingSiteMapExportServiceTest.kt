@@ -184,7 +184,7 @@ internal class PlantingSiteMapExportServiceTest : BasePlantingSiteStoreTest() {
               PlantingSiteMapFeature(
                   boundary,
                   mapOf("name" to name, "area_ha" to BigDecimal(areaHa)),
-              )
+              ),
           ),
       )
 
@@ -195,7 +195,7 @@ internal class PlantingSiteMapExportServiceTest : BasePlantingSiteStoreTest() {
               PlantingSiteMapFeature(
                   exclusion,
                   mapOf("area_ha" to exclusion.calculateAreaHectares()),
-              )
+              ),
           ),
       )
 }

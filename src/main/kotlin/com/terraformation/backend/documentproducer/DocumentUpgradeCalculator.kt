@@ -67,7 +67,7 @@ class DocumentUpgradeCalculator(
     oldManifestId = documentsRow.variableManifestId!!
     if (newManifestId.value < oldManifestId.value) {
       throw IllegalArgumentException(
-          "Cannot downgrade from manifest $oldManifestId to older manifest $newManifestId"
+          "Cannot downgrade from manifest $oldManifestId to older manifest $newManifestId",
       )
     }
 
@@ -180,7 +180,7 @@ class DocumentUpgradeCalculator(
                         sectionValueVariable.usageType,
                         sectionValueVariable.displayStyle,
                     ),
-                )
+                ),
             )
           } else {
             null
@@ -237,7 +237,7 @@ class DocumentUpgradeCalculator(
                           sectionValue.citation,
                       ),
                       validFragment,
-                  )
+                  ),
               ),
               DeleteValueOperation(projectId, sectionValue.id),
           )
@@ -259,8 +259,8 @@ class DocumentUpgradeCalculator(
       val rowOperation =
           AppendValueOperation(
               NewTableValue(
-                  BaseVariableValueProperties(null, projectId, 0, newTable.id, oldRow.citation)
-              )
+                  BaseVariableValueProperties(null, projectId, 0, newTable.id, oldRow.citation),
+              ),
           )
 
       val deleteRowOperation = oldRow.rowValueId?.let { DeleteValueOperation(projectId, it) }

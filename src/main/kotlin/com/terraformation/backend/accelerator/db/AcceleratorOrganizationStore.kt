@@ -27,7 +27,7 @@ class AcceleratorOrganizationStore(private val dslContext: DSLContext) {
         multiset(
                 selectFrom(PROJECTS)
                     .where(PROJECTS.ORGANIZATION_ID.eq(ORGANIZATIONS.ID))
-                    .orderBy(PROJECTS.NAME)
+                    .orderBy(PROJECTS.NAME),
             )
             .convertFrom { result -> result.map { ProjectModel.of(it) } }
 
@@ -41,8 +41,8 @@ class AcceleratorOrganizationStore(private val dslContext: DSLContext) {
                     .leftJoin(APPLICATIONS)
                     .on(PROJECTS.ID.eq(APPLICATIONS.PROJECT_ID))
                     .where(PROJECTS.PHASE_ID.isNotNull.or(APPLICATIONS.PROJECT_ID.isNotNull))
-                    .and(PROJECTS.ORGANIZATION_ID.eq(ORGANIZATIONS.ID))
-            )
+                    .and(PROJECTS.ORGANIZATION_ID.eq(ORGANIZATIONS.ID)),
+            ),
         )
         .orderBy(ORGANIZATIONS.NAME)
         .fetch { OrganizationModel(it) to it[projectsMultiset] }

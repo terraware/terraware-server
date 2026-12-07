@@ -98,7 +98,7 @@ internal class AccessionModelCalculationsTest : AccessionModelTest() {
                       otherExistingWithdrawal.copy(
                           viabilityTestId = viabilityTest.id,
                           purpose = WithdrawalPurpose.ViabilityTesting,
-                      )
+                      ),
                   ),
           )
 
@@ -107,7 +107,7 @@ internal class AccessionModelCalculationsTest : AccessionModelTest() {
               accession(
                   remaining = grams(100),
                   withdrawals = listOf(existingWithdrawalForTest, otherExistingWithdrawal),
-              )
+              ),
           )
       assertEquals(existingWithdrawalForTest.id, withdrawals[0].id, "Withdrawal ID")
     }
@@ -155,7 +155,7 @@ internal class AccessionModelCalculationsTest : AccessionModelTest() {
                   id = null,
                   createdTime = null,
                   date = today,
-              )
+              ),
           )
 
       assertEquals(milligrams(0), afterWithdrawal.remaining)
@@ -258,7 +258,7 @@ internal class AccessionModelCalculationsTest : AccessionModelTest() {
                       listOf(
                           withdrawal(seeds(1)),
                           withdrawal(seeds(5)),
-                      )
+                      ),
               )
 
       assertEquals(seeds(94), accession.calculateRemaining())
@@ -274,7 +274,7 @@ internal class AccessionModelCalculationsTest : AccessionModelTest() {
                       listOf(
                           withdrawal(seeds(1), purpose = WithdrawalPurpose.ViabilityTesting),
                           withdrawal(seeds(5)),
-                      )
+                      ),
               )
 
       assertEquals(seeds(95), accession.calculateRemaining())
@@ -397,7 +397,7 @@ internal class AccessionModelCalculationsTest : AccessionModelTest() {
                     "Unexpected state transition $transition",
                 )
               }
-            }
+            },
         )
 
         return newModel
@@ -626,8 +626,8 @@ internal class AccessionModelCalculationsTest : AccessionModelTest() {
                           date = yesterday,
                           createdTime = tomorrowInstant,
                           id = null,
-                      )
-                  )
+                      ),
+                  ),
           )
 
       assertEquals(
@@ -650,8 +650,8 @@ internal class AccessionModelCalculationsTest : AccessionModelTest() {
           accession.copy(
               withdrawals =
                   listOf(
-                      withdrawal(grams(1), date = today, createdTime = yesterdayInstant, id = null)
-                  )
+                      withdrawal(grams(1), date = today, createdTime = yesterdayInstant, id = null),
+                  ),
           )
 
       assertEquals(
@@ -680,8 +680,8 @@ internal class AccessionModelCalculationsTest : AccessionModelTest() {
                           date = today,
                           createdTime = todayInstant.plusSeconds(1),
                           id = null,
-                      )
-                  )
+                      ),
+                  ),
           )
 
       assertEquals(

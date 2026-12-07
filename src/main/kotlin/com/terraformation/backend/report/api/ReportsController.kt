@@ -253,7 +253,7 @@ class ReportsController(
               Content(
                   schema = Schema(type = "string", format = "binary"),
                   mediaType = MediaType.ALL_VALUE,
-              )
+              ),
           ],
   )
   @GetMapping("{reportId}/files/{fileId}")
@@ -278,7 +278,7 @@ class ReportsController(
   @Operation(summary = "Uploads a file to associate with a report.")
   @PostMapping("/{reportId}/files", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
   @io.swagger.v3.oas.annotations.parameters.RequestBody(
-      content = [Content(encoding = [Encoding(name = "file", contentType = MediaType.ALL_VALUE)])]
+      content = [Content(encoding = [Encoding(name = "file", contentType = MediaType.ALL_VALUE)])],
   )
   fun uploadReportFile(
       @PathVariable reportId: SeedFundReportId,
@@ -356,7 +356,7 @@ data class ListReportPhotosResponseElement(
     val id: FileId,
 ) {
   constructor(
-      model: SeedFundReportPhotoModel
+      model: SeedFundReportPhotoModel,
   ) : this(model.caption, model.metadata.filename, model.metadata.id)
 }
 

@@ -85,7 +85,7 @@ class ProjectStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   id = null,
                   name = "Project name",
                   organizationId = organizationId,
-              )
+              ),
           )
 
       val expected =
@@ -112,7 +112,7 @@ class ProjectStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               name = "Project name",
               organizationId = organizationId,
               projectId = newProjectId,
-          )
+          ),
       )
     }
 
@@ -136,7 +136,7 @@ class ProjectStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   id = null,
                   name = "Second project",
                   organizationId = organizationId,
-              )
+              ),
           )
 
       assertTableEquals(
@@ -161,7 +161,7 @@ class ProjectStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   name = "Second project",
                   organizationId = organizationId,
               ),
-          )
+          ),
       )
     }
 
@@ -180,7 +180,7 @@ class ProjectStoreTest : DatabaseTest(), RunsAsDatabaseUser {
 
       assertThrows<ProjectNameInUseException> {
         store.create(
-            NewProjectModel(id = null, name = "Project 1", organizationId = organizationId)
+            NewProjectModel(id = null, name = "Project 1", organizationId = organizationId),
         )
       }
     }
@@ -194,7 +194,7 @@ class ProjectStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                 id = null,
                 name = "Project 1",
                 organizationId = organizationId,
-            )
+            ),
         )
       }
     }
@@ -358,7 +358,7 @@ class ProjectStoreTest : DatabaseTest(), RunsAsDatabaseUser {
             countryCode = "AU"
             modifiedBy = user.userId
             modifiedTime = clock.instant
-          }
+          },
       )
       eventPublisher.assertEventPublished(
           ProjectUpdatedEvent(
@@ -370,7 +370,7 @@ class ProjectStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   ),
               organizationId = inserted.organizationId,
               projectId = inserted.projectId,
-          )
+          ),
       )
     }
 
@@ -395,7 +395,7 @@ class ProjectStoreTest : DatabaseTest(), RunsAsDatabaseUser {
           before.apply {
             botanicalCountryCode = null
             countryCode = null
-          }
+          },
       )
       eventPublisher.assertEventPublished(
           ProjectUpdatedEvent(
@@ -407,7 +407,7 @@ class ProjectStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               changedTo = ProjectUpdatedEventValues(),
               organizationId = inserted.organizationId,
               projectId = inserted.projectId,
-          )
+          ),
       )
     }
 
@@ -480,7 +480,7 @@ class ProjectStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               changedTo = ProjectRenamedEventValues(name = "New name"),
               organizationId = organizationId,
               projectId = projectId,
-          )
+          ),
       )
 
       eventPublisher.assertEventPublished(
@@ -494,7 +494,7 @@ class ProjectStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   ),
               organizationId = organizationId,
               projectId = projectId,
-          )
+          ),
       )
     }
 
@@ -569,7 +569,7 @@ class ProjectStoreTest : DatabaseTest(), RunsAsDatabaseUser {
         store.addInternalUsers(
             projectId,
             listOf(
-                ProjectInternalUserModel(user.userId, ProjectInternalRole.ProjectLead, "SomeRole")
+                ProjectInternalUserModel(user.userId, ProjectInternalRole.ProjectLead, "SomeRole"),
             ),
         )
       }
@@ -605,7 +605,7 @@ class ProjectStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               organizationId,
               user.userId,
               role = ProjectInternalRole.ProjectLead,
-          )
+          ),
       )
     }
 
@@ -646,7 +646,7 @@ class ProjectStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   userId2,
                   roleName = "AnotherRole",
               ),
-          )
+          ),
       )
     }
 
@@ -733,7 +733,7 @@ class ProjectStoreTest : DatabaseTest(), RunsAsDatabaseUser {
           listOf(
               ProjectInternalUserRemovedEvent(projectId, organizationId, user.userId),
               ProjectInternalUserRemovedEvent(projectId, organizationId, userId2),
-          )
+          ),
       )
 
       assertTableEquals(
@@ -745,7 +745,7 @@ class ProjectStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               modifiedTime = clock.instant,
               createdBy = user.userId,
               modifiedBy = user.userId,
-          )
+          ),
       )
     }
 
@@ -767,7 +767,7 @@ class ProjectStoreTest : DatabaseTest(), RunsAsDatabaseUser {
           listOf(
               ProjectInternalUserRemovedEvent(projectId, organizationId, user.userId),
               ProjectInternalUserRemovedEvent(projectId, organizationId, userId2),
-          )
+          ),
       )
     }
 
@@ -828,7 +828,7 @@ class ProjectStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   userId = userId2,
                   role = ProjectInternalRole.CarbonLead,
                   createdBy = userId2,
-              )
+              ),
           ),
           store.fetchInternalUsers(projectId, ProjectInternalRole.CarbonLead),
       )

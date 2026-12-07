@@ -40,7 +40,7 @@ data class SeedFundReportMetadata(
     val year: Int,
 ) {
   constructor(
-      row: SeedFundReportsRow
+      row: SeedFundReportsRow,
   ) : this(
       id = row.id!!,
       lockedBy = row.lockedBy,
@@ -58,7 +58,7 @@ data class SeedFundReportMetadata(
   )
 
   constructor(
-      record: Record
+      record: Record,
   ) : this(
       id = record[SEED_FUND_REPORTS.ID.asNonNullable()],
       lockedBy = record[SEED_FUND_REPORTS.LOCKED_BY],

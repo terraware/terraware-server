@@ -123,7 +123,7 @@ class SeedFundReportBodyModelV1Test {
     val withoutCatalytic =
         validModel.copy(
             annualDetails =
-                validModel.annualDetails!!.copy(isCatalytic = false, catalyticDetail = null)
+                validModel.annualDetails!!.copy(isCatalytic = false, catalyticDetail = null),
         )
 
     assertDoesNotThrow { withoutCatalytic.validate() }
@@ -147,7 +147,7 @@ class SeedFundReportBodyModelV1Test {
   @MethodSource("missingRequiredFields")
   @ParameterizedTest
   fun `validation fails if required fields are missing`(
-      func: SeedFundReportBodyModelV1.() -> SeedFundReportBodyModelV1
+      func: SeedFundReportBodyModelV1.() -> SeedFundReportBodyModelV1,
   ) {
     assertThrows<SeedFundReportNotCompleteException> { validModel.func().validate() }
   }

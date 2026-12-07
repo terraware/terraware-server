@@ -17,8 +17,8 @@ internal class AccessionStoreLocationTest : AccessionStoreTest() {
                     setOf(
                         Geolocation(BigDecimal(1), BigDecimal(2), BigDecimal(100)),
                         Geolocation(BigDecimal(3), BigDecimal(4)),
-                    )
-            )
+                    ),
+            ),
         )
     val initialGeos = geolocationsDao.fetchByAccessionId(initial.id!!)
 
@@ -30,7 +30,7 @@ internal class AccessionStoreLocationTest : AccessionStoreTest() {
                 setOf(
                     Geolocation(BigDecimal(1), BigDecimal(2), BigDecimal(100)),
                     Geolocation(BigDecimal(5), BigDecimal(6)),
-                )
+                ),
         )
 
     store.update(desired)

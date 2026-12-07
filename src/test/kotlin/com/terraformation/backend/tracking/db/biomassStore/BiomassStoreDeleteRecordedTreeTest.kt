@@ -74,7 +74,7 @@ class BiomassStoreDeleteRecordedTreeTest : BaseBiomassStoreTest() {
                 speciesId = speciesId,
                 speciesName = "Tree species",
             ),
-        )
+        ),
     )
   }
 

@@ -64,7 +64,7 @@ class ProjectIndicatorsTable(tables: SearchTables) : SearchTable() {
           DSL.selectOne()
               .from(PROJECTS)
               .where(table.column(PROJECT_INDICATORS.PROJECT_ID).eq(PROJECTS.ID))
-              .and(PROJECTS.ORGANIZATION_ID.`in`(organizationIds))
+              .and(PROJECTS.ORGANIZATION_ID.`in`(organizationIds)),
       )
     }
   }

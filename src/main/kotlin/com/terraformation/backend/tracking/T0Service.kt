@@ -57,7 +57,7 @@ class T0Service(
                   t0Store.assignT0PlotSpeciesDensities(model.monitoringPlotId, model.densityData)
                 } else {
                   t0Store.assignT0PlotObservation(model.monitoringPlotId, model.observationId)
-                }
+                },
             )
           }
     }
@@ -90,7 +90,7 @@ class T0Service(
                       )
                     }
                     .sortedBy { it.monitoringPlotNumber },
-        )
+        ),
     )
   }
 
@@ -107,7 +107,7 @@ class T0Service(
           .sortedBy { it.stratumId.value }
           .forEach { model ->
             strataChangeList.add(
-                t0Store.assignT0TempStratumSpeciesDensities(model.stratumId, model.densityData)
+                t0Store.assignT0TempStratumSpeciesDensities(model.stratumId, model.densityData),
             )
           }
     }
@@ -139,12 +139,12 @@ class T0Service(
                       )
                     }
                     .sortedBy { it.stratumName },
-        )
+        ),
     )
   }
 
   private fun getPlotInfo(
-      plotIds: Collection<MonitoringPlotId>
+      plotIds: Collection<MonitoringPlotId>,
   ): Map<MonitoringPlotId, PlotEventDetailsModel> =
       with(MONITORING_PLOTS) {
         dslContext
@@ -164,7 +164,7 @@ class T0Service(
       }
 
   private fun getStratumInfo(
-      stratumIds: Collection<StratumId>
+      stratumIds: Collection<StratumId>,
   ): Map<StratumId, StratumEventDetailsModel> =
       with(STRATA) {
         dslContext

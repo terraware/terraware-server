@@ -128,7 +128,7 @@ internal class PlantingSiteStoreCountTest : BasePlantingSiteStoreTest() {
                                                       PlantingSiteReportedPlantTotals.Species(
                                                           id = speciesId1,
                                                           totalPlants = 5,
-                                                      )
+                                                      ),
                                                   ),
                                               totalPlants = 5,
                                               totalSpecies = 1,
@@ -188,7 +188,7 @@ internal class PlantingSiteStoreCountTest : BasePlantingSiteStoreTest() {
                                                   .sortedBy { it.id },
                                           totalPlants = 105,
                                           totalSpecies = 2,
-                                      )
+                                      ),
                                   ),
                           ),
                           PlantingSiteReportedPlantTotals.Stratum(
@@ -200,7 +200,7 @@ internal class PlantingSiteStoreCountTest : BasePlantingSiteStoreTest() {
                                           species = emptyList(),
                                           totalSpecies = 0,
                                           totalPlants = 0,
-                                      )
+                                      ),
                                   ),
                               species = emptyList(),
                               targetPlants = 250,
@@ -327,7 +327,7 @@ internal class PlantingSiteStoreCountTest : BasePlantingSiteStoreTest() {
                                                   PlantingSiteReportedPlantTotals.Species(
                                                       id = speciesId1,
                                                       totalPlants = 5,
-                                                  )
+                                                  ),
                                               ),
                                           totalPlants = 5,
                                           totalSpecies = 1,
@@ -383,7 +383,7 @@ internal class PlantingSiteStoreCountTest : BasePlantingSiteStoreTest() {
                                               ),
                                           totalPlants = 105,
                                           totalSpecies = 2,
-                                      )
+                                      ),
                                   ),
                           ),
                           PlantingSiteReportedPlantTotals.Stratum(
@@ -395,7 +395,7 @@ internal class PlantingSiteStoreCountTest : BasePlantingSiteStoreTest() {
                                           species = emptyList(),
                                           totalSpecies = 0,
                                           totalPlants = 0,
-                                      )
+                                      ),
                                   ),
                               species = emptyList(),
                               targetPlants = 250,
@@ -509,7 +509,7 @@ internal class PlantingSiteStoreCountTest : BasePlantingSiteStoreTest() {
                                                   PlantingSiteReportedPlantTotals.Species(
                                                       id = speciesId1,
                                                       totalPlants = 5,
-                                                  )
+                                                  ),
                                               ),
                                           totalPlants = 5,
                                           totalSpecies = 1,
@@ -565,7 +565,7 @@ internal class PlantingSiteStoreCountTest : BasePlantingSiteStoreTest() {
                                               ),
                                           totalPlants = 105,
                                           totalSpecies = 2,
-                                      )
+                                      ),
                                   ),
                           ),
                           PlantingSiteReportedPlantTotals.Stratum(
@@ -577,7 +577,7 @@ internal class PlantingSiteStoreCountTest : BasePlantingSiteStoreTest() {
                                           species = emptyList(),
                                           totalSpecies = 0,
                                           totalPlants = 0,
-                                      )
+                                      ),
                                   ),
                               species = emptyList(),
                               targetPlants = 250,

@@ -42,7 +42,7 @@ class RegionMetadataServiceTest : DatabaseTest() {
               CountryBotanicalCountriesRecord("BR", bcCode2),
               CountryBotanicalCountriesRecord("CO", bcCode2),
               CountryBotanicalCountriesRecord("VE", bcCode2),
-          )
+          ),
       )
     }
   }
@@ -90,7 +90,7 @@ class RegionMetadataServiceTest : DatabaseTest() {
                   speciesNativityId = SpeciesNativity.Introduced,
                   taxonId = taxonId3,
               ),
-          )
+          ),
       )
     }
   }

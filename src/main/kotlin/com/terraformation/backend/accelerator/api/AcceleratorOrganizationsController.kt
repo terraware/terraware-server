@@ -40,7 +40,7 @@ class AcceleratorOrganizationsController(
         organizations.map { (organization, projects) ->
           val contacts = userStore.getTerraformationContactUsers(organization.id)
           AcceleratorOrganizationPayload(organization, projects, contacts)
-        }
+        },
     )
   }
 
@@ -74,7 +74,7 @@ data class TerraformationContactUserPayload(
     val lastName: String?,
 ) {
   constructor(
-      model: IndividualUser
+      model: IndividualUser,
   ) : this(model.userId, model.email, model.firstName, model.lastName)
 }
 

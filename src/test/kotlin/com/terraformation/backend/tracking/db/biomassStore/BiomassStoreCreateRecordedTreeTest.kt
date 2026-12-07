@@ -143,7 +143,7 @@ class BiomassStoreCreateRecordedTreeTest : BaseBiomassStoreTest() {
             treeGrowthForm = TreeGrowthForm.Shrub,
             treeNumber = 1,
             trunkNumber = 1,
-        )
+        ),
     )
 
     val otherKnownSpeciesId = insertSpecies()

@@ -284,7 +284,7 @@ class VoteStoreTest : DatabaseTest(), RunsAsUser {
                   modifiedBy = user3,
                   modifiedTime = clock.instant,
               ),
-          )
+          ),
       )
     }
 
@@ -361,7 +361,7 @@ class VoteStoreTest : DatabaseTest(), RunsAsUser {
                   modifiedBy = user2,
                   modifiedTime = clock.instant,
               ),
-          )
+          ),
       )
     }
 
@@ -465,7 +465,7 @@ class VoteStoreTest : DatabaseTest(), RunsAsUser {
               createdTime = clock.instant,
               modifiedBy = user.userId,
               modifiedTime = clock.instant,
-          )
+          ),
       )
     }
 
@@ -489,7 +489,7 @@ class VoteStoreTest : DatabaseTest(), RunsAsUser {
               createdTime = clock.instant,
               modifiedBy = user.userId,
               modifiedTime = clock.instant,
-          )
+          ),
       )
     }
 
@@ -515,7 +515,7 @@ class VoteStoreTest : DatabaseTest(), RunsAsUser {
               createdTime = clock.instant,
               modifiedBy = user.userId,
               modifiedTime = clock.instant,
-          )
+          ),
       )
     }
 
@@ -547,7 +547,7 @@ class VoteStoreTest : DatabaseTest(), RunsAsUser {
               createdTime = createdTime,
               modifiedBy = user.userId,
               modifiedTime = clock.instant,
-          )
+          ),
       )
     }
 
@@ -612,7 +612,7 @@ class VoteStoreTest : DatabaseTest(), RunsAsUser {
                   modifiedBy = user.userId,
                   modifiedTime = clock.instant,
               ),
-          )
+          ),
       )
     }
 
@@ -661,7 +661,7 @@ class VoteStoreTest : DatabaseTest(), RunsAsUser {
                   modifiedBy = user.userId,
                   modifiedTime = clock.instant,
               ),
-          )
+          ),
       )
     }
 
@@ -710,7 +710,7 @@ class VoteStoreTest : DatabaseTest(), RunsAsUser {
                   modifiedBy = user.userId,
                   modifiedTime = clock.instant,
               ),
-          )
+          ),
       )
     }
 

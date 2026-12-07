@@ -41,7 +41,7 @@ class EmailNotificationSettingsController(
   @Operation(summary = "Updates the current user's email notification settings.")
   @PutMapping
   fun updateEmailNotificationSettings(
-      @RequestBody payload: UpdateEmailNotificationSettingsRequestPayload
+      @RequestBody payload: UpdateEmailNotificationSettingsRequestPayload,
   ): SimpleSuccessResponsePayload {
     emailNotificationSettingsStore.updateForCurrentUser(
         payload.categories.associate { it.category to it.optedIn },
@@ -62,12 +62,12 @@ data class GetEmailNotificationSettingsResponsePayload(
     @Schema(
         description =
             "If false, the user doesn't receive email notifications regardless of which " +
-                "categories they've opted into."
+                "categories they've opted into.",
     )
     val emailNotificationsEnabled: Boolean,
 ) : SuccessResponsePayload {
   constructor(
-      model: EmailNotificationSettingsModel
+      model: EmailNotificationSettingsModel,
   ) : this(
       categories =
           model.categories.map { (category, optedIn) ->
@@ -83,14 +83,14 @@ data class UpdateEmailNotificationSettingsRequestPayload(
             Schema(
                 description =
                     "Categories to opt into or out of. Categories that aren't included here are " +
-                        "left as-is. Category settings are ignored for funders."
-            )
+                        "left as-is. Category settings are ignored for funders.",
+            ),
     )
     val categories: List<EmailNotificationCategorySettingPayload> = emptyList(),
     @Schema(
         description =
             "If present, turns email notifications on or off regardless of category opt-ins. " +
-                "If absent, leaves the current setting as-is."
+                "If absent, leaves the current setting as-is.",
     )
     val emailNotificationsEnabled: Boolean? = null,
 )

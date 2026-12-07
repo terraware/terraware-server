@@ -63,7 +63,7 @@ class GeoServerClient(
                         properties?.let { "properties" to it.joinToString(",") },
                     )
                     .toMap(),
-            )
+            ),
         )
   }
 
@@ -124,7 +124,7 @@ class GeoServerClient(
                     .enable(MapperFeature.ACCEPT_CASE_INSENSITIVE_PROPERTIES)
                     .defaultUseWrapper(false)
                     .addModule(KotlinModule.Builder().build())
-                    .build()
+                    .build(),
             ),
         )
       }

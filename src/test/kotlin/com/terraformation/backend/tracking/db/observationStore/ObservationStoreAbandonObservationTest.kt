@@ -32,7 +32,7 @@ class ObservationStoreAbandonObservationTest : BaseObservationStoreTest() {
   @ParameterizedTest
   @EnumSource(ObservationType::class)
   fun `sets an observation to Abandoned and incomplete plots to Not Observed and unclaims`(
-      observationType: ObservationType
+      observationType: ObservationType,
   ) {
     insertStratum()
     insertSubstratum()
@@ -114,7 +114,7 @@ class ObservationStoreAbandonObservationTest : BaseObservationStoreTest() {
         "Observation after abandoning",
     )
     eventPublisher.assertEventPublished(
-        ObservationStateUpdatedEvent(observationId, ObservationState.Abandoned)
+        ObservationStateUpdatedEvent(observationId, ObservationState.Abandoned),
     )
   }
 

@@ -174,7 +174,7 @@ internal class PlantingSiteStoreResolveRecommendationTest : BasePlantingSiteStor
     plantingSitesDao.update(
         plantingSitesDao
             .fetchOneById(inserted.plantingSiteId)!!
-            .copy(projectId = inserted.projectId)
+            .copy(projectId = inserted.projectId),
     )
     assertThrows<AcceleratorPlotSettingsNotEditableException> {
       store.dismissPlotCountRecommendation(
@@ -225,7 +225,7 @@ internal class PlantingSiteStoreResolveRecommendationTest : BasePlantingSiteStor
         PlotPrecisionLevel.Medium,
         mapOf(
             inserted.stratumId to
-                mapOf(ObservationType.Monitoring to { it.copy(variance = BigDecimal("2500")) })
+                mapOf(ObservationType.Monitoring to { it.copy(variance = BigDecimal("2500")) }),
         ),
         source = StratumPlotSelectionSettingsChangedEventSource.UserEdit,
     )
@@ -257,7 +257,7 @@ internal class PlantingSiteStoreResolveRecommendationTest : BasePlantingSiteStor
         PlotPrecisionLevel.Medium,
         mapOf(
             inserted.stratumId to
-                mapOf(ObservationType.Monitoring to { it.copy(variance = BigDecimal("2500")) })
+                mapOf(ObservationType.Monitoring to { it.copy(variance = BigDecimal("2500")) }),
         ),
         source = StratumPlotSelectionSettingsChangedEventSource.AcceptedRecommendation,
     )
@@ -322,8 +322,8 @@ internal class PlantingSiteStoreResolveRecommendationTest : BasePlantingSiteStor
                     ObservationType.BiomassMeasurements to
                         {
                           it.copy(variance = BigDecimal("2500"))
-                        }
-                )
+                        },
+                ),
         ),
         source = StratumPlotSelectionSettingsChangedEventSource.UserEdit,
     )
@@ -374,7 +374,7 @@ internal class PlantingSiteStoreResolveRecommendationTest : BasePlantingSiteStor
         inserted.stratumId,
         mapOf(
             ObservationType.Monitoring to
-                submitted.copy(numPermanentPlots = monitoring.numPermanentPlots + 1)
+                submitted.copy(numPermanentPlots = monitoring.numPermanentPlots + 1),
         ),
     ) {
       it
@@ -417,7 +417,7 @@ internal class PlantingSiteStoreResolveRecommendationTest : BasePlantingSiteStor
         PlotPrecisionLevel.Medium,
         mapOf(
             inserted.stratumId to
-                mapOf(ObservationType.Monitoring to { it.copy(variance = BigDecimal("2500")) })
+                mapOf(ObservationType.Monitoring to { it.copy(variance = BigDecimal("2500")) }),
         ),
     )
 
@@ -444,7 +444,7 @@ internal class PlantingSiteStoreResolveRecommendationTest : BasePlantingSiteStor
         PlotPrecisionLevel.Medium,
         mapOf(
             inserted.stratumId to
-                mapOf(ObservationType.Monitoring to { it.copy(variance = BigDecimal("2500")) })
+                mapOf(ObservationType.Monitoring to { it.copy(variance = BigDecimal("2500")) }),
         ),
     )
 
@@ -469,7 +469,7 @@ internal class PlantingSiteStoreResolveRecommendationTest : BasePlantingSiteStor
         PlotPrecisionLevel.Medium,
         mapOf(
             inserted.stratumId to
-                mapOf(ObservationType.Monitoring to { it.copy(variance = BigDecimal("2500")) })
+                mapOf(ObservationType.Monitoring to { it.copy(variance = BigDecimal("2500")) }),
         ),
     )
 
@@ -523,8 +523,8 @@ internal class PlantingSiteStoreResolveRecommendationTest : BasePlantingSiteStor
                               studentsT = studentsT,
                               errorMargin = margin,
                           )
-                        }
-                )
+                        },
+                ),
         ),
         source = StratumPlotSelectionSettingsChangedEventSource.AcceptedRecommendation,
     )
@@ -633,8 +633,8 @@ internal class PlantingSiteStoreResolveRecommendationTest : BasePlantingSiteStor
                                   variance = BigDecimal("1600.00"),
                               )
                               .recalculatePlotCounts(ObservationType.Monitoring)
-                        }
-                )
+                        },
+                ),
         ),
         source = StratumPlotSelectionSettingsChangedEventSource.AcceptedRecommendation,
     )
@@ -655,14 +655,14 @@ internal class PlantingSiteStoreResolveRecommendationTest : BasePlantingSiteStor
 
     assertTableEquals(settings, "Matching settings remain unchanged")
     eventPublisher.assertEventNotPublished<PlantingSitePlotCountsUpdatedEvent>(
-        "Matching counts do not trigger observation reassignment"
+        "Matching counts do not trigger observation reassignment",
     )
     assertTableEquals(
         expectedVariability,
         "Matching settings still record the acceptance resolution, actor and time",
     )
     eventPublisher.assertEventNotPublished<StratumPlotSelectionSettingsChangedEvent>(
-        "Matching settings do not record settings history"
+        "Matching settings do not record settings history",
     )
   }
 
@@ -678,8 +678,8 @@ internal class PlantingSiteStoreResolveRecommendationTest : BasePlantingSiteStor
                     ObservationType.Monitoring to
                         {
                           it.copy(mode = PlotSelectionMode.Direct, plotPrecisionLevel = null)
-                        }
-                )
+                        },
+                ),
         ),
         source = StratumPlotSelectionSettingsChangedEventSource.AcceptedRecommendation,
     )

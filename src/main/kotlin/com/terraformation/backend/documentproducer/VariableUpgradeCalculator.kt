@@ -132,8 +132,8 @@ class VariableUpgradeCalculator(
                       0,
                       newTable.id,
                       oldRow.citation,
-                  )
-              )
+                  ),
+              ),
           )
 
       val columnOperations =

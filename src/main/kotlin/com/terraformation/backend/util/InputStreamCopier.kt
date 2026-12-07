@@ -108,7 +108,7 @@ class InputStreamCopier(
     return lock.withLock {
       if (copierClosed) {
         throw IllegalStateException(
-            "Cannot create new copies after InputStreamCopier has been closed"
+            "Cannot create new copies after InputStreamCopier has been closed",
         )
       }
       if (transferStarted) {
@@ -271,20 +271,20 @@ class InputStreamCopier(
 
     if (relativePosition < 0) {
       throw IllegalStateException(
-          "Position $startPosition is before buffer start $bufferStartPosition"
+          "Position $startPosition is before buffer start $bufferStartPosition",
       )
     }
     if (relativePosition >= validBytes) {
       val bufferEnd = bufferStartPosition + validBytes
       throw IllegalStateException(
-          "Position $startPosition is beyond available data (buffer end: $bufferEnd)"
+          "Position $startPosition is beyond available data (buffer end: $bufferEnd)",
       )
     }
 
     if (relativePosition + length > validBytes) {
       throw IllegalStateException(
           "Read request at position $startPosition with length $length would exceed valid data boundary. " +
-              "relativePosition=$relativePosition, validBytes=$validBytes, bufferStartPosition=$bufferStartPosition"
+              "relativePosition=$relativePosition, validBytes=$validBytes, bufferStartPosition=$bufferStartPosition",
       )
     }
 
@@ -331,7 +331,7 @@ class InputStreamCopier(
       }
       if (off + len > b.size) {
         throw IndexOutOfBoundsException(
-            "Offset + length ($off + $len = ${off + len}) exceeds buffer size (${b.size})"
+            "Offset + length ($off + $len = ${off + len}) exceeds buffer size (${b.size})",
         )
       }
 

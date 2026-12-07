@@ -167,7 +167,7 @@ internal class BatchStoreCreateBatchTest : BatchStoreTest() {
                 substrateNotes = "My substrate",
                 treatmentId = SeedTreatment.Chemical,
                 version = 1,
-            )
+            ),
         )
 
     val expectedDetailsHistorySubLocations =

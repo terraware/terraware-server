@@ -19,7 +19,7 @@ class T0Notifier(
             plantingSiteId = event.plantingSiteId,
             previousSiteTempSetting = event.changedFrom.survivalRateIncludesTempPlots,
             newSiteTempSetting = event.changedTo.survivalRateIncludesTempPlots,
-        )
+        ),
     )
   }
 }

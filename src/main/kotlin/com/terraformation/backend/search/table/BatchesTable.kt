@@ -60,13 +60,13 @@ class BatchesTable(private val tables: SearchTables) : SearchTable() {
                   DSL.select(
                           DSL.sum(
                               BATCH_WITHDRAWALS.READY_QUANTITY_WITHDRAWN.plus(
-                                      BATCH_WITHDRAWALS.ACTIVE_GROWTH_QUANTITY_WITHDRAWN
+                                      BATCH_WITHDRAWALS.ACTIVE_GROWTH_QUANTITY_WITHDRAWN,
                                   )
-                                  .plus(BATCH_WITHDRAWALS.HARDENING_OFF_QUANTITY_WITHDRAWN)
-                          )
+                                  .plus(BATCH_WITHDRAWALS.HARDENING_OFF_QUANTITY_WITHDRAWN),
+                          ),
                       )
                       .from(BATCH_WITHDRAWALS)
-                      .where(BATCH_WITHDRAWALS.BATCH_ID.eq(table.column(BATCHES.ID)))
+                      .where(BATCH_WITHDRAWALS.BATCH_ID.eq(table.column(BATCHES.ID))),
               )
               .cast(SQLDataType.BIGINT),
           DSL.value(0),
@@ -77,7 +77,7 @@ class BatchesTable(private val tables: SearchTables) : SearchTable() {
           DSL.select(BATCH_STAGE_DETAILS.QUANTITY)
               .from(BATCH_STAGE_DETAILS)
               .where(BATCH_STAGE_DETAILS.BATCH_ID.eq(table.column(BATCHES.ID)))
-              .and(BATCH_STAGE_DETAILS.STAGE_ID.eq(stage))
+              .and(BATCH_STAGE_DETAILS.STAGE_ID.eq(stage)),
       )
 
   // This needs to be lazy-initialized because aliasField() references the list of sublists

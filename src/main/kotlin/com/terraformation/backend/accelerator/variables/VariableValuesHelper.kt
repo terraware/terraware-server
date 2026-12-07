@@ -86,7 +86,7 @@ fun updateNumberValueOperation(
         NewNumberValue(
             BaseVariableValueProperties(null, projectId, 0, variable.id, null, null),
             newValue,
-        )
+        ),
     )
   } else if (existingValue != null) {
     return DeleteValueOperation(projectId, existingValue.id)
@@ -107,7 +107,7 @@ fun updateTextValueOperation(
         NewTextValue(
             BaseVariableValueProperties(null, projectId, 0, variable.id, null, null),
             newValue,
-        )
+        ),
     )
   } else if (existingValue != null) {
     return DeleteValueOperation(projectId, existingValue.id)
@@ -129,7 +129,7 @@ fun updateLinkValueOperation(
         NewLinkValue(
             BaseVariableValueProperties(null, projectId, 0, variable.id, null, null),
             newValueDetails,
-        )
+        ),
     )
   } else if (existingValue != null) {
     return DeleteValueOperation(projectId, existingValue.id)
@@ -149,7 +149,7 @@ fun updateSelectValueOperation(
     variable.options.firstOrNull { it.name == selection }
         ?: throw IllegalStateException(
             "Selection $selection not recognized as an option for variable ${variable.name} " +
-                "with stable ID ${variable.stableId}"
+                "with stable ID ${variable.stableId}",
         )
   }
   val optionIds = options.map { it.id }.toSet()
@@ -160,7 +160,7 @@ fun updateSelectValueOperation(
           NewSelectValue(
               BaseVariableValueProperties(null, projectId, 0, variable.id, null, null),
               optionIds,
-          )
+          ),
       )
     } else {
       // Before and after are both empty. No-op

@@ -71,12 +71,12 @@ class DraftPlantingSitesController(
   @GetMapping("/{id}")
   @Operation(summary = "Gets the details of a saved draft of a planting site.")
   fun getDraftPlantingSite(
-      @PathVariable id: DraftPlantingSiteId
+      @PathVariable id: DraftPlantingSiteId,
   ): GetDraftPlantingSiteResponsePayload {
     val model = draftPlantingSiteStore.fetchOneById(id)
 
     return GetDraftPlantingSiteResponsePayload(
-        DraftPlantingSitePayload(model, draftPlantingSiteMapConverter.generate(model.map))
+        DraftPlantingSitePayload(model, draftPlantingSiteMapConverter.generate(model.map)),
     )
   }
 
@@ -90,7 +90,7 @@ class DraftPlantingSitesController(
   )
   @PostMapping
   fun createDraftPlantingSite(
-      @RequestBody payload: CreateDraftPlantingSiteRequestPayload
+      @RequestBody payload: CreateDraftPlantingSiteRequestPayload,
   ): CreateDraftPlantingSiteResponsePayload {
     payload.rejectDataWithTypedFields()
 
@@ -139,7 +139,7 @@ class DraftPlantingSitesController(
   )
   @ApiResponse200(
       description =
-          "The file was processed. Check status for a parsed boundary or content validation problems."
+          "The file was processed. Check status for a parsed boundary or content validation problems.",
   )
   @ApiResponse413(description = "The file exceeds the $MAX_BOUNDARY_FILE_SIZE_MB MB limit.")
   @PostMapping("/boundaryFile", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
@@ -259,7 +259,7 @@ data class DraftStratumPayload(
     val substrata: List<DraftSubstratumPayload>,
 ) {
   constructor(
-      model: DraftStratumModel
+      model: DraftStratumModel,
   ) : this(
       id = model.id,
       boundary = model.boundary,
@@ -319,7 +319,7 @@ data class CreateDraftPlantingSiteRequestPayload(
     @Schema(
         description =
             "Strata and substrata. Not allowed if data is supplied. Must be empty or omitted for " +
-                "Simple sites."
+                "Simple sites.",
     )
     val strata: List<DraftStratumPayload>? = null,
     val timeZone: ZoneId?,
@@ -370,20 +370,20 @@ data class CreateDraftPlantingSiteResponsePayload(val id: DraftPlantingSiteId) :
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @Schema(
     description =
-        "A parsed boundary or a content validation failure. Geometry and metadata are present only when status is ok; problems are present only when status is error."
+        "A parsed boundary or a content validation failure. Geometry and metadata are present only when status is ok; problems are present only when status is error.",
 )
 data class ParseDraftPlantingSiteBoundaryResponsePayload(
     @Schema(description = "Area of the returned polygons in hectares, excluding holes.")
     val areaHa: BigDecimal? = null,
     @Schema(
         description =
-            "Original filename of the uploaded file, or empty if no filename was supplied."
+            "Original filename of the uploaded file, or empty if no filename was supplied.",
     )
     val filename: String,
     @Schema(
         description =
             "Detected format of the parsed contents. A ZIP containing KML is reported as KMZ; " +
-                "a ZIP containing a shapefile is reported as Shapefile."
+                "a ZIP containing a shapefile is reported as Shapefile.",
     )
     val format: GeometryFileFormat? = null,
     val geometry: Geometry? = null,
@@ -391,13 +391,13 @@ data class ParseDraftPlantingSiteBoundaryResponsePayload(
     val numPolygons: Int? = null,
     @Schema(
         description =
-            "One content validation problem. Omitted on success; clients translate the code into a message in the user's language."
+            "One content validation problem. Omitted on success; clients translate the code into a message in the user's language.",
     )
     val problems: List<BoundaryFileProblemPayload>? = null,
     override val status: SuccessOrError,
 ) : ResponsePayload {
   constructor(
-      model: BoundaryFileModel
+      model: BoundaryFileModel,
   ) : this(
       areaHa = model.areaHa,
       filename = model.filename,
@@ -441,13 +441,13 @@ data class UpdateDraftPlantingSiteRequestPayload(
     @Schema(
         description =
             "Not allowed if data is supplied. If omitted, the stored site type is kept. The site " +
-                "type of an existing draft cannot be changed."
+                "type of an existing draft cannot be changed.",
     )
     val siteType: DraftPlantingSiteType? = null,
     @Schema(
         description =
             "Strata and substrata. Not allowed if data is supplied. Existing strata and " +
-                "substrata are matched by ID; those that are omitted are deleted."
+                "substrata are matched by ID; those that are omitted are deleted.",
     )
     val strata: List<DraftStratumPayload>? = null,
     val timeZone: ZoneId?,

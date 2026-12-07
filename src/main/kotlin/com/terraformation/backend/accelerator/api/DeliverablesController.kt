@@ -78,14 +78,14 @@ class DeliverablesController(
   )
   fun listDeliverables(
       @Parameter(
-          description = "Filter deliverables by modules. Can be used with other request params."
+          description = "Filter deliverables by modules. Can be used with other request params.",
       )
       @RequestParam
       moduleId: ModuleId? = null,
       @Parameter(
           description =
               "List deliverables for projects belonging to this organization. Ignored if " +
-                  "participantId or projectId is specified."
+                  "participantId or projectId is specified.",
       )
       @RequestParam
       organizationId: OrganizationId? = null,
@@ -107,7 +107,7 @@ class DeliverablesController(
   @ApiResponse404
   @GetMapping("/{deliverableId}/submissions/{projectId}")
   @Operation(
-      summary = "Gets the details of a single deliverable and its submission documents, if any."
+      summary = "Gets the details of a single deliverable and its submission documents, if any.",
   )
   fun getDeliverable(
       @PathVariable deliverableId: DeliverableId,
@@ -151,7 +151,7 @@ class DeliverablesController(
   @Operation(summary = "Uploads a new document to satisfy a deliverable.")
   @PostMapping("/{deliverableId}/documents", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
   @io.swagger.v3.oas.annotations.parameters.RequestBody(
-      content = [Content(encoding = [Encoding(name = "file", contentType = MediaType.ALL_VALUE)])]
+      content = [Content(encoding = [Encoding(name = "file", contentType = MediaType.ALL_VALUE)])],
   )
   fun uploadDeliverableDocument(
       @PathVariable deliverableId: DeliverableId,
@@ -184,10 +184,10 @@ class DeliverablesController(
   @Operation(summary = "Import a list of deliverables metadata. ")
   @PostMapping("/import", consumes = [MediaType.MULTIPART_FORM_DATA_VALUE])
   @io.swagger.v3.oas.annotations.parameters.RequestBody(
-      content = [Content(encoding = [Encoding(name = "file", contentType = MediaType.ALL_VALUE)])]
+      content = [Content(encoding = [Encoding(name = "file", contentType = MediaType.ALL_VALUE)])],
   )
   fun importDeliverables(
-      @RequestPart(required = true) file: MultipartFile
+      @RequestPart(required = true) file: MultipartFile,
   ): ImportDeliverableResponsePayload {
     try {
       file.inputStream.use { inputStream -> deliverablesImporter.importDeliverables(inputStream) }
@@ -274,7 +274,7 @@ data class ListDeliverablesElement(
     @Schema(
         description =
             "Number of documents submitted for this deliverable. Only valid for deliverables of " +
-                "type Document."
+                "type Document.",
     )
     val numDocuments: Int?,
     val organizationId: OrganizationId,
@@ -322,7 +322,7 @@ data class SubmissionDocumentPayload(
     val originalName: String?,
 ) {
   constructor(
-      model: SubmissionDocumentModel
+      model: SubmissionDocumentModel,
   ) : this(
       model.createdTime,
       model.description,
@@ -340,14 +340,14 @@ data class DeliverablePayload(
     val documents: List<SubmissionDocumentPayload>,
     @Schema(
         description =
-            "If the deliverable has been reviewed, the user-visible feedback from the review."
+            "If the deliverable has been reviewed, the user-visible feedback from the review.",
     )
     val dueDate: LocalDate?,
     val feedback: String?,
     val id: DeliverableId,
     @Schema(
         description =
-            "Internal-only comment on the submission. Only present if the current user has accelerator admin privileges."
+            "Internal-only comment on the submission. Only present if the current user has accelerator admin privileges.",
     )
     val internalComment: String?,
     val name: String,

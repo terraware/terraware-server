@@ -105,7 +105,7 @@ class AcceleratorReportIndicatorSearchTest : DatabaseTest(), RunsAsUser {
                     "report" to mapOf("id" to "$reportId"),
                 ),
                 mapOf("report" to mapOf("id" to "$missingSettingsReportId")),
-            )
+            ),
         )
     assertJsonEquals(
         expected,
@@ -167,7 +167,7 @@ class AcceleratorReportIndicatorSearchTest : DatabaseTest(), RunsAsUser {
                     "report" to mapOf("id" to "$reportId"),
                 ),
                 mapOf("report" to mapOf("id" to "$missingSettingsReportId")),
-            )
+            ),
         )
     assertJsonEquals(
         expected,
@@ -213,8 +213,8 @@ class AcceleratorReportIndicatorSearchTest : DatabaseTest(), RunsAsUser {
                     "status" to "On-Track",
                     "supportingDocumentUrl" to "https://example.com/common",
                     "value" to "25",
-                )
-            )
+                ),
+            ),
         )
 
     assertJsonEquals(
@@ -244,8 +244,8 @@ class AcceleratorReportIndicatorSearchTest : DatabaseTest(), RunsAsUser {
                     "status" to "Achieved",
                     "supportingDocumentUrl" to "https://example.com/project",
                     "value" to "40",
-                )
-            )
+                ),
+            ),
         )
 
     assertJsonEquals(
@@ -286,8 +286,8 @@ class AcceleratorReportIndicatorSearchTest : DatabaseTest(), RunsAsUser {
                     "systemTime" to "1970-01-01T00:33:20Z",
                     "systemValue" to "1,000",
                     "overrideValue" to "900",
-                )
-            )
+                ),
+            ),
         )
 
     assertJsonEquals(
@@ -341,8 +341,8 @@ class AcceleratorReportIndicatorSearchTest : DatabaseTest(), RunsAsUser {
                         listOf(mapOf("id" to "$projectIndicatorId", "value" to "2")),
                     "autoCalculatedIndicators" to
                         listOf(mapOf("indicator" to "Seeds Collected", "systemValue" to "3")),
-                )
-            )
+                ),
+            ),
         )
 
     assertJsonEquals(
@@ -364,7 +364,7 @@ class AcceleratorReportIndicatorSearchTest : DatabaseTest(), RunsAsUser {
 
     val expected =
         SearchResults(
-            listOf(mapOf("id" to "$firstIndicatorId"), mapOf("id" to "$secondIndicatorId"))
+            listOf(mapOf("id" to "$firstIndicatorId"), mapOf("id" to "$secondIndicatorId")),
         )
 
     assertJsonEquals(
@@ -388,7 +388,7 @@ class AcceleratorReportIndicatorSearchTest : DatabaseTest(), RunsAsUser {
             listOf(
                 mapOf("value" to "1", "report" to mapOf("id" to "$reportId")),
                 mapOf("value" to "2", "report" to mapOf("id" to "$laterReportId")),
-            )
+            ),
         )
 
     assertJsonEquals(
@@ -418,7 +418,7 @@ class AcceleratorReportIndicatorSearchTest : DatabaseTest(), RunsAsUser {
             commonPrefix,
             fields,
             mapOf(
-                commonPrefix to FieldNode(commonPrefix.resolve("report.id"), listOf("$reportId"))
+                commonPrefix to FieldNode(commonPrefix.resolve("report.id"), listOf("$reportId")),
             ),
         ),
     )
@@ -544,8 +544,8 @@ class AcceleratorReportIndicatorSearchTest : DatabaseTest(), RunsAsUser {
                 mapOf(
                     "id" to "$indicatorId",
                     "report" to mapOf("project" to mapOf("id" to "$projectId")),
-                )
-            )
+                ),
+            ),
         )
 
     assertJsonEquals(

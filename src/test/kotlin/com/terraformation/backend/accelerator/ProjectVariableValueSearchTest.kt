@@ -120,7 +120,7 @@ class ProjectVariableValueSearchTest : DatabaseTest(), RunsAsUser {
                                 "listPosition" to "0",
                                 "variableValueId" to "$newLinkValueId",
                                 "linkUrl" to "https://www.newValue.com",
-                            )
+                            ),
                         ),
                 ),
                 mapOf(
@@ -155,7 +155,7 @@ class ProjectVariableValueSearchTest : DatabaseTest(), RunsAsUser {
                                 "listPosition" to "0",
                                 "variableValueId" to "$newVarNewValueId",
                                 "textValue" to "NewVarNewVal",
-                            )
+                            ),
                         ),
                 ),
                 mapOf(
@@ -170,7 +170,7 @@ class ProjectVariableValueSearchTest : DatabaseTest(), RunsAsUser {
                                 "listPosition" to "0",
                                 "variableValueId" to "$otherValueId",
                                 "numberValue" to "456.456",
-                            )
+                            ),
                         ),
                 ),
                 mapOf(
@@ -185,7 +185,7 @@ class ProjectVariableValueSearchTest : DatabaseTest(), RunsAsUser {
                                 "listPosition" to "0",
                                 "variableValueId" to "$dateValueId",
                                 "dateValue" to "2024-01-02",
-                            )
+                            ),
                         ),
                 ),
             ),
@@ -227,8 +227,8 @@ class ProjectVariableValueSearchTest : DatabaseTest(), RunsAsUser {
                                 "values" to listOf(mapOf("variableValueId" to "$valueId2")),
                             ),
                         ),
-                )
-            )
+                ),
+            ),
         )
 
     val actual =
@@ -260,7 +260,7 @@ class ProjectVariableValueSearchTest : DatabaseTest(), RunsAsUser {
                 mapOf(
                     "projectId" to "$projectId",
                     "stableId" to referenceStableId,
-                )
+                ),
             ),
             cursor = null,
         )
@@ -288,7 +288,7 @@ class ProjectVariableValueSearchTest : DatabaseTest(), RunsAsUser {
                     "variableId" to "$variableId2",
                     "textValue" to "OtherValue",
                 ),
-            )
+            ),
         )
     val actual = searchService.search(prefix, fields, mapOf(prefix to NoConditionNode()))
 
@@ -324,10 +324,10 @@ class ProjectVariableValueSearchTest : DatabaseTest(), RunsAsUser {
                             mapOf(
                                 "variableId" to "$variableId1",
                                 "values" to listOf(mapOf("variableValueId" to "$valueId1")),
-                            )
+                            ),
                         ),
-                )
-            )
+                ),
+            ),
         )
 
     val actual =

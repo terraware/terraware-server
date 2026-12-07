@@ -47,7 +47,7 @@ class SearchServiceTest : DatabaseTest(), RunsAsUser {
                       "id" to "$speciesKoa",
                       "scientificName" to "Koa",
                   ),
-              )
+              ),
           )
 
       val conditions =
@@ -82,7 +82,7 @@ class SearchServiceTest : DatabaseTest(), RunsAsUser {
                       "id" to "$speciesKoaAcacia",
                       "scientificName" to "Koa Acacia",
                   ),
-              )
+              ),
           )
 
       assertAll(
@@ -157,7 +157,7 @@ class SearchServiceTest : DatabaseTest(), RunsAsUser {
                       "id" to "$speciesKoaAcacia",
                       "scientificName" to "Koa Acacia",
                   ),
-              )
+              ),
           )
 
       val conditions =
@@ -204,7 +204,7 @@ class SearchServiceTest : DatabaseTest(), RunsAsUser {
                       "id" to "$brightRedAppleTreeFarm",
                       "scientificName" to "Bright Red Apple Tree Farm",
                   ),
-              )
+              ),
           )
 
       val conditions =

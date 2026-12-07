@@ -76,7 +76,7 @@ class HubSpotService(
 
   private val projectCountryOptions: Set<String> by lazy {
     sendRequest<GetProjectCountryPropertyResponse>(
-            "/crm/v3/properties/deals/$DEAL_PROPERTY_PROJECT_COUNTRY"
+            "/crm/v3/properties/deals/$DEAL_PROPERTY_PROJECT_COUNTRY",
         )
         .options
         .map { it.value }
@@ -133,7 +133,7 @@ class HubSpotService(
                 dealName = dealName,
                 pipeline = getAcceleratorPipelineId(),
                 stage = getApplicationStageId(),
-            )
+            ),
         )
 
     val response: CreateDealResponse = sendRequest("/crm/v3/objects/deals", request)
@@ -275,7 +275,7 @@ class HubSpotService(
         accessTokenExpiration = clock.instant().plusSeconds(payload.expiresIn)
       } else {
         throw AccessDeniedException(
-            "Unable to request refresh token from HubSpot (HTTP ${response.status.value})"
+            "Unable to request refresh token from HubSpot (HTTP ${response.status.value})",
         )
       }
     }
@@ -294,7 +294,7 @@ class HubSpotService(
           applicationStageId =
               pipeline.stages.firstOrNull { it.label == APPLICATION_STAGE_LABEL }?.id
                   ?: throw IllegalStateException(
-                      "Pipeline stage not found: $APPLICATION_STAGE_LABEL"
+                      "Pipeline stage not found: $APPLICATION_STAGE_LABEL",
                   )
           acceleratorPipelineId = pipeline.id
 
@@ -352,7 +352,7 @@ class HubSpotService(
             payload.accessToken
           } else {
             throw AccessDeniedException(
-                "Unable to request access token from HubSpot (HTTP ${response.status.value})"
+                "Unable to request access token from HubSpot (HTTP ${response.status.value})",
             )
           }
         }

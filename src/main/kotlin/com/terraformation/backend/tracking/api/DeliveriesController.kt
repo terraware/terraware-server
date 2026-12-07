@@ -33,7 +33,7 @@ class DeliveriesController(
 ) {
   @GetMapping("/{id}")
   @Operation(
-      summary = "Gets information about a specific delivery of seedlings to a planting site."
+      summary = "Gets information about a specific delivery of seedlings to a planting site.",
   )
   fun getDelivery(@PathVariable("id") deliveryId: DeliveryId): GetDeliveryResponsePayload {
     val model = deliveryStore.fetchOneById(deliveryId)
@@ -59,7 +59,7 @@ data class PlantingPayload(
     @Schema(
         description =
             "Number of plants planted or reassigned. If type is \"Reassignment From\", this " +
-                "will be negative."
+                "will be negative.",
     )
     val numPlants: Int,
     val substratumId: SubstratumId?,
@@ -67,7 +67,7 @@ data class PlantingPayload(
     val type: PlantingType,
 ) {
   constructor(
-      model: PlantingModel
+      model: PlantingModel,
   ) : this(
       id = model.id,
       notes = model.notes,
@@ -90,7 +90,7 @@ data class DeliveryPayload(
     @Schema(
         description =
             "IDs of deliveries created by reassigning plants from this delivery to substrata at " +
-                "other planting sites. Empty if this delivery has no cross-site reassignments."
+                "other planting sites. Empty if this delivery has no cross-site reassignments.",
     )
     val reassignmentDeliveryIds: List<DeliveryId>,
     val withdrawalId: WithdrawalId,
@@ -114,7 +114,7 @@ data class ReassignmentPayload(
     @Schema(
         description =
             "Number of plants to reassign from the planting's original substratum to the new one. " +
-                "Must be less than or equal to the number of plants in the original planting."
+                "Must be less than or equal to the number of plants in the original planting.",
     )
     val numPlants: Int,
     val notes: String?,
@@ -131,7 +131,7 @@ data class ReassignmentPayload(
           toSubstratumId
               ?: toPlantingSubzoneId
               ?: throw IllegalArgumentException(
-                  "Must specify either toSubstratumId or toPlantingSubzoneId"
+                  "Must specify either toSubstratumId or toPlantingSubzoneId",
               ),
       )
 }

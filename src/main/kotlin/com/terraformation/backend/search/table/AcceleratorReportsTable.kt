@@ -81,7 +81,7 @@ class AcceleratorReportsTable(tables: SearchTables) : SearchTable() {
           DSL.selectOne()
               .from(PROJECTS)
               .where(table.column(REPORTS.PROJECT_ID).eq(PROJECTS.ID))
-              .and(PROJECTS.ORGANIZATION_ID.`in`(organizationIds))
+              .and(PROJECTS.ORGANIZATION_ID.`in`(organizationIds)),
       )
     }
   }

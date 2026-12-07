@@ -17,7 +17,7 @@ class SubmissionNotifier(
   @EventListener
   fun on(event: DeliverableDocumentUploadedEvent) {
     rateLimitedEventPublisher.publishEvent(
-        DeliverableReadyForReviewEvent(event.deliverableId, event.projectId)
+        DeliverableReadyForReviewEvent(event.deliverableId, event.projectId),
     )
   }
 
@@ -25,7 +25,7 @@ class SubmissionNotifier(
   @EventListener
   fun on(event: QuestionsDeliverableSubmittedEvent) {
     rateLimitedEventPublisher.publishEvent(
-        DeliverableReadyForReviewEvent(event.deliverableId, event.projectId)
+        DeliverableReadyForReviewEvent(event.deliverableId, event.projectId),
     )
   }
 
@@ -33,7 +33,7 @@ class SubmissionNotifier(
   @EventListener
   fun on(event: QuestionsDeliverableReviewedEvent) {
     rateLimitedEventPublisher.publishEvent(
-        QuestionsDeliverableStatusUpdatedEvent(event.deliverableId, event.projectId)
+        QuestionsDeliverableStatusUpdatedEvent(event.deliverableId, event.projectId),
     )
   }
 }

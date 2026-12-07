@@ -179,7 +179,7 @@ class ObservationScenarioV2Test : ObservationScenarioTest() {
                   speciesId = inserted.speciesId,
                   speciesName = null,
                   status = RecordedPlantStatus.Live,
-              )
+              ),
           ),
           plantResults
               .single { it.observationId == inserted.observationId }
@@ -202,11 +202,11 @@ class ObservationScenarioV2Test : ObservationScenarioTest() {
                                 monitoringPlots =
                                     substratum.monitoringPlots.map { plot ->
                                       plot.copy(plants = null)
-                                    }
+                                    },
                             )
-                          }
+                          },
                   )
-                }
+                },
         )
       }
 
@@ -224,9 +224,9 @@ class ObservationScenarioV2Test : ObservationScenarioTest() {
                       substrata =
                           stratum.substrata.map { substratum ->
                             substratum.copy(monitoringPlots = emptyList())
-                          }
+                          },
                   )
-                }
+                },
         )
       }
 
@@ -241,7 +241,7 @@ class ObservationScenarioV2Test : ObservationScenarioTest() {
             strata =
                 result.strata.map { stratum ->
                   stratum.copy(substrata = emptyList())
-                }
+                },
         )
       }
 
@@ -302,7 +302,7 @@ class ObservationScenarioV2Test : ObservationScenarioTest() {
       insertStratum()
       val substratumId2 = insertSubstratum()
       monitoringPlotsDao.update(
-          monitoringPlotsDao.fetchOneById(plotId)!!.copy(substratumId = substratumId2)
+          monitoringPlotsDao.fetchOneById(plotId)!!.copy(substratumId = substratumId2),
       )
       insertMonitoringPlotHistory()
 
@@ -632,7 +632,7 @@ class ObservationScenarioV2Test : ObservationScenarioTest() {
                   gpsCoordinates = point(1),
                   speciesId = speciesId,
                   statusId = RecordedPlantStatus.Live,
-              )
+              ),
           ),
       )
       insertObservation(
@@ -702,7 +702,7 @@ class ObservationScenarioV2Test : ObservationScenarioTest() {
                   gpsCoordinates = point(1),
                   speciesId = speciesId,
                   statusId = RecordedPlantStatus.Live,
-              )
+              ),
           ),
       )
       observationResultsRecalculator.recalculateAllSites()
@@ -834,7 +834,7 @@ class ObservationScenarioV2Test : ObservationScenarioTest() {
                   gpsCoordinates = point(1),
                   speciesId = speciesId,
                   statusId = RecordedPlantStatus.Live,
-              )
+              ),
           ),
       )
 
@@ -843,7 +843,7 @@ class ObservationScenarioV2Test : ObservationScenarioTest() {
       val newStratumId = insertStratum(name = "New Stratum")
       val newSubstratumId = insertSubstratum(name = "New Substratum")
       monitoringPlotsDao.update(
-          monitoringPlotsDao.fetchOneById(plotId)!!.copy(substratumId = newSubstratumId)
+          monitoringPlotsDao.fetchOneById(plotId)!!.copy(substratumId = newSubstratumId),
       )
 
       val results = resultsStoreV2.fetchOneById(observationId)
@@ -1111,7 +1111,7 @@ class ObservationScenarioV2Test : ObservationScenarioTest() {
                           totalExisting = 0,
                           totalLive = 1,
                           totalPlants = 1,
-                      )
+                      ),
                   ),
               totalPlants = 1,
               totalSpecies = 1,
@@ -1125,7 +1125,7 @@ class ObservationScenarioV2Test : ObservationScenarioTest() {
                   speciesId = speciesId,
                   speciesName = null,
                   status = RecordedPlantStatus.Live,
-              )
+              ),
           )
 
       ObservationResultsDepth.entries.forEach { depth ->
@@ -1134,8 +1134,8 @@ class ObservationScenarioV2Test : ObservationScenarioTest() {
                 adHocPlot =
                     expectedPlot.copy(
                         plants =
-                            if (depth == ObservationResultsDepth.Plant) expectedPlants else null
-                    )
+                            if (depth == ObservationResultsDepth.Plant) expectedPlants else null,
+                    ),
             ),
             resultsStoreV2.fetchOneById(observationId, depth),
             "$depth depth",
@@ -1171,7 +1171,7 @@ class ObservationScenarioV2Test : ObservationScenarioTest() {
                   totalExisting = 0,
                   totalLive = 1,
                   totalPlants = 1,
-              )
+              ),
           ),
           resultsStoreV2.fetchOneById(observationId).adHocPlot!!.species,
       )
@@ -1287,7 +1287,7 @@ class ObservationScenarioV2Test : ObservationScenarioTest() {
                                       speciesId = additionalSpeciesId,
                                       isInvasive = false,
                                       isThreatened = false,
-                                  )
+                                  ),
                               ),
                           species =
                               setOf(
@@ -1312,7 +1312,7 @@ class ObservationScenarioV2Test : ObservationScenarioTest() {
                                                   BiomassQuadratSpeciesModel(
                                                       abundanceCount = 7,
                                                       speciesId = speciesId,
-                                                  )
+                                                  ),
                                               ),
                                       ),
                                   ObservationPlotPosition.NorthwestCorner to
@@ -1335,7 +1335,7 @@ class ObservationScenarioV2Test : ObservationScenarioTest() {
                                       treeGrowthForm = TreeGrowthForm.Tree,
                                       treeNumber = 1,
                                       trunkNumber = 1,
-                                  )
+                                  ),
                               ),
                       ),
                   biomassStats =
@@ -1481,7 +1481,7 @@ class ObservationScenarioV2Test : ObservationScenarioTest() {
                   monitoringPlotId = completePlotId,
                   speciesId = inserted.speciesId,
                   statusId = RecordedPlantStatus.Live,
-              )
+              ),
           ),
       )
       observationResultsRecalculator.recalculateAllSites()
@@ -1691,7 +1691,7 @@ class ObservationScenarioV2Test : ObservationScenarioTest() {
                           survivalRate = null,
                           totalPlants = null,
                           totalSpecies = null,
-                      )
+                      ),
                   ),
               survivalRate = null,
               totalPlants = null,

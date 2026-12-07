@@ -40,7 +40,7 @@ internal class AccessionStoreEventTest : AccessionStoreTest() {
               accessionId = model.id!!,
               facilityId = facilityId,
               organizationId = organizationId,
-          )
+          ),
       )
       publisher.assertEventNotPublished<AccessionUploadedEvent>()
     }
@@ -55,7 +55,7 @@ internal class AccessionStoreEventTest : AccessionStoreTest() {
               accessionId = model.id!!,
               facilityId = facilityId,
               organizationId = organizationId,
-          )
+          ),
       )
       publisher.assertEventNotPublished<AccessionCreatedEvent>()
     }
@@ -78,7 +78,7 @@ internal class AccessionStoreEventTest : AccessionStoreTest() {
               accessionId = model.id!!,
               facilityId = facilityId,
               organizationId = organizationId,
-          )
+          ),
       )
     }
 
@@ -96,7 +96,7 @@ internal class AccessionStoreEventTest : AccessionStoreTest() {
               accessionId = model.id!!,
               facilityId = facilityId,
               organizationId = organizationId,
-          )
+          ),
       )
     }
 
@@ -126,7 +126,7 @@ internal class AccessionStoreEventTest : AccessionStoreTest() {
               accessionId = model.id!!,
               facilityId = facilityId,
               organizationId = organizationId,
-          )
+          ),
       )
     }
 
@@ -148,7 +148,7 @@ internal class AccessionStoreEventTest : AccessionStoreTest() {
               accessionId = model.id!!,
               facilityId = facilityId,
               organizationId = organizationId,
-          )
+          ),
       )
     }
   }
@@ -172,7 +172,7 @@ internal class AccessionStoreEventTest : AccessionStoreTest() {
               accessionId = accessionId,
               facilityId = facilityId,
               organizationId = organizationId,
-          )
+          ),
       )
     }
   }
@@ -191,7 +191,7 @@ internal class AccessionStoreEventTest : AccessionStoreTest() {
               accessionId = accessionId,
               facilityId = facilityId,
               organizationId = organizationId,
-          )
+          ),
       )
     }
   }
@@ -213,7 +213,7 @@ internal class AccessionStoreEventTest : AccessionStoreTest() {
               accessionId = accessionId,
               facilityId = facilityId,
               organizationId = organizationId,
-          )
+          ),
       )
     }
 
@@ -244,7 +244,7 @@ internal class AccessionStoreEventTest : AccessionStoreTest() {
                 startDate = startDate,
                 substrateNotes = "Water",
                 testType = ViabilityTestType.Lab,
-            )
+            ),
         )
       }
       val test = updated.viabilityTests[0]
@@ -282,7 +282,7 @@ internal class AccessionStoreEventTest : AccessionStoreTest() {
               .andAdvanceClock(Duration.ofSeconds(1))
               .andUpdate {
                 it.addViabilityTest(
-                    ViabilityTestModel(seedsTested = 1, testType = ViabilityTestType.Lab)
+                    ViabilityTestModel(seedsTested = 1, testType = ViabilityTestType.Lab),
                 )
               }
       val testId = initial.viabilityTests[0].id!!
@@ -298,8 +298,8 @@ internal class AccessionStoreEventTest : AccessionStoreTest() {
                           seedsTested = 5,
                           substrateNotes = "substrate",
                           testType = ViabilityTestType.Lab,
-                      )
-                  )
+                      ),
+                  ),
           )
       store.update(desired)
 
@@ -333,10 +333,10 @@ internal class AccessionStoreEventTest : AccessionStoreTest() {
                                 ViabilityTestResultModel(
                                     recordingDate = startDate,
                                     seedsGerminated = 100,
-                                )
+                                ),
                             ),
                         testType = ViabilityTestType.Lab,
-                    )
+                    ),
                 )
               }
       val test = initial.viabilityTests[0]
@@ -351,8 +351,8 @@ internal class AccessionStoreEventTest : AccessionStoreTest() {
             it.copy(
                 testResults =
                     listOf(
-                        ViabilityTestResultModel(recordingDate = startDate, seedsGerminated = 101)
-                    )
+                        ViabilityTestResultModel(recordingDate = startDate, seedsGerminated = 101),
+                    ),
             )
           }
       store.update(desired)
@@ -384,7 +384,7 @@ internal class AccessionStoreEventTest : AccessionStoreTest() {
               accessionId = initial.id!!,
               facilityId = facilityId,
               organizationId = organizationId,
-          )
+          ),
       )
     }
   }

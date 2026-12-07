@@ -379,7 +379,7 @@ class PlantingSiteEditCalculator(
     val plotsInSubstrata =
         existingSite.strata.flatMap { stratum -> stratum.substrata.flatMap { it.monitoringPlots } }
     (plotsInSubstrata + existingSite.exteriorPlots).sortedWith(
-        compareBy({ it.permanentIndex ?: Int.MAX_VALUE }, { it.plotNumber })
+        compareBy({ it.permanentIndex ?: Int.MAX_VALUE }, { it.plotNumber }),
     )
   }
 
@@ -397,7 +397,7 @@ class PlantingSiteEditCalculator(
       plot.id to
           desiredSite.strata.firstOrNull { stratum ->
             plot.boundary.nearlyCoveredBy(
-                stratum.boundary.differenceNullable(desiredSite.exclusion)
+                stratum.boundary.differenceNullable(desiredSite.exclusion),
             )
           }
     }

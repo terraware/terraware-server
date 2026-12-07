@@ -68,7 +68,7 @@ class FacilitiesController(
   @Operation(summary = "Creates a new facility.")
   @PostMapping
   fun createFacility(
-      @RequestBody payload: CreateFacilityRequestPayload
+      @RequestBody payload: CreateFacilityRequestPayload,
   ): CreateFacilityResponsePayload {
     val model = facilityStore.create(payload.toModel())
 
@@ -93,7 +93,7 @@ class FacilitiesController(
             name = payload.name,
             operationStartedDate = payload.operationStartedDate,
             timeZone = payload.timeZone,
-        )
+        ),
     )
 
     return SimpleSuccessResponsePayload()
@@ -129,7 +129,7 @@ class FacilitiesController(
               payload.subject,
               payload.body,
               currentUser().userId,
-          )
+          ),
       )
     } catch (e: Exception) {
       log.error("Unable to send alert email", e)
@@ -140,7 +140,7 @@ class FacilitiesController(
   }
 
   @ApiResponse409(
-      description = "The facility's device manager was not in the process of being configured."
+      description = "The facility's device manager was not in the process of being configured.",
   )
   @ApiResponseSimpleSuccess
   @Operation(
@@ -175,7 +175,7 @@ data class FacilityPayload(
     val buildStartedDate: LocalDate?,
     @Schema(
         description =
-            "For nursery facilities, the number of plants this nursery is capable of holding."
+            "For nursery facilities, the number of plants this nursery is capable of holding.",
     )
     val capacity: Int?,
     val connectionState: FacilityConnectionState,
@@ -184,7 +184,7 @@ data class FacilityPayload(
     @Schema(
         description =
             "Short numeric identifier for this facility. Facility numbers start at 1 for each " +
-                "facility type in an organization."
+                "facility type in an organization.",
     )
     val facilityNumber: Int,
     val id: FacilityId,
@@ -196,7 +196,7 @@ data class FacilityPayload(
     val type: FacilityType,
 ) {
   constructor(
-      model: FacilityModel
+      model: FacilityModel,
   ) : this(
       model.buildCompletedDate,
       model.buildStartedDate,
@@ -220,7 +220,7 @@ data class CreateFacilityRequestPayload(
     val buildStartedDate: LocalDate?,
     @Schema(
         description =
-            "For nursery facilities, the number of plants this nursery is capable of holding."
+            "For nursery facilities, the number of plants this nursery is capable of holding.",
     )
     val capacity: Int?,
     val description: String?,
@@ -236,8 +236,8 @@ data class CreateFacilityRequestPayload(
                     "The list of sub-locations to create. If this is absent or null, the system " +
                         "will create a default set of sub-locations if the facility is a seed " +
                         "bank. If it is an empty list, the seed bank will not have any " +
-                        "sub-locations."
-            )
+                        "sub-locations.",
+            ),
     )
     val subLocationNames: Set<String>?,
     val timeZone: ZoneId?,
@@ -276,7 +276,7 @@ data class UpdateFacilityRequestPayload(
     val buildStartedDate: LocalDate?,
     @Schema(
         description =
-            "For nursery facilities, the number of plants this nursery is capable of holding."
+            "For nursery facilities, the number of plants this nursery is capable of holding.",
     )
     val capacity: Int?,
     val description: String?,

@@ -195,7 +195,7 @@ class EventLogPayloadTransformer(
                       listOf(event.replacedFileId.toString()),
                       listOf(event.fileId.toString()),
                   ),
-              )
+              ),
           )
 
       // Events that can self-describe which fields were updated can be transformed generically.
@@ -212,8 +212,8 @@ class EventLogPayloadTransformer(
               CreatedActionPayload(
                   event.listInitialFields(messages).map {
                     CreatedFieldPayload(it.fieldName, it.value)
-                  }
-              )
+                  },
+              ),
           )
       is EntityCreatedPersistentEvent -> listOf(CreatedActionPayload())
       is EntityDeletedPersistentEvent -> listOf(DeletedActionPayload())

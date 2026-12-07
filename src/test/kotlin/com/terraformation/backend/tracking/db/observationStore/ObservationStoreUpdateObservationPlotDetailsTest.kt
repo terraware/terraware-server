@@ -39,7 +39,7 @@ class ObservationStoreUpdateObservationPlotDetailsTest : BaseObservationStoreTes
     assertTableEquals(
         newConditions
             .map { ObservationPlotConditionsRecord(observationId, monitoringPlotId, it) }
-            .toSet()
+            .toSet(),
     )
 
     eventPublisher.assertEventPublished(
@@ -52,7 +52,7 @@ class ObservationStoreUpdateObservationPlotDetailsTest : BaseObservationStoreTes
             observationId = observationId,
             organizationId = organizationId,
             plantingSiteId = plantingSiteId,
-        )
+        ),
     )
   }
 
@@ -84,7 +84,7 @@ class ObservationStoreUpdateObservationPlotDetailsTest : BaseObservationStoreTes
             observationId = observationId,
             organizationId = organizationId,
             plantingSiteId = plantingSiteId,
-        )
+        ),
     )
   }
 

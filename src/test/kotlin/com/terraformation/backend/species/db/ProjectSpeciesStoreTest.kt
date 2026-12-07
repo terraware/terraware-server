@@ -130,7 +130,7 @@ internal class ProjectSpeciesStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   projectId = otherOrgProjectId,
                   speciesId = otherOrgSpeciesId,
               ),
-          )
+          ),
       )
     }
 
@@ -170,7 +170,7 @@ internal class ProjectSpeciesStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   projectId = null,
                   speciesId = speciesId,
               ),
-          )
+          ),
       )
     }
 
@@ -263,7 +263,7 @@ internal class ProjectSpeciesStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   speciesId = speciesId,
                   pendingNativityId = SpeciesNativity.Unknown,
               ),
-          )
+          ),
       )
     }
 
@@ -282,7 +282,7 @@ internal class ProjectSpeciesStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               pendingNativityId = SpeciesNativity.Invasive,
               pendingNativityDatasetTypeId = ExternalDatasetType.GRIIS,
               pendingNativityDatasetDate = griisDate,
-          )
+          ),
       )
     }
 
@@ -318,7 +318,7 @@ internal class ProjectSpeciesStoreTest : DatabaseTest(), RunsAsDatabaseUser {
           mapOf(
               speciesId to setOf(projectId, otherProjectId),
               otherSpeciesId to setOf(otherProjectId),
-          )
+          ),
       )
 
       assertTableEquals(
@@ -326,7 +326,7 @@ internal class ProjectSpeciesStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               ProjectSpeciesRecord(organizationId, projectId, speciesId),
               ProjectSpeciesRecord(organizationId, otherProjectId, speciesId),
               ProjectSpeciesRecord(organizationId, otherProjectId, otherSpeciesId),
-          )
+          ),
       )
     }
 
@@ -379,7 +379,7 @@ internal class ProjectSpeciesStoreTest : DatabaseTest(), RunsAsDatabaseUser {
             mapOf(
                 speciesId to setOf(projectId),
                 otherSpeciesId to setOf(otherProjectId),
-            )
+            ),
         )
       }
     }
@@ -403,8 +403,8 @@ internal class ProjectSpeciesStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   overriddenNativity = SpeciesNativity.Introduced,
                   projectId = null,
                   speciesId = speciesId,
-              )
-          )
+              ),
+          ),
       )
 
       assertTableEquals(
@@ -415,7 +415,7 @@ internal class ProjectSpeciesStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               overriddenNativityId = SpeciesNativity.Introduced,
               overriddenTime = clock.instant,
               speciesId = speciesId,
-          )
+          ),
       )
     }
 
@@ -430,8 +430,8 @@ internal class ProjectSpeciesStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   overriddenNativity = SpeciesNativity.Introduced,
                   projectId = projectId,
                   speciesId = speciesId,
-              )
-          )
+              ),
+          ),
       )
 
       assertTableEquals(
@@ -446,7 +446,7 @@ internal class ProjectSpeciesStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               overriddenTime = clock.instant,
               projectId = projectId,
               speciesId = speciesId,
-          )
+          ),
       )
     }
 
@@ -463,8 +463,8 @@ internal class ProjectSpeciesStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                     overriddenNativity = SpeciesNativity.Introduced,
                     projectId = projectId,
                     speciesId = speciesId,
-                )
-            )
+                ),
+            ),
         )
       }
     }
@@ -538,7 +538,7 @@ internal class ProjectSpeciesStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   projectId = projectId,
                   speciesId = wcvpSpeciesId,
               ),
-          )
+          ),
       )
     }
 
@@ -585,7 +585,7 @@ internal class ProjectSpeciesStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   projectId = locatedProjectId,
                   speciesId = otherSpeciesId,
               ),
-          )
+          ),
       )
     }
 
@@ -608,7 +608,7 @@ internal class ProjectSpeciesStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               organizationId = organizationId,
               projectId = locatedProjectId,
               speciesId = speciesId,
-          )
+          ),
       )
     }
 
@@ -623,7 +623,7 @@ internal class ProjectSpeciesStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               organizationId = organizationId,
               projectId = projectId,
               speciesId = speciesId,
-          )
+          ),
       )
     }
 
@@ -645,7 +645,7 @@ internal class ProjectSpeciesStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               overriddenTime = clock.instant,
               projectId = projectId,
               speciesId = speciesId,
-          )
+          ),
       )
     }
 
@@ -683,7 +683,7 @@ internal class ProjectSpeciesStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               calculatedNativityDatasetDate = griisDate,
               calculatedNativityDatasetTypeId = ExternalDatasetType.GRIIS,
               calculatedNativityId = SpeciesNativity.Invasive,
-          )
+          ),
       )
     }
 
@@ -732,7 +732,7 @@ internal class ProjectSpeciesStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   speciesId = unlistedSpeciesId,
                   calculatedNativityId = SpeciesNativity.Unknown,
               ),
-          )
+          ),
       )
     }
 
@@ -775,7 +775,7 @@ internal class ProjectSpeciesStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   projectId = null,
                   speciesId = unlistedSpeciesId,
               ),
-          )
+          ),
       )
     }
 
@@ -790,7 +790,7 @@ internal class ProjectSpeciesStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               organizationId = organizationId,
               projectId = projectId,
               speciesId = speciesId,
-          )
+          ),
       )
     }
 
@@ -881,7 +881,7 @@ internal class ProjectSpeciesStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   projectId = wcvpProjectId,
                   speciesId = speciesId,
               ),
-          )
+          ),
       )
     }
 
@@ -906,7 +906,7 @@ internal class ProjectSpeciesStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               pendingNativityDatasetTypeId = ExternalDatasetType.GRIIS,
               pendingNativityId = SpeciesNativity.Invasive,
               speciesId = speciesId,
-          )
+          ),
       )
     }
 
@@ -921,7 +921,7 @@ internal class ProjectSpeciesStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               organizationId = organizationId,
               projectId = projectId,
               speciesId = speciesId,
-          )
+          ),
       )
     }
 

@@ -192,7 +192,7 @@ class ObservationScenario(
     val observationId =
         observationIds[observation]
             ?: throw IllegalArgumentException(
-                "Observation $observation was not declared before being referenced"
+                "Observation $observation was not declared before being referenced",
             )
     return initChild(
         ExpectedSiteResultStep(
@@ -257,7 +257,7 @@ class ObservationScenario(
   fun getMonitoringPlotId(number: Long): MonitoringPlotId =
       monitoringPlotIds[number]
           ?: throw IllegalArgumentException(
-              "Monitoring plot $number was not declared before being referenced"
+              "Monitoring plot $number was not declared before being referenced",
           )
 
   private fun <T> T.andAdvanceClock(): T = apply {

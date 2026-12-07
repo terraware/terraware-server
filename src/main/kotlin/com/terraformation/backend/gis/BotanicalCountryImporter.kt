@@ -26,7 +26,7 @@ class BotanicalCountryImporter(
   companion object {
     val defaultGeoJsonUrl =
         URI(
-            "https://raw.githubusercontent.com/tdwg/wgsrpd/refs/heads/master/geojson/level3.geojson"
+            "https://raw.githubusercontent.com/tdwg/wgsrpd/refs/heads/master/geojson/level3.geojson",
         )
   }
 
@@ -48,7 +48,7 @@ class BotanicalCountryImporter(
               val geometry = feature.defaultGeometryProperty.value
               if (geometry !is Geometry) {
                 throw IllegalStateException(
-                    "$level3Code geometry is of type ${geometry?.javaClass?.name}"
+                    "$level3Code geometry is of type ${geometry?.javaClass?.name}",
                 )
               }
 

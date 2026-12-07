@@ -91,7 +91,7 @@ class ManifestImporterTest : DatabaseTest(), RunsAsUser {
 
       assertEquals(
           listOf(
-              "Message: ID must be unique across the entire manifest, Field: ID, Value: Duplicate ID, Position: 3"
+              "Message: ID must be unique across the entire manifest, Field: ID, Value: Duplicate ID, Position: 3",
           ),
           importResult.errors,
       )
@@ -111,7 +111,7 @@ class ManifestImporterTest : DatabaseTest(), RunsAsUser {
 
       assertEquals(
           listOf(
-              "Message: Top Level Variable Name must be unique, Field: Name, Value: Project Details, Position: 3"
+              "Message: Top Level Variable Name must be unique, Field: Name, Value: Project Details, Position: 3",
           ),
           importResult.errors,
           "Non-Unique Input Names",
@@ -222,19 +222,19 @@ class ManifestImporterTest : DatabaseTest(), RunsAsUser {
     @Test
     fun `imports section default values with multiple variables`() {
       insertTextVariable(
-          insertVariable(name = "Text Variable A", stableId = "1001", type = VariableType.Text)
+          insertVariable(name = "Text Variable A", stableId = "1001", type = VariableType.Text),
       )
       insertTextVariable(
-          insertVariable(name = "Text Variable B", stableId = "1002", type = VariableType.Text)
+          insertVariable(name = "Text Variable B", stableId = "1002", type = VariableType.Text),
       )
       insertTextVariable(
-          insertVariable(name = "Text Variable C", stableId = "1003", type = VariableType.Text)
+          insertVariable(name = "Text Variable C", stableId = "1003", type = VariableType.Text),
       )
       insertTextVariable(
-          insertVariable(name = "Text Variable D", stableId = "1004", type = VariableType.Text)
+          insertVariable(name = "Text Variable D", stableId = "1004", type = VariableType.Text),
       )
       insertTextVariable(
-          insertVariable(name = "Text Variable E", stableId = "1005", type = VariableType.Text)
+          insertVariable(name = "Text Variable E", stableId = "1005", type = VariableType.Text),
       )
 
       val documentTemplateId = inserted.documentTemplateId
@@ -359,7 +359,7 @@ class ManifestImporterTest : DatabaseTest(), RunsAsUser {
     @Test
     fun `imports section default values with variables at the beginning`() {
       insertTextVariable(
-          insertVariable(name = "Text Variable A", stableId = "1001", type = VariableType.Text)
+          insertVariable(name = "Text Variable A", stableId = "1001", type = VariableType.Text),
       )
 
       val documentTemplateId = inserted.documentTemplateId
@@ -404,7 +404,7 @@ class ManifestImporterTest : DatabaseTest(), RunsAsUser {
     @Test
     fun `imports section default values with variables at the end`() {
       insertTextVariable(
-          insertVariable(name = "Text Variable A", stableId = "1001", type = VariableType.Text)
+          insertVariable(name = "Text Variable A", stableId = "1001", type = VariableType.Text),
       )
 
       val documentTemplateId = inserted.documentTemplateId
@@ -456,7 +456,7 @@ class ManifestImporterTest : DatabaseTest(), RunsAsUser {
       assertEquals(
           listOf(
               "Variable in default section text does not exist - position: 2, referenced " +
-                  "variable stable ID: 1001"
+                  "variable stable ID: 1001",
           ),
           importResult.errors,
           "Import errors",
@@ -478,7 +478,7 @@ class ManifestImporterTest : DatabaseTest(), RunsAsUser {
 
       assertEquals(
           listOf(
-              "Message: No two children of the same parent can have the same name, Field: Name, Value: Introduction, Position: 5"
+              "Message: No two children of the same parent can have the same name, Field: Name, Value: Introduction, Position: 5",
           ),
           importResult.errors,
           "Import section variables - validate sibling names",
@@ -498,7 +498,7 @@ class ManifestImporterTest : DatabaseTest(), RunsAsUser {
 
       assertEquals(
           listOf(
-              "Message: Parent for variable does not exist, Field: Parent, Value: Introduction, Position: 4"
+              "Message: Parent for variable does not exist, Field: Parent, Value: Introduction, Position: 4",
           ),
           importResult.errors,
           "parent does not exist",
@@ -533,7 +533,7 @@ class ManifestImporterTest : DatabaseTest(), RunsAsUser {
 
       assertEquals(
           listOf(
-              "Message: The same variable is recommended more than once, Field: Recommended Variables, Value: Duplicate, Position: 2"
+              "Message: The same variable is recommended more than once, Field: Recommended Variables, Value: Duplicate, Position: 2",
           ),
           importResult.errors,
       )
@@ -547,7 +547,7 @@ class ManifestImporterTest : DatabaseTest(), RunsAsUser {
 
       assertEquals(
           listOf(
-              "Recommended variable does not exist - position: 2, recommended: Bogus Recommended"
+              "Recommended variable does not exist - position: 2, recommended: Bogus Recommended",
           ),
           importResult.errors,
       )
@@ -561,7 +561,7 @@ class ManifestImporterTest : DatabaseTest(), RunsAsUser {
 
       assertEquals(
           listOf(
-              "Message: Name may not contain line breaks, Field: Name, Value: Section\nName, Position: 2"
+              "Message: Name may not contain line breaks, Field: Name, Value: Section\nName, Position: 2",
           ),
           importResult.errors,
       )
@@ -815,7 +815,7 @@ class ManifestImporterTest : DatabaseTest(), RunsAsUser {
                   variableManifestId = updatedManifestId,
                   variableTypeId = VariableType.Section,
               ),
-          )
+          ),
       )
     }
 

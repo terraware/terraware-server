@@ -160,7 +160,7 @@ class ReportServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                   upcomingNotificationSentTime = clock.instant(),
                   financialSummaries = "financial summaries",
                   additionalComments = "additional comments",
-              )
+              ),
           ),
           "Report was updated with upcomingNotificationSentTime",
       )
@@ -232,7 +232,7 @@ class ReportServiceTest : DatabaseTest(), RunsAsDatabaseUser {
       eventPublisher.assertEventPublished(FileReferenceDeletedEvent(deletedFileId))
 
       assertTableEquals(
-          listOf(ReportPhotosRecord(reportId = reportId, fileId = existingFileId, deleted = false))
+          listOf(ReportPhotosRecord(reportId = reportId, fileId = existingFileId, deleted = false)),
       )
     }
 
@@ -255,7 +255,7 @@ class ReportServiceTest : DatabaseTest(), RunsAsDatabaseUser {
           listOf(
               ReportPhotosRecord(reportId = reportId, fileId = existingFileId, deleted = false),
               ReportPhotosRecord(reportId = reportId, fileId = deletedFileId, deleted = true),
-          )
+          ),
       )
     }
   }
@@ -354,7 +354,7 @@ class ReportServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                   deleted = false,
               ),
               ReportPhotosRecord(reportId = reportId, fileId = existingFileId, deleted = false),
-          )
+          ),
       )
     }
   }
@@ -416,7 +416,7 @@ class ReportServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                   caption = "New Caption",
                   deleted = false,
               ),
-          )
+          ),
       )
     }
   }

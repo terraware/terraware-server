@@ -150,7 +150,7 @@ internal class AccessionStoreCreateTest : AccessionStoreTest() {
                 historyTypeId = AccessionQuantityHistoryType.Observed,
                 remainingQuantity = BigDecimal.TEN,
                 remainingUnitsId = SeedQuantityUnits.Seeds,
-            )
+            ),
         ),
         accessionQuantityHistoryDao.findAll().map { it.copy(id = null) },
     )
@@ -186,7 +186,7 @@ internal class AccessionStoreCreateTest : AccessionStoreTest() {
                         latitude = BigDecimal.ONE,
                         longitude = BigDecimal.TEN,
                         accuracy = BigDecimal(3),
-                    )
+                    ),
                 ),
             collectionSiteCountryCode = "UG",
             collectionSiteCountrySubdivision = "subdivision",

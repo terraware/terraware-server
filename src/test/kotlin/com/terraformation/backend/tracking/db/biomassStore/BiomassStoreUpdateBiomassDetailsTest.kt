@@ -42,7 +42,7 @@ class BiomassStoreUpdateBiomassDetailsTest : BaseBiomassStoreTest() {
   @EnumSource(ObservationType::class, names = ["BiomassMeasurements", "BaselineSurvey"])
   fun `updates editable fields for terrestrial observation`(type: ObservationType) {
     observationsDao.update(
-        observationsDao.fetchOneById(inserted.observationId)!!.copy(observationTypeId = type)
+        observationsDao.fetchOneById(inserted.observationId)!!.copy(observationTypeId = type),
     )
     val before = dslContext.fetchSingle(OBSERVATION_BIOMASS_DETAILS)
 
@@ -96,7 +96,7 @@ class BiomassStoreUpdateBiomassDetailsTest : BaseBiomassStoreTest() {
             observationId = inserted.observationId,
             organizationId = inserted.organizationId,
             plantingSiteId = inserted.plantingSiteId,
-        )
+        ),
     )
 
     assertTrue(plotResultsFlagged(), "Plot results flagged")
@@ -165,7 +165,7 @@ class BiomassStoreUpdateBiomassDetailsTest : BaseBiomassStoreTest() {
             observationId = inserted.observationId,
             organizationId = inserted.organizationId,
             plantingSiteId = inserted.plantingSiteId,
-        )
+        ),
     )
   }
 
@@ -221,7 +221,7 @@ class BiomassStoreUpdateBiomassDetailsTest : BaseBiomassStoreTest() {
             observationId = inserted.observationId,
             organizationId = inserted.organizationId,
             plantingSiteId = inserted.plantingSiteId,
-        )
+        ),
     )
   }
 
@@ -287,7 +287,7 @@ class BiomassStoreUpdateBiomassDetailsTest : BaseBiomassStoreTest() {
             observationId = inserted.observationId,
             organizationId = inserted.organizationId,
             plantingSiteId = inserted.plantingSiteId,
-        )
+        ),
     )
 
     assertFalse(plotResultsFlagged(), "Plot results flagged")
@@ -348,7 +348,7 @@ class BiomassStoreUpdateBiomassDetailsTest : BaseBiomassStoreTest() {
             observationId = inserted.observationId,
             organizationId = inserted.organizationId,
             plantingSiteId = inserted.plantingSiteId,
-        )
+        ),
     )
   }
 
@@ -372,7 +372,7 @@ class BiomassStoreUpdateBiomassDetailsTest : BaseBiomassStoreTest() {
             observationId = inserted.observationId,
             organizationId = inserted.organizationId,
             plantingSiteId = inserted.plantingSiteId,
-        )
+        ),
     )
   }
 

@@ -40,7 +40,7 @@ class GlobalRolesController(
       GlobalRoleUsersListResponsePayload(
           userStore.fetchWithGlobalRoles().map { user ->
             UserWithGlobalRolesPayload(user, userInternalInterestsStore.fetchForUser(user.userId))
-          }
+          },
       )
 
   @ApiResponse200

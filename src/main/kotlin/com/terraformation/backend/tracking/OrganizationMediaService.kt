@@ -69,7 +69,7 @@ class OrganizationMediaService(
 
     if (fileContentType.startsWith("video/")) {
       eventPublisher.publishEvent(
-          OrganizationVideoUploadedEvent(fileId, organizationId, fileBatchId)
+          OrganizationVideoUploadedEvent(fileId, organizationId, fileBatchId),
       )
     }
 

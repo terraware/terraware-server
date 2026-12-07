@@ -63,7 +63,7 @@ class ObservationSplatsController(
       @RequestParam
       monitoringPlotId: MonitoringPlotId?,
       @Parameter(
-          description = "If present, only return information about the splat for this video file."
+          description = "If present, only return information about the splat for this video file.",
       )
       @RequestParam
       fileId: FileId?,
@@ -83,7 +83,7 @@ class ObservationSplatsController(
       @RequestParam
       monitoringPlotId: MonitoringPlotId?,
       @Parameter(
-          description = "If present, only return information about the result for this video file."
+          description = "If present, only return information about the result for this video file.",
       )
       @RequestParam
       fileId: FileId?,
@@ -91,14 +91,14 @@ class ObservationSplatsController(
     val models = splatService.listObservationBirdnetResults(observationId, monitoringPlotId, fileId)
 
     return ListObservationBirdnetResultsResponsePayload(
-        models.map { ObservationBirdnetResultPayload.of(it) }
+        models.map { ObservationBirdnetResultPayload.of(it) },
     )
   }
 
   @ApiResponse200
   @ApiResponse202("The video is still being processed and the model is not ready yet.")
   @ApiResponse404(
-      "The plot observation does not exist, or does not have a video with the requested ID."
+      "The plot observation does not exist, or does not have a video with the requested ID.",
   )
   @ApiResponse422("The system was unable to generate a splat from the requested file.")
   @GetMapping("/splats/{fileId}")
@@ -124,7 +124,7 @@ class ObservationSplatsController(
 
   @ApiResponse200
   @ApiResponse404(
-      "The plot observation does not exist, or does not have a video with the requested ID."
+      "The plot observation does not exist, or does not have a video with the requested ID.",
   )
   @PostMapping("/splats")
   @Operation(
@@ -143,7 +143,7 @@ class ObservationSplatsController(
 
   @ApiResponse200
   @ApiResponse404(
-      "The plot observation does not exist, or does not have a splat for the requested file ID."
+      "The plot observation does not exist, or does not have a splat for the requested file ID.",
   )
   @GetMapping("/splats/{fileId}/info")
   @Operation(summary = "Gets the info for a splat model, such as the list of annotations.")
@@ -158,7 +158,7 @@ class ObservationSplatsController(
 
   @ApiResponse200
   @ApiResponse404(
-      "The plot observation does not exist, or does not have a splat for the requested file ID."
+      "The plot observation does not exist, or does not have a splat for the requested file ID.",
   )
   @DeleteMapping("/splats/{fileId}")
   @Operation(summary = "Deletes a 3D Gaussian splat model from an observation.")
@@ -172,7 +172,7 @@ class ObservationSplatsController(
 
   @ApiResponse200
   @ApiResponse404(
-      "The plot observation does not exist, or does not have a splat for the requested file ID."
+      "The plot observation does not exist, or does not have a splat for the requested file ID.",
   )
   @PostMapping("/splats/{fileId}/annotations")
   @Operation(
@@ -193,7 +193,7 @@ class ObservationSplatsController(
 
   @ApiResponse200
   @ApiResponse404(
-      "The plot observation does not exist, or does not have a splat for the requested file ID."
+      "The plot observation does not exist, or does not have a splat for the requested file ID.",
   )
   @PutMapping("/splats/{fileId}/needsAttention")
   @Operation(summary = "Flags a splat as needing administrator attention.")
@@ -293,7 +293,7 @@ data class GetObservationSplatInfoResponsePayload(
     val skyColor: String?,
 ) : SuccessResponsePayload {
   constructor(
-      model: SplatInfoModel
+      model: SplatInfoModel,
   ) : this(
       annotations = model.annotations.map { SplatAnnotationPayload.of(it) },
       averageCameraHeight = model.averageCameraHeight,

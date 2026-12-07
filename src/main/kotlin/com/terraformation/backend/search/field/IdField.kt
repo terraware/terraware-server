@@ -27,7 +27,7 @@ abstract class IdField<T : Any>(
               listOfNotNull(
                   if (allValues.isNotEmpty()) databaseField.`in`(allValues) else null,
                   if (fieldNode.values.any { it == null }) databaseField.isNull else null,
-              )
+              ),
           )
       SearchFilterType.Partial ->
           throw IllegalArgumentException("Partial search not supported for IDs")

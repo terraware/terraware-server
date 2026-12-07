@@ -21,7 +21,7 @@ internal class SearchServiceAliasedFieldTest : SearchServiceTest() {
             listOf(
                 mapOf("accessions_speciesName" to "Kousa Dogwood"),
                 mapOf("accessions_speciesName" to "Other Dogwood"),
-            )
+            ),
         ),
         searchService.search(prefix, listOf(prefix.resolve("accessions_speciesName")), emptyMap()),
     )
@@ -57,7 +57,7 @@ internal class SearchServiceAliasedFieldTest : SearchServiceTest() {
                     "id" to "$accessionId2",
                     "accessionNumber" to "ABCDEFG",
                 ),
-            )
+            ),
         )
 
     assertEquals(expected, result)
@@ -78,7 +78,7 @@ internal class SearchServiceAliasedFieldTest : SearchServiceTest() {
                     "accessionNumber" to "XYZ",
                     "plantsCollectedFromAlias" to "1",
                 ),
-            )
+            ),
         )
 
     val actual =
@@ -104,7 +104,7 @@ internal class SearchServiceAliasedFieldTest : SearchServiceTest() {
                     "accessionNumber" to "XYZ",
                     "alias(raw)" to "1",
                 ),
-            )
+            ),
         )
 
     val actual = searchAccessions(facilityId, listOf(rawAlias), criteria = NoConditionNode())
@@ -131,7 +131,7 @@ internal class SearchServiceAliasedFieldTest : SearchServiceTest() {
             listOf(
                 mapOf("id" to "$accessionId1", "accessionNumber" to "XYZ"),
                 mapOf("id" to "$accessionId2", "accessionNumber" to "ABCDEFG"),
-            )
+            ),
         )
 
     val actual =

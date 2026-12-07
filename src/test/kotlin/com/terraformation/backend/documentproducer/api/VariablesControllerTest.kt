@@ -66,7 +66,7 @@ class VariablesControllerTest : ControllerIntegrationTest() {
                               name = "Parent section",
                               stableId = "100",
                               type = VariableType.Section,
-                          )
+                          ),
                   ),
               position = 1,
           )
@@ -309,12 +309,12 @@ class VariablesControllerTest : ControllerIntegrationTest() {
       val sectionVariableId =
           insertVariableManifestEntry(
               insertSectionVariable(
-                  id = insertVariable(name = "Section Variable", type = VariableType.Section)
-              )
+                  id = insertVariable(name = "Section Variable", type = VariableType.Section),
+              ),
           )
       val dateVariableId =
           insertVariableManifestEntry(
-              insertVariable(name = "Date Variable", type = VariableType.Date)
+              insertVariable(name = "Date Variable", type = VariableType.Date),
           )
 
       insertSectionRecommendation(sectionId = sectionVariableId, recommendedId = dateVariableId)
@@ -367,7 +367,7 @@ class VariablesControllerTest : ControllerIntegrationTest() {
                   isRequired = true,
                   name = "A date",
                   description = "A description",
-              )
+              ),
           )
       val imageVariableId =
           insertVariableManifestEntry(insertVariable(type = VariableType.Image, name = "An image"))
@@ -380,13 +380,13 @@ class VariablesControllerTest : ControllerIntegrationTest() {
                   decimalPlaces = 1,
                   minValue = BigDecimal.TWO,
                   maxValue = BigDecimal.TEN,
-              )
+              ),
           )
       val parentSectionVariableId =
           insertVariableManifestEntry(
               insertSectionVariable(
-                  id = insertVariable(type = VariableType.Section, name = "Parent section")
-              )
+                  id = insertVariable(type = VariableType.Section, name = "Parent section"),
+              ),
           )
       val childSectionVariableId =
           insertVariableManifestEntry(
@@ -394,14 +394,14 @@ class VariablesControllerTest : ControllerIntegrationTest() {
                   id = insertVariable(type = VariableType.Section, name = "Child section"),
                   parentId = parentSectionVariableId,
                   renderHeading = false,
-              )
+              ),
           )
       val selectVariableId =
           insertVariableManifestEntry(
               insertSelectVariable(
                   id = insertVariable(type = VariableType.Select, name = "A select"),
                   isMultiple = true,
-              )
+              ),
           )
       val optionId1 =
           insertSelectOption(
@@ -413,13 +413,13 @@ class VariablesControllerTest : ControllerIntegrationTest() {
       val optionId2 = insertSelectOption(selectVariableId, "Option 2")
       val tableVariableId =
           insertVariableManifestEntry(
-              insertTableVariable(id = insertVariable(type = VariableType.Table, name = "A table"))
+              insertTableVariable(id = insertVariable(type = VariableType.Table, name = "A table")),
           )
       val columnId1 =
           insertTableColumn(
               tableVariableId,
               insertVariableManifestEntry(
-                  insertVariable(name = "Column 1", type = VariableType.Date)
+                  insertVariable(name = "Column 1", type = VariableType.Date),
               ),
               isHeader = true,
           )
@@ -428,14 +428,14 @@ class VariablesControllerTest : ControllerIntegrationTest() {
               insertTableColumn(
                   tableVariableId,
                   insertVariable(name = "Column 2", type = VariableType.Link),
-              )
+              ),
           )
       val textVariableId =
           insertVariableManifestEntry(
               insertTextVariable(
                   id = insertVariable(type = VariableType.Text, name = "A paragraph"),
                   textType = VariableTextType.MultiLine,
-              )
+              ),
           )
 
       mockMvc
@@ -613,7 +613,7 @@ class VariablesControllerTest : ControllerIntegrationTest() {
                   internalOnly = true,
                   stableId = "$stableIdPrefix-3",
                   type = VariableType.Text,
-              )
+              ),
           )
 
       // Additional variable in deliverable, but we won't request it.
@@ -631,7 +631,7 @@ class VariablesControllerTest : ControllerIntegrationTest() {
                           externalVariableId2,
                           internalVariableId,
                       ),
-              )
+              ),
           )
           .andExpectJson(
               """
@@ -685,7 +685,7 @@ class VariablesControllerTest : ControllerIntegrationTest() {
               internalOnly = true,
               stableId = "$stableIdPrefix-3",
               type = VariableType.Text,
-          )
+          ),
       )
 
       // Additional variable in deliverable, but we won't request it.
@@ -703,7 +703,7 @@ class VariablesControllerTest : ControllerIntegrationTest() {
                           "$stableIdPrefix-2",
                           "$stableIdPrefix-3",
                       ),
-              )
+              ),
           )
           .andExpectJson(
               """

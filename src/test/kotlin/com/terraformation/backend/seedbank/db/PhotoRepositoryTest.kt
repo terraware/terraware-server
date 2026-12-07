@@ -254,7 +254,7 @@ class PhotoRepositoryTest : DatabaseTest(), RunsAsUser {
                 facilityId = facilityId,
                 organizationId = organizationId,
             ),
-        )
+        ),
     )
     assertEquals(
         listOf(AccessionPhotosRow(accessionId, sixPixelFileId)),
@@ -275,7 +275,7 @@ class PhotoRepositoryTest : DatabaseTest(), RunsAsUser {
             accessionId = accessionId,
             facilityId = facilityId,
             organizationId = organizationId,
-        )
+        ),
     )
     eventPublisher.assertEventNotPublished<AccessionPhotoReplacedEvent>()
   }
@@ -296,7 +296,7 @@ class PhotoRepositoryTest : DatabaseTest(), RunsAsUser {
             accessionId = accessionId,
             facilityId = facilityId,
             organizationId = organizationId,
-        )
+        ),
     )
     eventPublisher.assertEventNotPublished<AccessionPhotoAddedEvent>()
   }
@@ -317,7 +317,7 @@ class PhotoRepositoryTest : DatabaseTest(), RunsAsUser {
             accessionId = accessionId,
             facilityId = facilityId,
             organizationId = organizationId,
-        )
+        ),
     )
   }
 
@@ -393,7 +393,7 @@ class PhotoRepositoryTest : DatabaseTest(), RunsAsUser {
 
       filesDao.insert(filesRow)
       accessionPhotosDao.insert(
-          AccessionPhotosRow(accessionId = photoAccessionId, fileId = filesRow.id)
+          AccessionPhotosRow(accessionId = photoAccessionId, fileId = filesRow.id),
       )
     }
 

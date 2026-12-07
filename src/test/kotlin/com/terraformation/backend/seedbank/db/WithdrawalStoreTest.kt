@@ -550,7 +550,7 @@ internal class WithdrawalStoreTest : DatabaseTest(), RunsAsUser {
                 organizationId = organizationId,
                 typeId = WithdrawalCustomPurposeType.SeedBank,
             ),
-        )
+        ),
     )
   }
 
@@ -588,7 +588,7 @@ internal class WithdrawalStoreTest : DatabaseTest(), RunsAsUser {
                 date = LocalDate.now(),
                 purpose = WithdrawalPurpose.Other,
                 withdrawn = grams(1),
-            )
+            ),
         ),
     )
     val afterInsert = store.fetchWithdrawals(accessionId)
@@ -698,7 +698,7 @@ internal class WithdrawalStoreTest : DatabaseTest(), RunsAsUser {
                   date = LocalDate.now(),
                   purpose = WithdrawalPurpose.Other,
                   withdrawn = grams(0),
-              )
+              ),
           ),
       )
     }
@@ -880,7 +880,7 @@ internal class WithdrawalStoreTest : DatabaseTest(), RunsAsUser {
             accessionId = accessionId,
             facilityId = facilityId,
             organizationId = organizationId,
-        )
+        ),
     )
   }
 
@@ -998,7 +998,7 @@ internal class WithdrawalStoreTest : DatabaseTest(), RunsAsUser {
             accessionId = accessionId,
             facilityId = facilityId,
             organizationId = organizationId,
-        )
+        ),
     )
 
     // Retyping the custom purpose with different case resolves to the same saved
@@ -1020,7 +1020,7 @@ internal class WithdrawalStoreTest : DatabaseTest(), RunsAsUser {
             accessionId = accessionId,
             facilityId = facilityId,
             organizationId = organizationId,
-        )
+        ),
     )
   }
 
@@ -1056,7 +1056,7 @@ internal class WithdrawalStoreTest : DatabaseTest(), RunsAsUser {
             accessionId = accessionId,
             facilityId = facilityId,
             organizationId = organizationId,
-        )
+        ),
     )
   }
 
@@ -1103,7 +1103,7 @@ internal class WithdrawalStoreTest : DatabaseTest(), RunsAsUser {
             accessionId = accessionId,
             facilityId = facilityId,
             organizationId = organizationId,
-        )
+        ),
     )
   }
 }

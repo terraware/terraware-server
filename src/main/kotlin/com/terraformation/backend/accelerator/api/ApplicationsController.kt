@@ -67,7 +67,7 @@ class ApplicationsController(
   @Operation(summary = "Create a new application")
   @PostMapping
   fun createApplication(
-      @RequestBody payload: CreateApplicationRequestPayload
+      @RequestBody payload: CreateApplicationRequestPayload,
   ): CreateApplicationResponsePayload {
     val model = applicationStore.create(payload.projectId)
 
@@ -85,19 +85,19 @@ class ApplicationsController(
   @GetMapping("/{applicationId}/deliverables")
   @Operation(summary = "Get deliverables for an application")
   fun getApplicationDeliverables(
-      @PathVariable applicationId: ApplicationId
+      @PathVariable applicationId: ApplicationId,
   ): GetApplicationDeliverablesResponsePayload {
     val deliverables = applicationStore.fetchApplicationDeliverables(applicationId = applicationId)
 
     return GetApplicationDeliverablesResponsePayload(
-        deliverables.map { ApplicationDeliverablePayload(it) }
+        deliverables.map { ApplicationDeliverablePayload(it) },
     )
   }
 
   @GetMapping("/{applicationId}/export", produces = ["application/geo+json"])
   @Operation(summary = "Get GeoJSON for an application")
   fun getApplicationGeoJson(
-      @PathVariable applicationId: ApplicationId
+      @PathVariable applicationId: ApplicationId,
   ): ResponseEntity<InputStreamResource> {
     val geoFeature = applicationStore.fetchGeoFeatureById(applicationId)
     val filename = "application-$applicationId.geojson"
@@ -110,7 +110,7 @@ class ApplicationsController(
   @GetMapping("/{applicationId}/history")
   @Operation(summary = "Get the history of changes to the metadata of an application")
   fun getApplicationHistory(
-      @PathVariable applicationId: ApplicationId
+      @PathVariable applicationId: ApplicationId,
   ): GetApplicationHistoryResponsePayload {
     val history = applicationStore.fetchHistoryByApplicationId(applicationId)
 
@@ -120,7 +120,7 @@ class ApplicationsController(
   @GetMapping("/{applicationId}/modules")
   @Operation(summary = "Get modules for an application")
   fun getApplicationModules(
-      @PathVariable applicationId: ApplicationId
+      @PathVariable applicationId: ApplicationId,
   ): GetApplicationModulesResponsePayload {
     val modules = applicationStore.fetchModulesByApplicationId(applicationId)
 
@@ -140,7 +140,7 @@ class ApplicationsController(
         )
 
     return GetApplicationDeliverablesResponsePayload(
-        deliverables.map { ApplicationDeliverablePayload(it) }
+        deliverables.map { ApplicationDeliverablePayload(it) },
     )
   }
 
@@ -157,13 +157,13 @@ class ApplicationsController(
           description =
               "If present, only list applications for this project. A project can only have " +
                   "one application, so this will either return an empty result or a result with " +
-                  "a single element."
+                  "a single element.",
       )
       @RequestParam
       projectId: ProjectId? = null,
       @Parameter(
           description =
-              "If true, list all applications for all projects. Only allowed for internal users."
+              "If true, list all applications for all projects. Only allowed for internal users.",
       )
       @RequestParam
       listAll: Boolean? = null,
@@ -175,7 +175,7 @@ class ApplicationsController(
           listAll == true -> applicationStore.fetchAll()
           else ->
               throw BadRequestException(
-                  "One of organizationId, projectId, or listAll must be specified"
+                  "One of organizationId, projectId, or listAll must be specified",
               )
         }
 
@@ -199,7 +199,7 @@ class ApplicationsController(
   )
   @PostMapping("/{applicationId}/submit")
   fun submitApplication(
-      @PathVariable applicationId: ApplicationId
+      @PathVariable applicationId: ApplicationId,
   ): SubmitApplicationResponsePayload {
     val result = applicationService.submit(applicationId)
 
@@ -318,14 +318,14 @@ data class ApplicationHistoryPayload(
     val feedback: String?,
     @Schema(
         description =
-            "Internal-only comment, if any. Only set if the current user is an internal user."
+            "Internal-only comment, if any. Only set if the current user is an internal user.",
     )
     val internalComment: String?,
     val modifiedTime: Instant,
     val status: ApiApplicationStatus,
 ) {
   constructor(
-      record: ApplicationHistoriesRecord
+      record: ApplicationHistoriesRecord,
   ) : this(
       record.feedback,
       record.internalComment,
@@ -342,13 +342,13 @@ data class ApplicationPayload(
     val id: ApplicationId,
     @Schema(
         description =
-            "Internal-only comment, if any. Only set if the current user is an internal user."
+            "Internal-only comment, if any. Only set if the current user is an internal user.",
     )
     val internalComment: String?,
     @Schema(
         description =
             "Internal-only reference name of application. Only set if the current user is an " +
-                "internal user."
+                "internal user.",
     )
     val internalName: String?,
     val modifiedTime: Instant?,
@@ -389,7 +389,7 @@ data class ApplicationModulePayload(
     val status: ApplicationModuleStatus?,
 ) {
   constructor(
-      model: ApplicationModuleModel
+      model: ApplicationModuleModel,
   ) : this(
       model.applicationId,
       model.id,
@@ -423,7 +423,7 @@ data class ApplicationDeliverablePayload(
     val type: DeliverableType,
 ) {
   constructor(
-      model: DeliverableSubmissionModel
+      model: DeliverableSubmissionModel,
   ) : this(
       model.category,
       model.descriptionHtml,
@@ -462,7 +462,7 @@ data class ReviewApplicationRequestPayload(
 
 data class UpdateApplicationBoundaryRequestPayload(
     @Schema(oneOf = [MultiPolygon::class, Polygon::class]) //
-    val boundary: Geometry
+    val boundary: Geometry,
 )
 
 data class CreateApplicationResponsePayload(val id: ApplicationId) : SuccessResponsePayload
@@ -470,7 +470,7 @@ data class CreateApplicationResponsePayload(val id: ApplicationId) : SuccessResp
 data class GetApplicationHistoryResponsePayload(
     @ArraySchema(
         arraySchema =
-            Schema(description = "History of metadata changes in reverse chronological order.")
+            Schema(description = "History of metadata changes in reverse chronological order."),
     )
     val history: List<ApplicationHistoryPayload>,
 ) : SuccessResponsePayload
@@ -485,7 +485,7 @@ data class GetApplicationModulesResponsePayload(val modules: List<ApplicationMod
     SuccessResponsePayload
 
 data class GetApplicationDeliverablesResponsePayload(
-    val deliverables: List<ApplicationDeliverablePayload>
+    val deliverables: List<ApplicationDeliverablePayload>,
 ) : SuccessResponsePayload
 
 data class SubmitApplicationResponsePayload(
@@ -495,12 +495,12 @@ data class SubmitApplicationResponsePayload(
             Schema(
                 description =
                     "If the application failed any of the pre-screening checks, a list of the " +
-                        "reasons why. Empty if the application passed pre-screening."
-            )
+                        "reasons why. Empty if the application passed pre-screening.",
+            ),
     )
     val problems: List<String>,
 ) : SuccessResponsePayload {
   constructor(
-      result: ApplicationSubmissionResult
+      result: ApplicationSubmissionResult,
   ) : this(ApplicationPayload.of(result.application), result.problems)
 }

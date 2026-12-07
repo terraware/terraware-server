@@ -56,7 +56,7 @@ class AccessionsV2Controller(
   @Operation(summary = "Creates a new accession.")
   @PostMapping
   fun createAccession(
-      @RequestBody payload: CreateAccessionRequestPayloadV2
+      @RequestBody payload: CreateAccessionRequestPayloadV2,
   ): CreateAccessionResponsePayloadV2 {
     val clock = facilityStore.getClock(payload.facilityId)
     val updatedPayload = accessionStore.create(payload.toModel(clock))
@@ -73,7 +73,7 @@ class AccessionsV2Controller(
   @ApiResponse409(
       description =
           "One of the requested changes couldn't be made because the accession is in a state " +
-              "that doesn't allow the change."
+              "that doesn't allow the change.",
   )
   @Operation(summary = "Update an existing accession.")
   @PutMapping("/{id}")
@@ -84,7 +84,7 @@ class AccessionsV2Controller(
       @Schema(
           description =
               "If true, do not actually save the accession; just return the result that would " +
-                  "have been returned if it had been saved."
+                  "have been returned if it had been saved.",
       )
       simulate: Boolean?,
   ): UpdateAccessionResponsePayloadV2 {
@@ -162,11 +162,11 @@ data class AccessionPayloadV2(
         description =
             "Server-generated human-readable identifier for the accession. This is unique " +
                 "within a single seed bank, but different seed banks may have accessions with " +
-                "the same number."
+                "the same number.",
     )
     val accessionNumber: String,
     @Schema(
-        description = "Server-calculated active indicator. This is based on the accession's state."
+        description = "Server-calculated active indicator. This is based on the accession's state.",
     )
     val active: AccessionActive,
     val bagNumbers: Set<String>?,
@@ -187,38 +187,38 @@ data class AccessionPayloadV2(
     @Schema(
         description =
             "Estimated number of seeds remaining. Absent if there isn't enough " +
-                "information to calculate an estimate."
+                "information to calculate an estimate.",
     )
     val estimatedCount: Long?,
     @Schema(
         description =
             "Estimated weight of seeds remaining. Absent if there isn't enough " +
-                "information to calculate an estimate."
+                "information to calculate an estimate.",
     )
     val estimatedWeight: SeedQuantityPayload?,
     val facilityId: FacilityId,
     @Schema(
         description =
-            "If true, plants from this accession's seeds were delivered to a planting site."
+            "If true, plants from this accession's seeds were delivered to a planting site.",
     )
     val hasDeliveries: Boolean,
     @Schema(
         description =
             "Server-generated unique identifier for the accession. This is unique across all " +
-                "seed banks, but is not suitable for display to end users."
+                "seed banks, but is not suitable for display to end users.",
     )
     val id: AccessionId,
     @Schema(
         description =
             "Most recent user observation of seeds remaining in the accession. This is not " +
                 "directly editable; it is updated by the server whenever the " +
-                "\"remainingQuantity\" field is edited."
+                "\"remainingQuantity\" field is edited.",
     )
     val latestObservedQuantity: SeedQuantityPayload?,
     @Schema(
         description =
             "Time of most recent user observation of seeds remaining in the accession. This is " +
-                "updated by the server whenever the \"remainingQuantity\" field is edited."
+                "updated by the server whenever the \"remainingQuantity\" field is edited.",
     )
     val latestObservedTime: Instant?,
     val notes: String?,
@@ -231,7 +231,7 @@ data class AccessionPayloadV2(
     @Schema(
         description =
             "Number or weight of seeds remaining for withdrawal and testing. May be calculated " +
-                "by the server after withdrawals."
+                "by the server after withdrawals.",
     )
     val remainingQuantity: SeedQuantityPayload?,
     @Schema(description = "Which source of data this accession originally came from.")
@@ -253,19 +253,19 @@ data class AccessionPayloadV2(
     val subsetCount: Int?,
     @Schema(
         description =
-            "Weight of subset of seeds. Units must be a weight measurement, not \"Seeds\"."
+            "Weight of subset of seeds. Units must be a weight measurement, not \"Seeds\".",
     )
     val subsetWeight: SeedQuantityPayload?,
     @Schema(
         description =
             "Total number of seeds withdrawn. If withdrawals are measured by weight, this is an " +
-                "estimate based on the accession's subset count and weight."
+                "estimate based on the accession's subset count and weight.",
     )
     val totalWithdrawnCount: Long?,
     @Schema(
         description =
             "Total weight of seeds withdrawn. If withdrawals are measured by seed " +
-                "count, this is an estimate based on the accession's subset count and weight."
+                "count, this is an estimate based on the accession's subset count and weight.",
     )
     val totalWithdrawnWeight: SeedQuantityPayload?,
     val viabilityPercent: Int?,
@@ -273,7 +273,7 @@ data class AccessionPayloadV2(
     val withdrawals: List<GetWithdrawalPayload>?,
 ) {
   constructor(
-      model: AccessionModel
+      model: AccessionModel,
   ) : this(
       accessionNumber =
           model.accessionNumber
@@ -411,7 +411,7 @@ data class UpdateAccessionRequestPayloadV2(
         description =
             "Quantity of seeds remaining in the accession. If this is different than the " +
                 "existing value, it is considered a new observation, and the new value will " +
-                "override any previously-calculated remaining quantities."
+                "override any previously-calculated remaining quantities.",
     )
     val remainingQuantity: SeedQuantityPayload? = null,
     @Schema(description = "Notes associated with remaining quantity updates if any.")
@@ -422,7 +422,7 @@ data class UpdateAccessionRequestPayloadV2(
     val subsetCount: Int? = null,
     @Schema(
         description =
-            "Weight of subset of seeds. Units must be a weight measurement, not \"Seeds\"."
+            "Weight of subset of seeds. Units must be a weight measurement, not \"Seeds\".",
     )
     val subsetWeight: SeedQuantityPayload? = null,
     val viabilityPercent: Int? = null,

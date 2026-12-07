@@ -126,8 +126,8 @@ class DraftPlantingSiteStoreTest : DatabaseTest(), RunsAsUser {
                             id = null,
                             substrata = stratum.substrata.map { it.copy(id = null) },
                         )
-                      }
-              )
+                      },
+              ),
       )
 
   private fun DraftPlantingSiteModel.allStratumIds(): Set<Any> =
@@ -158,9 +158,9 @@ class DraftPlantingSiteStoreTest : DatabaseTest(), RunsAsUser {
                         CoordinateXY(9.5, 10.5),
                         CoordinateXY(10.0, 10.5),
                         CoordinateXY(10.0, 10.0),
-                    )
-                )
-            )
+                    ),
+                ),
+            ),
         )
       }
 
@@ -349,7 +349,7 @@ class DraftPlantingSiteStoreTest : DatabaseTest(), RunsAsUser {
               siteEditStep = "step",
               siteTypeId = DraftPlantingSiteType.Detailed,
               timeZone = timeZone,
-          )
+          ),
       )
       assertTableEquals(
           listOf(
@@ -365,7 +365,7 @@ class DraftPlantingSiteStoreTest : DatabaseTest(), RunsAsUser {
                   initialPlantingDensity = BigDecimal(2500),
                   name = "S2",
               ),
-          )
+          ),
       )
       assertTableEquals(
           listOf(
@@ -384,7 +384,7 @@ class DraftPlantingSiteStoreTest : DatabaseTest(), RunsAsUser {
                   draftStratumId = stratumIds["S2"],
                   name = "S2-A",
               ),
-          )
+          ),
       )
 
       assertEquals(
@@ -414,7 +414,7 @@ class DraftPlantingSiteStoreTest : DatabaseTest(), RunsAsUser {
                                   substrata =
                                       listOf(substratumModel("S2-A", substratumIds["S2-A"])),
                               ),
-                          )
+                          ),
                   ),
           ),
           created,
@@ -436,7 +436,7 @@ class DraftPlantingSiteStoreTest : DatabaseTest(), RunsAsUser {
                       createdTime = Instant.EPOCH,
                       modifiedBy = otherUserId,
                       modifiedTime = Instant.EPOCH,
-                  )
+                  ),
           )
 
       assertNotEquals(DraftPlantingSiteId(9999), created.id, "ID")
@@ -473,7 +473,7 @@ class DraftPlantingSiteStoreTest : DatabaseTest(), RunsAsUser {
               siteEditStep = "step",
               siteTypeId = DraftPlantingSiteType.Simple,
               timeZone = timeZone,
-          )
+          ),
       )
       assertTableEmpty(DRAFT_STRATA)
     }
@@ -488,15 +488,15 @@ class DraftPlantingSiteStoreTest : DatabaseTest(), RunsAsUser {
                           "S1",
                           boundary = spikedSquare,
                           substrata = listOf(substratumModel("S1-A", boundary = spikedSquare)),
-                      )
-                  )
+                      ),
+                  ),
           )
       val draftId =
           store
               .create(
                   model.copy(
-                      map = model.map.copy(boundary = spikedSquare, exclusion = spikedSquare)
-                  )
+                      map = model.map.copy(boundary = spikedSquare, exclusion = spikedSquare),
+                  ),
               )
               .id!!
 
@@ -516,7 +516,7 @@ class DraftPlantingSiteStoreTest : DatabaseTest(), RunsAsUser {
             siteModel(
                 siteType = DraftPlantingSiteType.Simple,
                 strata = listOf(stratumModel("S1")),
-            )
+            ),
         )
       }
 
@@ -674,7 +674,7 @@ class DraftPlantingSiteStoreTest : DatabaseTest(), RunsAsUser {
                           keptSubstratum.copy(name = "A renamed", boundary = newBoundary),
                           substratumModel("New substratum"),
                       ),
-              )
+              ),
           )
 
       store.update(draftId) { model -> model.copy(map = model.map.copy(strata = newStrata)) }
@@ -692,10 +692,10 @@ class DraftPlantingSiteStoreTest : DatabaseTest(), RunsAsUser {
                                       listOf(
                                           newStrata[0].substrata[0],
                                           newStrata[0].substrata[1].copy(id = newSubstratumId),
-                                      )
-                              )
-                          )
-                  )
+                                      ),
+                              ),
+                          ),
+                  ),
           )
 
       assertEquals(expected, store.fetchOneById(draftId))
@@ -751,8 +751,8 @@ class DraftPlantingSiteStoreTest : DatabaseTest(), RunsAsUser {
                           listOf(
                               stratum1,
                               stratum2.copy(substrata = listOf(stratum1.substrata[0])),
-                          )
-                  )
+                          ),
+                  ),
           )
         }
       }
@@ -771,7 +771,7 @@ class DraftPlantingSiteStoreTest : DatabaseTest(), RunsAsUser {
               map =
                   model.map.copy(
                       strata = listOf(stratumModel("Dup"), stratumModel("Dup")),
-                  )
+                  ),
           )
         }
       }
@@ -795,9 +795,9 @@ class DraftPlantingSiteStoreTest : DatabaseTest(), RunsAsUser {
                                   "S1",
                                   substrata =
                                       listOf(substratumModel("Dup"), substratumModel("Dup")),
-                              )
+                              ),
                           ),
-                  )
+                  ),
           )
         }
       }
@@ -836,9 +836,13 @@ class DraftPlantingSiteStoreTest : DatabaseTest(), RunsAsUser {
                   model.map.copy(
                       strata =
                           listOf(
-                              stratumModel("New", id = null, substrata = listOf(existingSubstratum))
+                              stratumModel(
+                                  "New",
+                                  id = null,
+                                  substrata = listOf(existingSubstratum),
+                              ),
                           ),
-                  )
+                  ),
           )
         }
       }
@@ -858,7 +862,7 @@ class DraftPlantingSiteStoreTest : DatabaseTest(), RunsAsUser {
               map =
                   model.map.copy(
                       strata = listOf(stratum, stratum.copy(name = "Duplicate")),
-                  )
+                  ),
           )
         }
       }
@@ -882,11 +886,11 @@ class DraftPlantingSiteStoreTest : DatabaseTest(), RunsAsUser {
                           listOf(
                               stratum.copy(
                                   substrata =
-                                      listOf(substratum, substratum.copy(name = "Duplicate"))
+                                      listOf(substratum, substratum.copy(name = "Duplicate")),
                               ),
                               before.map.strata[1],
-                          )
-                  )
+                          ),
+                  ),
           )
         }
       }
@@ -922,7 +926,7 @@ class DraftPlantingSiteStoreTest : DatabaseTest(), RunsAsUser {
       val newStrata =
           listOf(
               stratum.copy(
-                  substrata = listOf(sub1.copy(name = sub2.name), sub2.copy(name = sub1.name))
+                  substrata = listOf(sub1.copy(name = sub2.name), sub2.copy(name = sub1.name)),
               ),
               before.map.strata[1],
           )
@@ -967,7 +971,7 @@ class DraftPlantingSiteStoreTest : DatabaseTest(), RunsAsUser {
                                   stratum.substrata.map { it.copy(boundary = spikedSquare) },
                           )
                         },
-                )
+                ),
         )
       }
 

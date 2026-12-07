@@ -37,7 +37,7 @@ class ZoneIdField(
         listOfNotNull(
             if (zoneIds.isNotEmpty()) databaseField.`in`(zoneIds) else null,
             if (fieldNode.values.any { it == null }) databaseField.isNull else null,
-        )
+        ),
     )
   }
 

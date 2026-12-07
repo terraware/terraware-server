@@ -156,12 +156,12 @@ class PlantingSeasonNotificationsService(
   }
 
   private fun eventClassesToFetch(
-      types: Set<PlantingSeasonNotificationType>
+      types: Set<PlantingSeasonNotificationType>,
   ): List<KClass<out PlantingSeasonRelatedPersistentEvent>> =
       types.mapNotNull { eventClassesByNotificationType[it] }.distinct()
 
   private fun notificationTypesForPage(
-      page: PlantingSeasonNotificationPage
+      page: PlantingSeasonNotificationPage,
   ): Set<PlantingSeasonNotificationType> =
       when (page) {
         PlantingSeasonNotificationPage.InventoryPlanning ->
@@ -297,7 +297,7 @@ class PlantingSeasonNotificationsService(
         }
 
   private fun speciesIdsOf(
-      entries: List<EventLogEntry<PlantingSeasonRelatedPersistentEvent>>
+      entries: List<EventLogEntry<PlantingSeasonRelatedPersistentEvent>>,
   ): Set<SpeciesId> =
       entries
           .map { it.event }
@@ -305,7 +305,7 @@ class PlantingSeasonNotificationsService(
           .mapTo(mutableSetOf()) { it.speciesId }
 
   private fun scheduledPlantingDateIdsOf(
-      entries: List<EventLogEntry<PlantingSeasonRelatedPersistentEvent>>
+      entries: List<EventLogEntry<PlantingSeasonRelatedPersistentEvent>>,
   ): Set<ScheduledPlantingDateId> =
       entries
           .map { it.event }
@@ -325,7 +325,7 @@ class PlantingSeasonNotificationsService(
   }
 
   private fun fetchDatesByScheduledPlantingDateId(
-      ids: Set<ScheduledPlantingDateId>
+      ids: Set<ScheduledPlantingDateId>,
   ): Map<ScheduledPlantingDateId, LocalDate> {
     if (ids.isEmpty()) {
       return emptyMap()

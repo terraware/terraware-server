@@ -47,7 +47,7 @@ class NonLocalizableEnumField<T : EnumFromReferenceTable<*, T>>(
         listOfNotNull(
             if (enumInstances.isNotEmpty()) databaseField.`in`(enumInstances) else null,
             if (fieldNode.values.any { it == null }) databaseField.isNull else null,
-        )
+        ),
     )
   }
 

@@ -12,7 +12,7 @@ import com.terraformation.backend.db.docprod.VariableValueId
 
 class CannotSaveEmptyDocumentException(val documentId: DocumentId) :
     MismatchedStateException(
-        "Cannot save version of document $documentId before any values are present"
+        "Cannot save version of document $documentId before any values are present",
     )
 
 class DocumentNotFoundException(documentId: DocumentId) :
@@ -20,7 +20,7 @@ class DocumentNotFoundException(documentId: DocumentId) :
 
 class MissingVariableManifestException(val documentTemplateId: DocumentTemplateId) :
     MismatchedStateException(
-        "No variable manifest defined for document template $documentTemplateId"
+        "No variable manifest defined for document template $documentTemplateId",
     )
 
 class SavedVersionNotFoundException(documentId: DocumentId, versionId: DocumentSavedVersionId) :
@@ -34,7 +34,7 @@ class UpgradeCannotChangeDocumentTemplateException(
 ) :
     MismatchedStateException(
         "Cannot upgrade from manifest $oldManifestId (document template $oldDocumentTemplateId) to manifest " +
-            "$newManifestId which is for a different document template $newDocumentTemplateId"
+            "$newManifestId which is for a different document template $newDocumentTemplateId",
     )
 
 class CircularReferenceException(val variableIds: Collection<VariableId>) :
@@ -45,7 +45,7 @@ class NoManifestForDocumentTemplateException(val documentTemplateId: DocumentTem
 
 class RowInWrongTableException(val columnVariableId: VariableId, val rowValueId: VariableValueId) :
     MismatchedStateException(
-        "Row $rowValueId is in a different table than column $columnVariableId"
+        "Row $rowValueId is in a different table than column $columnVariableId",
     )
 
 class VariableIncompleteException(val variableId: VariableId) :
@@ -53,7 +53,7 @@ class VariableIncompleteException(val variableId: VariableId) :
 
 class VariableInTableException(val variableId: VariableId) :
     MismatchedStateException(
-        "Variable $variableId is a table column so must be used in a table row"
+        "Variable $variableId is a table column so must be used in a table row",
     )
 
 class VariableManifestNotFoundException(val manifestId: VariableManifestId) :
@@ -69,7 +69,7 @@ class VariableNotInManifestException(
 
 class VariableNotInTableException(val variableId: VariableId) :
     MismatchedStateException(
-        "Variable $variableId is not a table column so cannot be used in a table row"
+        "Variable $variableId is not a table column so cannot be used in a table row",
     )
 
 class VariableNotListException(val variableId: VariableId) :
@@ -83,7 +83,7 @@ class VariableValueIncompleteException(val valueId: VariableValueId) :
 
 class VariableValueInvalidException(val variableId: VariableId, val reason: String? = null) :
     IllegalArgumentException(
-        listOfNotNull("Invalid value for $variableId", reason).joinToString(": ")
+        listOfNotNull("Invalid value for $variableId", reason).joinToString(": "),
     )
 
 class VariableValueNotFoundException(val valueId: VariableValueId) :

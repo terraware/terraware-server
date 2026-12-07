@@ -264,7 +264,7 @@ class SplatService(
             organizationId = organizationId,
             uploadedByUserId = splatRecord.createdBy!!,
             videoUploadedTime = splatRecord.createdTime!!,
-        )
+        ),
     )
   }
 
@@ -274,7 +274,7 @@ class SplatService(
     val splatRecord = dslContext.fetchOne(SPLATS, SPLATS.FILE_ID.eq(fileId))
     if (splatRecord == null) {
       log.warn(
-          "No splats row found for file $fileId; might have been deleted before processing was done"
+          "No splats row found for file $fileId; might have been deleted before processing was done",
       )
       return
     }
@@ -290,7 +290,7 @@ class SplatService(
             organizationId = splatRecord.organizationId!!,
             uploadedByUserId = splatRecord.createdBy!!,
             videoUploadedTime = splatRecord.createdTime!!,
-        )
+        ),
     )
   }
 
@@ -300,7 +300,7 @@ class SplatService(
     val splatRecord = dslContext.fetchOne(SPLATS, SPLATS.FILE_ID.eq(fileId))
     if (splatRecord == null) {
       log.warn(
-          "No splats row found for file $fileId; might have been deleted before processing was done"
+          "No splats row found for file $fileId; might have been deleted before processing was done",
       )
       return
     }
@@ -356,7 +356,7 @@ class SplatService(
             organizationId = splatRecord.organizationId!!,
             uploadedByUserId = splatRecord.createdBy!!,
             videoUploadedTime = splatRecord.createdTime!!,
-        )
+        ),
     )
   }
 
@@ -446,7 +446,7 @@ class SplatService(
 
       if (!splatIsNew && !force) {
         log.info(
-            "Splat record already exists for file $fileId; ignoring additional generation request"
+            "Splat record already exists for file $fileId; ignoring additional generation request",
         )
 
         return@transaction
@@ -471,7 +471,7 @@ class SplatService(
       )
 
       log.info(
-          "Requested splat generation for file $fileId${if (runBirdnet) " with BirdNet" else ""}"
+          "Requested splat generation for file $fileId${if (runBirdnet) " with BirdNet" else ""}",
       )
     }
   }
@@ -697,7 +697,7 @@ class SplatService(
 
     if (videoFileId == null) {
       log.warn(
-          "File batch ${event.fileBatchId} does not contain a video file; not generating splat"
+          "File batch ${event.fileBatchId} does not contain a video file; not generating splat",
       )
       return
     }
@@ -719,7 +719,7 @@ class SplatService(
               if (type == "") {
                 log.warn(
                     "File batch ${event.fileBatchId} contains file $fileName of content type " +
-                        "$fileContentType with no recognized splat additional file type; ignoring"
+                        "$fileContentType with no recognized splat additional file type; ignoring",
                 )
                 null
               } else {
@@ -731,7 +731,7 @@ class SplatService(
               if (fileIds.size > 1) {
                 log.warn(
                     "File batch ${event.fileBatchId} contains ${fileIds.size} files of splat " +
-                        "additional file type ${type}; ignoring all of them"
+                        "additional file type ${type}; ignoring all of them",
                 )
                 null
               } else {
@@ -831,7 +831,7 @@ class SplatService(
                     .join(FILES)
                     .on(FILE_ID.eq(FILES.ID))
                     .where(SPLAT_ANNOTATION_ID.eq(SPLAT_ANNOTATIONS.ID))
-                    .orderBy(POSITION)
+                    .orderBy(POSITION),
             )
             .convertFrom { result ->
               result.map { record ->
@@ -944,7 +944,7 @@ class SplatService(
               organizationId = organizationId,
               uploadedByUserId = splatRecord.createdBy!!,
               videoUploadedTime = splatRecord.createdTime!!,
-          )
+          ),
       )
     }
   }

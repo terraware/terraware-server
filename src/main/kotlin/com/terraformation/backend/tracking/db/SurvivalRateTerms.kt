@@ -41,13 +41,13 @@ internal class T0PlotSet(
       DSL.field(
           DSL.select(DSL.sum(densityField).mul(DSL.inline(HECTARES_PER_PLOT)))
               .from(table)
-              .where(condition)
+              .where(condition),
       )
 
   /** Sum of live plants across the set, or SQL null if the set is empty. */
   val numerator: Field<Int?> =
       DSL.field(
-          DSL.select(DSL.sum(liveField).cast(SQLDataType.INTEGER)).from(table).where(condition)
+          DSL.select(DSL.sum(liveField).cast(SQLDataType.INTEGER)).from(table).where(condition),
       )
 }
 
@@ -115,8 +115,8 @@ internal fun <ID : Any, HistoryId : Any> tempT0PlotSet(
         STRATUM_T0_TEMP_DENSITIES.join(opTemp)
             .on(
                 opTemp.monitoringPlotHistories.substratumHistories.stratumHistories.STRATUM_ID.eq(
-                    STRATUM_ID
-                )
+                    STRATUM_ID,
+                ),
             )
             .leftJoin(tempLiveTotals)
             .on(
@@ -151,13 +151,13 @@ internal fun <ID : Any, HistoryId : Any> tempT0PlotSet(
  * the observation's substratum dependencies to have been recorded.
  */
 internal fun latestObservationForPlotCondition(
-    observationIdField: Field<ObservationId?>
+    observationIdField: Field<ObservationId?>,
 ): (ObservationPlots) -> Condition = { observationPlots ->
   observationPlots.OBSERVATION_ID.eq(
       latestObservationForSubstratumField(
           observationIdField,
           observationPlots.monitoringPlotHistories.SUBSTRATUM_ID,
-      )
+      ),
   )
 }
 
@@ -173,25 +173,25 @@ internal fun plotHasCompletedObservations(
                     .from(OBSERVATION_PLOTS)
                     .where(
                         OBSERVATION_PLOTS.observations.OBSERVATION_TYPE_ID.eq(
-                            ObservationType.Monitoring
-                        )
+                            ObservationType.Monitoring,
+                        ),
                     )
                     .and(
                         OBSERVATION_PLOTS.MONITORING_PLOT_ID.eq(monitoringPlotIdField)
                             .and(
                                 OBSERVATION_PLOTS.COMPLETED_TIME.isNotNull.or(
-                                    alternateCompleteCondition
-                                )
-                            )
+                                    alternateCompleteCondition,
+                                ),
+                            ),
                     )
                     .orderBy(
                         OBSERVATION_PLOTS.COMPLETED_TIME.desc().nullsFirst(),
                         OBSERVATION_PLOTS.OBSERVATION_ID.desc(),
                     )
                     .limit(1)
-                    .asTable("most_recent")
+                    .asTable("most_recent"),
             )
-            .where(DSL.field("most_recent.IS_PERMANENT", Boolean::class.java).eq(isPermanent))
+            .where(DSL.field("most_recent.IS_PERMANENT", Boolean::class.java).eq(isPermanent)),
     )
 
 /**
@@ -266,7 +266,7 @@ internal fun <ID : Any, HistoryId : Any> getSurvivalRateWeightedStandardDeviatio
                   totalWeight.eq(BigDecimal.ZERO),
                   DSL.castNull(SQLDataType.INTEGER),
                   standardDeviation,
-              )
+              ),
           )
           .from(plotResults)
           .where(updateScope.latestPlotResultsCondition(plotResults, observationIdField))
@@ -274,8 +274,8 @@ internal fun <ID : Any, HistoryId : Any> getSurvivalRateWeightedStandardDeviatio
               DSL.or(
                   updateScope.observedTotalsPlantingSiteTempCondition,
                   plotResults.observationPlots.IS_PERMANENT.isTrue,
-              )
+              ),
           )
-          .and(plotResults.SURVIVAL_RATE.isNotNull)
+          .and(plotResults.SURVIVAL_RATE.isNotNull),
   )
 }

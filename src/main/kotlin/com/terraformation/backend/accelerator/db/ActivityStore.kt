@@ -262,7 +262,7 @@ class ActivityStore(
                   .on(OBSERVATION_MEDIA_FILES.MONITORING_PLOT_ID.eq(MONITORING_PLOTS.ID))
                   .where(ACTIVITY_MEDIA_FILES.ACTIVITY_ID.eq(ACTIVITIES.ID))
                   .and(condition)
-                  .orderBy(ACTIVITY_MEDIA_FILES.LIST_POSITION)
+                  .orderBy(ACTIVITY_MEDIA_FILES.LIST_POSITION),
           )
           .convertFrom { result ->
             result.map { ActivityMediaModel.of(it, geolocationField, plotBoundaryField) }
@@ -293,7 +293,7 @@ class ActivityStore(
                   .on(MONITORING_PLOTS.ID.eq(OBSERVATION_PLOTS.MONITORING_PLOT_ID))
                   .where(OBSERVATIONS.IS_AD_HOC)
                   .and(OBSERVATIONS.ID.eq(OBSERVATION_PLOTS.OBSERVATION_ID))
-                  .limit(1)
+                  .limit(1),
           )
 
       dslContext

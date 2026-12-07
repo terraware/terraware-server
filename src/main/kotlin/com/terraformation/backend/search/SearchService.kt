@@ -119,7 +119,7 @@ class SearchService(private val dslContext: DSLContext) {
     queryBuilder.addSelectFields(aliasedFields, aliasedCriteria)
     queryBuilder.addSortFields(aliasedSortOrder)
     queryBuilder.addCondition(
-        queryBuilder.filterResults(aliasedRootPrefix, aliasedCriteria[aliasedRootPrefix])
+        queryBuilder.filterResults(aliasedRootPrefix, aliasedCriteria[aliasedRootPrefix]),
     )
 
     return queryBuilder

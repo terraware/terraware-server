@@ -23,7 +23,7 @@ class ObservationPlotStoreDeleteOrphanedTemporaryPlotsTest : BaseObservationPlot
     insertObservationPlot(monitoringPlotId = referencedPlotId)
 
     store.deleteOrphanedTemporaryPlots(
-        listOf(orphanedPlotId, referencedPlotId, permanentPlotId, adHocPlotId, unavailablePlotId)
+        listOf(orphanedPlotId, referencedPlotId, permanentPlotId, adHocPlotId, unavailablePlotId),
     )
 
     assertEquals(

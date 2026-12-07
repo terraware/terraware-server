@@ -129,7 +129,7 @@ class EventLogPayloadContext(
   inline fun <reified T : PersistentEvent> first(predicate: (T) -> Boolean): T =
       firstOrNull<T>(predicate)
           ?: throw IllegalStateException(
-              "No matching event of type ${T::class.qualifiedName} found"
+              "No matching event of type ${T::class.qualifiedName} found",
           )
 
   /**

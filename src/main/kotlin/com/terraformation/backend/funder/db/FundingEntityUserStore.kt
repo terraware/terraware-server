@@ -45,15 +45,15 @@ class FundingEntityUserStore(private val dslContext: DSLContext) {
                     .leftJoin(PROJECT_ACCELERATOR_DETAILS)
                     .on(
                         FUNDING_ENTITY_PROJECTS.PROJECT_ID.eq(
-                            PROJECT_ACCELERATOR_DETAILS.PROJECT_ID
-                        )
+                            PROJECT_ACCELERATOR_DETAILS.PROJECT_ID,
+                        ),
                     )
                     .where(
                         FUNDING_ENTITY_PROJECTS.FUNDING_ENTITY_ID.eq(
-                            FUNDING_ENTITY_USERS.FUNDING_ENTITY_ID
-                        )
+                            FUNDING_ENTITY_USERS.FUNDING_ENTITY_ID,
+                        ),
                     )
-                    .orderBy(FUNDING_ENTITY_PROJECTS.PROJECT_ID)
+                    .orderBy(FUNDING_ENTITY_PROJECTS.PROJECT_ID),
             )
             .convertFrom { result ->
               result.map { record ->

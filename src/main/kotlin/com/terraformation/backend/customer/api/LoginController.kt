@@ -37,7 +37,7 @@ class LoginController {
       @Schema(
           description =
               "URL to redirect to after login. The list of valid redirect URLs is restricted; " +
-                  "this must be the URL of a Terraware web application."
+                  "this must be the URL of a Terraware web application.",
       )
       redirect: URI,
       request: HttpServletRequest,

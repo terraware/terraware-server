@@ -374,7 +374,7 @@ class ProjectReportsController(
   ): ListAcceleratorReportConfigResponsePayload {
     val configs = reportStore.fetchProjectReportConfigs(projectId)
     return ListAcceleratorReportConfigResponsePayload(
-        configs.map { ExistingAcceleratorReportConfigPayload(it) }
+        configs.map { ExistingAcceleratorReportConfigPayload(it) },
     )
   }
 
@@ -419,7 +419,7 @@ class ProjectReportsController(
   @GetMapping("/indicators")
   @Operation(summary = "List all project indicators for one project.")
   fun listProjectIndicators(
-      @PathVariable projectId: ProjectId
+      @PathVariable projectId: ProjectId,
   ): ListProjectIndicatorsResponsePayload {
     val models = indicatorStore.fetchProjectIndicatorsForProject(projectId)
     return ListProjectIndicatorsResponsePayload(models.map { ExistingProjectIndicatorPayload(it) })
@@ -428,7 +428,7 @@ class ProjectReportsController(
   @ApiResponse200
   @PutMapping("/indicators")
   @Operation(
-      summary = "Insert project indicator, that the project will report on all future reports."
+      summary = "Insert project indicator, that the project will report on all future reports.",
   )
   fun createProjectIndicator(
       @PathVariable projectId: ProjectId,
@@ -457,11 +457,11 @@ class ProjectReportsController(
   @GetMapping("/projectIndicatorTargets")
   @Operation(summary = "Get all project indicator targets for a project.")
   fun getProjectIndicatorTargets(
-      @PathVariable projectId: ProjectId
+      @PathVariable projectId: ProjectId,
   ): GetProjectIndicatorTargetsResponsePayload {
     val targets = reportStore.fetchProjectIndicatorTargets(projectId)
     return GetProjectIndicatorTargetsResponsePayload(
-        targets.map { ProjectIndicatorTargetsPayload(it) }
+        targets.map { ProjectIndicatorTargetsPayload(it) },
     )
   }
 
@@ -469,11 +469,11 @@ class ProjectReportsController(
   @GetMapping("/commonIndicatorTargets")
   @Operation(summary = "Get all common indicator targets for a project.")
   fun getCommonIndicatorTargets(
-      @PathVariable projectId: ProjectId
+      @PathVariable projectId: ProjectId,
   ): GetCommonIndicatorTargetsResponsePayload {
     val targets = reportStore.fetchCommonIndicatorTargets(projectId)
     return GetCommonIndicatorTargetsResponsePayload(
-        targets.map { CommonIndicatorTargetsPayload(it) }
+        targets.map { CommonIndicatorTargetsPayload(it) },
     )
   }
 
@@ -481,11 +481,11 @@ class ProjectReportsController(
   @GetMapping("/autoCalculatedIndicatorTargets")
   @Operation(summary = "Get all auto calculated indicator targets for a project.")
   fun getAutoCalculatedIndicatorTargets(
-      @PathVariable projectId: ProjectId
+      @PathVariable projectId: ProjectId,
   ): GetAutoCalculatedIndicatorTargetsResponsePayload {
     val targets = reportStore.fetchAutoCalculatedIndicatorTargets(projectId)
     return GetAutoCalculatedIndicatorTargetsResponsePayload(
-        targets.map { AutoCalculatedIndicatorTargetsPayload(it) }
+        targets.map { AutoCalculatedIndicatorTargetsPayload(it) },
     )
   }
 
@@ -600,7 +600,7 @@ data class ExistingAcceleratorReportConfigPayload(
     val logframeUrl: URI?,
 ) {
   constructor(
-      model: ExistingProjectReportConfigModel
+      model: ExistingProjectReportConfigModel,
   ) : this(
       configId = model.id,
       projectId = model.projectId,
@@ -625,11 +625,11 @@ data class NewAcceleratorReportConfigPayload(
 data class ReportYearsPayload(val startYear: Int, val endYear: Int)
 
 data class CreateAcceleratorReportConfigRequestPayload(
-    val config: NewAcceleratorReportConfigPayload
+    val config: NewAcceleratorReportConfigPayload,
 )
 
 data class UpdateAcceleratorReportConfigRequestPayload(
-    val config: UpdateAcceleratorReportConfigPayload
+    val config: UpdateAcceleratorReportConfigPayload,
 )
 
 data class UpdateProjectAcceleratorReportConfigRequestPayload(
@@ -679,17 +679,17 @@ data class GetAcceleratorReportYearsResponsePayload(val years: ReportYearsPayloa
     SuccessResponsePayload
 
 data class ListAcceleratorReportConfigResponsePayload(
-    val configs: List<ExistingAcceleratorReportConfigPayload>
+    val configs: List<ExistingAcceleratorReportConfigPayload>,
 ) : SuccessResponsePayload
 
 data class ListProjectIndicatorsResponsePayload(
-    val indicators: List<ExistingProjectIndicatorPayload>
+    val indicators: List<ExistingProjectIndicatorPayload>,
 ) : SuccessResponsePayload
 
 data class CreateProjectIndicatorRequestPayload(@field:Valid val indicator: NewIndicatorPayload)
 
 data class UpdateProjectIndicatorRequestPayload(
-    @field:Valid val indicator: ExistingProjectIndicatorPayload
+    @field:Valid val indicator: ExistingProjectIndicatorPayload,
 )
 
 data class YearlyIndicatorTargetPayload(
@@ -706,7 +706,7 @@ data class ProjectIndicatorTargetsPayload(
     val yearlyTargets: List<YearlyIndicatorTargetPayload>,
 ) {
   constructor(
-      model: ProjectIndicatorTargetsModel
+      model: ProjectIndicatorTargetsModel,
   ) : this(
       indicatorId = model.indicatorId,
       baseline = model.baseline,
@@ -722,7 +722,7 @@ data class CommonIndicatorTargetsPayload(
     val yearlyTargets: List<YearlyIndicatorTargetPayload>,
 ) {
   constructor(
-      model: CommonIndicatorTargetsModel
+      model: CommonIndicatorTargetsModel,
   ) : this(
       indicatorId = model.indicatorId,
       baseline = model.baseline,
@@ -738,7 +738,7 @@ data class AutoCalculatedIndicatorTargetsPayload(
     val yearlyTargets: List<YearlyIndicatorTargetPayload>,
 ) {
   constructor(
-      model: AutoCalculatedIndicatorTargetsModel
+      model: AutoCalculatedIndicatorTargetsModel,
   ) : this(
       indicatorId = model.indicatorId,
       baseline = model.baseline,
@@ -748,13 +748,13 @@ data class AutoCalculatedIndicatorTargetsPayload(
 }
 
 data class GetProjectIndicatorTargetsResponsePayload(
-    val targets: List<ProjectIndicatorTargetsPayload>
+    val targets: List<ProjectIndicatorTargetsPayload>,
 ) : SuccessResponsePayload
 
 data class GetCommonIndicatorTargetsResponsePayload(
-    val targets: List<CommonIndicatorTargetsPayload>
+    val targets: List<CommonIndicatorTargetsPayload>,
 ) : SuccessResponsePayload
 
 data class GetAutoCalculatedIndicatorTargetsResponsePayload(
-    val targets: List<AutoCalculatedIndicatorTargetsPayload>
+    val targets: List<AutoCalculatedIndicatorTargetsPayload>,
 ) : SuccessResponsePayload

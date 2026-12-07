@@ -93,7 +93,7 @@ import org.jooq.TableField
 import org.jooq.impl.DSL
 
 internal fun acceleratorOrApplicationProjects(
-    organizationId: Field<OrganizationId?>
+    organizationId: Field<OrganizationId?>,
 ): Select<Record1<Int>> =
     DSL.selectOne()
         .from(PROJECTS)
@@ -471,7 +471,7 @@ class ParentFetcher(private val dslContext: DSLContext) {
   companion object {
     val reportingPartnerCondition: Condition =
         PROJECTS.PHASE_ID.isNotNull.and(
-            PROJECTS.PHASE_ID.notIn(AcceleratorPhase.PreScreen, AcceleratorPhase.Application)
+            PROJECTS.PHASE_ID.notIn(AcceleratorPhase.PreScreen, AcceleratorPhase.Application),
         )
   }
 

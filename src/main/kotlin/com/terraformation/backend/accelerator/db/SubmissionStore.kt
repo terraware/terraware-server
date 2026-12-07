@@ -120,8 +120,8 @@ class SubmissionStore(
                     DELIVERABLES.MODULE_ID.eq(
                         DSL.select(DELIVERABLES.MODULE_ID)
                             .from(DELIVERABLES)
-                            .where(DELIVERABLES.ID.eq(deliverableId))
-                    )
+                            .where(DELIVERABLES.ID.eq(deliverableId)),
+                    ),
                 )
                 .and(DELIVERABLES.IS_REQUIRED)
                 .andNotExists(
@@ -129,8 +129,8 @@ class SubmissionStore(
                         .from(SUBMISSIONS)
                         .where(SUBMISSIONS.PROJECT_ID.eq(projectId))
                         .and(SUBMISSIONS.DELIVERABLE_ID.eq(DELIVERABLES.ID))
-                        .and(SUBMISSIONS.SUBMISSION_STATUS_ID.eq(SubmissionStatus.Completed))
-                )
+                        .and(SUBMISSIONS.SUBMISSION_STATUS_ID.eq(SubmissionStatus.Completed)),
+                ),
         )
 
     return !hasIncompleteDeliverables
@@ -187,7 +187,7 @@ class SubmissionStore(
               oldStatus,
               status,
               submission.id!!,
-          )
+          ),
       )
     }
 

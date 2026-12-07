@@ -108,7 +108,7 @@ class VariableUpgradeCalculatorTest : DatabaseTest(), RunsAsUser {
                 replacesVariableId = oldVariableId,
                 deliverableId = deliverableId,
                 stableId = stableId,
-            )
+            ),
         )
 
     assertEquals(
@@ -126,7 +126,7 @@ class VariableUpgradeCalculatorTest : DatabaseTest(), RunsAsUser {
                 isList = true,
                 deliverableId = deliverableId,
                 stableId = stableId,
-            )
+            ),
         )
 
     insertValue(variableId = oldVariableId, listPosition = 0, numberValue = BigDecimal(0))
@@ -149,16 +149,16 @@ class VariableUpgradeCalculatorTest : DatabaseTest(), RunsAsUser {
     assertEquals(
         listOf(
             AppendValueOperation(
-                NewNumberValue(newValueProps(newVariableId, listPosition = 0), BigDecimal(0))
+                NewNumberValue(newValueProps(newVariableId, listPosition = 0), BigDecimal(0)),
             ),
             AppendValueOperation(
-                NewNumberValue(newValueProps(newVariableId, listPosition = 1), BigDecimal(1))
+                NewNumberValue(newValueProps(newVariableId, listPosition = 1), BigDecimal(1)),
             ),
             // List position is preserved across value conversion, so we expect to skip position 2
             // here; it is ignored by append operations so this won't result in a hole in the final
             // result.
             AppendValueOperation(
-                NewNumberValue(newValueProps(newVariableId, listPosition = 3), BigDecimal(3))
+                NewNumberValue(newValueProps(newVariableId, listPosition = 3), BigDecimal(3)),
             ),
         ),
         calculateOperations(mapOf(oldVariableId to newVariableId)),
@@ -185,7 +185,7 @@ class VariableUpgradeCalculatorTest : DatabaseTest(), RunsAsUser {
                 replacesVariableId = oldTableVariableId,
                 deliverableId = deliverableId,
                 stableId = "table-$stableId",
-            )
+            ),
         )
     val newTableUpdatedColumnId =
         insertNumberVariable(
@@ -227,7 +227,7 @@ class VariableUpgradeCalculatorTest : DatabaseTest(), RunsAsUser {
                 NewNumberValue(
                     newValueProps(newTableUpdatedColumnId, citation = "citation"),
                     BigDecimal(50),
-                )
+                ),
             ),
             // Empty row because the old one didn't have any values to carry forward.
             AppendValueOperation(NewTableValue(newValueProps(newTableVariableId))),
@@ -236,7 +236,7 @@ class VariableUpgradeCalculatorTest : DatabaseTest(), RunsAsUser {
             mapOf(
                 oldTableVariableId to newTableVariableId,
                 oldTableOutdatedColumnId to newTableUpdatedColumnId,
-            )
+            ),
         ),
     )
   }
@@ -255,14 +255,14 @@ class VariableUpgradeCalculatorTest : DatabaseTest(), RunsAsUser {
                 deliverableId = newDeliverableId,
                 replacesVariableId = oldDeliverableVariableId,
                 stableId = stableId,
-            )
+            ),
         )
 
     assertEquals(
         listOf(
             AppendValueOperation(
-                NewNumberValue(newValueProps(newDeliverableVariableId), BigDecimal(5))
-            )
+                NewNumberValue(newValueProps(newDeliverableVariableId), BigDecimal(5)),
+            ),
         ),
         calculateOperations(mapOf(oldDeliverableVariableId to newDeliverableVariableId)),
     )
@@ -285,16 +285,16 @@ class VariableUpgradeCalculatorTest : DatabaseTest(), RunsAsUser {
                 replacesVariableId = oldVariableId,
                 deliverableId = deliverableId,
                 stableId = stableId,
-            )
+            ),
         )
 
     assertEquals(
         listOf(
             AppendValueOperation(
-                NewNumberValue(newValueProps(newVariableId, projectId1), BigDecimal(1))
+                NewNumberValue(newValueProps(newVariableId, projectId1), BigDecimal(1)),
             ),
             AppendValueOperation(
-                NewNumberValue(newValueProps(newVariableId, projectId2), BigDecimal(2))
+                NewNumberValue(newValueProps(newVariableId, projectId2), BigDecimal(2)),
             ),
         ),
         calculateOperations(mapOf(oldVariableId to newVariableId)),
@@ -320,17 +320,17 @@ class VariableUpgradeCalculatorTest : DatabaseTest(), RunsAsUser {
                 replacesVariableId = oldVariableId,
                 deliverableId = deliverableId,
                 stableId = stableId,
-            )
+            ),
         )
     insertValue(variableId = newVariableId, projectId = projectId2, numberValue = BigDecimal.ZERO)
 
     assertEquals(
         listOf(
             AppendValueOperation(
-                NewNumberValue(newValueProps(newVariableId, projectId1), BigDecimal(1))
+                NewNumberValue(newValueProps(newVariableId, projectId1), BigDecimal(1)),
             ),
             AppendValueOperation(
-                NewNumberValue(newValueProps(newVariableId, projectId3), BigDecimal(3))
+                NewNumberValue(newValueProps(newVariableId, projectId3), BigDecimal(3)),
             ),
         ),
         calculateOperations(mapOf(oldVariableId to newVariableId)),

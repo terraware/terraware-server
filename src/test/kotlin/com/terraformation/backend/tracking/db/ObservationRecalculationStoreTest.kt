@@ -61,14 +61,14 @@ class ObservationRecalculationStoreTest : ObservationScenarioTest() {
                 .from(OBSERVATION_STRATUM_RESULTS)
                 .where(
                     OBSERVATION_STRATUM_RESULTS.OBSERVATION_ID.eq(
-                        OBSERVED_STRATUM_SPECIES_TOTALS.OBSERVATION_ID
-                    )
+                        OBSERVED_STRATUM_SPECIES_TOTALS.OBSERVATION_ID,
+                    ),
                 )
                 .and(
                     OBSERVATION_STRATUM_RESULTS.STRATUM_HISTORY_ID.eq(
-                        OBSERVED_STRATUM_SPECIES_TOTALS.STRATUM_HISTORY_ID
-                    )
-                )
+                        OBSERVED_STRATUM_SPECIES_TOTALS.STRATUM_HISTORY_ID,
+                    ),
+                ),
         )
         .execute()
 
@@ -93,7 +93,7 @@ class ObservationRecalculationStoreTest : ObservationScenarioTest() {
                 "${table.name}: (missing rows, unexpected rows)",
             )
           }
-        }
+        },
     )
   }
 

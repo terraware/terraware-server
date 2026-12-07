@@ -60,7 +60,7 @@ data class ViabilityTestModel(
         }
     if (!substrateValidForTestType) {
       throw IllegalArgumentException(
-          "Substrate ${substrate?.jsonValue} not valid for test type ${testType.jsonValue}"
+          "Substrate ${substrate?.jsonValue} not valid for test type ${testType.jsonValue}",
       )
     }
 

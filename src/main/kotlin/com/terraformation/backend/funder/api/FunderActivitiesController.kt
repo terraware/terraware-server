@@ -97,7 +97,7 @@ data class FunderObservationActivityMediaFilePayload(
     val type: ObservationMediaType,
 ) {
   constructor(
-      observation: PublishedActivityMediaModel.Observation
+      observation: PublishedActivityMediaModel.Observation,
   ) : this(
       monitoringPlotNumber = observation.monitoringPlotNumber,
       position = observation.position,
@@ -118,7 +118,7 @@ data class FunderActivityMediaFilePayload(
     val type: ActivityMediaType,
 ) {
   constructor(
-      model: PublishedActivityMediaModel
+      model: PublishedActivityMediaModel,
   ) : this(
       caption = model.caption,
       capturedDate = model.capturedDate,
@@ -140,7 +140,7 @@ data class FunderActivityObservationPayload(
     @Schema(
         description =
             "If this was an ad-hoc observation, its plot number. Not set for assigned " +
-                "observations because they can include multiple plots."
+                "observations because they can include multiple plots.",
     )
     val monitoringPlotNumber: Long?,
     val observationType: ObservationType,
@@ -148,7 +148,7 @@ data class FunderActivityObservationPayload(
     val survivalRate: Int?,
 ) {
   constructor(
-      model: PublishedActivityModel.Observation
+      model: PublishedActivityModel.Observation,
   ) : this(
       completedTime = model.completedTime,
       isAdHoc = model.isAdHoc,
@@ -170,7 +170,7 @@ data class FunderActivityPayload(
     val type: ActivityType,
 ) {
   constructor(
-      model: PublishedActivityModel
+      model: PublishedActivityModel,
   ) : this(
       date = model.activityDate,
       description = model.description,

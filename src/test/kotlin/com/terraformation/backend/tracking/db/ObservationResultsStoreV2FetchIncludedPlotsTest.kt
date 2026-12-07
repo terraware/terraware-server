@@ -281,7 +281,7 @@ class ObservationResultsStoreV2FetchIncludedPlotsTest : ObservationScenarioTest(
                 gpsCoordinates = point(1),
                 speciesId = speciesId,
                 statusId = RecordedPlantStatus.Live,
-            )
+            ),
         ),
     )
     observationResultsRecalculator.recalculateAllSites()

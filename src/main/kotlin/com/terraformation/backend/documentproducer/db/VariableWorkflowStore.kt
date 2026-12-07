@@ -34,7 +34,7 @@ class VariableWorkflowStore(
    * only populated if the current user has permission to read it.
    */
   fun fetchCurrentForProject(
-      projectId: ProjectId
+      projectId: ProjectId,
   ): Map<VariableId, ExistingVariableWorkflowHistoryModel> {
     requirePermissions { readProject(projectId) }
 
@@ -69,8 +69,10 @@ class VariableWorkflowStore(
           .where(PROJECT_ID.eq(projectId))
           .and(
               VARIABLES.STABLE_ID.eq(
-                  DSL.select(VARIABLES.STABLE_ID).from(VARIABLES).where(VARIABLES.ID.eq(variableId))
-              )
+                  DSL.select(VARIABLES.STABLE_ID)
+                      .from(VARIABLES)
+                      .where(VARIABLES.ID.eq(variableId)),
+              ),
           )
           .orderBy(CREATED_TIME.desc(), ID.desc())
           .fetch { ExistingVariableWorkflowHistoryModel.of(it, currentVariableIdField) }
@@ -101,9 +103,9 @@ class VariableWorkflowStore(
                         VARIABLES.STABLE_ID.eq(
                             DSL.select(VARIABLES.STABLE_ID)
                                 .from(VARIABLES)
-                                .where(VARIABLES.ID.eq(variableId))
+                                .where(VARIABLES.ID.eq(variableId)),
                         ),
-                    )
+                    ),
                 )
                 .firstOrNull()
           }
@@ -114,7 +116,7 @@ class VariableWorkflowStore(
                   status = existing?.status ?: VariableWorkflowStatus.NotSubmitted,
                   feedback = existing?.feedback,
                   internalComment = existing?.internalComment,
-              )
+              ),
           )
 
       val newModel =
@@ -174,14 +176,14 @@ class VariableWorkflowStore(
                 VARIABLES.STABLE_ID.eq(
                     DSL.select(VARIABLES.STABLE_ID)
                         .from(VARIABLES)
-                        .where(VARIABLES.ID.eq(VARIABLE_WORKFLOW_HISTORY.VARIABLE_ID))
-                )
-            )
+                        .where(VARIABLES.ID.eq(VARIABLE_WORKFLOW_HISTORY.VARIABLE_ID)),
+                ),
+            ),
     )
   }
 
   private fun fetchCurrentByCondition(
-      condition: Condition
+      condition: Condition,
   ): List<ExistingVariableWorkflowHistoryModel> {
     return with(VARIABLE_WORKFLOW_HISTORY) {
       dslContext

@@ -112,5 +112,5 @@ enum class IdentifierType(val digit: Char) {
 }
 
 enum class NumericIdentifierType {
-  PlotNumber
+  PlotNumber,
 }

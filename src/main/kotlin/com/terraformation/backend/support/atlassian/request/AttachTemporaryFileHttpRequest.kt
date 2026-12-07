@@ -40,7 +40,7 @@ class AttachTemporaryFilesHttpRequest(
                     append(HttpHeaders.ContentDisposition, "filename=\"$filename\"")
                   },
               )
-            }
+            },
         )
 
     with(requestBuilder) {

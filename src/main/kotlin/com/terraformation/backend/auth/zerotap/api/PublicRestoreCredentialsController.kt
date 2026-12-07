@@ -29,7 +29,7 @@ class PublicRestoreCredentialsController(
   @PostMapping("/challenge")
   fun getRestoreCredentialRequestOptions(): GetRestoreCredentialRequestOptionsResponsePayload {
     return GetRestoreCredentialRequestOptionsResponsePayload(
-        restoreCredentialService.createAuthenticationOptions()
+        restoreCredentialService.createAuthenticationOptions(),
     )
   }
 
@@ -41,10 +41,10 @@ class PublicRestoreCredentialsController(
   )
   @PostMapping("/verify")
   fun verifyRestoreCredential(
-      @RequestBody payload: VerifyRestoreCredentialRequestPayload
+      @RequestBody payload: VerifyRestoreCredentialRequestPayload,
   ): VerifyRestoreCredentialResponsePayload {
     return VerifyRestoreCredentialResponsePayload(
-        restoreCredentialService.authenticate(payload.authenticationResponseJson)
+        restoreCredentialService.authenticate(payload.authenticationResponseJson),
     )
   }
 }
@@ -53,14 +53,14 @@ data class GetRestoreCredentialRequestOptionsResponsePayload(
     @Schema(
         description =
             "WebAuthn credential request options to pass to Credential Manager's " +
-                "GetPublicKeyCredentialOption."
+                "GetPublicKeyCredentialOption.",
     )
     val requestJson: String,
 ) : SuccessResponsePayload
 
 data class VerifyRestoreCredentialRequestPayload(
     @Schema(
-        description = "Authentication response JSON from Credential Manager's PublicKeyCredential."
+        description = "Authentication response JSON from Credential Manager's PublicKeyCredential.",
     )
     val authenticationResponseJson: String,
 )
@@ -70,7 +70,7 @@ data class VerifyRestoreCredentialResponsePayload(
         description =
             "Zero-tap ticket to pass as the zero_tap_ticket parameter of a password grant " +
                 "request to Keycloak's token endpoint. Valid for a short time and can only be " +
-                "used once."
+                "used once.",
     )
     val ticket: String,
 ) : SuccessResponsePayload

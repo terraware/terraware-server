@@ -91,7 +91,7 @@ class ProjectVotesController(
   ): SimpleSuccessResponsePayload {
     if (payload.userId == null && payload.phaseDelete != true) {
       throw BadRequestException(
-          "Phase delete flag much be set to True for deleting all voters in a phase"
+          "Phase delete flag much be set to True for deleting all voters in a phase",
       )
     }
     voteStore.delete(projectId, payload.phase, payload.userId)
@@ -104,7 +104,7 @@ data class VoteSelection(
     @Schema(
         description =
             "The vote the user has selected. Can be yes/no/conditional or `null` if " +
-                "a vote is not yet selected."
+                "a vote is not yet selected.",
     )
     val email: String,
     val firstName: String? = null,
@@ -113,7 +113,7 @@ data class VoteSelection(
     val voteOption: VoteOption? = null,
 ) {
   constructor(
-      model: VoteModel
+      model: VoteModel,
   ) : this(
       conditionalInfo = model.conditionalInfo,
       email = model.email,
@@ -147,7 +147,7 @@ data class DeleteProjectVotesRequestPayload(
     @Schema(
         description =
             "A safeguard flag that must be set to `true` for deleting all voters in " +
-                "a project phase. "
+                "a project phase. ",
     )
     val phaseDelete: Boolean? = null,
     @Schema(description = "If set to `null`, all voters in the phase will be removed. ")
@@ -175,7 +175,7 @@ data class ProjectVotesPayload(
                 )
               }
               .values
-              .toList()
+              .toList(),
   )
 }
 

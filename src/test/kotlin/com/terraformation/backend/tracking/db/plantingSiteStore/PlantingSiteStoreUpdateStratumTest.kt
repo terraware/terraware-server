@@ -57,7 +57,7 @@ internal class PlantingSiteStoreUpdateStratumTest : BasePlantingSiteStoreTest() 
       store.updateStratum(inserted.stratumId, mapOf(type to submitted)) { it }
 
       eventPublisher.assertEventNotPublished<StratumPlotSelectionSettingsChangedEvent>(
-          "Mode-only edits do not record settings history"
+          "Mode-only edits do not record settings history",
       )
       assertTableEquals(settings, "Mode-only edits preserve the stored settings")
     }
@@ -123,7 +123,7 @@ internal class PlantingSiteStoreUpdateStratumTest : BasePlantingSiteStoreTest() 
       }
       store.updateStratum(inserted.stratumId) { it }
       eventPublisher.assertEventNotPublished<StratumPlotSelectionSettingsChangedEvent>(
-          "Equivalent decimal values do not record settings history"
+          "Equivalent decimal values do not record settings history",
       )
     }
 
@@ -145,7 +145,7 @@ internal class PlantingSiteStoreUpdateStratumTest : BasePlantingSiteStoreTest() 
                         mode = mode,
                         plotPrecisionLevel = level,
                         variance = BigDecimal("1234"),
-                    )
+                    ),
             ),
         ) {
           it
@@ -260,7 +260,7 @@ internal class PlantingSiteStoreUpdateStratumTest : BasePlantingSiteStoreTest() 
               plotPrecisionLevelId = counts.plotPrecisionLevel
               plotSelectionModeId = counts.mode
             }
-          }
+          },
       )
       val stratum = store.fetchSiteById(plantingSiteId, PlantingSiteDepth.Stratum).strata.single()
       assertEquals(expectedCounts, ObservationType.entries.associateWith { stratum.plotCounts(it) })
@@ -357,7 +357,7 @@ internal class PlantingSiteStoreUpdateStratumTest : BasePlantingSiteStoreTest() 
                       ),
                   ),
               plantingSiteId = inserted.plantingSiteId,
-          )
+          ),
       )
     }
 
@@ -386,7 +386,7 @@ internal class PlantingSiteStoreUpdateStratumTest : BasePlantingSiteStoreTest() 
                       ),
                   ),
               plantingSiteId = inserted.plantingSiteId,
-          )
+          ),
       )
     }
 
@@ -424,20 +424,20 @@ internal class PlantingSiteStoreUpdateStratumTest : BasePlantingSiteStoreTest() 
       listOf(
               mapOf(
                   ObservationType.BaselineSurvey to
-                      initialCounts.copy(numPermanentPlots = 0, numTemporaryPlots = 5)
+                      initialCounts.copy(numPermanentPlots = 0, numTemporaryPlots = 5),
               ) to baseline,
               mapOf(ObservationType.Monitoring to initialCounts.copy(numPermanentPlots = 2)) to
                   monitoring,
               mapOf(
                   ObservationType.Monitoring to
-                      initialCounts.copy(numPermanentPlots = 2, numTemporaryPlots = 2)
+                      initialCounts.copy(numPermanentPlots = 2, numTemporaryPlots = 2),
               ) to monitoring,
               mapOf(
-                  ObservationType.BiomassMeasurements to initialCounts.copy(numPermanentPlots = 2)
+                  ObservationType.BiomassMeasurements to initialCounts.copy(numPermanentPlots = 2),
               ) to biomass,
               mapOf(
                   ObservationType.BiomassMeasurements to
-                      initialCounts.copy(numPermanentPlots = 2, numTemporaryPlots = 2)
+                      initialCounts.copy(numPermanentPlots = 2, numTemporaryPlots = 2),
               ) to biomass,
               mapOf(
                   ObservationType.Monitoring to

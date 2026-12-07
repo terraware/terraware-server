@@ -50,7 +50,7 @@ class DocumentsController(
   fun listDocuments(
       @Parameter(description = "If present, only list documents for this project.")
       @RequestParam
-      projectId: ProjectId?
+      projectId: ProjectId?,
   ): ListDocumentsResponsePayload {
     val models =
         if (projectId != null) {
@@ -64,7 +64,7 @@ class DocumentsController(
   @Operation(summary = "Creates a new document.")
   @PostMapping
   fun createDocument(
-      @RequestBody payload: CreateDocumentRequestPayload
+      @RequestBody payload: CreateDocumentRequestPayload,
   ): CreateDocumentResponsePayload {
     val model = documentService.create(payload.toModel())
 
@@ -91,7 +91,7 @@ class DocumentsController(
   @Operation(
       summary =
           "Gets the history of a document. This includes both information about document edits " +
-              "and information about saved versions."
+              "and information about saved versions.",
   )
   @GetMapping("/{id}/history")
   fun getDocumentHistory(@PathVariable id: DocumentId): GetDocumentHistoryResponsePayload {
@@ -144,11 +144,11 @@ class DocumentsController(
 
   @ApiResponse200
   @ApiResponse404(
-      description = "The document does not exist or the requested manifest does not exist."
+      description = "The document does not exist or the requested manifest does not exist.",
   )
   @ApiResponse409(
       description =
-          "The requested manifest is for a different document template than the current one."
+          "The requested manifest is for a different document template than the current one.",
   )
   @Operation(
       summary = "Upgrades a document to a newer manifest.",
@@ -184,7 +184,7 @@ data class DocumentPayload(
     val variableManifestId: VariableManifestId,
 ) {
   constructor(
-      model: ExistingDocumentModel
+      model: ExistingDocumentModel,
   ) : this(
       createdBy = model.createdBy,
       createdTime = model.createdTime,
@@ -208,7 +208,7 @@ data class DocumentPayload(
 @Schema(
     description =
         "Information about a saved version of a document. The maxVariableValueId and " +
-            "variableManifestId may be used to retrieve the contents of the saved version."
+            "variableManifestId may be used to retrieve the contents of the saved version.",
 )
 data class DocumentSavedVersionPayload(
     val createdBy: UserId,
@@ -220,7 +220,7 @@ data class DocumentSavedVersionPayload(
     val versionId: DocumentSavedVersionId,
 ) {
   constructor(
-      model: ExistingSavedVersionModel
+      model: ExistingSavedVersionModel,
   ) : this(
       createdBy = model.createdBy,
       createdTime = model.createdTime,
@@ -278,9 +278,9 @@ data class UpgradeManifestRequestPayload(
         description =
             "ID of manifest to upgrade the document to. This must be greater than the document's " +
                 "current manifest ID (downgrades are not supported) and must be for the same " +
-                "document template as the current manifest."
+                "document template as the current manifest.",
     )
-    val variableManifestId: VariableManifestId
+    val variableManifestId: VariableManifestId,
 )
 
 data class CreateDocumentResponsePayload(val document: DocumentPayload) : SuccessResponsePayload
@@ -295,8 +295,8 @@ data class GetDocumentHistoryResponsePayload(
             Schema(
                 description =
                     "List of events in the document's history in reverse chronological order. " +
-                        "The last element is always the \"Created\" event."
-            )
+                        "The last element is always the \"Created\" event.",
+            ),
     )
     val history: List<DocumentHistoryPayload>,
 ) : SuccessResponsePayload

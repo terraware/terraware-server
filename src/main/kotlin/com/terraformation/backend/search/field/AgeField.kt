@@ -52,7 +52,7 @@ class AgeField(
                 } else {
                   databaseField.isNull
                 }
-              }
+              },
           )
       SearchFilterType.Partial ->
           throw IllegalArgumentException("Partial search not supported for dates")

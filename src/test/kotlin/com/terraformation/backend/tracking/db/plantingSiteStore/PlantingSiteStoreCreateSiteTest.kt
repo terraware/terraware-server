@@ -63,7 +63,7 @@ internal class PlantingSiteStoreCreateSiteTest : BasePlantingSiteStoreTest() {
               .fetchSingle(
                   STRATUM_PLOT_SELECTION_PARAMETERS,
                   STRATUM_PLOT_SELECTION_PARAMETERS.OBSERVATION_TYPE_ID.eq(
-                      ObservationType.BaselineSurvey
+                      ObservationType.BaselineSurvey,
                   ),
               )
               .numTemporaryPlots,
@@ -81,9 +81,9 @@ internal class PlantingSiteStoreCreateSiteTest : BasePlantingSiteStoreTest() {
                   listOf(
                       stratum.copy(
                           baselinePlotCounts =
-                              stratum.baselinePlotCounts.copy(numPermanentPlots = 7)
-                      )
-                  )
+                              stratum.baselinePlotCounts.copy(numPermanentPlots = 7),
+                      ),
+                  ),
           )
 
       val exception = assertThrows<IllegalArgumentException> { store.createPlantingSite(requested) }
@@ -105,7 +105,7 @@ internal class PlantingSiteStoreCreateSiteTest : BasePlantingSiteStoreTest() {
                   organizationId = organizationId,
                   projectId = projectId,
                   timeZone = timeZone,
-              )
+              ),
           )
 
       assertEquals(
@@ -123,7 +123,7 @@ internal class PlantingSiteStoreCreateSiteTest : BasePlantingSiteStoreTest() {
                   projectId = projectId,
                   survivalRateIncludesTempPlots = false,
                   timeZone = timeZone,
-              )
+              ),
           ),
           plantingSitesDao.findAll(),
           "Planting sites",
@@ -144,7 +144,7 @@ internal class PlantingSiteStoreCreateSiteTest : BasePlantingSiteStoreTest() {
                   boundary = boundary,
                   name = "name",
                   organizationId = organizationId,
-              )
+              ),
           )
 
       assertEquals(
@@ -162,7 +162,7 @@ internal class PlantingSiteStoreCreateSiteTest : BasePlantingSiteStoreTest() {
                   name = "name",
                   organizationId = organizationId,
                   survivalRateIncludesTempPlots = false,
-              )
+              ),
           ),
           plantingSitesDao.findAll(),
           "Planting sites",
@@ -243,11 +243,11 @@ internal class PlantingSiteStoreCreateSiteTest : BasePlantingSiteStoreTest() {
                             stratum.copy(
                                 biomassPlotCounts =
                                     stratum.biomassPlotCounts.copy(
-                                        plotPrecisionLevel = PlotPrecisionLevel.Low
+                                        plotPrecisionLevel = PlotPrecisionLevel.Low,
                                     ),
                                 plantPlotCounts =
                                     stratum.plantPlotCounts.copy(
-                                        plotPrecisionLevel = PlotPrecisionLevel.High
+                                        plotPrecisionLevel = PlotPrecisionLevel.High,
                                     ),
                             )
                           },
@@ -321,7 +321,7 @@ internal class PlantingSiteStoreCreateSiteTest : BasePlantingSiteStoreTest() {
                     plotSelectionModeId = stratum.plotCounts(type).mode
                   }
             }
-          }
+          },
       )
 
       assertGeometryEquals(
@@ -429,7 +429,7 @@ internal class PlantingSiteStoreCreateSiteTest : BasePlantingSiteStoreTest() {
                   observationType = type,
                   counts = stratum.plotCounts(type),
               )
-            }
+            },
         )
       }
     }
@@ -447,7 +447,7 @@ internal class PlantingSiteStoreCreateSiteTest : BasePlantingSiteStoreTest() {
                   exclusion = exclusion,
                   name = "name",
                   organizationId = organizationId,
-              )
+              ),
           )
 
       assertNotNull(model.historyId, "History ID")
@@ -497,11 +497,11 @@ internal class PlantingSiteStoreCreateSiteTest : BasePlantingSiteStoreTest() {
                                           exclusion = exclusion,
                                           fullName = "stratum-substratum",
                                           name = "substratum",
-                                      )
+                                      ),
                                   ),
-                          )
+                          ),
                       ),
-              )
+              ),
           )
 
       assertNotNull(model.historyId, "History ID")
@@ -574,7 +574,7 @@ internal class PlantingSiteStoreCreateSiteTest : BasePlantingSiteStoreTest() {
             PlantingSiteModel.create(
                 name = "name",
                 organizationId = organizationId,
-            )
+            ),
         )
       }
     }
@@ -590,7 +590,7 @@ internal class PlantingSiteStoreCreateSiteTest : BasePlantingSiteStoreTest() {
                 name = "name",
                 organizationId = organizationId,
                 projectId = projectId,
-            )
+            ),
         )
       }
     }
@@ -611,7 +611,7 @@ internal class PlantingSiteStoreCreateSiteTest : BasePlantingSiteStoreTest() {
                           name = "name",
                           // Empty substratum list is invalid.
                           substrata = emptyList(),
-                      )
+                      ),
                   ),
           )
 

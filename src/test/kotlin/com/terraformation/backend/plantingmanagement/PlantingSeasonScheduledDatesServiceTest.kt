@@ -93,7 +93,7 @@ internal class PlantingSeasonScheduledDatesServiceTest : DatabaseTest(), RunsAsD
               modifiedBy = user.userId,
               modifiedTime = clock.instant,
               notes = "Notes",
-          )
+          ),
       )
     }
   }
@@ -122,7 +122,7 @@ internal class PlantingSeasonScheduledDatesServiceTest : DatabaseTest(), RunsAsD
               manuallyFulfilled = false,
               modifiedBy = user.userId,
               modifiedTime = clock.instant,
-          )
+          ),
       )
     }
 
@@ -153,7 +153,7 @@ internal class PlantingSeasonScheduledDatesServiceTest : DatabaseTest(), RunsAsD
               modifiedBy = user.userId,
               modifiedTime = clock.instant,
               notes = "new notes",
-          )
+          ),
       )
     }
 
@@ -179,7 +179,7 @@ internal class PlantingSeasonScheduledDatesServiceTest : DatabaseTest(), RunsAsD
               modifiedBy = user.userId,
               modifiedTime = clock.instant,
               plantingSeasonId = plantingSeasonId,
-          )
+          ),
       )
 
       assertTableEquals(
@@ -192,7 +192,7 @@ internal class PlantingSeasonScheduledDatesServiceTest : DatabaseTest(), RunsAsD
               manuallyFulfilled = false,
               modifiedBy = user.userId,
               modifiedTime = clock.instant,
-          )
+          ),
       )
     }
   }

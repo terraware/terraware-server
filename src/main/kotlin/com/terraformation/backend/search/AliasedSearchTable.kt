@@ -35,7 +35,7 @@ class AliasedSearchTable(val baseTable: SearchTable, val alias: String) : Search
     fromTable.field(baseTable.primaryKey)
         ?: throw IllegalStateException(
             "BUG! Primary key ${baseTable.primaryKey} not found in $fromTable; try calling " +
-                "primaryKeyFields instead"
+                "primaryKeyFields instead",
         )
   }
 

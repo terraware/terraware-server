@@ -249,7 +249,7 @@ class VariableImporter(
         // This should be impossible since we are filtering the csv variables before we get here
         // But we should double-check
         throw IllegalStateException(
-            "Attempting to import top level table variable which is not of type 'table'"
+            "Attempting to import top level table variable which is not of type 'table'",
         )
       }
 
@@ -259,7 +259,7 @@ class VariableImporter(
               variableId = csvVariable.variableId,
               variableTypeId = VariableType.Table,
               tableStyleId = csvVariable.tableStyle,
-          )
+          ),
       )
     }
 
@@ -268,14 +268,14 @@ class VariableImporter(
       val tableVariableId: VariableId =
           csvVariableByPath[csvVariable.parentPath]?.variableId
               ?: throw IllegalStateException(
-                  "Parent variable has not been imported - ${csvVariable.parent}"
+                  "Parent variable has not been imported - ${csvVariable.parent}",
               )
       val zeroIndexedPosition =
           csvVariablesByParentPath[csvVariable.parentPath]?.indexOfFirst {
             it.variableId == csvVariable.variableId
           }
               ?: throw IllegalStateException(
-                  "Variable ${csvVariable.variableId} not found in parent ${csvVariable.parentPath}"
+                  "Variable ${csvVariable.variableId} not found in parent ${csvVariable.parentPath}",
               )
 
       variableStore.importTableColumnVariable(
@@ -285,7 +285,7 @@ class VariableImporter(
               tableVariableTypeId = VariableType.Table,
               position = zeroIndexedPosition + 1,
               isHeader = csvVariable.isHeader,
-          )
+          ),
       )
     }
 
@@ -301,7 +301,7 @@ class VariableImporter(
                     AllVariableCsvVariableType.MultiSelect -> true
                     else ->
                         throw IllegalStateException(
-                            "Attempting to import a Select Variable with non-select type variable data"
+                            "Attempting to import a Select Variable with non-select type variable data",
                         )
                   },
           )
@@ -320,7 +320,7 @@ class VariableImporter(
               minValue = csvVariable.minValue,
               maxValue = csvVariable.maxValue,
               decimalPlaces = csvVariable.decimalPlaces,
-          )
+          ),
       )
     }
 
@@ -335,10 +335,10 @@ class VariableImporter(
                     AllVariableCsvVariableType.MultiLine -> VariableTextType.MultiLine
                     else ->
                         throw IllegalStateException(
-                            "Attempt to import a non Text type CSV variable as a Text Variable"
+                            "Attempt to import a non Text type CSV variable as a Text Variable",
                         )
                   },
-          )
+          ),
       )
     }
 
@@ -355,7 +355,7 @@ class VariableImporter(
         // and this seems like a good validation as opposed to going back through
         // another csv type -> variable type `when` statement
         throw IllegalStateException(
-            "Variable Row is missing a type ID - position: ${csvVariable.position}, name: ${csvVariable.name}"
+            "Variable Row is missing a type ID - position: ${csvVariable.position}, name: ${csvVariable.name}",
         )
       }
 

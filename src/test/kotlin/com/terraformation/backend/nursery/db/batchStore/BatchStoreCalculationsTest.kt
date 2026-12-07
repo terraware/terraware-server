@@ -161,7 +161,7 @@ internal class BatchStoreCalculationsTest : BatchStoreTest() {
             Quantities(4, 1, 0, 0),
             WithdrawalPurpose.Dead,
             facilityId = destinationFacilityId,
-        )
+        ),
     )
 
     val beforeTransfer = store.fetchOneById(batchId)
@@ -225,7 +225,7 @@ internal class BatchStoreCalculationsTest : BatchStoreTest() {
                     readyQuantity = 0,
                     seedsSownDate = start,
                     speciesId = speciesId,
-                )
+                ),
             )
             .id
 
@@ -240,13 +240,13 @@ internal class BatchStoreCalculationsTest : BatchStoreTest() {
                         germinatingQuantityWithdrawn = 20,
                         hardeningOffQuantityWithdrawn = 0,
                         readyQuantityWithdrawn = 0,
-                    )
+                    ),
                 ),
             facilityId = facilityId,
             id = null,
             purpose = WithdrawalPurpose.Dead,
             withdrawnDate = deadDate,
-        )
+        ),
     )
 
     clock.instant = stageChangeDate.atStartOfDay(ZoneOffset.UTC).toInstant()
@@ -264,13 +264,13 @@ internal class BatchStoreCalculationsTest : BatchStoreTest() {
                             germinatingQuantityWithdrawn = 0,
                             hardeningOffQuantityWithdrawn = 0,
                             readyQuantityWithdrawn = 30,
-                        )
+                        ),
                     ),
                 facilityId = facilityId,
                 id = null,
                 purpose = WithdrawalPurpose.OutPlant,
                 withdrawnDate = outplantDate,
-            )
+            ),
         )
 
     clock.instant = undoDate.atStartOfDay(ZoneOffset.UTC).toInstant()
@@ -362,7 +362,7 @@ internal class BatchStoreCalculationsTest : BatchStoreTest() {
                     hardeningOffQuantity = 0,
                     readyQuantity = 0,
                     speciesId = speciesId,
-                )
+                ),
             )
             .id
 
@@ -377,13 +377,13 @@ internal class BatchStoreCalculationsTest : BatchStoreTest() {
                         germinatingQuantityWithdrawn = 20,
                         hardeningOffQuantityWithdrawn = 0,
                         readyQuantityWithdrawn = 0,
-                    )
+                    ),
                 ),
             facilityId = facilityId,
             id = null,
             purpose = WithdrawalPurpose.Dead,
             withdrawnDate = LocalDate.of(2026, 1, 6),
-        )
+        ),
     )
     clock.instant = Instant.parse("2026-01-11T00:00:00Z")
     store.changeStatuses(batchId, NurseryBatchPhase.Germinating, NurseryBatchPhase.Ready, 60)
@@ -404,13 +404,13 @@ internal class BatchStoreCalculationsTest : BatchStoreTest() {
                         germinatingQuantityWithdrawn = 0,
                         hardeningOffQuantityWithdrawn = 0,
                         readyQuantityWithdrawn = 30,
-                    )
+                    ),
                 ),
             facilityId = facilityId,
             id = null,
             purpose = WithdrawalPurpose.OutPlant,
             withdrawnDate = LocalDate.of(2026, 1, 21),
-        )
+        ),
     )
 
     assertTableEquals(
@@ -492,7 +492,7 @@ internal class BatchStoreCalculationsTest : BatchStoreTest() {
                   readyQuantity = 0,
                   seedsSownDate = LocalDate.of(2025, 8, 26),
                   speciesId = speciesId,
-              )
+              ),
           )
           .id
     }
@@ -788,7 +788,7 @@ internal class BatchStoreCalculationsTest : BatchStoreTest() {
             quantities,
             WithdrawalPurpose.NurseryTransfer,
             destinationFacilityId,
-        )
+        ),
     )
   }
 
@@ -822,7 +822,7 @@ internal class BatchStoreCalculationsTest : BatchStoreTest() {
                     activeGrowthQuantityWithdrawn = quantities.activeGrowth,
                     hardeningOffQuantityWithdrawn = quantities.hardeningOff,
                     readyQuantityWithdrawn = quantities.ready,
-                )
+                ),
             ),
         destinationFacilityId = destinationFacilityId,
         facilityId = facilityId,
