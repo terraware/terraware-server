@@ -20,7 +20,6 @@ import com.terraformation.backend.support.atlassian.model.TemporaryAttachmentMod
 import jakarta.inject.Named
 import jakarta.mail.internet.InternetAddress
 import jakarta.ws.rs.NotSupportedException
-import java.io.InputStream
 import java.util.Locale
 import org.apache.tika.Tika
 import org.springframework.context.event.EventListener
@@ -126,11 +125,10 @@ class SupportService(
 
   fun attachTemporaryFile(
       filename: String,
-      size: Long,
-      contentType: MediaType?,
-      openStream: () -> InputStream,
+      sizedInputStream: SizedInputStream,
   ): List<TemporaryAttachmentModel> {
-    contentType?.let {
+
+    sizedInputStream.contentType?.let {
       if (!isContentTypeSupported(it)) {
         throw NotSupportedException(
             "$it is not a supported content type. Must be one of $SUPPORTED_CONTENT_TYPES_STRING"
@@ -138,17 +136,18 @@ class SupportService(
       }
     }
 
-    val tikaContentType = openStream().use { MediaType.parseMediaType(Tika().detect(it)) }
-    if (!isContentTypeSupported(tikaContentType)) {
-      throw NotSupportedException(
-          "File detected to be $tikaContentType, which is not supported. Must be one of $SUPPORTED_CONTENT_TYPES_STRING"
-      )
+    if (sizedInputStream.markSupported()) {
+      // Only perform a file type detection if the Input Stream supports resetting
+      sizedInputStream.mark(sizedInputStream.size.toInt())
+      val tikaContentType = MediaType.parseMediaType(Tika().detect(sizedInputStream))
+      if (!isContentTypeSupported(tikaContentType)) {
+        throw NotSupportedException(
+            "File detected to be $tikaContentType, which is not supported. Must be one of $SUPPORTED_CONTENT_TYPES_STRING"
+        )
+      }
+      sizedInputStream.reset()
     }
 
-    return openStream().use {
-      atlassianHttpClient
-          .attachTemporaryFile(filename, SizedInputStream(it, size, contentType))
-          .temporaryAttachments
-    }
+    return atlassianHttpClient.attachTemporaryFile(filename, sizedInputStream).temporaryAttachments
   }
 }
