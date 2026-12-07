@@ -107,3 +107,23 @@ versions still call a retired endpoint. As of Dec 2026, the mobile app calls:
 - **Search**: `POST /api/v1/search` (prefixes: `batches`,
   `plantingDateRequests`, `plantingSites`), `POST /api/v1/search/values`
   (prefix: `accessions`)
+
+## Tests
+
+New and changed tests should follow `.claude/agents/test-engineer.md`. Flag
+these in the tests the PR adds or changes, since reviewers otherwise have to
+point them out by hand:
+
+- A new test that a small change to an existing test's setup or assertions in
+  the same class could replace.
+- Parameterized or repeated cases that take the same code path, or that mostly
+  check that an old behavior no longer happens.
+- Separate cases for each enum value, number set, role or permutation when the
+  code doesn't branch on them.
+- `assertEquals` on an individual primitive field with no message naming the
+  field (`assertThrows` is exempt).
+- Runs of single-field asserts where one `assertEquals` on the whole object,
+  event payload or table would do, and `assertTableEquals` with an empty list
+  where `assertTableEmpty` fits.
+
+Don't flag tests the PR doesn't touch.
