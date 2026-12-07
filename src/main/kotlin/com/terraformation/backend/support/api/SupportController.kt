@@ -7,7 +7,6 @@ import com.terraformation.backend.api.ApiResponse415
 import com.terraformation.backend.api.SuccessResponsePayload
 import com.terraformation.backend.api.SupportEndpoint
 import com.terraformation.backend.api.getFilename
-import com.terraformation.backend.file.SizedInputStream
 import com.terraformation.backend.log.perClassLogger
 import com.terraformation.backend.support.SUPPORTED_CONTENT_TYPES_STRING
 import com.terraformation.backend.support.SupportService
@@ -19,7 +18,6 @@ import io.swagger.v3.oas.annotations.media.Encoding
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import jakarta.ws.rs.InternalServerErrorException
 import jakarta.ws.rs.NotSupportedException
-import java.io.BufferedInputStream
 import org.springframework.http.MediaType
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PostMapping
@@ -83,16 +81,15 @@ class SupportController(private val service: SupportService) {
   fun uploadAttachment(
       @RequestPart("file", required = true) file: MultipartFile,
   ): UploadAttachmentResponsePayload {
-
-    val sizedInputStream =
-        SizedInputStream(
-            BufferedInputStream(file.inputStream), // BufferedInputStream supports mark/reset
-            file.size,
-            file.contentType?.let { MediaType.parseMediaType(it) },
-        )
+    val contentType = file.contentType?.let { MediaType.parseMediaType(it) }
     val temporaryAttachments =
         try {
-          service.attachTemporaryFile(file.getFilename(), sizedInputStream)
+          service.attachTemporaryFile(
+              contentType = contentType,
+              filename = file.getFilename(),
+              openStream = { file.inputStream },
+              size = file.size,
+          )
         } catch (e: NotSupportedException) {
           throw e
         } catch (e: Exception) {

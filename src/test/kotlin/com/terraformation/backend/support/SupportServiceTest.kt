@@ -14,11 +14,14 @@ import com.terraformation.backend.db.default_schema.UserType
 import com.terraformation.backend.dummyKeycloakInfo
 import com.terraformation.backend.email.EmailService
 import com.terraformation.backend.email.model.SupportRequestSubmitted
+import com.terraformation.backend.file.SizedInputStream
 import com.terraformation.backend.i18n.Locales
 import com.terraformation.backend.i18n.Messages
 import com.terraformation.backend.i18n.use
 import com.terraformation.backend.support.atlassian.AtlassianHttpClient
 import com.terraformation.backend.support.atlassian.model.SupportRequestType
+import com.terraformation.backend.support.atlassian.model.TemporaryAttachmentModel
+import com.terraformation.backend.support.atlassian.request.AttachTemporaryFileResponse
 import com.terraformation.backend.support.atlassian.request.PostServiceDeskRequestResponse
 import io.mockk.Called
 import io.mockk.every
@@ -26,11 +29,14 @@ import io.mockk.just
 import io.mockk.mockk
 import io.mockk.runs
 import io.mockk.verify
+import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.ValueSource
+import org.springframework.http.MediaType
 
 class SupportServiceTest : DatabaseTest() {
   private val config: TerrawareServerConfig = mockk(relaxed = true)
@@ -68,6 +74,27 @@ class SupportServiceTest : DatabaseTest() {
     every { config.atlassian.enabled } returns true
     every { atlassianHttpClient.createServiceDeskRequest(any(), any(), any(), any()) } returns
         PostServiceDeskRequestResponse("123", "SUP-123")
+  }
+
+  @Test
+  fun `uploads the entire Ogg video after detecting its media type`() {
+    val content = javaClass.getResourceAsStream("/file/videoTheora.ogv")!!.use { it.readAllBytes() }
+    val attachments = listOf(TemporaryAttachmentModel("123", "video.ogv"))
+    every { atlassianHttpClient.attachTemporaryFile("video.ogv", any()) } answers
+        {
+          assertArrayEquals(content, secondArg<SizedInputStream>().readAllBytes())
+          AttachTemporaryFileResponse(attachments)
+        }
+
+    val result =
+        service.attachTemporaryFile(
+            contentType = MediaType.parseMediaType("video/ogg"),
+            filename = "video.ogv",
+            openStream = { content.inputStream().buffered() },
+            size = content.size.toLong(),
+        )
+
+    assertEquals(attachments, result)
   }
 
   @ParameterizedTest
