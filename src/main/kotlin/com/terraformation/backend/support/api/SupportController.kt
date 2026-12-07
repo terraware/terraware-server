@@ -19,7 +19,6 @@ import io.swagger.v3.oas.annotations.media.Encoding
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import jakarta.ws.rs.InternalServerErrorException
 import jakarta.ws.rs.NotSupportedException
-import java.io.BufferedInputStream
 import org.springframework.http.MediaType
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PostMapping
@@ -84,16 +83,13 @@ class SupportController(private val service: SupportService) {
   fun uploadAttachment(
       @RequestPart("file", required = true) file: MultipartFile,
   ): UploadAttachmentResponsePayload {
-
-    val sizedInputStream =
-        SizedInputStream(
-            BufferedInputStream(file.inputStream), // BufferedInputStream supports mark/reset
-            file.size,
-            file.contentType?.let { MediaType.parseMediaType(it) },
-        )
+    val contentType = file.contentType?.let { MediaType.parseMediaType(it) }
     val temporaryAttachments =
         try {
-          service.attachTemporaryFile(file.getFilename(), sizedInputStream)
+          service.attachTemporaryFile(
+              filename = file.getFilename(),
+              sizedInputStream = SizedInputStream(file.inputStream, file.size, contentType),
+          )
         } catch (e: NotSupportedException) {
           throw e
         } catch (e: Exception) {
