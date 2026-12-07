@@ -978,7 +978,7 @@ internal class NotificationServiceAppTest : DatabaseTest(), RunsAsUser {
   }
 
   @Test
-  fun `should notify only the changed project's TF contacts other than the actor`() {
+  fun `should notify only the changed project's TF contacts who can read indicators, excluding the actor`() {
     val projectId = insertProject(name = "Mangrove Restoration")
     val otherProjectId = insertProject()
     val acceleratorAdmin = insertUser()
@@ -989,11 +989,18 @@ internal class NotificationServiceAppTest : DatabaseTest(), RunsAsUser {
         role = ProjectInternalRole.ProjectLead,
     )
     val contactId = insertUser()
+    insertOrganizationUser(role = Role.TerraformationContact, userId = contactId)
+    val revokedContactId = insertUser()
     val actorId = user.userId
     insertProjectInternalUser(
         projectId = projectId,
         userId = contactId,
         role = ProjectInternalRole.ProjectLead,
+    )
+    insertProjectInternalUser(
+        projectId = projectId,
+        userId = revokedContactId,
+        role = ProjectInternalRole.RestorationLead,
     )
     insertProjectInternalUser(
         projectId = projectId,
