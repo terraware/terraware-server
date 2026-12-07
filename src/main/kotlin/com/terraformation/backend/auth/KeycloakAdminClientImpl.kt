@@ -1,6 +1,7 @@
 package com.terraformation.backend.auth
 
 import com.terraformation.backend.config.TerrawareServerConfig
+import com.terraformation.backend.db.KeycloakPasswordRejectedException
 import jakarta.inject.Named
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
@@ -18,6 +19,8 @@ import org.springframework.web.reactive.function.client.WebClientResponseExcepti
 import org.springframework.web.reactive.function.client.bodyToMono
 import org.springframework.web.util.UriComponentsBuilder
 import reactor.core.publisher.Mono
+import tools.jackson.databind.ObjectMapper
+import tools.jackson.module.kotlin.readValue
 
 /**
  * Keycloak admin client that talks to a real Keycloak server.
@@ -32,6 +35,7 @@ import reactor.core.publisher.Mono
 class KeycloakAdminClientImpl(
     private val config: TerrawareServerConfig,
     private val keycloakInfo: KeycloakInfo,
+    private val objectMapper: ObjectMapper,
 ) : KeycloakAdminClient {
   private val webClient: WebClient by lazy { makeWebClient() }
 
@@ -114,13 +118,23 @@ class KeycloakAdminClientImpl(
     val credentials =
         CredentialRepresentation(temporary = false, type = "password", value = password)
 
-    webClient
-        .put()
-        .uri("/users/{id}/reset-password", keycloakId)
-        .bodyValue(credentials)
-        .retrieve()
-        .toBodilessEntity()
-        .block()
+    try {
+      webClient
+          .put()
+          .uri("/users/{id}/reset-password", keycloakId)
+          .bodyValue(credentials)
+          .retrieve()
+          .toBodilessEntity()
+          .block()
+    } catch (e: WebClientResponseException.BadRequest) {
+      val message =
+          try {
+            objectMapper.readValue<KeycloakErrorResponse>(e.responseBodyAsByteArray).errorMessage
+          } catch (e: Exception) {
+            null
+          }
+      throw KeycloakPasswordRejectedException(message ?: "The new password was not accepted")
+    }
   }
 
   override fun update(representation: UserRepresentation) {
@@ -212,4 +226,6 @@ class KeycloakAdminClientImpl(
       clients.remove(clientRegistrationId)
     }
   }
+
+  private data class KeycloakErrorResponse(val errorMessage: String? = null)
 }
