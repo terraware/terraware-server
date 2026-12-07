@@ -8,6 +8,7 @@ import com.terraformation.backend.customer.db.ParentFetcher
 import com.terraformation.backend.db.default_schema.GlobalRole
 import com.terraformation.backend.db.default_schema.ProjectId
 import com.terraformation.backend.db.default_schema.Role
+import com.terraformation.backend.db.default_schema.UserId
 import com.terraformation.backend.log.perClassLogger
 import jakarta.inject.Named
 import org.springframework.context.ApplicationEventPublisher
@@ -20,8 +21,8 @@ class PartnerReportingNotifier(
   private val log = perClassLogger()
 
   fun indicatorAdded(projectId: ProjectId, indicatorName: String) =
-      publishForPartner(projectId) { actor ->
-        PartnerProjectIndicatorAddedEvent(actor, indicatorName, projectId)
+      publishForPartner(projectId) { actor, actorId ->
+        PartnerProjectIndicatorAddedEvent(actor, indicatorName, projectId, actorId)
       }
 
   fun indicatorUpdated(
@@ -30,13 +31,13 @@ class PartnerReportingNotifier(
       changes: List<ReportingChange>,
   ) {
     if (changes.isNotEmpty()) {
-      publishForPartner(projectId) { actor ->
-        PartnerProjectIndicatorUpdatedEvent(actor, changes, indicatorName, projectId)
+      publishForPartner(projectId) { actor, actorId ->
+        PartnerProjectIndicatorUpdatedEvent(actor, changes, indicatorName, projectId, actorId)
       }
     }
   }
 
-  private fun publishForPartner(projectId: ProjectId, event: (String) -> Any) {
+  private fun publishForPartner(projectId: ProjectId, event: (String, UserId) -> Any) {
     val user = currentUser()
     if (user.globalRoles.any { it in acceleratorAdminRoles }) return
 
@@ -45,16 +46,16 @@ class PartnerReportingNotifier(
     if (!parentFetcher.isReportingPartner(projectId)) return
 
     try {
-      eventPublisher.publishEvent(event(user.fullName ?: user.email))
+      eventPublisher.publishEvent(event(user.fullName ?: user.email, user.userId))
     } catch (e: Exception) {
       log.error(
-          "Failed to notify Accelerator admins of a reporting change to project $projectId",
+          "Failed to notify project TF contacts of a reporting change to project $projectId",
           e,
       )
     }
   }
 
   companion object {
-    val acceleratorAdminRoles = setOf(GlobalRole.AcceleratorAdmin, GlobalRole.SuperAdmin)
+    private val acceleratorAdminRoles = setOf(GlobalRole.AcceleratorAdmin, GlobalRole.SuperAdmin)
   }
 }

@@ -1974,9 +1974,13 @@ internal class NotificationServiceEmailTest {
   fun `partner indicator added email respects accelerator notification opt out`() {
     val optedOutId = UserId(1234)
     val optedOut = userForEmail("opted-out@example.com", optedOutId)
-    every {
-      userStore.fetchWithGlobalRoles(setOf(GlobalRole.AcceleratorAdmin, GlobalRole.SuperAdmin))
-    } returns listOf(acceleratorUser, optedOut)
+    every { projectStore.fetchInternalUsers(project.id) } returns
+        listOf(
+            ProjectInternalUsersRow(project.id, tfContactUserId1, ProjectInternalRole.ProjectLead),
+            ProjectInternalUsersRow(project.id, optedOutId, ProjectInternalRole.RestorationLead),
+        )
+    every { userStore.fetchManyById(setOf(tfContactUserId1, optedOutId)) } returns
+        listOf(tfContactUser1, optedOut)
     every {
       emailNotificationSettingsStore.isOptedIn(
           optedOutId,
@@ -1984,10 +1988,12 @@ internal class NotificationServiceEmailTest {
       )
     } returns false
 
-    service.on(PartnerProjectIndicatorAddedEvent("Avery", "Seedlings Planted", project.id))
+    service.on(
+        PartnerProjectIndicatorAddedEvent("Avery", "Seedlings Planted", project.id, UserId(1235))
+    )
 
-    assertRecipientsEqual(setOf(acceleratorUser.email))
-    val message = sentMessageFor(acceleratorUser.email)
+    assertRecipientsEqual(setOf(tfContactEmail1))
+    val message = sentMessageFor(tfContactEmail1)
     assertSubjectContains("New indicator added for ${project.name}", message = message)
     assertBodyContains("Avery added Seedlings Planted.", message = message)
     assertBodyContains(
@@ -1999,9 +2005,11 @@ internal class NotificationServiceEmailTest {
 
   @Test
   fun `partner indicator edit email lists short changes and hides multiline content`() {
-    every {
-      userStore.fetchWithGlobalRoles(setOf(GlobalRole.AcceleratorAdmin, GlobalRole.SuperAdmin))
-    } returns listOf(acceleratorUser)
+    every { projectStore.fetchInternalUsers(project.id) } returns
+        listOf(
+            ProjectInternalUsersRow(project.id, tfContactUserId1, ProjectInternalRole.ProjectLead)
+        )
+    every { userStore.fetchManyById(setOf(tfContactUserId1)) } returns listOf(tfContactUser1)
     service.on(
         PartnerProjectIndicatorUpdatedEvent(
             "Avery",
@@ -2011,10 +2019,11 @@ internal class NotificationServiceEmailTest {
             ),
             "Seedlings Planted",
             project.id,
+            UserId(1235),
         )
     )
 
-    val message = sentMessageFor(acceleratorUser.email)
+    val message = sentMessageFor(tfContactEmail1)
     assertSubjectContains("Indicator updated for ${project.name}", message = message)
     assertBodyContains("Avery updated Seedlings Planted.", message = message)
     assertBodyContains("Active: Yes → No", message = message)

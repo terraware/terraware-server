@@ -978,12 +978,28 @@ internal class NotificationServiceAppTest : DatabaseTest(), RunsAsUser {
   }
 
   @Test
-  fun `should store partner indicator added notification only for accelerator admins and super admins`() {
+  fun `should notify only the changed project's TF contacts other than the actor`() {
     val projectId = insertProject(name = "Mangrove Restoration")
+    val otherProjectId = insertProject()
     val acceleratorAdmin = insertUser()
     insertUserGlobalRole(acceleratorAdmin, GlobalRole.AcceleratorAdmin)
-    val superAdmin = insertUser()
-    insertUserGlobalRole(superAdmin, GlobalRole.SuperAdmin)
+    insertProjectInternalUser(
+        projectId = otherProjectId,
+        userId = acceleratorAdmin,
+        role = ProjectInternalRole.ProjectLead,
+    )
+    val contactId = insertUser()
+    val actorId = user.userId
+    insertProjectInternalUser(
+        projectId = projectId,
+        userId = contactId,
+        role = ProjectInternalRole.ProjectLead,
+    )
+    insertProjectInternalUser(
+        projectId = projectId,
+        userId = actorId,
+        role = ProjectInternalRole.RestorationLead,
+    )
     insertUserGlobalRole(user.userId, GlobalRole.TFExpert)
     insertOrganizationUser(role = Role.TerraformationContact, userId = insertUser())
     val notification =
@@ -992,12 +1008,21 @@ internal class NotificationServiceAppTest : DatabaseTest(), RunsAsUser {
             title = "New indicator added for Mangrove Restoration",
             body = "Avery added Seedlings Planted.",
             localUrl = URI("/accelerator/projects/${projectId.value}/reports/indicators"),
-            userId = acceleratorAdmin,
+            userId = contactId,
         )
 
     testMultipleEventNotifications(
-        PartnerProjectIndicatorAddedEvent("Avery", "Seedlings Planted", projectId),
-        listOf(notification, notification.copy(userId = superAdmin)),
+        PartnerProjectIndicatorAddedEvent(
+            "Avery",
+            "Seedlings Planted",
+            otherProjectId,
+            acceleratorAdmin,
+        ),
+        emptyList(),
+    )
+    testMultipleEventNotifications(
+        PartnerProjectIndicatorAddedEvent("Avery", "Seedlings Planted", projectId, actorId),
+        listOf(notification),
     )
 
     dslContext.deleteFrom(NOTIFICATIONS).execute()
@@ -1013,8 +1038,9 @@ internal class NotificationServiceAppTest : DatabaseTest(), RunsAsUser {
             listOf(ReportingChange(ReportingField.Notes)),
             "Seedlings Planted",
             projectId,
+            actorId,
         ),
-        listOf(updated, updated.copy(userId = superAdmin)),
+        listOf(updated),
     )
   }
 
