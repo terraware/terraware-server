@@ -28,6 +28,7 @@ import jakarta.inject.Named
 import java.io.InputStream
 import java.math.BigDecimal
 import java.net.URI
+import org.jobrunr.jobs.annotations.Recurring
 import org.jooq.DSLContext
 import org.springframework.context.ApplicationEventPublisher
 import org.springframework.context.event.EventListener
@@ -45,6 +46,11 @@ class ReportService(
     private val thumbnailService: ThumbnailService,
 ) {
   private val log = perClassLogger()
+
+  @Recurring(id = "generateQuarterlyReports", cron = "0 0 1 1,4,7,10 *", zoneId = "UTC")
+  fun generateQuarterlyReports() {
+    systemUser.run { reportStore.generateQuarterlyReports() }
+  }
 
   @EventListener
   fun on(@Suppress("UNUSED_PARAMETER") event: DailyTaskTimeArrivedEvent) {

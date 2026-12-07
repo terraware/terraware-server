@@ -4547,7 +4547,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     }
 
     @Test
-    fun `inserts config record and creates reports`() {
+    fun `inserts config record and creates reports one quarter at a time`() {
       setAcceleratorPhase()
       val newIndicatorId =
           insertCommonIndicator(
@@ -4577,7 +4577,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
           refId = null,
       )
 
-      clock.instant = Instant.ofEpochSecond(9000)
+      clock.instant = Instant.parse("2025-03-31T23:59:59Z")
 
       deleteProjectAcceleratorDetails(projectId)
       store.updateProjectReportConfig(
@@ -4588,6 +4588,18 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       )
 
       val configId = projectReportConfigsDao.fetchByProjectId(projectId).single().id
+
+      assertTableEmpty(REPORTS)
+
+      val q2Time = Instant.parse("2025-04-01T00:00:00Z")
+      val q3Time = Instant.parse("2025-07-01T00:00:00Z")
+      val q4Time = Instant.parse("2025-10-01T00:00:00Z")
+      val q1Time = Instant.parse("2026-01-01T00:00:00Z")
+      listOf(q2Time, q3Time, q4Time, q1Time).forEach { quarterTime ->
+        clock.instant = quarterTime
+        systemUser.run { store.generateQuarterlyReports() }
+      }
+      systemUser.run { store.generateQuarterlyReports() }
 
       assertTableEquals(
           ProjectReportConfigsRecord(
@@ -4609,9 +4621,9 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   startDate = LocalDate.of(2025, Month.MAY, 5),
                   endDate = LocalDate.of(2025, Month.JUNE, 30),
                   createdBy = systemUser.userId,
-                  createdTime = clock.instant,
+                  createdTime = q2Time,
                   modifiedBy = systemUser.userId,
-                  modifiedTime = clock.instant,
+                  modifiedTime = q2Time,
               ),
               ReportsRecord(
                   configId = configId,
@@ -4621,9 +4633,9 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   startDate = LocalDate.of(2025, Month.JULY, 1),
                   endDate = LocalDate.of(2025, Month.SEPTEMBER, 30),
                   createdBy = systemUser.userId,
-                  createdTime = clock.instant,
+                  createdTime = q3Time,
                   modifiedBy = systemUser.userId,
-                  modifiedTime = clock.instant,
+                  modifiedTime = q3Time,
               ),
               ReportsRecord(
                   configId = configId,
@@ -4633,9 +4645,9 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   startDate = LocalDate.of(2025, Month.OCTOBER, 1),
                   endDate = LocalDate.of(2025, Month.DECEMBER, 31),
                   createdBy = systemUser.userId,
-                  createdTime = clock.instant,
+                  createdTime = q4Time,
                   modifiedBy = systemUser.userId,
-                  modifiedTime = clock.instant,
+                  modifiedTime = q4Time,
               ),
               ReportsRecord(
                   configId = configId,
@@ -4645,9 +4657,9 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   startDate = LocalDate.of(2026, Month.JANUARY, 1),
                   endDate = LocalDate.of(2026, Month.MARCH, 29),
                   createdBy = systemUser.userId,
-                  createdTime = clock.instant,
+                  createdTime = q1Time,
                   modifiedBy = systemUser.userId,
-                  modifiedTime = clock.instant,
+                  modifiedTime = q1Time,
               ),
           ),
           "Reports table",
@@ -4764,6 +4776,10 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     fun `updates the dates of the first and last report`() {
       // In this scenario, a user adjusts the reporting period minimally, so no new reports are
       // required, and no existing reports need to be archived
+      val q2Time = Instant.parse("2025-04-01T00:00:00Z")
+      val q3Time = Instant.parse("2025-07-01T00:00:00Z")
+      val q4Time = Instant.parse("2025-10-01T00:00:00Z")
+      clock.instant = q2Time
       store.updateProjectReportConfig(
           projectId = projectId,
           reportingStartDate = LocalDate.of(2025, Month.MAY, 5),
@@ -4771,6 +4787,11 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
           logframeUrl = null,
       )
       val configId = projectReportConfigsDao.fetchByProjectId(projectId).single().id!!
+
+      listOf(q3Time, q4Time, Instant.parse("2026-01-01T00:00:00Z")).forEach { quarterTime ->
+        clock.instant = quarterTime
+        systemUser.run { store.generateQuarterlyReports() }
+      }
 
       store.updateProjectReportConfig(
           configId = configId,
@@ -4801,7 +4822,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   startDate = LocalDate.of(2025, Month.APRIL, 4),
                   endDate = LocalDate.of(2025, Month.JUNE, 30),
                   createdBy = systemUser.userId,
-                  createdTime = clock.instant,
+                  createdTime = q2Time,
                   modifiedBy = systemUser.userId,
                   modifiedTime = clock.instant,
               ),
@@ -4813,9 +4834,9 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   startDate = LocalDate.of(2025, Month.JULY, 1),
                   endDate = LocalDate.of(2025, Month.SEPTEMBER, 30),
                   createdBy = systemUser.userId,
-                  createdTime = clock.instant,
+                  createdTime = q3Time,
                   modifiedBy = systemUser.userId,
-                  modifiedTime = clock.instant,
+                  modifiedTime = q3Time,
               ),
               ReportsRecord(
                   configId = configId,
@@ -4825,9 +4846,9 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   startDate = LocalDate.of(2025, Month.OCTOBER, 1),
                   endDate = LocalDate.of(2025, Month.DECEMBER, 31),
                   createdBy = systemUser.userId,
-                  createdTime = clock.instant,
+                  createdTime = q4Time,
                   modifiedBy = systemUser.userId,
-                  modifiedTime = clock.instant,
+                  modifiedTime = q4Time,
               ),
               ReportsRecord(
                   configId = configId,
@@ -4903,7 +4924,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
 
       // Q3 is missing, which can happen if report dates were changed previously
 
-      clock.instant = Instant.ofEpochSecond(9000)
+      clock.instant = Instant.parse("2021-07-15T12:00:00Z")
 
       store.updateProjectReportConfig(
           configId = configId,
@@ -4912,7 +4933,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
           logframeUrl = null,
       )
 
-      val allReports = reportsDao.fetchByConfigId(configId).sortedBy { it.startDate }
+      val allReports = dslContext.fetch(REPORTS, REPORTS.CONFIG_ID.eq(configId))
       val reportIdsByQuarter = allReports.associate { it.reportQuarterId!! to it.id!! }
 
       assertTableEquals(
@@ -4998,13 +5019,19 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     }
 
     @Test
-    fun `archives all existing reports and creates new reports if dates do not overlap`() {
+    fun `archives nonoverlapping reports and waits for the new quarters to start`() {
       setAcceleratorPhase()
       deleteProjectAcceleratorDetails(projectId)
       val startDate = LocalDate.of(2021, Month.MARCH, 13)
       val endDate = LocalDate.of(2021, Month.APRIL, 9)
 
-      clock.instant = Instant.ofEpochSecond(300)
+      val originalQ1Time = Instant.parse("2021-03-13T00:00:00Z")
+      val originalQ2Time = Instant.parse("2021-04-01T00:00:00Z")
+      val updatedConfigTime = Instant.parse("2022-12-01T00:00:00Z")
+      val updatedQ1Time = Instant.parse("2023-03-13T00:00:00Z")
+      val updatedQ2Time = Instant.parse("2023-04-01T00:00:00Z")
+      val updatedQ3Time = Instant.parse("2023-07-01T00:00:00Z")
+      clock.instant = originalQ1Time
 
       store.updateProjectReportConfig(
           projectId = projectId,
@@ -5014,14 +5041,23 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       )
       val configId = projectReportConfigsDao.fetchByProjectId(projectId).single().id!!
 
-      clock.instant = Instant.ofEpochSecond(900)
+      clock.instant = originalQ2Time
+      systemUser.run { store.generateQuarterlyReports() }
 
-      store.updateProjectReportConfig(
-          configId = configId,
-          reportingStartDate = LocalDate.of(2023, Month.MARCH, 13),
-          reportingEndDate = LocalDate.of(2023, Month.JULY, 9),
-          logframeUrl = URI("https://example.com/new"),
-      )
+      repeat(2) { attempt ->
+        clock.instant = updatedConfigTime.plusSeconds(attempt.toLong())
+        store.updateProjectReportConfig(
+            configId = configId,
+            reportingStartDate = LocalDate.of(2023, Month.MARCH, 13),
+            reportingEndDate = LocalDate.of(2023, Month.JULY, 9),
+            logframeUrl = URI("https://example.com/new"),
+        )
+      }
+
+      listOf(updatedQ1Time, updatedQ2Time, updatedQ3Time).forEach { quarterTime ->
+        clock.instant = quarterTime
+        systemUser.run { store.generateQuarterlyReports() }
+      }
 
       assertTableEquals(
           listOf(
@@ -5033,9 +5069,9 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   startDate = LocalDate.of(2021, Month.MARCH, 13),
                   endDate = LocalDate.of(2021, Month.MARCH, 31),
                   createdBy = systemUser.userId,
-                  createdTime = Instant.ofEpochSecond(300),
+                  createdTime = originalQ1Time,
                   modifiedBy = systemUser.userId,
-                  modifiedTime = Instant.ofEpochSecond(900),
+                  modifiedTime = updatedConfigTime,
               ),
               ReportsRecord(
                   configId = configId,
@@ -5045,9 +5081,9 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   startDate = LocalDate.of(2021, Month.APRIL, 1),
                   endDate = LocalDate.of(2021, Month.APRIL, 9),
                   createdBy = systemUser.userId,
-                  createdTime = Instant.ofEpochSecond(300),
+                  createdTime = originalQ2Time,
                   modifiedBy = systemUser.userId,
-                  modifiedTime = Instant.ofEpochSecond(900),
+                  modifiedTime = updatedConfigTime,
               ),
               ReportsRecord(
                   configId = configId,
@@ -5057,9 +5093,9 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   startDate = LocalDate.of(2023, Month.MARCH, 13),
                   endDate = LocalDate.of(2023, Month.MARCH, 31),
                   createdBy = systemUser.userId,
-                  createdTime = Instant.ofEpochSecond(900),
+                  createdTime = updatedQ1Time,
                   modifiedBy = systemUser.userId,
-                  modifiedTime = Instant.ofEpochSecond(900),
+                  modifiedTime = updatedQ1Time,
               ),
               ReportsRecord(
                   configId = configId,
@@ -5069,9 +5105,9 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   startDate = LocalDate.of(2023, Month.APRIL, 1),
                   endDate = LocalDate.of(2023, Month.JUNE, 30),
                   createdBy = systemUser.userId,
-                  createdTime = Instant.ofEpochSecond(900),
+                  createdTime = updatedQ2Time,
                   modifiedBy = systemUser.userId,
-                  modifiedTime = Instant.ofEpochSecond(900),
+                  modifiedTime = updatedQ2Time,
               ),
               ReportsRecord(
                   configId = configId,
@@ -5081,9 +5117,9 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   startDate = LocalDate.of(2023, Month.JULY, 1),
                   endDate = LocalDate.of(2023, Month.JULY, 9),
                   createdBy = systemUser.userId,
-                  createdTime = Instant.ofEpochSecond(900),
+                  createdTime = updatedQ3Time,
                   modifiedBy = systemUser.userId,
-                  modifiedTime = Instant.ofEpochSecond(900),
+                  modifiedTime = updatedQ3Time,
               ),
           ),
       )
