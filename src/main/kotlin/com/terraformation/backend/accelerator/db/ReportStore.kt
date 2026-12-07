@@ -399,17 +399,15 @@ class ReportStore(
           .onConflictDoNothing()
           .execute()
     }
-    createReportRow(
-            ExistingProjectReportConfigModel(
-                id = configId,
-                projectId = projectId,
-                reportingStartDate = reportingStartDate,
-                reportingEndDate = reportingEndDate,
-                logframeUrl = null,
-            ),
-            currentQuarterStart(),
+    val config =
+        ExistingProjectReportConfigModel(
+            id = configId,
+            projectId = projectId,
+            reportingStartDate = reportingStartDate,
+            reportingEndDate = reportingEndDate,
+            logframeUrl = null,
         )
-        ?.let { reportsDao.insert(it) }
+    reportsDao.insert(quarterStartsToGenerate().mapNotNull { createReportRow(config, it) })
   }
 
   fun updateProjectReportConfig(
@@ -479,30 +477,34 @@ class ReportStore(
       throw AccessDeniedException("Quarterly report generation must run as system user")
     }
 
-    val quarterStart = currentQuarterStart()
-    val quarterEnd = quarterStart.plusMonths(3).minusDays(1)
+    val quarterStarts = quarterStartsToGenerate()
+    val lastQuarterEnd = quarterStarts.last().plusMonths(3).minusDays(1)
     dslContext.transaction { _ ->
       val configs =
           with(PROJECT_REPORT_CONFIGS) {
             fetchConfigsByCondition(
-                REPORTING_START_DATE.le(quarterEnd).and(REPORTING_END_DATE.ge(quarterStart)),
+                REPORTING_START_DATE.le(lastQuarterEnd)
+                    .and(REPORTING_END_DATE.ge(quarterStarts.first())),
                 lockConfigs = true,
             )
           }
 
-      configs.forEach { config ->
-        val report = createReportRow(config, quarterStart) ?: return@forEach
-        val hasOverlappingReport =
-            dslContext.fetchExists(
-                REPORTS,
-                REPORTS.CONFIG_ID.eq(config.id)
-                    .and(REPORTS.START_DATE.le(report.endDate))
-                    .and(REPORTS.END_DATE.ge(report.startDate)),
-            )
-        if (!hasOverlappingReport) {
-          reportsDao.insert(report)
-        }
-      }
+      configs
+          .flatMap { config ->
+            quarterStarts.mapNotNull { createReportRow(config, it) }
+          }
+          .forEach { report ->
+            val hasOverlappingReport =
+                dslContext.fetchExists(
+                    REPORTS,
+                    REPORTS.CONFIG_ID.eq(report.configId)
+                        .and(REPORTS.START_DATE.le(report.endDate))
+                        .and(REPORTS.END_DATE.ge(report.startDate)),
+                )
+            if (!hasOverlappingReport) {
+              reportsDao.insert(report)
+            }
+          }
     }
   }
 
@@ -1060,8 +1062,18 @@ class ReportStore(
     return LocalDate.of(startYear, startMonth, 1)
   }
 
-  private fun currentQuarterStart(): LocalDate =
-      getStartOfReportingPeriod(LocalDate.ofInstant(clock.instant(), ZoneOffset.UTC))
+  private fun currentQuarterStart(
+      today: LocalDate = LocalDate.ofInstant(clock.instant(), ZoneOffset.UTC)
+  ): LocalDate = getStartOfReportingPeriod(today)
+
+  private fun quarterStartsToGenerate(): List<LocalDate> {
+    val today = LocalDate.ofInstant(clock.instant(), ZoneOffset.UTC)
+    val quarterStart = currentQuarterStart(today)
+    val nextQuarterStart = quarterStart.plusMonths(3)
+    val precreationDate = nextQuarterStart.minusMonths(1).withDayOfMonth(30)
+    return if (today >= precreationDate) listOf(quarterStart, nextQuarterStart)
+    else listOf(quarterStart)
+  }
 
   private fun createReportRow(
       config: ExistingProjectReportConfigModel,
@@ -1116,9 +1128,9 @@ class ReportStore(
       config: ExistingProjectReportConfigModel,
   ) {
     val existingReports = reportsDao.fetchByConfigId(config.id).sortedBy { it.startDate }
-    val quarterStart = currentQuarterStart()
+    val quarterStarts = quarterStartsToGenerate()
     val newReportRows =
-        (existingReports.map { getStartOfReportingPeriod(it.startDate!!) } + quarterStart)
+        (existingReports.map { getStartOfReportingPeriod(it.startDate!!) } + quarterStarts)
             .distinct()
             .sorted()
             .mapNotNull { createReportRow(config, it) }
@@ -1245,7 +1257,7 @@ class ReportStore(
 
     dslContext.transaction { _ ->
       reportsDao.insert(
-          reportRowsToAdd.filter { getStartOfReportingPeriod(it.startDate!!) == quarterStart }
+          reportRowsToAdd.filter { getStartOfReportingPeriod(it.startDate!!) in quarterStarts }
       )
       reportsDao.update(reportRowsToUpdate)
     }

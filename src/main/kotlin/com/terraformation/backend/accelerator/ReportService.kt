@@ -47,7 +47,9 @@ class ReportService(
 ) {
   private val log = perClassLogger()
 
-  @Recurring(id = "generateQuarterlyReports", cron = "0 0 1 1,4,7,10 *", zoneId = "UTC")
+  // Run daily at midnight UTC to recover missed runs and prepare reports before UTC+14 starts the
+  // quarter.
+  @Recurring(id = "generateQuarterlyReports", cron = "0 0 * * *", zoneId = "UTC")
   fun generateQuarterlyReports() {
     systemUser.run { reportStore.generateQuarterlyReports() }
   }

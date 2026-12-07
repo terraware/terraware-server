@@ -4577,7 +4577,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
           refId = null,
       )
 
-      clock.instant = Instant.parse("2025-03-31T23:59:59Z")
+      clock.instant = Instant.parse("2025-03-29T23:59:59Z")
 
       deleteProjectAcceleratorDetails(projectId)
       store.updateProjectReportConfig(
@@ -4591,10 +4591,10 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
 
       assertTableEmpty(REPORTS)
 
-      val q2Time = Instant.parse("2025-04-01T00:00:00Z")
-      val q3Time = Instant.parse("2025-07-01T00:00:00Z")
+      val q2Time = Instant.parse("2025-03-30T00:00:00Z")
+      val q3Time = Instant.parse("2025-06-30T00:00:00Z")
       val q4Time = Instant.parse("2025-10-01T00:00:00Z")
-      val q1Time = Instant.parse("2026-01-01T00:00:00Z")
+      val q1Time = Instant.parse("2025-12-30T00:00:00Z")
       listOf(q2Time, q3Time, q4Time, q1Time).forEach { quarterTime ->
         clock.instant = quarterTime
         systemUser.run { store.generateQuarterlyReports() }
@@ -4776,7 +4776,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     fun `updates the dates of the first and last report`() {
       // In this scenario, a user adjusts the reporting period minimally, so no new reports are
       // required, and no existing reports need to be archived
-      val q2Time = Instant.parse("2025-04-01T00:00:00Z")
+      val q2Time = Instant.parse("2025-03-30T00:00:00Z")
       val q3Time = Instant.parse("2025-07-01T00:00:00Z")
       val q4Time = Instant.parse("2025-10-01T00:00:00Z")
       clock.instant = q2Time
