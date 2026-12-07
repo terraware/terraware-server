@@ -1917,7 +1917,8 @@ class NotificationService(
             .toSet() - actorId
     if (contactIds.isEmpty()) return
 
-    val recipients = userStore.fetchManyById(contactIds)
+    val recipients =
+        userStore.fetchManyById(contactIds).filter { it.canReadProjectIndicators(projectId) }
     dispatchApp(recipients, appContent, appOrgId = null)
     dispatchEmail(recipients, emailContent, requireOptIn = true)
   }

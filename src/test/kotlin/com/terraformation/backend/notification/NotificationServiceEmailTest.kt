@@ -1975,6 +1975,8 @@ internal class NotificationServiceEmailTest {
   fun `partner indicator added email respects accelerator notification opt out`() {
     val optedOutId = UserId(1234)
     val optedOut = userForEmail("opted-out@example.com", optedOutId)
+    every { tfContactUser1.canReadProjectIndicators(project.id) } returns true
+    every { optedOut.canReadProjectIndicators(project.id) } returns true
     every { projectStore.fetchInternalUsers(project.id) } returns
         listOf(
             ProjectInternalUsersRow(project.id, tfContactUserId1, ProjectInternalRole.ProjectLead),
@@ -2006,6 +2008,7 @@ internal class NotificationServiceEmailTest {
 
   @Test
   fun `partner indicator edit email lists short changes and hides multiline content`() {
+    every { tfContactUser1.canReadProjectIndicators(project.id) } returns true
     every { projectStore.fetchInternalUsers(project.id) } returns
         listOf(
             ProjectInternalUsersRow(project.id, tfContactUserId1, ProjectInternalRole.ProjectLead)
@@ -2034,13 +2037,16 @@ internal class NotificationServiceEmailTest {
   @Test
   fun `partner report settings email includes changes and respects opt out`() {
     val optedOutId = UserId(1234)
+    val optedOut = userForEmail("opted-out@example.com", optedOutId)
+    every { tfContactUser1.canReadProjectIndicators(project.id) } returns true
+    every { optedOut.canReadProjectIndicators(project.id) } returns true
     every { projectStore.fetchInternalUsers(project.id) } returns
         listOf(
             ProjectInternalUsersRow(project.id, tfContactUserId1, ProjectInternalRole.ProjectLead),
             ProjectInternalUsersRow(project.id, optedOutId, ProjectInternalRole.RestorationLead),
         )
     every { userStore.fetchManyById(setOf(tfContactUserId1, optedOutId)) } returns
-        listOf(tfContactUser1, userForEmail("opted-out@example.com", optedOutId))
+        listOf(tfContactUser1, optedOut)
     every {
       emailNotificationSettingsStore.isOptedIn(
           optedOutId,
