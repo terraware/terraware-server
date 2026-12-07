@@ -1128,12 +1128,10 @@ class ReportStore(
       config: ExistingProjectReportConfigModel,
   ) {
     val existingReports = reportsDao.fetchByConfigId(config.id).sortedBy { it.startDate }
-    val quarterStarts = quarterStartsToGenerate()
-    val newReportRows =
-        (existingReports.map { getStartOfReportingPeriod(it.startDate!!) } + quarterStarts)
-            .distinct()
-            .sorted()
-            .mapNotNull { createReportRow(config, it) }
+    val quarterStarts =
+        existingReports.map { getStartOfReportingPeriod(it.startDate!!) } +
+            quarterStartsToGenerate()
+    val newReportRows = quarterStarts.distinct().sorted().mapNotNull { createReportRow(config, it) }
 
     if (existingReports.isEmpty()) {
       reportsDao.insert(newReportRows)
@@ -1256,9 +1254,7 @@ class ReportStore(
     reportRowsToAdd.addAll(desiredReportIterator.asSequence())
 
     dslContext.transaction { _ ->
-      reportsDao.insert(
-          reportRowsToAdd.filter { getStartOfReportingPeriod(it.startDate!!) in quarterStarts }
-      )
+      reportsDao.insert(reportRowsToAdd)
       reportsDao.update(reportRowsToUpdate)
     }
   }

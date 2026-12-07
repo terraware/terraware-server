@@ -4868,6 +4868,60 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     }
 
     @Test
+    fun `replaces a past report when its new dates do not overlap within the same quarter`() {
+      val configId =
+          insertProjectReportConfig(
+              projectId = projectId,
+              reportingStartDate = LocalDate.of(2025, Month.APRIL, 1),
+              reportingEndDate = LocalDate.of(2025, Month.APRIL, 30),
+          )
+      insertReport(
+          configId = configId,
+          projectId = projectId,
+          quarter = ReportQuarter.Q2,
+          status = ReportStatus.Submitted,
+          startDate = LocalDate.of(2025, Month.APRIL, 1),
+          endDate = LocalDate.of(2025, Month.APRIL, 30),
+      )
+      val oldReport = dslContext.fetch(REPORTS).single()
+      clock.instant = Instant.parse("2025-07-15T12:00:00Z")
+      val newStartDate = LocalDate.of(2025, Month.MAY, 1)
+      val newEndDate = LocalDate.of(2025, Month.MAY, 31)
+
+      store.updateProjectReportConfig(
+          configId = configId,
+          reportingStartDate = newStartDate,
+          reportingEndDate = newEndDate,
+          logframeUrl = null,
+      )
+
+      oldReport.statusId = ReportStatus.NotNeeded
+      oldReport.modifiedBy = systemUser.userId
+      oldReport.modifiedTime = clock.instant
+      oldReport.submittedBy = null
+      oldReport.submittedTime = null
+      assertTableEquals(
+          oldReport,
+          where = REPORTS.STATUS_ID.eq(ReportStatus.NotNeeded),
+      )
+      assertTableEquals(
+          ReportsRecord(
+              configId = configId,
+              createdBy = systemUser.userId,
+              createdTime = clock.instant,
+              endDate = newEndDate,
+              modifiedBy = systemUser.userId,
+              modifiedTime = clock.instant,
+              projectId = projectId,
+              reportQuarterId = ReportQuarter.Q2,
+              startDate = newStartDate,
+              statusId = ReportStatus.NotSubmitted,
+          ),
+          where = REPORTS.STATUS_ID.ne(ReportStatus.NotNeeded),
+      )
+    }
+
+    @Test
     fun `archives reports outside of date range, and creates reports for new date range`() {
       val configId =
           insertProjectReportConfig(
