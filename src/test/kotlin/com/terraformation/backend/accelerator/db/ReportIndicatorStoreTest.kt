@@ -689,7 +689,12 @@ class ReportIndicatorStoreTest : DatabaseTest(), RunsAsDatabaseUser {
 
         if (orgAdmin) {
           eventPublisher.assertEventPublished(
-              PartnerProjectIndicatorAddedEvent(user.fullName ?: user.email, model.name, projectId)
+              PartnerProjectIndicatorAddedEvent(
+                  user.fullName ?: user.email,
+                  model.name,
+                  projectId,
+                  user.userId,
+              )
           )
         } else {
           eventPublisher.assertNoEventsPublished("Accelerator admin is also an organization admin")
@@ -1168,6 +1173,7 @@ class ReportIndicatorStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               listOf(ReportingChange(ReportingField.Definition)),
               "Custom",
               partner,
+              user.userId,
           )
       )
       store.updateCommonIndicatorForProject(partner, common, commonModel.copy(refId = "new"))
@@ -1177,6 +1183,7 @@ class ReportIndicatorStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               listOf(ReportingChange(ReportingField.RefId, commonModel.refId, "new")),
               "Common",
               partner,
+              user.userId,
           )
       )
       store.updateAutoCalculatedIndicatorForProject(
@@ -1193,6 +1200,7 @@ class ReportIndicatorStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               listOf(ReportingChange(ReportingField.Notes)),
               auto.jsonValue,
               partner,
+              user.userId,
           )
       )
     }

@@ -4728,6 +4728,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   ReportingChange(ReportingField.LogframeUrl, previousUrl, null),
               ),
               projectId,
+              user.userId,
           )
       )
       eventPublisher.clear()
@@ -4743,6 +4744,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   ReportingChange(ReportingField.LogframeUrl, null, url),
               ),
               projectId,
+              user.userId,
           )
       )
 
