@@ -1254,6 +1254,7 @@ class NotificationService(
         event.actorId,
         NotificationType.PartnerProjectIndicatorUpdated,
         event.changes,
+        TerrawareUser::canReadProjectIndicators,
     ) { projectName ->
       messages.partnerProjectIndicatorUpdated(event.actorName, event.indicatorName, projectName)
     }
@@ -1266,6 +1267,7 @@ class NotificationService(
         event.actorId,
         NotificationType.PartnerReportSettingsUpdated,
         event.changes,
+        TerrawareUser::canReadProjectReportConfigs,
     ) { projectName ->
       messages.partnerReportSettingsUpdated(event.actorName, projectName)
     }
@@ -1276,6 +1278,7 @@ class NotificationService(
       actorId: UserId,
       type: NotificationType,
       changes: List<ReportingChange>,
+      canRead: (TerrawareUser, ProjectId) -> Boolean,
       message: (String) -> NotificationMessage,
   ) {
     systemUser.run {
@@ -1292,6 +1295,7 @@ class NotificationService(
               renderChanges = { changes.map(messages::reportingChange) },
               renderMessage = renderMessage,
           ),
+          canRead,
       )
     }
   }
@@ -1908,6 +1912,7 @@ class NotificationService(
       actorId: UserId,
       appContent: AppContent,
       emailContent: EmailTemplateModel,
+      canRead: (TerrawareUser, ProjectId) -> Boolean = TerrawareUser::canReadProjectIndicators,
   ) {
     val contactIds =
         projectStore
@@ -1917,8 +1922,7 @@ class NotificationService(
             .toSet() - actorId
     if (contactIds.isEmpty()) return
 
-    val recipients =
-        userStore.fetchManyById(contactIds).filter { it.canReadProjectIndicators(projectId) }
+    val recipients = userStore.fetchManyById(contactIds).filter { canRead(it, projectId) }
     dispatchApp(recipients, appContent, appOrgId = null)
     dispatchEmail(recipients, emailContent, requireOptIn = true)
   }

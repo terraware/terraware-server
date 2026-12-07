@@ -1060,15 +1060,16 @@ internal class NotificationServiceAppTest : DatabaseTest(), RunsAsUser {
             title = "Report Settings updated for Mangrove Restoration",
             body = "Avery updated their report settings.",
         )
-    testMultipleEventNotifications(
+    val settingsEvent =
         PartnerReportSettingsUpdatedEvent(
             "Avery",
             listOf(ReportingChange(ReportingField.LogframeUrl, null, "https://example.com")),
             projectId,
             actorId,
-        ),
-        listOf(settings),
-    )
+        )
+    testMultipleEventNotifications(settingsEvent, emptyList())
+    insertUserGlobalRole(contactId, GlobalRole.ReadOnly)
+    testMultipleEventNotifications(settingsEvent, listOf(settings))
   }
 
   @Test
