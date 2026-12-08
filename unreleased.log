@@ -1,3 +1,5 @@
+bed1a423 SW-9476 Add target planning methods to project report configs (#5597)
+5cf5d36d SW-9477 Generate project reports as each quarter starts (#5596)
 aad64f7b SW-9440 Share an operation ID across plot settings events (#5593)
 63e3f4c4 SW-9440 Log site default plot precision changes (#5592)
 7a278ba8 Target Java 27 JVM (#5603)
