@@ -16,6 +16,7 @@ import com.terraformation.backend.db.tracking.ObservationType
 import com.terraformation.backend.db.tracking.PlantingSiteId
 import com.terraformation.backend.db.tracking.RecordedPlantStatus
 import com.terraformation.backend.i18n.FormattingResourceBundleModel
+import com.terraformation.backend.i18n.NotificationMessage
 import com.terraformation.backend.i18n.currentLocale
 import com.terraformation.backend.i18n.observationStringsPrefix
 import com.terraformation.backend.tracking.event.ObservationPlotsUnderallocatedEvent
@@ -685,6 +686,25 @@ class PartnerProjectIndicatorAdded(
 ) : EmailTemplateModel(config) {
   override val templateDir: String
     get() = "acceleratorReport/indicatorAdded"
+
+  override val emailNotificationCategories: Set<EmailNotificationCategory>
+    get() = setOf(EmailNotificationCategory.Accelerator)
+}
+
+class PartnerReportingUpdated(
+    config: TerrawareServerConfig,
+    val indicatorsUrl: String,
+    private val renderChanges: () -> List<String>,
+    private val renderMessage: () -> NotificationMessage,
+) : EmailTemplateModel(config) {
+  val changes
+    get() = renderChanges()
+
+  val message
+    get() = renderMessage()
+
+  override val templateDir: String
+    get() = "acceleratorReport/updated"
 
   override val emailNotificationCategories: Set<EmailNotificationCategory>
     get() = setOf(EmailNotificationCategory.Accelerator)

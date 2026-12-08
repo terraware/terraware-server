@@ -1,0 +1,26 @@
+package com.terraformation.backend.accelerator.model
+
+enum class ReportingField(val labelKey: String, val multiline: Boolean = false) {
+  Active("active"),
+  Category("category"),
+  Cumulative("cumulative"),
+  Decimal("decimal"),
+  Definition("definition", multiline = true),
+  Frequency("frequency"),
+  Level("level"),
+  Notes("notes", multiline = true),
+  PrimaryDataSource("primaryDataSource"),
+  RefId("refId"),
+  Unit("unit"),
+  ;
+
+  fun change(from: Any?, to: Any?): ReportingChange? =
+      if (from == to) null
+      else if (multiline) ReportingChange(this) else ReportingChange(this, from, to)
+}
+
+data class ReportingChange(
+    val field: ReportingField,
+    val from: Any? = null,
+    val to: Any? = null,
+)
