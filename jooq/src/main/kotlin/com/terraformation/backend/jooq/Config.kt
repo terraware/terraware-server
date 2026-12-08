@@ -534,6 +534,7 @@ val ID_WRAPPERS =
                 ),
                 IdWrapper("InternalTagId", listOf("internal_tags\\.id", ".*\\.internal_tag_id")),
                 IdWrapper("NotificationId", listOf("notifications\\.id", ".*\\.notification_id")),
+                IdWrapper("OperationId", listOf(".*\\.operation_id")),
                 IdWrapper("OrganizationId", listOf("organizations\\.id", ".*\\.organization_id")),
                 IdWrapper("ProjectId", listOf("projects\\.id", ".*\\.project_id")),
                 IdWrapper("RestoreCredentialId", listOf("restore_credentials\\.id")),
