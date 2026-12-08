@@ -44,6 +44,7 @@ import com.terraformation.backend.db.accelerator.ReportId
 import com.terraformation.backend.db.accelerator.ReportIndicatorStatus
 import com.terraformation.backend.db.accelerator.ReportQuarter
 import com.terraformation.backend.db.accelerator.ReportStatus
+import com.terraformation.backend.db.accelerator.ReportTargetPlanningMethod
 import com.terraformation.backend.db.accelerator.tables.records.AutoCalculatedIndicatorTargetsRecord
 import com.terraformation.backend.db.accelerator.tables.records.CommonIndicatorTargetsRecord
 import com.terraformation.backend.db.accelerator.tables.records.ProjectAcceleratorDetailsRecord
@@ -2888,7 +2889,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     }
 
     @Test
-    fun `returns earliest and latest report config years`() {
+    fun `returns configured report years through the current year when there is no end date`() {
       insertProjectReportConfig(
           reportingStartDate = LocalDate.of(2024, 1, 1),
           reportingEndDate = LocalDate.of(2028, 12, 1),
@@ -2896,6 +2897,53 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       assertEquals(
           2024 to 2028,
           store.fetchProjectReportYears(projectId),
+          "Reporting years with a configured end date",
+      )
+
+      clock.instant = Instant.parse("2029-10-01T00:00:00Z")
+      store.updateProjectReportConfig(
+          projectId = projectId,
+          logframeUrl = null,
+          reportingEndDate = null,
+          reportingStartDate = LocalDate.of(2024, 1, 1),
+          targetPlanningMethod = ReportTargetPlanningMethod.YearByYear,
+      )
+      val config = store.fetchProjectReportConfigs(projectId).single()
+
+      assertNull(config.reportingEndDate, "Reporting end date for Year by Year planning")
+      assertEquals(
+          ReportTargetPlanningMethod.YearByYear,
+          config.targetPlanningMethod,
+          "Saved target planning method",
+      )
+      assertEquals(
+          2024 to 2029,
+          store.fetchProjectReportYears(projectId),
+          "Open-ended reporting years",
+      )
+
+      clock.instant = Instant.parse("2030-01-01T00:00:00Z")
+      systemUser.run { store.generateQuarterlyReports() }
+
+      assertEquals(
+          2024 to 2030,
+          store.fetchProjectReportYears(projectId),
+          "Open-ended reporting years after entering a new year",
+      )
+      assertTableEquals(
+          ReportsRecord(
+              configId = config.id,
+              createdBy = systemUser.userId,
+              createdTime = clock.instant,
+              endDate = LocalDate.of(2030, 3, 31),
+              modifiedBy = systemUser.userId,
+              modifiedTime = clock.instant,
+              projectId = projectId,
+              reportQuarterId = ReportQuarter.Q1,
+              startDate = LocalDate.of(2030, 1, 1),
+              statusId = ReportStatus.NotSubmitted,
+          ),
+          where = REPORTS.START_DATE.ge(LocalDate.of(2030, 1, 1)),
       )
     }
 
@@ -4434,6 +4482,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               reportingStartDate = LocalDate.of(2025, Month.JANUARY, 7),
               reportingEndDate = LocalDate.of(2031, Month.MAY, 9),
               logframeUrl = null,
+              targetPlanningMethod = ReportTargetPlanningMethod.EndDate,
           )
 
       val otherProjectConfigModel =
@@ -4443,6 +4492,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               reportingStartDate = LocalDate.of(2031, Month.JANUARY, 18),
               reportingEndDate = LocalDate.of(2039, Month.MAY, 31),
               logframeUrl = URI("https://terraware.io/logframe"),
+              targetPlanningMethod = ReportTargetPlanningMethod.EndDate,
           )
 
       assertSetEquals(
@@ -4471,16 +4521,29 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       val url = URI("https://example.com")
 
       assertThrows<IllegalArgumentException> {
-        store.updateProjectReportConfig(projectId, startDate, endDate, url)
+        store.updateProjectReportConfig(
+            projectId,
+            startDate,
+            endDate,
+            url,
+            ReportTargetPlanningMethod.EndDate,
+        )
       }
       assertTableEmpty(PROJECT_REPORT_CONFIGS)
 
-      store.updateProjectReportConfig(projectId, startDate, endDate, URI(""))
+      store.updateProjectReportConfig(
+          projectId,
+          startDate,
+          endDate,
+          URI(""),
+          ReportTargetPlanningMethod.EndDate,
+      )
       assertTableEquals(
           ProjectReportConfigsRecord(
               projectId = projectId,
               reportingStartDate = startDate,
               reportingEndDate = endDate,
+              targetPlanningMethodId = ReportTargetPlanningMethod.EndDate,
           )
       )
       assertTableEmpty(PROJECT_ACCELERATOR_DETAILS)
@@ -4491,7 +4554,13 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
           .where(PROJECTS.ID.eq(projectId))
           .execute()
       assertThrows<IllegalArgumentException> {
-        store.updateProjectReportConfig(projectId, startDate, endDate, url)
+        store.updateProjectReportConfig(
+            projectId,
+            startDate,
+            endDate,
+            url,
+            ReportTargetPlanningMethod.EndDate,
+        )
       }
 
       insertProjectAcceleratorDetails(
@@ -4500,12 +4569,19 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
           logframeUrl = url,
       )
       val newEndDate = endDate.plusDays(1)
-      store.updateProjectReportConfig(projectId, startDate, newEndDate, url)
+      store.updateProjectReportConfig(
+          projectId,
+          startDate,
+          newEndDate,
+          url,
+          ReportTargetPlanningMethod.EndDate,
+      )
       assertTableEquals(
           ProjectReportConfigsRecord(
               projectId = projectId,
               reportingStartDate = startDate,
               reportingEndDate = newEndDate,
+              targetPlanningMethodId = ReportTargetPlanningMethod.EndDate,
           )
       )
       assertTableEquals(
@@ -4521,11 +4597,29 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
           .set(PROJECTS.PHASE_ID, AcceleratorPhase.Application)
           .where(PROJECTS.ID.eq(projectId))
           .execute()
-      store.updateProjectReportConfig(projectId, startDate, newEndDate, url)
+      store.updateProjectReportConfig(
+          projectId,
+          startDate,
+          newEndDate,
+          url,
+          ReportTargetPlanningMethod.EndDate,
+      )
       assertThrows<IllegalArgumentException> {
-        store.updateProjectReportConfig(projectId, startDate, endDate, URI("https://example.org"))
+        store.updateProjectReportConfig(
+            projectId,
+            startDate,
+            endDate,
+            URI("https://example.org"),
+            ReportTargetPlanningMethod.EndDate,
+        )
       }
-      store.updateProjectReportConfig(projectId, startDate, endDate, null)
+      store.updateProjectReportConfig(
+          projectId,
+          startDate,
+          endDate,
+          null,
+          ReportTargetPlanningMethod.EndDate,
+      )
       assertTableEquals(
           ProjectAcceleratorDetailsRecord(projectId = projectId, dealName = "Existing deal")
       )
@@ -4542,6 +4636,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
             reportingStartDate = LocalDate.of(2025, Month.MAY, 5),
             reportingEndDate = LocalDate.of(2028, Month.MARCH, 2),
             logframeUrl = null,
+            targetPlanningMethod = ReportTargetPlanningMethod.EndDate,
         )
       }
     }
@@ -4585,6 +4680,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
           reportingStartDate = LocalDate.of(2025, Month.MAY, 5),
           reportingEndDate = LocalDate.of(2026, Month.MARCH, 29),
           logframeUrl = URI("https://example.com"),
+          targetPlanningMethod = ReportTargetPlanningMethod.EndDate,
       )
 
       val configId = projectReportConfigsDao.fetchByProjectId(projectId).single().id
@@ -4607,6 +4703,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               projectId = projectId,
               reportingStartDate = LocalDate.of(2025, Month.MAY, 5),
               reportingEndDate = LocalDate.of(2026, Month.MARCH, 29),
+              targetPlanningMethodId = ReportTargetPlanningMethod.EndDate,
           ),
           "Project report config tables",
       )
@@ -4713,21 +4810,48 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
   @Nested
   inner class UpdateProjectReportConfig {
     @Test
-    fun `limits reporting dates to 100 years apart`() {
+    fun `requires an end date for End Date planning and limits it to 100 years after start`() {
       val startDate = LocalDate.of(2024, Month.FEBRUARY, 29)
       val maxEndDate = LocalDate.of(2124, Month.FEBRUARY, 29)
       val invalidEndDate = maxEndDate.plusDays(1)
 
       assertThrows<IllegalArgumentException> {
-        store.updateProjectReportConfig(projectId, startDate, invalidEndDate, null)
+        store.updateProjectReportConfig(
+            projectId,
+            startDate,
+            null,
+            null,
+            ReportTargetPlanningMethod.EndDate,
+        )
+      }
+      assertThrows<IllegalArgumentException> {
+        store.updateProjectReportConfig(
+            projectId,
+            startDate,
+            invalidEndDate,
+            null,
+            ReportTargetPlanningMethod.EndDate,
+        )
       }
       assertTableEmpty(PROJECT_REPORT_CONFIGS)
 
-      store.updateProjectReportConfig(projectId, startDate, maxEndDate, null)
+      store.updateProjectReportConfig(
+          projectId,
+          startDate,
+          maxEndDate,
+          null,
+          ReportTargetPlanningMethod.EndDate,
+      )
       val configId = store.fetchProjectReportConfigs(projectId).single().id
 
       assertThrows<IllegalArgumentException> {
-        store.updateProjectReportConfig(configId, startDate, invalidEndDate, null)
+        store.updateProjectReportConfig(
+            configId,
+            startDate,
+            invalidEndDate,
+            null,
+            ReportTargetPlanningMethod.EndDate,
+        )
       }
       assertTableEquals(
           ProjectReportConfigsRecord(
@@ -4735,6 +4859,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               projectId = projectId,
               reportingStartDate = startDate,
               reportingEndDate = maxEndDate,
+              targetPlanningMethodId = ReportTargetPlanningMethod.EndDate,
           )
       )
     }
@@ -4751,6 +4876,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
             reportingStartDate = LocalDate.of(2025, Month.MAY, 5),
             reportingEndDate = LocalDate.of(2026, Month.MARCH, 29),
             logframeUrl = null,
+            targetPlanningMethod = ReportTargetPlanningMethod.EndDate,
         )
       }
 
@@ -4767,6 +4893,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               reportingStartDate = LocalDate.of(2025, Month.MAY, 5),
               reportingEndDate = LocalDate.of(2026, Month.MARCH, 29),
               logframeUrl = null,
+              targetPlanningMethod = ReportTargetPlanningMethod.EndDate,
           )
         }
       }
@@ -4786,6 +4913,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
           reportingStartDate = LocalDate.of(2025, Month.MAY, 5),
           reportingEndDate = LocalDate.of(2026, Month.MARCH, 29),
           logframeUrl = null,
+          targetPlanningMethod = ReportTargetPlanningMethod.EndDate,
       )
       val configId = projectReportConfigsDao.fetchByProjectId(projectId).single().id!!
 
@@ -4799,6 +4927,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
           reportingStartDate = LocalDate.of(2025, Month.APRIL, 4),
           reportingEndDate = LocalDate.of(2026, Month.FEBRUARY, 28),
           logframeUrl = null,
+          targetPlanningMethod = ReportTargetPlanningMethod.EndDate,
       )
 
       assertTableEquals(
@@ -4808,6 +4937,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   projectId = projectId,
                   reportingStartDate = LocalDate.of(2025, Month.APRIL, 4),
                   reportingEndDate = LocalDate.of(2026, Month.FEBRUARY, 28),
+                  targetPlanningMethodId = ReportTargetPlanningMethod.EndDate,
               ),
           ),
           "Project report config tables",
@@ -4894,6 +5024,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
           reportingStartDate = newStartDate,
           reportingEndDate = newEndDate,
           logframeUrl = null,
+          targetPlanningMethod = ReportTargetPlanningMethod.EndDate,
       )
 
       oldReport.statusId = ReportStatus.NotNeeded
@@ -4984,6 +5115,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
           reportingStartDate = LocalDate.of(2021, Month.FEBRUARY, 14),
           reportingEndDate = LocalDate.of(2021, Month.DECEMBER, 27),
           logframeUrl = null,
+          targetPlanningMethod = ReportTargetPlanningMethod.EndDate,
       )
 
       val allReports = dslContext.fetch(REPORTS, REPORTS.CONFIG_ID.eq(configId))
@@ -4995,6 +5127,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               projectId = projectId,
               reportingStartDate = LocalDate.of(2021, Month.FEBRUARY, 14),
               reportingEndDate = LocalDate.of(2021, Month.DECEMBER, 27),
+              targetPlanningMethodId = ReportTargetPlanningMethod.EndDate,
           ),
           "Project report config tables",
       )
@@ -5091,6 +5224,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
           reportingStartDate = startDate,
           reportingEndDate = endDate,
           logframeUrl = null,
+          targetPlanningMethod = ReportTargetPlanningMethod.EndDate,
       )
       val configId = projectReportConfigsDao.fetchByProjectId(projectId).single().id!!
 
@@ -5104,6 +5238,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
             reportingStartDate = LocalDate.of(2023, Month.MARCH, 13),
             reportingEndDate = LocalDate.of(2023, Month.JULY, 9),
             logframeUrl = URI("https://example.com/new"),
+            targetPlanningMethod = ReportTargetPlanningMethod.EndDate,
         )
       }
 
@@ -5208,6 +5343,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
           reportingStartDate = LocalDate.of(2044, Month.MARCH, 13),
           reportingEndDate = LocalDate.of(2048, Month.JULY, 9),
           logframeUrl = URI("https://example.com/new"),
+          targetPlanningMethod = ReportTargetPlanningMethod.EndDate,
       )
 
       assertTableEquals(
@@ -5216,6 +5352,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               projectId = projectId,
               reportingStartDate = LocalDate.of(2044, Month.MARCH, 13),
               reportingEndDate = LocalDate.of(2048, Month.JULY, 9),
+              targetPlanningMethodId = ReportTargetPlanningMethod.EndDate,
           ),
           "Project report config table",
       )

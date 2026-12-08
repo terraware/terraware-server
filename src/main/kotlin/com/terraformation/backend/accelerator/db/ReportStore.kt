@@ -39,6 +39,7 @@ import com.terraformation.backend.db.accelerator.ReportIdConverter
 import com.terraformation.backend.db.accelerator.ReportIndicatorStatusConverter
 import com.terraformation.backend.db.accelerator.ReportQuarter
 import com.terraformation.backend.db.accelerator.ReportStatus
+import com.terraformation.backend.db.accelerator.ReportTargetPlanningMethod
 import com.terraformation.backend.db.accelerator.tables.daos.ReportsDao
 import com.terraformation.backend.db.accelerator.tables.pojos.ReportsRow
 import com.terraformation.backend.db.accelerator.tables.records.ReportAutoCalculatedIndicatorsRecord
@@ -194,7 +195,8 @@ class ReportStore(
 
     return with(PROJECT_REPORT_CONFIGS) {
       val startYearField = DSL.year(DSL.min(REPORTING_START_DATE))
-      val endYearField = DSL.year(DSL.max(REPORTING_END_DATE))
+      val openEndedThrough = DSL.greatest(REPORTING_START_DATE, DSL.value(currentQuarterStart()))
+      val endYearField = DSL.year(DSL.max(DSL.coalesce(REPORTING_END_DATE, openEndedThrough)))
 
       dslContext
           .select(startYearField, endYearField)
@@ -365,7 +367,8 @@ class ReportStore(
   private fun insertProjectReportConfig(
       projectId: ProjectId,
       reportingStartDate: LocalDate,
-      reportingEndDate: LocalDate,
+      reportingEndDate: LocalDate?,
+      targetPlanningMethod: ReportTargetPlanningMethod,
   ) {
     val configId =
         with(PROJECT_REPORT_CONFIGS) {
@@ -374,6 +377,7 @@ class ReportStore(
               .set(PROJECT_ID, projectId)
               .set(REPORTING_START_DATE, reportingStartDate)
               .set(REPORTING_END_DATE, reportingEndDate)
+              .set(TARGET_PLANNING_METHOD_ID, targetPlanningMethod)
               .returning(ID.asNonNullable())
               .fetchOne(ID.asNonNullable())
               ?: throw IllegalStateException("Failed to insert project report config.")
@@ -406,6 +410,7 @@ class ReportStore(
             reportingStartDate = reportingStartDate,
             reportingEndDate = reportingEndDate,
             logframeUrl = null,
+            targetPlanningMethod = targetPlanningMethod,
         )
     reportsDao.insert(quarterStartsToGenerate().mapNotNull { createReportRow(config, it) })
   }
@@ -413,11 +418,12 @@ class ReportStore(
   fun updateProjectReportConfig(
       projectId: ProjectId,
       reportingStartDate: LocalDate,
-      reportingEndDate: LocalDate,
+      reportingEndDate: LocalDate?,
       logframeUrl: URI?,
+      targetPlanningMethod: ReportTargetPlanningMethod,
   ) {
     requirePermissions { manageProjectReportConfigs(projectId) }
-    validateReportingRange(reportingStartDate, reportingEndDate)
+    validateReportingRange(reportingStartDate, reportingEndDate, targetPlanningMethod)
 
     dslContext.transaction { _ ->
       dslContext
@@ -429,13 +435,19 @@ class ReportStore(
 
       updateProjectLogframeUrl(projectId, logframeUrl)
       val updated =
-          updateConfigDatesByCondition(
+          updateConfigByCondition(
               PROJECT_REPORT_CONFIGS.PROJECT_ID.eq(projectId),
               reportingStartDate,
               reportingEndDate,
+              targetPlanningMethod,
           )
       if (updated == 0) {
-        insertProjectReportConfig(projectId, reportingStartDate, reportingEndDate)
+        insertProjectReportConfig(
+            projectId,
+            reportingStartDate,
+            reportingEndDate,
+            targetPlanningMethod,
+        )
       }
     }
   }
@@ -443,8 +455,9 @@ class ReportStore(
   fun updateProjectReportConfig(
       configId: ProjectReportConfigId,
       reportingStartDate: LocalDate,
-      reportingEndDate: LocalDate,
+      reportingEndDate: LocalDate?,
       logframeUrl: URI?,
+      targetPlanningMethod: ReportTargetPlanningMethod,
   ) {
     requirePermissions { manageProjectReportConfigs() }
     val projectId =
@@ -455,13 +468,14 @@ class ReportStore(
             .fetchOne(PROJECT_REPORT_CONFIGS.PROJECT_ID)
             ?: throw ReportConfigNotFoundException(configId)
 
-    validateReportingRange(reportingStartDate, reportingEndDate)
+    validateReportingRange(reportingStartDate, reportingEndDate, targetPlanningMethod)
     dslContext.transaction { _ ->
       updateProjectLogframeUrl(projectId, logframeUrl)
-      updateConfigDatesByCondition(
+      updateConfigByCondition(
           PROJECT_REPORT_CONFIGS.ID.eq(configId),
           reportingStartDate,
           reportingEndDate,
+          targetPlanningMethod,
       )
     }
   }
@@ -484,7 +498,9 @@ class ReportStore(
           with(PROJECT_REPORT_CONFIGS) {
             fetchConfigsByCondition(
                 REPORTING_START_DATE.le(lastQuarterEnd)
-                    .and(REPORTING_END_DATE.ge(quarterStarts.first())),
+                    .and(
+                        REPORTING_END_DATE.isNull.or(REPORTING_END_DATE.ge(quarterStarts.first()))
+                    ),
                 lockConfigs = true,
             )
           }
@@ -1083,7 +1099,8 @@ class ReportStore(
       quarterStart: LocalDate,
   ): ReportsRow? {
     val startDate = maxOf(quarterStart, config.reportingStartDate)
-    val endDate = minOf(quarterStart.plusMonths(3).minusDays(1), config.reportingEndDate)
+    val quarterEnd = quarterStart.plusMonths(3).minusDays(1)
+    val endDate = config.reportingEndDate?.let { minOf(quarterEnd, it) } ?: quarterEnd
     if (!endDate.isAfter(startDate)) {
       return null
     }
@@ -1110,18 +1127,27 @@ class ReportStore(
     )
   }
 
-  private fun validateReportingRange(startDate: LocalDate, endDate: LocalDate) {
-    if (!endDate.isAfter(startDate)) {
-      throw IllegalArgumentException("Reporting end date must be after reporting start date.")
+  private fun validateReportingRange(
+      startDate: LocalDate,
+      endDate: LocalDate?,
+      targetPlanningMethod: ReportTargetPlanningMethod,
+  ) {
+    if (endDate == null && targetPlanningMethod == ReportTargetPlanningMethod.EndDate) {
+      throw IllegalArgumentException("Reporting end date is required for End Date planning.")
     }
-    if (endDate.isAfter(startDate.plusYears(100))) {
-      throw IllegalArgumentException(
-          "Reporting end date cannot be more than 100 years after the start date."
-      )
+    if (endDate != null) {
+      if (!endDate.isAfter(startDate)) {
+        throw IllegalArgumentException("Reporting end date must be after reporting start date.")
+      }
+      if (endDate.isAfter(startDate.plusYears(100))) {
+        throw IllegalArgumentException(
+            "Reporting end date cannot be more than 100 years after the start date."
+        )
+      }
     }
     if (
         startDate == getStartOfReportingPeriod(startDate).plusMonths(3).minusDays(1) ||
-            endDate == getStartOfReportingPeriod(endDate)
+            (endDate != null && endDate == getStartOfReportingPeriod(endDate))
     ) {
       throw IllegalArgumentException("A reporting period must contain at least two days.")
     }
@@ -1366,10 +1392,11 @@ class ReportStore(
     }
   }
 
-  private fun updateConfigDatesByCondition(
+  private fun updateConfigByCondition(
       condition: Condition,
       startDate: LocalDate,
-      endDate: LocalDate,
+      endDate: LocalDate?,
+      targetPlanningMethod: ReportTargetPlanningMethod,
   ): Int = dslContext.transactionResult { _ ->
     val updated =
         with(PROJECT_REPORT_CONFIGS) {
@@ -1377,6 +1404,7 @@ class ReportStore(
               .update(this)
               .set(REPORTING_START_DATE, startDate)
               .set(REPORTING_END_DATE, endDate)
+              .set(TARGET_PLANNING_METHOD_ID, targetPlanningMethod)
               .where(condition)
               .execute()
         }
