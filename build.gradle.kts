@@ -304,7 +304,7 @@ sourceSets.test { java.srcDir("build/generated-test/kotlin") }
 
 java {
   toolchain { languageVersion = JavaLanguageVersion.of(27) }
-  targetCompatibility = JavaVersion.VERSION_26
+  targetCompatibility = JavaVersion.VERSION_27
 }
 
 node {
@@ -316,7 +316,7 @@ node {
 tasks.withType<KotlinCompile> {
   compilerOptions {
     // Kotlin and Java target compatibility must be the same.
-    jvmTarget = JvmTarget.JVM_26
+    jvmTarget = JvmTarget.JVM_27
     allWarningsAsErrors = true
     extraWarnings = true
 
