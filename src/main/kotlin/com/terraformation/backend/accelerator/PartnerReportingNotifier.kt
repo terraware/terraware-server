@@ -19,11 +19,17 @@ class PartnerReportingNotifier(
 
   fun indicatorAdded(projectId: ProjectId, indicatorName: String) {
     val user = currentUser()
-    if (user.globalRoles.any { it in acceleratorAdminRoles }) return
+    if (user.globalRoles.any { it in acceleratorAdminRoles }) {
+      return
+    }
 
     val organizationId = parentFetcher.getOrganizationId(projectId) ?: return
-    if (user.organizationRoles[organizationId] !in setOf(Role.Owner, Role.Admin)) return
-    if (!parentFetcher.isReportingPartner(projectId)) return
+    if (user.organizationRoles[organizationId] !in setOf(Role.Owner, Role.Admin)) {
+      return
+    }
+    if (!parentFetcher.isReportingPartner(projectId)) {
+      return
+    }
 
     try {
       eventPublisher.publishEvent(

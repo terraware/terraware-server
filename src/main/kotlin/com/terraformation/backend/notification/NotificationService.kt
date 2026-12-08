@@ -1862,7 +1862,9 @@ class NotificationService(
             .filter { it.projectInternalRoleId?.shouldBeTfContact() == true }
             .mapNotNull { it.userId }
             .toSet() - actorId
-    if (contactIds.isEmpty()) return
+    if (contactIds.isEmpty()) {
+      return
+    }
 
     val recipients =
         userStore.fetchManyById(contactIds).filter { it.canReadProjectIndicators(projectId) }
