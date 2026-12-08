@@ -31,28 +31,22 @@ class BiomassStoreCreateBiomassSpeciesTest : BaseBiomassStoreTest() {
     insertObservationBiomassDetails()
     val knownSpeciesId = insertSpecies(scientificName = "Known species")
 
-    createBiomassSpecies(knownSpeciesId, commonName = "Known common", isInvasive = true)
-    createBiomassSpecies(
-        null,
-        scientificName = "Other species",
-        commonName = "Other common",
-        isThreatened = true,
-    )
+    createBiomassSpecies(knownSpeciesId, isInvasive = true)
+    createBiomassSpecies(null, scientificName = "Other species", isThreatened = true)
 
     val records = dslContext.fetch(OBSERVATION_BIOMASS_SPECIES)
     val knownRecord = records.single { it.speciesId == knownSpeciesId }
     val otherRecord = records.single { it.scientificName == "Other species" }
     assertEquals(
         setOf(
-            listOf(knownSpeciesId, null, "Known common", true, false),
-            listOf(null, "Other species", "Other common", false, true),
+            listOf(knownSpeciesId, null, true, false),
+            listOf(null, "Other species", false, true),
         ),
         records
             .map {
               listOf(
                   it.speciesId,
                   it.scientificName,
-                  it.commonName,
                   it.isInvasive,
                   it.isThreatened,
               )
@@ -86,7 +80,6 @@ class BiomassStoreCreateBiomassSpeciesTest : BaseBiomassStoreTest() {
         listOf(
             BiomassSpeciesCreatedEvent(
                 biomassSpeciesId = knownRecord.id!!,
-                commonName = "Known common",
                 isInvasive = true,
                 isThreatened = false,
                 monitoringPlotId = inserted.monitoringPlotId,
@@ -108,7 +101,6 @@ class BiomassStoreCreateBiomassSpeciesTest : BaseBiomassStoreTest() {
             ),
             BiomassSpeciesCreatedEvent(
                 biomassSpeciesId = otherRecord.id!!,
-                commonName = "Other common",
                 isInvasive = false,
                 isThreatened = true,
                 monitoringPlotId = inserted.monitoringPlotId,
@@ -234,7 +226,6 @@ class BiomassStoreCreateBiomassSpeciesTest : BaseBiomassStoreTest() {
   private fun createBiomassSpecies(
       speciesId: SpeciesId?,
       scientificName: String? = null,
-      commonName: String? = null,
       isInvasive: Boolean = false,
       isThreatened: Boolean = false,
   ) =
@@ -243,7 +234,6 @@ class BiomassStoreCreateBiomassSpeciesTest : BaseBiomassStoreTest() {
           inserted.monitoringPlotId,
           speciesId,
           scientificName,
-          commonName,
           isInvasive,
           isThreatened,
       )

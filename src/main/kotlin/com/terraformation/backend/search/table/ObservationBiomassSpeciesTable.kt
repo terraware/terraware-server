@@ -60,7 +60,6 @@ class ObservationBiomassSpeciesTable(private val tables: SearchTables) : SearchT
 
   override val fields: List<SearchField> =
       listOf(
-          textField("commonName", OBSERVATION_BIOMASS_SPECIES.COMMON_NAME),
           booleanField("isInvasive", OBSERVATION_BIOMASS_SPECIES.IS_INVASIVE),
           booleanField("isThreatened", OBSERVATION_BIOMASS_SPECIES.IS_THREATENED),
           // Emulate the web app's coalescing of observation-level and org-level species names.

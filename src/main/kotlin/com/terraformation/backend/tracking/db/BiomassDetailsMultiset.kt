@@ -24,7 +24,6 @@ private fun biomassSpeciesMultisetWhere(condition: Condition) =
               DSL.select(
                       SPECIES_ID,
                       SCIENTIFIC_NAME,
-                      COMMON_NAME,
                       IS_INVASIVE,
                       IS_THREATENED,
                   )
@@ -36,7 +35,6 @@ private fun biomassSpeciesMultisetWhere(condition: Condition) =
             result
                 .map {
                   BiomassSpeciesModel(
-                      commonName = it[COMMON_NAME],
                       scientificName = it[SCIENTIFIC_NAME],
                       speciesId = it[SPECIES_ID],
                       isInvasive = it[IS_INVASIVE]!!,

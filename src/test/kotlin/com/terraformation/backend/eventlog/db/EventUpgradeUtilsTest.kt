@@ -723,7 +723,6 @@ class EventUpgradeUtilsTest : DatabaseTest(), RunsAsDatabaseUser {
       insertEvent(
           BiomassSpeciesCreatedEventV2(
               biomassSpeciesId = snapshotBiomassSpeciesId,
-              commonName = null,
               isInvasive = false,
               isThreatened = false,
               monitoringPlotId = inserted.monitoringPlotId,
@@ -775,7 +774,6 @@ class EventUpgradeUtilsTest : DatabaseTest(), RunsAsDatabaseUser {
       insertEvent(
           BiomassSpeciesCreatedEventV2(
               biomassSpeciesId = mergedBiomassSpeciesId,
-              commonName = null,
               isInvasive = false,
               isThreatened = false,
               monitoringPlotId = inserted.monitoringPlotId,

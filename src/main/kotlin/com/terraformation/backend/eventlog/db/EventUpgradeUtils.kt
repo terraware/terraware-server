@@ -76,7 +76,6 @@ class EventUpgradeUtils(
 
     return BiomassSpeciesCreatedEventV2(
         biomassSpeciesId = original.biomassSpeciesId,
-        commonName = original.commonName,
         isInvasive = original.isInvasive,
         isThreatened = original.isThreatened,
         monitoringPlotId = original.monitoringPlotId,

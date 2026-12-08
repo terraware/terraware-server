@@ -138,7 +138,6 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                     ),
                     BiomassSpeciesModel(
                         scientificName = "Other herbaceous species",
-                        commonName = "Common herb",
                         isInvasive = true,
                         isThreatened = false,
                     ),
@@ -154,7 +153,6 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                     ),
                     BiomassSpeciesModel(
                         scientificName = "Other tree species",
-                        commonName = "Common tree",
                         isInvasive = false,
                         isThreatened = false,
                     ),
@@ -298,7 +296,6 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                 id = biomassHerbaceousSpeciesId3,
                 observationId = observationId,
                 scientificName = "Other herbaceous species",
-                commonName = "Common herb",
                 isInvasive = true,
                 isThreatened = false,
             ),
@@ -320,7 +317,6 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                 id = biomassTreeSpeciesId3,
                 observationId = observationId,
                 scientificName = "Other tree species",
-                commonName = "Common tree",
                 isInvasive = false,
                 isThreatened = false,
             ),
@@ -334,7 +330,6 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
             .map { record ->
               BiomassSpeciesCreatedEvent(
                   biomassSpeciesId = record.id!!,
-                  commonName = record.commonName,
                   isInvasive = record.isInvasive!!,
                   isThreatened = record.isThreatened!!,
                   monitoringPlotId = plotId,
@@ -634,7 +629,6 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
             species =
                 setOf(
                     BiomassSpeciesModel(
-                        commonName = "Original common name",
                         isInvasive = true,
                         isThreatened = true,
                         scientificName = "Shared species",
@@ -656,7 +650,6 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
             species =
                 setOf(
                     BiomassSpeciesModel(
-                        commonName = "Changed common name",
                         isInvasive = false,
                         isThreatened = false,
                         scientificName = "Shared species",

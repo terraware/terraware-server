@@ -213,7 +213,6 @@ class BiomassStore(
           val record =
               ObservationBiomassSpeciesRecord(
                       observationId = observationId,
-                      commonName = speciesModel.commonName,
                       isInvasive = speciesModel.isInvasive,
                       isThreatened = speciesModel.isThreatened,
                       scientificName = speciesModel.scientificName,
@@ -226,7 +225,6 @@ class BiomassStore(
           eventPublisher.publishEvent(
               BiomassSpeciesCreatedEvent(
                   biomassSpeciesId = record.id!!,
-                  commonName = speciesModel.commonName,
                   isInvasive = speciesModel.isInvasive,
                   isThreatened = speciesModel.isThreatened,
                   monitoringPlotId = plotId,
@@ -855,7 +853,6 @@ class BiomassStore(
       monitoringPlotId: MonitoringPlotId,
       speciesId: SpeciesId?,
       scientificName: String?,
-      commonName: String?,
       isInvasive: Boolean,
       isThreatened: Boolean,
   ) {
@@ -890,7 +887,6 @@ class BiomassStore(
                 monitoringPlotId,
                 speciesId,
                 scientificName,
-                commonName,
                 isInvasive,
                 isThreatened,
                 organizationId = organizationId,
@@ -1699,7 +1695,6 @@ class BiomassStore(
         monitoringPlotId,
         speciesId,
         scientificName,
-        commonName = null,
         isInvasive = false,
         isThreatened = false,
         organizationId = organizationId,
@@ -1711,14 +1706,12 @@ class BiomassStore(
       monitoringPlotId: MonitoringPlotId,
       speciesId: SpeciesId?,
       scientificName: String?,
-      commonName: String?,
       isInvasive: Boolean,
       isThreatened: Boolean,
       organizationId: OrganizationId,
   ): BiomassSpeciesId {
     val record =
         ObservationBiomassSpeciesRecord(
-                commonName = commonName,
                 isInvasive = isInvasive,
                 isThreatened = isThreatened,
                 observationId = observationId,
@@ -1734,7 +1727,6 @@ class BiomassStore(
     eventPublisher.publishEvent(
         BiomassSpeciesCreatedEvent(
             biomassSpeciesId = record.id!!,
-            commonName = commonName,
             isInvasive = isInvasive,
             isThreatened = isThreatened,
             monitoringPlotId = monitoringPlotId,
@@ -1808,7 +1800,6 @@ class BiomassStore(
     eventPublisher.publishEvent(
         BiomassSpeciesDeletedEvent(
             biomassSpeciesId = biomassSpeciesId,
-            commonName = record.commonName,
             isImplicit = isImplicit,
             monitoringPlotId = monitoringPlotId,
             observationId = observationId,

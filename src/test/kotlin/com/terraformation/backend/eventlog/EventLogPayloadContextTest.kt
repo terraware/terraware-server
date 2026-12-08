@@ -78,7 +78,6 @@ class EventLogPayloadContextTest : DatabaseTest(), RunsAsDatabaseUser {
       val createdEvent =
           BiomassSpeciesCreatedEvent(
               biomassSpeciesId = biomassSpeciesId,
-              commonName = null,
               isInvasive = false,
               isThreatened = false,
               monitoringPlotId = inserted.monitoringPlotId,

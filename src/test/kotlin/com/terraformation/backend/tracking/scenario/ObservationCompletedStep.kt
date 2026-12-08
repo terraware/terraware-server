@@ -55,7 +55,6 @@ class ObservationCompletedStep(
   fun biomassSpecies(
       number: Int,
       scientificName: String? = null,
-      commonName: String? = null,
       isInvasive: Boolean = false,
       isThreatened: Boolean = false,
   ) {
@@ -65,7 +64,6 @@ class ObservationCompletedStep(
     val speciesId = if (scientificName == null) scenario.getOrInsertSpecies(number) else null
     val id =
         test.insertObservationBiomassSpecies(
-            commonName = commonName,
             isInvasive = isInvasive,
             isThreatened = isThreatened,
             observationId = observationId,
@@ -74,7 +72,6 @@ class ObservationCompletedStep(
         )
     scenario.biomassSpecies[observationId to number] =
         ObservationBiomassSpeciesRow(
-            commonName = commonName,
             id = id,
             isInvasive = isInvasive,
             isThreatened = isThreatened,

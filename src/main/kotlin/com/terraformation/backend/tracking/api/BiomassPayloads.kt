@@ -28,7 +28,6 @@ import java.time.Instant
 import org.locationtech.jts.geom.Point
 
 data class BiomassSpeciesPayload(
-    val commonName: String?,
     val isInvasive: Boolean,
     val isThreatened: Boolean,
     val scientificName: String?,
@@ -41,12 +40,10 @@ data class BiomassSpeciesPayload(
       isThreatened = model.isThreatened,
       speciesId = model.speciesId,
       scientificName = model.scientificName,
-      commonName = model.commonName,
   )
 
   fun toModel(): BiomassSpeciesModel {
     return BiomassSpeciesModel(
-        commonName = commonName,
         isInvasive = isInvasive,
         isThreatened = isThreatened,
         scientificName = scientificName,
