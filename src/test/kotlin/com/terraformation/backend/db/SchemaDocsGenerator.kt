@@ -196,6 +196,7 @@ class SchemaDocsGenerator : DatabaseTest() {
                   "report_project_indicators" to setOf(ALL, ACCELERATOR),
                   "report_quarters" to setOf(ALL, ACCELERATOR),
                   "report_statuses" to setOf(ALL, ACCELERATOR),
+                  "report_target_planning_methods" to setOf(ALL, ACCELERATOR),
                   "reports" to setOf(ALL, ACCELERATOR),
                   "score_categories" to setOf(ALL, ACCELERATOR),
                   "submission_documents" to setOf(ALL, ACCELERATOR),

@@ -1,5 +1,6 @@
 package com.terraformation.backend.tracking.event
 
+import com.terraformation.backend.db.default_schema.OperationId
 import com.terraformation.backend.db.default_schema.OrganizationId
 import com.terraformation.backend.db.tracking.ObservationId
 import com.terraformation.backend.db.tracking.ObservationType
@@ -10,6 +11,7 @@ import com.terraformation.backend.db.tracking.StratumId
 import com.terraformation.backend.eventlog.EntityUpdatedPersistentEvent
 import com.terraformation.backend.eventlog.FieldsUpdatedPersistentEvent
 import com.terraformation.backend.eventlog.FieldsUpdatedPersistentEvent.CalculatedValue
+import com.terraformation.backend.eventlog.OperationCorrelatedEvent
 import com.terraformation.backend.i18n.Messages
 import com.terraformation.backend.i18n.currentLocale
 import com.terraformation.backend.tracking.model.ConfidenceLevel
@@ -40,7 +42,11 @@ data class StratumPlotSelectionSettingsChangedEventV1(
     val numTemporaryPlots: Int,
     val observationId: ObservationId? = null,
     val measuredVariability: BigDecimal? = null,
-) : StratumPlotSelectionSettingsPersistentEvent, FieldsUpdatedPersistentEvent {
+    override val operationId: OperationId? = null,
+) :
+    StratumPlotSelectionSettingsPersistentEvent,
+    FieldsUpdatedPersistentEvent,
+    OperationCorrelatedEvent {
   override fun listUpdatedFields(
       messages: Messages
   ): List<FieldsUpdatedPersistentEvent.UpdatedField> {
@@ -150,6 +156,7 @@ data class StratumPlotSelectionSettingsChangedEventV1(
         previous: StratumPlotCounts? = null,
         observationId: ObservationId? = null,
         measuredVariability: BigDecimal? = null,
+        operationId: OperationId? = null,
     ): StratumPlotSelectionSettingsChangedEventV1 {
       val from = previous?.let { changedValues(it, counts) } ?: Values()
       val to = changedValues(counts, previous)
@@ -174,6 +181,7 @@ data class StratumPlotSelectionSettingsChangedEventV1(
           numTemporaryPlots = counts.numTemporaryPlots,
           observationId = observationId,
           measuredVariability = measuredVariability,
+          operationId = operationId,
       )
     }
 

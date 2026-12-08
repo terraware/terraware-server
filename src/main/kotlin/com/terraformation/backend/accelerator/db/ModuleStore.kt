@@ -9,6 +9,7 @@ import com.terraformation.backend.db.accelerator.tables.references.MODULES
 import jakarta.inject.Named
 import org.jooq.Condition
 import org.jooq.DSLContext
+import org.jooq.impl.DSL
 
 @Named
 class ModuleStore(
@@ -37,7 +38,7 @@ class ModuleStore(
       dslContext
           .select(asterisk())
           .from(this)
-          .apply { condition?.let { where(it) } }
+          .where(condition ?: DSL.noCondition())
           .orderBy(ID)
           .fetch { ModuleModel.of(it) }
           .filter { currentUser().canReadModule(it.id) }

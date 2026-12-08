@@ -91,25 +91,25 @@ class PlantingSeasonScheduledDatesStore(
           }
 
       with(SCHEDULED_PLANTING_DATE_SPECIES) {
-        val insertQuery =
-            dslContext.insertInto(
+        dslContext
+            .insertInto(
                 SCHEDULED_PLANTING_DATE_SPECIES,
                 SCHEDULED_PLANTING_DATE_ID,
                 SPECIES_ID,
                 SUBSTRATUM_ID,
                 QUANTITY,
             )
-
-        model.species.forEach { species ->
-          insertQuery.values(
-              newScheduledDateId,
-              species.speciesId,
-              species.substratumId,
-              species.quantity,
-          )
-        }
-
-        insertQuery.execute()
+            .let { query ->
+              model.species.fold(query) { step, species ->
+                step.values(
+                    newScheduledDateId,
+                    species.speciesId,
+                    species.substratumId,
+                    species.quantity,
+                )
+              }
+            }
+            .execute()
       }
 
       val substratumInfo =

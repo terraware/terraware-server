@@ -237,8 +237,8 @@ class UserStore(
         .join(ORGANIZATION_USERS)
         .on(USERS.ID.eq(ORGANIZATION_USERS.USER_ID))
         .where(ORGANIZATION_USERS.ORGANIZATION_ID.eq(organizationId))
-        .apply { if (roles != null) and(ORGANIZATION_USERS.ROLE_ID.`in`(roles)) }
-        .apply { if (requireOptIn) and(USERS.EMAIL_NOTIFICATIONS_ENABLED.isTrue) }
+        .and(if (roles != null) ORGANIZATION_USERS.ROLE_ID.`in`(roles) else DSL.noCondition())
+        .and(if (requireOptIn) USERS.EMAIL_NOTIFICATIONS_ENABLED.isTrue else DSL.noCondition())
         .fetchInto(UsersRow::class.java)
         .map { rowToIndividualUser(it) }
   }
@@ -267,7 +267,7 @@ class UserStore(
         .from(USERS)
         .where(USERS.USER_TYPE_ID.eq(UserType.Individual))
         .and(USERS.DELETED_TIME.isNull)
-        .apply { if (requireOptIn) and(USERS.EMAIL_NOTIFICATIONS_ENABLED.isTrue) }
+        .and(if (requireOptIn) USERS.EMAIL_NOTIFICATIONS_ENABLED.isTrue else DSL.noCondition())
         .fetchInto(UsersRow::class.java)
         .map { rowToIndividualUser(it) }
   }

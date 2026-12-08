@@ -23,6 +23,7 @@ import com.terraformation.backend.db.accelerator.tables.references.PROJECT_INDIC
 import com.terraformation.backend.db.accelerator.tables.references.PROJECT_REPORT_CONFIGS
 import com.terraformation.backend.db.asNonNullable
 import com.terraformation.backend.db.default_schema.ProjectId
+import com.terraformation.backend.util.letIf
 import jakarta.inject.Named
 import org.jooq.Condition
 import org.jooq.DSLContext
@@ -186,7 +187,7 @@ class ReportIndicatorStore(
             dslContext
                 .update(this)
                 .set(ACTIVE, model.active)
-                .apply { if (canEditSharedFields) set(IS_PUBLISHABLE, model.isPublishable) }
+                .letIf(canEditSharedFields) { it.set(IS_PUBLISHABLE, model.isPublishable) }
                 .set(NOTES, model.notes)
                 .set(PRIMARY_DATA_SOURCE, model.primaryDataSource)
                 .set(REF_ID, model.refId)
@@ -254,7 +255,7 @@ class ReportIndicatorStore(
           dslContext
               .update(this)
               .set(ACTIVE, active)
-              .apply { if (canEditPublishable) set(IS_PUBLISHABLE, isPublishable) }
+              .letIf(canEditPublishable) { it.set(IS_PUBLISHABLE, isPublishable) }
               .set(NOTES, notes)
               .set(REF_ID, refId)
               .where(PROJECT_ID.eq(projectId))
@@ -342,14 +343,14 @@ class ReportIndicatorStore(
           .set(CLASS_ID, new.classId)
           .set(DESCRIPTION, new.description)
           .set(FREQUENCY_ID, new.frequency)
-          .apply { if (canEditStaffFields) set(IS_PUBLISHABLE, new.isPublishable) }
+          .letIf(canEditStaffFields) { it.set(IS_PUBLISHABLE, new.isPublishable) }
           .set(LEVEL_ID, new.level)
-          .apply { if (canEditStaffFields) set(NAME, new.name) }
+          .letIf(canEditStaffFields) { it.set(NAME, new.name) }
           .set(NOTES, new.notes)
           .set(PRECISION, new.precision)
           .set(PRIMARY_DATA_SOURCE, new.primaryDataSource)
           .set(REF_ID, new.refId)
-          .apply { if (canEditStaffFields) set(TF_OWNER, new.tfOwner) }
+          .letIf(canEditStaffFields) { it.set(TF_OWNER, new.tfOwner) }
           .set(UNIT, new.unit)
           .where(condition)
           .execute()
