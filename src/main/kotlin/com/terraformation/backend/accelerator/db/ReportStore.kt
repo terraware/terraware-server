@@ -415,7 +415,7 @@ class ReportStore(
             logframeUrl = null,
             targetPlanningMethod = targetPlanningMethod,
         )
-    reportsDao.insert(quarterStartsToGenerate().mapNotNull { createReportRow(config, it) })
+    reportsDao.insert(quarterStartsForConfig(config).mapNotNull { createReportRow(config, it) })
   }
 
   fun updateProjectReportConfig(
@@ -1128,6 +1128,17 @@ class ReportStore(
     }
   }
 
+  private fun quarterStartsForConfig(config: ExistingProjectReportConfigModel): List<LocalDate> {
+    val latestQuarterStart = quarterStartsToGenerate().last()
+    val lastDate =
+        config.reportingEndDate?.let { minOf(it, latestQuarterStart) } ?: latestQuarterStart
+    return generateSequence(getStartOfReportingPeriod(config.reportingStartDate)) {
+          it.plusMonths(3)
+        }
+        .takeWhile { it <= lastDate }
+        .toList()
+  }
+
   private fun createReportRow(
       config: ExistingProjectReportConfigModel,
       quarterStart: LocalDate,
@@ -1193,7 +1204,7 @@ class ReportStore(
     val existingReports = reportsDao.fetchByConfigId(config.id).sortedBy { it.startDate }
     val quarterStarts =
         existingReports.map { getStartOfReportingPeriod(it.startDate!!) } +
-            quarterStartsToGenerate()
+            quarterStartsForConfig(config)
     val newReportRows = quarterStarts.distinct().sorted().mapNotNull { createReportRow(config, it) }
 
     if (existingReports.isEmpty()) {
