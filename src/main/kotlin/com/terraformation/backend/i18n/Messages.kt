@@ -2,6 +2,7 @@ package com.terraformation.backend.i18n
 
 import com.fasterxml.jackson.annotation.JsonTypeName
 import com.terraformation.backend.accelerator.MODULE_EVENT_NOTIFICATION_LEAD_TIME
+import com.terraformation.backend.accelerator.model.ReportingChange
 import com.terraformation.backend.db.LocalizableEnum
 import com.terraformation.backend.db.accelerator.ActivityType
 import com.terraformation.backend.db.accelerator.EventType
@@ -188,6 +189,37 @@ class Messages {
                   indicatorName,
               ),
       )
+
+  fun partnerProjectIndicatorUpdated(
+      actorName: String,
+      indicatorName: String,
+      projectName: String,
+  ): NotificationMessage =
+      NotificationMessage(
+          title = getMessage("notification.acceleratorReport.indicatorUpdated.title", projectName),
+          body =
+              getMessage(
+                  "notification.acceleratorReport.indicatorUpdated.body",
+                  actorName,
+                  indicatorName,
+              ),
+      )
+
+  fun reportingChange(change: ReportingChange): String {
+    val label = getMessage("notification.acceleratorReport.field.${change.field.labelKey}")
+    if (change.field.multiline) {
+      return getMessage("notification.acceleratorReport.fieldUpdated", label)
+    }
+    return "$label: ${reportingValue(change.from)} → ${reportingValue(change.to)}"
+  }
+
+  private fun reportingValue(value: Any?): String =
+      when (value) {
+        null -> "—"
+        is Boolean -> getMessage("notification.acceleratorReport.value.$value")
+        is LocalizableEnum<*> -> value.getDisplayName(currentLocale())
+        else -> value.toString()
+      }
 
   fun acceleratorReportPublished(
       projectDealName: String,
