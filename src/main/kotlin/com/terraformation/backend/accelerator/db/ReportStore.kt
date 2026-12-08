@@ -420,7 +420,7 @@ class ReportStore(
       reportingStartDate: LocalDate,
       reportingEndDate: LocalDate?,
       logframeUrl: URI?,
-      targetPlanningMethod: ReportTargetPlanningMethod = ReportTargetPlanningMethod.EndDate,
+      targetPlanningMethod: ReportTargetPlanningMethod,
   ) {
     requirePermissions { manageProjectReportConfigs(projectId) }
     validateReportingRange(reportingStartDate, reportingEndDate, targetPlanningMethod)
@@ -457,7 +457,7 @@ class ReportStore(
       reportingStartDate: LocalDate,
       reportingEndDate: LocalDate?,
       logframeUrl: URI?,
-      targetPlanningMethod: ReportTargetPlanningMethod = ReportTargetPlanningMethod.EndDate,
+      targetPlanningMethod: ReportTargetPlanningMethod,
   ) {
     requirePermissions { manageProjectReportConfigs() }
     val projectId =
