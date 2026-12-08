@@ -186,13 +186,12 @@ class ReportIndicatorStore(
           PROJECT_COMMON_INDICATORS.PROJECT_ID.eq(projectId)
               .and(PROJECT_COMMON_INDICATORS.COMMON_INDICATOR_ID.eq(indicatorId))
       val previous =
-          if (canEditSharedFields) null
-          else
-              dslContext
-                  .selectFrom(PROJECT_COMMON_INDICATORS)
-                  .where(condition)
-                  .forUpdate()
-                  .fetchOne() ?: throw CommonIndicatorNotFoundException(indicatorId)
+          if (canEditSharedFields) {
+            null
+          } else {
+            dslContext.selectFrom(PROJECT_COMMON_INDICATORS).where(condition).forUpdate().fetchOne()
+                ?: throw CommonIndicatorNotFoundException(indicatorId)
+          }
       val rowsUpdated =
           with(PROJECT_COMMON_INDICATORS) {
             dslContext
@@ -217,8 +216,11 @@ class ReportIndicatorStore(
                 ),
                 ReportingField.RefId.change(previous.refId, model.refId),
             )
-        return@transactionResult if (changes.isEmpty()) null
-        else fetchOneCommonIndicator(indicatorId).name to changes
+        return@transactionResult if (changes.isEmpty()) {
+          null
+        } else {
+          fetchOneCommonIndicator(indicatorId).name to changes
+        }
       }
 
       with(COMMON_INDICATORS) {
@@ -281,8 +283,11 @@ class ReportIndicatorStore(
       with(PROJECT_AUTO_CALCULATED_INDICATORS) {
         val condition = PROJECT_ID.eq(projectId).and(AUTO_CALCULATED_INDICATOR_ID.eq(indicatorId))
         val previous =
-            if (canEditPublishable) null
-            else dslContext.selectFrom(this).where(condition).forUpdate().fetchOne()
+            if (canEditPublishable) {
+              null
+            } else {
+              dslContext.selectFrom(this).where(condition).forUpdate().fetchOne()
+            }
         val rowsUpdated =
             dslContext
                 .update(this)
@@ -292,15 +297,18 @@ class ReportIndicatorStore(
                 .set(REF_ID, refId)
                 .where(condition)
                 .execute()
-        if (rowsUpdated == 0)
-            throw ProjectAutoCalculatedIndicatorNotFoundException(projectId, indicatorId)
-        if (previous == null) emptyList()
-        else
-            listOfNotNull(
-                ReportingField.Active.change(previous.active, active),
-                ReportingField.Notes.change(previous.notes, notes),
-                ReportingField.RefId.change(previous.refId, refId),
-            )
+        if (rowsUpdated == 0) {
+          throw ProjectAutoCalculatedIndicatorNotFoundException(projectId, indicatorId)
+        }
+        if (previous == null) {
+          emptyList()
+        } else {
+          listOfNotNull(
+              ReportingField.Active.change(previous.active, active),
+              ReportingField.Notes.change(previous.notes, notes),
+              ReportingField.RefId.change(previous.refId, refId),
+          )
+        }
       }
     }
     partnerReportingNotifier.indicatorUpdated(projectId, indicatorId.jsonValue, changes)
