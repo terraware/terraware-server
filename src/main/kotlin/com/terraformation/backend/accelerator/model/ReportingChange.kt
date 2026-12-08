@@ -18,8 +18,11 @@ enum class ReportingField(val labelKey: String, val multiline: Boolean = false) 
   ;
 
   fun change(from: Any?, to: Any?): ReportingChange? =
-      if (from == to) null
-      else if (multiline) ReportingChange(this) else ReportingChange(this, from, to)
+      when {
+        from == to -> null
+        multiline -> ReportingChange(this)
+        else -> ReportingChange(this, from, to)
+      }
 }
 
 data class ReportingChange(

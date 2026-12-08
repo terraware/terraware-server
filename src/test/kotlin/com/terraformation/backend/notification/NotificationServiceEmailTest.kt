@@ -2019,6 +2019,7 @@ internal class NotificationServiceEmailTest {
             "Avery",
             listOf(
                 ReportingChange(ReportingField.Active, true, false),
+                ReportingChange(ReportingField.Decimal, 0, 2),
                 ReportingChange(ReportingField.Notes),
             ),
             "Seedlings Planted",
@@ -2031,6 +2032,7 @@ internal class NotificationServiceEmailTest {
     assertSubjectContains("Indicator updated for ${project.name}", message = message)
     assertBodyContains("Avery updated Seedlings Planted.", message = message)
     assertBodyContains("Active: Yes → No", message = message)
+    assertBodyContains("Decimal Places: 0 → 2", message = message)
     assertBodyContains("Notes updated", message = message)
   }
 

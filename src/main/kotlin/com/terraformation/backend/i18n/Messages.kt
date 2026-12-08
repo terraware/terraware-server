@@ -3,7 +3,6 @@ package com.terraformation.backend.i18n
 import com.fasterxml.jackson.annotation.JsonTypeName
 import com.terraformation.backend.accelerator.MODULE_EVENT_NOTIFICATION_LEAD_TIME
 import com.terraformation.backend.accelerator.model.ReportingChange
-import com.terraformation.backend.accelerator.model.ReportingField
 import com.terraformation.backend.db.LocalizableEnum
 import com.terraformation.backend.db.accelerator.ActivityType
 import com.terraformation.backend.db.accelerator.EventType
@@ -217,10 +216,10 @@ class Messages {
     if (change.field.multiline) {
       return getMessage("notification.acceleratorReport.fieldUpdated", label)
     }
-    return "$label: ${reportingValue(change.field, change.from)} → ${reportingValue(change.field, change.to)}"
+    return "$label: ${reportingValue(change.from)} → ${reportingValue(change.to)}"
   }
 
-  private fun reportingValue(field: ReportingField, value: Any?): String =
+  private fun reportingValue(value: Any?): String =
       when (value) {
         null -> "—"
         is Boolean -> getMessage("notification.acceleratorReport.value.$value")
@@ -229,13 +228,6 @@ class Messages {
             DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG)
                 .withLocale(currentLocale())
                 .format(value)
-        0,
-        2 ->
-            if (field == ReportingField.Decimal) {
-              getMessage("notification.acceleratorReport.value.${value == 2}")
-            } else {
-              value.toString()
-            }
         else -> value.toString()
       }
 
