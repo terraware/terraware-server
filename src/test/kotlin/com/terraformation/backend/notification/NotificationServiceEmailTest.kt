@@ -17,6 +17,7 @@ import com.terraformation.backend.accelerator.event.ParticipantProjectSpeciesAdd
 import com.terraformation.backend.accelerator.event.ParticipantProjectSpeciesApprovedSpeciesEditedNotificationDueEvent
 import com.terraformation.backend.accelerator.event.PartnerProjectIndicatorAddedEvent
 import com.terraformation.backend.accelerator.event.PartnerProjectIndicatorUpdatedEvent
+import com.terraformation.backend.accelerator.event.PartnerReportSettingsUpdatedEvent
 import com.terraformation.backend.accelerator.event.RateLimitedAcceleratorReportSubmittedEvent
 import com.terraformation.backend.accelerator.model.DeliverableSubmissionModel
 import com.terraformation.backend.accelerator.model.ExistingActivityModel
@@ -2033,6 +2034,38 @@ internal class NotificationServiceEmailTest {
     assertBodyContains("Active: Yes → No", message = message)
     assertBodyContains("Decimal Places: 0 → 2", message = message)
     assertBodyContains("Notes updated", message = message)
+  }
+
+  @Test
+  fun `partner report settings email includes changes`() {
+    every { tfContactUser1.canReadProjectReportConfigs(project.id) } returns true
+    every { projectStore.fetchInternalUsers(project.id) } returns
+        listOf(
+            ProjectInternalUsersRow(project.id, tfContactUserId1, ProjectInternalRole.ProjectLead)
+        )
+    every { userStore.fetchManyById(setOf(tfContactUserId1)) } returns listOf(tfContactUser1)
+
+    service.on(
+        PartnerReportSettingsUpdatedEvent(
+            "Avery",
+            listOf(
+                ReportingChange(ReportingField.LogframeUrl, null, "https://example.com/logframe")
+            ),
+            project.id,
+            UserId(1235),
+        )
+    )
+
+    assertRecipientsEqual(setOf(tfContactEmail1))
+    val message = sentMessageFor(tfContactEmail1)
+    assertSubjectContains("Report Settings updated for ${project.name}", message = message)
+    assertBodyContains("Avery updated their report settings.", message = message)
+    assertBodyContains("→ https://example.com/logframe", message = message)
+    assertBodyContains(
+        "https://test.terraware.io/accelerator/projects/${project.id.value}/reports/indicators",
+        "Console Indicators link",
+        message = message,
+    )
   }
 
   @Test

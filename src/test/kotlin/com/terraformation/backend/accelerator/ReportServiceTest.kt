@@ -66,6 +66,7 @@ class ReportServiceTest : DatabaseTest(), RunsAsDatabaseUser {
         eventPublisher,
         messages,
         ParentFetcher(dslContext),
+        PartnerReportingNotifier(eventPublisher, ParentFetcher(dslContext)),
         reportsDao,
         SystemUser(usersDao),
     )

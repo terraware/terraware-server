@@ -17,6 +17,7 @@ import com.terraformation.backend.accelerator.event.ParticipantProjectSpeciesAdd
 import com.terraformation.backend.accelerator.event.ParticipantProjectSpeciesApprovedSpeciesEditedNotificationDueEvent
 import com.terraformation.backend.accelerator.event.PartnerProjectIndicatorAddedEvent
 import com.terraformation.backend.accelerator.event.PartnerProjectIndicatorUpdatedEvent
+import com.terraformation.backend.accelerator.event.PartnerReportSettingsUpdatedEvent
 import com.terraformation.backend.accelerator.event.RateLimitedAcceleratorReportSubmittedEvent
 import com.terraformation.backend.accelerator.model.ReportingChange
 import com.terraformation.backend.config.TerrawareServerConfig
@@ -1253,8 +1254,22 @@ class NotificationService(
         event.actorId,
         NotificationType.PartnerProjectIndicatorUpdated,
         event.changes,
+        TerrawareUser::canReadProjectIndicators,
     ) { projectName ->
       messages.partnerProjectIndicatorUpdated(event.actorName, event.indicatorName, projectName)
+    }
+  }
+
+  @EventListener
+  fun on(event: PartnerReportSettingsUpdatedEvent) {
+    sendPartnerReportingUpdate(
+        event.projectId,
+        event.actorId,
+        NotificationType.PartnerReportSettingsUpdated,
+        event.changes,
+        TerrawareUser::canReadProjectReportConfigs,
+    ) { projectName ->
+      messages.partnerReportSettingsUpdated(event.actorName, projectName)
     }
   }
 
@@ -1263,6 +1278,7 @@ class NotificationService(
       actorId: UserId,
       type: NotificationType,
       changes: List<ReportingChange>,
+      canRead: (TerrawareUser, ProjectId) -> Boolean,
       message: (String) -> NotificationMessage,
   ) {
     systemUser.run {
@@ -1279,6 +1295,7 @@ class NotificationService(
               renderChanges = { changes.map(messages::reportingChange) },
               renderMessage = renderMessage,
           ),
+          canRead,
       )
     }
   }
@@ -1895,6 +1912,7 @@ class NotificationService(
       actorId: UserId,
       appContent: AppContent,
       emailContent: EmailTemplateModel,
+      canRead: (TerrawareUser, ProjectId) -> Boolean = TerrawareUser::canReadProjectIndicators,
   ) {
     val contactIds =
         projectStore
@@ -1906,8 +1924,7 @@ class NotificationService(
       return
     }
 
-    val recipients =
-        userStore.fetchManyById(contactIds).filter { it.canReadProjectIndicators(projectId) }
+    val recipients = userStore.fetchManyById(contactIds).filter { canRead(it, projectId) }
     dispatchApp(recipients, appContent, appOrgId = null)
     dispatchEmail(recipients, emailContent, requireOptIn = true)
   }

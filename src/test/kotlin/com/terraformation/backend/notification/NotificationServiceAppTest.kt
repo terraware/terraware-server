@@ -3,6 +3,7 @@ package com.terraformation.backend.notification
 import com.terraformation.backend.RunsAsUser
 import com.terraformation.backend.TestEventPublisher
 import com.terraformation.backend.TestSingletons
+import com.terraformation.backend.accelerator.PartnerReportingNotifier
 import com.terraformation.backend.accelerator.ProjectAcceleratorDetailsService
 import com.terraformation.backend.accelerator.db.ActivityStore
 import com.terraformation.backend.accelerator.db.DeliverableStore
@@ -21,6 +22,7 @@ import com.terraformation.backend.accelerator.event.ParticipantProjectSpeciesAdd
 import com.terraformation.backend.accelerator.event.ParticipantProjectSpeciesApprovedSpeciesEditedNotificationDueEvent
 import com.terraformation.backend.accelerator.event.PartnerProjectIndicatorAddedEvent
 import com.terraformation.backend.accelerator.event.PartnerProjectIndicatorUpdatedEvent
+import com.terraformation.backend.accelerator.event.PartnerReportSettingsUpdatedEvent
 import com.terraformation.backend.accelerator.event.RateLimitedAcceleratorReportSubmittedEvent
 import com.terraformation.backend.accelerator.model.ReportingChange
 import com.terraformation.backend.accelerator.model.ReportingField
@@ -261,6 +263,7 @@ internal class NotificationServiceAppTest : DatabaseTest(), RunsAsUser {
             publisher,
             messages,
             ParentFetcher(dslContext),
+            PartnerReportingNotifier(publisher, parentFetcher),
             reportsDao,
             SystemUser(usersDao),
         )
@@ -1049,6 +1052,24 @@ internal class NotificationServiceAppTest : DatabaseTest(), RunsAsUser {
         ),
         listOf(updated),
     )
+
+    dslContext.deleteFrom(NOTIFICATIONS).execute()
+    val settings =
+        notification.copy(
+            notificationTypeId = NotificationType.PartnerReportSettingsUpdated,
+            title = "Report Settings updated for Mangrove Restoration",
+            body = "Avery updated their report settings.",
+        )
+    val settingsEvent =
+        PartnerReportSettingsUpdatedEvent(
+            "Avery",
+            listOf(ReportingChange(ReportingField.LogframeUrl, null, "https://example.com")),
+            projectId,
+            actorId,
+        )
+    testMultipleEventNotifications(settingsEvent, emptyList())
+    insertUserGlobalRole(contactId, GlobalRole.ReadOnly)
+    testMultipleEventNotifications(settingsEvent, listOf(settings))
   }
 
   @Test
