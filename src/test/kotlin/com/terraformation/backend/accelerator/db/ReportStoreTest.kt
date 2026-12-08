@@ -4846,6 +4846,48 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
   @Nested
   inner class UpdateProjectReportConfig {
     @Test
+    fun `rejects end dates before the latest submitted report including one needing updates`() {
+      val startDate = LocalDate.of(2025, Month.JANUARY, 1)
+      val minEndDate = LocalDate.of(2025, Month.SEPTEMBER, 30)
+      val originalEndDate = LocalDate.of(2025, Month.DECEMBER, 31)
+      val planningMethod = ReportTargetPlanningMethod.EndDate
+      clock.instant = Instant.parse("2025-09-29T00:00:00Z")
+      store.updateProjectReportConfig(projectId, startDate, originalEndDate, null, planningMethod)
+      val configId = store.fetchProjectReportConfigs(projectId).single().id
+      val originalConfigRows = dslContext.fetch(PROJECT_REPORT_CONFIGS)
+
+      for (status in
+          listOf(ReportStatus.Submitted, ReportStatus.Approved, ReportStatus.NeedsUpdate)) {
+        dslContext
+            .update(REPORTS)
+            .set(REPORTS.STATUS_ID, status)
+            .set(REPORTS.SUBMITTED_BY, user.userId)
+            .set(REPORTS.SUBMITTED_TIME, clock.instant)
+            .where(REPORTS.CONFIG_ID.eq(configId))
+            .and(REPORTS.END_DATE.eq(minEndDate))
+            .execute()
+
+        val invalidEndDate = minEndDate.minusDays(1)
+        assertThrows<IllegalArgumentException> {
+          store.updateProjectReportConfig(
+              projectId,
+              startDate,
+              invalidEndDate,
+              null,
+              planningMethod,
+          )
+        }
+        assertThrows<IllegalArgumentException> {
+          store.updateProjectReportConfig(configId, startDate, invalidEndDate, null, planningMethod)
+        }
+        assertTableEquals(originalConfigRows)
+      }
+
+      store.updateProjectReportConfig(projectId, startDate, minEndDate, null, planningMethod)
+      assertEquals(minEndDate, store.fetchProjectReportConfigs(projectId).single().reportingEndDate)
+    }
+
+    @Test
     fun `notifies on initial partner settings and changed values but not no-op saves`() {
       setAcceleratorPhase()
       deleteUserGlobalRole(role = GlobalRole.AcceleratorAdmin)
