@@ -7,6 +7,7 @@ import com.terraformation.backend.db.DatabaseTest
 import com.terraformation.backend.db.default_schema.EventLogId
 import com.terraformation.backend.db.default_schema.FacilityId
 import com.terraformation.backend.db.default_schema.FileId
+import com.terraformation.backend.db.default_schema.OperationId
 import com.terraformation.backend.db.default_schema.OrganizationId
 import com.terraformation.backend.db.default_schema.SeedTreatment
 import com.terraformation.backend.db.default_schema.SpeciesId
@@ -82,6 +83,8 @@ import com.terraformation.backend.tracking.event.BiomassAdditionalSpeciesCreated
 import com.terraformation.backend.tracking.event.BiomassAdditionalSpeciesDeletedEvent
 import com.terraformation.backend.tracking.event.BiomassQuadratSpeciesCreatedEvent
 import com.terraformation.backend.tracking.event.BiomassSpeciesDeletedEvent
+import com.terraformation.backend.tracking.event.DefaultPlotPrecisionLevelChangedEvent
+import com.terraformation.backend.tracking.event.DefaultPlotPrecisionLevelChangedEventValues
 import com.terraformation.backend.tracking.event.ObservationMediaFileDeletedEvent
 import com.terraformation.backend.tracking.event.ObservationMediaFileEditedEvent
 import com.terraformation.backend.tracking.event.ObservationMediaFileEditedEventValues
@@ -112,6 +115,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
+import tools.jackson.module.kotlin.jacksonObjectMapper
 
 class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
   override lateinit var user: TerrawareUser
@@ -1160,6 +1164,45 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
         )
 
     assertEquals(expected, transformer.eventsToPayloads(listOf(entry)).single())
+  }
+
+  @Test
+  fun `maps site-wide default precision change to a planting site field update`() {
+    val operationId = OperationId(123)
+    val event =
+        DefaultPlotPrecisionLevelChangedEvent(
+            changedFrom = DefaultPlotPrecisionLevelChangedEventValues(PlotPrecisionLevel.Medium),
+            changedTo = DefaultPlotPrecisionLevelChangedEventValues(PlotPrecisionLevel.High),
+            organizationId = organizationId,
+            plantingSiteId = plantingSiteId,
+            plantingSiteName = "Example site",
+            operationId = operationId,
+        )
+
+    val payload = transformer.eventsToPayloads(listOf(eventLogEntry(knownUserId, event))).single()
+    assertEquals(operationId, payload.operationId, "Operation ID")
+    val objectMapper = jacksonObjectMapper()
+    val json = objectMapper.readTree(objectMapper.writeValueAsString(payload))
+    assertEquals("123", json["operationId"].toString(), "Numeric operation ID in the API payload")
+    assertEquals(
+        PlantingSiteSubjectPayload(
+            fullText = "Planting site Example site",
+            plantingSiteId = plantingSiteId,
+            shortText = "Planting site",
+        ),
+        payload.subject,
+        "Subject",
+    )
+    assertEquals(
+        FieldUpdatedActionPayload(
+            fieldKey = "defaultPlotPrecisionLevel",
+            fieldName = "site-wide default precision level",
+            changedFrom = listOf("Medium"),
+            changedTo = listOf("High"),
+        ),
+        payload.action,
+        "Action",
+    )
   }
 
   @Test

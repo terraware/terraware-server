@@ -12,10 +12,12 @@ import com.terraformation.backend.db.ProjectInDifferentOrganizationException
 import com.terraformation.backend.db.ProjectNotFoundException
 import com.terraformation.backend.db.asNonNullable
 import com.terraformation.backend.db.attach
+import com.terraformation.backend.db.default_schema.OperationId
 import com.terraformation.backend.db.default_schema.OrganizationId
 import com.terraformation.backend.db.default_schema.ProjectId
 import com.terraformation.backend.db.default_schema.SpeciesIdConverter
 import com.terraformation.backend.db.default_schema.UserType
+import com.terraformation.backend.db.default_schema.sequences.EVENT_LOG_OPERATION_ID_SEQ
 import com.terraformation.backend.db.default_schema.tables.references.USERS
 import com.terraformation.backend.db.forMultiset
 import com.terraformation.backend.db.tracking.MonitoringPlotHistoryId
@@ -78,6 +80,8 @@ import com.terraformation.backend.tracking.edit.MonitoringPlotEdit
 import com.terraformation.backend.tracking.edit.PlantingSiteEdit
 import com.terraformation.backend.tracking.edit.StratumEdit
 import com.terraformation.backend.tracking.edit.SubstratumEdit
+import com.terraformation.backend.tracking.event.DefaultPlotPrecisionLevelChangedEvent
+import com.terraformation.backend.tracking.event.DefaultPlotPrecisionLevelChangedEventValues
 import com.terraformation.backend.tracking.event.PlantingSiteDeletionStartedEvent
 import com.terraformation.backend.tracking.event.PlantingSiteHistoryCreatedEvent
 import com.terraformation.backend.tracking.event.PlantingSiteMapEditedEvent
@@ -114,12 +118,15 @@ import com.terraformation.backend.tracking.model.ReplacementResult
 import com.terraformation.backend.tracking.model.StratumHistoryModel
 import com.terraformation.backend.tracking.model.StratumPlotCounts
 import com.terraformation.backend.tracking.model.SubstratumHistoryModel
+import com.terraformation.backend.tracking.model.VariabilityCalculator
 import com.terraformation.backend.util.GeometrySimplifier
 import com.terraformation.backend.util.Turtle
 import com.terraformation.backend.util.calculateAreaHectares
 import com.terraformation.backend.util.equalsIgnoreScale
 import com.terraformation.backend.util.equalsOrBothNull
 import com.terraformation.backend.util.findLargestOverlap
+import com.terraformation.backend.util.letIf
+import com.terraformation.backend.util.letIfNotNull
 import jakarta.inject.Named
 import java.math.BigDecimal
 import java.time.Instant
@@ -339,11 +346,9 @@ class PlantingSiteStore(
             strataField,
         )
         .from(PLANTING_SITES)
-        .apply {
-          if (simplified) {
-            this.leftJoin(SIMPLIFIED_PLANTING_SITES)
-                .on(PLANTING_SITES.ID.eq(SIMPLIFIED_PLANTING_SITES.PLANTING_SITE_ID))
-          }
+        .letIf(simplified) {
+          it.leftJoin(SIMPLIFIED_PLANTING_SITES)
+              .on(PLANTING_SITES.ID.eq(SIMPLIFIED_PLANTING_SITES.PLANTING_SITE_ID))
         }
         .where(condition)
         .orderBy(PLANTING_SITES.ID)
@@ -407,15 +412,13 @@ class PlantingSiteStore(
             strataField,
         )
         .from(PLANTING_SITE_HISTORIES)
-        .apply {
-          if (simplified) {
-            this.leftJoin(SIMPLIFIED_PLANTING_SITE_HISTORIES)
-                .on(
-                    PLANTING_SITE_HISTORIES.ID.eq(
-                        SIMPLIFIED_PLANTING_SITE_HISTORIES.PLANTING_SITE_HISTORY_ID
-                    )
-                )
-          }
+        .letIf(simplified) {
+          it.leftJoin(SIMPLIFIED_PLANTING_SITE_HISTORIES)
+              .on(
+                  PLANTING_SITE_HISTORIES.ID.eq(
+                      SIMPLIFIED_PLANTING_SITE_HISTORIES.PLANTING_SITE_HISTORY_ID
+                  )
+              )
         }
         .where(condition)
         .orderBy(PLANTING_SITE_HISTORIES.ID.desc())
@@ -543,11 +546,12 @@ class PlantingSiteStore(
 
       var siteHistoryId: PlantingSiteHistoryId? = null
       if (newModel.boundary != null && newModel.gridOrigin != null) {
+        val operationId = nextOperationId()
         siteHistoryId =
             insertPlantingSiteHistory(newModel, newModel.gridOrigin, now, plantingSiteId)
 
         newModel.strata.forEach { stratum ->
-          val stratumId = createStratum(stratum, plantingSiteId, now)
+          val stratumId = createStratum(stratum, plantingSiteId, now, operationId)
           val stratumHistoryId = insertStratumHistory(stratum, siteHistoryId, stratumId)
           stratum.substrata.forEach { substratum ->
             val substratumId = createSubstratum(substratum, plantingSiteId, stratumId, now)
@@ -599,12 +603,9 @@ class PlantingSiteStore(
             .set(DEFAULT_PLOT_PRECISION_LEVEL_ID, edited.defaultPlotPrecisionLevel)
             .set(SURVIVAL_RATE_INCLUDES_TEMP_PLOTS, edited.survivalRateIncludesTempPlots)
             .set(TIME_ZONE, edited.timeZone)
-            .apply {
-              // Boundaries can only be updated on simple planting sites.
-              if (initial.strata.isEmpty()) {
-                set(AREA_HA, editedArea)
-                set(BOUNDARY, edited.boundary)
-              }
+            // Boundaries can only be updated on simple planting sites.
+            .letIf(initial.strata.isEmpty()) {
+              it.set(AREA_HA, editedArea).set(BOUNDARY, edited.boundary)
             }
             .where(ID.eq(plantingSiteId))
             .execute()
@@ -728,6 +729,7 @@ class PlantingSiteStore(
 
       useTemporaryNames(plantingSiteEdit)
 
+      val operationId = nextOperationId()
       plantingSiteEdit.stratumEdits.forEach {
         replacementResults.add(
             applyStratumEdit(
@@ -736,6 +738,7 @@ class PlantingSiteStore(
                 plantingSiteHistoryId,
                 substrataToMarkIncomplete,
                 now,
+                operationId,
             )
         )
       }
@@ -930,12 +933,13 @@ class PlantingSiteStore(
       plantingSiteHistoryId: PlantingSiteHistoryId,
       substrataToMarkIncomplete: Set<SubstratumId>,
       now: Instant,
+      operationId: OperationId,
   ): ReplacementResult {
     val replacementResults = mutableListOf<ReplacementResult>()
 
     when (edit) {
       is StratumEdit.Create -> {
-        val stratumId = createStratum(edit.desiredModel.toNew(), plantingSiteId, now)
+        val stratumId = createStratum(edit.desiredModel.toNew(), plantingSiteId, now, operationId)
         val stratumHistoryId =
             insertStratumHistory(edit.desiredModel, plantingSiteHistoryId, stratumId)
         edit.substratumEdits.forEach {
@@ -986,11 +990,9 @@ class PlantingSiteStore(
                   .update(STRATA)
                   .set(AREA_HA, edit.desiredModel.areaHa)
                   .set(BOUNDARY, edit.desiredModel.boundary)
-                  .apply {
-                    if (boundaryChanged) {
-                      set(BOUNDARY_MODIFIED_BY, currentUser().userId)
-                          .set(BOUNDARY_MODIFIED_TIME, now)
-                    }
+                  .letIf(boundaryChanged) {
+                    it.set(BOUNDARY_MODIFIED_BY, currentUser().userId)
+                        .set(BOUNDARY_MODIFIED_TIME, now)
                   }
                   .set(INITIAL_PLANTING_DENSITY, edit.desiredModel.initialPlantingDensity)
                   .set(MODIFIED_BY, currentUser().userId)
@@ -1013,6 +1015,7 @@ class PlantingSiteStore(
             edit.desiredModel.name,
             ObservationType.entries.associateWith { edit.desiredModel.plotCounts(it) },
             ObservationType.entries.associateWith { edit.existingModel.plotCounts(it) },
+            operationId = operationId,
         )
         val stratumHistoryId =
             insertStratumHistory(
@@ -1267,6 +1270,12 @@ class PlantingSiteStore(
       val updated = settings.mapValues { (id, edits) ->
         edits.mapValues { (type, edit) -> edit(strata.getValue(id).plotCounts(type)) }
       }
+      val operationId =
+          if (source == StratumPlotSelectionSettingsChangedEventSource.UserEdit) {
+            nextOperationId()
+          } else {
+            null
+          }
 
       if (defaultPlotPrecisionLevel != site.defaultPlotPrecisionLevel) {
         with(PLANTING_SITES) {
@@ -1278,6 +1287,17 @@ class PlantingSiteStore(
               .where(ID.eq(plantingSiteId))
               .execute()
         }
+        eventPublisher.publishEvent(
+            DefaultPlotPrecisionLevelChangedEvent(
+                changedFrom =
+                    DefaultPlotPrecisionLevelChangedEventValues(site.defaultPlotPrecisionLevel),
+                changedTo = DefaultPlotPrecisionLevelChangedEventValues(defaultPlotPrecisionLevel),
+                operationId = operationId,
+                organizationId = site.organizationId,
+                plantingSiteId = plantingSiteId,
+                plantingSiteName = site.name,
+            )
+        )
       }
       val changedStrata = mutableMapOf<StratumId, Set<ObservationType>>()
       updated.forEach { (stratumId, parameters) ->
@@ -1295,6 +1315,7 @@ class PlantingSiteStore(
             previous,
             observationId,
             measuredVariability,
+            operationId,
         )
         val changedTypes =
             parameters.keys
@@ -1341,12 +1362,13 @@ class PlantingSiteStore(
       val snapshot = fetchCurrentPlotCountRecommendation(plantingSiteId, stratumId, observationId)
       val measuredVariability = BigDecimal.valueOf(snapshot.measuredVariability!!)
       val variability =
-          if (snapshot.recommendedPlotCount!! > snapshot.configuredPlotCountAtCompletion!!) {
+          VariabilityCalculator.clampRecommendedVariability(
+              if (snapshot.recommendedPlotCount!! > snapshot.configuredPlotCountAtCompletion!!) {
                 measuredVariability
               } else {
                 BigDecimal.valueOf(snapshot.plausibleVariabilityHigh!!)
-              }
-              .coerceIn(BigDecimal.ONE, BigDecimal("200"))
+              },
+          )
       val site = fetchSiteById(plantingSiteId, PlantingSiteDepth.Site)
       val monitoringSettings =
           mapOf(
@@ -1648,10 +1670,13 @@ class PlantingSiteStore(
     }
   }
 
+  private fun nextOperationId() = OperationId(dslContext.nextval(EVENT_LOG_OPERATION_ID_SEQ))
+
   private fun createStratum(
       stratum: NewStratumModel,
       plantingSiteId: PlantingSiteId,
-      now: Instant = clock.instant(),
+      now: Instant,
+      operationId: OperationId,
   ): StratumId {
     val userId = currentUser().userId
 
@@ -1687,6 +1712,7 @@ class PlantingSiteStore(
         plantingSiteId,
         stratum.name,
         ObservationType.entries.associateWith { stratum.plotCounts(it) },
+        operationId = operationId,
     )
 
     return strataRow.id!!
@@ -1733,6 +1759,7 @@ class PlantingSiteStore(
       previous: Map<ObservationType, StratumPlotCounts> = emptyMap(),
       observationId: ObservationId? = null,
       measuredVariability: BigDecimal? = null,
+      operationId: OperationId? = null,
   ) {
     val changed = settings.filter { (type, counts) -> counts != previous[type] }
     if (changed.isEmpty()) {
@@ -1754,6 +1781,7 @@ class PlantingSiteStore(
                   previous = previous[type],
                   observationId = observationId,
                   measuredVariability = measuredVariability,
+                  operationId = operationId,
               )
           )
         }
@@ -2177,12 +2205,12 @@ class PlantingSiteStore(
         )
         .from(MONITORING_PLOTS)
         .where(MONITORING_PLOTS.ELEVATION_METERS.isNull)
-        .apply {
-          // For non-system users, check organization memberships
-          if (currentUser().userType != UserType.System) {
-            this.and(MONITORING_PLOTS.ORGANIZATION_ID.`in`(currentUser().organizationRoles.keys))
-          }
-        }
+        // For non-system users, check organization memberships
+        .and(
+            if (currentUser().userType != UserType.System)
+                MONITORING_PLOTS.ORGANIZATION_ID.`in`(currentUser().organizationRoles.keys)
+            else DSL.noCondition()
+        )
         .orderBy(MONITORING_PLOTS.ID.desc())
         .limit(limit)
         .fetch { record ->
@@ -2564,11 +2592,9 @@ class PlantingSiteStore(
                     SUBSTRATA.STABLE_ID,
                 )
                 .from(SUBSTRATA)
-                .apply {
-                  if (simplified) {
-                    this.leftJoin(SIMPLIFIED_SUBSTRATA)
-                        .on(SUBSTRATA.ID.eq(SIMPLIFIED_SUBSTRATA.SUBSTRATUM_ID))
-                  }
+                .letIf(simplified) {
+                  it.leftJoin(SIMPLIFIED_SUBSTRATA)
+                      .on(SUBSTRATA.ID.eq(SIMPLIFIED_SUBSTRATA.SUBSTRATUM_ID))
                 }
                 .where(STRATA.ID.eq(SUBSTRATA.STRATUM_ID))
                 .orderBy(SUBSTRATA.FULL_NAME)
@@ -2624,15 +2650,13 @@ class PlantingSiteStore(
                     plotsField,
                 )
                 .from(SUBSTRATUM_HISTORIES)
-                .apply {
-                  if (simplified) {
-                    this.leftJoin(SIMPLIFIED_SUBSTRATUM_HISTORIES)
-                        .on(
-                            SUBSTRATUM_HISTORIES.ID.eq(
-                                SIMPLIFIED_SUBSTRATUM_HISTORIES.SUBSTRATUM_HISTORY_ID
-                            )
-                        )
-                  }
+                .letIf(simplified) {
+                  it.leftJoin(SIMPLIFIED_SUBSTRATUM_HISTORIES)
+                      .on(
+                          SUBSTRATUM_HISTORIES.ID.eq(
+                              SIMPLIFIED_SUBSTRATUM_HISTORIES.SUBSTRATUM_HISTORY_ID
+                          )
+                      )
                 }
                 .where(STRATUM_HISTORIES.ID.eq(SUBSTRATUM_HISTORIES.STRATUM_HISTORY_ID))
                 .orderBy(SUBSTRATUM_HISTORIES.FULL_NAME)
@@ -2712,10 +2736,8 @@ class PlantingSiteStore(
                     STRATA.TARGET_PLANT_DENSITY,
                 )
                 .from(STRATA)
-                .apply {
-                  if (simplified) {
-                    this.leftJoin(SIMPLIFIED_STRATA).on(STRATA.ID.eq(SIMPLIFIED_STRATA.STRATUM_ID))
-                  }
+                .letIf(simplified) {
+                  it.leftJoin(SIMPLIFIED_STRATA).on(STRATA.ID.eq(SIMPLIFIED_STRATA.STRATUM_ID))
                 }
                 .where(PLANTING_SITES.ID.eq(STRATA.PLANTING_SITE_ID))
                 .orderBy(STRATA.NAME)
@@ -2808,13 +2830,9 @@ class PlantingSiteStore(
                     substrataField,
                 )
                 .from(STRATUM_HISTORIES)
-                .apply {
-                  if (simplified) {
-                    this.leftJoin(SIMPLIFIED_STRATUM_HISTORIES)
-                        .on(
-                            STRATUM_HISTORIES.ID.eq(SIMPLIFIED_STRATUM_HISTORIES.STRATUM_HISTORY_ID)
-                        )
-                  }
+                .letIf(simplified) {
+                  it.leftJoin(SIMPLIFIED_STRATUM_HISTORIES)
+                      .on(STRATUM_HISTORIES.ID.eq(SIMPLIFIED_STRATUM_HISTORIES.STRATUM_HISTORY_ID))
                 }
                 .where(PLANTING_SITE_HISTORIES.ID.eq(STRATUM_HISTORIES.PLANTING_SITE_HISTORY_ID))
                 .orderBy(STRATUM_HISTORIES.NAME)
@@ -3135,11 +3153,15 @@ class PlantingSiteStore(
           .insertInto(table)
           .set(idField, id)
           .set(boundaryField, simplifiedBoundary)
-          .apply { exclusionField?.let { this.set(exclusionField, simplifiedExclusion) } }
+          .letIfNotNull(exclusionField) { query, field ->
+            query.set(field, simplifiedExclusion)
+          }
           .onConflict()
           .doUpdate()
           .set(boundaryField, simplifiedBoundary)
-          .apply { exclusionField?.let { this.set(exclusionField, simplifiedExclusion) } }
+          .letIfNotNull(exclusionField) { query, field ->
+            query.set(field, simplifiedExclusion)
+          }
           .execute()
     }
   }

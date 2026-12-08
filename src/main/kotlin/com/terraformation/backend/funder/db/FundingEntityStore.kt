@@ -11,6 +11,7 @@ import com.terraformation.backend.funder.model.FundingProjectModel
 import jakarta.inject.Named
 import org.jooq.Condition
 import org.jooq.DSLContext
+import org.jooq.impl.DSL
 
 @Named
 class FundingEntityStore(
@@ -54,7 +55,7 @@ class FundingEntityStore(
             .on(FUNDING_ENTITIES.ID.eq(FUNDING_ENTITY_PROJECTS.FUNDING_ENTITY_ID))
             .leftJoin(PROJECT_ACCELERATOR_DETAILS)
             .on(FUNDING_ENTITY_PROJECTS.PROJECT_ID.eq(PROJECT_ACCELERATOR_DETAILS.PROJECT_ID))
-            .apply { condition?.let { where(it) } }
+            .where(condition ?: DSL.noCondition())
             .orderBy(FUNDING_ENTITIES.ID, PROJECT_ACCELERATOR_DETAILS.DEAL_NAME)
             .fetch()
 

@@ -72,6 +72,7 @@ import com.terraformation.backend.tracking.util.ObservationSpeciesPlot
 import com.terraformation.backend.tracking.util.ObservationSpeciesScope
 import com.terraformation.backend.util.HECTARES_PER_PLOT
 import com.terraformation.backend.util.eqOrIsNull
+import com.terraformation.backend.util.letIfNotNull
 import jakarta.inject.Named
 import java.math.BigDecimal
 import java.time.Instant
@@ -576,7 +577,7 @@ class ObservationStore(
     dslContext
         .update(OBSERVATIONS)
         .set(OBSERVATIONS.PLANTING_SITE_HISTORY_ID, plantingSiteHistoryId)
-        .apply { if (newState != null) set(OBSERVATIONS.STATE_ID, newState) }
+        .letIfNotNull(newState) { query, state -> query.set(OBSERVATIONS.STATE_ID, state) }
         .where(OBSERVATIONS.ID.eq(observationId))
         .execute()
 

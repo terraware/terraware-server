@@ -63,7 +63,7 @@ class TimeseriesPrunerTest : DatabaseTest(), RunsAsUser {
   @Test
   fun `only deletes up to a certain number of rows from a timeseries`() {
     val timeseriesId = insertTimeseries(retentionDays = 5)
-    List(10) { index -> insertTimeseriesValue(createdTime = daysAgo(index)) }
+    repeat(10) { index -> insertTimeseriesValue(createdTime = daysAgo(index)) }
 
     pruner.maxRowsToDelete = 3
     pruner.pruneTimeseriesValues()

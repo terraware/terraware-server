@@ -1545,7 +1545,7 @@ internal class NotificationServiceAppTest : DatabaseTest(), RunsAsUser {
           it.name == "on" && it.parameters.size == 2 && it.parameters[1].type.classifier == T::class
         } ?: throw IllegalArgumentException("No matching on() method found for ${T::class}")
 
-    method.call(service, event)
+    val _ = method.call(service, event)
 
     assertNotification(type, title, body, localUrl, organizationId, userId)
 
@@ -1561,7 +1561,7 @@ internal class NotificationServiceAppTest : DatabaseTest(), RunsAsUser {
           it.name == "on" && it.parameters.size == 2 && it.parameters[1].type.classifier == T::class
         } ?: throw IllegalArgumentException("No matching on() method found for ${T::class}")
 
-    method.call(service, event)
+    val _ = method.call(service, event)
 
     assertNotifications(expected)
 
