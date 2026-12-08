@@ -5185,6 +5185,12 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               endDate = LocalDate.of(2025, Month.APRIL, 30),
               highlights = "Q2 highlights",
           )
+      insertReportAutoCalculatedIndicator(
+          overrideValue = 25,
+          projectsComments = "Collected from local partners",
+          systemValue = 20,
+      )
+      val oldIndicator = dslContext.fetch(REPORT_AUTO_CALCULATED_INDICATORS).single().copy()
       val oldReport = dslContext.fetch(REPORTS).single().copy()
       clock.instant = Instant.parse("2025-07-15T12:00:00Z")
       val newStartDate = LocalDate.of(2025, Month.MAY, 1)
@@ -5207,6 +5213,9 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       oldReport.submittedTime = null
       assertTableEquals(oldReport)
       assertEquals(reportId, dslContext.fetch(REPORTS).single().id, "ID of the updated report")
+      oldIndicator.systemTime = null
+      oldIndicator.systemValue = null
+      assertTableEquals(oldIndicator)
     }
 
     @Test

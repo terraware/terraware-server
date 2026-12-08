@@ -718,15 +718,19 @@ class ReportStore(
             AutoCalculatedIndicator.entries,
         )
       } else {
-        with(REPORT_AUTO_CALCULATED_INDICATORS) {
-          dslContext
-              .update(this)
-              .setNull(SYSTEM_VALUE)
-              .setNull(SYSTEM_TIME)
-              .where(REPORT_ID.eq(reportId))
-              .execute()
-        }
+        clearAutoCalculatedIndicatorSnapshots(listOf(reportId))
       }
+    }
+  }
+
+  private fun clearAutoCalculatedIndicatorSnapshots(reportIds: Collection<ReportId>) {
+    with(REPORT_AUTO_CALCULATED_INDICATORS) {
+      dslContext
+          .update(this)
+          .setNull(SYSTEM_VALUE)
+          .setNull(SYSTEM_TIME)
+          .where(REPORT_ID.`in`(reportIds))
+          .execute()
     }
   }
 
@@ -1205,6 +1209,7 @@ class ReportStore(
     val quarterStarts = (reportsByQuarter.keys + quarterStartsForConfig(config)).sorted()
     val reportRowsToAdd = mutableListOf<ReportsRow>()
     val reportRowsToUpdate = mutableListOf<ReportsRow>()
+    val reportIdsWithChangedDates = mutableListOf<ReportId>()
     val now = clock.instant()
 
     quarterStarts.forEach { quarterStart ->
@@ -1224,23 +1229,27 @@ class ReportStore(
       if (desiredReport != null) {
         if (reportToKeep == null) {
           reportRowsToAdd.add(desiredReport)
-        } else if (
-            reportToKeep.startDate != desiredReport.startDate ||
-                reportToKeep.endDate != desiredReport.endDate ||
-                reportToKeep.statusId == ReportStatus.NotNeeded
-        ) {
-          reportRowsToUpdate.add(
-              reportToKeep.copy(
-                  statusId = ReportStatus.NotSubmitted,
-                  startDate = desiredReport.startDate,
-                  endDate = desiredReport.endDate,
-                  modifiedBy = systemUser.userId,
-                  modifiedTime = now,
-                  submittedBy = null,
-                  submittedTime = null,
-                  upcomingNotificationSentTime = null,
-              )
-          )
+        } else {
+          val datesChanged =
+              reportToKeep.startDate != desiredReport.startDate ||
+                  reportToKeep.endDate != desiredReport.endDate
+          if (datesChanged || reportToKeep.statusId == ReportStatus.NotNeeded) {
+            reportRowsToUpdate.add(
+                reportToKeep.copy(
+                    statusId = ReportStatus.NotSubmitted,
+                    startDate = desiredReport.startDate,
+                    endDate = desiredReport.endDate,
+                    modifiedBy = systemUser.userId,
+                    modifiedTime = now,
+                    submittedBy = null,
+                    submittedTime = null,
+                    upcomingNotificationSentTime = null,
+                )
+            )
+          }
+          if (datesChanged) {
+            reportIdsWithChangedDates.add(reportToKeep.id!!)
+          }
         }
       }
 
@@ -1262,6 +1271,9 @@ class ReportStore(
     dslContext.transaction { _ ->
       reportsDao.insert(reportRowsToAdd)
       reportsDao.update(reportRowsToUpdate)
+      if (reportIdsWithChangedDates.isNotEmpty()) {
+        clearAutoCalculatedIndicatorSnapshots(reportIdsWithChangedDates)
+      }
     }
   }
 
