@@ -28,6 +28,7 @@ import com.terraformation.backend.db.accelerator.CommonIndicatorId
 import com.terraformation.backend.db.accelerator.ProjectIndicatorId
 import com.terraformation.backend.db.accelerator.ProjectReportConfigId
 import com.terraformation.backend.db.accelerator.ReportId
+import com.terraformation.backend.db.accelerator.ReportTargetPlanningMethod
 import com.terraformation.backend.db.default_schema.FileId
 import com.terraformation.backend.db.default_schema.ProjectId
 import com.terraformation.backend.file.SUPPORTED_PHOTO_TYPES
@@ -359,6 +360,7 @@ class ProjectReportsController(
         payload.config.reportingStartDate,
         payload.config.reportingEndDate,
         payload.config.logframeUrl,
+        payload.config.targetPlanningMethod,
     )
 
     return SimpleSuccessResponsePayload()
@@ -392,6 +394,7 @@ class ProjectReportsController(
         payload.config.reportingStartDate,
         payload.config.reportingEndDate,
         payload.config.logframeUrl,
+        payload.config.targetPlanningMethod,
     )
     return SimpleSuccessResponsePayload()
   }
@@ -411,6 +414,7 @@ class ProjectReportsController(
         payload.config.reportingStartDate,
         payload.config.reportingEndDate,
         payload.config.logframeUrl,
+        payload.config.targetPlanningMethod,
     )
     return SimpleSuccessResponsePayload()
   }
@@ -596,8 +600,9 @@ data class ExistingAcceleratorReportConfigPayload(
     val configId: ProjectReportConfigId,
     val projectId: ProjectId,
     val reportingStartDate: LocalDate,
-    val reportingEndDate: LocalDate,
+    val reportingEndDate: LocalDate?,
     val logframeUrl: URI?,
+    val targetPlanningMethod: ReportTargetPlanningMethod,
 ) {
   constructor(
       model: ExistingProjectReportConfigModel
@@ -607,19 +612,24 @@ data class ExistingAcceleratorReportConfigPayload(
       reportingStartDate = model.reportingStartDate,
       reportingEndDate = model.reportingEndDate,
       logframeUrl = model.logframeUrl,
+      targetPlanningMethod = model.targetPlanningMethod,
   )
 }
 
 data class UpdateAcceleratorReportConfigPayload(
     val logframeUrl: URI?,
-    val reportingEndDate: LocalDate,
+    val reportingEndDate: LocalDate? = null,
     val reportingStartDate: LocalDate,
+    // The default is only for backwards compatibility and will be removed in the future.
+    val targetPlanningMethod: ReportTargetPlanningMethod = ReportTargetPlanningMethod.EndDate,
 )
 
 data class NewAcceleratorReportConfigPayload(
     val logframeUrl: URI?,
-    val reportingEndDate: LocalDate,
+    val reportingEndDate: LocalDate? = null,
     val reportingStartDate: LocalDate,
+    // The default is only for backwards compatibility and will be removed in the future.
+    val targetPlanningMethod: ReportTargetPlanningMethod = ReportTargetPlanningMethod.EndDate,
 )
 
 data class ReportYearsPayload(val startYear: Int, val endYear: Int)

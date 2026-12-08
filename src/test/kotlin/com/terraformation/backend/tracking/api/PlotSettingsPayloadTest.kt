@@ -126,7 +126,9 @@ class PlotSettingsPayloadTest {
     assertThrows<IllegalArgumentException> {
       directRequest.copy(strata = listOf(excessive)).toEdits(site).forEach { (id, edits) ->
         val stratum = site.strata.first { it.id == id }
-        edits.forEach { (type, edit) -> edit(stratum.plotCounts(type)) }
+        edits.forEach { (type, edit) ->
+          val _ = edit(stratum.plotCounts(type))
+        }
       }
     }
     val boundary =

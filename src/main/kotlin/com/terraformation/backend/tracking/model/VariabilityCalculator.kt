@@ -32,6 +32,11 @@ data class PlotCountRecommendation(
 )
 
 object VariabilityCalculator {
+  private val maxRecommendedVariability = BigDecimal("200")
+
+  internal fun clampRecommendedVariability(variability: BigDecimal): BigDecimal =
+      variability.coerceIn(BigDecimal.ONE, maxRecommendedVariability)
+
   /**
    * Densities must include zero for empty completed plots, and only plant densities from eligible
    * plots in one observation. Returns the sample standard deviation divided by the mean, as a
@@ -84,15 +89,17 @@ object VariabilityCalculator {
       studentsT: BigDecimal,
       targetMarginOfError: BigDecimal,
   ): RecommendedPlotCountRange {
-    fun estimate(variability: Double): PlotCountEstimate =
-        PlotCountEstimate(
-            variability,
-            PlotCountCalculator.calculatePlotCounts(
-                studentsT = studentsT,
-                targetMarginOfError = targetMarginOfError,
-                variability = BigDecimal.valueOf(variability),
-            ),
-        )
+    fun estimate(variability: Double): PlotCountEstimate {
+      val clampedVariability = clampRecommendedVariability(BigDecimal.valueOf(variability))
+      return PlotCountEstimate(
+          clampedVariability.toDouble(),
+          PlotCountCalculator.calculatePlotCounts(
+              studentsT = studentsT,
+              targetMarginOfError = targetMarginOfError,
+              variability = clampedVariability,
+          ),
+      )
+    }
 
     return RecommendedPlotCountRange(
         best = estimate(measurement.variability),

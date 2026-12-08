@@ -588,6 +588,11 @@ VALUES (1, 'Not Submitted'),
        (5, 'Not Needed')
 ON CONFLICT (id) DO UPDATE SET name = excluded.name;
 
+INSERT INTO accelerator.report_target_planning_methods (id, name)
+VALUES (1, 'End Date'),
+       (2, 'Year by Year')
+ON CONFLICT (id) DO UPDATE SET name = excluded.name;
+
 INSERT INTO roles (id, name)
 VALUES (1, 'Contributor'),
        (2, 'Manager'),

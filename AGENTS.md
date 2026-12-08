@@ -25,6 +25,8 @@ Check whether the current repo is using Jujutsu (jj) rather than plain git; if s
 
 If you are making the same change across lots of files, prefer writing a temporary script rather than editing each file one by one yourself. Always test the script against a few files first to make sure it's working as intended. If you can't get the script working right after a couple attempts, give up and manually edit the files.
 
+Don't put ticket numbers (e.g. `SW-1234`) in branch names; link the ticket in the PR description instead.
+
 Format the code when you're done working. There's no need to rerun tests after code formatting.
 
 ## Pull Requests

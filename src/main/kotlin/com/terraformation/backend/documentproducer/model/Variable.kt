@@ -535,7 +535,7 @@ data class SectionVariable(
       val usedVariableId = value.value.usedVariableId
 
       try {
-        fetchVariable(usedVariableId)
+        val _ = fetchVariable(usedVariableId)
       } catch (e: VariableNotFoundException) {
         throw VariableValueInvalidException(
             id,

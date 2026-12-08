@@ -570,7 +570,7 @@ class SeedFundReportStore(
    * @throws SeedFundReportNotFoundException The report does not exist.
    * @throws SeedFundReportNotLockedException The report is not locked by anyone.
    */
-  private fun <T> ifLocked(reportId: SeedFundReportId, func: () -> T) {
+  private fun <T> ifLocked(reportId: SeedFundReportId, func: () -> T): T {
     return dslContext.transactionResult { _ ->
       val currentMetadata =
           dslContext
