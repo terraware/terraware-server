@@ -6,7 +6,7 @@ package com.terraformation.backend.auth
  */
 data class CredentialRepresentation(
     val id: String? = null,
-    val temporary: Boolean,
+    val temporary: Boolean = false,
     val type: String,
     val value: String?,
 )
