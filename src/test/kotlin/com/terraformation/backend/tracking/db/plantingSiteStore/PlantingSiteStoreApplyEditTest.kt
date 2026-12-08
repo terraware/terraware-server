@@ -48,6 +48,7 @@ import java.time.Instant
 import org.jooq.impl.DSL
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.fail
 import org.junit.jupiter.api.Nested
@@ -78,6 +79,10 @@ internal class PlantingSiteStoreApplyEditTest : BasePlantingSiteStoreTest() {
           initial.baselinePlotCounts.copy(numPermanentPlots = 0, numTemporaryPlots = temporaryTotal)
       val desired = existing.copy(strata = listOf(initial.copy(baselinePlotCounts = requested)))
       eventPublisher.clear()
+      val plotSettingsChanges = mutableListOf<StratumPlotSelectionSettingsChangedEvent>()
+      eventPublisher.register<StratumPlotSelectionSettingsChangedEvent> {
+        plotSettingsChanges.add(it)
+      }
 
       store.applyPlantingSiteEdit(calculateSiteEdit(existing, desired))
 
@@ -86,6 +91,8 @@ internal class PlantingSiteStoreApplyEditTest : BasePlantingSiteStoreTest() {
       assertEquals(initial.plantPlotCounts, actual.plantPlotCounts, "Plant counts")
       assertEquals(initial.biomassPlotCounts, actual.biomassPlotCounts, "Biomass counts")
       eventPublisher.assertEventPublished { it is PlantingSiteMapEditedEvent }
+      val operationId = plotSettingsChanges.single().operationId
+      assertNotNull(operationId, "Map edit operation ID")
       eventPublisher.assertEventPublished(
           StratumPlotSelectionSettingsChangedEvent(
               organizationId = organizationId,
@@ -106,6 +113,7 @@ internal class PlantingSiteStoreApplyEditTest : BasePlantingSiteStoreTest() {
                   ),
               numPermanentPlots = 0,
               numTemporaryPlots = temporaryTotal,
+              operationId = operationId,
           )
       )
     }
@@ -230,28 +238,51 @@ internal class PlantingSiteStoreApplyEditTest : BasePlantingSiteStoreTest() {
     }
 
     @Test
-    fun `creates new strata`() {
+    fun `creates a stratum and groups its settings with updates to an existing stratum`() {
+      val plotSettingsChanges = mutableListOf<StratumPlotSelectionSettingsChangedEvent>()
+      eventPublisher.register<StratumPlotSelectionSettingsChangedEvent> {
+        plotSettingsChanges.add(it)
+      }
+
       val (edited, existing) =
           runScenario(
               newSite(width = 500),
               newSite(width = 750) {
-                stratum(width = 500)
+                stratum(width = 500) { plantErrorMargin = BigDecimal(101) }
                 stratum()
               },
           )
       val added = edited.strata.single { stratum -> existing.strata.none { it.id == stratum.id } }
+      val original = existing.strata.single()
+      val updated = edited.strata.single { it.id == original.id }
+      val operationId = plotSettingsChanges.first { it.stratumId == added.id }.operationId
+      assertNotNull(operationId, "Map edit operation ID")
       eventPublisher.assertEventsPublished(
-          ObservationType.entries.map { type ->
-            StratumPlotSelectionSettingsChangedEvent.of(
-                organizationId = organizationId,
-                plantingSiteId = edited.id,
-                stratumId = added.id,
-                stratumName = added.name,
-                source = StratumPlotSelectionSettingsChangedEventSource.Terraformation,
-                observationType = type,
-                counts = added.plotCounts(type),
-            )
-          }
+          setOf(
+              StratumPlotSelectionSettingsChangedEvent.of(
+                  organizationId = organizationId,
+                  plantingSiteId = edited.id,
+                  stratumId = updated.id,
+                  stratumName = updated.name,
+                  source = StratumPlotSelectionSettingsChangedEventSource.Terraformation,
+                  observationType = ObservationType.Monitoring,
+                  counts = updated.plantPlotCounts,
+                  previous = original.plantPlotCounts,
+                  operationId = operationId,
+              )
+          ) +
+              ObservationType.entries.map { type ->
+                StratumPlotSelectionSettingsChangedEvent.of(
+                    organizationId = organizationId,
+                    plantingSiteId = edited.id,
+                    stratumId = added.id,
+                    stratumName = added.name,
+                    source = StratumPlotSelectionSettingsChangedEventSource.Terraformation,
+                    observationType = type,
+                    counts = added.plotCounts(type),
+                    operationId = operationId,
+                )
+              }
       )
     }
 

@@ -2,11 +2,16 @@ package com.terraformation.backend.tracking.db.plantingSiteStore
 
 import com.terraformation.backend.db.tracking.ObservationType
 import com.terraformation.backend.db.tracking.PlotPrecisionLevel
+import com.terraformation.backend.db.tracking.PlotSelectionMode
 import com.terraformation.backend.db.tracking.tables.references.PLANTING_SITES
 import com.terraformation.backend.db.tracking.tables.references.STRATA
 import com.terraformation.backend.db.tracking.tables.references.STRATUM_PLOT_SELECTION_PARAMETERS
+import com.terraformation.backend.tracking.api.UpdatePlotSettingsRequestPayload
+import com.terraformation.backend.tracking.api.UpdateStratumPlotSettingPayload
 import com.terraformation.backend.tracking.db.AcceleratorPlotSettingsNotEditableException
 import com.terraformation.backend.tracking.db.StratumNotFoundException
+import com.terraformation.backend.tracking.event.DefaultPlotPrecisionLevelChangedEvent
+import com.terraformation.backend.tracking.event.DefaultPlotPrecisionLevelChangedEventValues
 import com.terraformation.backend.tracking.event.PlantingSitePlotCountsUpdatedEvent
 import com.terraformation.backend.tracking.event.StratumPlotSelectionSettingsChangedEvent
 import com.terraformation.backend.tracking.event.StratumPlotSelectionSettingsChangedEventSource
@@ -15,6 +20,8 @@ import com.terraformation.backend.tracking.model.PlantingSiteDepth
 import java.math.BigDecimal
 import java.time.Instant
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 
@@ -48,6 +55,7 @@ internal class PlantingSiteStoreUpdatePlotSelectionSettingsTest : BasePlantingSi
         siteBeforeEdits,
         "Unchanged default preserves site metadata",
     )
+    eventPublisher.assertEventNotPublished<DefaultPlotPrecisionLevelChangedEvent>()
     val expectedPlotCounts = initial.copy(variance = BigDecimal("75"), numPermanentPlots = 7)
     assertEquals(
         expectedPlotCounts,
@@ -104,6 +112,8 @@ internal class PlantingSiteStoreUpdatePlotSelectionSettingsTest : BasePlantingSi
           it.modifiedTime = clock.instant()
           it.modifiedBy = user.userId
         }
+    val defaultChanges = mutableListOf<DefaultPlotPrecisionLevelChangedEvent>()
+    eventPublisher.register<DefaultPlotPrecisionLevelChangedEvent> { defaultChanges.add(it) }
 
     store.updatePlotSelectionSettings(
         siteId,
@@ -127,6 +137,8 @@ internal class PlantingSiteStoreUpdatePlotSelectionSettingsTest : BasePlantingSi
     )
     assertTableEquals(expectedParameters)
     assertTableEquals(expectedStrata)
+    val operationId = defaultChanges.single().operationId
+    assertNotNull(operationId, "Plot settings operation ID")
     val expectedEvent =
         StratumPlotSelectionSettingsChangedEvent(
             organizationId = organizationId,
@@ -147,15 +159,98 @@ internal class PlantingSiteStoreUpdatePlotSelectionSettingsTest : BasePlantingSi
                 ),
             numPermanentPlots = counts.numPermanentPlots,
             numTemporaryPlots = counts.numTemporaryPlots,
+            operationId = operationId,
         )
     eventPublisher.assertEventsPublished(
         listOf(
+            DefaultPlotPrecisionLevelChangedEvent(
+                changedFrom =
+                    DefaultPlotPrecisionLevelChangedEventValues(initial.defaultPlotPrecisionLevel),
+                changedTo = DefaultPlotPrecisionLevelChangedEventValues(PlotPrecisionLevel.High),
+                organizationId = organizationId,
+                plantingSiteId = siteId,
+                plantingSiteName = initial.name,
+                operationId = operationId,
+            ),
             expectedEvent,
             PlantingSitePlotCountsUpdatedEvent(
                 siteId,
                 mapOf(changedId to setOf(ObservationType.BaselineSurvey)),
             ),
         )
+    )
+    store.updatePlotSelectionSettings(siteId, PlotPrecisionLevel.Medium, emptyMap())
+    val nextOperationId = defaultChanges.last().operationId
+    assertNotNull(nextOperationId, "Second plot settings operation ID")
+    assertNotEquals(
+        operationId,
+        nextOperationId,
+        "Separate plot settings operations have distinct IDs",
+    )
+  }
+
+  @Test
+  fun `applying a new site-wide default groups the default and all stratum changes`() {
+    val siteId = insertPlantingSite()
+    insertStratum(plantPlotPrecisionLevel = PlotPrecisionLevel.Low)
+    insertStratum()
+    val initial = store.fetchSiteById(siteId, PlantingSiteDepth.Stratum)
+    val level = PlotPrecisionLevel.High
+    val request =
+        UpdatePlotSettingsRequestPayload(
+            defaultPlotPrecisionLevel = level,
+            strata =
+                initial.strata.map {
+                  UpdateStratumPlotSettingPayload(
+                      stratumId = it.id,
+                      mode = PlotSelectionMode.PrecisionLevel,
+                      plotPrecisionLevel = level,
+                  )
+                },
+        )
+    val defaultChanges = mutableListOf<DefaultPlotPrecisionLevelChangedEvent>()
+    eventPublisher.register<DefaultPlotPrecisionLevelChangedEvent> { defaultChanges.add(it) }
+
+    store.updatePlotSelectionSettings(siteId, level, request.toEdits(initial))
+
+    val updated = store.fetchSiteById(siteId, PlantingSiteDepth.Stratum)
+    assertEquals(level, updated.defaultPlotPrecisionLevel, "Stored site default")
+    val operationId = defaultChanges.single().operationId
+    assertNotNull(operationId, "Site-wide default operation ID")
+    eventPublisher.assertEventsPublished(
+        setOf(
+            DefaultPlotPrecisionLevelChangedEvent(
+                changedFrom =
+                    DefaultPlotPrecisionLevelChangedEventValues(initial.defaultPlotPrecisionLevel),
+                changedTo = DefaultPlotPrecisionLevelChangedEventValues(level),
+                organizationId = organizationId,
+                plantingSiteId = siteId,
+                plantingSiteName = initial.name,
+                operationId = operationId,
+            )
+        ) +
+            updated.strata.flatMap { stratum ->
+              val previous = initial.strata.single { it.id == stratum.id }
+              ObservationType.entries.map { type ->
+                val counts = stratum.plotCounts(type)
+                assertEquals(
+                    level,
+                    counts.plotPrecisionLevel,
+                    "Stored precision for ${stratum.id} and $type",
+                )
+                StratumPlotSelectionSettingsChangedEvent.of(
+                    organizationId = organizationId,
+                    plantingSiteId = siteId,
+                    stratumId = stratum.id,
+                    stratumName = stratum.name,
+                    source = StratumPlotSelectionSettingsChangedEventSource.UserEdit,
+                    observationType = type,
+                    counts = counts,
+                    previous = previous.plotCounts(type),
+                    operationId = operationId,
+                )
+              }
+            },
     )
   }
 
@@ -164,6 +259,8 @@ internal class PlantingSiteStoreUpdatePlotSelectionSettingsTest : BasePlantingSi
     val siteId = insertPlantingSite()
     insertStratum()
     val initial = store.fetchSiteById(siteId, PlantingSiteDepth.Stratum)
+    val defaultChanges = mutableListOf<DefaultPlotPrecisionLevelChangedEvent>()
+    eventPublisher.register<DefaultPlotPrecisionLevelChangedEvent> { defaultChanges.add(it) }
     store.updatePlotSelectionSettings(siteId, PlotPrecisionLevel.High, emptyMap())
     assertEquals(
         initial.copy(defaultPlotPrecisionLevel = PlotPrecisionLevel.High),
@@ -171,6 +268,20 @@ internal class PlantingSiteStoreUpdatePlotSelectionSettingsTest : BasePlantingSi
         "changing only default leaves all stratum settings unchanged",
     )
     eventPublisher.assertEventNotPublished<StratumPlotSelectionSettingsChangedEvent>()
+    val event = defaultChanges.single()
+    assertNotNull(event.operationId, "Site-wide default operation ID")
+    assertEquals(
+        DefaultPlotPrecisionLevelChangedEvent(
+            changedFrom =
+                DefaultPlotPrecisionLevelChangedEventValues(initial.defaultPlotPrecisionLevel),
+            changedTo = DefaultPlotPrecisionLevelChangedEventValues(PlotPrecisionLevel.High),
+            organizationId = organizationId,
+            plantingSiteId = siteId,
+            plantingSiteName = initial.name,
+            operationId = event.operationId,
+        ),
+        event,
+    )
   }
 
   @Test

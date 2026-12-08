@@ -9,6 +9,7 @@ import com.terraformation.backend.db.default_schema.OrganizationId
 import com.terraformation.backend.db.default_schema.WithdrawalCustomPurposeId
 import com.terraformation.backend.db.default_schema.WithdrawalCustomPurposeType
 import com.terraformation.backend.db.default_schema.tables.references.WITHDRAWAL_CUSTOM_PURPOSES
+import com.terraformation.backend.util.letIfNotNull
 import jakarta.inject.Named
 import java.time.Clock
 import org.jooq.DSLContext
@@ -118,10 +119,8 @@ class WithdrawalCustomPurposeHelper(
                   .update(this)
                   .set(MODIFIED_BY, currentUser().userId)
                   .set(MODIFIED_TIME, clock.instant())
-                  .apply {
-                    isArchived?.let { set(IS_ARCHIVED, it) }
-                    trimmedName?.let { set(NAME, it) }
-                  }
+                  .letIfNotNull(isArchived) { query, value -> query.set(IS_ARCHIVED, value) }
+                  .letIfNotNull(trimmedName) { query, value -> query.set(NAME, value) }
                   .where(ID.eq(customPurposeId))
                   .execute()
           if (count == 0) {

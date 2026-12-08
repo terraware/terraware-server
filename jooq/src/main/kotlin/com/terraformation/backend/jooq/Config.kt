@@ -73,6 +73,11 @@ val ENUM_TABLES =
                 ),
                 EnumTable("report_quarters"),
                 EnumTable("report_statuses", listOf("reports\\.status_id")),
+                EnumTable(
+                    "report_target_planning_methods",
+                    listOf("project_report_configs\\.target_planning_method_id"),
+                    isLocalizable = false,
+                ),
                 EnumTable("score_categories", isLocalizable = false),
                 EnumTable("submission_statuses"),
                 EnumTable(
@@ -534,6 +539,7 @@ val ID_WRAPPERS =
                 ),
                 IdWrapper("InternalTagId", listOf("internal_tags\\.id", ".*\\.internal_tag_id")),
                 IdWrapper("NotificationId", listOf("notifications\\.id", ".*\\.notification_id")),
+                IdWrapper("OperationId", listOf(".*\\.operation_id")),
                 IdWrapper("OrganizationId", listOf("organizations\\.id", ".*\\.organization_id")),
                 IdWrapper("ProjectId", listOf("projects\\.id", ".*\\.project_id")),
                 IdWrapper("RestoreCredentialId", listOf("restore_credentials\\.id")),

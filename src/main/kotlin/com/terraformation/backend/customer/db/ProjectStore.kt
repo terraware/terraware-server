@@ -270,13 +270,13 @@ class ProjectStore(
                 MODIFIED_BY,
                 MODIFIED_TIME,
             )
-            .apply {
-              users.forEach {
-                values(
+            .let { query ->
+              users.fold(query) { step, user ->
+                step.values(
                     projectId,
-                    it.userId,
-                    it.role,
-                    it.roleName,
+                    user.userId,
+                    user.role,
+                    user.roleName,
                     currentUserId,
                     now,
                     currentUserId,

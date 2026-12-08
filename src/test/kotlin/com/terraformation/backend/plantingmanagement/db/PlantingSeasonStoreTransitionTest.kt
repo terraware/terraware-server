@@ -5,7 +5,6 @@ import com.terraformation.backend.TestEventPublisher
 import com.terraformation.backend.customer.db.ParentFetcher
 import com.terraformation.backend.db.DatabaseTest
 import com.terraformation.backend.db.default_schema.OrganizationId
-import com.terraformation.backend.db.default_schema.tables.references.ORGANIZATIONS
 import com.terraformation.backend.db.tracking.PlantingSeasonStatus
 import com.terraformation.backend.mockUser
 import com.terraformation.backend.tracking.event.PlantingSeasonPastEndDateEvent
@@ -107,7 +106,6 @@ internal class PlantingSeasonStoreTransitionTest : DatabaseTest(), RunsAsUser {
     val startDate = LocalDate.EPOCH.plusDays(10)
     val endDate = startDate.plusDays(60)
 
-    dslContext.deleteFrom(ORGANIZATIONS).where(ORGANIZATIONS.ID.eq(organizationId))
     insertOrganization(timeZone = timeZone)
     val plantingSiteId = insertPlantingSite()
     val plantingSeasonId =
