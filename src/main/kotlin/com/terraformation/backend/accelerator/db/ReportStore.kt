@@ -475,6 +475,10 @@ class ReportStore(
                     config.reportingEndDate,
                 ),
                 ReportingField.LogframeUrl.change(previousLogframeUrl, config.logframeUrl),
+                ReportingField.TargetPlanningMethod.change(
+                    previous?.targetPlanningMethod,
+                    config.targetPlanningMethod,
+                ),
             )
           }
           .distinct()

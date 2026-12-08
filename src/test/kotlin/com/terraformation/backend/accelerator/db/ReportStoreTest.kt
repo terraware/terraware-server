@@ -4836,6 +4836,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   ReportingChange(ReportingField.ReportingStartDate, null, start),
                   ReportingChange(ReportingField.ReportingEndDate, null, end),
                   ReportingChange(ReportingField.LogframeUrl, previousUrl, null),
+                  ReportingChange(ReportingField.TargetPlanningMethod, null, planningMethod),
               ),
               projectId,
               user.userId,
@@ -4859,8 +4860,26 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       )
 
       eventPublisher.clear()
+      val newPlanningMethod = ReportTargetPlanningMethod.YearByYear
+      store.updateProjectReportConfig(projectId, start, newEnd, url, newPlanningMethod)
+      eventPublisher.assertEventPublished(
+          PartnerReportSettingsUpdatedEvent(
+              actor,
+              listOf(
+                  ReportingChange(
+                      ReportingField.TargetPlanningMethod,
+                      planningMethod,
+                      newPlanningMethod,
+                  )
+              ),
+              projectId,
+              user.userId,
+          )
+      )
+
+      eventPublisher.clear()
       insertUserGlobalRole(role = GlobalRole.AcceleratorAdmin)
-      store.updateProjectReportConfig(projectId, start, newEnd, null, planningMethod)
+      store.updateProjectReportConfig(projectId, start, newEnd, null, newPlanningMethod)
       eventPublisher.assertNoEventsPublished("Accelerator admin is also an organization admin")
       deleteUserGlobalRole(role = GlobalRole.AcceleratorAdmin)
       store.updateProjectReportConfig(otherProjectId, start, end, null, planningMethod)

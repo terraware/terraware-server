@@ -6,6 +6,7 @@ import com.terraformation.backend.accelerator.model.ReportingChange
 import com.terraformation.backend.db.LocalizableEnum
 import com.terraformation.backend.db.accelerator.ActivityType
 import com.terraformation.backend.db.accelerator.EventType
+import com.terraformation.backend.db.accelerator.ReportTargetPlanningMethod
 import com.terraformation.backend.db.default_schema.ConservationCategory
 import com.terraformation.backend.db.default_schema.EcosystemType
 import com.terraformation.backend.db.default_schema.GrowthForm
@@ -224,6 +225,7 @@ class Messages {
         null -> "—"
         is Boolean -> getMessage("notification.acceleratorReport.value.$value")
         is LocalizableEnum<*> -> value.getDisplayName(currentLocale())
+        is ReportTargetPlanningMethod -> value.jsonValue
         is LocalDate ->
             DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG)
                 .withLocale(currentLocale())

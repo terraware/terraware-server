@@ -14,6 +14,7 @@ enum class ReportingField(val labelKey: String, val multiline: Boolean = false) 
   RefId("refId"),
   ReportingEndDate("reportingEndDate"),
   ReportingStartDate("reportingStartDate"),
+  TargetPlanningMethod("targetPlanningMethod"),
   Unit("unit"),
   ;
 
