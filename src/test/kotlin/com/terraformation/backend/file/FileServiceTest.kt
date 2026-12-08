@@ -465,9 +465,17 @@ class FileServiceTest : DatabaseTest(), RunsAsUser {
               metadata.copy(filename = "2.jpg"),
           ) {}
 
-      dslContext.batchInsert(
-          FileAccessTokensRecord("token", fileIdToDelete, user.userId, Instant.EPOCH, Instant.EPOCH)
-      )
+      dslContext
+          .batchInsert(
+              FileAccessTokensRecord(
+                  "token",
+                  fileIdToDelete,
+                  user.userId,
+                  Instant.EPOCH,
+                  Instant.EPOCH,
+              )
+          )
+          .execute()
 
       val urlToDelete = filesDao.fetchOneById(fileIdToDelete)!!.storageUrl!!
 

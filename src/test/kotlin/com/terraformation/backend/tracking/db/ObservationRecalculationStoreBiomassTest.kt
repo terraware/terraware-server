@@ -16,6 +16,7 @@ import com.terraformation.backend.db.tracking.tables.references.OBSERVED_SUBSTRA
 import com.terraformation.backend.tracking.db.observationStore.BaseObservationStoreTest
 import com.terraformation.backend.tracking.scenario.ExpectedStoredResultsStep
 import com.terraformation.backend.tracking.scenario.ObservationScenario
+import com.terraformation.backend.util.letIfNotNull
 import io.mockk.every
 import java.math.BigDecimal
 import org.junit.jupiter.api.BeforeEach
@@ -123,13 +124,14 @@ class ObservationRecalculationStoreBiomassTest : BaseObservationStoreTest() {
             OBSERVATION_SITE_RESULTS,
         )
         .forEach { table ->
+          val stdDevField = table.field("plant_density_std_dev", Int::class.java)
+          val observedDensityField = table.field("observed_density", Int::class.java)
+
           dslContext
               .update(table)
               .set(table.field("plant_density", Int::class.java)!!, 99)
-              .apply {
-                table.field("plant_density_std_dev", Int::class.java)?.let { set(it, 99) }
-                table.field("observed_density", Int::class.java)?.let { set(it, 99) }
-              }
+              .letIfNotNull(stdDevField) { query, field -> query.set(field, 99) }
+              .letIfNotNull(observedDensityField) { query, field -> query.set(field, 99) }
               .execute()
         }
     recalculationStore.recalculateFlaggedResults(plantingSiteId)

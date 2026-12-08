@@ -90,6 +90,7 @@ import com.terraformation.backend.plantingmanagement.db.PlantingSeasonScheduledD
 import com.terraformation.backend.plantingmanagement.db.SeasonHelper
 import com.terraformation.backend.plantingmanagement.event.PlantingSeasonWithdrawalCreatedEvent
 import com.terraformation.backend.seedbank.event.AccessionSpeciesChangedEvent
+import com.terraformation.backend.util.letIf
 import jakarta.inject.Named
 import java.time.Clock
 import java.time.Instant
@@ -648,8 +649,8 @@ class BatchStore(
       }
 
       updateVersionedBatch(batchId, version, successFunc) { update ->
-        if (historyType == BatchQuantityHistoryType.Observed) {
-          update.set(LATEST_OBSERVED_TIME, clock.instant())
+        update.letIf(historyType == BatchQuantityHistoryType.Observed) {
+          it.set(LATEST_OBSERVED_TIME, clock.instant())
         }
       }
     }
@@ -998,7 +999,7 @@ class BatchStore(
                         userSuppliedDate = withdrawal.withdrawnDate,
                     )
                   } else {
-                    updateVersionedBatch(batchId, batch.version) {}
+                    updateVersionedBatch(batchId, batch.version) { it }
                   }
                 }
 
@@ -1219,9 +1220,10 @@ class BatchStore(
    *
    * Automatically updates `modified_by`, `modified_time`, and `version`.
    *
-   * @param setFunc Function to add `set` statements to an `UPDATE` query. This is called with the
-   *   [BATCHES] table as its receiver so that lambda functions can refer to column names without
-   *   having to qualify them (that is, `set(FOO, value)` instead of `set(BATCHES.FOO, value)`).
+   * @param setFunc Function to add `set` statements to an `UPDATE` query, returning the resulting
+   *   query step. This is called with the [BATCHES] table as its receiver so that lambda functions
+   *   can refer to column names without having to qualify them (that is, `set(FOO, value)` instead
+   *   of `set(BATCHES.FOO, value)`).
    * @param successFunc Called in the same transaction as the update if the update succeeded; use
    *   this to apply changes to child tables.
    * @throws BatchStaleException The batch's version number in the database wasn't the same as
@@ -1231,7 +1233,7 @@ class BatchStore(
       batchId: BatchId,
       version: Int,
       successFunc: ((Int) -> Unit)? = null,
-      setFunc: Batches.(UpdateSetMoreStep<BatchesRecord>) -> Unit,
+      setFunc: Batches.(UpdateSetMoreStep<BatchesRecord>) -> UpdateSetMoreStep<BatchesRecord>,
   ) {
     dslContext.transaction { _ ->
       val rowsUpdated =
@@ -1240,7 +1242,7 @@ class BatchStore(
               .set(BATCHES.MODIFIED_BY, currentUser().userId)
               .set(BATCHES.MODIFIED_TIME, clock.instant())
               .set(BATCHES.VERSION, version + 1)
-              .apply { BATCHES.setFunc(this) }
+              .let { BATCHES.setFunc(it) }
               .where(BATCHES.ID.eq(batchId))
               .and(BATCHES.VERSION.eq(version))
               .execute()
@@ -2029,7 +2031,7 @@ class BatchStore(
     // Walk through history starting at the second event, comparing each event to the previous one
     // to detect which values were edited and to tally up total withdrawals matching various
     // criteria as needed by the rate calculations.
-    quantityHistory.reduce { previous, current ->
+    quantityHistory.zipWithNext().forEach { (previous, current) ->
       val germinatingQuantityWithdrawn =
           current[BATCH_WITHDRAWALS.GERMINATING_QUANTITY_WITHDRAWN] ?: 0
       val hardeningOffQuantityWithdrawn =
@@ -2100,8 +2102,6 @@ class BatchStore(
 
       totalWithdrawnNonGerminating +=
           activeGrowthQuantityWithdrawn + hardeningOffQuantityWithdrawn + readyQuantityWithdrawn
-
-      current
     }
 
     val currentGerminating = latestEvent[BATCH_QUANTITY_HISTORY.GERMINATING_QUANTITY]!!
@@ -2185,11 +2185,7 @@ class BatchStore(
                 .onConflict(BATCH_ID, STAGE_ID)
                 .doUpdate()
                 .set(QUANTITY, quantity)
-                .apply {
-                  if (observed) {
-                    set(LATEST_OBSERVED_QUANTITY, quantity)
-                  }
-                }
+                .letIf(observed) { it.set(LATEST_OBSERVED_QUANTITY, quantity) }
                 .execute()
           }
         }

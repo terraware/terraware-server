@@ -120,6 +120,8 @@ import com.terraformation.backend.util.calculateAreaHectares
 import com.terraformation.backend.util.equalsIgnoreScale
 import com.terraformation.backend.util.equalsOrBothNull
 import com.terraformation.backend.util.findLargestOverlap
+import com.terraformation.backend.util.letIf
+import com.terraformation.backend.util.letIfNotNull
 import jakarta.inject.Named
 import java.math.BigDecimal
 import java.time.Instant
@@ -339,11 +341,9 @@ class PlantingSiteStore(
             strataField,
         )
         .from(PLANTING_SITES)
-        .apply {
-          if (simplified) {
-            this.leftJoin(SIMPLIFIED_PLANTING_SITES)
-                .on(PLANTING_SITES.ID.eq(SIMPLIFIED_PLANTING_SITES.PLANTING_SITE_ID))
-          }
+        .letIf(simplified) {
+          it.leftJoin(SIMPLIFIED_PLANTING_SITES)
+              .on(PLANTING_SITES.ID.eq(SIMPLIFIED_PLANTING_SITES.PLANTING_SITE_ID))
         }
         .where(condition)
         .orderBy(PLANTING_SITES.ID)
@@ -407,15 +407,13 @@ class PlantingSiteStore(
             strataField,
         )
         .from(PLANTING_SITE_HISTORIES)
-        .apply {
-          if (simplified) {
-            this.leftJoin(SIMPLIFIED_PLANTING_SITE_HISTORIES)
-                .on(
-                    PLANTING_SITE_HISTORIES.ID.eq(
-                        SIMPLIFIED_PLANTING_SITE_HISTORIES.PLANTING_SITE_HISTORY_ID
-                    )
-                )
-          }
+        .letIf(simplified) {
+          it.leftJoin(SIMPLIFIED_PLANTING_SITE_HISTORIES)
+              .on(
+                  PLANTING_SITE_HISTORIES.ID.eq(
+                      SIMPLIFIED_PLANTING_SITE_HISTORIES.PLANTING_SITE_HISTORY_ID
+                  )
+              )
         }
         .where(condition)
         .orderBy(PLANTING_SITE_HISTORIES.ID.desc())
@@ -599,12 +597,9 @@ class PlantingSiteStore(
             .set(DEFAULT_PLOT_PRECISION_LEVEL_ID, edited.defaultPlotPrecisionLevel)
             .set(SURVIVAL_RATE_INCLUDES_TEMP_PLOTS, edited.survivalRateIncludesTempPlots)
             .set(TIME_ZONE, edited.timeZone)
-            .apply {
-              // Boundaries can only be updated on simple planting sites.
-              if (initial.strata.isEmpty()) {
-                set(AREA_HA, editedArea)
-                set(BOUNDARY, edited.boundary)
-              }
+            // Boundaries can only be updated on simple planting sites.
+            .letIf(initial.strata.isEmpty()) {
+              it.set(AREA_HA, editedArea).set(BOUNDARY, edited.boundary)
             }
             .where(ID.eq(plantingSiteId))
             .execute()
@@ -986,11 +981,9 @@ class PlantingSiteStore(
                   .update(STRATA)
                   .set(AREA_HA, edit.desiredModel.areaHa)
                   .set(BOUNDARY, edit.desiredModel.boundary)
-                  .apply {
-                    if (boundaryChanged) {
-                      set(BOUNDARY_MODIFIED_BY, currentUser().userId)
-                          .set(BOUNDARY_MODIFIED_TIME, now)
-                    }
+                  .letIf(boundaryChanged) {
+                    it.set(BOUNDARY_MODIFIED_BY, currentUser().userId)
+                        .set(BOUNDARY_MODIFIED_TIME, now)
                   }
                   .set(INITIAL_PLANTING_DENSITY, edit.desiredModel.initialPlantingDensity)
                   .set(MODIFIED_BY, currentUser().userId)
@@ -2177,12 +2170,12 @@ class PlantingSiteStore(
         )
         .from(MONITORING_PLOTS)
         .where(MONITORING_PLOTS.ELEVATION_METERS.isNull)
-        .apply {
-          // For non-system users, check organization memberships
-          if (currentUser().userType != UserType.System) {
-            this.and(MONITORING_PLOTS.ORGANIZATION_ID.`in`(currentUser().organizationRoles.keys))
-          }
-        }
+        // For non-system users, check organization memberships
+        .and(
+            if (currentUser().userType != UserType.System)
+                MONITORING_PLOTS.ORGANIZATION_ID.`in`(currentUser().organizationRoles.keys)
+            else DSL.noCondition()
+        )
         .orderBy(MONITORING_PLOTS.ID.desc())
         .limit(limit)
         .fetch { record ->
@@ -2564,11 +2557,9 @@ class PlantingSiteStore(
                     SUBSTRATA.STABLE_ID,
                 )
                 .from(SUBSTRATA)
-                .apply {
-                  if (simplified) {
-                    this.leftJoin(SIMPLIFIED_SUBSTRATA)
-                        .on(SUBSTRATA.ID.eq(SIMPLIFIED_SUBSTRATA.SUBSTRATUM_ID))
-                  }
+                .letIf(simplified) {
+                  it.leftJoin(SIMPLIFIED_SUBSTRATA)
+                      .on(SUBSTRATA.ID.eq(SIMPLIFIED_SUBSTRATA.SUBSTRATUM_ID))
                 }
                 .where(STRATA.ID.eq(SUBSTRATA.STRATUM_ID))
                 .orderBy(SUBSTRATA.FULL_NAME)
@@ -2624,15 +2615,13 @@ class PlantingSiteStore(
                     plotsField,
                 )
                 .from(SUBSTRATUM_HISTORIES)
-                .apply {
-                  if (simplified) {
-                    this.leftJoin(SIMPLIFIED_SUBSTRATUM_HISTORIES)
-                        .on(
-                            SUBSTRATUM_HISTORIES.ID.eq(
-                                SIMPLIFIED_SUBSTRATUM_HISTORIES.SUBSTRATUM_HISTORY_ID
-                            )
-                        )
-                  }
+                .letIf(simplified) {
+                  it.leftJoin(SIMPLIFIED_SUBSTRATUM_HISTORIES)
+                      .on(
+                          SUBSTRATUM_HISTORIES.ID.eq(
+                              SIMPLIFIED_SUBSTRATUM_HISTORIES.SUBSTRATUM_HISTORY_ID
+                          )
+                      )
                 }
                 .where(STRATUM_HISTORIES.ID.eq(SUBSTRATUM_HISTORIES.STRATUM_HISTORY_ID))
                 .orderBy(SUBSTRATUM_HISTORIES.FULL_NAME)
@@ -2712,10 +2701,8 @@ class PlantingSiteStore(
                     STRATA.TARGET_PLANT_DENSITY,
                 )
                 .from(STRATA)
-                .apply {
-                  if (simplified) {
-                    this.leftJoin(SIMPLIFIED_STRATA).on(STRATA.ID.eq(SIMPLIFIED_STRATA.STRATUM_ID))
-                  }
+                .letIf(simplified) {
+                  it.leftJoin(SIMPLIFIED_STRATA).on(STRATA.ID.eq(SIMPLIFIED_STRATA.STRATUM_ID))
                 }
                 .where(PLANTING_SITES.ID.eq(STRATA.PLANTING_SITE_ID))
                 .orderBy(STRATA.NAME)
@@ -2808,13 +2795,9 @@ class PlantingSiteStore(
                     substrataField,
                 )
                 .from(STRATUM_HISTORIES)
-                .apply {
-                  if (simplified) {
-                    this.leftJoin(SIMPLIFIED_STRATUM_HISTORIES)
-                        .on(
-                            STRATUM_HISTORIES.ID.eq(SIMPLIFIED_STRATUM_HISTORIES.STRATUM_HISTORY_ID)
-                        )
-                  }
+                .letIf(simplified) {
+                  it.leftJoin(SIMPLIFIED_STRATUM_HISTORIES)
+                      .on(STRATUM_HISTORIES.ID.eq(SIMPLIFIED_STRATUM_HISTORIES.STRATUM_HISTORY_ID))
                 }
                 .where(PLANTING_SITE_HISTORIES.ID.eq(STRATUM_HISTORIES.PLANTING_SITE_HISTORY_ID))
                 .orderBy(STRATUM_HISTORIES.NAME)
@@ -3135,11 +3118,15 @@ class PlantingSiteStore(
           .insertInto(table)
           .set(idField, id)
           .set(boundaryField, simplifiedBoundary)
-          .apply { exclusionField?.let { this.set(exclusionField, simplifiedExclusion) } }
+          .letIfNotNull(exclusionField) { query, field ->
+            query.set(field, simplifiedExclusion)
+          }
           .onConflict()
           .doUpdate()
           .set(boundaryField, simplifiedBoundary)
-          .apply { exclusionField?.let { this.set(exclusionField, simplifiedExclusion) } }
+          .letIfNotNull(exclusionField) { query, field ->
+            query.set(field, simplifiedExclusion)
+          }
           .execute()
     }
   }
