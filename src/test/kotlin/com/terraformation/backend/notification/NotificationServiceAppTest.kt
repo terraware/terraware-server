@@ -19,6 +19,7 @@ import com.terraformation.backend.accelerator.event.DeliverableStatusUpdatedEven
 import com.terraformation.backend.accelerator.event.ModuleEventStartingEvent
 import com.terraformation.backend.accelerator.event.ParticipantProjectSpeciesAddedToProjectNotificationDueEvent
 import com.terraformation.backend.accelerator.event.ParticipantProjectSpeciesApprovedSpeciesEditedNotificationDueEvent
+import com.terraformation.backend.accelerator.event.PartnerProjectIndicatorAddedEvent
 import com.terraformation.backend.accelerator.event.RateLimitedAcceleratorReportSubmittedEvent
 import com.terraformation.backend.accelerator.variables.AcceleratorProjectVariableValuesService
 import com.terraformation.backend.assertIsEventListener
@@ -970,6 +971,62 @@ internal class NotificationServiceAppTest : DatabaseTest(), RunsAsUser {
         body = "DEAL_name has submitted their 2025 Q1 Report.",
         localUrl = webAppUrls.acceleratorConsoleReport(reportId, projectId),
         organizationId = null,
+    )
+  }
+
+  @Test
+  fun `should notify only the changed project's TF contacts who can read indicators, excluding the actor`() {
+    val projectId = insertProject(name = "Mangrove Restoration")
+    val otherProjectId = insertProject()
+    val acceleratorAdmin = insertUser()
+    insertUserGlobalRole(acceleratorAdmin, GlobalRole.AcceleratorAdmin)
+    insertProjectInternalUser(
+        projectId = otherProjectId,
+        userId = acceleratorAdmin,
+        role = ProjectInternalRole.ProjectLead,
+    )
+    val contactId = insertUser()
+    insertOrganizationUser(role = Role.TerraformationContact, userId = contactId)
+    val revokedContactId = insertUser()
+    val actorId = user.userId
+    insertProjectInternalUser(
+        projectId = projectId,
+        userId = contactId,
+        role = ProjectInternalRole.ProjectLead,
+    )
+    insertProjectInternalUser(
+        projectId = projectId,
+        userId = revokedContactId,
+        role = ProjectInternalRole.RestorationLead,
+    )
+    insertProjectInternalUser(
+        projectId = projectId,
+        userId = actorId,
+        role = ProjectInternalRole.RestorationLead,
+    )
+    insertUserGlobalRole(user.userId, GlobalRole.TFExpert)
+    insertOrganizationUser(role = Role.TerraformationContact, userId = insertUser())
+    val notification =
+        NotificationsRow(
+            notificationTypeId = NotificationType.PartnerProjectIndicatorAdded,
+            title = "New indicator added for Mangrove Restoration",
+            body = "Avery added Seedlings Planted.",
+            localUrl = URI("/accelerator/projects/${projectId.value}/reports/indicators"),
+            userId = contactId,
+        )
+
+    testMultipleEventNotifications(
+        PartnerProjectIndicatorAddedEvent(
+            "Avery",
+            "Seedlings Planted",
+            otherProjectId,
+            acceleratorAdmin,
+        ),
+        emptyList(),
+    )
+    testMultipleEventNotifications(
+        PartnerProjectIndicatorAddedEvent("Avery", "Seedlings Planted", projectId, actorId),
+        listOf(notification),
     )
   }
 

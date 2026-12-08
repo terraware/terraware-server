@@ -1,5 +1,6 @@
 package com.terraformation.backend.accelerator.db
 
+import com.terraformation.backend.accelerator.PartnerReportingNotifier
 import com.terraformation.backend.accelerator.model.CommonIndicatorModel
 import com.terraformation.backend.accelerator.model.ExistingCommonIndicatorModel
 import com.terraformation.backend.accelerator.model.ExistingProjectIndicatorModel
@@ -31,6 +32,7 @@ import org.jooq.impl.DSL
 @Named
 class ReportIndicatorStore(
     private val dslContext: DSLContext,
+    private val partnerReportingNotifier: PartnerReportingNotifier,
 ) {
   // all users can access common indicators
   fun fetchOneCommonIndicator(indicatorId: CommonIndicatorId): ExistingCommonIndicatorModel =
@@ -285,27 +287,30 @@ class ReportIndicatorStore(
     requirePermissions { manageProjectIndicators(model.projectId) }
     val canEditStaffFields = currentUser().canManageProjectReportConfigs()
 
-    return with(PROJECT_INDICATORS) {
-      dslContext
-          .insertInto(this)
-          .set(ACTIVE, model.active)
-          .set(CATEGORY_ID, model.category)
-          .set(CLASS_ID, model.classId)
-          .set(DESCRIPTION, model.description)
-          .set(FREQUENCY_ID, model.frequency)
-          .set(IS_PUBLISHABLE, canEditStaffFields && model.isPublishable)
-          .set(LEVEL_ID, model.level)
-          .set(NAME, model.name)
-          .set(NOTES, model.notes)
-          .set(PRECISION, model.precision)
-          .set(PRIMARY_DATA_SOURCE, model.primaryDataSource)
-          .set(PROJECT_ID, model.projectId)
-          .set(REF_ID, model.refId)
-          .set(TF_OWNER, model.tfOwner.takeIf { canEditStaffFields })
-          .set(UNIT, model.unit)
-          .returning(ID)
-          .fetchOne(ID)!!
-    }
+    val indicatorId =
+        with(PROJECT_INDICATORS) {
+          dslContext
+              .insertInto(this)
+              .set(ACTIVE, model.active)
+              .set(CATEGORY_ID, model.category)
+              .set(CLASS_ID, model.classId)
+              .set(DESCRIPTION, model.description)
+              .set(FREQUENCY_ID, model.frequency)
+              .set(IS_PUBLISHABLE, canEditStaffFields && model.isPublishable)
+              .set(LEVEL_ID, model.level)
+              .set(NAME, model.name)
+              .set(NOTES, model.notes)
+              .set(PRECISION, model.precision)
+              .set(PRIMARY_DATA_SOURCE, model.primaryDataSource)
+              .set(PROJECT_ID, model.projectId)
+              .set(REF_ID, model.refId)
+              .set(TF_OWNER, model.tfOwner.takeIf { canEditStaffFields })
+              .set(UNIT, model.unit)
+              .returning(ID)
+              .fetchOne(ID)!!
+        }
+    partnerReportingNotifier.indicatorAdded(model.projectId, model.name)
+    return indicatorId
   }
 
   fun updateProjectIndicator(

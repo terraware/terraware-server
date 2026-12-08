@@ -15,6 +15,7 @@ import com.terraformation.backend.accelerator.event.DeliverableReadyForReviewEve
 import com.terraformation.backend.accelerator.event.DeliverableStatusUpdatedEvent
 import com.terraformation.backend.accelerator.event.ParticipantProjectSpeciesAddedToProjectNotificationDueEvent
 import com.terraformation.backend.accelerator.event.ParticipantProjectSpeciesApprovedSpeciesEditedNotificationDueEvent
+import com.terraformation.backend.accelerator.event.PartnerProjectIndicatorAddedEvent
 import com.terraformation.backend.accelerator.event.RateLimitedAcceleratorReportSubmittedEvent
 import com.terraformation.backend.accelerator.model.DeliverableSubmissionModel
 import com.terraformation.backend.accelerator.model.ExistingActivityModel
@@ -1964,6 +1965,41 @@ internal class NotificationServiceEmailTest {
     assertSubjectContains(report.prefix, message = message)
     assertBodyContains(report.prefix, message = message)
     assertRecipientsEqual(setOf(tfContactEmail1, tfContactEmail2, acceleratorUser.email))
+  }
+
+  @Test
+  fun `partner indicator added email respects accelerator notification opt out`() {
+    val optedOutId = UserId(1234)
+    val optedOut = userForEmail("opted-out@example.com", optedOutId)
+    every { tfContactUser1.canReadProjectIndicators(project.id) } returns true
+    every { optedOut.canReadProjectIndicators(project.id) } returns true
+    every { projectStore.fetchInternalUsers(project.id) } returns
+        listOf(
+            ProjectInternalUsersRow(project.id, tfContactUserId1, ProjectInternalRole.ProjectLead),
+            ProjectInternalUsersRow(project.id, optedOutId, ProjectInternalRole.RestorationLead),
+        )
+    every { userStore.fetchManyById(setOf(tfContactUserId1, optedOutId)) } returns
+        listOf(tfContactUser1, optedOut)
+    every {
+      emailNotificationSettingsStore.isOptedIn(
+          optedOutId,
+          setOf(EmailNotificationCategory.Accelerator),
+      )
+    } returns false
+
+    service.on(
+        PartnerProjectIndicatorAddedEvent("Avery", "Seedlings Planted", project.id, UserId(1235))
+    )
+
+    assertRecipientsEqual(setOf(tfContactEmail1))
+    val message = sentMessageFor(tfContactEmail1)
+    assertSubjectContains("New indicator added for ${project.name}", message = message)
+    assertBodyContains("Avery added Seedlings Planted.", message = message)
+    assertBodyContains(
+        "https://test.terraware.io/accelerator/projects/${project.id.value}/reports/indicators",
+        "Console Indicators link",
+        message = message,
+    )
   }
 
   @Test
