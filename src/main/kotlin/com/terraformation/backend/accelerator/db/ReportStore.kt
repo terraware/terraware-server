@@ -539,22 +539,23 @@ class ReportStore(
             )
           }
 
-      configs
-          .flatMap { config ->
-            quarterStarts.mapNotNull { createReportRow(config, it) }
-          }
-          .forEach { report ->
-            val hasOverlappingReport =
+      configs.forEach { config ->
+        quarterStarts.forEach { quarterStart ->
+          val report = createReportRow(config, quarterStart)
+          if (report != null) {
+            val hasReportForQuarter =
                 dslContext.fetchExists(
                     REPORTS,
-                    REPORTS.CONFIG_ID.eq(report.configId)
-                        .and(REPORTS.START_DATE.le(report.endDate))
-                        .and(REPORTS.END_DATE.ge(report.startDate)),
+                    REPORTS.CONFIG_ID.eq(config.id)
+                        .and(REPORTS.START_DATE.ge(quarterStart))
+                        .and(REPORTS.START_DATE.lt(quarterStart.plusMonths(3))),
                 )
-            if (!hasOverlappingReport) {
+            if (!hasReportForQuarter) {
               reportsDao.insert(report)
             }
           }
+        }
+      }
     }
   }
 
@@ -1198,134 +1199,65 @@ class ReportStore(
     }
   }
 
-  private fun updateReportRows(
-      config: ExistingProjectReportConfigModel,
-  ) {
-    val existingReports = reportsDao.fetchByConfigId(config.id).sortedBy { it.startDate }
-    val quarterStarts =
-        existingReports.map { getStartOfReportingPeriod(it.startDate!!) } +
-            quarterStartsForConfig(config)
-    val newReportRows = quarterStarts.distinct().sorted().mapNotNull { createReportRow(config, it) }
-
-    if (existingReports.isEmpty()) {
-      reportsDao.insert(newReportRows)
-      return
-    }
-
-    if (newReportRows.isEmpty()) {
-      reportsDao.update(
-          existingReports
-              .filter { it.statusId != ReportStatus.NotNeeded }
-              .map {
-                it.copy(
-                    statusId = ReportStatus.NotNeeded,
-                    modifiedBy = systemUser.userId,
-                    modifiedTime = clock.instant(),
-                    submittedBy = null,
-                    submittedTime = null,
-                )
-              }
-      )
-      return
-    }
-
-    // These are the types of updates that may be required
-    // 1) Determine the existing reports that need to be archived
-    // 2) Determine the existing reports that need to be un-archived
-    // 3) Determine report rows that need to be added
-    // 4) Determine reports that need dates to be updated
-
-    val existingReportIterator = existingReports.iterator()
-    val desiredReportIterator = newReportRows.iterator()
-
+  private fun updateReportRows(config: ExistingProjectReportConfigModel) {
+    val reportsByQuarter =
+        reportsDao.fetchByConfigId(config.id).groupBy { getStartOfReportingPeriod(it.startDate!!) }
+    val quarterStarts = (reportsByQuarter.keys + quarterStartsForConfig(config)).sorted()
     val reportRowsToAdd = mutableListOf<ReportsRow>()
     val reportRowsToUpdate = mutableListOf<ReportsRow>()
+    val now = clock.instant()
 
-    // Use two pointers to iterate existing reports and the desired reports
-    // Both iterators should already be sorted by reporting dates
-    var existingReport = existingReportIterator.next()
-    var desiredReportRow = desiredReportIterator.next()
+    quarterStarts.forEach { quarterStart ->
+      val existingReports = reportsByQuarter[quarterStart].orEmpty()
+      val desiredReport = createReportRow(config, quarterStart)
+      val reportToKeep =
+          if (desiredReport != null) {
+            existingReports.minWithOrNull(
+                compareBy<ReportsRow> { it.statusId == ReportStatus.NotNeeded }
+                    .thenBy { it.startDate }
+                    .thenBy { it.id }
+            )
+          } else {
+            null
+          }
 
-    while (true) {
-      if (existingReport.endDate!!.isBefore(desiredReportRow.startDate!!)) {
-        // If the existing report date is before the new report date, archive it
-        if (existingReport.statusId != ReportStatus.NotNeeded) {
-          reportRowsToUpdate.add(
-              existingReport.copy(
-                  statusId = ReportStatus.NotNeeded,
-                  modifiedBy = systemUser.userId,
-                  modifiedTime = clock.instant(),
-                  submittedBy = null,
-                  submittedTime = null,
-              )
-          )
-        }
-
-        if (existingReportIterator.hasNext()) {
-          existingReport = existingReportIterator.next()
-        } else {
-          reportRowsToAdd.add(desiredReportRow)
-          break
-        }
-      } else if (desiredReportRow.endDate!!.isBefore(existingReport.startDate)) {
-        // If the new report date is before the existing report date, this report needs to be added
-        reportRowsToAdd.add(desiredReportRow)
-        if (desiredReportIterator.hasNext()) {
-          desiredReportRow = desiredReportIterator.next()
-        } else {
-          reportRowsToUpdate.add(
-              existingReport.copy(
-                  statusId = ReportStatus.NotNeeded,
-                  modifiedBy = systemUser.userId,
-                  modifiedTime = clock.instant(),
-                  submittedBy = null,
-                  submittedTime = null,
-              )
-          )
-          break
-        }
-      } else {
-        // If the report dates overlap, they point to the same reporting period. Update the
-        // existing report dates to match the desired report dates, and un-archive. Reset
-        // notifications to allow for notifications again.
-        if (
-            existingReport.startDate != desiredReportRow.startDate!! ||
-                existingReport.endDate != desiredReportRow.endDate!! ||
-                existingReport.statusId == ReportStatus.NotNeeded
+      if (desiredReport != null) {
+        if (reportToKeep == null) {
+          reportRowsToAdd.add(desiredReport)
+        } else if (
+            reportToKeep.startDate != desiredReport.startDate ||
+                reportToKeep.endDate != desiredReport.endDate ||
+                reportToKeep.statusId == ReportStatus.NotNeeded
         ) {
           reportRowsToUpdate.add(
-              existingReport.copy(
+              reportToKeep.copy(
                   statusId = ReportStatus.NotSubmitted,
-                  startDate = desiredReportRow.startDate!!,
-                  endDate = desiredReportRow.endDate!!,
+                  startDate = desiredReport.startDate,
+                  endDate = desiredReport.endDate,
                   modifiedBy = systemUser.userId,
-                  modifiedTime = clock.instant(),
+                  modifiedTime = now,
                   submittedBy = null,
                   submittedTime = null,
                   upcomingNotificationSentTime = null,
               )
           )
         }
-
-        if (existingReportIterator.hasNext() && desiredReportIterator.hasNext()) {
-          existingReport = existingReportIterator.next()
-          desiredReportRow = desiredReportIterator.next()
-        } else {
-          break
-        }
       }
+
+      existingReports
+          .filter { it.id != reportToKeep?.id && it.statusId != ReportStatus.NotNeeded }
+          .forEach {
+            reportRowsToUpdate.add(
+                it.copy(
+                    statusId = ReportStatus.NotNeeded,
+                    modifiedBy = systemUser.userId,
+                    modifiedTime = now,
+                    submittedBy = null,
+                    submittedTime = null,
+                )
+            )
+          }
     }
-
-    // Mark any unmatched existing reports to be removed. These are past the last desired report
-    reportRowsToUpdate.addAll(
-        existingReportIterator
-            .asSequence()
-            .filter { it.statusId != ReportStatus.NotNeeded }
-            .map { it.copy(statusId = ReportStatus.NotNeeded) }
-    )
-
-    // Mark any unmatched new reports to be added
-    reportRowsToAdd.addAll(desiredReportIterator.asSequence())
 
     dslContext.transaction { _ ->
       reportsDao.insert(reportRowsToAdd)

@@ -928,7 +928,11 @@ class PublishedReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     insertProjectReportConfig()
 
     // oldReport1
-    insertReport(endDate = LocalDate.of(2024, 9, 30))
+    insertReport(
+        quarter = ReportQuarter.Q3,
+        startDate = LocalDate.of(2024, 7, 1),
+        endDate = LocalDate.of(2024, 9, 30),
+    )
     insertReportProjectIndicator(indicatorId = projectIndicatorId1, value = BigDecimal(10))
     insertReportProjectIndicator(indicatorId = projectIndicatorId2, value = BigDecimal(11))
     insertReportCommonIndicator(indicatorId = commonIndicatorId1, value = BigDecimal(20))
@@ -958,7 +962,11 @@ class PublishedReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     )
 
     // oldReport2
-    insertReport(endDate = LocalDate.of(2024, 12, 31))
+    insertReport(
+        quarter = ReportQuarter.Q4,
+        startDate = LocalDate.of(2024, 10, 1),
+        endDate = LocalDate.of(2024, 12, 31),
+    )
     insertReportProjectIndicator(indicatorId = projectIndicatorId1, value = BigDecimal(100))
     insertReportProjectIndicator(indicatorId = projectIndicatorId2, value = BigDecimal(101))
     insertReportCommonIndicator(indicatorId = commonIndicatorId1, value = BigDecimal(200))

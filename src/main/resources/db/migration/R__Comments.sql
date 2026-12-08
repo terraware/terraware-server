@@ -941,7 +941,7 @@ COMMENT ON TABLE accelerator.report_statuses IS '(Enum) Statuses of accelerator 
 
 COMMENT ON TABLE accelerator.report_target_planning_methods IS '(Enum) Methods for planning accelerator report targets.';
 
-COMMENT ON TABLE accelerator.reports IS 'Accelerator project reports.';
+COMMENT ON TABLE accelerator.reports IS 'Accelerator project reports. A report configuration has at most one report per calendar quarter.';
 COMMENT ON COLUMN accelerator.reports.report_quarter_id IS 'Quarter of the report. Must be non-null for quarterly reports and null otherwise.';
 
 COMMENT ON TABLE accelerator.score_categories IS '(Enum) Project score categories.';
