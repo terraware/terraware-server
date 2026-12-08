@@ -1,3 +1,4 @@
+01d2a0fe Clamp variability when estimating recommended plot counts (#5600)
 1df353b2 Upgrade to Kotlin 2.5.0 (#5595)
 fda71f2e Update Apache Tika to 4.2.0 (#5591)
 67a8be29 Update dependencies (#5588)
