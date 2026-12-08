@@ -82,6 +82,8 @@ import com.terraformation.backend.tracking.event.BiomassAdditionalSpeciesCreated
 import com.terraformation.backend.tracking.event.BiomassAdditionalSpeciesDeletedEvent
 import com.terraformation.backend.tracking.event.BiomassQuadratSpeciesCreatedEvent
 import com.terraformation.backend.tracking.event.BiomassSpeciesDeletedEvent
+import com.terraformation.backend.tracking.event.DefaultPlotPrecisionLevelChangedEvent
+import com.terraformation.backend.tracking.event.DefaultPlotPrecisionLevelChangedEventValues
 import com.terraformation.backend.tracking.event.ObservationMediaFileDeletedEvent
 import com.terraformation.backend.tracking.event.ObservationMediaFileEditedEvent
 import com.terraformation.backend.tracking.event.ObservationMediaFileEditedEventValues
@@ -1160,6 +1162,39 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
         )
 
     assertEquals(expected, transformer.eventsToPayloads(listOf(entry)).single())
+  }
+
+  @Test
+  fun `maps site-wide default precision change to a planting site field update`() {
+    val event =
+        DefaultPlotPrecisionLevelChangedEvent(
+            changedFrom = DefaultPlotPrecisionLevelChangedEventValues(PlotPrecisionLevel.Medium),
+            changedTo = DefaultPlotPrecisionLevelChangedEventValues(PlotPrecisionLevel.High),
+            organizationId = organizationId,
+            plantingSiteId = plantingSiteId,
+            plantingSiteName = "Example site",
+        )
+
+    val payload = transformer.eventsToPayloads(listOf(eventLogEntry(knownUserId, event))).single()
+    assertEquals(
+        PlantingSiteSubjectPayload(
+            fullText = "Planting site Example site",
+            plantingSiteId = plantingSiteId,
+            shortText = "Planting site",
+        ),
+        payload.subject,
+        "Subject",
+    )
+    assertEquals(
+        FieldUpdatedActionPayload(
+            fieldKey = "defaultPlotPrecisionLevel",
+            fieldName = "site-wide default precision level",
+            changedFrom = listOf("Medium"),
+            changedTo = listOf("High"),
+        ),
+        payload.action,
+        "Action",
+    )
   }
 
   @Test
