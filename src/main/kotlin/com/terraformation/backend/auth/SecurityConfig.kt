@@ -5,6 +5,8 @@ import com.terraformation.backend.config.TerrawareServerConfig
 import com.terraformation.backend.customer.db.UserStore
 import com.terraformation.backend.customer.model.DeviceManagerUser
 import com.terraformation.backend.customer.model.IndividualUser
+import jakarta.servlet.http.HttpServletRequest
+import jakarta.servlet.http.HttpServletResponse
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.http.HttpMethod
@@ -20,6 +22,8 @@ import org.springframework.security.oauth2.client.registration.ClientRegistratio
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter
 import org.springframework.security.web.SecurityFilterChain
 import org.springframework.security.web.authentication.HttpStatusEntryPoint
+import org.springframework.security.web.authentication.SavedRequestAwareAuthenticationSuccessHandler
+import org.springframework.security.web.authentication.SimpleUrlAuthenticationSuccessHandler
 import org.springframework.security.web.context.SecurityContextHolderFilter
 import org.springframework.security.web.header.writers.StaticHeadersWriter
 import org.springframework.security.web.savedrequest.HttpSessionRequestCache
@@ -66,6 +70,27 @@ class SecurityConfig(
       http: HttpSecurity,
       clientRegistrationRepository: ClientRegistrationRepository,
   ): SecurityFilterChain {
+    val savedRequestCache = HttpSessionRequestCache()
+    savedRequestCache.setRequestMatcher(
+        OrRequestMatcher(
+            listOf(
+                PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/v1/login"),
+                PathPatternRequestMatcher.withDefaults().matcher("/admin/**"),
+            )
+        )
+    )
+
+    val loginSuccess = SavedRequestAwareAuthenticationSuccessHandler()
+    loginSuccess.setRequestCache(savedRequestCache)
+
+    val reauthenticationSuccess =
+        object : SimpleUrlAuthenticationSuccessHandler() {
+          override fun determineTargetUrl(
+              request: HttpServletRequest,
+              response: HttpServletResponse,
+          ): String = checkNotNull(ReauthenticationRequestRepository.getReturnTo(request))
+        }
+
     http {
       cors {}
       csrf { disable() }
@@ -138,8 +163,19 @@ class SecurityConfig(
                   clientRegistrationRepository,
                   "/api/oauth2/authorization",
               )
+          authorizationRequestRepository = ReauthenticationRequestRepository()
         }
         redirectionEndpoint { baseUri = "/api/oauth2/code/*" }
+
+        authenticationSuccessHandler = { request, response, authentication ->
+          if (ReauthenticationRequestRepository.getReturnTo(request) != null) {
+            // If this login was a reauthentication, go to whichever URL the client requested.
+            savedRequestCache.removeRequest(request, response)
+            reauthenticationSuccess.onAuthenticationSuccess(request, response, authentication)
+          } else {
+            loginSuccess.onAuthenticationSuccess(request, response, authentication)
+          }
+        }
       }
 
       logout {
@@ -178,20 +214,7 @@ class SecurityConfig(
         defaultAuthenticationEntryPointFor(HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED), matcher)
       }
 
-      requestCache {
-        requestCache =
-            HttpSessionRequestCache().apply {
-              setRequestMatcher(
-                  OrRequestMatcher(
-                      listOf(
-                          PathPatternRequestMatcher.withDefaults()
-                              .matcher(HttpMethod.GET, "/api/v1/login"),
-                          PathPatternRequestMatcher.withDefaults().matcher("/admin/**"),
-                      )
-                  )
-              )
-            }
-      }
+      requestCache { requestCache = savedRequestCache }
     }
 
     return http.build()
