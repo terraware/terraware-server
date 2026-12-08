@@ -1,9 +1,11 @@
 package com.terraformation.backend.tracking.event
 
+import com.terraformation.backend.db.default_schema.OperationId
 import com.terraformation.backend.db.default_schema.OrganizationId
 import com.terraformation.backend.db.tracking.PlantingSiteId
 import com.terraformation.backend.db.tracking.PlotPrecisionLevel
 import com.terraformation.backend.eventlog.FieldsUpdatedPersistentEvent
+import com.terraformation.backend.eventlog.OperationCorrelatedEvent
 import com.terraformation.backend.eventlog.PersistentEvent
 import com.terraformation.backend.i18n.Messages
 import com.terraformation.backend.i18n.currentLocale
@@ -20,7 +22,8 @@ data class DefaultPlotPrecisionLevelChangedEventV1(
     override val organizationId: OrganizationId,
     override val plantingSiteId: PlantingSiteId,
     override val plantingSiteName: String,
-) : FieldsUpdatedPersistentEvent, PlantingSitePersistentEvent {
+    override val operationId: OperationId? = null,
+) : FieldsUpdatedPersistentEvent, PlantingSitePersistentEvent, OperationCorrelatedEvent {
   data class Values(val defaultPlotPrecisionLevel: PlotPrecisionLevel)
 
   override fun listUpdatedFields(messages: Messages) =

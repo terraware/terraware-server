@@ -89,6 +89,7 @@ COMMENT ON COLUMN event_log.original_payload IS 'If the event has been migrated 
 COMMENT ON COLUMN event_log.payload IS 'JSON-serialized contents of the event object of the class specified by event_class.';
 
 COMMENT ON PROCEDURE event_log_create_id_index IS 'Creates an index on the event_log table for a top-level field in the event payload. The field is treated as a BIGINT. Only rows that have a non-null value for the field are indexed. The event class is included as a secondary key to support "all events of type X for entity Y" queries.';
+COMMENT ON SEQUENCE event_log_operation_id_seq IS 'Assigns IDs shared by event log entries emitted by the same operation.';
 
 COMMENT ON TABLE external_dataset_imports IS 'The most recently imported versions of external data sets.';
 

@@ -1,0 +1,1 @@
+CREATE SEQUENCE event_log_operation_id_seq;

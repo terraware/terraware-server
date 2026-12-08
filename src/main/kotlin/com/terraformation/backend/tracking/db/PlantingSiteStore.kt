@@ -12,10 +12,12 @@ import com.terraformation.backend.db.ProjectInDifferentOrganizationException
 import com.terraformation.backend.db.ProjectNotFoundException
 import com.terraformation.backend.db.asNonNullable
 import com.terraformation.backend.db.attach
+import com.terraformation.backend.db.default_schema.OperationId
 import com.terraformation.backend.db.default_schema.OrganizationId
 import com.terraformation.backend.db.default_schema.ProjectId
 import com.terraformation.backend.db.default_schema.SpeciesIdConverter
 import com.terraformation.backend.db.default_schema.UserType
+import com.terraformation.backend.db.default_schema.sequences.EVENT_LOG_OPERATION_ID_SEQ
 import com.terraformation.backend.db.default_schema.tables.references.USERS
 import com.terraformation.backend.db.forMultiset
 import com.terraformation.backend.db.tracking.MonitoringPlotHistoryId
@@ -544,11 +546,12 @@ class PlantingSiteStore(
 
       var siteHistoryId: PlantingSiteHistoryId? = null
       if (newModel.boundary != null && newModel.gridOrigin != null) {
+        val operationId = nextOperationId()
         siteHistoryId =
             insertPlantingSiteHistory(newModel, newModel.gridOrigin, now, plantingSiteId)
 
         newModel.strata.forEach { stratum ->
-          val stratumId = createStratum(stratum, plantingSiteId, now)
+          val stratumId = createStratum(stratum, plantingSiteId, now, operationId)
           val stratumHistoryId = insertStratumHistory(stratum, siteHistoryId, stratumId)
           stratum.substrata.forEach { substratum ->
             val substratumId = createSubstratum(substratum, plantingSiteId, stratumId, now)
@@ -726,6 +729,7 @@ class PlantingSiteStore(
 
       useTemporaryNames(plantingSiteEdit)
 
+      val operationId = nextOperationId()
       plantingSiteEdit.stratumEdits.forEach {
         replacementResults.add(
             applyStratumEdit(
@@ -734,6 +738,7 @@ class PlantingSiteStore(
                 plantingSiteHistoryId,
                 substrataToMarkIncomplete,
                 now,
+                operationId,
             )
         )
       }
@@ -928,12 +933,13 @@ class PlantingSiteStore(
       plantingSiteHistoryId: PlantingSiteHistoryId,
       substrataToMarkIncomplete: Set<SubstratumId>,
       now: Instant,
+      operationId: OperationId,
   ): ReplacementResult {
     val replacementResults = mutableListOf<ReplacementResult>()
 
     when (edit) {
       is StratumEdit.Create -> {
-        val stratumId = createStratum(edit.desiredModel.toNew(), plantingSiteId, now)
+        val stratumId = createStratum(edit.desiredModel.toNew(), plantingSiteId, now, operationId)
         val stratumHistoryId =
             insertStratumHistory(edit.desiredModel, plantingSiteHistoryId, stratumId)
         edit.substratumEdits.forEach {
@@ -1009,6 +1015,7 @@ class PlantingSiteStore(
             edit.desiredModel.name,
             ObservationType.entries.associateWith { edit.desiredModel.plotCounts(it) },
             ObservationType.entries.associateWith { edit.existingModel.plotCounts(it) },
+            operationId = operationId,
         )
         val stratumHistoryId =
             insertStratumHistory(
@@ -1263,6 +1270,12 @@ class PlantingSiteStore(
       val updated = settings.mapValues { (id, edits) ->
         edits.mapValues { (type, edit) -> edit(strata.getValue(id).plotCounts(type)) }
       }
+      val operationId =
+          if (source == StratumPlotSelectionSettingsChangedEventSource.UserEdit) {
+            nextOperationId()
+          } else {
+            null
+          }
 
       if (defaultPlotPrecisionLevel != site.defaultPlotPrecisionLevel) {
         with(PLANTING_SITES) {
@@ -1279,6 +1292,7 @@ class PlantingSiteStore(
                 changedFrom =
                     DefaultPlotPrecisionLevelChangedEventValues(site.defaultPlotPrecisionLevel),
                 changedTo = DefaultPlotPrecisionLevelChangedEventValues(defaultPlotPrecisionLevel),
+                operationId = operationId,
                 organizationId = site.organizationId,
                 plantingSiteId = plantingSiteId,
                 plantingSiteName = site.name,
@@ -1301,6 +1315,7 @@ class PlantingSiteStore(
             previous,
             observationId,
             measuredVariability,
+            operationId,
         )
         val changedTypes =
             parameters.keys
@@ -1655,10 +1670,13 @@ class PlantingSiteStore(
     }
   }
 
+  private fun nextOperationId() = OperationId(dslContext.nextval(EVENT_LOG_OPERATION_ID_SEQ))
+
   private fun createStratum(
       stratum: NewStratumModel,
       plantingSiteId: PlantingSiteId,
-      now: Instant = clock.instant(),
+      now: Instant,
+      operationId: OperationId,
   ): StratumId {
     val userId = currentUser().userId
 
@@ -1694,6 +1712,7 @@ class PlantingSiteStore(
         plantingSiteId,
         stratum.name,
         ObservationType.entries.associateWith { stratum.plotCounts(it) },
+        operationId = operationId,
     )
 
     return strataRow.id!!
@@ -1740,6 +1759,7 @@ class PlantingSiteStore(
       previous: Map<ObservationType, StratumPlotCounts> = emptyMap(),
       observationId: ObservationId? = null,
       measuredVariability: BigDecimal? = null,
+      operationId: OperationId? = null,
   ) {
     val changed = settings.filter { (type, counts) -> counts != previous[type] }
     if (changed.isEmpty()) {
@@ -1761,6 +1781,7 @@ class PlantingSiteStore(
                   previous = previous[type],
                   observationId = observationId,
                   measuredVariability = measuredVariability,
+                  operationId = operationId,
               )
           )
         }
