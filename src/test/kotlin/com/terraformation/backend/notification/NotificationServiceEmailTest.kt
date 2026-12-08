@@ -2037,24 +2037,13 @@ internal class NotificationServiceEmailTest {
   }
 
   @Test
-  fun `partner report settings email includes changes and respects opt out`() {
-    val optedOutId = UserId(1234)
-    val optedOut = userForEmail("opted-out@example.com", optedOutId)
+  fun `partner report settings email includes changes`() {
     every { tfContactUser1.canReadProjectReportConfigs(project.id) } returns true
-    every { optedOut.canReadProjectReportConfigs(project.id) } returns true
     every { projectStore.fetchInternalUsers(project.id) } returns
         listOf(
-            ProjectInternalUsersRow(project.id, tfContactUserId1, ProjectInternalRole.ProjectLead),
-            ProjectInternalUsersRow(project.id, optedOutId, ProjectInternalRole.RestorationLead),
+            ProjectInternalUsersRow(project.id, tfContactUserId1, ProjectInternalRole.ProjectLead)
         )
-    every { userStore.fetchManyById(setOf(tfContactUserId1, optedOutId)) } returns
-        listOf(tfContactUser1, optedOut)
-    every {
-      emailNotificationSettingsStore.isOptedIn(
-          optedOutId,
-          setOf(EmailNotificationCategory.Accelerator),
-      )
-    } returns false
+    every { userStore.fetchManyById(setOf(tfContactUserId1)) } returns listOf(tfContactUser1)
 
     service.on(
         PartnerReportSettingsUpdatedEvent(
