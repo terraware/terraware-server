@@ -95,13 +95,14 @@ class VariabilityCalculatorTest {
   }
 
   @ParameterizedTest
-  @CsvSource("11,32,15,11,Increase", "25,12,10,25,Decrease")
+  @CsvSource("11,32,15,11,Increase,13", "25,12,10,25,Decrease,7", "10,316.2,16,25,Increase,423")
   fun `recommendation uses best estimate for increases and high estimate for decreases`(
       numPlots: Int,
       variability: Double,
       margin: BigDecimal,
       currentTotal: Int,
       type: PlotCountRecommendationType,
+      expectedTotal: Long,
   ) {
     val range =
         VariabilityCalculator.recommendedPlotCountRange(
@@ -115,9 +116,12 @@ class VariabilityCalculatorTest {
           PlotCountRecommendationType.Increase -> range.best
           PlotCountRecommendationType.Decrease -> range.high
         }
+    val recommendation = VariabilityCalculator.recommendation(currentTotal.toLong(), range)!!
+    assertEquals(PlotCountRecommendation(type, expectedEstimate), recommendation)
     assertEquals(
-        PlotCountRecommendation(type, expectedEstimate),
-        VariabilityCalculator.recommendation(currentTotal.toLong(), range),
+        expectedTotal,
+        recommendation.estimate.plotCounts.deployableTotal,
+        "Recommended total",
     )
   }
 

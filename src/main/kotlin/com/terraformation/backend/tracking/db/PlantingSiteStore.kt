@@ -114,6 +114,7 @@ import com.terraformation.backend.tracking.model.ReplacementResult
 import com.terraformation.backend.tracking.model.StratumHistoryModel
 import com.terraformation.backend.tracking.model.StratumPlotCounts
 import com.terraformation.backend.tracking.model.SubstratumHistoryModel
+import com.terraformation.backend.tracking.model.VariabilityCalculator
 import com.terraformation.backend.util.GeometrySimplifier
 import com.terraformation.backend.util.Turtle
 import com.terraformation.backend.util.calculateAreaHectares
@@ -1334,12 +1335,13 @@ class PlantingSiteStore(
       val snapshot = fetchCurrentPlotCountRecommendation(plantingSiteId, stratumId, observationId)
       val measuredVariability = BigDecimal.valueOf(snapshot.measuredVariability!!)
       val variability =
-          if (snapshot.recommendedPlotCount!! > snapshot.configuredPlotCountAtCompletion!!) {
+          VariabilityCalculator.clampRecommendedVariability(
+              if (snapshot.recommendedPlotCount!! > snapshot.configuredPlotCountAtCompletion!!) {
                 measuredVariability
               } else {
                 BigDecimal.valueOf(snapshot.plausibleVariabilityHigh!!)
-              }
-              .coerceIn(BigDecimal.ONE, BigDecimal("200"))
+              },
+          )
       val site = fetchSiteById(plantingSiteId, PlantingSiteDepth.Site)
       val monitoringSettings =
           mapOf(
