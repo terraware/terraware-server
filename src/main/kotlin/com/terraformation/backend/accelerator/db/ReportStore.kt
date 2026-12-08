@@ -1071,8 +1071,11 @@ class ReportStore(
     val quarterStart = currentQuarterStart(today)
     val nextQuarterStart = quarterStart.plusMonths(3)
     val precreationDate = nextQuarterStart.minusMonths(1).withDayOfMonth(30)
-    return if (today >= precreationDate) listOf(quarterStart, nextQuarterStart)
-    else listOf(quarterStart)
+    return if (today >= precreationDate) {
+      listOf(quarterStart, nextQuarterStart)
+    } else {
+      listOf(quarterStart)
+    }
   }
 
   private fun createReportRow(

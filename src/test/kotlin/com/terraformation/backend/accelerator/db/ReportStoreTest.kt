@@ -4779,6 +4779,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       val q2Time = Instant.parse("2025-03-30T00:00:00Z")
       val q3Time = Instant.parse("2025-07-01T00:00:00Z")
       val q4Time = Instant.parse("2025-10-01T00:00:00Z")
+      val q1Time = Instant.parse("2026-01-01T00:00:00Z")
       clock.instant = q2Time
       store.updateProjectReportConfig(
           projectId = projectId,
@@ -4788,7 +4789,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       )
       val configId = projectReportConfigsDao.fetchByProjectId(projectId).single().id!!
 
-      listOf(q3Time, q4Time, Instant.parse("2026-01-01T00:00:00Z")).forEach { quarterTime ->
+      listOf(q3Time, q4Time, q1Time).forEach { quarterTime ->
         clock.instant = quarterTime
         systemUser.run { store.generateQuarterlyReports() }
       }
@@ -4883,7 +4884,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
           startDate = LocalDate.of(2025, Month.APRIL, 1),
           endDate = LocalDate.of(2025, Month.APRIL, 30),
       )
-      val oldReport = dslContext.fetch(REPORTS).single()
+      val oldReport = dslContext.fetch(REPORTS).single().copy()
       clock.instant = Instant.parse("2025-07-15T12:00:00Z")
       val newStartDate = LocalDate.of(2025, Month.MAY, 1)
       val newEndDate = LocalDate.of(2025, Month.MAY, 31)
@@ -4901,23 +4902,21 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       oldReport.submittedBy = null
       oldReport.submittedTime = null
       assertTableEquals(
-          oldReport,
-          where = REPORTS.STATUS_ID.eq(ReportStatus.NotNeeded),
-      )
-      assertTableEquals(
-          ReportsRecord(
-              configId = configId,
-              createdBy = systemUser.userId,
-              createdTime = clock.instant,
-              endDate = newEndDate,
-              modifiedBy = systemUser.userId,
-              modifiedTime = clock.instant,
-              projectId = projectId,
-              reportQuarterId = ReportQuarter.Q2,
-              startDate = newStartDate,
-              statusId = ReportStatus.NotSubmitted,
-          ),
-          where = REPORTS.STATUS_ID.ne(ReportStatus.NotNeeded),
+          listOf(
+              oldReport,
+              ReportsRecord(
+                  configId = configId,
+                  createdBy = systemUser.userId,
+                  createdTime = clock.instant,
+                  endDate = newEndDate,
+                  modifiedBy = systemUser.userId,
+                  modifiedTime = clock.instant,
+                  projectId = projectId,
+                  reportQuarterId = ReportQuarter.Q2,
+                  startDate = newStartDate,
+                  statusId = ReportStatus.NotSubmitted,
+              ),
+          )
       )
     }
 
