@@ -67,6 +67,7 @@ import com.terraformation.backend.db.default_schema.ProjectId
 import com.terraformation.backend.db.default_schema.ProjectIdConverter
 import com.terraformation.backend.db.default_schema.UserId
 import com.terraformation.backend.db.default_schema.UserIdConverter
+import com.terraformation.backend.db.default_schema.UserType
 import com.terraformation.backend.db.default_schema.tables.references.ORGANIZATIONS
 import com.terraformation.backend.db.default_schema.tables.references.ORGANIZATION_USERS
 import com.terraformation.backend.db.default_schema.tables.references.PROJECTS
@@ -112,8 +113,8 @@ import java.net.URI
 import java.time.Instant
 import java.time.InstantSource
 import java.time.LocalDate
-import java.time.Month
 import java.time.ZoneId
+import java.time.ZoneOffset
 import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.Field
@@ -124,6 +125,7 @@ import org.jooq.TableField
 import org.jooq.impl.DSL
 import org.jooq.impl.SQLDataType
 import org.springframework.context.ApplicationEventPublisher
+import org.springframework.security.access.AccessDeniedException
 
 /** Store class intended for accelerator-admin to configure reports and indicators. */
 @Named
@@ -397,17 +399,15 @@ class ReportStore(
           .onConflictDoNothing()
           .execute()
     }
-    reportsDao.insert(
-        createReportRows(
-            ExistingProjectReportConfigModel(
-                id = configId,
-                projectId = projectId,
-                reportingStartDate = reportingStartDate,
-                reportingEndDate = reportingEndDate,
-                logframeUrl = null,
-            )
+    val config =
+        ExistingProjectReportConfigModel(
+            id = configId,
+            projectId = projectId,
+            reportingStartDate = reportingStartDate,
+            reportingEndDate = reportingEndDate,
+            logframeUrl = null,
         )
-    )
+    reportsDao.insert(quarterStartsToGenerate().mapNotNull { createReportRow(config, it) })
   }
 
   fun updateProjectReportConfig(
@@ -470,6 +470,42 @@ class ReportStore(
     requirePermissions { readProjectReportConfigs(projectId) }
 
     return fetchConfigsByCondition(PROJECT_REPORT_CONFIGS.PROJECT_ID.eq(projectId))
+  }
+
+  fun generateQuarterlyReports() {
+    if (currentUser().userType != UserType.System) {
+      throw AccessDeniedException("Quarterly report generation must run as system user")
+    }
+
+    val quarterStarts = quarterStartsToGenerate()
+    val lastQuarterEnd = quarterStarts.last().plusMonths(3).minusDays(1)
+    dslContext.transaction { _ ->
+      val configs =
+          with(PROJECT_REPORT_CONFIGS) {
+            fetchConfigsByCondition(
+                REPORTING_START_DATE.le(lastQuarterEnd)
+                    .and(REPORTING_END_DATE.ge(quarterStarts.first())),
+                lockConfigs = true,
+            )
+          }
+
+      configs
+          .flatMap { config ->
+            quarterStarts.mapNotNull { createReportRow(config, it) }
+          }
+          .forEach { report ->
+            val hasOverlappingReport =
+                dslContext.fetchExists(
+                    REPORTS,
+                    REPORTS.CONFIG_ID.eq(report.configId)
+                        .and(REPORTS.START_DATE.le(report.endDate))
+                        .and(REPORTS.END_DATE.ge(report.startDate)),
+                )
+            if (!hasOverlappingReport) {
+              reportsDao.insert(report)
+            }
+          }
+    }
   }
 
   fun refreshAutoCalculatedIndicatorValues(
@@ -1026,67 +1062,68 @@ class ReportStore(
     return LocalDate.of(startYear, startMonth, 1)
   }
 
-  private fun createReportRows(config: ExistingProjectReportConfigModel): List<ReportsRow> {
-    if (!config.reportingEndDate.isAfter(config.reportingStartDate)) {
-      throw IllegalArgumentException("Reporting end date must be after reporting start date.")
+  private fun currentQuarterStart(
+      today: LocalDate = LocalDate.ofInstant(clock.instant(), ZoneOffset.UTC)
+  ): LocalDate = getStartOfReportingPeriod(today)
+
+  private fun quarterStartsToGenerate(): List<LocalDate> {
+    val today = LocalDate.ofInstant(clock.instant(), ZoneOffset.UTC)
+    val quarterStart = currentQuarterStart(today)
+    val nextQuarterStart = quarterStart.plusMonths(3)
+    val precreationDate = nextQuarterStart.minusMonths(1).withDayOfMonth(30)
+    return if (today >= precreationDate) {
+      listOf(quarterStart, nextQuarterStart)
+    } else {
+      listOf(quarterStart)
     }
+  }
 
-    val durationMonths = 3L
-
-    var startDate = getStartOfReportingPeriod(config.reportingStartDate)
-
+  private fun createReportRow(
+      config: ExistingProjectReportConfigModel,
+      quarterStart: LocalDate,
+  ): ReportsRow? {
+    val startDate = maxOf(quarterStart, config.reportingStartDate)
+    val endDate = minOf(quarterStart.plusMonths(3).minusDays(1), config.reportingEndDate)
+    if (!endDate.isAfter(startDate)) {
+      return null
+    }
+    val quarter =
+        when (quarterStart.monthValue) {
+          1 -> ReportQuarter.Q1
+          4 -> ReportQuarter.Q2
+          7 -> ReportQuarter.Q3
+          else -> ReportQuarter.Q4
+        }
     val now = clock.instant()
 
-    val rows = mutableListOf<ReportsRow>()
-    do {
-      val reportStartDate = startDate
-      startDate = startDate.plusMonths(durationMonths)
-      val reportEndDate = startDate.minusDays(1)
-
-      val quarter =
-          when (reportStartDate.month!!) {
-            Month.JANUARY,
-            Month.FEBRUARY,
-            Month.MARCH -> ReportQuarter.Q1
-            Month.APRIL,
-            Month.MAY,
-            Month.JUNE -> ReportQuarter.Q2
-            Month.JULY,
-            Month.AUGUST,
-            Month.SEPTEMBER -> ReportQuarter.Q3
-            Month.OCTOBER,
-            Month.NOVEMBER,
-            Month.DECEMBER -> ReportQuarter.Q4
-          }
-
-      rows.add(
-          ReportsRow(
-              configId = config.id,
-              projectId = config.projectId,
-              reportQuarterId = quarter,
-              statusId = ReportStatus.NotSubmitted,
-              startDate = reportStartDate,
-              endDate = reportEndDate,
-              createdBy = systemUser.userId,
-              createdTime = now,
-              modifiedBy = systemUser.userId,
-              modifiedTime = now,
-          )
-      )
-    } while (!startDate.isAfter(config.reportingEndDate))
-
-    // Set the first and last report to take account of config dates
-    rows[0] = rows[0].copy(startDate = config.reportingStartDate)
-    rows[rows.lastIndex] = rows[rows.lastIndex].copy(endDate = config.reportingEndDate)
-
-    return rows
+    return ReportsRow(
+        configId = config.id,
+        createdBy = systemUser.userId,
+        createdTime = now,
+        endDate = endDate,
+        modifiedBy = systemUser.userId,
+        modifiedTime = now,
+        projectId = config.projectId,
+        reportQuarterId = quarter,
+        startDate = startDate,
+        statusId = ReportStatus.NotSubmitted,
+    )
   }
 
   private fun validateReportingRange(startDate: LocalDate, endDate: LocalDate) {
+    if (!endDate.isAfter(startDate)) {
+      throw IllegalArgumentException("Reporting end date must be after reporting start date.")
+    }
     if (endDate.isAfter(startDate.plusYears(100))) {
       throw IllegalArgumentException(
           "Reporting end date cannot be more than 100 years after the start date."
       )
+    }
+    if (
+        startDate == getStartOfReportingPeriod(startDate).plusMonths(3).minusDays(1) ||
+            endDate == getStartOfReportingPeriod(endDate)
+    ) {
+      throw IllegalArgumentException("A reporting period must contain at least two days.")
     }
   }
 
@@ -1094,7 +1131,10 @@ class ReportStore(
       config: ExistingProjectReportConfigModel,
   ) {
     val existingReports = reportsDao.fetchByConfigId(config.id).sortedBy { it.startDate }
-    val newReportRows = createReportRows(config)
+    val quarterStarts =
+        existingReports.map { getStartOfReportingPeriod(it.startDate!!) } +
+            quarterStartsToGenerate()
+    val newReportRows = quarterStarts.distinct().sorted().mapNotNull { createReportRow(config, it) }
 
     if (existingReports.isEmpty()) {
       reportsDao.insert(newReportRows)
@@ -1103,15 +1143,17 @@ class ReportStore(
 
     if (newReportRows.isEmpty()) {
       reportsDao.update(
-          existingReports.map {
-            it.copy(
-                statusId = ReportStatus.NotNeeded,
-                modifiedBy = systemUser.userId,
-                modifiedTime = clock.instant(),
-                submittedBy = null,
-                submittedTime = null,
-            )
-          }
+          existingReports
+              .filter { it.statusId != ReportStatus.NotNeeded }
+              .map {
+                it.copy(
+                    statusId = ReportStatus.NotNeeded,
+                    modifiedBy = systemUser.userId,
+                    modifiedTime = clock.instant(),
+                    submittedBy = null,
+                    submittedTime = null,
+                )
+              }
       )
       return
     }
@@ -1308,16 +1350,19 @@ class ReportStore(
   }
 
   private fun fetchConfigsByCondition(
-      condition: Condition
+      condition: Condition,
+      lockConfigs: Boolean = false,
   ): List<ExistingProjectReportConfigModel> {
     return with(PROJECT_REPORT_CONFIGS) {
-      dslContext
-          .select(asterisk(), PROJECT_ACCELERATOR_DETAILS.LOGFRAME_URL)
-          .from(this)
-          .leftJoin(PROJECT_ACCELERATOR_DETAILS)
-          .on(PROJECT_ACCELERATOR_DETAILS.PROJECT_ID.eq(PROJECT_ID))
-          .where(condition)
-          .fetch { ExistingProjectReportConfigModel.of(it) }
+      val query =
+          dslContext
+              .select(asterisk(), PROJECT_ACCELERATOR_DETAILS.LOGFRAME_URL)
+              .from(this)
+              .leftJoin(PROJECT_ACCELERATOR_DETAILS)
+              .on(PROJECT_ACCELERATOR_DETAILS.PROJECT_ID.eq(PROJECT_ID))
+              .where(condition)
+      val result = if (lockConfigs) query.orderBy(ID).forNoKeyUpdate().of(this) else query
+      result.fetch { ExistingProjectReportConfigModel.of(it) }
     }
   }
 
