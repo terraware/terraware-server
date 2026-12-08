@@ -1,17 +1,25 @@
 package com.terraformation.backend.accelerator.db
 
 import com.terraformation.backend.RunsAsDatabaseUser
+import com.terraformation.backend.TestEventPublisher
+import com.terraformation.backend.accelerator.PartnerReportingNotifier
+import com.terraformation.backend.accelerator.event.PartnerProjectIndicatorAddedEvent
+import com.terraformation.backend.accelerator.event.PartnerProjectIndicatorUpdatedEvent
 import com.terraformation.backend.accelerator.model.CommonIndicatorModel
 import com.terraformation.backend.accelerator.model.ExistingCommonIndicatorModel
 import com.terraformation.backend.accelerator.model.ExistingProjectIndicatorModel
 import com.terraformation.backend.accelerator.model.NewCommonIndicatorModel
 import com.terraformation.backend.accelerator.model.NewProjectIndicatorModel
 import com.terraformation.backend.accelerator.model.ProjectAutoCalculatedIndicatorModel
+import com.terraformation.backend.accelerator.model.ReportingChange
+import com.terraformation.backend.accelerator.model.ReportingField
+import com.terraformation.backend.customer.db.ParentFetcher
 import com.terraformation.backend.customer.model.TerrawareUser
 import com.terraformation.backend.db.CommonIndicatorNotFoundException
 import com.terraformation.backend.db.DatabaseTest
 import com.terraformation.backend.db.ProjectIndicatorNotFoundException
 import com.terraformation.backend.db.ProjectNotFoundException
+import com.terraformation.backend.db.accelerator.AcceleratorPhase
 import com.terraformation.backend.db.accelerator.AutoCalculatedIndicator
 import com.terraformation.backend.db.accelerator.CommonIndicatorId
 import com.terraformation.backend.db.accelerator.IndicatorCategory
@@ -42,7 +50,13 @@ import org.springframework.security.access.AccessDeniedException
 class ReportIndicatorStoreTest : DatabaseTest(), RunsAsDatabaseUser {
   override lateinit var user: TerrawareUser
 
-  private val store: ReportIndicatorStore by lazy { ReportIndicatorStore(dslContext) }
+  private val eventPublisher = TestEventPublisher()
+  private val store: ReportIndicatorStore by lazy {
+    ReportIndicatorStore(
+        dslContext,
+        PartnerReportingNotifier(eventPublisher, ParentFetcher(dslContext)),
+    )
+  }
 
   @BeforeEach
   fun setup() {
@@ -635,10 +649,10 @@ class ReportIndicatorStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       @ValueSource(booleans = [false, true])
       fun `inserts new record and restricts staff fields to accelerator admins`(orgAdmin: Boolean) {
         insertOrganization()
-        val projectId = insertProject()
+        val projectId = insertProject(phase = AcceleratorPhase.Phase1FeasibilityStudy)
+        insertOrganizationUser(role = Role.Admin)
         if (orgAdmin) {
           deleteUserGlobalRole(role = GlobalRole.AcceleratorAdmin)
-          insertOrganizationUser(role = Role.Admin)
         }
         val existingIndicatorId =
             insertProjectIndicator(
@@ -673,6 +687,18 @@ class ReportIndicatorStoreTest : DatabaseTest(), RunsAsDatabaseUser {
 
         val newIndicatorId = store.createProjectIndicator(model)
 
+        if (orgAdmin) {
+          eventPublisher.assertEventPublished(
+              PartnerProjectIndicatorAddedEvent(
+                  user.fullName ?: user.email,
+                  model.name,
+                  projectId,
+                  user.userId,
+              )
+          )
+        } else {
+          eventPublisher.assertNoEventsPublished("Accelerator admin is also an organization admin")
+        }
         assertTableEquals(
             listOf(
                 ProjectIndicatorsRecord(
@@ -715,7 +741,9 @@ class ReportIndicatorStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       @Test
       fun `persists active = false when explicitly set`() {
         insertOrganization()
-        val projectId = insertProject()
+        val projectId = insertProject(phase = AcceleratorPhase.Application)
+        deleteUserGlobalRole(role = GlobalRole.AcceleratorAdmin)
+        insertOrganizationUser(role = Role.Owner)
         val model =
             NewProjectIndicatorModel(
                 id = null,
@@ -734,6 +762,7 @@ class ReportIndicatorStoreTest : DatabaseTest(), RunsAsDatabaseUser {
 
         val newIndicatorId = store.createProjectIndicator(model)
 
+        eventPublisher.assertNoEventsPublished("Project is not in an Accelerator phase")
         assertTableEquals(
             listOf(
                 ProjectIndicatorsRecord(
@@ -783,6 +812,7 @@ class ReportIndicatorStoreTest : DatabaseTest(), RunsAsDatabaseUser {
         assertThrows<ProjectNotFoundException> {
           store.createProjectIndicator(model.copy(projectId = outsideProjectId))
         }
+        eventPublisher.assertNoEventsPublished("Failed indicator creations")
       }
     }
   }
@@ -1110,6 +1140,70 @@ class ReportIndicatorStoreTest : DatabaseTest(), RunsAsDatabaseUser {
 
     private lateinit var projectId: ProjectId
     private lateinit var otherProjectId: ProjectId
+
+    @Test
+    fun `notifies on effective edits to each type of partner indicator`() {
+      deleteUserGlobalRole(role = GlobalRole.AcceleratorAdmin)
+      val partner = insertProject(phase = AcceleratorPhase.Phase1FeasibilityStudy)
+      val custom = insertProjectIndicator(projectId = partner, name = "Custom")
+      val common = insertCommonIndicator(name = "Common")
+      insertProjectCommonIndicator(projectId = partner, commonIndicatorId = common)
+      val auto = AutoCalculatedIndicator.SeedsCollected
+      insertProjectAutoCalculatedIndicator(projectId = partner, autoCalculatedIndicatorId = auto)
+      val commonModel = store.fetchCommonIndicatorsForProject(partner).single()
+      val autoModel = store.fetchAutoCalculatedIndicatorsForProject(partner).single()
+
+      store.updateProjectIndicator(custom, partner) { it.copy(name = "Ignored") }
+      store.updateCommonIndicatorForProject(partner, common, commonModel.copy(name = "Ignored"))
+      store.updateAutoCalculatedIndicatorForProject(
+          partner,
+          auto,
+          autoModel.active,
+          !autoModel.isPublishable,
+          autoModel.notes,
+          autoModel.refId,
+      )
+      eventPublisher.assertNoEventsPublished("No persisted fields changed")
+
+      val actor = user.fullName ?: user.email
+      store.updateProjectIndicator(custom, partner) { it.copy(description = "New definition") }
+      eventPublisher.assertEventPublished(
+          PartnerProjectIndicatorUpdatedEvent(
+              actor,
+              listOf(ReportingChange(ReportingField.Definition)),
+              "Custom",
+              partner,
+              user.userId,
+          )
+      )
+      store.updateCommonIndicatorForProject(partner, common, commonModel.copy(refId = "new"))
+      eventPublisher.assertEventPublished(
+          PartnerProjectIndicatorUpdatedEvent(
+              actor,
+              listOf(ReportingChange(ReportingField.RefId, commonModel.refId, "new")),
+              "Common",
+              partner,
+              user.userId,
+          )
+      )
+      store.updateAutoCalculatedIndicatorForProject(
+          partner,
+          auto,
+          autoModel.active,
+          autoModel.isPublishable,
+          "New notes",
+          autoModel.refId,
+      )
+      eventPublisher.assertEventPublished(
+          PartnerProjectIndicatorUpdatedEvent(
+              actor,
+              listOf(ReportingChange(ReportingField.Notes)),
+              auto.jsonValue,
+              partner,
+              user.userId,
+          )
+      )
+    }
 
     @BeforeEach
     fun setup() {

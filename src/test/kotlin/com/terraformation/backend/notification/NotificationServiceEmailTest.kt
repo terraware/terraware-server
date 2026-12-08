@@ -15,11 +15,16 @@ import com.terraformation.backend.accelerator.event.DeliverableReadyForReviewEve
 import com.terraformation.backend.accelerator.event.DeliverableStatusUpdatedEvent
 import com.terraformation.backend.accelerator.event.ParticipantProjectSpeciesAddedToProjectNotificationDueEvent
 import com.terraformation.backend.accelerator.event.ParticipantProjectSpeciesApprovedSpeciesEditedNotificationDueEvent
+import com.terraformation.backend.accelerator.event.PartnerProjectIndicatorAddedEvent
+import com.terraformation.backend.accelerator.event.PartnerProjectIndicatorUpdatedEvent
+import com.terraformation.backend.accelerator.event.PartnerReportSettingsUpdatedEvent
 import com.terraformation.backend.accelerator.event.RateLimitedAcceleratorReportSubmittedEvent
 import com.terraformation.backend.accelerator.model.DeliverableSubmissionModel
 import com.terraformation.backend.accelerator.model.ExistingActivityModel
 import com.terraformation.backend.accelerator.model.ProjectAcceleratorDetailsModel
 import com.terraformation.backend.accelerator.model.ReportModel
+import com.terraformation.backend.accelerator.model.ReportingChange
+import com.terraformation.backend.accelerator.model.ReportingField
 import com.terraformation.backend.assertIsEventListener
 import com.terraformation.backend.assertSetEquals
 import com.terraformation.backend.config.TerrawareServerConfig
@@ -1964,6 +1969,103 @@ internal class NotificationServiceEmailTest {
     assertSubjectContains(report.prefix, message = message)
     assertBodyContains(report.prefix, message = message)
     assertRecipientsEqual(setOf(tfContactEmail1, tfContactEmail2, acceleratorUser.email))
+  }
+
+  @Test
+  fun `partner indicator added email respects accelerator notification opt out`() {
+    val optedOutId = UserId(1234)
+    val optedOut = userForEmail("opted-out@example.com", optedOutId)
+    every { tfContactUser1.canReadProjectIndicators(project.id) } returns true
+    every { optedOut.canReadProjectIndicators(project.id) } returns true
+    every { projectStore.fetchInternalUsers(project.id) } returns
+        listOf(
+            ProjectInternalUsersRow(project.id, tfContactUserId1, ProjectInternalRole.ProjectLead),
+            ProjectInternalUsersRow(project.id, optedOutId, ProjectInternalRole.RestorationLead),
+        )
+    every { userStore.fetchManyById(setOf(tfContactUserId1, optedOutId)) } returns
+        listOf(tfContactUser1, optedOut)
+    every {
+      emailNotificationSettingsStore.isOptedIn(
+          optedOutId,
+          setOf(EmailNotificationCategory.Accelerator),
+      )
+    } returns false
+
+    service.on(
+        PartnerProjectIndicatorAddedEvent("Avery", "Seedlings Planted", project.id, UserId(1235))
+    )
+
+    assertRecipientsEqual(setOf(tfContactEmail1))
+    val message = sentMessageFor(tfContactEmail1)
+    assertSubjectContains("New indicator added for ${project.name}", message = message)
+    assertBodyContains("Avery added Seedlings Planted.", message = message)
+    assertBodyContains(
+        "https://test.terraware.io/accelerator/projects/${project.id.value}/reports/indicators",
+        "Console Indicators link",
+        message = message,
+    )
+  }
+
+  @Test
+  fun `partner indicator edit email lists short changes and hides multiline content`() {
+    every { tfContactUser1.canReadProjectIndicators(project.id) } returns true
+    every { projectStore.fetchInternalUsers(project.id) } returns
+        listOf(
+            ProjectInternalUsersRow(project.id, tfContactUserId1, ProjectInternalRole.ProjectLead)
+        )
+    every { userStore.fetchManyById(setOf(tfContactUserId1)) } returns listOf(tfContactUser1)
+    service.on(
+        PartnerProjectIndicatorUpdatedEvent(
+            "Avery",
+            listOf(
+                ReportingChange(ReportingField.Active, true, false),
+                ReportingChange(ReportingField.Decimal, 0, 2),
+                ReportingChange(ReportingField.Notes),
+            ),
+            "Seedlings Planted",
+            project.id,
+            UserId(1235),
+        )
+    )
+
+    val message = sentMessageFor(tfContactEmail1)
+    assertSubjectContains("Indicator updated for ${project.name}", message = message)
+    assertBodyContains("Avery updated Seedlings Planted.", message = message)
+    assertBodyContains("Active: Yes → No", message = message)
+    assertBodyContains("Decimal Places: 0 → 2", message = message)
+    assertBodyContains("Notes updated", message = message)
+  }
+
+  @Test
+  fun `partner report settings email includes changes`() {
+    every { tfContactUser1.canReadProjectReportConfigs(project.id) } returns true
+    every { projectStore.fetchInternalUsers(project.id) } returns
+        listOf(
+            ProjectInternalUsersRow(project.id, tfContactUserId1, ProjectInternalRole.ProjectLead)
+        )
+    every { userStore.fetchManyById(setOf(tfContactUserId1)) } returns listOf(tfContactUser1)
+
+    service.on(
+        PartnerReportSettingsUpdatedEvent(
+            "Avery",
+            listOf(
+                ReportingChange(ReportingField.LogframeUrl, null, "https://example.com/logframe")
+            ),
+            project.id,
+            UserId(1235),
+        )
+    )
+
+    assertRecipientsEqual(setOf(tfContactEmail1))
+    val message = sentMessageFor(tfContactEmail1)
+    assertSubjectContains("Report Settings updated for ${project.name}", message = message)
+    assertBodyContains("Avery updated their report settings.", message = message)
+    assertBodyContains("→ https://example.com/logframe", message = message)
+    assertBodyContains(
+        "https://test.terraware.io/accelerator/projects/${project.id.value}/reports/indicators",
+        "Console Indicators link",
+        message = message,
+    )
   }
 
   @Test

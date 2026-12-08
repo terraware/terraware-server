@@ -390,7 +390,10 @@ VALUES (1, 'User Added to Organization', 1),
        (35, 'Activity Created', 1),
        (36, 'Splat Generation Completed', 1),
        (37, 'Splat Generation Failed', 1),
-       (38, 'Splat Marked Needs Attention', 1)
+       (38, 'Splat Marked Needs Attention', 1),
+       (39, 'Partner Project Indicator Added', 1),
+       (40, 'Partner Project Indicator Updated', 1),
+       (41, 'Partner Report Settings Updated', 1)
 ON CONFLICT (id) DO UPDATE SET name                        = excluded.name,
                                notification_criticality_id = excluded.notification_criticality_id;
 

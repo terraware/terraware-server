@@ -3,6 +3,7 @@ package com.terraformation.backend.notification
 import com.terraformation.backend.RunsAsUser
 import com.terraformation.backend.TestEventPublisher
 import com.terraformation.backend.TestSingletons
+import com.terraformation.backend.accelerator.PartnerReportingNotifier
 import com.terraformation.backend.accelerator.ProjectAcceleratorDetailsService
 import com.terraformation.backend.accelerator.db.ActivityStore
 import com.terraformation.backend.accelerator.db.DeliverableStore
@@ -19,7 +20,12 @@ import com.terraformation.backend.accelerator.event.DeliverableStatusUpdatedEven
 import com.terraformation.backend.accelerator.event.ModuleEventStartingEvent
 import com.terraformation.backend.accelerator.event.ParticipantProjectSpeciesAddedToProjectNotificationDueEvent
 import com.terraformation.backend.accelerator.event.ParticipantProjectSpeciesApprovedSpeciesEditedNotificationDueEvent
+import com.terraformation.backend.accelerator.event.PartnerProjectIndicatorAddedEvent
+import com.terraformation.backend.accelerator.event.PartnerProjectIndicatorUpdatedEvent
+import com.terraformation.backend.accelerator.event.PartnerReportSettingsUpdatedEvent
 import com.terraformation.backend.accelerator.event.RateLimitedAcceleratorReportSubmittedEvent
+import com.terraformation.backend.accelerator.model.ReportingChange
+import com.terraformation.backend.accelerator.model.ReportingField
 import com.terraformation.backend.accelerator.variables.AcceleratorProjectVariableValuesService
 import com.terraformation.backend.assertIsEventListener
 import com.terraformation.backend.auth.InMemoryKeycloakAdminClient
@@ -257,6 +263,7 @@ internal class NotificationServiceAppTest : DatabaseTest(), RunsAsUser {
             publisher,
             messages,
             ParentFetcher(dslContext),
+            PartnerReportingNotifier(publisher, parentFetcher),
             reportsDao,
             SystemUser(usersDao),
         )
@@ -971,6 +978,98 @@ internal class NotificationServiceAppTest : DatabaseTest(), RunsAsUser {
         localUrl = webAppUrls.acceleratorConsoleReport(reportId, projectId),
         organizationId = null,
     )
+  }
+
+  @Test
+  fun `should notify only the changed project's TF contacts who can read indicators, excluding the actor`() {
+    val projectId = insertProject(name = "Mangrove Restoration")
+    val otherProjectId = insertProject()
+    val acceleratorAdmin = insertUser()
+    insertUserGlobalRole(acceleratorAdmin, GlobalRole.AcceleratorAdmin)
+    insertProjectInternalUser(
+        projectId = otherProjectId,
+        userId = acceleratorAdmin,
+        role = ProjectInternalRole.ProjectLead,
+    )
+    val contactId = insertUser()
+    insertOrganizationUser(role = Role.TerraformationContact, userId = contactId)
+    val revokedContactId = insertUser()
+    val actorId = user.userId
+    insertProjectInternalUser(
+        projectId = projectId,
+        userId = contactId,
+        role = ProjectInternalRole.ProjectLead,
+    )
+    insertProjectInternalUser(
+        projectId = projectId,
+        userId = revokedContactId,
+        role = ProjectInternalRole.RestorationLead,
+    )
+    insertProjectInternalUser(
+        projectId = projectId,
+        userId = actorId,
+        role = ProjectInternalRole.RestorationLead,
+    )
+    insertUserGlobalRole(user.userId, GlobalRole.TFExpert)
+    insertOrganizationUser(role = Role.TerraformationContact, userId = insertUser())
+    val notification =
+        NotificationsRow(
+            notificationTypeId = NotificationType.PartnerProjectIndicatorAdded,
+            title = "New indicator added for Mangrove Restoration",
+            body = "Avery added Seedlings Planted.",
+            localUrl = URI("/accelerator/projects/${projectId.value}/reports/indicators"),
+            userId = contactId,
+        )
+
+    testMultipleEventNotifications(
+        PartnerProjectIndicatorAddedEvent(
+            "Avery",
+            "Seedlings Planted",
+            otherProjectId,
+            acceleratorAdmin,
+        ),
+        emptyList(),
+    )
+    testMultipleEventNotifications(
+        PartnerProjectIndicatorAddedEvent("Avery", "Seedlings Planted", projectId, actorId),
+        listOf(notification),
+    )
+
+    dslContext.deleteFrom(NOTIFICATIONS).execute()
+    val updated =
+        notification.copy(
+            notificationTypeId = NotificationType.PartnerProjectIndicatorUpdated,
+            title = "Indicator updated for Mangrove Restoration",
+            body = "Avery updated Seedlings Planted.",
+        )
+    testMultipleEventNotifications(
+        PartnerProjectIndicatorUpdatedEvent(
+            "Avery",
+            listOf(ReportingChange(ReportingField.Notes)),
+            "Seedlings Planted",
+            projectId,
+            actorId,
+        ),
+        listOf(updated),
+    )
+
+    dslContext.deleteFrom(NOTIFICATIONS).execute()
+    val settings =
+        notification.copy(
+            notificationTypeId = NotificationType.PartnerReportSettingsUpdated,
+            title = "Report Settings updated for Mangrove Restoration",
+            body = "Avery updated their report settings.",
+        )
+    val settingsEvent =
+        PartnerReportSettingsUpdatedEvent(
+            "Avery",
+            listOf(ReportingChange(ReportingField.LogframeUrl, null, "https://example.com")),
+            projectId,
+            actorId,
+        )
+    testMultipleEventNotifications(settingsEvent, emptyList())
+    insertUserGlobalRole(contactId, GlobalRole.ReadOnly)
+    testMultipleEventNotifications(settingsEvent, listOf(settings))
   }
 
   @Test

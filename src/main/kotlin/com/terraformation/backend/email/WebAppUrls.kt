@@ -305,6 +305,14 @@ class WebAppUrls(
         .build()
   }
 
+  fun acceleratorConsoleReportIndicators(projectId: ProjectId): URI =
+      UriBuilder.fromPath("/accelerator/projects/${projectId.value}/reports/indicators").build()
+
+  fun fullAcceleratorConsoleReportIndicators(projectId: ProjectId): URI =
+      UriBuilder.fromUri(config.webAppUrl)
+          .path(acceleratorConsoleReportIndicators(projectId).path)
+          .build()
+
   fun fullAcceleratorReport(
       reportId: ReportId,
       organizationId: OrganizationId,

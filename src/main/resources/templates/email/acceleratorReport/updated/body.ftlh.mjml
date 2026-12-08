@@ -1,0 +1,25 @@
+<!-- <#-- @ftlvariable name="" type="com.terraformation.backend.email.model.PartnerReportingUpdated" --> -->
+<mjml>
+    <mj-include path="../../head.ftlh.mjml"/>
+    <mj-body>
+        <mj-include path="../../logo.ftlh.mjml"/>
+        <mj-section padding="0px">
+            <mj-column mj-class="body-wrapper">
+                <mj-text mj-class="text-headline06-bold" padding-right="0px">
+                    ${message.body}
+                </mj-text>
+                <mj-text>
+                    ${strings("notification.acceleratorReport.updated.changes")}
+                    <ul>
+                        <#list changes as change><li>${change}</li></#list>
+                    </ul>
+                </mj-text>
+                <mj-button mj-class="btn-productive-primary-md" href="${indicatorsUrl?no_esc}">
+                    ${strings("notification.acceleratorReport.indicatorAdded.buttonLabel")}
+                </mj-button>
+                <mj-include path="../../manageSettings.ftlh.mjml"/>
+                <mj-include path="../../footer.ftlh.mjml"/>
+            </mj-column>
+        </mj-section>
+    </mj-body>
+</mjml>

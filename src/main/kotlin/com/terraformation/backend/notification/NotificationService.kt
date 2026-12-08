@@ -15,7 +15,11 @@ import com.terraformation.backend.accelerator.event.DeliverableStatusUpdatedEven
 import com.terraformation.backend.accelerator.event.ModuleEventStartingEvent
 import com.terraformation.backend.accelerator.event.ParticipantProjectSpeciesAddedToProjectNotificationDueEvent
 import com.terraformation.backend.accelerator.event.ParticipantProjectSpeciesApprovedSpeciesEditedNotificationDueEvent
+import com.terraformation.backend.accelerator.event.PartnerProjectIndicatorAddedEvent
+import com.terraformation.backend.accelerator.event.PartnerProjectIndicatorUpdatedEvent
+import com.terraformation.backend.accelerator.event.PartnerReportSettingsUpdatedEvent
 import com.terraformation.backend.accelerator.event.RateLimitedAcceleratorReportSubmittedEvent
+import com.terraformation.backend.accelerator.model.ReportingChange
 import com.terraformation.backend.config.TerrawareServerConfig
 import com.terraformation.backend.customer.db.FacilityStore
 import com.terraformation.backend.customer.db.NotificationStore
@@ -38,6 +42,7 @@ import com.terraformation.backend.customer.model.OrganizationModel
 import com.terraformation.backend.customer.model.SystemUser
 import com.terraformation.backend.customer.model.TerrawareUser
 import com.terraformation.backend.customer.model.requirePermissions
+import com.terraformation.backend.customer.shouldBeTfContact
 import com.terraformation.backend.daily.NotificationJobFinishedEvent
 import com.terraformation.backend.daily.NotificationJobStartedEvent
 import com.terraformation.backend.daily.NotificationJobSucceededEvent
@@ -93,6 +98,8 @@ import com.terraformation.backend.email.model.ObservationStarted
 import com.terraformation.backend.email.model.ObservationUpcoming
 import com.terraformation.backend.email.model.ParticipantProjectSpeciesAdded
 import com.terraformation.backend.email.model.ParticipantProjectSpeciesEdited
+import com.terraformation.backend.email.model.PartnerProjectIndicatorAdded
+import com.terraformation.backend.email.model.PartnerReportingUpdated
 import com.terraformation.backend.email.model.PlantingDateWithdrawalRequested
 import com.terraformation.backend.email.model.PlantingSeasonAllocationQuantitiesChanged
 import com.terraformation.backend.email.model.PlantingSeasonNotScheduled
@@ -1211,6 +1218,89 @@ class NotificationService(
   }
 
   @EventListener
+  fun on(event: PartnerProjectIndicatorAddedEvent) {
+    systemUser.run {
+      val projectName = projectStore.fetchOneById(event.projectId).name
+      val appContent =
+          AppContent(
+              notificationType = NotificationType.PartnerProjectIndicatorAdded,
+              localUrl = webAppUrls.acceleratorConsoleReportIndicators(event.projectId),
+              renderMessage = {
+                messages.partnerProjectIndicatorAdded(
+                    event.actorName,
+                    event.indicatorName,
+                    projectName,
+                )
+              },
+          )
+      val emailContent =
+          PartnerProjectIndicatorAdded(
+              config = config,
+              actorName = event.actorName,
+              indicatorName = event.indicatorName,
+              projectName = projectName,
+              indicatorsUrl =
+                  webAppUrls.fullAcceleratorConsoleReportIndicators(event.projectId).toString(),
+          )
+
+      sendToProjectTfContacts(event.projectId, event.actorId, appContent, emailContent)
+    }
+  }
+
+  @EventListener
+  fun on(event: PartnerProjectIndicatorUpdatedEvent) {
+    sendPartnerReportingUpdate(
+        event.projectId,
+        event.actorId,
+        NotificationType.PartnerProjectIndicatorUpdated,
+        event.changes,
+        TerrawareUser::canReadProjectIndicators,
+    ) { projectName ->
+      messages.partnerProjectIndicatorUpdated(event.actorName, event.indicatorName, projectName)
+    }
+  }
+
+  @EventListener
+  fun on(event: PartnerReportSettingsUpdatedEvent) {
+    sendPartnerReportingUpdate(
+        event.projectId,
+        event.actorId,
+        NotificationType.PartnerReportSettingsUpdated,
+        event.changes,
+        TerrawareUser::canReadProjectReportConfigs,
+    ) { projectName ->
+      messages.partnerReportSettingsUpdated(event.actorName, projectName)
+    }
+  }
+
+  private fun sendPartnerReportingUpdate(
+      projectId: ProjectId,
+      actorId: UserId,
+      type: NotificationType,
+      changes: List<ReportingChange>,
+      canRead: (TerrawareUser, ProjectId) -> Boolean,
+      message: (String) -> NotificationMessage,
+  ) {
+    systemUser.run {
+      val projectName = projectStore.fetchOneById(projectId).name
+      val renderMessage = { message(projectName) }
+      sendToProjectTfContacts(
+          projectId,
+          actorId,
+          AppContent(type, webAppUrls.acceleratorConsoleReportIndicators(projectId), renderMessage),
+          PartnerReportingUpdated(
+              config,
+              indicatorsUrl =
+                  webAppUrls.fullAcceleratorConsoleReportIndicators(projectId).toString(),
+              renderChanges = { changes.map(messages::reportingChange) },
+              renderMessage = renderMessage,
+          ),
+          canRead,
+      )
+    }
+  }
+
+  @EventListener
   fun on(event: AcceleratorReportPublishedEvent) {
     systemUser.run {
       val report = reportStore.fetchOne(event.reportId)
@@ -1815,6 +1905,28 @@ class NotificationService(
       appContent?.let { dispatchApp(recipients, it, appOrgId = null) }
       emailContent?.let { dispatchEmail(recipients, it, requireOptIn = false) }
     }
+  }
+
+  private fun sendToProjectTfContacts(
+      projectId: ProjectId,
+      actorId: UserId,
+      appContent: AppContent,
+      emailContent: EmailTemplateModel,
+      canRead: (TerrawareUser, ProjectId) -> Boolean = TerrawareUser::canReadProjectIndicators,
+  ) {
+    val contactIds =
+        projectStore
+            .fetchInternalUsers(projectId)
+            .filter { it.projectInternalRoleId?.shouldBeTfContact() == true }
+            .mapNotNull { it.userId }
+            .toSet() - actorId
+    if (contactIds.isEmpty()) {
+      return
+    }
+
+    val recipients = userStore.fetchManyById(contactIds).filter { canRead(it, projectId) }
+    dispatchApp(recipients, appContent, appOrgId = null)
+    dispatchEmail(recipients, emailContent, requireOptIn = true)
   }
 
   private fun sendToProjectInternalUsers(

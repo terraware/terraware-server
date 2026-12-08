@@ -2,9 +2,11 @@ package com.terraformation.backend.i18n
 
 import com.fasterxml.jackson.annotation.JsonTypeName
 import com.terraformation.backend.accelerator.MODULE_EVENT_NOTIFICATION_LEAD_TIME
+import com.terraformation.backend.accelerator.model.ReportingChange
 import com.terraformation.backend.db.LocalizableEnum
 import com.terraformation.backend.db.accelerator.ActivityType
 import com.terraformation.backend.db.accelerator.EventType
+import com.terraformation.backend.db.accelerator.ReportTargetPlanningMethod
 import com.terraformation.backend.db.default_schema.ConservationCategory
 import com.terraformation.backend.db.default_schema.EcosystemType
 import com.terraformation.backend.db.default_schema.GrowthForm
@@ -173,6 +175,63 @@ class Messages {
             ),
     )
   }
+
+  fun partnerProjectIndicatorAdded(
+      actorName: String,
+      indicatorName: String,
+      projectName: String,
+  ): NotificationMessage =
+      NotificationMessage(
+          title = getMessage("notification.acceleratorReport.indicatorAdded.title", projectName),
+          body =
+              getMessage(
+                  "notification.acceleratorReport.indicatorAdded.body",
+                  actorName,
+                  indicatorName,
+              ),
+      )
+
+  fun partnerProjectIndicatorUpdated(
+      actorName: String,
+      indicatorName: String,
+      projectName: String,
+  ): NotificationMessage =
+      NotificationMessage(
+          title = getMessage("notification.acceleratorReport.indicatorUpdated.title", projectName),
+          body =
+              getMessage(
+                  "notification.acceleratorReport.indicatorUpdated.body",
+                  actorName,
+                  indicatorName,
+              ),
+      )
+
+  fun partnerReportSettingsUpdated(actorName: String, projectName: String): NotificationMessage =
+      NotificationMessage(
+          title = getMessage("notification.acceleratorReport.settingsUpdated.title", projectName),
+          body = getMessage("notification.acceleratorReport.settingsUpdated.body", actorName),
+      )
+
+  fun reportingChange(change: ReportingChange): String {
+    val label = getMessage("notification.acceleratorReport.field.${change.field.labelKey}")
+    if (change.field.multiline) {
+      return getMessage("notification.acceleratorReport.fieldUpdated", label)
+    }
+    return "$label: ${reportingValue(change.from)} → ${reportingValue(change.to)}"
+  }
+
+  private fun reportingValue(value: Any?): String =
+      when (value) {
+        null -> "—"
+        is Boolean -> getMessage("notification.acceleratorReport.value.$value")
+        is LocalizableEnum<*> -> value.getDisplayName(currentLocale())
+        is ReportTargetPlanningMethod -> value.jsonValue
+        is LocalDate ->
+            DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG)
+                .withLocale(currentLocale())
+                .format(value)
+        else -> value.toString()
+      }
 
   fun acceleratorReportPublished(
       projectDealName: String,
