@@ -110,6 +110,7 @@ class EventLogPayloadTransformer(
           EventLogEntryPayload(
               action = action,
               eventId = entry.id,
+              operationId = (entry.event as? OperationCorrelatedEvent)?.operationId,
               subject = subject,
               timestamp = entry.createdTime,
               userId = entry.createdBy,

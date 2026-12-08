@@ -271,6 +271,11 @@ internal class PlantingSiteStoreCreateSiteTest : BasePlantingSiteStoreTest() {
                   ),
           )
 
+      val plotSettingsChanges = mutableListOf<StratumPlotSelectionSettingsChangedEvent>()
+      eventPublisher.register<StratumPlotSelectionSettingsChangedEvent> {
+        plotSettingsChanges.add(it)
+      }
+
       val model = store.createPlantingSite(newModel)
 
       val plantingSitesRow = plantingSitesDao.findAll().single()
@@ -417,6 +422,8 @@ internal class PlantingSiteStoreCreateSiteTest : BasePlantingSiteStoreTest() {
           "Substrata",
       )
 
+      val operationId = plotSettingsChanges.first().operationId
+      assertNotNull(operationId, "Site creation operation ID")
       newModel.strata.forEach { stratum ->
         eventPublisher.assertEventsPublished(
             ObservationType.entries.map { type ->
@@ -428,6 +435,7 @@ internal class PlantingSiteStoreCreateSiteTest : BasePlantingSiteStoreTest() {
                   source = StratumPlotSelectionSettingsChangedEventSource.Terraformation,
                   observationType = type,
                   counts = stratum.plotCounts(type),
+                  operationId = operationId,
               )
             }
         )

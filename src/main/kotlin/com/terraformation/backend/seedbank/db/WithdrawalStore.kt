@@ -28,6 +28,7 @@ import com.terraformation.backend.seedbank.model.AccessionHistoryModel
 import com.terraformation.backend.seedbank.model.AccessionHistoryType
 import com.terraformation.backend.seedbank.model.SeedQuantityModel
 import com.terraformation.backend.seedbank.model.WithdrawalModel
+import com.terraformation.backend.util.letIf
 import com.terraformation.backend.util.nullIfEquals
 import jakarta.inject.Named
 import java.time.Clock
@@ -382,11 +383,7 @@ class WithdrawalStore(
           dslContext
               .update(WITHDRAWALS)
               .set(DATE, desired.date)
-              .apply {
-                if (customPurposeChanged) {
-                  set(CUSTOM_PURPOSE_ID, newCustomPurposeId)
-                }
-              }
+              .letIf(customPurposeChanged) { it.set(CUSTOM_PURPOSE_ID, newCustomPurposeId) }
               .set(DESTINATION, desired.destination)
               .set(ESTIMATED_COUNT, desired.estimatedCount)
               .set(ESTIMATED_WEIGHT_QUANTITY, desired.estimatedWeight?.quantity)
