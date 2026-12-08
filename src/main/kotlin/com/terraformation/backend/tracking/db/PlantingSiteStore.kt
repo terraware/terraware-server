@@ -78,6 +78,8 @@ import com.terraformation.backend.tracking.edit.MonitoringPlotEdit
 import com.terraformation.backend.tracking.edit.PlantingSiteEdit
 import com.terraformation.backend.tracking.edit.StratumEdit
 import com.terraformation.backend.tracking.edit.SubstratumEdit
+import com.terraformation.backend.tracking.event.DefaultPlotPrecisionLevelChangedEvent
+import com.terraformation.backend.tracking.event.DefaultPlotPrecisionLevelChangedEventValues
 import com.terraformation.backend.tracking.event.PlantingSiteDeletionStartedEvent
 import com.terraformation.backend.tracking.event.PlantingSiteHistoryCreatedEvent
 import com.terraformation.backend.tracking.event.PlantingSiteMapEditedEvent
@@ -1278,6 +1280,16 @@ class PlantingSiteStore(
               .where(ID.eq(plantingSiteId))
               .execute()
         }
+        eventPublisher.publishEvent(
+            DefaultPlotPrecisionLevelChangedEvent(
+                changedFrom =
+                    DefaultPlotPrecisionLevelChangedEventValues(site.defaultPlotPrecisionLevel),
+                changedTo = DefaultPlotPrecisionLevelChangedEventValues(defaultPlotPrecisionLevel),
+                organizationId = site.organizationId,
+                plantingSiteId = plantingSiteId,
+                plantingSiteName = site.name,
+            )
+        )
       }
       val changedStrata = mutableMapOf<StratumId, Set<ObservationType>>()
       updated.forEach { (stratumId, parameters) ->

@@ -7,6 +7,8 @@ import com.terraformation.backend.db.tracking.tables.references.STRATA
 import com.terraformation.backend.db.tracking.tables.references.STRATUM_PLOT_SELECTION_PARAMETERS
 import com.terraformation.backend.tracking.db.AcceleratorPlotSettingsNotEditableException
 import com.terraformation.backend.tracking.db.StratumNotFoundException
+import com.terraformation.backend.tracking.event.DefaultPlotPrecisionLevelChangedEvent
+import com.terraformation.backend.tracking.event.DefaultPlotPrecisionLevelChangedEventValues
 import com.terraformation.backend.tracking.event.PlantingSitePlotCountsUpdatedEvent
 import com.terraformation.backend.tracking.event.StratumPlotSelectionSettingsChangedEvent
 import com.terraformation.backend.tracking.event.StratumPlotSelectionSettingsChangedEventSource
@@ -48,6 +50,7 @@ internal class PlantingSiteStoreUpdatePlotSelectionSettingsTest : BasePlantingSi
         siteBeforeEdits,
         "Unchanged default preserves site metadata",
     )
+    eventPublisher.assertEventNotPublished<DefaultPlotPrecisionLevelChangedEvent>()
     val expectedPlotCounts = initial.copy(variance = BigDecimal("75"), numPermanentPlots = 7)
     assertEquals(
         expectedPlotCounts,
@@ -150,6 +153,14 @@ internal class PlantingSiteStoreUpdatePlotSelectionSettingsTest : BasePlantingSi
         )
     eventPublisher.assertEventsPublished(
         listOf(
+            DefaultPlotPrecisionLevelChangedEvent(
+                changedFrom =
+                    DefaultPlotPrecisionLevelChangedEventValues(initial.defaultPlotPrecisionLevel),
+                changedTo = DefaultPlotPrecisionLevelChangedEventValues(PlotPrecisionLevel.High),
+                organizationId = organizationId,
+                plantingSiteId = siteId,
+                plantingSiteName = initial.name,
+            ),
             expectedEvent,
             PlantingSitePlotCountsUpdatedEvent(
                 siteId,
@@ -171,6 +182,16 @@ internal class PlantingSiteStoreUpdatePlotSelectionSettingsTest : BasePlantingSi
         "changing only default leaves all stratum settings unchanged",
     )
     eventPublisher.assertEventNotPublished<StratumPlotSelectionSettingsChangedEvent>()
+    eventPublisher.assertEventPublished(
+        DefaultPlotPrecisionLevelChangedEvent(
+            changedFrom =
+                DefaultPlotPrecisionLevelChangedEventValues(initial.defaultPlotPrecisionLevel),
+            changedTo = DefaultPlotPrecisionLevelChangedEventValues(PlotPrecisionLevel.High),
+            organizationId = organizationId,
+            plantingSiteId = siteId,
+            plantingSiteName = initial.name,
+        )
+    )
   }
 
   @Test
