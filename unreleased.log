@@ -1,3 +1,7 @@
+94d25b49 SW-9464 Notify project TF contacts when partners change report settings (#5586)
+3ace2419 SW-9464 Notify project TF contacts when partners edit indicators (#5585)
+c8e82d56 SW-9464 Deliver indicator edit notifications to project TF contacts (#5601)
+2ffc25f7 SW-9464 Notify project TF contacts when partners add indicators (#5583)
 bed1a423 SW-9476 Add target planning methods to project report configs (#5597)
 5cf5d36d SW-9477 Generate project reports as each quarter starts (#5596)
 aad64f7b SW-9440 Share an operation ID across plot settings events (#5593)
