@@ -15,8 +15,8 @@ def isoformat(timestamp: int) -> str:
     )
 
 
-def generate_recorded_plant(species_ids):
-    if random.randint(1, 10) > 1:
+def generate_recorded_plant(species_ids, live_only=False):
+    if live_only or random.randint(1, 10) > 1:
         certainty = "Known"
         species_id = random.choice(species_ids)
         species_name = None
@@ -29,7 +29,10 @@ def generate_recorded_plant(species_ids):
         species_id = None
         species_name = None
 
-    status = "Live" if random.randint(1, 5) > 1 else random.choice(["Dead", "Existing"])
+    if live_only or random.randint(1, 5) > 1:
+        status = "Live"
+    else:
+        status = random.choice(["Dead", "Existing"])
 
     return {
         "certainty": certainty,
@@ -40,13 +43,16 @@ def generate_recorded_plant(species_ids):
     }
 
 
-def generate_complete_plot_payload(plot_id, species_ids):
-    num_plants = random.randint(25, 200)
+def generate_complete_plot_payload(plot_id, species_ids, live_plant_count=None):
+    live_only = live_plant_count is not None
+    num_plants = live_plant_count if live_only else random.randint(25, 200)
     return {
         "conditions": [],
         "notes": f"Notes for plot {plot_id}",
         "observedTime": isoformat(int(time.time())),
-        "plants": [generate_recorded_plant(species_ids) for _ in range(0, num_plants)],
+        "plants": [
+            generate_recorded_plant(species_ids, live_only) for _ in range(num_plants)
+        ],
     }
 
 
@@ -85,8 +91,18 @@ def main():
         help="Record results for this many plots. Default is to record results for all "
         + "incomplete plots. Ignored if --plot is specified.",
     )
+    parser.add_argument(
+        "--live-plant-counts",
+        type=int,
+        nargs="+",
+        metavar="COUNT",
+        help="Record exactly this many live plants per plot, one count per selected "
+        + "plot in submission order. Default is to generate random plants.",
+    )
     add_terraware_args(parser)
     args = parser.parse_args()
+    if args.live_plant_counts and min(args.live_plant_counts) < 0:
+        parser.error("--live-plant-counts entries must be nonnegative")
 
     client = client_from_args(args)
 
@@ -119,14 +135,27 @@ def main():
     if not plot_ids:
         raise Exception("No incomplete monitoring plots found in observation.")
 
+    live_plant_counts = args.live_plant_counts
+    if live_plant_counts is None:
+        live_plant_counts = [None] * len(plot_ids)
+    elif len(live_plant_counts) != len(plot_ids):
+        parser.error(
+            f"--live-plant-counts requires one count for each of the {len(plot_ids)} "
+            "selected plots"
+        )
+
     # Use the organization's species list, rather than the list of planted species in each
     # substratum, so we can run this without needing to first create a bunch of nursery withdrawals.
     species_ids = [species["id"] for species in client.list_species(organization_id)]
+    if args.live_plant_counts and any(args.live_plant_counts) and not species_ids:
+        parser.error(
+            "The organization needs at least one species to record live plants"
+        )
 
-    for plot_id in plot_ids:
+    for plot_id, live_plant_count in zip(plot_ids, live_plant_counts):
         client.claim_observation_plot(observation_id, plot_id)
         print(f"Completing plot {plot_id}")
-        payload = generate_complete_plot_payload(plot_id, species_ids)
+        payload = generate_complete_plot_payload(plot_id, species_ids, live_plant_count)
         client.complete_observation(observation_id, plot_id, payload)
 
 
