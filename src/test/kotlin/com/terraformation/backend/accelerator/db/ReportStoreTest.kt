@@ -6103,6 +6103,13 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
           additionalComments = "Existing additional comments",
           financialSummaries = "Existing financial summaries",
       )
+      with(PROJECT_REPORT_CONFIGS) {
+        dslContext
+            .update(this)
+            .set(TARGET_PLANNING_METHOD_ID, ReportTargetPlanningMethod.YearByYear)
+            .where(PROJECT_ID.eq(projectId))
+            .execute()
+      }
 
       insertPublishedReportAchievement(position = 0, achievement = "Existing Achievement A")
 
@@ -6199,7 +6206,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
 
       clock.instant = Instant.ofEpochSecond(10000)
       store.publishReport(reportId)
-      assertPublishedReport(user.userId, clock.instant)
+      assertPublishedReport(user.userId, clock.instant, ReportTargetPlanningMethod.YearByYear)
       eventPublisher.assertEventPublished(
           AcceleratorReportPublishedEvent(reportId),
           "Published Event",
@@ -6390,7 +6397,11 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     }
 
     // Helper function to validate the report from setupReport() is in the published reports tables
-    private fun assertPublishedReport(publishedBy: UserId, publishedTime: Instant) {
+    private fun assertPublishedReport(
+        publishedBy: UserId,
+        publishedTime: Instant,
+        targetPlanningMethod: ReportTargetPlanningMethod = ReportTargetPlanningMethod.EndDate,
+    ) {
       assertTableEquals(
           PublishedReportsRecord(
               reportId = reportId,
@@ -6403,6 +6414,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               financialSummaries = "Financial summaries",
               publishedBy = publishedBy,
               publishedTime = publishedTime,
+              targetPlanningMethodId = targetPlanningMethod,
           ),
           "Published reports table",
       )

@@ -17,6 +17,7 @@ import com.terraformation.backend.db.accelerator.IndicatorLevel
 import com.terraformation.backend.db.accelerator.ReportId
 import com.terraformation.backend.db.accelerator.ReportIndicatorStatus
 import com.terraformation.backend.db.accelerator.ReportQuarter
+import com.terraformation.backend.db.accelerator.ReportTargetPlanningMethod
 import com.terraformation.backend.db.default_schema.FileId
 import com.terraformation.backend.db.default_schema.ProjectId
 import com.terraformation.backend.db.default_schema.UserId
@@ -181,6 +182,7 @@ data class PublishedReportPayload(
     val quarter: ReportQuarter?,
     val reportId: ReportId,
     val startDate: LocalDate,
+    val targetPlanningMethod: ReportTargetPlanningMethod,
 ) {
   constructor(
       model: PublishedReportModel
@@ -203,6 +205,7 @@ data class PublishedReportPayload(
       quarter = model.quarter,
       reportId = model.reportId,
       startDate = model.startDate,
+      targetPlanningMethod = model.targetPlanningMethod,
   )
 }
 

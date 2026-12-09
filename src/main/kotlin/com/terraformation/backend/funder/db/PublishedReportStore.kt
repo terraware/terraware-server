@@ -115,6 +115,7 @@ class PublishedReportStore(
               quarter = record[PUBLISHED_REPORTS.REPORT_QUARTER_ID],
               reportId = record[PUBLISHED_REPORTS.REPORT_ID]!!,
               startDate = record[PUBLISHED_REPORTS.START_DATE]!!,
+              targetPlanningMethod = record[PUBLISHED_REPORTS.TARGET_PLANNING_METHOD_ID]!!,
               commonIndicators = record[commonIndicatorsMultiset],
               autoCalculatedIndicators = record[autoCalculatedIndicatorsMultiset],
           )

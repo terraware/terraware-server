@@ -1078,5 +1078,6 @@ COMMENT ON TABLE funder.published_report_photos IS 'Photos for the published acc
 COMMENT ON TABLE funder.published_report_project_indicators IS 'Project-specific indicators of published reports.';
 
 COMMENT ON TABLE funder.published_reports IS 'Published reports visible to funders.';
+COMMENT ON COLUMN funder.published_reports.target_planning_method_id IS 'Target planning method at the time the report was published.';
 
 -- When adding new tables, put them in alphabetical (ASCII) order.
