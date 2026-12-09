@@ -568,6 +568,9 @@ data class IndividualUser(
   override fun canReadWithdrawalCustomPurposes(organizationId: OrganizationId) =
       isMember(organizationId) || isGlobalReader(organizationId)
 
+  override fun canReceivePartnerReportSettingsNotifications(projectId: ProjectId) =
+      isReadOnlyOrHigher() || isProjectOrganizationAdmin(projectId)
+
   override fun canRegenerateAllDeviceManagerTokens() = isSuperAdmin()
 
   override fun canRemoveOrganizationUser(organizationId: OrganizationId, userId: UserId): Boolean {

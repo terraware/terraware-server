@@ -524,6 +524,9 @@ interface TerrawareUser : Principal, UserDetails {
 
   fun canReadWithdrawalCustomPurposes(organizationId: OrganizationId): Boolean = defaultPermission
 
+  fun canReceivePartnerReportSettingsNotifications(projectId: ProjectId): Boolean =
+      defaultPermission
+
   fun canRegenerateAllDeviceManagerTokens(): Boolean = defaultPermission
 
   fun canRemoveOrganizationUser(organizationId: OrganizationId, userId: UserId): Boolean =
