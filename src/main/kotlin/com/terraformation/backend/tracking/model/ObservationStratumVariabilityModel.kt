@@ -1,6 +1,7 @@
 package com.terraformation.backend.tracking.model
 
 import com.terraformation.backend.db.tracking.ObservationId
+import com.terraformation.backend.db.tracking.PlotCountRecommendationResolution
 import com.terraformation.backend.db.tracking.tables.records.ObservationStratumVariabilityRecord
 
 data class ObservationStratumVariabilityModel(
@@ -18,18 +19,15 @@ data class ObservationStratumVariabilityModel(
   companion object {
     fun of(record: ObservationStratumVariabilityRecord): ObservationStratumVariabilityModel =
         with(record) {
-          val recommendation =
-              recommendedPlotCount
-                  ?.takeIf { recommendationResolutionId == null }
-                  ?.let { plotCount ->
-                    val type =
-                        if (plotCount > configuredPlotCountAtCompletion!!) {
-                          PlotCountRecommendationType.Increase
-                        } else {
-                          PlotCountRecommendationType.Decrease
-                        }
-                    ObservationPlotCountRecommendation(type, plotCount)
-                  }
+          val recommendation = recommendedPlotCount?.let { plotCount ->
+            val type =
+                if (plotCount > configuredPlotCountAtCompletion!!) {
+                  PlotCountRecommendationType.Increase
+                } else {
+                  PlotCountRecommendationType.Decrease
+                }
+            ObservationPlotCountRecommendation(type, plotCount, recommendationResolutionId)
+          }
 
           ObservationStratumVariabilityModel(
               observationId = observationId!!,
@@ -59,4 +57,5 @@ data class ObservationPlotCountRange(val low: Long, val best: Long, val high: Lo
 data class ObservationPlotCountRecommendation(
     val type: PlotCountRecommendationType,
     val recommendedPlotCount: Long,
+    val resolution: PlotCountRecommendationResolution? = null,
 )

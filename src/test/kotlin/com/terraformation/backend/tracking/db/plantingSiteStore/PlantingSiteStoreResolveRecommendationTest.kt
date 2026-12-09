@@ -14,14 +14,15 @@ import com.terraformation.backend.tracking.event.PlantingSitePlotCountsUpdatedEv
 import com.terraformation.backend.tracking.event.StratumPlotSelectionSettingsChangedEvent
 import com.terraformation.backend.tracking.event.StratumPlotSelectionSettingsChangedEventSource
 import com.terraformation.backend.tracking.event.StratumPlotSelectionSettingsChangedEventValues
+import com.terraformation.backend.tracking.model.ObservationPlotCountRecommendation
 import com.terraformation.backend.tracking.model.ObservationResultsDepth
 import com.terraformation.backend.tracking.model.PlantingSiteDepth
+import com.terraformation.backend.tracking.model.PlotCountRecommendationType
 import com.terraformation.backend.tracking.model.StratumModel.Companion.DEFAULT_VARIANCE
 import io.mockk.every
 import java.math.BigDecimal
 import java.time.Instant
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -55,7 +56,7 @@ internal class PlantingSiteStoreResolveRecommendationTest : BasePlantingSiteStor
   }
 
   @Test
-  fun `dismissal records actor and time and hides recommendation from site and observation`() {
+  fun `dismissal records actor and time and exposes resolution on the recommendation`() {
     val settings = dslContext.fetch(STRATUM_PLOT_SELECTION_PARAMETERS)
     val expected =
         dslContext.fetchSingle(OBSERVATION_STRATUM_VARIABILITY).apply {
@@ -84,11 +85,19 @@ internal class PlantingSiteStoreResolveRecommendationTest : BasePlantingSiteStor
             .strata
             .single()
             .variability!!
-    assertNull(siteVariability.recommendation, "Site recommendation is hidden")
+    assertEquals(
+        ObservationPlotCountRecommendation(
+            PlotCountRecommendationType.Increase,
+            20,
+            PlotCountRecommendationResolution.Dismissed,
+        ),
+        siteVariability.recommendation,
+        "Site retains the dismissed recommendation",
+    )
     assertEquals(
         siteVariability,
         observationVariability,
-        "Historical recommendation is also hidden",
+        "Historical recommendation has the same resolution",
     )
     assertThrows<PlotCountRecommendationNotAvailableException> {
       store.dismissPlotCountRecommendation(
@@ -213,7 +222,7 @@ internal class PlantingSiteStoreResolveRecommendationTest : BasePlantingSiteStor
   }
 
   @Test
-  fun `Monitoring user edits clear and hide the pending recommendation`() {
+  fun `Monitoring user edits mark the pending recommendation as resolved`() {
     val expected = dslContext.fetchSingle(OBSERVATION_STRATUM_VARIABILITY)
     clock.instant = Instant.ofEpochSecond(100)
     expected.recommendationResolutionId = PlotCountRecommendationResolution.SettingsChanged
@@ -238,7 +247,11 @@ internal class PlantingSiteStoreResolveRecommendationTest : BasePlantingSiteStor
             .single()
             .latestObservationVariability!!
             .recommendation
-    assertNull(recommendation, "SettingsChanged hides the recommendation")
+    assertEquals(
+        PlotCountRecommendationResolution.SettingsChanged,
+        recommendation?.resolution,
+        "Changing settings resolves the recommendation",
+    )
   }
 
   @Test
@@ -572,14 +585,18 @@ internal class PlantingSiteStoreResolveRecommendationTest : BasePlantingSiteStor
         ),
         "Changed plot counts trigger observation reassignment",
     )
-    assertNull(
+    val siteVariability =
         store
             .fetchSiteById(inserted.plantingSiteId, PlantingSiteDepth.Stratum)
             .strata
             .single()
             .latestObservationVariability!!
-            .recommendation,
-        "Accepted recommendation is hidden",
+    val recommendation = siteVariability.recommendation!!
+    assertEquals(recommended, recommendation.recommendedPlotCount, "Original recommended count")
+    assertEquals(
+        PlotCountRecommendationResolution.Accepted,
+        recommendation.resolution,
+        "Site retains the accepted recommendation",
     )
     eventPublisher.assertEventPublished(
         StratumPlotSelectionSettingsChangedEvent(
