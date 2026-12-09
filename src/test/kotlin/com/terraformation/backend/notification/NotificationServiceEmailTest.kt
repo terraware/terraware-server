@@ -2038,7 +2038,7 @@ internal class NotificationServiceEmailTest {
 
   @Test
   fun `partner report settings email includes changes`() {
-    every { tfContactUser1.canReadProjectReportConfigs(project.id) } returns true
+    every { tfContactUser1.canReceivePartnerReportSettingsNotifications(project.id) } returns true
     every { projectStore.fetchInternalUsers(project.id) } returns
         listOf(
             ProjectInternalUsersRow(project.id, tfContactUserId1, ProjectInternalRole.ProjectLead)

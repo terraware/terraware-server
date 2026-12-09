@@ -1267,7 +1267,7 @@ class NotificationService(
         event.actorId,
         NotificationType.PartnerReportSettingsUpdated,
         event.changes,
-        TerrawareUser::canReadProjectReportConfigs,
+        TerrawareUser::canReceivePartnerReportSettingsNotifications,
     ) { projectName ->
       messages.partnerReportSettingsUpdated(event.actorName, projectName)
     }
