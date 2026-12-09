@@ -1,3 +1,5 @@
+d6e82868 Clear indicator snapshots when report dates change (#5607)
+ebd703cd SW-9477 Keep one accelerator report per quarter (#5605)
 baa5a486 Document when to use braces on if (#5614)
 3051c9a6 Add --live-plant-counts option to observe.py (#5611)
 39064991 SW-9469 Allow missing temporary flag in Keycloak credentials (#5610)
