@@ -802,6 +802,14 @@ class ReportStore(
     }
 
     dslContext.transaction { _ ->
+      val targetPlanningMethod =
+          dslContext
+              .select(PROJECT_REPORT_CONFIGS.TARGET_PLANNING_METHOD_ID)
+              .from(PROJECT_REPORT_CONFIGS)
+              .where(PROJECT_REPORT_CONFIGS.ID.eq(report.configId))
+              .fetchSingle()
+              .value1()!!
+
       // Upsert the published report
       with(PUBLISHED_REPORTS) {
         dslContext
@@ -816,6 +824,7 @@ class ReportStore(
             .set(REPORT_ID, report.id)
             .set(REPORT_QUARTER_ID, report.quarter)
             .set(START_DATE, report.startDate)
+            .set(TARGET_PLANNING_METHOD_ID, targetPlanningMethod)
             .onConflict()
             .doUpdate()
             .set(ADDITIONAL_COMMENTS, report.additionalComments)
@@ -828,6 +837,7 @@ class ReportStore(
             .set(REPORT_ID, report.id)
             .set(REPORT_QUARTER_ID, report.quarter)
             .set(START_DATE, report.startDate)
+            .set(TARGET_PLANNING_METHOD_ID, targetPlanningMethod)
             .execute()
       }
 

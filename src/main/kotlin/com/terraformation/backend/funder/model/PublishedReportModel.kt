@@ -7,6 +7,7 @@ import com.terraformation.backend.db.accelerator.CommonIndicatorId
 import com.terraformation.backend.db.accelerator.ProjectIndicatorId
 import com.terraformation.backend.db.accelerator.ReportId
 import com.terraformation.backend.db.accelerator.ReportQuarter
+import com.terraformation.backend.db.accelerator.ReportTargetPlanningMethod
 import com.terraformation.backend.db.default_schema.ProjectId
 import com.terraformation.backend.db.default_schema.UserId
 import java.time.Instant
@@ -31,4 +32,5 @@ data class PublishedReportModel(
     val quarter: ReportQuarter?,
     val reportId: ReportId,
     val startDate: LocalDate,
+    val targetPlanningMethod: ReportTargetPlanningMethod,
 )

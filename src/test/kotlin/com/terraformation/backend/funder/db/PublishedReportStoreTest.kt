@@ -16,6 +16,7 @@ import com.terraformation.backend.db.accelerator.ProjectIndicatorId
 import com.terraformation.backend.db.accelerator.ReportId
 import com.terraformation.backend.db.accelerator.ReportIndicatorStatus
 import com.terraformation.backend.db.accelerator.ReportQuarter
+import com.terraformation.backend.db.accelerator.ReportTargetPlanningMethod
 import com.terraformation.backend.db.default_schema.FileId
 import com.terraformation.backend.db.default_schema.ProjectId
 import com.terraformation.backend.db.default_schema.UserType
@@ -1284,6 +1285,7 @@ class PublishedReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
           quarter = ReportQuarter.Q1,
           reportId = reportId1,
           startDate = LocalDate.of(2025, 1, 1),
+          targetPlanningMethod = ReportTargetPlanningMethod.EndDate,
       )
 
   private fun expectedReport2() =
@@ -1306,5 +1308,6 @@ class PublishedReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
           quarter = ReportQuarter.Q2,
           reportId = reportId2,
           startDate = LocalDate.of(2025, 4, 1),
+          targetPlanningMethod = ReportTargetPlanningMethod.EndDate,
       )
 }
