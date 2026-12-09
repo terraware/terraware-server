@@ -495,8 +495,7 @@ data class IndividualUser(
         isGlobalReader(organizationId)
   }
 
-  override fun canReadProjectReportConfigs(projectId: ProjectId) =
-      isReadOnlyOrHigher() || isProjectOrganizationAdmin(projectId)
+  override fun canReadProjectReportConfigs(projectId: ProjectId) = canReadProjectReports(projectId)
 
   override fun canReadProjectReports(projectId: ProjectId) =
       isReadOnlyOrHigher() || isManagerOrHigher(parentFetcher.getOrganizationId(projectId))

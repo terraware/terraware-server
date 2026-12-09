@@ -4449,6 +4449,11 @@ internal class PermissionTest : DatabaseTest() {
             "Can read reports for project $projectId",
         )
         assertEquals(
+            readProjectReports,
+            user.canReadProjectReportConfigs(idInDatabase),
+            "Can read report configurations for project $projectId",
+        )
+        assertEquals(
             readProjectScores,
             user.canReadProjectScores(idInDatabase),
             "Can read scores for project $projectId",
