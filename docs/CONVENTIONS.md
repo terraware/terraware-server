@@ -36,6 +36,25 @@ Prefer immutable objects in your public methods. That is, a class with val field
 
 When a lambda spans more than one line, name its parameter instead of using `it`. Single-line lambdas can keep `it`.
 
+An `if` statement (one whose value is unused) always uses curly braces on every branch, even if it fits on one line.
+An `if` expression (one whose value is used) may omit braces only if the entire expression, including its `else` branch, fits on one line. Otherwise, use braces on every branch.
+
+```kotlin
+if (returnPath == null) {
+  return
+}
+
+val defaultPath = if (showSecurity) "/myaccount/security" else "/"
+
+val destination =
+    if (reauthenticated) {
+      savedRequestCache.removeRequest(request, response)
+      returnPath
+    } else {
+      defaultPath
+    }
+```
+
 ### Named arguments
 
 List named arguments in alphabetical order. If one argument is especially important compared to the others, such as the value a test is checking, it can come first.
