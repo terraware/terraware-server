@@ -16,6 +16,7 @@ import com.terraformation.backend.db.accelerator.AcceleratorPhase
 import com.terraformation.backend.db.accelerator.AutoCalculatedIndicator
 import com.terraformation.backend.db.accelerator.DealStage
 import com.terraformation.backend.db.accelerator.Pipeline
+import com.terraformation.backend.db.accelerator.ReportQuarter
 import com.terraformation.backend.db.accelerator.tables.records.ProjectAcceleratorDetailsRecord
 import com.terraformation.backend.db.default_schema.LandUseModelType
 import com.terraformation.backend.db.default_schema.Region
@@ -24,6 +25,7 @@ import com.terraformation.backend.mockUser
 import io.mockk.every
 import java.math.BigDecimal
 import java.net.URI
+import java.time.LocalDate
 import org.jooq.impl.DSL
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
@@ -85,8 +87,18 @@ class ProjectAcceleratorDetailsStoreTest : DatabaseTest(), RunsAsUser {
           value = BigDecimal(1),
       )
 
-      insertReport()
-      insertPublishedReport()
+      val secondQuarterStart = LocalDate.of(2025, 4, 1)
+      val secondQuarterEnd = LocalDate.of(2025, 6, 30)
+      insertReport(
+          quarter = ReportQuarter.Q2,
+          startDate = secondQuarterStart,
+          endDate = secondQuarterEnd,
+      )
+      insertPublishedReport(
+          quarter = ReportQuarter.Q2,
+          startDate = secondQuarterStart,
+          endDate = secondQuarterEnd,
+      )
       insertPublishedReportAutoCalculatedIndicator(
           indicator = AutoCalculatedIndicator.HectaresPlanted,
           value = BigDecimal(200),

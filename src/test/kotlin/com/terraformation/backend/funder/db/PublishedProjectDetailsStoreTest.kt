@@ -9,6 +9,7 @@ import com.terraformation.backend.customer.model.TerrawareUser
 import com.terraformation.backend.db.DatabaseTest
 import com.terraformation.backend.db.StableId
 import com.terraformation.backend.db.accelerator.AutoCalculatedIndicator
+import com.terraformation.backend.db.accelerator.ReportQuarter
 import com.terraformation.backend.db.default_schema.LandUseModelType
 import com.terraformation.backend.db.default_schema.ProjectId
 import com.terraformation.backend.db.docprod.VariableId
@@ -20,6 +21,7 @@ import com.terraformation.backend.funder.model.PublishedProjectNameModel
 import io.mockk.mockk
 import java.math.BigDecimal
 import java.net.URI
+import java.time.LocalDate
 import java.time.ZoneOffset
 import kotlin.random.Random
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -172,8 +174,18 @@ class PublishedProjectDetailsStoreTest : DatabaseTest(), RunsAsDatabaseUser {
           value = BigDecimal(1),
       )
 
-      insertReport()
-      insertPublishedReport()
+      val secondQuarterStart = LocalDate.of(2025, 4, 1)
+      val secondQuarterEnd = LocalDate.of(2025, 6, 30)
+      insertReport(
+          quarter = ReportQuarter.Q2,
+          startDate = secondQuarterStart,
+          endDate = secondQuarterEnd,
+      )
+      insertPublishedReport(
+          quarter = ReportQuarter.Q2,
+          startDate = secondQuarterStart,
+          endDate = secondQuarterEnd,
+      )
       insertPublishedReportAutoCalculatedIndicator(
           indicator = AutoCalculatedIndicator.HectaresPlanted,
           value = BigDecimal(200),

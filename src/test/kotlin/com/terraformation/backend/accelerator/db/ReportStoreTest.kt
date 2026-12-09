@@ -1695,7 +1695,11 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       )
 
       // oldReport1
-      insertReport(endDate = LocalDate.of(2024, 9, 30))
+      insertReport(
+          quarter = ReportQuarter.Q3,
+          startDate = LocalDate.of(2024, 7, 1),
+          endDate = LocalDate.of(2024, 9, 30),
+      )
       insertReportProjectIndicator(indicatorId = projectIndicatorId1, value = BigDecimal(10))
       insertReportProjectIndicator(indicatorId = projectIndicatorId2, value = BigDecimal(11))
       insertReportCommonIndicator(indicatorId = commonIndicatorId1, value = BigDecimal(20))
@@ -1711,7 +1715,11 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       )
 
       // oldReport2
-      insertReport(endDate = LocalDate.of(2024, 12, 31))
+      insertReport(
+          quarter = ReportQuarter.Q4,
+          startDate = LocalDate.of(2024, 10, 1),
+          endDate = LocalDate.of(2024, 12, 31),
+      )
       insertReportProjectIndicator(indicatorId = projectIndicatorId1, value = BigDecimal(100))
       insertReportProjectIndicator(indicatorId = projectIndicatorId2, value = BigDecimal(101))
       insertReportCommonIndicator(indicatorId = commonIndicatorId1, value = BigDecimal(200))
@@ -3032,7 +3040,12 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     fun `throws Illegal State Exception if updating status of NotSubmitted or NotNeeded Reports`() {
       insertProjectReportConfig()
       val notSubmittedReportId = insertReport(status = ReportStatus.NotSubmitted)
-      val notNeededReportId = insertReport(status = ReportStatus.NotNeeded)
+      val notNeededReportId =
+          insertReport(
+              status = ReportStatus.NotNeeded,
+              startDate = LocalDate.of(1971, 1, 1),
+              endDate = LocalDate.of(1971, 3, 31),
+          )
 
       assertThrows<IllegalStateException>(message = "Not Submitted to Approved") {
         store.reviewReport(
@@ -3546,8 +3559,18 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       setAcceleratorPhase()
       insertProjectReportConfig()
       val notNeededReportId = insertReport(status = ReportStatus.NotNeeded)
-      val submittedReportId = insertReport(status = ReportStatus.Submitted)
-      val approvedReportId = insertReport(status = ReportStatus.Approved)
+      val submittedReportId =
+          insertReport(
+              status = ReportStatus.Submitted,
+              startDate = LocalDate.of(1971, 1, 1),
+              endDate = LocalDate.of(1971, 3, 31),
+          )
+      val approvedReportId =
+          insertReport(
+              status = ReportStatus.Approved,
+              startDate = LocalDate.of(1972, 1, 1),
+              endDate = LocalDate.of(1972, 3, 31),
+          )
 
       listOf(notNeededReportId, submittedReportId, approvedReportId).forEach {
         assertThrows<IllegalStateException> {
@@ -4266,8 +4289,18 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     fun `throws exception for reports in Approved or NotNeeded`() {
       insertProjectReportConfig()
       val notNeededReportId = insertReport(status = ReportStatus.NotNeeded)
-      val submittedReportId = insertReport(status = ReportStatus.Submitted)
-      val approvedReportId = insertReport(status = ReportStatus.Approved)
+      val submittedReportId =
+          insertReport(
+              status = ReportStatus.Submitted,
+              startDate = LocalDate.of(1971, 1, 1),
+              endDate = LocalDate.of(1971, 3, 31),
+          )
+      val approvedReportId =
+          insertReport(
+              status = ReportStatus.Approved,
+              startDate = LocalDate.of(1972, 1, 1),
+              endDate = LocalDate.of(1972, 3, 31),
+          )
 
       assertThrows<IllegalStateException> { store.submitReport(notNeededReportId) }
       assertThrows<IllegalStateException> { store.submitReport(submittedReportId) }
@@ -4441,7 +4474,13 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       val applicantId = insertProject(phase = AcceleratorPhase.Application)
       insertProjectReportConfig(projectId = applicantId)
       val reportId = insertReport(projectId = applicantId, status = ReportStatus.NotSubmitted)
-      val archivedId = insertReport(projectId = applicantId, status = ReportStatus.NotNeeded)
+      val archivedId =
+          insertReport(
+              projectId = applicantId,
+              status = ReportStatus.NotNeeded,
+              startDate = LocalDate.of(1971, 1, 1),
+              endDate = LocalDate.of(1971, 3, 31),
+          )
 
       assertThrows<IllegalArgumentException> { store.submitReport(reportId) }
       assertThrows<IllegalStateException> {
@@ -4532,6 +4571,28 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
 
   @Nested
   inner class InsertProjectReportConfig {
+
+    @Test
+    fun `scheduled generation does not replace a disjoint report in the same quarter`() {
+      val configId =
+          insertProjectReportConfig(
+              reportingStartDate = LocalDate.of(2025, Month.MAY, 1),
+              reportingEndDate = LocalDate.of(2025, Month.MAY, 31),
+          )
+      insertReport(
+          configId = configId,
+          quarter = ReportQuarter.Q2,
+          status = ReportStatus.NotNeeded,
+          startDate = LocalDate.of(2025, Month.APRIL, 1),
+          endDate = LocalDate.of(2025, Month.APRIL, 30),
+      )
+      val existingReport = dslContext.fetch(REPORTS).single()
+      clock.instant = Instant.parse("2025-05-01T00:00:00Z")
+
+      systemUser.run { store.generateQuarterlyReports() }
+
+      assertTableEquals(existingReport)
+    }
 
     @Test
     fun `saves dates without creating accelerator details for a project outside the accelerator`() {
@@ -5149,22 +5210,25 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     }
 
     @Test
-    fun `replaces a past report when its new dates do not overlap within the same quarter`() {
+    fun `updates a past report in place when its new dates do not overlap`() {
       val configId =
           insertProjectReportConfig(
               projectId = projectId,
               reportingStartDate = LocalDate.of(2025, Month.APRIL, 1),
               reportingEndDate = LocalDate.of(2025, Month.APRIL, 30),
           )
-      insertReport(
-          configId = configId,
-          projectId = projectId,
-          quarter = ReportQuarter.Q2,
-          status = ReportStatus.Submitted,
-          startDate = LocalDate.of(2025, Month.APRIL, 1),
-          endDate = LocalDate.of(2025, Month.APRIL, 30),
-      )
+      val reportId =
+          insertReport(
+              configId = configId,
+              projectId = projectId,
+              quarter = ReportQuarter.Q2,
+              status = ReportStatus.Submitted,
+              startDate = LocalDate.of(2025, Month.APRIL, 1),
+              endDate = LocalDate.of(2025, Month.APRIL, 30),
+              highlights = "Q2 highlights",
+          )
       val oldReport = dslContext.fetch(REPORTS).single().copy()
+      oldReport.id = reportId
       clock.instant = Instant.parse("2025-07-15T12:00:00Z")
       val newStartDate = LocalDate.of(2025, Month.MAY, 1)
       val newEndDate = LocalDate.of(2025, Month.MAY, 31)
@@ -5177,28 +5241,14 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
           targetPlanningMethod = ReportTargetPlanningMethod.EndDate,
       )
 
-      oldReport.statusId = ReportStatus.NotNeeded
+      oldReport.startDate = newStartDate
+      oldReport.endDate = newEndDate
+      oldReport.statusId = ReportStatus.NotSubmitted
       oldReport.modifiedBy = systemUser.userId
       oldReport.modifiedTime = clock.instant
       oldReport.submittedBy = null
       oldReport.submittedTime = null
-      assertTableEquals(
-          listOf(
-              oldReport,
-              ReportsRecord(
-                  configId = configId,
-                  createdBy = systemUser.userId,
-                  createdTime = clock.instant,
-                  endDate = newEndDate,
-                  modifiedBy = systemUser.userId,
-                  modifiedTime = clock.instant,
-                  projectId = projectId,
-                  reportQuarterId = ReportQuarter.Q2,
-                  startDate = newStartDate,
-                  statusId = ReportStatus.NotSubmitted,
-              ),
-          )
-      )
+      assertTableEquals(oldReport)
     }
 
     @Test
@@ -5549,6 +5599,8 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               endDate = LocalDate.of(2024, Month.DECEMBER, 31),
           )
 
+      val notifiedProjectId = insertProject()
+      val notifiedConfigId = insertProjectReportConfig(projectId = notifiedProjectId)
       val notifiedReportId =
           insertReport(
               status = ReportStatus.NotSubmitted,
@@ -5558,6 +5610,8 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               upcomingNotificationSentTime = Instant.ofEpochSecond(15000),
           )
 
+      val submittedProjectId = insertProject()
+      val submittedConfigId = insertProjectReportConfig(projectId = submittedProjectId)
       val submittedReportId =
           insertReport(
               status = ReportStatus.Submitted,
@@ -5568,6 +5622,8 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               submittedTime = Instant.ofEpochSecond(30000),
           )
 
+      val archivedProjectId = insertProject()
+      val archivedConfigId = insertProjectReportConfig(projectId = archivedProjectId)
       val notNeededReportId =
           insertReport(
               status = ReportStatus.NotNeeded,
@@ -5578,6 +5634,8 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
 
       val futureReportId =
           insertReport(
+              configId = configId,
+              projectId = projectId,
               status = ReportStatus.NotSubmitted,
               quarter = ReportQuarter.Q2,
               startDate = LocalDate.of(2025, Month.APRIL, 1),
@@ -5621,8 +5679,8 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               ),
               ReportsRecord(
                   id = notifiedReportId,
-                  projectId = projectId,
-                  configId = configId,
+                  projectId = notifiedProjectId,
+                  configId = notifiedConfigId,
                   statusId = ReportStatus.NotSubmitted,
                   reportQuarterId = ReportQuarter.Q1,
                   startDate = LocalDate.of(2025, Month.JANUARY, 1),
@@ -5635,8 +5693,8 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               ),
               ReportsRecord(
                   id = submittedReportId,
-                  projectId = projectId,
-                  configId = configId,
+                  projectId = submittedProjectId,
+                  configId = submittedConfigId,
                   statusId = ReportStatus.Submitted,
                   reportQuarterId = ReportQuarter.Q1,
                   startDate = LocalDate.of(2025, Month.JANUARY, 1),
@@ -5650,8 +5708,8 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               ),
               ReportsRecord(
                   id = notNeededReportId,
-                  projectId = projectId,
-                  configId = configId,
+                  projectId = archivedProjectId,
+                  configId = archivedConfigId,
                   statusId = ReportStatus.NotNeeded,
                   reportQuarterId = ReportQuarter.Q1,
                   startDate = LocalDate.of(2025, Month.JANUARY, 1),
@@ -5984,9 +6042,24 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     @Test
     fun `throws exception if report is not yet approved`() {
       val notNeededReportId = insertReport(status = ReportStatus.NotNeeded)
-      val notSubmittedReportId = insertReport(status = ReportStatus.NotSubmitted)
-      val submittedReportId = insertReport(status = ReportStatus.Submitted)
-      val needsUpdateReportId = insertReport(status = ReportStatus.NeedsUpdate)
+      val notSubmittedReportId =
+          insertReport(
+              status = ReportStatus.NotSubmitted,
+              startDate = LocalDate.of(1971, 1, 1),
+              endDate = LocalDate.of(1971, 3, 31),
+          )
+      val submittedReportId =
+          insertReport(
+              status = ReportStatus.Submitted,
+              startDate = LocalDate.of(1972, 1, 1),
+              endDate = LocalDate.of(1972, 3, 31),
+          )
+      val needsUpdateReportId =
+          insertReport(
+              status = ReportStatus.NeedsUpdate,
+              startDate = LocalDate.of(1973, 1, 1),
+              endDate = LocalDate.of(1973, 3, 31),
+          )
 
       assertThrows<IllegalStateException>(message = "NotNeeded") {
         store.publishReport(notNeededReportId)
