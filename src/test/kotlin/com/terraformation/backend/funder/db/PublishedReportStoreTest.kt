@@ -1134,6 +1134,7 @@ class PublishedReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
         endDate = LocalDate.of(2025, 6, 30),
         quarter = ReportQuarter.Q2,
         publishedTime = Instant.ofEpochSecond(1),
+        targetPlanningMethod = ReportTargetPlanningMethod.YearByYear,
     )
   }
 
@@ -1316,6 +1317,6 @@ class PublishedReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
           quarter = ReportQuarter.Q2,
           reportId = reportId2,
           startDate = LocalDate.of(2025, 4, 1),
-          targetPlanningMethod = ReportTargetPlanningMethod.EndDate,
+          targetPlanningMethod = ReportTargetPlanningMethod.YearByYear,
       )
 }

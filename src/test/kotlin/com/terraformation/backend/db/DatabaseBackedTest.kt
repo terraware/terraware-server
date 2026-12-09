@@ -43,6 +43,7 @@ import com.terraformation.backend.db.accelerator.ReportId
 import com.terraformation.backend.db.accelerator.ReportIndicatorStatus
 import com.terraformation.backend.db.accelerator.ReportQuarter
 import com.terraformation.backend.db.accelerator.ReportStatus
+import com.terraformation.backend.db.accelerator.ReportTargetPlanningMethod
 import com.terraformation.backend.db.accelerator.ScoreCategory
 import com.terraformation.backend.db.accelerator.SubmissionDocumentId
 import com.terraformation.backend.db.accelerator.SubmissionId
@@ -5211,6 +5212,7 @@ abstract class DatabaseBackedTest {
       additionalComments: String? = null,
       financialSummaries: String? = null,
       highlights: String? = null,
+      targetPlanningMethod: ReportTargetPlanningMethod = ReportTargetPlanningMethod.EndDate,
   ) {
     with(PUBLISHED_REPORTS) {
       dslContext
@@ -5225,6 +5227,7 @@ abstract class DatabaseBackedTest {
           .set(HIGHLIGHTS, highlights)
           .set(PUBLISHED_BY, publishedBy)
           .set(PUBLISHED_TIME, publishedTime)
+          .set(TARGET_PLANNING_METHOD_ID, targetPlanningMethod)
           .execute()
     }
   }
