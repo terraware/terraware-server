@@ -5186,6 +5186,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               highlights = "Q2 highlights",
           )
       val oldReport = dslContext.fetch(REPORTS).single().copy()
+      oldReport.id = reportId
       clock.instant = Instant.parse("2025-07-15T12:00:00Z")
       val newStartDate = LocalDate.of(2025, Month.MAY, 1)
       val newEndDate = LocalDate.of(2025, Month.MAY, 31)
@@ -5206,7 +5207,6 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       oldReport.submittedBy = null
       oldReport.submittedTime = null
       assertTableEquals(oldReport)
-      assertEquals(reportId, dslContext.fetch(REPORTS).single().id, "ID of the updated report")
     }
 
     @Test
