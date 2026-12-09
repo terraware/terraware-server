@@ -13,6 +13,7 @@ import com.terraformation.backend.db.tracking.ObservationState
 import com.terraformation.backend.db.tracking.ObservationType
 import com.terraformation.backend.db.tracking.PlantingSiteHistoryId
 import com.terraformation.backend.db.tracking.PlantingSiteId
+import com.terraformation.backend.db.tracking.PlotCountRecommendationResolution
 import com.terraformation.backend.db.tracking.RecordedSpeciesCertainty
 import com.terraformation.backend.db.tracking.StratumId
 import com.terraformation.backend.db.tracking.SubstratumId
@@ -589,10 +590,11 @@ data class ObservationPlotCountRangePayload(val low: Long, val best: Long, val h
 data class ObservationPlotCountRecommendationPayload(
     val type: PlotCountRecommendationType,
     val recommendedPlotCount: Long,
+    val resolution: PlotCountRecommendationResolution?,
 ) {
   constructor(
       model: ObservationPlotCountRecommendation
-  ) : this(model.type, model.recommendedPlotCount)
+  ) : this(model.type, model.recommendedPlotCount, model.resolution)
 }
 
 data class ObservationResultsPayload(
