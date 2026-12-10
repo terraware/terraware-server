@@ -54,6 +54,7 @@ application_module_statuses
 activity_statuses
 vote_options
 submission_statuses
+report_target_planning_methods
 report_quarters
 pipelines
 internal_interests

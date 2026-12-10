@@ -992,7 +992,7 @@
 <polygon fill="#ffffff" stroke="transparent" points="649,-478.91 649,-496.91 859,-496.91 859,-478.91 649,-478.91"/>
 <polygon fill="none" stroke="black" points="649,-478.91 649,-496.91 859,-496.91 859,-478.91 649,-478.91"/>
 <polygon fill="#ffffff" stroke="transparent" points="650,-479.91 650,-495.91 724,-495.91 724,-479.91 650,-479.91"/>
-<text text-anchor="start" x="652" y="-485.11" font-family="Helvetica,sans-Serif" font-size="11.00">&lt; 1</text>
+<text text-anchor="start" x="652" y="-485.11" font-family="Helvetica,sans-Serif" font-size="11.00">&lt; 2</text>
 <polygon fill="#ffffff" stroke="transparent" points="724,-479.91 724,-495.91 785,-495.91 785,-479.91 724,-479.91"/>
 <text text-anchor="start" x="750.5" y="-485.11" font-family="Helvetica,sans-Serif" font-size="11.00"> &#160;</text>
 <polygon fill="#ffffff" stroke="transparent" points="785,-479.91 785,-495.91 858,-495.91 858,-479.91 785,-479.91"/>
@@ -1282,9 +1282,10 @@
 <!-- reports&#45;&gt;project_report_configs -->
 <g id="edge66" class="edge">
 <title>reports:w&#45;&gt;project_report_configs:e</title>
-<path fill="none" stroke="black" d="M1052.18,-1032.04C980.89,-1017.73 993.42,-936.08 968,-857.91 916.6,-699.86 1026.19,-499.91 860,-505.91"/>
-<polygon fill="black" stroke="black" points="1058.57,-1032.87 1066.03,-1037.48 1062.53,-1033.39 1066.5,-1033.91 1066.5,-1033.91 1066.5,-1033.91 1062.53,-1033.39 1066.97,-1030.34 1058.57,-1032.87 1058.57,-1032.87"/>
-<ellipse fill="none" stroke="black" cx="1055.39" cy="-1032.46" rx="3.2" ry="3.2"/>
+<path fill="none" stroke="black" d="M1055.8,-1032.69C980.46,-1020.44 993.85,-937.38 968,-857.91 916.6,-699.86 1026.19,-499.91 860,-505.91"/>
+<polygon fill="black" stroke="black" points="1066.16,-1029.84 1065.25,-1037.79 1063.66,-1037.61 1064.57,-1029.66 1066.16,-1029.84"/>
+<polyline fill="none" stroke="black" points="1066.5,-1033.91 1062.53,-1033.46 "/>
+<ellipse fill="none" stroke="black" cx="1059.35" cy="-1033.1" rx="3.2" ry="3.2"/>
 </g>
 <!-- reports&#45;&gt;project_report_configs -->
 <g id="edge69" class="edge">

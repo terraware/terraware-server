@@ -260,7 +260,7 @@
 <polygon fill="#ffffff" stroke="transparent" points="262,-737 262,-755 472,-755 472,-737 262,-737"/>
 <polygon fill="none" stroke="black" points="262,-737 262,-755 472,-755 472,-737 262,-737"/>
 <polygon fill="#ffffff" stroke="transparent" points="263,-738 263,-754 337,-754 337,-738 263,-738"/>
-<text text-anchor="start" x="265" y="-743.2" font-family="Helvetica,sans-Serif" font-size="11.00">&lt; 1</text>
+<text text-anchor="start" x="265" y="-743.2" font-family="Helvetica,sans-Serif" font-size="11.00">&lt; 2</text>
 <polygon fill="#ffffff" stroke="transparent" points="337,-738 337,-754 398,-754 398,-738 337,-738"/>
 <text text-anchor="start" x="363.5" y="-743.2" font-family="Helvetica,sans-Serif" font-size="11.00"> &#160;</text>
 <polygon fill="#ffffff" stroke="transparent" points="398,-738 398,-754 471,-754 471,-738 398,-738"/>
@@ -313,6 +313,7 @@
 <polygon fill="none" stroke="black" points="580,-751 580,-773 841,-773 841,-751 580,-751"/>
 <image xlink:href="../../images/primaryKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="585" y="-768"/>
 <text text-anchor="start" x="600" y="-759.2" font-family="Helvetica,sans-Serif" font-size="11.00">id</text>
+<polygon fill="#ffffff" stroke="transparent" points="580,-729 580,-751 841,-751 841,-729 580,-729"/>
 <polygon fill="none" stroke="black" points="580,-729 580,-751 841,-751 841,-729 580,-729"/>
 <image xlink:href="../../images/foreignKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="585" y="-746"/>
 <text text-anchor="start" x="600" y="-737.2" font-family="Helvetica,sans-Serif" font-size="11.00">config_id</text>
@@ -361,9 +362,10 @@
 <!-- reports&#45;&gt;project_report_configs -->
 <g id="edge21" class="edge">
 <title>reports:w&#45;&gt;project_report_configs:e</title>
-<path fill="none" stroke="black" d="M564.45,-740.8C528.18,-744.96 516.02,-764 473,-764"/>
-<polygon fill="black" stroke="black" points="571.01,-740.44 579.2,-743.59 575.01,-740.22 579,-740 579,-740 579,-740 575.01,-740.22 578.8,-736.41 571.01,-740.44 571.01,-740.44"/>
-<ellipse fill="none" stroke="black" cx="567.82" cy="-740.61" rx="3.2" ry="3.2"/>
+<path fill="none" stroke="black" d="M568.6,-740.4C529.04,-743.52 517.62,-764 473,-764"/>
+<polygon fill="black" stroke="black" points="578.05,-736.03 578.35,-744.03 576.75,-744.09 576.45,-736.09 578.05,-736.03"/>
+<polyline fill="none" stroke="black" points="579,-740 575,-740.15 "/>
+<ellipse fill="none" stroke="black" cx="571.81" cy="-740.27" rx="3.2" ry="3.2"/>
 </g>
 <!-- reports&#45;&gt;project_report_configs -->
 <g id="edge22" class="edge">
@@ -897,7 +899,7 @@
 <polygon fill="#ffffff" stroke="transparent" points="1045,-695 1045,-713 1277,-713 1277,-695 1045,-695"/>
 <polygon fill="none" stroke="black" points="1045,-695 1045,-713 1277,-713 1277,-695 1045,-695"/>
 <polygon fill="#ffffff" stroke="transparent" points="1046,-696 1046,-712 1121,-712 1121,-696 1046,-696"/>
-<text text-anchor="start" x="1048" y="-701.2" font-family="Helvetica,sans-Serif" font-size="11.00">&lt; 2</text>
+<text text-anchor="start" x="1048" y="-701.2" font-family="Helvetica,sans-Serif" font-size="11.00">&lt; 3</text>
 <polygon fill="#ffffff" stroke="transparent" points="1121,-696 1121,-712 1213,-712 1213,-696 1121,-696"/>
 <text text-anchor="start" x="1148.5" y="-701.2" font-family="Helvetica,sans-Serif" font-size="11.00">0 rows</text>
 <polygon fill="#ffffff" stroke="transparent" points="1213,-696 1213,-712 1276,-712 1276,-696 1213,-696"/>

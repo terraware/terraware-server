@@ -45,126 +45,122 @@
 <g id="node2" class="node">
 <title>observation_biomass_species</title>
 <g id="a_node2"><a xlink:href="../../tables/observation_biomass_species.html" xlink:title="observation_biomass_species" target="_top">
-<polygon fill="#ffffff" stroke="transparent" points="318,-706 318,-904 664,-904 664,-706 318,-706"/>
-<polygon fill="#f5f5f5" stroke="transparent" points="320,-880 320,-902 662,-902 662,-880 320,-880"/>
-<polygon fill="none" stroke="black" points="320,-880 320,-902 662,-902 662,-880 320,-880"/>
-<text text-anchor="start" x="325" y="-889.2" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="11.00">observation_biomass_species</text>
-<text text-anchor="start" x="620" y="-888.2" font-family="Helvetica,sans-Serif" font-size="11.00">[table]</text>
-<polygon fill="none" stroke="black" points="320,-858 320,-880 556,-880 556,-858 320,-858"/>
-<image xlink:href="../../images/primaryKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="325" y="-875"/>
-<text text-anchor="start" x="340" y="-866.2" font-family="Helvetica,sans-Serif" font-size="11.00">id</text>
-<polygon fill="none" stroke="black" points="556,-858 556,-880 662,-880 662,-858 556,-858"/>
-<text text-anchor="start" x="559" y="-866.2" font-family="Helvetica,sans-Serif" font-size="11.00">int8[19]</text>
-<polygon fill="#ffffff" stroke="transparent" points="320,-836 320,-858 556,-858 556,-836 320,-836"/>
-<polygon fill="none" stroke="black" points="320,-836 320,-858 556,-858 556,-836 320,-836"/>
-<image xlink:href="../../images/foreignKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="325" y="-853"/>
-<text text-anchor="start" x="340" y="-844.2" font-family="Helvetica,sans-Serif" font-size="11.00">observation_id</text>
-<polygon fill="none" stroke="black" points="556,-836 556,-858 662,-858 662,-836 556,-836"/>
-<text text-anchor="start" x="559" y="-844.2" font-family="Helvetica,sans-Serif" font-size="11.00">int8[19]</text>
-<polygon fill="#ffffff" stroke="transparent" points="320,-814 320,-836 556,-836 556,-814 320,-814"/>
-<polygon fill="none" stroke="black" points="320,-814 320,-836 556,-836 556,-814 320,-814"/>
-<text text-anchor="start" x="340" y="-822.2" font-family="Helvetica,sans-Serif" font-size="11.00">species_id</text>
-<polygon fill="none" stroke="black" points="556,-814 556,-836 662,-836 662,-814 556,-814"/>
-<text text-anchor="start" x="559" y="-822.2" font-family="Helvetica,sans-Serif" font-size="11.00">int8[19]</text>
-<polygon fill="#ffffff" stroke="transparent" points="320,-792 320,-814 556,-814 556,-792 320,-792"/>
-<polygon fill="none" stroke="black" points="320,-792 320,-814 556,-814 556,-792 320,-792"/>
-<text text-anchor="start" x="340" y="-800.2" font-family="Helvetica,sans-Serif" font-size="11.00">scientific_name</text>
-<polygon fill="none" stroke="black" points="556,-792 556,-814 662,-814 662,-792 556,-792"/>
-<text text-anchor="start" x="559" y="-800.2" font-family="Helvetica,sans-Serif" font-size="11.00">text[2147483647]</text>
-<polygon fill="none" stroke="black" points="320,-770 320,-792 556,-792 556,-770 320,-770"/>
-<text text-anchor="start" x="340" y="-778.2" font-family="Helvetica,sans-Serif" font-size="11.00">common_name</text>
-<polygon fill="none" stroke="black" points="556,-770 556,-792 662,-792 662,-770 556,-770"/>
-<text text-anchor="start" x="559" y="-778.2" font-family="Helvetica,sans-Serif" font-size="11.00">text[2147483647]</text>
-<polygon fill="none" stroke="black" points="320,-748 320,-770 556,-770 556,-748 320,-748"/>
-<text text-anchor="start" x="340" y="-756.2" font-family="Helvetica,sans-Serif" font-size="11.00">is_invasive</text>
-<polygon fill="none" stroke="black" points="556,-748 556,-770 662,-770 662,-748 556,-748"/>
-<text text-anchor="start" x="559" y="-756.2" font-family="Helvetica,sans-Serif" font-size="11.00">bool[1]</text>
-<polygon fill="none" stroke="black" points="320,-726 320,-748 556,-748 556,-726 320,-726"/>
-<text text-anchor="start" x="340" y="-734.2" font-family="Helvetica,sans-Serif" font-size="11.00">is_threatened</text>
-<polygon fill="none" stroke="black" points="556,-726 556,-748 662,-748 662,-726 556,-726"/>
-<text text-anchor="start" x="559" y="-734.2" font-family="Helvetica,sans-Serif" font-size="11.00">bool[1]</text>
-<polygon fill="#ffffff" stroke="transparent" points="320,-708 320,-726 662,-726 662,-708 320,-708"/>
-<polygon fill="none" stroke="black" points="320,-708 320,-726 662,-726 662,-708 320,-708"/>
-<polygon fill="#ffffff" stroke="transparent" points="321,-709 321,-725 436,-725 436,-709 321,-709"/>
-<text text-anchor="start" x="323" y="-714.2" font-family="Helvetica,sans-Serif" font-size="11.00">&lt; 1</text>
-<polygon fill="#ffffff" stroke="transparent" points="436,-709 436,-725 539,-725 539,-709 436,-709"/>
-<text text-anchor="start" x="483.5" y="-714.2" font-family="Helvetica,sans-Serif" font-size="11.00"> &#160;</text>
-<polygon fill="#ffffff" stroke="transparent" points="539,-709 539,-725 661,-725 661,-709 539,-709"/>
-<text text-anchor="start" x="632" y="-714.2" font-family="Helvetica,sans-Serif" font-size="11.00">14 &gt;</text>
-<polygon fill="black" stroke="black" points="436,-709 436,-725 436,-725 436,-709 436,-709"/>
-<polygon fill="black" stroke="black" points="539,-709 539,-725 539,-725 539,-709 539,-709"/>
-<polygon fill="none" stroke="black" stroke-width="2" points="319,-707 319,-903 663,-903 663,-707 319,-707"/>
+<polygon fill="#ffffff" stroke="transparent" points="318,-715 318,-891 664,-891 664,-715 318,-715"/>
+<polygon fill="#f5f5f5" stroke="transparent" points="320,-867 320,-889 662,-889 662,-867 320,-867"/>
+<polygon fill="none" stroke="black" points="320,-867 320,-889 662,-889 662,-867 320,-867"/>
+<text text-anchor="start" x="325" y="-876.2" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="11.00">observation_biomass_species</text>
+<text text-anchor="start" x="620" y="-875.2" font-family="Helvetica,sans-Serif" font-size="11.00">[table]</text>
+<polygon fill="none" stroke="black" points="320,-845 320,-867 556,-867 556,-845 320,-845"/>
+<image xlink:href="../../images/primaryKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="325" y="-862"/>
+<text text-anchor="start" x="340" y="-853.2" font-family="Helvetica,sans-Serif" font-size="11.00">id</text>
+<polygon fill="none" stroke="black" points="556,-845 556,-867 662,-867 662,-845 556,-845"/>
+<text text-anchor="start" x="559" y="-853.2" font-family="Helvetica,sans-Serif" font-size="11.00">int8[19]</text>
+<polygon fill="#ffffff" stroke="transparent" points="320,-823 320,-845 556,-845 556,-823 320,-823"/>
+<polygon fill="none" stroke="black" points="320,-823 320,-845 556,-845 556,-823 320,-823"/>
+<image xlink:href="../../images/foreignKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="325" y="-840"/>
+<text text-anchor="start" x="340" y="-831.2" font-family="Helvetica,sans-Serif" font-size="11.00">observation_id</text>
+<polygon fill="none" stroke="black" points="556,-823 556,-845 662,-845 662,-823 556,-823"/>
+<text text-anchor="start" x="559" y="-831.2" font-family="Helvetica,sans-Serif" font-size="11.00">int8[19]</text>
+<polygon fill="#ffffff" stroke="transparent" points="320,-801 320,-823 556,-823 556,-801 320,-801"/>
+<polygon fill="none" stroke="black" points="320,-801 320,-823 556,-823 556,-801 320,-801"/>
+<text text-anchor="start" x="340" y="-809.2" font-family="Helvetica,sans-Serif" font-size="11.00">species_id</text>
+<polygon fill="none" stroke="black" points="556,-801 556,-823 662,-823 662,-801 556,-801"/>
+<text text-anchor="start" x="559" y="-809.2" font-family="Helvetica,sans-Serif" font-size="11.00">int8[19]</text>
+<polygon fill="#ffffff" stroke="transparent" points="320,-779 320,-801 556,-801 556,-779 320,-779"/>
+<polygon fill="none" stroke="black" points="320,-779 320,-801 556,-801 556,-779 320,-779"/>
+<text text-anchor="start" x="340" y="-787.2" font-family="Helvetica,sans-Serif" font-size="11.00">scientific_name</text>
+<polygon fill="none" stroke="black" points="556,-779 556,-801 662,-801 662,-779 556,-779"/>
+<text text-anchor="start" x="559" y="-787.2" font-family="Helvetica,sans-Serif" font-size="11.00">text[2147483647]</text>
+<polygon fill="none" stroke="black" points="320,-757 320,-779 556,-779 556,-757 320,-757"/>
+<text text-anchor="start" x="340" y="-765.2" font-family="Helvetica,sans-Serif" font-size="11.00">is_invasive</text>
+<polygon fill="none" stroke="black" points="556,-757 556,-779 662,-779 662,-757 556,-757"/>
+<text text-anchor="start" x="559" y="-765.2" font-family="Helvetica,sans-Serif" font-size="11.00">bool[1]</text>
+<polygon fill="none" stroke="black" points="320,-735 320,-757 556,-757 556,-735 320,-735"/>
+<text text-anchor="start" x="340" y="-743.2" font-family="Helvetica,sans-Serif" font-size="11.00">is_threatened</text>
+<polygon fill="none" stroke="black" points="556,-735 556,-757 662,-757 662,-735 556,-735"/>
+<text text-anchor="start" x="559" y="-743.2" font-family="Helvetica,sans-Serif" font-size="11.00">bool[1]</text>
+<polygon fill="#ffffff" stroke="transparent" points="320,-717 320,-735 662,-735 662,-717 320,-717"/>
+<polygon fill="none" stroke="black" points="320,-717 320,-735 662,-735 662,-717 320,-717"/>
+<polygon fill="#ffffff" stroke="transparent" points="321,-718 321,-734 436,-734 436,-718 321,-718"/>
+<text text-anchor="start" x="323" y="-723.2" font-family="Helvetica,sans-Serif" font-size="11.00">&lt; 1</text>
+<polygon fill="#ffffff" stroke="transparent" points="436,-718 436,-734 539,-734 539,-718 436,-718"/>
+<text text-anchor="start" x="483.5" y="-723.2" font-family="Helvetica,sans-Serif" font-size="11.00"> &#160;</text>
+<polygon fill="#ffffff" stroke="transparent" points="539,-718 539,-734 661,-734 661,-718 539,-718"/>
+<text text-anchor="start" x="632" y="-723.2" font-family="Helvetica,sans-Serif" font-size="11.00">14 &gt;</text>
+<polygon fill="black" stroke="black" points="436,-718 436,-734 436,-734 436,-718 436,-718"/>
+<polygon fill="black" stroke="black" points="539,-718 539,-734 539,-734 539,-718 539,-718"/>
+<polygon fill="none" stroke="black" stroke-width="2" points="319,-716 319,-890 663,-890 663,-716 319,-716"/>
 </a>
 </g>
 </g>
 <!-- observation_biomass_additional_species&#45;&gt;observation_biomass_species -->
 <g id="edge1" class="edge">
 <title>observation_biomass_additional_species:w&#45;&gt;observation_biomass_species:e</title>
-<path fill="none" stroke="black" d="M700.39,-1388.82C662.98,-1318.57 717.42,-869 663,-869"/>
-<polygon fill="black" stroke="black" points="705.72,-1393.04 709.77,-1400.82 708.86,-1395.52 712,-1398 712,-1398 712,-1398 708.86,-1395.52 714.23,-1395.18 705.72,-1393.04 705.72,-1393.04"/>
-<ellipse fill="none" stroke="black" cx="703.21" cy="-1391.05" rx="3.2" ry="3.2"/>
+<path fill="none" stroke="black" d="M700.37,-1389.04C661.72,-1318.57 718.86,-856 663,-856"/>
+<polygon fill="black" stroke="black" points="705.66,-1393.12 709.8,-1400.85 708.83,-1395.56 712,-1398 712,-1398 712,-1398 708.83,-1395.56 714.2,-1395.15 705.66,-1393.12 705.66,-1393.12"/>
+<ellipse fill="none" stroke="black" cx="703.13" cy="-1391.17" rx="3.2" ry="3.2"/>
 </g>
 <!-- observation_biomass_additional_species&#45;&gt;observation_biomass_species -->
 <g id="edge2" class="edge">
 <title>observation_biomass_additional_species:w&#45;&gt;observation_biomass_species:e</title>
-<path fill="none" stroke="black" d="M700.13,-1433.59C656.69,-1361.27 724.67,-847 663,-847"/>
-<polygon fill="black" stroke="black" points="705.47,-1437.38 709.92,-1444.94 708.74,-1439.69 712,-1442 712,-1442 712,-1442 708.74,-1439.69 714.08,-1439.06 705.47,-1437.38 705.47,-1437.38"/>
-<ellipse fill="none" stroke="black" cx="702.86" cy="-1435.53" rx="3.2" ry="3.2"/>
+<path fill="none" stroke="black" d="M699.89,-1433.41C655.63,-1359.51 726.01,-834 663,-834"/>
+<polygon fill="black" stroke="black" points="705.48,-1437.37 709.92,-1444.94 708.74,-1439.69 712,-1442 712,-1442 712,-1442 708.74,-1439.69 714.08,-1439.06 705.48,-1437.37 705.48,-1437.37"/>
+<ellipse fill="none" stroke="black" cx="702.87" cy="-1435.52" rx="3.2" ry="3.2"/>
 </g>
 <!-- observations -->
 <g id="node3" class="node">
 <title>observations</title>
 <g id="a_node3"><a xlink:href="../../tables/observations.html" xlink:title="observations" target="_top">
-<polygon fill="#ffffff" stroke="transparent" points="8,-752 8,-920 269,-920 269,-752 8,-752"/>
-<polygon fill="#f5f5f5" stroke="transparent" points="8.5,-898 8.5,-920 269.5,-920 269.5,-898 8.5,-898"/>
-<polygon fill="none" stroke="black" points="8.5,-898 8.5,-920 269.5,-920 269.5,-898 8.5,-898"/>
-<text text-anchor="start" x="13.5" y="-907.2" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="11.00">observations</text>
-<text text-anchor="start" x="227.5" y="-906.2" font-family="Helvetica,sans-Serif" font-size="11.00">[table]</text>
-<polygon fill="none" stroke="black" points="8.5,-876 8.5,-898 269.5,-898 269.5,-876 8.5,-876"/>
-<image xlink:href="../../images/primaryKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="13.5" y="-893"/>
-<text text-anchor="start" x="28.5" y="-884.2" font-family="Helvetica,sans-Serif" font-size="11.00">id</text>
-<polygon fill="#ffffff" stroke="transparent" points="8.5,-854 8.5,-876 269.5,-876 269.5,-854 8.5,-854"/>
-<polygon fill="none" stroke="black" points="8.5,-854 8.5,-876 269.5,-876 269.5,-854 8.5,-854"/>
-<image xlink:href="../../images/foreignKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="13.5" y="-871"/>
-<text text-anchor="start" x="28.5" y="-862.2" font-family="Helvetica,sans-Serif" font-size="11.00">planting_site_id</text>
-<polygon fill="none" stroke="black" points="8.5,-832 8.5,-854 269.5,-854 269.5,-832 8.5,-832"/>
-<image xlink:href="../../images/foreignKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="13.5" y="-849"/>
-<text text-anchor="start" x="28.5" y="-840.2" font-family="Helvetica,sans-Serif" font-size="11.00">state_id</text>
-<polygon fill="#ffffff" stroke="transparent" points="8.5,-810 8.5,-832 269.5,-832 269.5,-810 8.5,-810"/>
-<polygon fill="none" stroke="black" points="8.5,-810 8.5,-832 269.5,-832 269.5,-810 8.5,-810"/>
-<image xlink:href="../../images/foreignKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="13.5" y="-827"/>
-<text text-anchor="start" x="28.5" y="-818.2" font-family="Helvetica,sans-Serif" font-size="11.00">planting_site_history_id</text>
-<polygon fill="none" stroke="black" points="8.5,-788 8.5,-810 269.5,-810 269.5,-788 8.5,-788"/>
-<image xlink:href="../../images/foreignKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="13.5" y="-805"/>
-<text text-anchor="start" x="28.5" y="-796.2" font-family="Helvetica,sans-Serif" font-size="11.00">observation_type_id</text>
-<polygon fill="none" stroke="black" points="8.5,-770 8.5,-788 269.5,-788 269.5,-770 8.5,-770"/>
-<text text-anchor="start" x="11.5" y="-776.2" font-family="Helvetica,sans-Serif" font-size="11.00">...</text>
-<polygon fill="#ffffff" stroke="transparent" points="8.5,-752 8.5,-770 269.5,-770 269.5,-752 8.5,-752"/>
-<polygon fill="none" stroke="black" points="8.5,-752 8.5,-770 269.5,-770 269.5,-752 8.5,-752"/>
-<polygon fill="#ffffff" stroke="transparent" points="9.5,-753 9.5,-769 97.5,-769 97.5,-753 9.5,-753"/>
-<text text-anchor="start" x="11.5" y="-758.2" font-family="Helvetica,sans-Serif" font-size="11.00">&lt; 4</text>
-<polygon fill="#ffffff" stroke="transparent" points="97.5,-753 97.5,-769 173.5,-769 173.5,-753 97.5,-753"/>
-<text text-anchor="start" x="131.5" y="-758.2" font-family="Helvetica,sans-Serif" font-size="11.00"> &#160;</text>
-<polygon fill="#ffffff" stroke="transparent" points="173.5,-753 173.5,-769 268.5,-769 268.5,-753 173.5,-753"/>
-<text text-anchor="start" x="239.5" y="-758.2" font-family="Helvetica,sans-Serif" font-size="11.00">26 &gt;</text>
-<polygon fill="black" stroke="black" points="97.5,-753 97.5,-769 97.5,-769 97.5,-753 97.5,-753"/>
-<polygon fill="black" stroke="black" points="173.5,-753 173.5,-769 173.5,-769 173.5,-753 173.5,-753"/>
+<polygon fill="#ffffff" stroke="transparent" points="8,-739 8,-907 269,-907 269,-739 8,-739"/>
+<polygon fill="#f5f5f5" stroke="transparent" points="8.5,-885 8.5,-907 269.5,-907 269.5,-885 8.5,-885"/>
+<polygon fill="none" stroke="black" points="8.5,-885 8.5,-907 269.5,-907 269.5,-885 8.5,-885"/>
+<text text-anchor="start" x="13.5" y="-894.2" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="11.00">observations</text>
+<text text-anchor="start" x="227.5" y="-893.2" font-family="Helvetica,sans-Serif" font-size="11.00">[table]</text>
+<polygon fill="none" stroke="black" points="8.5,-863 8.5,-885 269.5,-885 269.5,-863 8.5,-863"/>
+<image xlink:href="../../images/primaryKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="13.5" y="-880"/>
+<text text-anchor="start" x="28.5" y="-871.2" font-family="Helvetica,sans-Serif" font-size="11.00">id</text>
+<polygon fill="#ffffff" stroke="transparent" points="8.5,-841 8.5,-863 269.5,-863 269.5,-841 8.5,-841"/>
+<polygon fill="none" stroke="black" points="8.5,-841 8.5,-863 269.5,-863 269.5,-841 8.5,-841"/>
+<image xlink:href="../../images/foreignKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="13.5" y="-858"/>
+<text text-anchor="start" x="28.5" y="-849.2" font-family="Helvetica,sans-Serif" font-size="11.00">planting_site_id</text>
+<polygon fill="none" stroke="black" points="8.5,-819 8.5,-841 269.5,-841 269.5,-819 8.5,-819"/>
+<image xlink:href="../../images/foreignKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="13.5" y="-836"/>
+<text text-anchor="start" x="28.5" y="-827.2" font-family="Helvetica,sans-Serif" font-size="11.00">state_id</text>
+<polygon fill="#ffffff" stroke="transparent" points="8.5,-797 8.5,-819 269.5,-819 269.5,-797 8.5,-797"/>
+<polygon fill="none" stroke="black" points="8.5,-797 8.5,-819 269.5,-819 269.5,-797 8.5,-797"/>
+<image xlink:href="../../images/foreignKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="13.5" y="-814"/>
+<text text-anchor="start" x="28.5" y="-805.2" font-family="Helvetica,sans-Serif" font-size="11.00">planting_site_history_id</text>
+<polygon fill="none" stroke="black" points="8.5,-775 8.5,-797 269.5,-797 269.5,-775 8.5,-775"/>
+<image xlink:href="../../images/foreignKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="13.5" y="-792"/>
+<text text-anchor="start" x="28.5" y="-783.2" font-family="Helvetica,sans-Serif" font-size="11.00">observation_type_id</text>
+<polygon fill="none" stroke="black" points="8.5,-757 8.5,-775 269.5,-775 269.5,-757 8.5,-757"/>
+<text text-anchor="start" x="11.5" y="-763.2" font-family="Helvetica,sans-Serif" font-size="11.00">...</text>
+<polygon fill="#ffffff" stroke="transparent" points="8.5,-739 8.5,-757 269.5,-757 269.5,-739 8.5,-739"/>
+<polygon fill="none" stroke="black" points="8.5,-739 8.5,-757 269.5,-757 269.5,-739 8.5,-739"/>
+<polygon fill="#ffffff" stroke="transparent" points="9.5,-740 9.5,-756 97.5,-756 97.5,-740 9.5,-740"/>
+<text text-anchor="start" x="11.5" y="-745.2" font-family="Helvetica,sans-Serif" font-size="11.00">&lt; 4</text>
+<polygon fill="#ffffff" stroke="transparent" points="97.5,-740 97.5,-756 173.5,-756 173.5,-740 97.5,-740"/>
+<text text-anchor="start" x="131.5" y="-745.2" font-family="Helvetica,sans-Serif" font-size="11.00"> &#160;</text>
+<polygon fill="#ffffff" stroke="transparent" points="173.5,-740 173.5,-756 268.5,-756 268.5,-740 173.5,-740"/>
+<text text-anchor="start" x="239.5" y="-745.2" font-family="Helvetica,sans-Serif" font-size="11.00">26 &gt;</text>
+<polygon fill="black" stroke="black" points="97.5,-740 97.5,-756 97.5,-756 97.5,-740 97.5,-740"/>
+<polygon fill="black" stroke="black" points="173.5,-740 173.5,-756 173.5,-756 173.5,-740 173.5,-740"/>
 </a>
 </g>
 </g>
 <!-- observation_biomass_additional_species&#45;&gt;observations -->
 <g id="edge3" class="edge">
 <title>observation_biomass_additional_species:w&#45;&gt;observations:e</title>
-<path fill="none" stroke="black" d="M697.41,-1441.88C497.71,-1438.49 421.16,-1364.07 310,-1191 273.19,-1133.68 338.62,-887 270.5,-887"/>
+<path fill="none" stroke="black" d="M697.37,-1441.88C497.24,-1438.43 420.71,-1362.91 310,-1189 272.11,-1129.49 341.05,-874 270.5,-874"/>
 <polygon fill="black" stroke="black" points="704,-1441.93 711.97,-1445.6 708,-1441.97 712,-1442 712,-1442 712,-1442 708,-1441.97 712.03,-1438.4 704,-1441.93 704,-1441.93"/>
 <ellipse fill="none" stroke="black" cx="700.8" cy="-1441.91" rx="3.2" ry="3.2"/>
 </g>
 <!-- observation_biomass_species&#45;&gt;observations -->
 <g id="edge7" class="edge">
 <title>observation_biomass_species:w&#45;&gt;observations:e</title>
-<path fill="none" stroke="black" d="M305,-851.9C292.6,-862.59 292.33,-887 270.5,-887"/>
-<polygon fill="black" stroke="black" points="311.45,-849.64 320.19,-850.4 315.22,-848.32 319,-847 319,-847 319,-847 315.22,-848.32 317.81,-843.6 311.45,-849.64 311.45,-849.64"/>
-<ellipse fill="none" stroke="black" cx="308.43" cy="-850.7" rx="3.2" ry="3.2"/>
+<path fill="none" stroke="black" d="M305,-838.9C292.6,-849.59 292.33,-874 270.5,-874"/>
+<polygon fill="black" stroke="black" points="311.45,-836.64 320.19,-837.4 315.22,-835.32 319,-834 319,-834 319,-834 315.22,-835.32 317.81,-830.6 311.45,-836.64 311.45,-836.64"/>
+<ellipse fill="none" stroke="black" cx="308.43" cy="-837.7" rx="3.2" ry="3.2"/>
 </g>
 <!-- observation_biomass_quadrat_species -->
 <g id="node4" class="node">
@@ -205,21 +201,21 @@
 <!-- observation_biomass_quadrat_species&#45;&gt;observation_biomass_species -->
 <g id="edge4" class="edge">
 <title>observation_biomass_quadrat_species:w&#45;&gt;observation_biomass_species:e</title>
-<path fill="none" stroke="black" d="M706.23,-1244.73C648.06,-1202.98 743.05,-869 663,-869"/>
-<polygon fill="black" stroke="black" points="712.36,-1246.63 718.93,-1252.44 716.18,-1247.82 720,-1249 720,-1249 720,-1249 716.18,-1247.82 721.07,-1245.56 712.36,-1246.63 712.36,-1246.63"/>
-<ellipse fill="none" stroke="black" cx="709.3" cy="-1245.69" rx="3.2" ry="3.2"/>
+<path fill="none" stroke="black" d="M706.16,-1244.85C645.46,-1202.85 745.9,-856 663,-856"/>
+<polygon fill="black" stroke="black" points="712.34,-1246.7 718.97,-1252.45 716.17,-1247.85 720,-1249 720,-1249 720,-1249 716.17,-1247.85 721.03,-1245.55 712.34,-1246.7 712.34,-1246.7"/>
+<ellipse fill="none" stroke="black" cx="709.27" cy="-1245.78" rx="3.2" ry="3.2"/>
 </g>
 <!-- observation_biomass_quadrat_species&#45;&gt;observation_biomass_species -->
 <g id="edge5" class="edge">
 <title>observation_biomass_quadrat_species:w&#45;&gt;observation_biomass_species:e</title>
-<path fill="none" stroke="black" d="M705.96,-1311.5C630.06,-1268.68 762.45,-847 663,-847"/>
-<polygon fill="black" stroke="black" points="712.24,-1313.07 719.13,-1318.49 716.12,-1314.03 720,-1315 720,-1315 720,-1315 716.12,-1314.03 720.87,-1311.51 712.24,-1313.07 712.24,-1313.07"/>
+<path fill="none" stroke="black" d="M705.59,-1311.4C627.75,-1267.39 765.17,-834 663,-834"/>
+<polygon fill="black" stroke="black" points="712.24,-1313.06 719.13,-1318.49 716.12,-1314.03 720,-1315 720,-1315 720,-1315 716.12,-1314.03 720.87,-1311.51 712.24,-1313.06 712.24,-1313.06"/>
 <ellipse fill="none" stroke="black" cx="709.13" cy="-1312.29" rx="3.2" ry="3.2"/>
 </g>
 <!-- observation_biomass_quadrat_species&#45;&gt;observations -->
 <g id="edge6" class="edge">
 <title>observation_biomass_quadrat_species:w&#45;&gt;observations:e</title>
-<path fill="none" stroke="black" d="M705.3,-1314.86C499.9,-1310.91 432.72,-1222.86 310,-1050 266.85,-989.22 345.04,-887 270.5,-887"/>
+<path fill="none" stroke="black" d="M705.52,-1314.86C498.77,-1310.87 431.79,-1220.1 310,-1045 265.46,-980.97 348.5,-874 270.5,-874"/>
 <polygon fill="black" stroke="black" points="712,-1314.92 719.97,-1318.6 716,-1314.96 720,-1315 720,-1315 720,-1315 716,-1314.96 720.03,-1311.4 712,-1314.92 712,-1314.92"/>
 <ellipse fill="none" stroke="black" cx="708.8" cy="-1314.89" rx="3.2" ry="3.2"/>
 </g>
@@ -275,22 +271,22 @@
 <!-- observed_plot_species_totals&#45;&gt;observation_biomass_species -->
 <g id="edge8" class="edge">
 <title>observed_plot_species_totals:w&#45;&gt;observation_biomass_species:e</title>
-<path fill="none" stroke="black" d="M738.57,-1013.47C720.27,-1005.81 719.69,-982.01 705,-959 681.24,-921.8 707.14,-869 663,-869"/>
-<polygon fill="black" stroke="black" points="745.12,-1014.62 752.38,-1019.55 749.06,-1015.31 753,-1016 753,-1016 753,-1016 749.06,-1015.31 753.62,-1012.45 745.12,-1014.62 745.12,-1014.62"/>
-<ellipse fill="none" stroke="black" cx="741.97" cy="-1014.06" rx="3.2" ry="3.2"/>
+<path fill="none" stroke="black" d="M738.78,-1013.61C720.08,-1006.16 719.18,-982.47 705,-959 679.43,-916.69 712.44,-856 663,-856"/>
+<polygon fill="black" stroke="black" points="745.11,-1014.67 752.4,-1019.55 749.06,-1015.34 753,-1016 753,-1016 753,-1016 749.06,-1015.34 753.6,-1012.45 745.11,-1014.67 745.11,-1014.67"/>
+<ellipse fill="none" stroke="black" cx="741.96" cy="-1014.14" rx="3.2" ry="3.2"/>
 </g>
 <!-- observed_plot_species_totals&#45;&gt;observation_biomass_species -->
 <g id="edge9" class="edge">
 <title>observed_plot_species_totals:w&#45;&gt;observation_biomass_species:e</title>
-<path fill="none" stroke="black" d="M742.22,-1138.33C713.59,-1086.81 694.16,-847 663,-847"/>
-<polygon fill="black" stroke="black" points="747.05,-1142.66 750.6,-1150.68 750.02,-1145.33 753,-1148 753,-1148 753,-1148 750.02,-1145.33 755.4,-1145.32 747.05,-1142.66 747.05,-1142.66"/>
-<ellipse fill="none" stroke="black" cx="744.67" cy="-1140.52" rx="3.2" ry="3.2"/>
+<path fill="none" stroke="black" d="M742.1,-1138.26C712.82,-1085.26 695.47,-834 663,-834"/>
+<polygon fill="black" stroke="black" points="747.04,-1142.67 750.6,-1150.68 750.02,-1145.33 753,-1148 753,-1148 753,-1148 750.02,-1145.33 755.4,-1145.32 747.04,-1142.67 747.04,-1142.67"/>
+<ellipse fill="none" stroke="black" cx="744.65" cy="-1140.54" rx="3.2" ry="3.2"/>
 </g>
 <!-- observed_plot_species_totals&#45;&gt;observations -->
 <g id="edge10" class="edge">
 <title>observed_plot_species_totals:w&#45;&gt;observations:e</title>
-<path fill="none" stroke="black" d="M738.56,-1147.89C532.57,-1144.67 475.99,-1071.47 310,-938 287.66,-920.03 299.17,-887 270.5,-887"/>
-<polygon fill="black" stroke="black" points="745,-1147.94 752.97,-1151.6 749,-1147.97 753,-1148 753,-1148 753,-1148 749,-1147.97 753.03,-1144.4 745,-1147.94 745,-1147.94"/>
+<path fill="none" stroke="black" d="M738.42,-1147.88C530.48,-1144.38 474.99,-1064.99 310,-927 287.47,-908.15 299.88,-874 270.5,-874"/>
+<polygon fill="black" stroke="black" points="745,-1147.93 752.97,-1151.6 749,-1147.97 753,-1148 753,-1148 753,-1148 749,-1147.97 753.03,-1144.4 745,-1147.93 745,-1147.93"/>
 <ellipse fill="none" stroke="black" cx="741.8" cy="-1147.91" rx="3.2" ry="3.2"/>
 </g>
 <!-- observed_site_species_totals -->
@@ -345,23 +341,23 @@
 <!-- observed_site_species_totals&#45;&gt;observation_biomass_species -->
 <g id="edge11" class="edge">
 <title>observed_site_species_totals:w&#45;&gt;observation_biomass_species:e</title>
-<path fill="none" stroke="black" d="M739.73,-785.3C701.59,-798.98 713.21,-869 663,-869"/>
-<polygon fill="black" stroke="black" points="746.1,-784.27 754.57,-786.55 750.05,-783.64 754,-783 754,-783 754,-783 750.05,-783.64 753.43,-779.45 746.1,-784.27 746.1,-784.27"/>
-<ellipse fill="none" stroke="black" cx="742.94" cy="-784.78" rx="3.2" ry="3.2"/>
+<path fill="none" stroke="black" d="M739.6,-785.26C704.11,-797.59 709.38,-856 663,-856"/>
+<polygon fill="black" stroke="black" points="746.1,-784.24 754.56,-786.56 750.05,-783.62 754,-783 754,-783 754,-783 750.05,-783.62 753.44,-779.44 746.1,-784.24 746.1,-784.24"/>
+<ellipse fill="none" stroke="black" cx="742.94" cy="-784.74" rx="3.2" ry="3.2"/>
 </g>
 <!-- observed_site_species_totals&#45;&gt;observation_biomass_species -->
 <g id="edge12" class="edge">
 <title>observed_site_species_totals:w&#45;&gt;observation_biomass_species:e</title>
-<path fill="none" stroke="black" d="M739.45,-912.74C704.97,-900.94 707.97,-847 663,-847"/>
-<polygon fill="black" stroke="black" points="746.09,-913.77 753.45,-918.56 750.05,-914.39 754,-915 754,-915 754,-915 750.05,-914.39 754.55,-911.44 746.09,-913.77 746.09,-913.77"/>
-<ellipse fill="none" stroke="black" cx="742.93" cy="-913.28" rx="3.2" ry="3.2"/>
+<path fill="none" stroke="black" d="M739.56,-912.66C702.63,-899.38 711.65,-834 663,-834"/>
+<polygon fill="black" stroke="black" points="746.1,-913.72 753.42,-918.55 750.05,-914.36 754,-915 754,-915 754,-915 750.05,-914.36 754.58,-911.45 746.1,-913.72 746.1,-913.72"/>
+<ellipse fill="none" stroke="black" cx="742.94" cy="-913.21" rx="3.2" ry="3.2"/>
 </g>
 <!-- observed_site_species_totals&#45;&gt;observations -->
 <g id="edge13" class="edge">
 <title>observed_site_species_totals:w&#45;&gt;observations:e</title>
-<path fill="none" stroke="black" d="M739.51,-915.11C553.67,-917.91 493.35,-973.39 310,-915 289.5,-908.47 292.02,-887 270.5,-887"/>
-<polygon fill="black" stroke="black" points="746,-915.06 754.03,-918.6 750,-915.03 754,-915 754,-915 754,-915 750,-915.03 753.97,-911.4 746,-915.06 746,-915.06"/>
-<ellipse fill="none" stroke="black" cx="742.8" cy="-915.08" rx="3.2" ry="3.2"/>
+<path fill="none" stroke="black" d="M739.5,-915.09C553.55,-917.4 492.55,-963.1 310,-902 289.59,-895.17 292.02,-874 270.5,-874"/>
+<polygon fill="black" stroke="black" points="746,-915.05 754.02,-918.6 750,-915.02 754,-915 754,-915 754,-915 750,-915.02 753.98,-911.4 746,-915.05 746,-915.05"/>
+<ellipse fill="none" stroke="black" cx="742.8" cy="-915.07" rx="3.2" ry="3.2"/>
 </g>
 <!-- observed_stratum_species_totals -->
 <g id="node7" class="node">
@@ -415,23 +411,23 @@
 <!-- observed_stratum_species_totals&#45;&gt;observation_biomass_species -->
 <g id="edge14" class="edge">
 <title>observed_stratum_species_totals:w&#45;&gt;observation_biomass_species:e</title>
-<path fill="none" stroke="black" d="M725.33,-554.76C675.46,-594.44 730.61,-869 663,-869"/>
-<polygon fill="black" stroke="black" points="731.44,-552.63 740.18,-553.4 735.22,-551.31 739,-550 739,-550 739,-550 735.22,-551.31 737.82,-546.6 731.44,-552.63 731.44,-552.63"/>
-<ellipse fill="none" stroke="black" cx="728.42" cy="-553.68" rx="3.2" ry="3.2"/>
+<path fill="none" stroke="black" d="M725.21,-555.06C677.93,-594.84 727.73,-856 663,-856"/>
+<polygon fill="black" stroke="black" points="731.49,-552.75 740.24,-553.38 735.24,-551.38 739,-550 739,-550 739,-550 735.24,-551.38 737.76,-546.62 731.49,-552.75 731.49,-552.75"/>
+<ellipse fill="none" stroke="black" cx="728.48" cy="-553.85" rx="3.2" ry="3.2"/>
 </g>
 <!-- observed_stratum_species_totals&#45;&gt;observation_biomass_species -->
 <g id="edge15" class="edge">
 <title>observed_stratum_species_totals:w&#45;&gt;observation_biomass_species:e</title>
-<path fill="none" stroke="black" d="M724.67,-684.21C669.17,-703.79 738.22,-847 663,-847"/>
-<polygon fill="black" stroke="black" points="731.09,-683.22 739.55,-685.56 735.05,-682.61 739,-682 739,-682 739,-682 735.05,-682.61 738.45,-678.44 731.09,-683.22 731.09,-683.22"/>
-<ellipse fill="none" stroke="black" cx="727.93" cy="-683.71" rx="3.2" ry="3.2"/>
+<path fill="none" stroke="black" d="M724.55,-684.39C673.78,-703.73 732.92,-834 663,-834"/>
+<polygon fill="black" stroke="black" points="731.11,-683.3 739.59,-685.55 735.05,-682.65 739,-682 739,-682 739,-682 735.05,-682.65 738.41,-678.45 731.11,-683.3 731.11,-683.3"/>
+<ellipse fill="none" stroke="black" cx="727.95" cy="-683.83" rx="3.2" ry="3.2"/>
 </g>
 <!-- observed_stratum_species_totals&#45;&gt;observations -->
 <g id="edge16" class="edge">
 <title>observed_stratum_species_totals:w&#45;&gt;observations:e</title>
-<path fill="none" stroke="black" d="M724.38,-681.79C543.42,-676.52 452.16,-576.32 310,-696 243.69,-751.83 357.19,-887 270.5,-887"/>
-<polygon fill="black" stroke="black" points="731,-681.88 738.95,-685.6 735,-681.94 739,-682 739,-682 739,-682 735,-681.94 739.05,-678.4 731,-681.88 731,-681.88"/>
-<ellipse fill="none" stroke="black" cx="727.8" cy="-681.84" rx="3.2" ry="3.2"/>
+<path fill="none" stroke="black" d="M724.37,-681.81C543.28,-676.99 452.57,-585.55 310,-705 250.87,-754.54 347.64,-874 270.5,-874"/>
+<polygon fill="black" stroke="black" points="731,-681.89 738.95,-685.6 735,-681.95 739,-682 739,-682 739,-682 735,-681.95 739.05,-678.4 731,-681.89 731,-681.89"/>
+<ellipse fill="none" stroke="black" cx="727.8" cy="-681.85" rx="3.2" ry="3.2"/>
 </g>
 <!-- observed_substratum_species_totals -->
 <g id="node8" class="node">
@@ -485,21 +481,21 @@
 <!-- observed_substratum_species_totals&#45;&gt;observation_biomass_species -->
 <g id="edge17" class="edge">
 <title>observed_substratum_species_totals:w&#45;&gt;observation_biomass_species:e</title>
-<path fill="none" stroke="black" d="M712.98,-91.27C650.55,-170.41 745.55,-869 663,-869"/>
+<path fill="none" stroke="black" d="M713.18,-91.15C651.67,-168.98 744.19,-856 663,-856"/>
 <polygon fill="black" stroke="black" points="719.01,-87.9 727.75,-87.14 722.51,-85.95 726,-84 726,-84 726,-84 722.51,-85.95 724.25,-80.86 719.01,-87.9 719.01,-87.9"/>
 <ellipse fill="none" stroke="black" cx="716.22" cy="-89.46" rx="3.2" ry="3.2"/>
 </g>
 <!-- observed_substratum_species_totals&#45;&gt;observation_biomass_species -->
 <g id="edge18" class="edge">
 <title>observed_substratum_species_totals:w&#45;&gt;observation_biomass_species:e</title>
-<path fill="none" stroke="black" d="M713.84,-223.98C665.23,-297.02 728.78,-847 663,-847"/>
-<polygon fill="black" stroke="black" points="719.31,-220.39 727.97,-219.01 722.66,-218.19 726,-216 726,-216 726,-216 722.66,-218.19 724.03,-212.99 719.31,-220.39 719.31,-220.39"/>
-<ellipse fill="none" stroke="black" cx="716.64" cy="-222.14" rx="3.2" ry="3.2"/>
+<path fill="none" stroke="black" d="M713.77,-224.27C666.56,-297.6 727.3,-834 663,-834"/>
+<polygon fill="black" stroke="black" points="719.37,-220.48 728.02,-218.98 722.69,-218.24 726,-216 726,-216 726,-216 722.69,-218.24 723.98,-213.02 719.37,-220.48 719.37,-220.48"/>
+<ellipse fill="none" stroke="black" cx="716.72" cy="-222.27" rx="3.2" ry="3.2"/>
 </g>
 <!-- observed_substratum_species_totals&#45;&gt;observations -->
 <g id="edge19" class="edge">
 <title>observed_substratum_species_totals:w&#45;&gt;observations:e</title>
-<path fill="none" stroke="black" d="M711.44,-216.08C511.96,-218.32 422.84,-268.02 310,-439 282.48,-480.71 320.47,-887 270.5,-887"/>
+<path fill="none" stroke="black" d="M711.43,-216.08C511.77,-218.36 423.03,-268.9 310,-440 283.31,-480.4 318.92,-874 270.5,-874"/>
 <polygon fill="black" stroke="black" points="718,-216.04 726.02,-219.6 722,-216.02 726,-216 726,-216 726,-216 722,-216.02 725.98,-212.4 718,-216.04 718,-216.04"/>
 <ellipse fill="none" stroke="black" cx="714.8" cy="-216.06" rx="3.2" ry="3.2"/>
 </g>
@@ -553,23 +549,23 @@
 <!-- recorded_trees&#45;&gt;observation_biomass_species -->
 <g id="edge20" class="edge">
 <title>recorded_trees:w&#45;&gt;observation_biomass_species:e</title>
-<path fill="none" stroke="black" d="M746.33,-384.71C708.79,-394.62 719.14,-445.79 705,-493 692.94,-533.27 705.04,-869 663,-869"/>
+<path fill="none" stroke="black" d="M746.33,-384.71C708.81,-394.62 719.24,-445.81 705,-493 693.27,-531.87 703.6,-856 663,-856"/>
 <polygon fill="black" stroke="black" points="753.05,-383.93 761.42,-386.58 757.03,-383.46 761,-383 761,-383 761,-383 757.03,-383.46 760.58,-379.42 753.05,-383.93 753.05,-383.93"/>
 <ellipse fill="none" stroke="black" cx="749.88" cy="-384.3" rx="3.2" ry="3.2"/>
 </g>
 <!-- recorded_trees&#45;&gt;observation_biomass_species -->
 <g id="edge21" class="edge">
 <title>recorded_trees:w&#45;&gt;observation_biomass_species:e</title>
-<path fill="none" stroke="black" d="M746.45,-428.85C721.63,-435.98 718.14,-462.83 705,-493 673.36,-565.63 742.22,-847 663,-847"/>
+<path fill="none" stroke="black" d="M746.45,-428.85C721.65,-435.99 718.21,-462.86 705,-493 674.35,-562.93 739.35,-834 663,-834"/>
 <polygon fill="black" stroke="black" points="753.06,-428.01 761.45,-430.57 757.03,-427.5 761,-427 761,-427 761,-427 757.03,-427.5 760.55,-423.43 753.06,-428.01 753.06,-428.01"/>
 <ellipse fill="none" stroke="black" cx="749.89" cy="-428.41" rx="3.2" ry="3.2"/>
 </g>
 <!-- recorded_trees&#45;&gt;observations -->
 <g id="edge22" class="edge">
 <title>recorded_trees:w&#45;&gt;observations:e</title>
-<path fill="none" stroke="black" d="M746.27,-427.62C628.06,-436.94 373.74,-549.75 310,-634 275.67,-679.38 327.4,-887 270.5,-887"/>
+<path fill="none" stroke="black" d="M746.57,-427.62C628.1,-437.16 374.19,-555.28 310,-640 278.15,-682.03 323.24,-874 270.5,-874"/>
 <polygon fill="black" stroke="black" points="753.01,-427.34 761.15,-430.6 757,-427.17 761,-427 761,-427 761,-427 757,-427.17 760.85,-423.4 753.01,-427.34 753.01,-427.34"/>
-<ellipse fill="none" stroke="black" cx="749.81" cy="-427.47" rx="3.2" ry="3.2"/>
+<ellipse fill="none" stroke="black" cx="749.81" cy="-427.48" rx="3.2" ry="3.2"/>
 </g>
 </g>
 </svg>

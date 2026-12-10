@@ -1,4 +1,4 @@
-date=2026-12-03 20:06:22+0000
+date=2026-12-10 19:46:42+0000
 os=Linux 6.12.113-138.209.amzn2023.x86_64
 schemaspy-version=7.0.2
 schemaspy-revision=v7.0.2

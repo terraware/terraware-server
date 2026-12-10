@@ -977,7 +977,7 @@
 <text text-anchor="start" x="1715" y="-1016.2" font-family="Helvetica,sans-Serif" font-size="11.00">[table]</text>
 <polygon fill="none" stroke="black" points="1459,-986 1459,-1008 1757,-1008 1757,-986 1459,-986"/>
 <image xlink:href="../../images/foreignKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="1464" y="-1003"/>
-<text text-anchor="start" x="1536" y="-994.2" font-family="Helvetica,sans-Serif" font-size="11.00">project_id</text>
+<text text-anchor="start" x="1518" y="-994.2" font-family="Helvetica,sans-Serif" font-size="11.00">project_id</text>
 <polygon fill="none" stroke="black" points="1459,-968 1459,-986 1757,-986 1757,-968 1459,-968"/>
 <text text-anchor="start" x="1462" y="-974.2" font-family="Helvetica,sans-Serif" font-size="11.00">...</text>
 <polygon fill="#ffffff" stroke="transparent" points="1459,-950 1459,-968 1757,-968 1757,-950 1459,-950"/>

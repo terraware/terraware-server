@@ -1773,56 +1773,56 @@
 <g id="node34" class="node">
 <title>observation_stratum_results</title>
 <g id="a_node34"><a xlink:href="../../tables/observation_stratum_results.html" xlink:title="observation_stratum_results" target="_top">
-<polygon fill="#ffffff" stroke="transparent" points="1557.5,-378 1557.5,-502 1813.5,-502 1813.5,-378 1557.5,-378"/>
-<polygon fill="#f5f5f5" stroke="transparent" points="1557.5,-480 1557.5,-502 1813.5,-502 1813.5,-480 1557.5,-480"/>
-<polygon fill="none" stroke="black" points="1557.5,-480 1557.5,-502 1813.5,-502 1813.5,-480 1557.5,-480"/>
-<text text-anchor="start" x="1562.5" y="-489.2" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="11.00">observation_stratum_results</text>
-<text text-anchor="start" x="1771.5" y="-488.2" font-family="Helvetica,sans-Serif" font-size="11.00">[table]</text>
-<polygon fill="none" stroke="black" points="1557.5,-458 1557.5,-480 1813.5,-480 1813.5,-458 1557.5,-458"/>
-<image xlink:href="../../images/primaryKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="1562.5" y="-475"/>
-<text text-anchor="start" x="1590.5" y="-466.2" font-family="Helvetica,sans-Serif" font-size="11.00">observation_id</text>
-<polygon fill="#ffffff" stroke="transparent" points="1557.5,-436 1557.5,-458 1813.5,-458 1813.5,-436 1557.5,-436"/>
-<polygon fill="none" stroke="black" points="1557.5,-436 1557.5,-458 1813.5,-458 1813.5,-436 1557.5,-436"/>
-<image xlink:href="../../images/foreignKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="1562.5" y="-453"/>
-<text text-anchor="start" x="1590.5" y="-444.2" font-family="Helvetica,sans-Serif" font-size="11.00">stratum_id</text>
-<polygon fill="none" stroke="black" points="1557.5,-414 1557.5,-436 1813.5,-436 1813.5,-414 1557.5,-414"/>
-<image xlink:href="../../images/primaryKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="1562.5" y="-431"/>
-<text text-anchor="start" x="1590.5" y="-422.2" font-family="Helvetica,sans-Serif" font-size="11.00">stratum_history_id</text>
-<polygon fill="none" stroke="black" points="1557.5,-396 1557.5,-414 1813.5,-414 1813.5,-396 1557.5,-396"/>
-<text text-anchor="start" x="1560.5" y="-402.2" font-family="Helvetica,sans-Serif" font-size="11.00">...</text>
-<polygon fill="#ffffff" stroke="transparent" points="1557.5,-378 1557.5,-396 1813.5,-396 1813.5,-378 1557.5,-378"/>
-<polygon fill="none" stroke="black" points="1557.5,-378 1557.5,-396 1813.5,-396 1813.5,-378 1557.5,-378"/>
-<polygon fill="#ffffff" stroke="transparent" points="1558.5,-379 1558.5,-395 1651.5,-395 1651.5,-379 1558.5,-379"/>
-<text text-anchor="start" x="1560.5" y="-384.2" font-family="Helvetica,sans-Serif" font-size="11.00">&lt; 3</text>
-<polygon fill="#ffffff" stroke="transparent" points="1651.5,-379 1651.5,-395 1732.5,-395 1732.5,-379 1651.5,-379"/>
+<polygon fill="#ffffff" stroke="transparent" points="1554.5,-378 1554.5,-502 1816.5,-502 1816.5,-378 1554.5,-378"/>
+<polygon fill="#f5f5f5" stroke="transparent" points="1554.5,-480 1554.5,-502 1816.5,-502 1816.5,-480 1554.5,-480"/>
+<polygon fill="none" stroke="black" points="1554.5,-480 1554.5,-502 1816.5,-502 1816.5,-480 1554.5,-480"/>
+<text text-anchor="start" x="1559.5" y="-489.2" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="11.00">observation_stratum_results</text>
+<text text-anchor="start" x="1774.5" y="-488.2" font-family="Helvetica,sans-Serif" font-size="11.00">[table]</text>
+<polygon fill="none" stroke="black" points="1554.5,-458 1554.5,-480 1816.5,-480 1816.5,-458 1554.5,-458"/>
+<image xlink:href="../../images/primaryKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="1559.5" y="-475"/>
+<text text-anchor="start" x="1574.5" y="-466.2" font-family="Helvetica,sans-Serif" font-size="11.00">observation_id</text>
+<polygon fill="#ffffff" stroke="transparent" points="1554.5,-436 1554.5,-458 1816.5,-458 1816.5,-436 1554.5,-436"/>
+<polygon fill="none" stroke="black" points="1554.5,-436 1554.5,-458 1816.5,-458 1816.5,-436 1554.5,-436"/>
+<image xlink:href="../../images/foreignKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="1559.5" y="-453"/>
+<text text-anchor="start" x="1574.5" y="-444.2" font-family="Helvetica,sans-Serif" font-size="11.00">stratum_id</text>
+<polygon fill="none" stroke="black" points="1554.5,-414 1554.5,-436 1816.5,-436 1816.5,-414 1554.5,-414"/>
+<image xlink:href="../../images/primaryKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="1559.5" y="-431"/>
+<text text-anchor="start" x="1574.5" y="-422.2" font-family="Helvetica,sans-Serif" font-size="11.00">stratum_history_id</text>
+<polygon fill="none" stroke="black" points="1554.5,-396 1554.5,-414 1816.5,-414 1816.5,-396 1554.5,-396"/>
+<text text-anchor="start" x="1557.5" y="-402.2" font-family="Helvetica,sans-Serif" font-size="11.00">...</text>
+<polygon fill="#ffffff" stroke="transparent" points="1554.5,-378 1554.5,-396 1816.5,-396 1816.5,-378 1554.5,-378"/>
+<polygon fill="none" stroke="black" points="1554.5,-378 1554.5,-396 1816.5,-396 1816.5,-378 1554.5,-378"/>
+<polygon fill="#ffffff" stroke="transparent" points="1555.5,-379 1555.5,-395 1650.5,-395 1650.5,-379 1555.5,-379"/>
+<text text-anchor="start" x="1557.5" y="-384.2" font-family="Helvetica,sans-Serif" font-size="11.00">&lt; 3</text>
+<polygon fill="#ffffff" stroke="transparent" points="1650.5,-379 1650.5,-395 1733.5,-395 1733.5,-379 1650.5,-379"/>
 <text text-anchor="start" x="1688" y="-384.2" font-family="Helvetica,sans-Serif" font-size="11.00"> &#160;</text>
-<polygon fill="#ffffff" stroke="transparent" points="1732.5,-379 1732.5,-395 1812.5,-395 1812.5,-379 1732.5,-379"/>
-<text text-anchor="start" x="1802.5" y="-384.2" font-family="Helvetica,sans-Serif" font-size="11.00"> &#160;</text>
-<polygon fill="black" stroke="black" points="1651.5,-379 1651.5,-395 1651.5,-395 1651.5,-379 1651.5,-379"/>
-<polygon fill="black" stroke="black" points="1732.5,-379 1732.5,-395 1732.5,-395 1732.5,-379 1732.5,-379"/>
+<polygon fill="#ffffff" stroke="transparent" points="1733.5,-379 1733.5,-395 1815.5,-395 1815.5,-379 1733.5,-379"/>
+<text text-anchor="start" x="1805.5" y="-384.2" font-family="Helvetica,sans-Serif" font-size="11.00"> &#160;</text>
+<polygon fill="black" stroke="black" points="1650.5,-379 1650.5,-395 1650.5,-395 1650.5,-379 1650.5,-379"/>
+<polygon fill="black" stroke="black" points="1733.5,-379 1733.5,-395 1733.5,-395 1733.5,-379 1733.5,-379"/>
 </a>
 </g>
 </g>
 <!-- observation_stratum_results&#45;&gt;observations -->
 <g id="edge80" class="edge">
 <title>observation_stratum_results:w&#45;&gt;observations:e</title>
-<path fill="none" stroke="black" d="M1541.79,-471.08C1525.47,-476.42 1519.38,-491.63 1510,-512 1484.79,-566.74 1528.27,-1596 1468,-1596"/>
-<polygon fill="black" stroke="black" points="1548.58,-470.12 1557,-472.56 1552.54,-469.56 1556.5,-469 1556.5,-469 1556.5,-469 1552.54,-469.56 1556,-465.44 1548.58,-470.12 1548.58,-470.12"/>
-<ellipse fill="none" stroke="black" cx="1545.41" cy="-470.57" rx="3.2" ry="3.2"/>
+<path fill="none" stroke="black" d="M1538.95,-471.31C1523.81,-476.95 1518.65,-492.37 1510,-512 1485.7,-567.15 1528.27,-1596 1468,-1596"/>
+<polygon fill="black" stroke="black" points="1545.6,-470.26 1554.07,-472.56 1549.55,-469.63 1553.5,-469 1553.5,-469 1553.5,-469 1549.55,-469.63 1552.93,-465.44 1545.6,-470.26 1545.6,-470.26"/>
+<ellipse fill="none" stroke="black" cx="1542.44" cy="-470.76" rx="3.2" ry="3.2"/>
 </g>
 <!-- observation_stratum_results&#45;&gt;stratum_histories -->
 <g id="edge81" class="edge">
 <title>observation_stratum_results:w&#45;&gt;stratum_histories:e</title>
-<path fill="none" stroke="black" d="M1542.12,-427.29C1437.18,-463.44 1564.56,-916.65 1477,-1006 1416.11,-1068.13 1162.82,-997.34 1087,-1040 1065.39,-1052.16 1072.47,-1068.44 1054,-1085 1026.87,-1109.32 1019.44,-1126 983,-1126"/>
-<polygon fill="black" stroke="black" points="1548.6,-426.26 1557.07,-428.56 1552.55,-425.63 1556.5,-425 1556.5,-425 1556.5,-425 1552.55,-425.63 1555.93,-421.44 1548.6,-426.26 1548.6,-426.26"/>
-<ellipse fill="none" stroke="black" cx="1545.44" cy="-426.76" rx="3.2" ry="3.2"/>
+<path fill="none" stroke="black" d="M1539.15,-427.29C1434.5,-463.44 1564.5,-916.71 1477,-1006 1416.11,-1068.13 1162.82,-997.34 1087,-1040 1065.39,-1052.16 1072.47,-1068.44 1054,-1085 1026.87,-1109.32 1019.44,-1126 983,-1126"/>
+<polygon fill="black" stroke="black" points="1545.6,-426.26 1554.07,-428.56 1549.55,-425.63 1553.5,-425 1553.5,-425 1553.5,-425 1549.55,-425.63 1552.93,-421.44 1545.6,-426.26 1545.6,-426.26"/>
+<ellipse fill="none" stroke="black" cx="1542.44" cy="-426.76" rx="3.2" ry="3.2"/>
 </g>
 <!-- observation_stratum_results&#45;&gt;strata -->
 <g id="edge82" class="edge">
 <title>observation_stratum_results:w&#45;&gt;strata:e</title>
-<path fill="none" stroke="black" d="M1542.04,-449.31C1520.95,-457.15 1520.01,-483.9 1510,-512 1490.54,-566.64 1516.25,-990.29 1477,-1033 1358.42,-1162.03 1225.78,-984.01 1087,-1091 1057.51,-1113.73 1084.19,-1146.21 1054,-1168 996.13,-1209.76 803.96,-1180.89 734,-1195 681.78,-1205.53 673.27,-1232 620,-1232"/>
-<polygon fill="black" stroke="black" points="1548.6,-448.26 1557.07,-450.56 1552.55,-447.63 1556.5,-447 1556.5,-447 1556.5,-447 1552.55,-447.63 1555.93,-443.44 1548.6,-448.26 1548.6,-448.26"/>
-<ellipse fill="none" stroke="black" cx="1545.44" cy="-448.76" rx="3.2" ry="3.2"/>
+<path fill="none" stroke="black" d="M1539.17,-449.45C1519.16,-457.55 1519.32,-484.48 1510,-512 1491.4,-566.94 1516.25,-990.29 1477,-1033 1358.42,-1162.03 1225.78,-984.01 1087,-1091 1057.51,-1113.73 1084.19,-1146.21 1054,-1168 996.13,-1209.76 803.96,-1180.89 734,-1195 681.78,-1205.53 673.27,-1232 620,-1232"/>
+<polygon fill="black" stroke="black" points="1545.61,-448.35 1554.11,-450.55 1549.56,-447.67 1553.5,-447 1553.5,-447 1553.5,-447 1549.56,-447.67 1552.89,-443.45 1545.61,-448.35 1545.61,-448.35"/>
+<ellipse fill="none" stroke="black" cx="1542.46" cy="-448.89" rx="3.2" ry="3.2"/>
 </g>
 <!-- stratum_histories&#45;&gt;planting_site_histories -->
 <g id="edge175" class="edge">

@@ -167,9 +167,9 @@
 <ellipse fill="none" stroke="black" cx="2555.8" cy="-2900.03" rx="3.2" ry="3.2"/>
 </g>
 <!-- observations -->
-<g id="node63" class="node">
+<g id="node62" class="node">
 <title>observations</title>
-<g id="a_node63"><a xlink:href="../../tables/observations.html" xlink:title="observations" target="_top">
+<g id="a_node62"><a xlink:href="../../tables/observations.html" xlink:title="observations" target="_top">
 <polygon fill="#ffffff" stroke="transparent" points="1356.5,-2999.28 1356.5,-3167.28 1617.5,-3167.28 1617.5,-2999.28 1356.5,-2999.28"/>
 <polygon fill="#f5f5f5" stroke="transparent" points="1357,-3145.28 1357,-3167.28 1618,-3167.28 1618,-3145.28 1357,-3145.28"/>
 <polygon fill="none" stroke="black" points="1357,-3145.28 1357,-3167.28 1618,-3167.28 1618,-3145.28 1357,-3145.28"/>
@@ -628,9 +628,9 @@
 </g>
 </g>
 <!-- scheduled_planting_dates -->
-<g id="node17" class="node">
+<g id="node16" class="node">
 <title>scheduled_planting_dates</title>
-<g id="a_node17"><a xlink:href="../../tables/scheduled_planting_dates.html" xlink:title="scheduled_planting_dates" target="_top">
+<g id="a_node16"><a xlink:href="../../tables/scheduled_planting_dates.html" xlink:title="scheduled_planting_dates" target="_top">
 <polygon fill="#ffffff" stroke="transparent" points="997,-1345.28 997,-1513.28 1233,-1513.28 1233,-1345.28 997,-1345.28"/>
 <polygon fill="#f5f5f5" stroke="transparent" points="997,-1491.28 997,-1513.28 1233,-1513.28 1233,-1491.28 997,-1491.28"/>
 <polygon fill="none" stroke="black" points="997,-1491.28 997,-1513.28 1233,-1513.28 1233,-1491.28 997,-1491.28"/>
@@ -1745,10 +1745,31 @@
 <polygon fill="black" stroke="black" points="1719.56,-4182.31 1727.06,-4186.86 1723.53,-4182.8 1727.5,-4183.28 1727.5,-4183.28 1727.5,-4183.28 1723.53,-4182.8 1727.94,-4179.71 1719.56,-4182.31 1719.56,-4182.31"/>
 <ellipse fill="none" stroke="black" cx="1716.38" cy="-4181.92" rx="3.2" ry="3.2"/>
 </g>
+<!-- scheduled_planting_dates&#45;&gt;planting_seasons -->
+<g id="edge218" class="edge">
+<title>scheduled_planting_dates:w&#45;&gt;planting_seasons:e</title>
+<path fill="none" stroke="black" d="M981.59,-1457.04C885.31,-1439.29 961.4,-1237.28 848.5,-1237.28"/>
+<polygon fill="black" stroke="black" points="988.03,-1457.6 995.69,-1461.87 992.01,-1457.94 996,-1458.28 996,-1458.28 996,-1458.28 992.01,-1457.94 996.31,-1454.7 988.03,-1457.6 988.03,-1457.6"/>
+<ellipse fill="none" stroke="black" cx="984.84" cy="-1457.32" rx="3.2" ry="3.2"/>
+</g>
+<!-- scheduled_planting_dates&#45;&gt;public.users -->
+<g id="edge216" class="edge">
+<title>scheduled_planting_dates:w&#45;&gt;public.users:e</title>
+<path fill="none" stroke="black" d="M981.23,-1414.28C674.55,-1414.04 591.59,-1406.22 280,-1368.28 253.72,-1365.08 225.16,-1360.32 199.77,-1355.62"/>
+<polygon fill="black" stroke="black" points="988,-1414.28 996,-1417.88 992,-1414.28 996,-1414.28 996,-1414.28 996,-1414.28 992,-1414.28 996,-1410.68 988,-1414.28 988,-1414.28"/>
+<ellipse fill="none" stroke="black" cx="984.8" cy="-1414.28" rx="3.2" ry="3.2"/>
+</g>
+<!-- scheduled_planting_dates&#45;&gt;public.users -->
+<g id="edge217" class="edge">
+<title>scheduled_planting_dates:w&#45;&gt;public.users:e</title>
+<path fill="none" stroke="black" d="M981.44,-1392.05C867.52,-1389.02 387.18,-1357.69 199.8,-1345.29"/>
+<polygon fill="black" stroke="black" points="988,-1392.15 995.94,-1395.88 992,-1392.22 996,-1392.28 996,-1392.28 996,-1392.28 992,-1392.22 996.06,-1388.68 988,-1392.15 988,-1392.15"/>
+<ellipse fill="none" stroke="black" cx="984.8" cy="-1392.1" rx="3.2" ry="3.2"/>
+</g>
 <!-- simplified_strata -->
-<g id="node16" class="node">
+<g id="node17" class="node">
 <title>simplified_strata</title>
-<g id="a_node16"><a xlink:href="../../tables/simplified_strata.html" xlink:title="simplified_strata" target="_top">
+<g id="a_node17"><a xlink:href="../../tables/simplified_strata.html" xlink:title="simplified_strata" target="_top">
 <polygon fill="#ffffff" stroke="transparent" points="1030.5,-3574.28 1030.5,-3654.28 1199.5,-3654.28 1199.5,-3574.28 1030.5,-3574.28"/>
 <polygon fill="#f5f5f5" stroke="transparent" points="1031,-3632.28 1031,-3654.28 1200,-3654.28 1200,-3632.28 1031,-3632.28"/>
 <polygon fill="none" stroke="black" points="1031,-3632.28 1031,-3654.28 1200,-3654.28 1200,-3632.28 1031,-3632.28"/>
@@ -1825,27 +1846,6 @@
 <polygon fill="black" stroke="black" points="1029.47,-3617.24 1028.93,-3625.22 1027.34,-3625.11 1027.87,-3617.13 1029.47,-3617.24"/>
 <polyline fill="none" stroke="black" points="1030,-3621.28 1026.01,-3621.01 "/>
 <ellipse fill="none" stroke="black" cx="1022.82" cy="-3620.8" rx="3.2" ry="3.2"/>
-</g>
-<!-- scheduled_planting_dates&#45;&gt;planting_seasons -->
-<g id="edge218" class="edge">
-<title>scheduled_planting_dates:w&#45;&gt;planting_seasons:e</title>
-<path fill="none" stroke="black" d="M981.59,-1457.04C885.31,-1439.29 961.4,-1237.28 848.5,-1237.28"/>
-<polygon fill="black" stroke="black" points="988.03,-1457.6 995.69,-1461.87 992.01,-1457.94 996,-1458.28 996,-1458.28 996,-1458.28 992.01,-1457.94 996.31,-1454.7 988.03,-1457.6 988.03,-1457.6"/>
-<ellipse fill="none" stroke="black" cx="984.84" cy="-1457.32" rx="3.2" ry="3.2"/>
-</g>
-<!-- scheduled_planting_dates&#45;&gt;public.users -->
-<g id="edge216" class="edge">
-<title>scheduled_planting_dates:w&#45;&gt;public.users:e</title>
-<path fill="none" stroke="black" d="M981.23,-1414.28C674.55,-1414.04 591.59,-1406.22 280,-1368.28 253.72,-1365.08 225.16,-1360.32 199.77,-1355.62"/>
-<polygon fill="black" stroke="black" points="988,-1414.28 996,-1417.88 992,-1414.28 996,-1414.28 996,-1414.28 996,-1414.28 992,-1414.28 996,-1410.68 988,-1414.28 988,-1414.28"/>
-<ellipse fill="none" stroke="black" cx="984.8" cy="-1414.28" rx="3.2" ry="3.2"/>
-</g>
-<!-- scheduled_planting_dates&#45;&gt;public.users -->
-<g id="edge217" class="edge">
-<title>scheduled_planting_dates:w&#45;&gt;public.users:e</title>
-<path fill="none" stroke="black" d="M981.44,-1392.05C867.52,-1389.02 387.18,-1357.69 199.8,-1345.29"/>
-<polygon fill="black" stroke="black" points="988,-1392.15 995.94,-1395.88 992,-1392.22 996,-1392.28 996,-1392.28 996,-1392.28 992,-1392.22 996.06,-1388.68 988,-1392.15 988,-1392.15"/>
-<ellipse fill="none" stroke="black" cx="984.8" cy="-1392.1" rx="3.2" ry="3.2"/>
 </g>
 <!-- planting_site_histories&#45;&gt;planting_sites -->
 <g id="edge169" class="edge">
@@ -2093,61 +2093,61 @@
 <g id="node21" class="node">
 <title>observation_stratum_results</title>
 <g id="a_node21"><a xlink:href="../../tables/observation_stratum_results.html" xlink:title="observation_stratum_results" target="_top">
-<polygon fill="#ffffff" stroke="transparent" points="1746.5,-3770.28 1746.5,-3894.28 2002.5,-3894.28 2002.5,-3770.28 1746.5,-3770.28"/>
-<polygon fill="#f5f5f5" stroke="transparent" points="1746.5,-3872.28 1746.5,-3894.28 2002.5,-3894.28 2002.5,-3872.28 1746.5,-3872.28"/>
-<polygon fill="none" stroke="black" points="1746.5,-3872.28 1746.5,-3894.28 2002.5,-3894.28 2002.5,-3872.28 1746.5,-3872.28"/>
-<text text-anchor="start" x="1751.5" y="-3881.48" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="11.00">observation_stratum_results</text>
-<text text-anchor="start" x="1960.5" y="-3880.48" font-family="Helvetica,sans-Serif" font-size="11.00">[table]</text>
-<polygon fill="none" stroke="black" points="1746.5,-3850.28 1746.5,-3872.28 2002.5,-3872.28 2002.5,-3850.28 1746.5,-3850.28"/>
-<image xlink:href="../../images/primaryKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="1751.5" y="-3867.28"/>
-<text text-anchor="start" x="1779.5" y="-3858.48" font-family="Helvetica,sans-Serif" font-size="11.00">observation_id</text>
-<polygon fill="#ffffff" stroke="transparent" points="1746.5,-3828.28 1746.5,-3850.28 2002.5,-3850.28 2002.5,-3828.28 1746.5,-3828.28"/>
-<polygon fill="none" stroke="black" points="1746.5,-3828.28 1746.5,-3850.28 2002.5,-3850.28 2002.5,-3828.28 1746.5,-3828.28"/>
-<image xlink:href="../../images/foreignKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="1751.5" y="-3845.28"/>
-<text text-anchor="start" x="1779.5" y="-3836.48" font-family="Helvetica,sans-Serif" font-size="11.00">stratum_id</text>
-<polygon fill="none" stroke="black" points="1746.5,-3806.28 1746.5,-3828.28 2002.5,-3828.28 2002.5,-3806.28 1746.5,-3806.28"/>
-<image xlink:href="../../images/primaryKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="1751.5" y="-3823.28"/>
-<text text-anchor="start" x="1779.5" y="-3814.48" font-family="Helvetica,sans-Serif" font-size="11.00">stratum_history_id</text>
-<polygon fill="none" stroke="black" points="1746.5,-3788.28 1746.5,-3806.28 2002.5,-3806.28 2002.5,-3788.28 1746.5,-3788.28"/>
-<text text-anchor="start" x="1749.5" y="-3794.48" font-family="Helvetica,sans-Serif" font-size="11.00">...</text>
-<polygon fill="#ffffff" stroke="transparent" points="1746.5,-3770.28 1746.5,-3788.28 2002.5,-3788.28 2002.5,-3770.28 1746.5,-3770.28"/>
-<polygon fill="none" stroke="black" points="1746.5,-3770.28 1746.5,-3788.28 2002.5,-3788.28 2002.5,-3770.28 1746.5,-3770.28"/>
-<polygon fill="#ffffff" stroke="transparent" points="1747.5,-3771.28 1747.5,-3787.28 1840.5,-3787.28 1840.5,-3771.28 1747.5,-3771.28"/>
-<text text-anchor="start" x="1749.5" y="-3776.48" font-family="Helvetica,sans-Serif" font-size="11.00">&lt; 3</text>
-<polygon fill="#ffffff" stroke="transparent" points="1840.5,-3771.28 1840.5,-3787.28 1921.5,-3787.28 1921.5,-3771.28 1840.5,-3771.28"/>
+<polygon fill="#ffffff" stroke="transparent" points="1743.5,-3770.28 1743.5,-3894.28 2005.5,-3894.28 2005.5,-3770.28 1743.5,-3770.28"/>
+<polygon fill="#f5f5f5" stroke="transparent" points="1743.5,-3872.28 1743.5,-3894.28 2005.5,-3894.28 2005.5,-3872.28 1743.5,-3872.28"/>
+<polygon fill="none" stroke="black" points="1743.5,-3872.28 1743.5,-3894.28 2005.5,-3894.28 2005.5,-3872.28 1743.5,-3872.28"/>
+<text text-anchor="start" x="1748.5" y="-3881.48" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="11.00">observation_stratum_results</text>
+<text text-anchor="start" x="1963.5" y="-3880.48" font-family="Helvetica,sans-Serif" font-size="11.00">[table]</text>
+<polygon fill="none" stroke="black" points="1743.5,-3850.28 1743.5,-3872.28 2005.5,-3872.28 2005.5,-3850.28 1743.5,-3850.28"/>
+<image xlink:href="../../images/primaryKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="1748.5" y="-3867.28"/>
+<text text-anchor="start" x="1763.5" y="-3858.48" font-family="Helvetica,sans-Serif" font-size="11.00">observation_id</text>
+<polygon fill="#ffffff" stroke="transparent" points="1743.5,-3828.28 1743.5,-3850.28 2005.5,-3850.28 2005.5,-3828.28 1743.5,-3828.28"/>
+<polygon fill="none" stroke="black" points="1743.5,-3828.28 1743.5,-3850.28 2005.5,-3850.28 2005.5,-3828.28 1743.5,-3828.28"/>
+<image xlink:href="../../images/foreignKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="1748.5" y="-3845.28"/>
+<text text-anchor="start" x="1763.5" y="-3836.48" font-family="Helvetica,sans-Serif" font-size="11.00">stratum_id</text>
+<polygon fill="none" stroke="black" points="1743.5,-3806.28 1743.5,-3828.28 2005.5,-3828.28 2005.5,-3806.28 1743.5,-3806.28"/>
+<image xlink:href="../../images/primaryKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="1748.5" y="-3823.28"/>
+<text text-anchor="start" x="1763.5" y="-3814.48" font-family="Helvetica,sans-Serif" font-size="11.00">stratum_history_id</text>
+<polygon fill="none" stroke="black" points="1743.5,-3788.28 1743.5,-3806.28 2005.5,-3806.28 2005.5,-3788.28 1743.5,-3788.28"/>
+<text text-anchor="start" x="1746.5" y="-3794.48" font-family="Helvetica,sans-Serif" font-size="11.00">...</text>
+<polygon fill="#ffffff" stroke="transparent" points="1743.5,-3770.28 1743.5,-3788.28 2005.5,-3788.28 2005.5,-3770.28 1743.5,-3770.28"/>
+<polygon fill="none" stroke="black" points="1743.5,-3770.28 1743.5,-3788.28 2005.5,-3788.28 2005.5,-3770.28 1743.5,-3770.28"/>
+<polygon fill="#ffffff" stroke="transparent" points="1744.5,-3771.28 1744.5,-3787.28 1839.5,-3787.28 1839.5,-3771.28 1744.5,-3771.28"/>
+<text text-anchor="start" x="1746.5" y="-3776.48" font-family="Helvetica,sans-Serif" font-size="11.00">&lt; 3</text>
+<polygon fill="#ffffff" stroke="transparent" points="1839.5,-3771.28 1839.5,-3787.28 1922.5,-3787.28 1922.5,-3771.28 1839.5,-3771.28"/>
 <text text-anchor="start" x="1877" y="-3776.48" font-family="Helvetica,sans-Serif" font-size="11.00"> &#160;</text>
-<polygon fill="#ffffff" stroke="transparent" points="1921.5,-3771.28 1921.5,-3787.28 2001.5,-3787.28 2001.5,-3771.28 1921.5,-3771.28"/>
-<text text-anchor="start" x="1991.5" y="-3776.48" font-family="Helvetica,sans-Serif" font-size="11.00"> &#160;</text>
-<polygon fill="black" stroke="black" points="1840.5,-3771.28 1840.5,-3787.28 1840.5,-3787.28 1840.5,-3771.28 1840.5,-3771.28"/>
-<polygon fill="black" stroke="black" points="1921.5,-3771.28 1921.5,-3787.28 1921.5,-3787.28 1921.5,-3771.28 1921.5,-3771.28"/>
+<polygon fill="#ffffff" stroke="transparent" points="1922.5,-3771.28 1922.5,-3787.28 2004.5,-3787.28 2004.5,-3771.28 1922.5,-3771.28"/>
+<text text-anchor="start" x="1994.5" y="-3776.48" font-family="Helvetica,sans-Serif" font-size="11.00"> &#160;</text>
+<polygon fill="black" stroke="black" points="1839.5,-3771.28 1839.5,-3787.28 1839.5,-3787.28 1839.5,-3771.28 1839.5,-3771.28"/>
+<polygon fill="black" stroke="black" points="1922.5,-3771.28 1922.5,-3787.28 1922.5,-3787.28 1922.5,-3771.28 1922.5,-3771.28"/>
 </a>
 </g>
 </g>
 <!-- observation_stratum_results&#45;&gt;stratum_histories -->
 <g id="edge99" class="edge">
 <title>observation_stratum_results:w&#45;&gt;stratum_histories:e</title>
-<path fill="none" stroke="black" d="M1731.26,-3815.04C1711.05,-3807.63 1709.3,-3782.86 1699,-3756.28 1668.85,-3678.49 1727.53,-3438.63 1666,-3382.28 1607.33,-3328.56 1384.67,-3361.05 1308,-3382.28 1260.55,-3395.43 1262.24,-3439.28 1213,-3439.28"/>
-<polygon fill="black" stroke="black" points="1737.6,-3816.04 1744.94,-3820.84 1741.55,-3816.66 1745.5,-3817.28 1745.5,-3817.28 1745.5,-3817.28 1741.55,-3816.66 1746.06,-3813.73 1737.6,-3816.04 1737.6,-3816.04"/>
-<ellipse fill="none" stroke="black" cx="1734.44" cy="-3815.54" rx="3.2" ry="3.2"/>
+<path fill="none" stroke="black" d="M1728.16,-3814.79C1709.28,-3807.01 1708.55,-3782.15 1699,-3756.28 1670.1,-3678.02 1727.53,-3438.63 1666,-3382.28 1607.33,-3328.56 1384.67,-3361.05 1308,-3382.28 1260.55,-3395.43 1262.24,-3439.28 1213,-3439.28"/>
+<polygon fill="black" stroke="black" points="1734.62,-3815.91 1741.88,-3820.83 1738.56,-3816.6 1742.5,-3817.28 1742.5,-3817.28 1742.5,-3817.28 1738.56,-3816.6 1743.12,-3813.74 1734.62,-3815.91 1734.62,-3815.91"/>
+<ellipse fill="none" stroke="black" cx="1731.47" cy="-3815.36" rx="3.2" ry="3.2"/>
 </g>
 <!-- observation_stratum_results&#45;&gt;strata -->
 <g id="edge100" class="edge">
 <title>observation_stratum_results:w&#45;&gt;strata:e</title>
-<path fill="none" stroke="black" d="M1731.01,-3837.57C1687.68,-3825.95 1710.62,-3758.3 1666,-3722.28 1520.14,-3604.57 1457.04,-3608.89 1275,-3564.28 1136.22,-3530.28 1084.97,-3592.66 955,-3533.28 903.39,-3509.7 919.24,-3445.28 862.5,-3445.28"/>
-<polygon fill="black" stroke="black" points="1737.56,-3838.34 1745.08,-3842.86 1741.53,-3838.81 1745.5,-3839.28 1745.5,-3839.28 1745.5,-3839.28 1741.53,-3838.81 1745.92,-3835.71 1737.56,-3838.34 1737.56,-3838.34"/>
-<ellipse fill="none" stroke="black" cx="1734.38" cy="-3837.96" rx="3.2" ry="3.2"/>
+<path fill="none" stroke="black" d="M1727.94,-3837.49C1685.75,-3825.66 1709.69,-3758.18 1666,-3722.28 1521.19,-3603.28 1457.04,-3608.89 1275,-3564.28 1136.22,-3530.28 1084.97,-3592.66 955,-3533.28 903.39,-3509.7 919.24,-3445.28 862.5,-3445.28"/>
+<polygon fill="black" stroke="black" points="1734.56,-3838.3 1742.06,-3842.86 1738.53,-3838.79 1742.5,-3839.28 1742.5,-3839.28 1742.5,-3839.28 1738.53,-3838.79 1742.94,-3835.71 1734.56,-3838.3 1734.56,-3838.3"/>
+<ellipse fill="none" stroke="black" cx="1731.38" cy="-3837.91" rx="3.2" ry="3.2"/>
 </g>
 <!-- observation_stratum_results&#45;&gt;observations -->
 <g id="edge98" class="edge">
 <title>observation_stratum_results:w&#45;&gt;observations:e</title>
-<path fill="none" stroke="black" d="M1731.17,-3859.2C1593.75,-3816.56 1777.86,-3134.28 1619,-3134.28"/>
-<polygon fill="black" stroke="black" points="1737.58,-3860.13 1744.98,-3864.85 1741.54,-3860.71 1745.5,-3861.28 1745.5,-3861.28 1745.5,-3861.28 1741.54,-3860.71 1746.02,-3857.72 1737.58,-3860.13 1737.58,-3860.13"/>
-<ellipse fill="none" stroke="black" cx="1734.42" cy="-3859.67" rx="3.2" ry="3.2"/>
+<path fill="none" stroke="black" d="M1728.19,-3859.2C1591.04,-3816.56 1777.75,-3134.28 1619,-3134.28"/>
+<polygon fill="black" stroke="black" points="1734.58,-3860.13 1741.98,-3864.85 1738.54,-3860.71 1742.5,-3861.28 1742.5,-3861.28 1742.5,-3861.28 1738.54,-3860.71 1743.02,-3857.72 1734.58,-3860.13 1734.58,-3860.13"/>
+<ellipse fill="none" stroke="black" cx="1731.42" cy="-3859.67" rx="3.2" ry="3.2"/>
 </g>
 <!-- plot_precision_levels -->
-<g id="node58" class="node">
+<g id="node57" class="node">
 <title>plot_precision_levels</title>
-<g id="a_node58"><a xlink:href="../../tables/plot_precision_levels.html" xlink:title="plot_precision_levels" target="_top">
+<g id="a_node57"><a xlink:href="../../tables/plot_precision_levels.html" xlink:title="plot_precision_levels" target="_top">
 <polygon fill="#ffffff" stroke="transparent" points="24.5,-2822.28 24.5,-2924.28 222.5,-2924.28 222.5,-2822.28 24.5,-2822.28"/>
 <polygon fill="#f5f5f5" stroke="transparent" points="24.5,-2902.28 24.5,-2924.28 222.5,-2924.28 222.5,-2902.28 24.5,-2902.28"/>
 <polygon fill="none" stroke="black" points="24.5,-2902.28 24.5,-2924.28 222.5,-2924.28 222.5,-2902.28 24.5,-2902.28"/>
@@ -3752,9 +3752,9 @@
 <ellipse fill="none" stroke="black" cx="2522.83" cy="-2646.1" rx="3.2" ry="3.2"/>
 </g>
 <!-- plot_t0_densities -->
-<g id="node57" class="node">
+<g id="node58" class="node">
 <title>plot_t0_densities</title>
-<g id="a_node57"><a xlink:href="../../tables/plot_t0_densities.html" xlink:title="plot_t0_densities" target="_top">
+<g id="a_node58"><a xlink:href="../../tables/plot_t0_densities.html" xlink:title="plot_t0_densities" target="_top">
 <polygon fill="#ffffff" stroke="transparent" points="1789.5,-3915.28 1789.5,-4061.28 1959.5,-4061.28 1959.5,-3915.28 1789.5,-3915.28"/>
 <polygon fill="#f5f5f5" stroke="transparent" points="1789.5,-4039.28 1789.5,-4061.28 1959.5,-4061.28 1959.5,-4039.28 1789.5,-4039.28"/>
 <polygon fill="none" stroke="black" points="1789.5,-4039.28 1789.5,-4061.28 1959.5,-4061.28 1959.5,-4039.28 1789.5,-4039.28"/>
@@ -3927,10 +3927,66 @@
 <polygon fill="black" stroke="black" points="1347,-2327.55 1355.12,-2330.88 1351,-2327.42 1355,-2327.28 1355,-2327.28 1355,-2327.28 1351,-2327.42 1354.88,-2323.69 1347,-2327.55 1347,-2327.55"/>
 <ellipse fill="none" stroke="black" cx="1343.81" cy="-2327.66" rx="3.2" ry="3.2"/>
 </g>
+<!-- observations&#45;&gt;planting_site_histories -->
+<g id="edge109" class="edge">
+<title>observations:w&#45;&gt;planting_site_histories:e</title>
+<path fill="none" stroke="black" d="M1341.38,-3067.3C1315.68,-3063.58 1306.38,-3050.13 1275,-3042.28 1134.78,-3007.23 1092.08,-3030.11 955,-2984.28 913.72,-2970.48 911.03,-2940.28 867.5,-2940.28"/>
+<polygon fill="black" stroke="black" points="1348.02,-3067.75 1355.76,-3071.88 1352.01,-3068.02 1356,-3068.28 1356,-3068.28 1356,-3068.28 1352.01,-3068.02 1356.24,-3064.69 1348.02,-3067.75 1348.02,-3067.75"/>
+<ellipse fill="none" stroke="black" cx="1344.83" cy="-3067.53" rx="3.2" ry="3.2"/>
+</g>
+<!-- observations&#45;&gt;planting_sites -->
+<g id="edge110" class="edge">
+<title>observations:w&#45;&gt;planting_sites:e</title>
+<path fill="none" stroke="black" d="M1341.44,-3111.12C1258.53,-3096.56 1354,-2948.72 1275,-2883.28 1157.95,-2786.33 700.34,-2892.56 599,-2779.28 535.22,-2707.99 654.66,-1919.28 559,-1919.28"/>
+<polygon fill="black" stroke="black" points="1348.03,-3111.65 1355.71,-3115.87 1352.01,-3111.97 1356,-3112.28 1356,-3112.28 1356,-3112.28 1352.01,-3111.97 1356.29,-3108.69 1348.03,-3111.65 1348.03,-3111.65"/>
+<ellipse fill="none" stroke="black" cx="1344.84" cy="-3111.39" rx="3.2" ry="3.2"/>
+</g>
+<!-- observations&#45;&gt;observation_types -->
+<g id="edge108" class="edge">
+<title>observations:w&#45;&gt;observation_types:e</title>
+<path fill="none" stroke="black" d="M1341.49,-3046.28C1129.68,-3046.24 1071.36,-3045.28 852.5,-3045.28"/>
+<polygon fill="black" stroke="black" points="1348,-3046.28 1356,-3049.88 1352,-3046.28 1356,-3046.28 1356,-3046.28 1356,-3046.28 1352,-3046.28 1356,-3042.68 1348,-3046.28 1348,-3046.28"/>
+<ellipse fill="none" stroke="black" cx="1344.8" cy="-3046.28" rx="3.2" ry="3.2"/>
+</g>
+<!-- observation_states -->
+<g id="node77" class="node">
+<title>observation_states</title>
+<g id="a_node77"><a xlink:href="../../tables/observation_states.html" xlink:title="observation_states" target="_top">
+<polygon fill="#ffffff" stroke="transparent" points="1022,-3069.28 1022,-3153.28 1208,-3153.28 1208,-3069.28 1022,-3069.28"/>
+<polygon fill="#f5f5f5" stroke="transparent" points="1022,-3131.28 1022,-3153.28 1208,-3153.28 1208,-3131.28 1022,-3131.28"/>
+<polygon fill="none" stroke="black" points="1022,-3131.28 1022,-3153.28 1208,-3153.28 1208,-3131.28 1022,-3131.28"/>
+<text text-anchor="start" x="1027" y="-3140.48" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="11.00">observation_states</text>
+<text text-anchor="start" x="1166" y="-3139.48" font-family="Helvetica,sans-Serif" font-size="11.00">[table]</text>
+<polygon fill="none" stroke="black" points="1022,-3109.28 1022,-3131.28 1208,-3131.28 1208,-3109.28 1022,-3109.28"/>
+<image xlink:href="../../images/primaryKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="1027" y="-3126.28"/>
+<text text-anchor="start" x="1055" y="-3117.48" font-family="Helvetica,sans-Serif" font-size="11.00">id</text>
+<polygon fill="#ffffff" stroke="transparent" points="1022,-3087.28 1022,-3109.28 1208,-3109.28 1208,-3087.28 1022,-3087.28"/>
+<polygon fill="none" stroke="black" points="1022,-3087.28 1022,-3109.28 1208,-3109.28 1208,-3087.28 1022,-3087.28"/>
+<text text-anchor="start" x="1055" y="-3095.48" font-family="Helvetica,sans-Serif" font-size="11.00">name</text>
+<polygon fill="#ffffff" stroke="transparent" points="1022,-3069.28 1022,-3087.28 1208,-3087.28 1208,-3069.28 1022,-3069.28"/>
+<polygon fill="none" stroke="black" points="1022,-3069.28 1022,-3087.28 1208,-3087.28 1208,-3069.28 1022,-3069.28"/>
+<polygon fill="#ffffff" stroke="transparent" points="1023,-3070.28 1023,-3086.28 1081,-3086.28 1081,-3070.28 1023,-3070.28"/>
+<text text-anchor="start" x="1025" y="-3075.48" font-family="Helvetica,sans-Serif" font-size="11.00"> &#160;</text>
+<polygon fill="#ffffff" stroke="transparent" points="1081,-3070.28 1081,-3086.28 1138,-3086.28 1138,-3070.28 1081,-3070.28"/>
+<text text-anchor="start" x="1105.5" y="-3075.48" font-family="Helvetica,sans-Serif" font-size="11.00"> &#160;</text>
+<polygon fill="#ffffff" stroke="transparent" points="1138,-3070.28 1138,-3086.28 1207,-3086.28 1207,-3070.28 1138,-3070.28"/>
+<text text-anchor="start" x="1185" y="-3075.48" font-family="Helvetica,sans-Serif" font-size="11.00">1 &gt;</text>
+<polygon fill="black" stroke="black" points="1081,-3070.28 1081,-3086.28 1081,-3086.28 1081,-3070.28 1081,-3070.28"/>
+<polygon fill="black" stroke="black" points="1138,-3070.28 1138,-3086.28 1138,-3086.28 1138,-3070.28 1138,-3070.28"/>
+</a>
+</g>
+</g>
+<!-- observations&#45;&gt;observation_states -->
+<g id="edge111" class="edge">
+<title>observations:w&#45;&gt;observation_states:e</title>
+<path fill="none" stroke="black" d="M1341.29,-3090.8C1286.87,-3094.79 1270.47,-3120.28 1209,-3120.28"/>
+<polygon fill="black" stroke="black" points="1348.01,-3090.57 1356.13,-3093.88 1352,-3090.42 1356,-3090.28 1356,-3090.28 1356,-3090.28 1352,-3090.42 1355.87,-3086.69 1348.01,-3090.57 1348.01,-3090.57"/>
+<ellipse fill="none" stroke="black" cx="1344.81" cy="-3090.68" rx="3.2" ry="3.2"/>
+</g>
 <!-- observed_plot_coordinates -->
-<g id="node62" class="node">
+<g id="node63" class="node">
 <title>observed_plot_coordinates</title>
-<g id="a_node62"><a xlink:href="../../tables/observed_plot_coordinates.html" xlink:title="observed_plot_coordinates" target="_top">
+<g id="a_node63"><a xlink:href="../../tables/observed_plot_coordinates.html" xlink:title="observed_plot_coordinates" target="_top">
 <polygon fill="#ffffff" stroke="transparent" points="2541.5,-628.28 2541.5,-774.28 2784.5,-774.28 2784.5,-628.28 2541.5,-628.28"/>
 <polygon fill="#f5f5f5" stroke="transparent" points="2542,-752.28 2542,-774.28 2785,-774.28 2785,-752.28 2542,-752.28"/>
 <polygon fill="none" stroke="black" points="2542,-752.28 2542,-774.28 2785,-774.28 2785,-752.28 2542,-752.28"/>
@@ -4000,62 +4056,6 @@
 <path fill="none" stroke="black" d="M2526.4,-719.93C2486.02,-723.77 2468.43,-744.74 2447,-785.28 2416.2,-843.54 2458.92,-3109.08 2414,-3157.28 2363.67,-3211.29 2141.01,-3139.63 2083,-3185.28 2046.55,-3213.97 2087.63,-3257.16 2050,-3284.28 2018.36,-3307.09 1730.32,-3307.52 1699,-3284.28 1658.35,-3254.12 1693.47,-3217.79 1666,-3175.28 1650.95,-3152 1646.72,-3134.28 1619,-3134.28"/>
 <polygon fill="black" stroke="black" points="2533.01,-719.64 2541.16,-722.88 2537,-719.46 2541,-719.28 2541,-719.28 2541,-719.28 2537,-719.46 2540.84,-715.69 2533.01,-719.64 2533.01,-719.64"/>
 <ellipse fill="none" stroke="black" cx="2529.81" cy="-719.78" rx="3.2" ry="3.2"/>
-</g>
-<!-- observations&#45;&gt;planting_site_histories -->
-<g id="edge109" class="edge">
-<title>observations:w&#45;&gt;planting_site_histories:e</title>
-<path fill="none" stroke="black" d="M1341.38,-3067.3C1315.68,-3063.58 1306.38,-3050.13 1275,-3042.28 1134.78,-3007.23 1092.08,-3030.11 955,-2984.28 913.72,-2970.48 911.03,-2940.28 867.5,-2940.28"/>
-<polygon fill="black" stroke="black" points="1348.02,-3067.75 1355.76,-3071.88 1352.01,-3068.02 1356,-3068.28 1356,-3068.28 1356,-3068.28 1352.01,-3068.02 1356.24,-3064.69 1348.02,-3067.75 1348.02,-3067.75"/>
-<ellipse fill="none" stroke="black" cx="1344.83" cy="-3067.53" rx="3.2" ry="3.2"/>
-</g>
-<!-- observations&#45;&gt;planting_sites -->
-<g id="edge110" class="edge">
-<title>observations:w&#45;&gt;planting_sites:e</title>
-<path fill="none" stroke="black" d="M1341.44,-3111.12C1258.53,-3096.56 1354,-2948.72 1275,-2883.28 1157.95,-2786.33 700.34,-2892.56 599,-2779.28 535.22,-2707.99 654.66,-1919.28 559,-1919.28"/>
-<polygon fill="black" stroke="black" points="1348.03,-3111.65 1355.71,-3115.87 1352.01,-3111.97 1356,-3112.28 1356,-3112.28 1356,-3112.28 1352.01,-3111.97 1356.29,-3108.69 1348.03,-3111.65 1348.03,-3111.65"/>
-<ellipse fill="none" stroke="black" cx="1344.84" cy="-3111.39" rx="3.2" ry="3.2"/>
-</g>
-<!-- observations&#45;&gt;observation_types -->
-<g id="edge108" class="edge">
-<title>observations:w&#45;&gt;observation_types:e</title>
-<path fill="none" stroke="black" d="M1341.49,-3046.28C1129.68,-3046.24 1071.36,-3045.28 852.5,-3045.28"/>
-<polygon fill="black" stroke="black" points="1348,-3046.28 1356,-3049.88 1352,-3046.28 1356,-3046.28 1356,-3046.28 1356,-3046.28 1352,-3046.28 1356,-3042.68 1348,-3046.28 1348,-3046.28"/>
-<ellipse fill="none" stroke="black" cx="1344.8" cy="-3046.28" rx="3.2" ry="3.2"/>
-</g>
-<!-- observation_states -->
-<g id="node77" class="node">
-<title>observation_states</title>
-<g id="a_node77"><a xlink:href="../../tables/observation_states.html" xlink:title="observation_states" target="_top">
-<polygon fill="#ffffff" stroke="transparent" points="1022,-3069.28 1022,-3153.28 1208,-3153.28 1208,-3069.28 1022,-3069.28"/>
-<polygon fill="#f5f5f5" stroke="transparent" points="1022,-3131.28 1022,-3153.28 1208,-3153.28 1208,-3131.28 1022,-3131.28"/>
-<polygon fill="none" stroke="black" points="1022,-3131.28 1022,-3153.28 1208,-3153.28 1208,-3131.28 1022,-3131.28"/>
-<text text-anchor="start" x="1027" y="-3140.48" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="11.00">observation_states</text>
-<text text-anchor="start" x="1166" y="-3139.48" font-family="Helvetica,sans-Serif" font-size="11.00">[table]</text>
-<polygon fill="none" stroke="black" points="1022,-3109.28 1022,-3131.28 1208,-3131.28 1208,-3109.28 1022,-3109.28"/>
-<image xlink:href="../../images/primaryKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="1027" y="-3126.28"/>
-<text text-anchor="start" x="1055" y="-3117.48" font-family="Helvetica,sans-Serif" font-size="11.00">id</text>
-<polygon fill="#ffffff" stroke="transparent" points="1022,-3087.28 1022,-3109.28 1208,-3109.28 1208,-3087.28 1022,-3087.28"/>
-<polygon fill="none" stroke="black" points="1022,-3087.28 1022,-3109.28 1208,-3109.28 1208,-3087.28 1022,-3087.28"/>
-<text text-anchor="start" x="1055" y="-3095.48" font-family="Helvetica,sans-Serif" font-size="11.00">name</text>
-<polygon fill="#ffffff" stroke="transparent" points="1022,-3069.28 1022,-3087.28 1208,-3087.28 1208,-3069.28 1022,-3069.28"/>
-<polygon fill="none" stroke="black" points="1022,-3069.28 1022,-3087.28 1208,-3087.28 1208,-3069.28 1022,-3069.28"/>
-<polygon fill="#ffffff" stroke="transparent" points="1023,-3070.28 1023,-3086.28 1081,-3086.28 1081,-3070.28 1023,-3070.28"/>
-<text text-anchor="start" x="1025" y="-3075.48" font-family="Helvetica,sans-Serif" font-size="11.00"> &#160;</text>
-<polygon fill="#ffffff" stroke="transparent" points="1081,-3070.28 1081,-3086.28 1138,-3086.28 1138,-3070.28 1081,-3070.28"/>
-<text text-anchor="start" x="1105.5" y="-3075.48" font-family="Helvetica,sans-Serif" font-size="11.00"> &#160;</text>
-<polygon fill="#ffffff" stroke="transparent" points="1138,-3070.28 1138,-3086.28 1207,-3086.28 1207,-3070.28 1138,-3070.28"/>
-<text text-anchor="start" x="1185" y="-3075.48" font-family="Helvetica,sans-Serif" font-size="11.00">1 &gt;</text>
-<polygon fill="black" stroke="black" points="1081,-3070.28 1081,-3086.28 1081,-3086.28 1081,-3070.28 1081,-3070.28"/>
-<polygon fill="black" stroke="black" points="1138,-3070.28 1138,-3086.28 1138,-3086.28 1138,-3070.28 1138,-3070.28"/>
-</a>
-</g>
-</g>
-<!-- observations&#45;&gt;observation_states -->
-<g id="edge111" class="edge">
-<title>observations:w&#45;&gt;observation_states:e</title>
-<path fill="none" stroke="black" d="M1341.29,-3090.8C1286.87,-3094.79 1270.47,-3120.28 1209,-3120.28"/>
-<polygon fill="black" stroke="black" points="1348.01,-3090.57 1356.13,-3093.88 1352,-3090.42 1356,-3090.28 1356,-3090.28 1356,-3090.28 1352,-3090.42 1355.87,-3086.69 1348.01,-3090.57 1348.01,-3090.57"/>
-<ellipse fill="none" stroke="black" cx="1344.81" cy="-3090.68" rx="3.2" ry="3.2"/>
 </g>
 <!-- observed_site_species_totals -->
 <g id="node65" class="node">

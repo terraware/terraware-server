@@ -771,7 +771,7 @@
 <polygon fill="#ffffff" stroke="transparent" points="574,-301 574,-319 784,-319 784,-301 574,-301"/>
 <polygon fill="none" stroke="black" points="574,-301 574,-319 784,-319 784,-301 574,-301"/>
 <polygon fill="#ffffff" stroke="transparent" points="575,-302 575,-318 649,-318 649,-302 575,-302"/>
-<text text-anchor="start" x="577" y="-307.2" font-family="Helvetica,sans-Serif" font-size="11.00">&lt; 1</text>
+<text text-anchor="start" x="577" y="-307.2" font-family="Helvetica,sans-Serif" font-size="11.00">&lt; 2</text>
 <polygon fill="#ffffff" stroke="transparent" points="649,-302 649,-318 710,-318 710,-302 649,-302"/>
 <text text-anchor="start" x="675.5" y="-307.2" font-family="Helvetica,sans-Serif" font-size="11.00"> &#160;</text>
 <polygon fill="#ffffff" stroke="transparent" points="710,-302 710,-318 783,-318 783,-302 710,-302"/>
@@ -1036,9 +1036,10 @@
 <!-- reports&#45;&gt;project_report_configs -->
 <g id="edge37" class="edge">
 <title>reports:w&#45;&gt;project_report_configs:e</title>
-<path fill="none" stroke="black" d="M985.46,-327.1C901.73,-322.02 875.52,-322.32 785,-328"/>
-<polygon fill="black" stroke="black" points="992.02,-327.51 999.78,-331.59 996.01,-327.75 1000,-328 1000,-328 1000,-328 996.01,-327.75 1000.22,-324.41 992.02,-327.51 992.02,-327.51"/>
-<ellipse fill="none" stroke="black" cx="988.82" cy="-327.31" rx="3.2" ry="3.2"/>
+<path fill="none" stroke="black" d="M989.39,-327.34C902.52,-322.01 876.92,-322.23 785,-328"/>
+<polygon fill="black" stroke="black" points="999.45,-323.96 998.95,-331.94 997.36,-331.84 997.85,-323.86 999.45,-323.96"/>
+<polyline fill="none" stroke="black" points="1000,-328 996.01,-327.75 "/>
+<ellipse fill="none" stroke="black" cx="992.81" cy="-327.55" rx="3.2" ry="3.2"/>
 </g>
 <!-- reports&#45;&gt;project_report_configs -->
 <g id="edge38" class="edge">

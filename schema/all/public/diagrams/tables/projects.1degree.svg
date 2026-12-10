@@ -909,7 +909,7 @@
 <text text-anchor="start" x="1452" y="-3248.41" font-family="Helvetica,sans-Serif" font-size="11.00">[table]</text>
 <polygon fill="none" stroke="black" points="1196,-3218.21 1196,-3240.21 1494,-3240.21 1494,-3218.21 1196,-3218.21"/>
 <image xlink:href="../../images/foreignKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="1201" y="-3235.21"/>
-<text text-anchor="start" x="1273" y="-3226.41" font-family="Helvetica,sans-Serif" font-size="11.00">project_id</text>
+<text text-anchor="start" x="1255" y="-3226.41" font-family="Helvetica,sans-Serif" font-size="11.00">project_id</text>
 <polygon fill="none" stroke="black" points="1196,-3200.21 1196,-3218.21 1494,-3218.21 1494,-3200.21 1196,-3200.21"/>
 <text text-anchor="start" x="1199" y="-3206.41" font-family="Helvetica,sans-Serif" font-size="11.00">...</text>
 <polygon fill="#ffffff" stroke="transparent" points="1196,-3182.21 1196,-3200.21 1494,-3200.21 1494,-3182.21 1196,-3182.21"/>
@@ -1996,10 +1996,10 @@
 <text text-anchor="start" x="1419" y="-1860.41" font-family="Helvetica,sans-Serif" font-size="11.00">[table]</text>
 <polygon fill="none" stroke="black" points="1229,-1830.21 1229,-1852.21 1461,-1852.21 1461,-1830.21 1229,-1830.21"/>
 <image xlink:href="../../images/foreignKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="1234" y="-1847.21"/>
-<text text-anchor="start" x="1277" y="-1838.41" font-family="Helvetica,sans-Serif" font-size="11.00">project_id</text>
+<text text-anchor="start" x="1255" y="-1838.41" font-family="Helvetica,sans-Serif" font-size="11.00">project_id</text>
 <polygon fill="none" stroke="black" points="1229,-1808.21 1229,-1830.21 1461,-1830.21 1461,-1808.21 1229,-1808.21"/>
 <image xlink:href="../../images/foreignKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="1234" y="-1825.21"/>
-<text text-anchor="start" x="1277" y="-1816.41" font-family="Helvetica,sans-Serif" font-size="11.00">published_by</text>
+<text text-anchor="start" x="1255" y="-1816.41" font-family="Helvetica,sans-Serif" font-size="11.00">published_by</text>
 <polygon fill="none" stroke="black" points="1229,-1790.21 1229,-1808.21 1461,-1808.21 1461,-1790.21 1229,-1790.21"/>
 <text text-anchor="start" x="1232" y="-1796.41" font-family="Helvetica,sans-Serif" font-size="11.00">...</text>
 <polygon fill="#ffffff" stroke="transparent" points="1229,-1772.21 1229,-1790.21 1461,-1790.21 1461,-1772.21 1229,-1772.21"/>

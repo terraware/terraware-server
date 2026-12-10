@@ -64,10 +64,40 @@
 </a>
 </g>
 </g>
-<!-- facilities -->
+<!-- organizations -->
 <g id="node3" class="node">
+<title>organizations</title>
+<g id="a_node3"><a xlink:href="../../tables/organizations.html" xlink:title="organizations" target="_top">
+<polygon fill="#ffffff" stroke="transparent" points="22,-194 22,-296 230,-296 230,-194 22,-194"/>
+<polygon fill="#f5f5f5" stroke="transparent" points="22,-274 22,-296 230,-296 230,-274 22,-274"/>
+<polygon fill="none" stroke="black" points="22,-274 22,-296 230,-296 230,-274 22,-274"/>
+<text text-anchor="start" x="27" y="-283.2" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="11.00">organizations</text>
+<text text-anchor="start" x="188" y="-282.2" font-family="Helvetica,sans-Serif" font-size="11.00">[table]</text>
+<polygon fill="none" stroke="black" points="22,-252 22,-274 230,-274 230,-252 22,-252"/>
+<image xlink:href="../../images/primaryKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="27" y="-269"/>
+<text text-anchor="start" x="42" y="-260.2" font-family="Helvetica,sans-Serif" font-size="11.00">id</text>
+<polygon fill="#ffffff" stroke="transparent" points="22,-230 22,-252 230,-252 230,-230 22,-230"/>
+<polygon fill="none" stroke="black" points="22,-230 22,-252 230,-252 230,-230 22,-230"/>
+<text text-anchor="start" x="42" y="-238.2" font-family="Helvetica,sans-Serif" font-size="11.00">botanical_country_code</text>
+<polygon fill="none" stroke="black" points="22,-212 22,-230 230,-230 230,-212 22,-212"/>
+<text text-anchor="start" x="25" y="-218.2" font-family="Helvetica,sans-Serif" font-size="11.00">...</text>
+<polygon fill="#ffffff" stroke="transparent" points="22,-194 22,-212 230,-212 230,-194 22,-194"/>
+<polygon fill="none" stroke="black" points="22,-194 22,-212 230,-212 230,-194 22,-194"/>
+<polygon fill="#ffffff" stroke="transparent" points="23,-195 23,-211 88,-211 88,-195 23,-195"/>
+<text text-anchor="start" x="25" y="-200.2" font-family="Helvetica,sans-Serif" font-size="11.00"> &#160;</text>
+<polygon fill="#ffffff" stroke="transparent" points="88,-195 88,-211 153,-211 153,-195 88,-195"/>
+<text text-anchor="start" x="116.5" y="-200.2" font-family="Helvetica,sans-Serif" font-size="11.00"> &#160;</text>
+<polygon fill="#ffffff" stroke="transparent" points="153,-195 153,-211 229,-211 229,-195 153,-195"/>
+<text text-anchor="start" x="207" y="-200.2" font-family="Helvetica,sans-Serif" font-size="11.00">6 &gt;</text>
+<polygon fill="black" stroke="black" points="88,-195 88,-211 88,-211 88,-195 88,-195"/>
+<polygon fill="black" stroke="black" points="153,-195 153,-211 153,-211 153,-195 153,-195"/>
+</a>
+</g>
+</g>
+<!-- facilities -->
+<g id="node4" class="node">
 <title>facilities</title>
-<g id="a_node3"><a xlink:href="../../tables/facilities.html" xlink:title="facilities" target="_top">
+<g id="a_node4"><a xlink:href="../../tables/facilities.html" xlink:title="facilities" target="_top">
 <polygon fill="#ffffff" stroke="transparent" points="333,-468 333,-680 524,-680 524,-468 333,-468"/>
 <polygon fill="#f5f5f5" stroke="transparent" points="333.5,-658 333.5,-680 524.5,-680 524.5,-658 333.5,-658"/>
 <polygon fill="none" stroke="black" points="333.5,-658 333.5,-680 524.5,-680 524.5,-658 333.5,-658"/>
@@ -116,36 +146,6 @@
 <path fill="none" stroke="black" d="M318.04,-581C290.41,-581 278.57,-581 245,-581"/>
 <polygon fill="black" stroke="black" points="324.5,-581 332.5,-584.6 328.5,-581 332.5,-581 332.5,-581 332.5,-581 328.5,-581 332.5,-577.4 324.5,-581 324.5,-581"/>
 <ellipse fill="none" stroke="black" cx="321.3" cy="-581" rx="3.2" ry="3.2"/>
-</g>
-<!-- organizations -->
-<g id="node4" class="node">
-<title>organizations</title>
-<g id="a_node4"><a xlink:href="../../tables/organizations.html" xlink:title="organizations" target="_top">
-<polygon fill="#ffffff" stroke="transparent" points="22,-194 22,-296 230,-296 230,-194 22,-194"/>
-<polygon fill="#f5f5f5" stroke="transparent" points="22,-274 22,-296 230,-296 230,-274 22,-274"/>
-<polygon fill="none" stroke="black" points="22,-274 22,-296 230,-296 230,-274 22,-274"/>
-<text text-anchor="start" x="27" y="-283.2" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="11.00">organizations</text>
-<text text-anchor="start" x="188" y="-282.2" font-family="Helvetica,sans-Serif" font-size="11.00">[table]</text>
-<polygon fill="none" stroke="black" points="22,-252 22,-274 230,-274 230,-252 22,-252"/>
-<image xlink:href="../../images/primaryKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="27" y="-269"/>
-<text text-anchor="start" x="42" y="-260.2" font-family="Helvetica,sans-Serif" font-size="11.00">id</text>
-<polygon fill="#ffffff" stroke="transparent" points="22,-230 22,-252 230,-252 230,-230 22,-230"/>
-<polygon fill="none" stroke="black" points="22,-230 22,-252 230,-252 230,-230 22,-230"/>
-<text text-anchor="start" x="42" y="-238.2" font-family="Helvetica,sans-Serif" font-size="11.00">botanical_country_code</text>
-<polygon fill="none" stroke="black" points="22,-212 22,-230 230,-230 230,-212 22,-212"/>
-<text text-anchor="start" x="25" y="-218.2" font-family="Helvetica,sans-Serif" font-size="11.00">...</text>
-<polygon fill="#ffffff" stroke="transparent" points="22,-194 22,-212 230,-212 230,-194 22,-194"/>
-<polygon fill="none" stroke="black" points="22,-194 22,-212 230,-212 230,-194 22,-194"/>
-<polygon fill="#ffffff" stroke="transparent" points="23,-195 23,-211 88,-211 88,-195 23,-195"/>
-<text text-anchor="start" x="25" y="-200.2" font-family="Helvetica,sans-Serif" font-size="11.00"> &#160;</text>
-<polygon fill="#ffffff" stroke="transparent" points="88,-195 88,-211 153,-211 153,-195 88,-195"/>
-<text text-anchor="start" x="116.5" y="-200.2" font-family="Helvetica,sans-Serif" font-size="11.00"> &#160;</text>
-<polygon fill="#ffffff" stroke="transparent" points="153,-195 153,-211 229,-211 229,-195 153,-195"/>
-<text text-anchor="start" x="207" y="-200.2" font-family="Helvetica,sans-Serif" font-size="11.00">6 &gt;</text>
-<polygon fill="black" stroke="black" points="88,-195 88,-211 88,-211 88,-195 88,-195"/>
-<polygon fill="black" stroke="black" points="153,-195 153,-211 153,-211 153,-195 153,-195"/>
-</a>
-</g>
 </g>
 <!-- facilities&#45;&gt;organizations -->
 <g id="edge13" class="edge">
@@ -494,19 +494,19 @@
 </a>
 </g>
 </g>
-<!-- nursery.batches&#45;&gt;facilities -->
-<g id="edge2" class="edge">
-<title>nursery.batches:w&#45;&gt;facilities:e</title>
-<path fill="none" stroke="black" d="M621.93,-304.14C561.14,-343.29 601.21,-647 525.5,-647"/>
-<polygon fill="black" stroke="black" points="628.33,-302.26 637.02,-303.45 632.16,-301.13 636,-300 636,-300 636,-300 632.16,-301.13 634.98,-296.55 628.33,-302.26 628.33,-302.26"/>
-<ellipse fill="none" stroke="black" cx="625.26" cy="-303.16" rx="3.2" ry="3.2"/>
-</g>
 <!-- nursery.batches&#45;&gt;organizations -->
 <g id="edge3" class="edge">
 <title>nursery.batches:w&#45;&gt;organizations:e</title>
 <path fill="none" stroke="black" d="M621.43,-320.25C566.84,-305.16 633.06,-196.31 572,-154 519.58,-117.67 339.19,-120.37 285,-154 239.06,-182.51 285.06,-263 231,-263"/>
 <polygon fill="black" stroke="black" points="628.06,-321.05 635.57,-325.57 632.03,-321.52 636,-322 636,-322 636,-322 632.03,-321.52 636.43,-318.43 628.06,-321.05 628.06,-321.05"/>
 <ellipse fill="none" stroke="black" cx="624.88" cy="-320.67" rx="3.2" ry="3.2"/>
+</g>
+<!-- nursery.batches&#45;&gt;facilities -->
+<g id="edge2" class="edge">
+<title>nursery.batches:w&#45;&gt;facilities:e</title>
+<path fill="none" stroke="black" d="M621.93,-304.14C561.14,-343.29 601.21,-647 525.5,-647"/>
+<polygon fill="black" stroke="black" points="628.33,-302.26 637.02,-303.45 632.16,-301.13 636,-300 636,-300 636,-300 632.16,-301.13 634.98,-296.55 628.33,-302.26 628.33,-302.26"/>
+<ellipse fill="none" stroke="black" cx="625.26" cy="-303.16" rx="3.2" ry="3.2"/>
 </g>
 <!-- seedbank.accession_collectors -->
 <g id="node13" class="node">
@@ -678,10 +678,44 @@
 <polygon fill="black" stroke="black" points="620.08,-547.12 628.5,-549.56 624.04,-546.56 628,-546 628,-546 628,-546 624.04,-546.56 627.5,-542.44 620.08,-547.12 620.08,-547.12"/>
 <ellipse fill="none" stroke="black" cx="616.91" cy="-547.56" rx="3.2" ry="3.2"/>
 </g>
-<!-- nursery.withdrawals -->
+<!-- tracking.planting_sites -->
 <g id="node18" class="node">
+<title>tracking.planting_sites</title>
+<g id="a_node18"><a xlink:href="../../../tracking/tables/planting_sites.html" xlink:title="tracking.planting_sites" target="_top">
+<polygon fill="#ffffff" stroke="transparent" points="293.5,-165 293.5,-245 563.5,-245 563.5,-165 293.5,-165"/>
+<polygon fill="#f5f5f5" stroke="transparent" points="293.5,-223 293.5,-245 563.5,-245 563.5,-223 293.5,-223"/>
+<polygon fill="none" stroke="black" points="293.5,-223 293.5,-245 563.5,-245 563.5,-223 293.5,-223"/>
+<text text-anchor="start" x="298.5" y="-232.2" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="11.00">tracking.planting_sites</text>
+<text text-anchor="start" x="521.5" y="-231.2" font-family="Helvetica,sans-Serif" font-size="11.00">[table]</text>
+<polygon fill="none" stroke="black" points="293.5,-201 293.5,-223 563.5,-223 563.5,-201 293.5,-201"/>
+<image xlink:href="../../images/foreignKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="298.5" y="-218"/>
+<text text-anchor="start" x="313.5" y="-209.2" font-family="Helvetica,sans-Serif" font-size="11.00">organization_id</text>
+<polygon fill="none" stroke="black" points="293.5,-183 293.5,-201 563.5,-201 563.5,-183 293.5,-183"/>
+<text text-anchor="start" x="296.5" y="-189.2" font-family="Helvetica,sans-Serif" font-size="11.00">...</text>
+<polygon fill="#ffffff" stroke="transparent" points="293.5,-165 293.5,-183 563.5,-183 563.5,-165 293.5,-165"/>
+<polygon fill="none" stroke="black" points="293.5,-165 293.5,-183 563.5,-183 563.5,-165 293.5,-165"/>
+<polygon fill="#ffffff" stroke="transparent" points="294.5,-166 294.5,-182 382.5,-182 382.5,-166 294.5,-166"/>
+<text text-anchor="start" x="296.5" y="-171.2" font-family="Helvetica,sans-Serif" font-size="11.00">&lt; 1</text>
+<polygon fill="#ffffff" stroke="transparent" points="382.5,-166 382.5,-182 487.5,-182 487.5,-166 382.5,-166"/>
+<text text-anchor="start" x="416.5" y="-171.2" font-family="Helvetica,sans-Serif" font-size="11.00">0 rows</text>
+<polygon fill="#ffffff" stroke="transparent" points="487.5,-166 487.5,-182 562.5,-182 562.5,-166 487.5,-166"/>
+<text text-anchor="start" x="552.5" y="-171.2" font-family="Helvetica,sans-Serif" font-size="11.00"> &#160;</text>
+<polygon fill="black" stroke="black" points="382.5,-166 382.5,-182 382.5,-182 382.5,-166 382.5,-166"/>
+<polygon fill="black" stroke="black" points="487.5,-166 487.5,-182 487.5,-182 487.5,-166 487.5,-166"/>
+</a>
+</g>
+</g>
+<!-- tracking.planting_sites&#45;&gt;organizations -->
+<g id="edge21" class="edge">
+<title>tracking.planting_sites:w&#45;&gt;organizations:e</title>
+<path fill="none" stroke="black" d="M278.26,-215.67C258.9,-227.36 260.68,-263 231,-263"/>
+<polygon fill="black" stroke="black" points="284.75,-214 293.4,-215.49 288.63,-213 292.5,-212 292.5,-212 292.5,-212 288.63,-213 291.6,-208.51 284.75,-214 284.75,-214"/>
+<ellipse fill="none" stroke="black" cx="281.65" cy="-214.79" rx="3.2" ry="3.2"/>
+</g>
+<!-- nursery.withdrawals -->
+<g id="node19" class="node">
 <title>nursery.withdrawals</title>
-<g id="a_node18"><a xlink:href="../../../nursery/tables/withdrawals.html" xlink:title="nursery.withdrawals" target="_top">
+<g id="a_node19"><a xlink:href="../../../nursery/tables/withdrawals.html" xlink:title="nursery.withdrawals" target="_top">
 <polygon fill="#ffffff" stroke="transparent" points="613,-376 613,-478 899,-478 899,-376 613,-376"/>
 <polygon fill="#f5f5f5" stroke="transparent" points="613,-456 613,-478 899,-478 899,-456 613,-456"/>
 <polygon fill="none" stroke="black" points="613,-456 613,-478 899,-478 899,-456 613,-456"/>
@@ -721,40 +755,6 @@
 <path fill="none" stroke="black" d="M597.32,-446.87C526,-467.23 617.63,-647 525.5,-647"/>
 <polygon fill="black" stroke="black" points="604.06,-446.01 612.46,-448.57 608.03,-445.51 612,-445 612,-445 612,-445 608.03,-445.51 611.54,-441.43 604.06,-446.01 604.06,-446.01"/>
 <ellipse fill="none" stroke="black" cx="600.89" cy="-446.42" rx="3.2" ry="3.2"/>
-</g>
-<!-- tracking.planting_sites -->
-<g id="node19" class="node">
-<title>tracking.planting_sites</title>
-<g id="a_node19"><a xlink:href="../../../tracking/tables/planting_sites.html" xlink:title="tracking.planting_sites" target="_top">
-<polygon fill="#ffffff" stroke="transparent" points="293.5,-165 293.5,-245 563.5,-245 563.5,-165 293.5,-165"/>
-<polygon fill="#f5f5f5" stroke="transparent" points="293.5,-223 293.5,-245 563.5,-245 563.5,-223 293.5,-223"/>
-<polygon fill="none" stroke="black" points="293.5,-223 293.5,-245 563.5,-245 563.5,-223 293.5,-223"/>
-<text text-anchor="start" x="298.5" y="-232.2" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="11.00">tracking.planting_sites</text>
-<text text-anchor="start" x="521.5" y="-231.2" font-family="Helvetica,sans-Serif" font-size="11.00">[table]</text>
-<polygon fill="none" stroke="black" points="293.5,-201 293.5,-223 563.5,-223 563.5,-201 293.5,-201"/>
-<image xlink:href="../../images/foreignKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="298.5" y="-218"/>
-<text text-anchor="start" x="313.5" y="-209.2" font-family="Helvetica,sans-Serif" font-size="11.00">organization_id</text>
-<polygon fill="none" stroke="black" points="293.5,-183 293.5,-201 563.5,-201 563.5,-183 293.5,-183"/>
-<text text-anchor="start" x="296.5" y="-189.2" font-family="Helvetica,sans-Serif" font-size="11.00">...</text>
-<polygon fill="#ffffff" stroke="transparent" points="293.5,-165 293.5,-183 563.5,-183 563.5,-165 293.5,-165"/>
-<polygon fill="none" stroke="black" points="293.5,-165 293.5,-183 563.5,-183 563.5,-165 293.5,-165"/>
-<polygon fill="#ffffff" stroke="transparent" points="294.5,-166 294.5,-182 382.5,-182 382.5,-166 294.5,-166"/>
-<text text-anchor="start" x="296.5" y="-171.2" font-family="Helvetica,sans-Serif" font-size="11.00">&lt; 1</text>
-<polygon fill="#ffffff" stroke="transparent" points="382.5,-166 382.5,-182 487.5,-182 487.5,-166 382.5,-166"/>
-<text text-anchor="start" x="416.5" y="-171.2" font-family="Helvetica,sans-Serif" font-size="11.00">0 rows</text>
-<polygon fill="#ffffff" stroke="transparent" points="487.5,-166 487.5,-182 562.5,-182 562.5,-166 487.5,-166"/>
-<text text-anchor="start" x="552.5" y="-171.2" font-family="Helvetica,sans-Serif" font-size="11.00"> &#160;</text>
-<polygon fill="black" stroke="black" points="382.5,-166 382.5,-182 382.5,-182 382.5,-166 382.5,-166"/>
-<polygon fill="black" stroke="black" points="487.5,-166 487.5,-182 487.5,-182 487.5,-166 487.5,-166"/>
-</a>
-</g>
-</g>
-<!-- tracking.planting_sites&#45;&gt;organizations -->
-<g id="edge21" class="edge">
-<title>tracking.planting_sites:w&#45;&gt;organizations:e</title>
-<path fill="none" stroke="black" d="M278.26,-215.67C258.9,-227.36 260.68,-263 231,-263"/>
-<polygon fill="black" stroke="black" points="284.75,-214 293.4,-215.49 288.63,-213 292.5,-212 292.5,-212 292.5,-212 288.63,-213 291.6,-208.51 284.75,-214 284.75,-214"/>
-<ellipse fill="none" stroke="black" cx="281.65" cy="-214.79" rx="3.2" ry="3.2"/>
 </g>
 </g>
 </svg>

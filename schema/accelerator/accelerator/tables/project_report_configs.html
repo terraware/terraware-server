@@ -3,7 +3,7 @@
     <head>
         <meta charset="utf-8">
         <meta http-equiv="X-UA-Compatible" content="IE=edge">
-        <title>project_report_configs - terraware_e3cafc17_81d7dd035258.accelerator</title>
+        <title>project_report_configs - terraware_85315731_212445d324a0.accelerator</title>
         <!-- Tell the browser to be responsive to screen width -->
         <meta content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" name="viewport">
         <link rel="icon" type="image/png" sizes="16x16" href="../favicon.png">
@@ -46,7 +46,7 @@
                 <nav class="navbar navbar-static-top">
                     <div class="container">
                         <div class="navbar-header">
-                            <a href="../../index.html" class="navbar-brand"><b>terraware_e3cafc17_81d7dd035258</b></a><span class="navbar-brand" style="padding-left: 0">.accelerator</span>
+                            <a href="../../index.html" class="navbar-brand"><b>terraware_85315731_212445d324a0</b></a><span class="navbar-brand" style="padding-left: 0">.accelerator</span>
                             <button type="button" class="navbar-toggle collapsed" data-toggle="collapse" data-target="#navbar-collapse"><i class="fa fa-bars"></i></button>
                         </div>
 
@@ -84,7 +84,7 @@
                             </div>
                         </div><!-- /.box-header -->
                         <div class="box-body clearfix">
-                            <p>Configurations for accelerator project reports, including reporting dates and reporting frequencies.</p>
+                            <p>Configurations for accelerator project reports, including reporting dates and target planning methods.</p>
                         </div><!-- /.box-body -->
                     </div>
                 </section>
@@ -191,7 +191,7 @@
                                     <td><span id="reporting_end_date">reporting_end_date</span></td>
                                     <td>date</td>
                                     <td>13</td>
-                                    <td title=''></td>
+                                    <td title='nullable'>√</td>
                                     <td title=''></td>
                                     <td>null</td>
                                     <td>
@@ -200,6 +200,28 @@
                                     </td>
                                     <td>
                                         <table border='0' cellspacing='0' cellpadding='0'>
+                                        </table>
+                                    </td>
+                                    <td></td>
+                                </tr>
+                                <tr>
+                                    <td class='foreignKey' title='Foreign Key'><i class='icon ion-key iconkey' style='padding-left: 5px;'></i><span id="target_planning_method_id">target_planning_method_id</span></td>
+                                    <td>int4</td>
+                                    <td>10</td>
+                                    <td title=''></td>
+                                    <td title=''></td>
+                                    <td>1</td>
+                                    <td>
+                                        <table border='0' cellspacing='0' cellpadding='0'>
+                                        </table>
+                                    </td>
+                                    <td>
+                                        <table border='0' cellspacing='0' cellpadding='0'>
+                                            <tr>
+                                                <td title="project_report_configs.target_planning_method_id references report_target_planning_methods.id via project_report_configs_target_planning_method_id_fkey"><a href='report_target_planning_methods.html'>report_target_planning_methods</a><span class='relatedKey'>.id</span></td>
+                                                <td class="constraint detail">project_report_configs_target_planning_method_id_fkey</td>
+                                                <td class="constraint detail"><span title='Restrict delete:&#10;Parent cannot be deleted if children exist'>R</span></td>
+                                            </tr>
                                         </table>
                                     </td>
                                     <td></td>
@@ -280,6 +302,10 @@
                                 </tr>
                                 </thead>
                                 <tbody>
+                                <tr>
+                                    <td>project_report_configs_check1</td>
+                                    <td>((target_planning_method_id &lt;&gt; 1) OR (reporting_end_date IS NOT NULL))</td>
+                                </tr>
                                 <tr>
                                     <td>project_report_configs_check</td>
                                     <td>(reporting_end_date &gt; reporting_start_date)</td>

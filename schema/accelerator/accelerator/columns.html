@@ -3,7 +3,7 @@
     <head>
         <meta charset="utf-8">
         <meta http-equiv="X-UA-Compatible" content="IE=edge">
-        <title>terraware_e3cafc17_81d7dd035258.accelerator</title>
+        <title>terraware_85315731_212445d324a0.accelerator</title>
         <!-- Tell the browser to be responsive to screen width -->
         <meta content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" name="viewport">
         <link rel="icon" type="image/png" sizes="16x16" href="favicon.png">
@@ -46,7 +46,7 @@
                 <nav class="navbar navbar-static-top">
                     <div class="container">
                         <div class="navbar-header">
-                            <a href="../index.html" class="navbar-brand"><b>terraware_e3cafc17_81d7dd035258</b></a><span class="navbar-brand" style="padding-left: 0">.accelerator</span>
+                            <a href="../index.html" class="navbar-brand"><b>terraware_85315731_212445d324a0</b></a><span class="navbar-brand" style="padding-left: 0">.accelerator</span>
                             <button type="button" class="navbar-toggle collapsed" data-toggle="collapse" data-target="#navbar-collapse"><i class="fa fa-bars"></i></button>
                         </div>
 
@@ -3815,9 +3815,23 @@
         "name": "reporting_end_date",
         "type": "date",
         "length": 13,
-        "nullable": "",
+        "nullable": "√",
         "autoUpdated": "",
         "defaultValue": "null",
+        "comments": ""
+    },
+    {
+        "tableName": "project_report_configs",
+        "tableFileName": "project_report_configs",
+        "tableType": "Table",
+        "keyClass": "foreignKey",
+        "keyTitle": "Foreign Key",
+        "name": "<i class='icon ion-key iconkey' style='padding-left: 5px;'></i>target_planning_method_id",
+        "type": "int4",
+        "length": 10,
+        "nullable": "",
+        "autoUpdated": "",
+        "defaultValue": "1",
         "comments": ""
     },
     {
@@ -4929,6 +4943,34 @@
     {
         "tableName": "report_statuses",
         "tableFileName": "report_statuses",
+        "tableType": "Table",
+        "keyClass": "indexedColumn",
+        "keyTitle": "Indexed",
+        "name": "<i class='fa fa-sitemap fa-rotate-120' style='padding-right: 5px;'></i>name",
+        "type": "text",
+        "length": 2147483647,
+        "nullable": "",
+        "autoUpdated": "",
+        "defaultValue": "null",
+        "comments": ""
+    },
+    {
+        "tableName": "report_target_planning_methods",
+        "tableFileName": "report_target_planning_methods",
+        "tableType": "Table",
+        "keyClass": "primaryKey",
+        "keyTitle": "Primary Key",
+        "name": "<i class='icon ion-key iconkey' style='padding-left: 5px;'></i>id",
+        "type": "int4",
+        "length": 10,
+        "nullable": "",
+        "autoUpdated": "",
+        "defaultValue": "null",
+        "comments": ""
+    },
+    {
+        "tableName": "report_target_planning_methods",
+        "tableFileName": "report_target_planning_methods",
         "tableType": "Table",
         "keyClass": "indexedColumn",
         "keyTitle": "Indexed",

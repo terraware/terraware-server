@@ -3,7 +3,7 @@
     <head>
         <meta charset="utf-8">
         <meta http-equiv="X-UA-Compatible" content="IE=edge">
-        <title>observation_stratum_results - terraware_e3cafc17_81d7dd035258.tracking</title>
+        <title>observation_stratum_results - terraware_85315731_212445d324a0.tracking</title>
         <!-- Tell the browser to be responsive to screen width -->
         <meta content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" name="viewport">
         <link rel="icon" type="image/png" sizes="16x16" href="../favicon.png">
@@ -46,7 +46,7 @@
                 <nav class="navbar navbar-static-top">
                     <div class="container">
                         <div class="navbar-header">
-                            <a href="../../index.html" class="navbar-brand"><b>terraware_e3cafc17_81d7dd035258</b></a><span class="navbar-brand" style="padding-left: 0">.tracking</span>
+                            <a href="../../index.html" class="navbar-brand"><b>terraware_85315731_212445d324a0</b></a><span class="navbar-brand" style="padding-left: 0">.tracking</span>
                             <button type="button" class="navbar-toggle collapsed" data-toggle="collapse" data-target="#navbar-collapse"><i class="fa fa-bars"></i></button>
                         </div>
 
@@ -373,6 +373,261 @@
                                         </table>
                                     </td>
                                     <td><p>If true, this row and the species totals for the same observation and scope are stale and will be rebuilt by the observation results recalculation job. Existing values are the last computed ones.</p></td>
+                                </tr>
+                                <tr>
+                                    <td><span id="num_plots_observed">num_plots_observed</span></td>
+                                    <td>int4</td>
+                                    <td>10</td>
+                                    <td title='nullable'>√</td>
+                                    <td title=''></td>
+                                    <td>null</td>
+                                    <td>
+                                        <table border='0' cellspacing='0' cellpadding='0'>
+                                        </table>
+                                    </td>
+                                    <td>
+                                        <table border='0' cellspacing='0' cellpadding='0'>
+                                        </table>
+                                    </td>
+                                    <td><p>Number of the stratum&rsquo;s plots that were observed (completed) in the observation. Only set for non-ad-hoc biomass observations once the observation is completed or ended.</p></td>
+                                </tr>
+                                <tr>
+                                    <td><span id="num_trees">num_trees</span></td>
+                                    <td>int4</td>
+                                    <td>10</td>
+                                    <td title='nullable'>√</td>
+                                    <td title=''></td>
+                                    <td>null</td>
+                                    <td>
+                                        <table border='0' cellspacing='0' cellpadding='0'>
+                                        </table>
+                                    </td>
+                                    <td>
+                                        <table border='0' cellspacing='0' cellpadding='0'>
+                                        </table>
+                                    </td>
+                                    <td><p>Number of live trees in the stratum&rsquo;s observed plots. A multi-trunk tree counts as one tree if any of its trunks is live. Only set for non-ad-hoc biomass observations once the observation is completed or ended.</p></td>
+                                </tr>
+                                <tr>
+                                    <td><span id="num_shrubs">num_shrubs</span></td>
+                                    <td>int4</td>
+                                    <td>10</td>
+                                    <td title='nullable'>√</td>
+                                    <td title=''></td>
+                                    <td>null</td>
+                                    <td>
+                                        <table border='0' cellspacing='0' cellpadding='0'>
+                                        </table>
+                                    </td>
+                                    <td>
+                                        <table border='0' cellspacing='0' cellpadding='0'>
+                                        </table>
+                                    </td>
+                                    <td><p>Number of live shrubs in the stratum&rsquo;s observed plots. Only set for non-ad-hoc biomass observations once the observation is completed or ended.</p></td>
+                                </tr>
+                                <tr>
+                                    <td><span id="num_tree_species">num_tree_species</span></td>
+                                    <td>int4</td>
+                                    <td>10</td>
+                                    <td title='nullable'>√</td>
+                                    <td title=''></td>
+                                    <td>null</td>
+                                    <td>
+                                        <table border='0' cellspacing='0' cellpadding='0'>
+                                        </table>
+                                    </td>
+                                    <td>
+                                        <table border='0' cellspacing='0' cellpadding='0'>
+                                        </table>
+                                    </td>
+                                    <td><p>Number of distinct biomass species among the live trees in the stratum&rsquo;s observed plots. Only set for non-ad-hoc biomass observations once the observation is completed or ended.</p></td>
+                                </tr>
+                                <tr>
+                                    <td><span id="num_shrub_species">num_shrub_species</span></td>
+                                    <td>int4</td>
+                                    <td>10</td>
+                                    <td title='nullable'>√</td>
+                                    <td title=''></td>
+                                    <td>null</td>
+                                    <td>
+                                        <table border='0' cellspacing='0' cellpadding='0'>
+                                        </table>
+                                    </td>
+                                    <td>
+                                        <table border='0' cellspacing='0' cellpadding='0'>
+                                        </table>
+                                    </td>
+                                    <td><p>Number of distinct biomass species among the live shrubs in the stratum&rsquo;s observed plots. Only set for non-ad-hoc biomass observations once the observation is completed or ended.</p></td>
+                                </tr>
+                                <tr>
+                                    <td><span id="num_large_trees">num_large_trees</span></td>
+                                    <td>int4</td>
+                                    <td>10</td>
+                                    <td title='nullable'>√</td>
+                                    <td title=''></td>
+                                    <td>null</td>
+                                    <td>
+                                        <table border='0' cellspacing='0' cellpadding='0'>
+                                        </table>
+                                    </td>
+                                    <td>
+                                        <table border='0' cellspacing='0' cellpadding='0'>
+                                        </table>
+                                    </td>
+                                    <td><p>Number of live trees in the stratum&rsquo;s observed plots with diameter at breast height of at least 70 cm. A multi-trunk tree counts as one large tree if any of its live trunks has diameter at breast height of at least 70 cm. Only set for non-ad-hoc biomass observations once the observation is completed or ended.</p></td>
+                                </tr>
+                                <tr>
+                                    <td><span id="trees_per_hectare">trees_per_hectare</span></td>
+                                    <td>numeric</td>
+                                    <td>0</td>
+                                    <td title='nullable'>√</td>
+                                    <td title=''></td>
+                                    <td>null</td>
+                                    <td>
+                                        <table border='0' cellspacing='0' cellpadding='0'>
+                                        </table>
+                                    </td>
+                                    <td>
+                                        <table border='0' cellspacing='0' cellpadding='0'>
+                                        </table>
+                                    </td>
+                                    <td><p>Mean of the observed plots&rsquo; trees per hectare values, including plots with zero, rounded to 1 decimal place. A multi-trunk tree counts as one tree if any of its trunks is live. Only set for non-ad-hoc biomass observations once the observation is completed or ended.</p></td>
+                                </tr>
+                                <tr>
+                                    <td><span id="shrubs_per_hectare">shrubs_per_hectare</span></td>
+                                    <td>numeric</td>
+                                    <td>0</td>
+                                    <td title='nullable'>√</td>
+                                    <td title=''></td>
+                                    <td>null</td>
+                                    <td>
+                                        <table border='0' cellspacing='0' cellpadding='0'>
+                                        </table>
+                                    </td>
+                                    <td>
+                                        <table border='0' cellspacing='0' cellpadding='0'>
+                                        </table>
+                                    </td>
+                                    <td><p>Mean of the observed plots&rsquo; shrubs per hectare values, including plots with zero, rounded to 1 decimal place. Only set for non-ad-hoc biomass observations once the observation is completed or ended.</p></td>
+                                </tr>
+                                <tr>
+                                    <td><span id="min_tree_height_m">min_tree_height_m</span></td>
+                                    <td>numeric</td>
+                                    <td>0</td>
+                                    <td title='nullable'>√</td>
+                                    <td title=''></td>
+                                    <td>null</td>
+                                    <td>
+                                        <table border='0' cellspacing='0' cellpadding='0'>
+                                        </table>
+                                    </td>
+                                    <td>
+                                        <table border='0' cellspacing='0' cellpadding='0'>
+                                        </table>
+                                    </td>
+                                    <td><p>Minimum height in meters of a live tree in the stratum&rsquo;s observed plots, rounded to 1 decimal place. Only set for non-ad-hoc biomass observations once the observation is completed or ended.</p></td>
+                                </tr>
+                                <tr>
+                                    <td><span id="max_tree_height_m">max_tree_height_m</span></td>
+                                    <td>numeric</td>
+                                    <td>0</td>
+                                    <td title='nullable'>√</td>
+                                    <td title=''></td>
+                                    <td>null</td>
+                                    <td>
+                                        <table border='0' cellspacing='0' cellpadding='0'>
+                                        </table>
+                                    </td>
+                                    <td>
+                                        <table border='0' cellspacing='0' cellpadding='0'>
+                                        </table>
+                                    </td>
+                                    <td><p>Maximum height in meters of a live tree in the stratum&rsquo;s observed plots, rounded to 1 decimal place. Only set for non-ad-hoc biomass observations once the observation is completed or ended.</p></td>
+                                </tr>
+                                <tr>
+                                    <td><span id="mean_tree_height_m">mean_tree_height_m</span></td>
+                                    <td>numeric</td>
+                                    <td>0</td>
+                                    <td title='nullable'>√</td>
+                                    <td title=''></td>
+                                    <td>null</td>
+                                    <td>
+                                        <table border='0' cellspacing='0' cellpadding='0'>
+                                        </table>
+                                    </td>
+                                    <td>
+                                        <table border='0' cellspacing='0' cellpadding='0'>
+                                        </table>
+                                    </td>
+                                    <td><p>Mean of the observed plots&rsquo; mean tree heights in meters, skipping plots with no measured live trees, rounded to 1 decimal place. Only set for non-ad-hoc biomass observations once the observation is completed or ended.</p></td>
+                                </tr>
+                                <tr>
+                                    <td><span id="min_tree_dbh_cm">min_tree_dbh_cm</span></td>
+                                    <td>numeric</td>
+                                    <td>0</td>
+                                    <td title='nullable'>√</td>
+                                    <td title=''></td>
+                                    <td>null</td>
+                                    <td>
+                                        <table border='0' cellspacing='0' cellpadding='0'>
+                                        </table>
+                                    </td>
+                                    <td>
+                                        <table border='0' cellspacing='0' cellpadding='0'>
+                                        </table>
+                                    </td>
+                                    <td><p>Minimum diameter at breast height in centimeters of a live tree in the stratum&rsquo;s observed plots, rounded to 1 decimal place. Only set for non-ad-hoc biomass observations once the observation is completed or ended.</p></td>
+                                </tr>
+                                <tr>
+                                    <td><span id="max_tree_dbh_cm">max_tree_dbh_cm</span></td>
+                                    <td>numeric</td>
+                                    <td>0</td>
+                                    <td title='nullable'>√</td>
+                                    <td title=''></td>
+                                    <td>null</td>
+                                    <td>
+                                        <table border='0' cellspacing='0' cellpadding='0'>
+                                        </table>
+                                    </td>
+                                    <td>
+                                        <table border='0' cellspacing='0' cellpadding='0'>
+                                        </table>
+                                    </td>
+                                    <td><p>Maximum diameter at breast height in centimeters of a live tree in the stratum&rsquo;s observed plots, rounded to 1 decimal place. Only set for non-ad-hoc biomass observations once the observation is completed or ended.</p></td>
+                                </tr>
+                                <tr>
+                                    <td><span id="mean_tree_dbh_cm">mean_tree_dbh_cm</span></td>
+                                    <td>numeric</td>
+                                    <td>0</td>
+                                    <td title='nullable'>√</td>
+                                    <td title=''></td>
+                                    <td>null</td>
+                                    <td>
+                                        <table border='0' cellspacing='0' cellpadding='0'>
+                                        </table>
+                                    </td>
+                                    <td>
+                                        <table border='0' cellspacing='0' cellpadding='0'>
+                                        </table>
+                                    </td>
+                                    <td><p>Mean of the observed plots&rsquo; mean tree diameters at breast height in centimeters, skipping plots with no measured live trees, rounded to 1 decimal place. Only set for non-ad-hoc biomass observations once the observation is completed or ended.</p></td>
+                                </tr>
+                                <tr>
+                                    <td><span id="mean_herbaceous_cover_percent">mean_herbaceous_cover_percent</span></td>
+                                    <td>numeric</td>
+                                    <td>0</td>
+                                    <td title='nullable'>√</td>
+                                    <td title=''></td>
+                                    <td>null</td>
+                                    <td>
+                                        <table border='0' cellspacing='0' cellpadding='0'>
+                                        </table>
+                                    </td>
+                                    <td>
+                                        <table border='0' cellspacing='0' cellpadding='0'>
+                                        </table>
+                                    </td>
+                                    <td><p>Mean of the observed plots&rsquo; herbaceous cover percentages, skipping plots with no recorded herbaceous cover, rounded to 1 decimal place. Only set for non-ad-hoc biomass observations once the observation is completed or ended.</p></td>
                                 </tr>
                                 </tbody>
                             </table>

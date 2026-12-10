@@ -11,6 +11,7 @@ deliverable_types
 internal_interests
 pipelines
 report_quarters
+report_target_planning_methods
 submission_statuses
 vote_options
 activity_statuses
