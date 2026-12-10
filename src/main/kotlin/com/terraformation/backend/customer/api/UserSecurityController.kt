@@ -1,7 +1,9 @@
 package com.terraformation.backend.customer.api
 
+import com.terraformation.backend.api.ApiResponse200
 import com.terraformation.backend.api.ApiResponse400
 import com.terraformation.backend.api.ApiResponse409
+import com.terraformation.backend.api.ApiResponseSimpleSuccess
 import com.terraformation.backend.api.CustomerEndpoint
 import com.terraformation.backend.api.SimpleSuccessResponsePayload
 import com.terraformation.backend.api.SuccessResponsePayload
@@ -30,6 +32,7 @@ class UserSecurityController(
 ) {
   @GetMapping("/api/v1/users/me/security")
   @Operation(summary = "Gets the current user's account security settings.")
+  @ApiResponse200
   fun getMySecurity(authentication: Authentication): GetUserSecurityResponsePayload {
     return GetUserSecurityResponsePayload(
         canChangePassword = userSecurityService.canChangePassword(),
@@ -40,6 +43,7 @@ class UserSecurityController(
 
   @PutMapping(SET_PASSWORD_ENDPOINT)
   @Operation(summary = "Changes the current user's password.")
+  @ApiResponseSimpleSuccess
   @ApiResponse400
   @ApiResponse409("The user must sign in again before changing their password.")
   fun changeMyPassword(
