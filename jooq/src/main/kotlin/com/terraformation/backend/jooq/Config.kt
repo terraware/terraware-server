@@ -701,6 +701,10 @@ val EMBEDDABLES =
             .withTables("seedbank.accession_collectors")
             .withColumns("accession_id", "position"),
         EmbeddableDefinitionType()
+            .withName("accession_status_detail_id")
+            .withTables("seedbank.accession_status_details")
+            .withColumns("accession_id", "accession_state_id"),
+        EmbeddableDefinitionType()
             .withName("auto_calculated_indicator_target_id")
             .withTables("accelerator.auto_calculated_indicator_targets")
             .withColumns("project_id", "auto_calculated_indicator_id"),

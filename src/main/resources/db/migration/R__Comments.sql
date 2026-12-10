@@ -21,6 +21,18 @@ COMMENT ON COLUMN seedbank.accession_state_history.old_state_id IS 'Null if this
 
 COMMENT ON TABLE seedbank.accession_states IS '(Enum) Available states an accession can be in. Each state represents a step in the seed management workflow.';
 
+COMMENT ON TABLE seedbank.accession_status_details IS 'Stored time in each displayed accession status. Used Up and legacy statuses are not displayed.';
+COMMENT ON COLUMN seedbank.accession_status_details.closed_duration_microseconds IS 'Unrounded total elapsed time in finished stretches strictly longer than 15 minutes, including lower-bound time.';
+COMMENT ON COLUMN seedbank.accession_status_details.closed_periods IS 'Number of counted periods in the finished stretches. Counted stretches in this status separated only by dropped stretches form a single period.';
+COMMENT ON COLUMN seedbank.accession_status_details.current_stretch_continues_period IS 'Whether the current stretch, if counted, would extend a closed period rather than start a new one.';
+COMMENT ON COLUMN seedbank.accession_status_details.current_stretch_lower_bound IS 'Whether the current stretch starts at a known time after the accession may have actually entered the status.';
+COMMENT ON COLUMN seedbank.accession_status_details.current_stretch_start_time IS 'Start of the current stretch in this status, or null if there is none. Compute its elapsed time and apply the strictly-more-than-15-minute threshold on read.';
+COMMENT ON COLUMN seedbank.accession_status_details.lower_bound_duration_microseconds IS 'Portion of the closed duration from lower-bound stretches. Subtract it to exclude uncertain time from species averages.';
+COMMENT ON COLUMN seedbank.accession_status_details.lower_bound_periods IS 'Number of closed periods that include a counted lower-bound stretch.';
+
+COMMENT ON TABLE seedbank.accession_time_in_status_calculations IS 'Calculation state for accession time in status. No row means not yet calculated.';
+COMMENT ON COLUMN seedbank.accession_time_in_status_calculations.not_available IS 'True if the accession has legacy or unreplayable history. False means calculated, even if the accession has no displayed statuses.';
+
 COMMENT ON TABLE seedbank.accessions IS 'Information about batches of seeds. An accession is a batch of seeds of the same species collected in the same time and place by the same people.';
 COMMENT ON COLUMN seedbank.accessions.collected_time IS 'Date and time the seeds were collected, stored at midnight UTC when only a date is known.';
 COMMENT ON COLUMN seedbank.accessions.latest_observed_quantity IS 'Most recent remaining quantity as observed by the user.';

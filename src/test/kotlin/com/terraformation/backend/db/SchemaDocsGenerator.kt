@@ -403,6 +403,8 @@ class SchemaDocsGenerator : DatabaseTest() {
                   "accession_quantity_history_types" to setOf(ALL, SEEDBANK),
                   "accession_state_history" to setOf(ALL, SEEDBANK),
                   "accession_states" to setOf(ALL, SEEDBANK),
+                  "accession_status_details" to setOf(ALL, SEEDBANK),
+                  "accession_time_in_status_calculations" to setOf(ALL, SEEDBANK),
                   "accessions" to setOf(ALL, SEEDBANK),
                   "bags" to setOf(ALL, SEEDBANK),
                   "collection_sources" to setOf(ALL, SEEDBANK),
