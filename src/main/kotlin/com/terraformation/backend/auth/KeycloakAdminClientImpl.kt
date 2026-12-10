@@ -1,5 +1,6 @@
 package com.terraformation.backend.auth
 
+import com.fasterxml.jackson.annotation.JsonProperty
 import com.terraformation.backend.config.TerrawareServerConfig
 import com.terraformation.backend.db.KeycloakPasswordRejectedException
 import jakarta.inject.Named
@@ -129,7 +130,9 @@ class KeycloakAdminClientImpl(
     } catch (e: WebClientResponseException.BadRequest) {
       val message =
           try {
-            objectMapper.readValue<KeycloakErrorResponse>(e.responseBodyAsByteArray).errorMessage
+            objectMapper
+                .readValue<KeycloakErrorResponse>(e.responseBodyAsByteArray)
+                .errorDescription
           } catch (e: Exception) {
             null
           }
@@ -227,5 +230,7 @@ class KeycloakAdminClientImpl(
     }
   }
 
-  private data class KeycloakErrorResponse(val errorMessage: String? = null)
+  private data class KeycloakErrorResponse(
+      @JsonProperty("error_description") val errorDescription: String? = null,
+  )
 }
