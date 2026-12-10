@@ -1,7 +1,5 @@
 package com.terraformation.backend.nursery.api
 
-import com.fasterxml.jackson.annotation.JsonAlias
-import com.fasterxml.jackson.annotation.JsonIgnore
 import com.fasterxml.jackson.annotation.JsonInclude
 import com.fasterxml.jackson.annotation.JsonSetter
 import com.fasterxml.jackson.annotation.Nulls
@@ -159,7 +157,7 @@ class BatchesController(
       @PathVariable id: BatchId,
       @RequestBody payload: ChangeBatchStatusRequestPayload,
   ): BatchResponsePayload {
-    batchStore.changeStatuses(id, payload.initialPhase, payload.finalPhase, payload.quantity)
+    batchStore.changeStatuses(id, payload.previousPhase, payload.newPhase, payload.quantity)
 
     return getBatch(id)
   }
@@ -393,9 +391,6 @@ data class BatchPayload(
       treatmentNotes = model.treatmentNotes,
       version = model.version,
   )
-
-  val notReadyQuantity: Int // for backwards compatibility in response payloads
-    get() = activeGrowthQuantity
 }
 
 data class CreateBatchRequestPayload(
@@ -414,10 +409,7 @@ data class CreateBatchRequestPayload(
     val treatmentNotes: String? = null,
     @JsonSetter(nulls = Nulls.FAIL) @Min(0) val germinatingQuantity: Int,
     @Min(0) val hardeningOffQuantity: Int = 0,
-    @JsonSetter(nulls = Nulls.FAIL)
-    @Min(0)
-    @JsonAlias("notReadyQuantity")
-    val activeGrowthQuantity: Int,
+    @JsonSetter(nulls = Nulls.FAIL) @Min(0) val activeGrowthQuantity: Int,
     @JsonSetter(nulls = Nulls.FAIL) @Min(0) val readyQuantity: Int,
 ) {
   fun toModel() =
@@ -473,8 +465,7 @@ data class UpdateBatchRequestPayload(
 
 data class UpdateBatchQuantitiesRequestPayload(
     @JsonSetter(nulls = Nulls.FAIL)
-    @Min(0)
-    @JsonAlias("notReadyQuantity")
+    @Min(0) //
     val activeGrowthQuantity: Int,
     @JsonSetter(nulls = Nulls.FAIL)
     @Min(0) //
@@ -490,42 +481,14 @@ data class UpdateBatchQuantitiesRequestPayload(
     val version: Int,
 )
 
-enum class ChangeBatchStatusOperation(
-    val fromPhase: NurseryBatchPhase,
-    val toPhase: NurseryBatchPhase,
-) {
-  GerminatingToNotReady(NurseryBatchPhase.Germinating, NurseryBatchPhase.ActiveGrowth),
-  NotReadyToReady(NurseryBatchPhase.ActiveGrowth, NurseryBatchPhase.Ready),
-}
-
 data class ChangeBatchStatusRequestPayload(
-    @Schema(description = "Which status change to apply.")
-    val operation: ChangeBatchStatusOperation? = null,
     @Schema(description = "Number of seedlings to move from one status to the next.")
     val quantity: Int,
     @Schema(description = "Which status to move seedlings from.")
-    val previousPhase: NurseryBatchPhase? = null,
-    @Schema(description = "Which status to move seedlings to.")
-    val newPhase: NurseryBatchPhase? = null,
-) {
-  val initialPhase: NurseryBatchPhase
-    @JsonIgnore
-    get() =
-        previousPhase
-            ?: operation?.fromPhase
-            ?: throw IllegalStateException(
-                "Either operation or previousPhase and newPhase must be specified."
-            )
-
-  val finalPhase: NurseryBatchPhase
-    @JsonIgnore
-    get() =
-        newPhase
-            ?: operation?.toPhase
-            ?: throw IllegalStateException(
-                "Either operation or previousPhase and newPhase must be specified."
-            )
-}
+    val previousPhase: NurseryBatchPhase,
+    @Schema(description = "Which status to move seedlings to.") //
+    val newPhase: NurseryBatchPhase,
+)
 
 data class BatchPhotoPayload(val id: FileId)
 

@@ -81,9 +81,6 @@ data class SpeciesSummaryPayload(
       totalQuantity = summary.totalQuantity,
       totalWithdrawn = summary.totalWithdrawn,
   )
-
-  val notReadyQuantity: Long // for backwards compatibility in response payloads
-    get() = activeGrowthQuantity
 }
 
 data class SpeciesStageTimePayload(

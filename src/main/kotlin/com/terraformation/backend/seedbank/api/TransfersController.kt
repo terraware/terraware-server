@@ -1,6 +1,5 @@
 package com.terraformation.backend.seedbank.api
 
-import com.fasterxml.jackson.annotation.JsonAlias
 import com.fasterxml.jackson.annotation.JsonSetter
 import com.fasterxml.jackson.annotation.Nulls
 import com.terraformation.backend.api.SeedBankAppEndpoint
@@ -52,7 +51,6 @@ class TransfersController(
 
 data class CreateNurseryTransferRequestPayload(
     @JsonSetter(nulls = Nulls.FAIL)
-    @JsonAlias("notReadyQuantity")
     @Min(0)
     @Schema(description = "Ignored if batchId is specified.")
     val activeGrowthQuantity: Int,

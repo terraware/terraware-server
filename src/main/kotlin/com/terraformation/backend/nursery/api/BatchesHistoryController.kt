@@ -329,9 +329,6 @@ data class BatchHistoryQuantityEditedPayload(
       version = row.version!!,
   )
 
-  val notReadyQuantity: Int // for backwards compatibility in response payloads
-    get() = activeGrowthQuantity
-
   val type
     @Schema(allowableValues = ["QuantityEdited"]) get() = "QuantityEdited"
 }
@@ -364,9 +361,6 @@ data class BatchHistoryStatusChangedPayload(
       readyQuantity = row.readyQuantity!!,
       version = row.version!!,
   )
-
-  val notReadyQuantity: Int // for backwards compatibility in response payloads
-    get() = activeGrowthQuantity
 
   val type
     @Schema(allowableValues = ["StatusChanged"]) get() = "StatusChanged"
@@ -436,9 +430,6 @@ data class BatchHistoryIncomingWithdrawalPayload(
       withdrawnDate = withdrawalsRow.withdrawnDate!!,
   )
 
-  val notReadyQuantityAdded: Int // for backwards compatibility in response payloads
-    get() = activeGrowthQuantityAdded
-
   val type
     @Schema(allowableValues = ["IncomingWithdrawal"]) get() = "IncomingWithdrawal"
 }
@@ -482,9 +473,6 @@ data class BatchHistoryOutgoingWithdrawalPayload(
       withdrawalId = batchWithdrawalsRow.withdrawalId!!,
       withdrawnDate = withdrawalsRow.withdrawnDate!!,
   )
-
-  val notReadyQuantityWithdrawn: Int // for backwards compatibility in response payloads
-    get() = activeGrowthQuantityWithdrawn
 
   val type
     @Schema(allowableValues = ["OutgoingWithdrawal"]) get() = "OutgoingWithdrawal"

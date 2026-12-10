@@ -1,6 +1,5 @@
 package com.terraformation.backend.nursery.api
 
-import com.fasterxml.jackson.annotation.JsonAlias
 import com.fasterxml.jackson.annotation.JsonCreator
 import com.fasterxml.jackson.annotation.JsonInclude
 import com.fasterxml.jackson.annotation.JsonSetter
@@ -197,8 +196,7 @@ class WithdrawalsController(
 
 data class BatchWithdrawalPayload(
     @JsonSetter(nulls = Nulls.FAIL)
-    @Min(0)
-    @JsonAlias("notReadyQuantityWithdrawn")
+    @Min(0) //
     val activeGrowthQuantityWithdrawn: Int,
     val batchId: BatchId,
     @Schema(defaultValue = "0") //
@@ -227,11 +225,6 @@ data class BatchWithdrawalPayload(
           hardeningOffQuantityWithdrawn = hardeningOffQuantityWithdrawn ?: 0,
           readyQuantityWithdrawn = readyQuantityWithdrawn,
       )
-
-  val notReadyQuantityWithdrawn:
-      Int? // for backwards compatibility in response payloads. This is optional so that request
-    // payloads don't require it
-    get() = activeGrowthQuantityWithdrawn
 }
 
 @JsonInclude(JsonInclude.Include.NON_NULL)

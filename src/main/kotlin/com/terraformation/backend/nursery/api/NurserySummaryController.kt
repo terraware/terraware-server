@@ -68,9 +68,6 @@ data class OrganizationNurserySummaryPayload(
       totalQuantity = stats.totalInventory,
       totalWithdrawn = stats.totalWithdrawn,
   )
-
-  val notReadyQuantity: Long // for backwards compatibility in response payloads
-    get() = activeGrowthQuantity
 }
 
 data class GetOrganizationNurserySummaryResponsePayload(

@@ -152,7 +152,6 @@ class BatchesHistoryControllerTest : ControllerIntegrationTest() {
                       "hardeningOffQuantity": 0,
                       "readyQuantity": 0,
                       "version": 1,
-                      "notReadyQuantity": 0,
                       "type": "QuantityEdited"
                     },
                     {
@@ -163,7 +162,6 @@ class BatchesHistoryControllerTest : ControllerIntegrationTest() {
                       "hardeningOffQuantity": 0,
                       "readyQuantity": 0,
                       "version": 2,
-                      "notReadyQuantity": 0,
                       "type": "QuantityEdited"
                     },
                     {
@@ -173,7 +171,6 @@ class BatchesHistoryControllerTest : ControllerIntegrationTest() {
                       "createdTime": "2026-01-04T00:00:00Z",
                       "germinatingQuantityWithdrawn": 13,
                       "hardeningOffQuantity": 0,
-                      "notReadyQuantityWithdrawn": 0,
                       "purpose": "Nursery Transfer",
                       "readyQuantityWithdrawn": 0,
                       "withdrawalId": ${backdatedWithdrawal.id},
