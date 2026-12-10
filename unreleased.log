@@ -1,3 +1,4 @@
+e83a8d8d Remove legacy nursery growth phase compatibility (#5612)
 39d90697 SW-9478 Let organization managers read project report configs (#5609)
 388b4600 Expose plot count recommendation resolution (#5613)
 0cdee319 Snapshot the target planning method on published reports (#5608)
