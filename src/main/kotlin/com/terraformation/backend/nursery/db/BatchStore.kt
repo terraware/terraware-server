@@ -701,19 +701,13 @@ class BatchStore(
             NurseryBatchPhase.Ready to batch.readyQuantity,
         )
 
-    val convertedPreviousPhase =
-        if (previousPhase == NurseryBatchPhase.NotReady) NurseryBatchPhase.ActiveGrowth
-        else previousPhase
-    val convertedNewPhase =
-        if (newPhase == NurseryBatchPhase.NotReady) NurseryBatchPhase.ActiveGrowth else newPhase
-
-    val startingQuantity = quantities[convertedPreviousPhase]!!
+    val startingQuantity = quantities[previousPhase]!!
     if (startingQuantity < quantityToChange) {
       throw BatchInventoryInsufficientException(batch.id)
     }
 
-    quantities[convertedPreviousPhase] = startingQuantity - quantityToChange
-    quantities[convertedNewPhase] = quantities[convertedNewPhase]!! + quantityToChange
+    quantities[previousPhase] = startingQuantity - quantityToChange
+    quantities[newPhase] = quantities[newPhase]!! + quantityToChange
 
     return quantities
   }
