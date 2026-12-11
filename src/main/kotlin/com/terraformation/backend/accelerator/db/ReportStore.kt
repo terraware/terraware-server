@@ -183,12 +183,19 @@ class ReportStore(
   fun fetchOne(
       reportId: ReportId,
       includeIndicators: Boolean = false,
+  ): ReportModel = fetchOne(reportId, includeIndicators, restrictCommonIndicatorsToPartners = true)
+
+  private fun fetchOne(
+      reportId: ReportId,
+      includeIndicators: Boolean,
+      restrictCommonIndicatorsToPartners: Boolean,
   ): ReportModel {
     requirePermissions { readReport(reportId) }
 
     return fetchByCondition(
             condition = REPORTS.ID.eq(reportId),
             includeIndicators = includeIndicators,
+            restrictCommonIndicatorsToPartners = restrictCommonIndicatorsToPartners,
         )
         .firstOrNull() ?: throw ReportNotFoundException(reportId)
   }
@@ -804,7 +811,8 @@ class ReportStore(
   fun publishReport(reportId: ReportId) {
     requirePermissions { publishReports() }
 
-    val report = fetchOne(reportId, true)
+    val report =
+        fetchOne(reportId, includeIndicators = true, restrictCommonIndicatorsToPartners = false)
     val now = clock.instant()
     val userId = currentUser().userId
 
@@ -1298,6 +1306,7 @@ class ReportStore(
   private fun fetchByCondition(
       condition: Condition,
       includeIndicators: Boolean = false,
+      restrictCommonIndicatorsToPartners: Boolean = true,
   ): List<ReportModel> {
     val projectIndicatorsField =
         if (includeIndicators) {
@@ -1308,7 +1317,7 @@ class ReportStore(
 
     val commonIndicatorsField =
         if (includeIndicators) {
-          commonIndicatorsMultiset()
+          commonIndicatorsMultiset(restrictCommonIndicatorsToPartners)
         } else {
           null
         }
@@ -1899,7 +1908,21 @@ class ReportStore(
           )
           .convertFrom { results -> results.map { ReportChallengeModel.of(it) } }
 
-  private fun commonIndicatorsMultiset(): Field<List<ReportCommonIndicatorModel>> {
+  private fun commonIndicatorsMultiset(
+      restrictCommonIndicatorsToPartners: Boolean
+  ): Field<List<ReportCommonIndicatorModel>> {
+    val partnerCondition =
+        if (restrictCommonIndicatorsToPartners) {
+          DSL.exists(
+              DSL.selectOne()
+                  .from(PROJECTS)
+                  .where(PROJECTS.ID.eq(REPORTS.PROJECT_ID))
+                  .and(ParentFetcher.reportingPartnerCondition)
+          )
+        } else {
+          DSL.noCondition()
+        }
+
     val reportsForSum = REPORTS.`as`("reportsForSum")
     val sumAtPreviousYearEnd =
         DSL.`when`(
@@ -1970,12 +1993,7 @@ class ReportStore(
                         .and(COMMON_INDICATOR_TARGETS.PROJECT_ID.eq(REPORTS.PROJECT_ID))
                 )
                 .where(PROJECT_COMMON_INDICATORS.ACTIVE.isTrue)
-                .andExists(
-                    DSL.selectOne()
-                        .from(PROJECTS)
-                        .where(PROJECTS.ID.eq(REPORTS.PROJECT_ID))
-                        .and(ParentFetcher.reportingPartnerCondition)
-                )
+                .and(partnerCondition)
                 .orderBy(PROJECT_COMMON_INDICATORS.REF_ID.asc().nullsLast(), COMMON_INDICATORS.ID)
         )
         .convertFrom { results ->

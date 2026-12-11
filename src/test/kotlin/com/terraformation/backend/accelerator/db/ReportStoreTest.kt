@@ -6113,7 +6113,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     }
 
     @Test
-    fun `overwrites existing rows for subsequent publishes`() {
+    fun `overwrites existing rows when republishing after the project loses partner status`() {
       insertPublishedReport(
           highlights = "Existing highlights",
           additionalComments = "Existing additional comments",
@@ -6219,6 +6219,12 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
           fileId = fileId1,
           caption = "Old caption",
       )
+
+      dslContext
+          .update(PROJECTS)
+          .setNull(PROJECTS.PHASE_ID)
+          .where(PROJECTS.ID.eq(projectId))
+          .execute()
 
       clock.instant = Instant.ofEpochSecond(10000)
       store.publishReport(reportId)
