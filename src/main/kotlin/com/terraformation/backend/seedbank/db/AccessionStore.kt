@@ -1183,7 +1183,8 @@ class AccessionStore(
           } else {
             withdrawals
                 .filter { withdrawal ->
-                  withdrawal.createdTime?.let { it <= recordedTime } == true &&
+                  withdrawal.withdrawn != null &&
+                      withdrawal.createdTime?.let { it <= recordedTime } == true &&
                       (observation == null || withdrawal.isAfter(observation.createdTime!!, zone))
                 }
                 .maxOfOrNull { it.date }
