@@ -497,6 +497,14 @@ class ObservationsController(
                   element.scientificName,
               )
             }
+            if (element.treeOrigin != null) {
+              biomassStore.changeRecordedTreeOrigin(
+                  observationId,
+                  plotId,
+                  element.recordedTreeId,
+                  element.treeOrigin,
+              )
+            }
           }
         }
       }

@@ -235,6 +235,11 @@ data class RecordedTreeUpdateOperationPayload(
     val shrubDiameter: Int?,
     @Schema(description = "Only valid for Tree and Stem growth forms.") //
     val treeCrownDiameter: Int?,
+    @Schema(
+        description =
+            "Optional. If set, changes the origin of every stem of this tree. Not allowed for shrubs."
+    )
+    val treeOrigin: TreeOrigin? = null,
 ) : ObservationUpdateOperationPayload {
   init {
     require(speciesId == null || scientificName == null) {

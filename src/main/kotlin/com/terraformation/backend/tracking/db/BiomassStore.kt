@@ -1548,6 +1548,68 @@ class BiomassStore(
     }
   }
 
+  fun changeRecordedTreeOrigin(
+      observationId: ObservationId,
+      monitoringPlotId: MonitoringPlotId,
+      recordedTreeId: RecordedTreeId,
+      treeOrigin: TreeOrigin,
+  ) {
+    requirePermissions { updateObservation(observationId) }
+
+    entityLocker.withLockedObservation(observationId) { observation ->
+      val recordedTree =
+          dslContext
+              .selectFrom(RECORDED_TREES)
+              .where(RECORDED_TREES.ID.eq(recordedTreeId))
+              .and(RECORDED_TREES.OBSERVATION_ID.eq(observationId))
+              .and(RECORDED_TREES.MONITORING_PLOT_ID.eq(monitoringPlotId))
+              .fetchOne() ?: throw RecordedTreeNotFoundException(recordedTreeId)
+
+      require(recordedTree.treeGrowthFormId != TreeGrowthForm.Shrub) {
+        "Tree origin is not allowed for shrubs"
+      }
+
+      val organizationId =
+          parentFetcher.getOrganizationId(observationId)
+              ?: throw ObservationNotFoundException(observationId)
+
+      val stems =
+          dslContext
+              .select(RECORDED_TREES.ID.asNonNullable(), RECORDED_TREES.TREE_ORIGIN_ID)
+              .from(RECORDED_TREES)
+              .where(RECORDED_TREES.OBSERVATION_ID.eq(observationId))
+              .and(RECORDED_TREES.TREE_NUMBER.eq(recordedTree.treeNumber))
+              .and(RECORDED_TREES.MONITORING_PLOT_ID.eq(monitoringPlotId))
+              .and(RECORDED_TREES.TREE_ORIGIN_ID.isDistinctFrom(treeOrigin))
+              .orderBy(RECORDED_TREES.STEM_NUMBER)
+              .fetch()
+
+      if (stems.isEmpty()) {
+        return@withLockedObservation
+      }
+
+      dslContext
+          .update(RECORDED_TREES)
+          .set(RECORDED_TREES.TREE_ORIGIN_ID, treeOrigin)
+          .where(RECORDED_TREES.ID.`in`(stems.map { it.value1() }))
+          .execute()
+
+      stems.forEach { (stemId, oldTreeOrigin) ->
+        eventPublisher.publishEvent(
+            RecordedTreeUpdatedEvent(
+                changedFrom = RecordedTreeUpdatedEventValues(treeOrigin = oldTreeOrigin),
+                changedTo = RecordedTreeUpdatedEventValues(treeOrigin = treeOrigin),
+                monitoringPlotId = monitoringPlotId,
+                observationId = observationId,
+                organizationId = organizationId,
+                plantingSiteId = observation.plantingSiteId,
+                recordedTreeId = stemId,
+            )
+        )
+      }
+    }
+  }
+
   fun deleteRecordedTree(
       observationId: ObservationId,
       monitoringPlotId: MonitoringPlotId,

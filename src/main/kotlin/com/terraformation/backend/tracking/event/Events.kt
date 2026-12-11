@@ -1251,6 +1251,7 @@ data class RecordedTreeUpdatedEventV1(
       val speciesName: String? = null,
       val shrubDiameterCm: Int? = null,
       val treeCrownDiameterCm: Int? = null,
+      val treeOrigin: TreeOrigin? = null,
   )
 
   override fun listUpdatedFields(messages: Messages) =
@@ -1291,6 +1292,11 @@ data class RecordedTreeUpdatedEventV1(
               "treeCrownDiameterCm",
               messages.numericValueOrNull(changedFrom.treeCrownDiameterCm),
               messages.numericValueOrNull(changedTo.treeCrownDiameterCm),
+          ),
+          createUpdatedField(
+              "treeOrigin",
+              changedFrom.treeOrigin?.getDisplayName(currentLocale()),
+              changedTo.treeOrigin?.getDisplayName(currentLocale()),
           ),
       )
 }
