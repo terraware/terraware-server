@@ -1090,17 +1090,17 @@ lines-and-columns@^1.1.6:
   resolved "https://registry.yarnpkg.com/lines-and-columns/-/lines-and-columns-1.2.4.tgz#eca284f75d2965079309dc0ad9255abb2ebc1632"
   integrity sha512-7ylylesZQ/PV29jhEDl3Ufjo6ZX7gCqJr5F7PKrqc93v7fzSymt1BpwEU8nAUXs8qzzvqhbjhK5QZg6Mt/HkBg==
 
-llm-autotranslate@^1.0.0:
-  version "1.1.1"
-  resolved "https://registry.yarnpkg.com/llm-autotranslate/-/llm-autotranslate-1.1.1.tgz#f5fab82ba1f17a3ce899cb30a60e31325d6deecb"
-  integrity sha512-96677qbzJWNBYcvURuXUnmtFZmoljYZQJHb4xz1fmM0/UjPgUUbAVDgQ/5wNlIBSTNoVJGecLlecOwgmioIchQ==
+llm-autotranslate@^1.2.0:
+  version "1.2.0"
+  resolved "https://registry.yarnpkg.com/llm-autotranslate/-/llm-autotranslate-1.2.0.tgz#5dcaf039b50df85eaf0b8e53aa416f9171edbd3a"
+  integrity sha512-hiOt4nY19ty2oMTsJp3XLVcP4C8iNmyr4zx/VIFu8QuBW4DSjqGpSB70zta1kqHyigxmiBwGMHOOv7WBHBXqjg==
   dependencies:
     chokidar "^4.0.3"
     commander "^11.1.0"
     csv-parser "^3.0.0"
     csv-writer "^1.6.0"
     dotenv "^17.2.1"
-    openai "^5.12.1"
+    openai "^7.73.0"
     xxhashjs "^0.2.2"
     zod "^3.22.4"
 
@@ -1884,10 +1884,10 @@ nth-check@^2.0.1, nth-check@^2.1.1:
   dependencies:
     boolbase "^1.0.0"
 
-openai@^5.12.1:
-  version "5.23.2"
-  resolved "https://registry.yarnpkg.com/openai/-/openai-5.23.2.tgz#f13e2dc2ef6b88aab6a9b97cdc68d41a1d083c68"
-  integrity sha512-MQBzmTulj+MM5O8SKEk/gL8a7s5mktS9zUtAkU257WjvobGc9nKcBuVwjyEEcb9SI8a8Y2G/mzn3vm9n1Jlleg==
+openai@^7.73.0:
+  version "7.73.0"
+  resolved "https://registry.yarnpkg.com/openai/-/openai-7.73.0.tgz#cb81966663e064af48ff99c427c728885fb2ea06"
+  integrity sha512-Tf1CCqiqCPKcBH+jImoXRZZWvBDX1g2Y6+V1+MFlI604IYbV7U5qHc2Aad7Vew/FXBsVNbRdF8Uk/c9DmjF1tA==
 
 package-json-from-dist@^1.0.0:
   version "1.0.1"
