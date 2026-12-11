@@ -153,16 +153,18 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     insertUserGlobalRole(role = GlobalRole.AcceleratorAdmin)
   }
 
-  private fun setAcceleratorPhase() {
+  private fun setAcceleratorPhase(id: ProjectId = projectId) {
     dslContext
         .update(PROJECTS)
         .set(PROJECTS.PHASE_ID, AcceleratorPhase.Phase1FeasibilityStudy)
-        .where(PROJECTS.ID.eq(projectId))
+        .where(PROJECTS.ID.eq(id))
         .execute()
   }
 
   @Test
   fun `report settings and membership are specific to each project`() {
+    setAcceleratorPhase()
+    setAcceleratorPhase(otherProjectId)
     val commonId = insertCommonIndicator(active = false, isPublishable = false, refId = "global")
     insertCommonIndicator()
     val reportIds =
@@ -267,6 +269,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     val missingProjectId = insertProject()
     var publishedReportId: ReportId? = null
     listOf(projectId, otherProjectId, inactiveProjectId, missingProjectId).forEach { id ->
+      setAcceleratorPhase(id)
       insertProjectReportConfig(projectId = id)
       val reportId =
           insertReport(
@@ -391,6 +394,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
 
     @Test
     fun `orders missing reference IDs last with indicator ID tiebreaks`() {
+      setAcceleratorPhase()
       insertProjectReportConfig()
       val reportId = insertReport()
       val commonIds =
@@ -556,6 +560,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
 
     @Test
     fun `includes indicators`() {
+      setAcceleratorPhase()
       val configId = insertProjectReportConfig()
       val reportId = insertReport(status = ReportStatus.NotSubmitted)
 
@@ -1439,6 +1444,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
 
     @Test
     fun `only includes common indicator targets for the report year and project`() {
+      setAcceleratorPhase()
       clock.instant = LocalDate.of(2025, Month.JANUARY, 1).atStartOfDay().toInstant(ZoneOffset.UTC)
       insertProjectReportConfig()
       insertReport(
@@ -1549,6 +1555,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
 
     @Test
     fun `omits inactive indicators from results`() {
+      setAcceleratorPhase()
       insertProjectReportConfig()
       insertReport(status = ReportStatus.NotSubmitted)
 
@@ -1645,6 +1652,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
 
     @Test
     fun `cumulative indicators contain previous year total`() {
+      setAcceleratorPhase()
       val otherProjectConfigId = insertProjectReportConfig(projectId = otherProjectId)
       val configId = insertProjectReportConfig()
 
@@ -1956,6 +1964,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
 
     @Test
     fun `cumulative indicators contain current year progress`() {
+      setAcceleratorPhase()
       val otherProjectConfigId = insertProjectReportConfig(projectId = otherProjectId)
       val configId = insertProjectReportConfig()
 
@@ -2391,6 +2400,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
 
     @Test
     fun `yearly cumulative indicators have current year progress but no previous year total`() {
+      setAcceleratorPhase()
       insertProjectReportConfig()
 
       val commonIndicatorId =
@@ -2460,6 +2470,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
 
     @Test
     fun `returns report, with indicators optionally`() {
+      setAcceleratorPhase()
       val configId = insertProjectReportConfig()
       val reportId = insertReport(status = ReportStatus.NotSubmitted)
 
@@ -2844,7 +2855,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     }
 
     @Test
-    fun `omits inactive indicators when fetching a single report`() {
+    fun `omits inactive indicators and only includes common indicators for partners`() {
       insertProjectReportConfig()
       val reportId = insertReport(status = ReportStatus.NotSubmitted)
 
@@ -2873,8 +2884,11 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
           )
           .execute()
 
+      val nonPartnerReport = store.fetchOne(reportId, includeIndicators = true)
+      setAcceleratorPhase()
       val report = store.fetchOne(reportId, includeIndicators = true)
 
+      assertEquals(report.copy(commonIndicators = emptyList()), nonPartnerReport)
       assertEquals(
           listOf(activeCommonId),
           report.commonIndicators.map { it.indicator.id },
@@ -3749,6 +3763,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
 
     @Test
     fun `upserts values and targets for existing and non-existing report indicator rows`() {
+      setAcceleratorPhase()
       val otherUserId = insertUser()
       val commonIndicatorId1 =
           insertCommonIndicatorForProject(
@@ -5795,6 +5810,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
 
     @BeforeEach
     fun setupReport() {
+      setAcceleratorPhase()
       insertProjectReportConfig()
       reportId =
           insertReport(
@@ -6097,7 +6113,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     }
 
     @Test
-    fun `overwrites existing rows for subsequent publishes`() {
+    fun `overwrites existing rows when republishing after the project loses partner status`() {
       insertPublishedReport(
           highlights = "Existing highlights",
           additionalComments = "Existing additional comments",
@@ -6203,6 +6219,12 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
           fileId = fileId1,
           caption = "Old caption",
       )
+
+      dslContext
+          .update(PROJECTS)
+          .setNull(PROJECTS.PHASE_ID)
+          .where(PROJECTS.ID.eq(projectId))
+          .execute()
 
       clock.instant = Instant.ofEpochSecond(10000)
       store.publishReport(reportId)
@@ -8374,8 +8396,11 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
           target = BigDecimal(350),
       )
 
+      val nonPartnerTargets = store.fetchReportCommonIndicatorTargets(projectId)
+      setAcceleratorPhase()
       val targets = store.fetchReportCommonIndicatorTargets(projectId)
 
+      assertEquals(emptyList<ReportCommonIndicatorTargetModel>(), nonPartnerTargets)
       assertEquals(
           listOf(
               ReportCommonIndicatorTargetModel(commonIndicatorId1, BigDecimal(300), 2024),
@@ -8923,6 +8948,10 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
           )
       insertReportCommonIndicatorTarget(year = 2024, target = BigDecimal(400))
 
+      val nonPartnerTargets = store.fetchCommonIndicatorTargets(projectId)
+      setAcceleratorPhase()
+
+      assertEquals(emptyList<CommonIndicatorTargetsModel>(), nonPartnerTargets)
       assertEquals(
           listOf(
               CommonIndicatorTargetsModel(
@@ -8948,6 +8977,7 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
 
     @Test
     fun `returns indicator with only baseline and no yearly targets`() {
+      setAcceleratorPhase()
       val commonIndicatorId =
           insertCommonIndicator(
               description = "Test indicator",
@@ -8971,7 +9001,8 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
 
     @Test
     fun `does not return targets for other projects`() {
-      insertProject()
+      setAcceleratorPhase()
+      insertProject(phase = AcceleratorPhase.Phase1FeasibilityStudy)
       insertCommonIndicator(
           description = "Test indicator",
           name = "Test Indicator",

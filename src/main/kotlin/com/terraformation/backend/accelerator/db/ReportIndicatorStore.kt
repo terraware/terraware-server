@@ -10,6 +10,7 @@ import com.terraformation.backend.accelerator.model.ProjectAutoCalculatedIndicat
 import com.terraformation.backend.accelerator.model.ProjectIndicatorModel
 import com.terraformation.backend.accelerator.model.ReportingField
 import com.terraformation.backend.auth.currentUser
+import com.terraformation.backend.customer.db.ParentFetcher
 import com.terraformation.backend.customer.model.requirePermissions
 import com.terraformation.backend.db.CommonIndicatorNotFoundException
 import com.terraformation.backend.db.ProjectIndicatorNotFoundException
@@ -24,6 +25,7 @@ import com.terraformation.backend.db.accelerator.tables.references.PROJECT_INDIC
 import com.terraformation.backend.db.accelerator.tables.references.PROJECT_REPORT_CONFIGS
 import com.terraformation.backend.db.asNonNullable
 import com.terraformation.backend.db.default_schema.ProjectId
+import com.terraformation.backend.db.default_schema.tables.references.PROJECTS
 import com.terraformation.backend.util.letIf
 import jakarta.inject.Named
 import org.jooq.Condition
@@ -160,7 +162,10 @@ class ReportIndicatorStore(
         .from(COMMON_INDICATORS)
         .join(PROJECT_COMMON_INDICATORS)
         .on(PROJECT_COMMON_INDICATORS.COMMON_INDICATOR_ID.eq(COMMON_INDICATORS.ID))
+        .join(PROJECTS)
+        .on(PROJECTS.ID.eq(PROJECT_COMMON_INDICATORS.PROJECT_ID))
         .where(PROJECT_COMMON_INDICATORS.PROJECT_ID.eq(projectId))
+        .and(ParentFetcher.reportingPartnerCondition)
         .orderBy(PROJECT_COMMON_INDICATORS.REF_ID.asc().nullsLast(), COMMON_INDICATORS.ID)
         .fetch { record ->
           CommonIndicatorModel.of(record)
