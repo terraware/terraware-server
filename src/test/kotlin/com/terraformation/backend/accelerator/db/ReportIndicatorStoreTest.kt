@@ -1057,7 +1057,7 @@ class ReportIndicatorStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   id = existingIndicatorId,
                   isPublishable = !orgOwner,
                   levelId = IndicatorLevel.Goal,
-                  name = if (orgOwner) original.name else "Project Objectives Indicator",
+                  name = "Project Objectives Indicator",
                   notes = "Project updated notes",
                   precision = 2,
                   primaryDataSource = "Project updated source",
@@ -1153,7 +1153,7 @@ class ReportIndicatorStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       val commonModel = store.fetchCommonIndicatorsForProject(partner).single()
       val autoModel = store.fetchAutoCalculatedIndicatorsForProject(partner).single()
 
-      store.updateProjectIndicator(custom, partner) { it.copy(name = "Ignored") }
+      store.updateProjectIndicator(custom, partner) { it.copy(isPublishable = !it.isPublishable) }
       store.updateCommonIndicatorForProject(partner, common, commonModel.copy(name = "Ignored"))
       store.updateAutoCalculatedIndicatorForProject(
           partner,
@@ -1166,12 +1166,22 @@ class ReportIndicatorStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       eventPublisher.assertNoEventsPublished("No persisted fields changed")
 
       val actor = user.fullName ?: user.email
+      store.updateProjectIndicator(custom, partner) { it.copy(name = "Renamed custom indicator") }
+      eventPublisher.assertEventPublished(
+          PartnerProjectIndicatorUpdatedEvent(
+              actor,
+              listOf(ReportingChange(ReportingField.Name, "Custom", "Renamed custom indicator")),
+              "Custom",
+              partner,
+              user.userId,
+          )
+      )
       store.updateProjectIndicator(custom, partner) { it.copy(description = "New definition") }
       eventPublisher.assertEventPublished(
           PartnerProjectIndicatorUpdatedEvent(
               actor,
               listOf(ReportingChange(ReportingField.Definition)),
-              "Custom",
+              "Renamed custom indicator",
               partner,
               user.userId,
           )

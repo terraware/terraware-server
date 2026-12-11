@@ -9,6 +9,7 @@ enum class ReportingField(val labelKey: String, val multiline: Boolean = false) 
   Frequency("frequency"),
   Level("level"),
   LogframeUrl("logframeUrl"),
+  Name("name"),
   Notes("notes", multiline = true),
   PrimaryDataSource("primaryDataSource"),
   RefId("refId"),

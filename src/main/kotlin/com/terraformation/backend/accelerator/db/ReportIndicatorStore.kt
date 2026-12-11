@@ -404,6 +404,7 @@ class ReportIndicatorStore(
               ReportingField.Definition.change(existing.description, new.description),
               ReportingField.Frequency.change(existing.frequency, new.frequency),
               ReportingField.Level.change(existing.level, new.level),
+              ReportingField.Name.change(existing.name, new.name),
               ReportingField.Notes.change(existing.notes, new.notes),
               ReportingField.PrimaryDataSource.change(
                   existing.primaryDataSource,
@@ -432,7 +433,7 @@ class ReportIndicatorStore(
           .set(FREQUENCY_ID, new.frequency)
           .letIf(canEditStaffFields) { it.set(IS_PUBLISHABLE, new.isPublishable) }
           .set(LEVEL_ID, new.level)
-          .letIf(canEditStaffFields) { it.set(NAME, new.name) }
+          .set(NAME, new.name)
           .set(NOTES, new.notes)
           .set(PRECISION, new.precision)
           .set(PRIMARY_DATA_SOURCE, new.primaryDataSource)
