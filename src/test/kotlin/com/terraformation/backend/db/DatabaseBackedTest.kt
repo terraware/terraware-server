@@ -2297,7 +2297,7 @@ abstract class DatabaseBackedTest {
         .insert()
   }
 
-  fun insertAccessionTimeInStatus(accessionId: AccessionId = inserted.accessionId) {
+  fun insertAccessionStateDetails(accessionId: AccessionId = inserted.accessionId) {
     val asOfTime = clock.instant()
     val displayedStates =
         listOf(
@@ -2315,7 +2315,7 @@ abstract class DatabaseBackedTest {
             .set(ACCESSION_STATE_ID, state)
             .set(LOWER_BOUND_SECONDS, 0L)
             .set(LOWER_BOUND_VISITS, 0)
-            .set(TIME_IN_STATUS_AS_OF, asOfTime)
+            .set(TIME_IN_STATE_AS_OF, asOfTime)
             .set(TOTAL_SECONDS, 0L)
             .set(VISITS, 0)
             .execute()

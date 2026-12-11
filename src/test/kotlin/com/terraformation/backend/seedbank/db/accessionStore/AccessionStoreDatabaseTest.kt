@@ -302,7 +302,7 @@ internal class AccessionStoreDatabaseTest : AccessionStoreTest() {
             .addWithdrawal(withdrawal.toModel(accessionId))
     store.update(updated)
 
-    insertAccessionTimeInStatus(accessionId)
+    insertAccessionStateDetails(accessionId)
 
     store.delete(accessionId)
 

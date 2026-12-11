@@ -16,12 +16,12 @@ COMMENT ON TABLE seedbank.accession_quantity_history IS 'Historical record of ch
 
 COMMENT ON TABLE seedbank.accession_quantity_history_types IS '(Enum) Types of operations that can result in changes to remaining quantities of accessions.';
 
-COMMENT ON TABLE seedbank.accession_state_details IS 'One row per displayed status once an accession has been processed, or no rows if it has not been processed yet. Null time and visit values mean Not Available: the history uses legacy statuses or cannot be replayed. Zero seconds and zero visits for a status other than the current status mean Not Applicable: the accession never had a counted visit in that status.';
-COMMENT ON COLUMN seedbank.accession_state_details.lower_bound_seconds IS 'Seconds known to have elapsed during finished visits whose actual start is unknown, such as when the accession was first recorded already in this status. Exclude this time from species averages.';
+COMMENT ON TABLE seedbank.accession_state_details IS 'One row per displayed state once an accession has been processed, or no rows if it has not been processed yet. Null time and visit values mean Not Available: the history uses legacy states or cannot be replayed. Zero seconds and zero visits for a state other than the current state mean Not Applicable: the accession never had a counted visit in that state.';
+COMMENT ON COLUMN seedbank.accession_state_details.lower_bound_seconds IS 'Seconds known to have elapsed during finished visits whose actual start is unknown, such as when the accession was first recorded already in this state. Exclude this time from species averages.';
 COMMENT ON COLUMN seedbank.accession_state_details.lower_bound_visits IS 'Number of finished visits with an unknown start time.';
-COMMENT ON COLUMN seedbank.accession_state_details.time_in_status_as_of IS 'Effective time of the latest status change, shared by all rows for the accession. On read, use it to count time in the current status only after more than 15 minutes have elapsed.';
+COMMENT ON COLUMN seedbank.accession_state_details.time_in_state_as_of IS 'Effective time of the latest state change, shared by all rows for the accession. On read, use it to count time in the current state only after more than 15 minutes have elapsed.';
 COMMENT ON COLUMN seedbank.accession_state_details.total_seconds IS 'Total time in finished visits, including lower-bound time. Time in stays of 15 minutes or less is not counted.';
-COMMENT ON COLUMN seedbank.accession_state_details.visits IS 'Number of finished visits. A visit is a stay in a status longer than 15 minutes. Count stays in the same status separated only by stays of 15 minutes or less as one visit.';
+COMMENT ON COLUMN seedbank.accession_state_details.visits IS 'Number of finished visits. A visit is a stay in a state longer than 15 minutes. Count stays in the same state separated only by stays of 15 minutes or less as one visit.';
 
 COMMENT ON TABLE seedbank.accession_state_history IS 'Historical record of when accessions moved to different states. A row is inserted here for every state transition.';
 COMMENT ON COLUMN seedbank.accession_state_history.old_state_id IS 'Null if this is the initial state for a new accession.';
