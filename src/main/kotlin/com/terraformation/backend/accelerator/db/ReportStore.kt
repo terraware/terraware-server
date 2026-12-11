@@ -665,7 +665,12 @@ class ReportStore(
     dslContext.transaction { _ ->
       val rowsUpdated =
           upsertReportCommonIndicators(reportId, commonIndicatorEntries, true) +
-              upsertReportAutoCalculatedIndicators(reportId, autoCalculatedIndicatorEntries, true) +
+              upsertReportAutoCalculatedIndicators(
+                  reportId,
+                  autoCalculatedIndicatorEntries,
+                  updateOverrideValue = true,
+                  updateProgressNotes = true,
+              ) +
               upsertReportProjectIndicators(reportId, projectIndicatorEntries, true)
       if (rowsUpdated > 0) {
         updateReportModifiedTime(reportId)
@@ -694,6 +699,7 @@ class ReportStore(
         ReportStatus.Submitted,
         ReportStatus.NotSubmitted,
         ReportStatus.NeedsUpdate,
+        preserveOverrides = true,
     )
   }
 
@@ -706,6 +712,7 @@ class ReportStore(
       reportId: ReportId,
       newStatus: ReportStatus,
       vararg expectedStatuses: ReportStatus,
+      preserveOverrides: Boolean = false,
   ) {
     val submitted = newStatus == ReportStatus.Submitted
     dslContext.transaction { _ ->
@@ -731,6 +738,7 @@ class ReportStore(
         updateReportAutoCalculatedIndicatorWithTerrawareData(
             reportId,
             AutoCalculatedIndicator.entries,
+            preserveOverrides = preserveOverrides,
         )
       } else {
         clearAutoCalculatedIndicatorSnapshots(listOf(reportId))
@@ -772,12 +780,9 @@ class ReportStore(
     requirePermissions { updateReport(reportId) }
 
     val report = fetchOne(reportId, true)
+    val isReportingPartner = parentFetcher.isReportingPartner(report.projectId)
 
-    if (
-        !report.isEditable() &&
-            (report.status != ReportStatus.Submitted ||
-                parentFetcher.isReportingPartner(report.projectId))
-    ) {
+    if (!report.isEditable() && (report.status != ReportStatus.Submitted || isReportingPartner)) {
       throw IllegalStateException(
           "Cannot update values for report $reportId of status ${report.status.name}"
       )
@@ -793,7 +798,12 @@ class ReportStore(
       mergeReportChallenges(REPORT_CHALLENGES, reportId, challenges)
 
       upsertReportCommonIndicators(reportId, commonIndicatorEntries, false)
-      upsertReportAutoCalculatedIndicators(reportId, autoCalculatedIndicatorEntries, false)
+      upsertReportAutoCalculatedIndicators(
+          reportId,
+          autoCalculatedIndicatorEntries,
+          updateOverrideValue = !isReportingPartner,
+          updateProgressNotes = false,
+      )
       upsertReportProjectIndicators(reportId, projectIndicatorEntries, false)
 
       dslContext
@@ -1745,6 +1755,7 @@ class ReportStore(
   private fun updateReportAutoCalculatedIndicatorWithTerrawareData(
       reportId: ReportId,
       indicators: Collection<AutoCalculatedIndicator>,
+      preserveOverrides: Boolean = false,
   ): Int {
     if (indicators.isEmpty()) {
       return 0
@@ -1783,7 +1794,6 @@ class ReportStore(
               AUTO_CALCULATED_INDICATOR_ID,
               SYSTEM_VALUE,
               SYSTEM_TIME,
-              OVERRIDE_VALUE,
               MODIFIED_BY,
               MODIFIED_TIME,
           )
@@ -1793,7 +1803,6 @@ class ReportStore(
                       AUTO_CALCULATED_INDICATORS.ID,
                       systemValueField,
                       systemTimeField,
-                      DSL.value(null, OVERRIDE_VALUE),
                       DSL.value(currentUser().userId),
                       DSL.value(clock.instant()),
                   )
@@ -1804,7 +1813,11 @@ class ReportStore(
           )
           .onConflict(REPORT_ID, AUTO_CALCULATED_INDICATOR_ID)
           .doUpdate()
-          .setAllToExcluded()
+          .set(SYSTEM_VALUE, DSL.excluded(SYSTEM_VALUE))
+          .set(SYSTEM_TIME, DSL.excluded(SYSTEM_TIME))
+          .set(MODIFIED_BY, DSL.excluded(MODIFIED_BY))
+          .set(MODIFIED_TIME, DSL.excluded(MODIFIED_TIME))
+          .letIf(!preserveOverrides) { it.setNull(OVERRIDE_VALUE) }
           .execute()
     }
   }
@@ -1824,6 +1837,7 @@ class ReportStore(
   private fun upsertReportAutoCalculatedIndicators(
       reportId: ReportId,
       entries: Map<AutoCalculatedIndicator, ReportIndicatorEntryModel>,
+      updateOverrideValue: Boolean,
       updateProgressNotes: Boolean,
   ): Int {
     if (entries.isEmpty()) {
@@ -1848,9 +1862,11 @@ class ReportStore(
               .set(REPORT_AUTO_CALCULATED_INDICATORS.STATUS_ID, entry.status)
               .set(REPORT_AUTO_CALCULATED_INDICATORS.MODIFIED_BY, currentUser().userId)
               .set(REPORT_AUTO_CALCULATED_INDICATORS.MODIFIED_TIME, clock.instant())
-              .letIf(updateProgressNotes) {
+              .letIf(updateOverrideValue) {
                 it.set(REPORT_AUTO_CALCULATED_INDICATORS.OVERRIDE_VALUE, entry.value)
-                    .set(REPORT_AUTO_CALCULATED_INDICATORS.PROGRESS_NOTES, entry.progressNotes)
+              }
+              .letIf(updateProgressNotes) {
+                it.set(REPORT_AUTO_CALCULATED_INDICATORS.PROGRESS_NOTES, entry.progressNotes)
               }
         }!!
 
