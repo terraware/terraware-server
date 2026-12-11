@@ -17,5 +17,3 @@ CREATE TABLE seedbank.accession_state_details
     CONSTRAINT accession_state_details_seconds CHECK (lower_bound_seconds BETWEEN 0 AND total_seconds),
     CONSTRAINT accession_state_details_visits CHECK (lower_bound_visits BETWEEN 0 AND visits)
 );
-
-CREATE INDEX ON seedbank.accession_state_details (accession_state_id);
