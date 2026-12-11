@@ -9,7 +9,7 @@
   "private": true,
   "devDependencies": {
     "html-minifier-next": "^9.1.3",
-    "llm-autotranslate": "^1.0.0",
+    "llm-autotranslate": "^1.2.0",
     "mjml": "5.4.1",
     "mjml-bullet-list": "^1.2.2",
     "mjml-core": "5.4.1",
