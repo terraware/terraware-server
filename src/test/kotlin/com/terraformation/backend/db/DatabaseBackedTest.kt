@@ -458,7 +458,6 @@ import com.terraformation.backend.db.seedbank.tables.pojos.ViabilityTestsRow
 import com.terraformation.backend.db.seedbank.tables.pojos.WithdrawalsRow as SeedbankWithdrawalsRow
 import com.terraformation.backend.db.seedbank.tables.records.AccessionCollectorsRecord
 import com.terraformation.backend.db.seedbank.tables.references.ACCESSION_STATUS_DETAILS
-import com.terraformation.backend.db.seedbank.tables.references.ACCESSION_TIME_IN_STATUS_CALCULATIONS
 import com.terraformation.backend.db.tracking.BiomassForestType
 import com.terraformation.backend.db.tracking.BiomassSpeciesId
 import com.terraformation.backend.db.tracking.DeliveryId
@@ -2298,26 +2297,29 @@ abstract class DatabaseBackedTest {
         .insert()
   }
 
-  fun insertAccessionTimeInStatus(
-      accessionId: AccessionId = inserted.accessionId,
-      state: AccessionState = AccessionState.InStorage,
-  ) {
-    with(ACCESSION_TIME_IN_STATUS_CALCULATIONS) {
-      dslContext
-          .insertInto(this)
-          .set(ACCESSION_ID, accessionId)
-          .set(CALCULATED_TIME, clock.instant())
-          .set(NOT_AVAILABLE, false)
-          .execute()
-    }
-
+  fun insertAccessionTimeInStatus(accessionId: AccessionId = inserted.accessionId) {
+    val asOfTime = clock.instant()
+    val displayedStates =
+        listOf(
+            AccessionState.AwaitingCheckIn,
+            AccessionState.AwaitingProcessing,
+            AccessionState.Processing,
+            AccessionState.Drying,
+            AccessionState.InStorage,
+        )
     with(ACCESSION_STATUS_DETAILS) {
-      dslContext
-          .insertInto(this)
-          .set(ACCESSION_ID, accessionId)
-          .set(ACCESSION_STATE_ID, state)
-          .set(CURRENT_STRETCH_START_TIME, clock.instant())
-          .execute()
+      displayedStates.forEach { state ->
+        dslContext
+            .insertInto(this)
+            .set(ACCESSION_ID, accessionId)
+            .set(ACCESSION_STATE_ID, state)
+            .set(LOWER_BOUND_SECONDS, 0L)
+            .set(LOWER_BOUND_VISITS, 0)
+            .set(TIME_IN_STATUS_AS_OF, asOfTime)
+            .set(TOTAL_SECONDS, 0L)
+            .set(VISITS, 0)
+            .execute()
+      }
     }
   }
 
