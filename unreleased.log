@@ -1,3 +1,4 @@
+011e12f6 Upgrade to llm-autotranslate 1.2.0 (#5626)
 30ac8573 Allow project users to rename project-specific indicators (#5621)
 6e6a431f SW-9505 Hide common indicators from non-partner projects (#5620)
 7e284df9 Let tests insert published reports with a target planning method (#5615)
