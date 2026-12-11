@@ -1,6 +1,7 @@
 package com.terraformation.backend.auth
 
 import com.terraformation.backend.config.TerrawareServerConfig
+import com.terraformation.backend.customer.api.SET_PASSWORD_ENDPOINT
 import com.terraformation.backend.customer.model.FunderUser
 import com.terraformation.backend.customer.model.IndividualUser
 import com.terraformation.backend.log.perClassLogger
@@ -62,6 +63,7 @@ class RequestResponseLoggingFilter(
                 request is HttpServletRequest &&
                 response is HttpServletResponse &&
                 request.dispatcherType != DispatcherType.ASYNC &&
+                request.servletPath != SET_PASSWORD_ENDPOINT &&
                 (requestLogConfig.excludeRegex == null ||
                     !request.requestURI.matches(requestLogConfig.excludeRegex))
         ) {

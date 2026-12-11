@@ -1,5 +1,6 @@
 package com.terraformation.backend.auth
 
+import com.terraformation.backend.db.KeycloakPasswordRejectedException
 import io.mockk.mockk
 import jakarta.ws.rs.core.Response
 import java.io.IOException
@@ -117,6 +118,9 @@ class InMemoryKeycloakAdminClient : KeycloakAdminClient {
   }
 
   override fun setPassword(keycloakId: String, password: String) {
+    if (password == "invalid") {
+      throw KeycloakPasswordRejectedException("Invalid password")
+    }
     credentials[keycloakId] =
         getCredentials(keycloakId) +
             CredentialRepresentation(

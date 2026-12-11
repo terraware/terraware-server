@@ -1,5 +1,6 @@
 package com.terraformation.backend.auth
 
+import com.terraformation.backend.db.KeycloakPasswordRejectedException
 import jakarta.ws.rs.core.Response
 
 /**
@@ -30,6 +31,7 @@ interface KeycloakAdminClient {
 
   fun searchByEmail(email: String, exact: Boolean): List<UserRepresentation>
 
+  /** @throws KeycloakPasswordRejectedException Keycloak rejected the new password. */
   fun setPassword(keycloakId: String, password: String)
 
   fun update(representation: UserRepresentation)
