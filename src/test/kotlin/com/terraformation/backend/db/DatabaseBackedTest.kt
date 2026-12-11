@@ -457,7 +457,7 @@ import com.terraformation.backend.db.seedbank.tables.pojos.ViabilityTestResultsR
 import com.terraformation.backend.db.seedbank.tables.pojos.ViabilityTestsRow
 import com.terraformation.backend.db.seedbank.tables.pojos.WithdrawalsRow as SeedbankWithdrawalsRow
 import com.terraformation.backend.db.seedbank.tables.records.AccessionCollectorsRecord
-import com.terraformation.backend.db.seedbank.tables.references.ACCESSION_STATUS_DETAILS
+import com.terraformation.backend.db.seedbank.tables.references.ACCESSION_STATE_DETAILS
 import com.terraformation.backend.db.tracking.BiomassForestType
 import com.terraformation.backend.db.tracking.BiomassSpeciesId
 import com.terraformation.backend.db.tracking.DeliveryId
@@ -2307,7 +2307,7 @@ abstract class DatabaseBackedTest {
             AccessionState.Drying,
             AccessionState.InStorage,
         )
-    with(ACCESSION_STATUS_DETAILS) {
+    with(ACCESSION_STATE_DETAILS) {
       displayedStates.forEach { state ->
         dslContext
             .insertInto(this)

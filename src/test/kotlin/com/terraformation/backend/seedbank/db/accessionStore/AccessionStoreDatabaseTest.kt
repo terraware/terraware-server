@@ -12,8 +12,8 @@ import com.terraformation.backend.db.seedbank.tables.pojos.AccessionsRow
 import com.terraformation.backend.db.seedbank.tables.records.AccessionCollectorsRecord
 import com.terraformation.backend.db.seedbank.tables.references.ACCESSIONS
 import com.terraformation.backend.db.seedbank.tables.references.ACCESSION_COLLECTORS
+import com.terraformation.backend.db.seedbank.tables.references.ACCESSION_STATE_DETAILS
 import com.terraformation.backend.db.seedbank.tables.references.ACCESSION_STATE_HISTORY
-import com.terraformation.backend.db.seedbank.tables.references.ACCESSION_STATUS_DETAILS
 import com.terraformation.backend.db.seedbank.tables.references.BAGS
 import com.terraformation.backend.db.seedbank.tables.references.GEOLOCATIONS
 import com.terraformation.backend.db.seedbank.tables.references.VIABILITY_TESTS
@@ -307,8 +307,8 @@ internal class AccessionStoreDatabaseTest : AccessionStoreTest() {
     store.delete(accessionId)
 
     assertTableEmpty(ACCESSION_COLLECTORS)
+    assertTableEmpty(ACCESSION_STATE_DETAILS)
     assertTableEmpty(ACCESSION_STATE_HISTORY)
-    assertTableEmpty(ACCESSION_STATUS_DETAILS)
     assertTableEmpty(ACCESSIONS)
     assertTableEmpty(BAGS)
     assertTableEmpty(GEOLOCATIONS)
