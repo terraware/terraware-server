@@ -2313,6 +2313,7 @@ abstract class DatabaseBackedTest {
             .insertInto(this)
             .set(ACCESSION_ID, accessionId)
             .set(ACCESSION_STATE_ID, state)
+            .set(CURRENT_VISIT_LOWER_BOUND, false)
             .set(LOWER_BOUND_SECONDS, 0L)
             .set(LOWER_BOUND_VISITS, 0)
             .set(TIME_IN_STATE_AS_OF, asOfTime)
