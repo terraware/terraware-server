@@ -4431,14 +4431,38 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       val expected = dslContext.fetch(REPORTS).single()
 
       clock.instant = Instant.ofEpochSecond(6000)
+      val indicator = AutoCalculatedIndicator.SeedsCollected
+      store.updateReport(
+          reportId = reportId,
+          highlights = null,
+          achievements = emptyList(),
+          challenges = emptyList(),
+          autoCalculatedIndicatorEntries =
+              mapOf(
+                  indicator to
+                      ReportIndicatorEntryModel(
+                          progressNotes = "Not permitted to write progress notes",
+                          value = BigDecimal(25),
+                      )
+              ),
+      )
       store.markComplete(reportId)
 
       expected.apply {
         statusId = ReportStatus.Submitted
         submittedBy = user.userId
         submittedTime = clock.instant
+        modifiedBy = user.userId
+        modifiedTime = clock.instant
       }
       assertTableEquals(expected)
+      val overriddenIndicator =
+          dslContext.fetchOne(
+              REPORT_AUTO_CALCULATED_INDICATORS,
+              REPORT_AUTO_CALCULATED_INDICATORS.AUTO_CALCULATED_INDICATOR_ID.eq(indicator),
+          )!!
+      assertEquals(BigDecimal(25), overriddenIndicator.overrideValue, "Override after completion")
+      assertNull(overriddenIndicator.progressNotes, "Progress notes")
       assertEquals(
           clock.instant,
           dslContext.fetch(REPORT_AUTO_CALCULATED_INDICATORS).first().systemTime,
@@ -4446,7 +4470,13 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       )
       assertThrows<IllegalArgumentException> { store.markComplete(reportId) }
 
-      store.updateReport(reportId, "Edited after completion", emptyList(), emptyList())
+      store.updateReport(
+          reportId = reportId,
+          highlights = "Edited after completion",
+          achievements = emptyList(),
+          challenges = emptyList(),
+          autoCalculatedIndicatorEntries = mapOf(indicator to ReportIndicatorEntryModel()),
+      )
       store.markIncomplete(reportId)
 
       expected.apply {
@@ -4458,6 +4488,15 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
         submittedTime = null
       }
       assertTableEquals(expected)
+      assertNull(
+          dslContext
+              .fetchOne(
+                  REPORT_AUTO_CALCULATED_INDICATORS,
+                  REPORT_AUTO_CALCULATED_INDICATORS.AUTO_CALCULATED_INDICATOR_ID.eq(indicator),
+              )!!
+              .overrideValue,
+          "Override after reset",
+      )
       assertTrue(
           dslContext.fetch(REPORT_AUTO_CALCULATED_INDICATORS).all {
             it.systemTime == null && it.systemValue == null
