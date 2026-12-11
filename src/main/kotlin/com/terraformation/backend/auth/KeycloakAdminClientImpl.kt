@@ -3,6 +3,7 @@ package com.terraformation.backend.auth
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.terraformation.backend.config.TerrawareServerConfig
 import com.terraformation.backend.db.KeycloakPasswordRejectedException
+import com.terraformation.backend.log.perClassLogger
 import jakarta.inject.Named
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
@@ -38,6 +39,7 @@ class KeycloakAdminClientImpl(
     private val keycloakInfo: KeycloakInfo,
     private val objectMapper: ObjectMapper,
 ) : KeycloakAdminClient {
+  private val log = perClassLogger()
   private val webClient: WebClient by lazy { makeWebClient() }
 
   override fun create(representation: UserRepresentation): Response {
@@ -133,7 +135,11 @@ class KeycloakAdminClientImpl(
             objectMapper
                 .readValue<KeycloakErrorResponse>(e.responseBodyAsByteArray)
                 .errorDescription
-          } catch (e: Exception) {
+          } catch (parseException: Exception) {
+            log.warn(
+                "Could not parse Keycloak reset-password error response (HTTP 400): " +
+                    parseException.javaClass.simpleName
+            )
             null
           }
       throw KeycloakPasswordRejectedException(message ?: "The new password was not accepted")
