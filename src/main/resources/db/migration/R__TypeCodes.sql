@@ -746,6 +746,13 @@ VALUES (1, 'Tree'),
        (3, 'Stem')
 ON CONFLICT (id) DO UPDATE SET name = excluded.name;
 
+INSERT INTO tracking.tree_origins (id, name)
+VALUES (1, 'Planted'),
+       (2, 'PreExisting'),
+       (3, 'NaturallyRegenerated'),
+       (4, 'Unknown')
+ON CONFLICT (id) DO UPDATE SET name = excluded.name;
+
 INSERT INTO upload_problem_types (id, name)
 VALUES (1, 'Unrecognized Value'),
        (2, 'Missing Required Value'),

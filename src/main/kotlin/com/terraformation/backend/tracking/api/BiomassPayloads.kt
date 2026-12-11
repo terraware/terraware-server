@@ -11,6 +11,7 @@ import com.terraformation.backend.db.tracking.ObservationPlotPosition
 import com.terraformation.backend.db.tracking.RecordedTreeId
 import com.terraformation.backend.db.tracking.SoilType
 import com.terraformation.backend.db.tracking.TreeGrowthForm
+import com.terraformation.backend.db.tracking.TreeOrigin
 import com.terraformation.backend.tracking.model.BiomassQuadratModel
 import com.terraformation.backend.tracking.model.BiomassQuadratSpeciesModel
 import com.terraformation.backend.tracking.model.BiomassSpeciesKey
@@ -152,6 +153,8 @@ data class ExistingTreePayload(
     val treeCrownDiameter: Int?,
     val treeGrowthForm: TreeGrowthForm,
     val treeNumber: Int,
+    @Schema(description = "Null for shrubs and for trees recorded before tree origin was tracked.")
+    val treeOrigin: TreeOrigin?,
 ) {
   constructor(
       model: ExistingRecordedTreeModel,
@@ -174,6 +177,7 @@ data class ExistingTreePayload(
       treeCrownDiameter = model.treeCrownDiameterCm,
       treeGrowthForm = model.treeGrowthForm,
       treeNumber = model.treeNumber,
+      treeOrigin = model.treeOrigin,
   )
 
   @get:Schema(description = "Use stemNumber instead.", deprecated = true)
@@ -252,6 +256,7 @@ data class NewStemPayload(
       speciesName: String?,
       treeNumber: Int,
       stemNumber: Int,
+      treeOrigin: TreeOrigin?,
   ): NewRecordedTreeModel {
     return NewRecordedTreeModel(
         id = null,
@@ -269,6 +274,7 @@ data class NewStemPayload(
         treeCrownDiameterCm = treeCrownDiameter,
         treeGrowthForm = growthForm,
         treeNumber = treeNumber,
+        treeOrigin = treeOrigin,
     )
   }
 }
@@ -279,6 +285,11 @@ data class NewTreeWithStemsPayload(
     override val speciesId: SpeciesId?,
     override val speciesName: String?,
     @JsonAlias("trunks") val stems: List<NewStemPayload>,
+    @Schema(
+        description =
+            "Defaults to PreExisting for baseline surveys and Planted for other observations."
+    )
+    val treeOrigin: TreeOrigin? = null,
 ) : NewTreePayload {
   override fun toTreeModels(treeNumber: Int): List<NewRecordedTreeModel> {
     if (stems.isEmpty()) {
@@ -293,7 +304,15 @@ data class NewTreeWithStemsPayload(
         }
 
     return stems.mapIndexed { index, stem ->
-      stem.toTreeModel(gpsCoordinates, growthForm, speciesId, speciesName, treeNumber, index + 1)
+      stem.toTreeModel(
+          gpsCoordinates,
+          growthForm,
+          speciesId,
+          speciesName,
+          treeNumber,
+          index + 1,
+          treeOrigin,
+      )
     }
   }
 }

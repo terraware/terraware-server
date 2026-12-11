@@ -11,6 +11,7 @@ import com.terraformation.backend.db.tracking.RecordedSpeciesCertainty
 import com.terraformation.backend.db.tracking.RecordedTreeId
 import com.terraformation.backend.db.tracking.SoilType
 import com.terraformation.backend.db.tracking.TreeGrowthForm
+import com.terraformation.backend.db.tracking.TreeOrigin
 import com.terraformation.backend.tracking.model.EditableBiomassDetailsModel
 import com.terraformation.backend.tracking.model.EditableBiomassQuadratDetailsModel
 import com.terraformation.backend.tracking.model.EditableBiomassQuadratSpeciesModel
@@ -294,6 +295,8 @@ data class CreateRecordedTreeOperationPayload(
     val boleHeight: BigDecimal?,
     @Schema(description = "Additional notes about the recorded tree.") //
     val description: String?,
+    @Schema(description = "Not allowed for Shrubs. Defaults based on observation type if absent.")
+    val treeOrigin: TreeOrigin? = null,
 ) : ObservationUpdateOperationPayload {
   fun toModel(): NewRecordedTreeModel =
       NewRecordedTreeModel(
@@ -312,6 +315,7 @@ data class CreateRecordedTreeOperationPayload(
           treeCrownDiameterCm = treeCrownDiameter,
           treeGrowthForm = treeGrowthForm,
           treeNumber = 1,
+          treeOrigin = treeOrigin,
       )
 }
 
