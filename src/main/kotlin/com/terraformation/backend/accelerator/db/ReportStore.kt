@@ -239,6 +239,10 @@ class ReportStore(
   ): List<ReportCommonIndicatorTargetModel> {
     requirePermissions { readProjectReports(projectId) }
 
+    if (!parentFetcher.isReportingPartner(projectId)) {
+      return emptyList()
+    }
+
     return with(REPORT_COMMON_INDICATOR_TARGETS) {
       dslContext
           .select(
@@ -284,6 +288,10 @@ class ReportStore(
 
   fun fetchCommonIndicatorTargets(projectId: ProjectId): List<CommonIndicatorTargetsModel> {
     requirePermissions { readProjectReports(projectId) }
+
+    if (!parentFetcher.isReportingPartner(projectId)) {
+      return emptyList()
+    }
 
     return fetchIndicatorTargets(
         projectId,
@@ -1962,6 +1970,12 @@ class ReportStore(
                         .and(COMMON_INDICATOR_TARGETS.PROJECT_ID.eq(REPORTS.PROJECT_ID))
                 )
                 .where(PROJECT_COMMON_INDICATORS.ACTIVE.isTrue)
+                .andExists(
+                    DSL.selectOne()
+                        .from(PROJECTS)
+                        .where(PROJECTS.ID.eq(REPORTS.PROJECT_ID))
+                        .and(ParentFetcher.reportingPartnerCondition)
+                )
                 .orderBy(PROJECT_COMMON_INDICATORS.REF_ID.asc().nullsLast(), COMMON_INDICATORS.ID)
         )
         .convertFrom { results ->

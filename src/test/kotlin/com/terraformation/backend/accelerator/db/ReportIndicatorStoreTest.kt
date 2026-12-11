@@ -1208,8 +1208,8 @@ class ReportIndicatorStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     @BeforeEach
     fun setup() {
       insertOrganization()
-      projectId = insertProject()
-      otherProjectId = insertProject()
+      projectId = insertProject(phase = AcceleratorPhase.Phase1FeasibilityStudy)
+      otherProjectId = insertProject(phase = AcceleratorPhase.Phase1FeasibilityStudy)
       insertOrganizationUser(role = Role.Admin)
     }
 
@@ -1217,6 +1217,8 @@ class ReportIndicatorStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     fun `lists common settings for only the selected project including inactive rows`() {
       insertCommonIndicator()
       assertEquals(emptyList<Any>(), store.fetchCommonIndicatorsForProject(projectId))
+      val applicantId = insertProject(phase = AcceleratorPhase.Application)
+      insertProjectCommonIndicator(projectId = applicantId)
       val refs = listOf(null, "1", "1")
       val models = refs.map { refId ->
         val id =
@@ -1270,6 +1272,10 @@ class ReportIndicatorStoreTest : DatabaseTest(), RunsAsDatabaseUser {
             )
           },
           store.fetchCommonIndicatorsForProject(otherProjectId),
+      )
+      assertEquals(
+          emptyList<ExistingCommonIndicatorModel>(),
+          store.fetchCommonIndicatorsForProject(applicantId),
       )
     }
 
