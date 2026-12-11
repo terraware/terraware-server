@@ -36,6 +36,7 @@ import com.terraformation.backend.db.seedbank.tables.references.ACCESSIONS
 import com.terraformation.backend.db.seedbank.tables.references.ACCESSION_COLLECTORS
 import com.terraformation.backend.db.seedbank.tables.references.ACCESSION_PHOTOS
 import com.terraformation.backend.db.seedbank.tables.references.ACCESSION_QUANTITY_HISTORY
+import com.terraformation.backend.db.seedbank.tables.references.ACCESSION_STATE_DETAILS
 import com.terraformation.backend.db.seedbank.tables.references.ACCESSION_STATE_HISTORY
 import com.terraformation.backend.db.tracking.tables.references.DELIVERIES
 import com.terraformation.backend.i18n.Messages
@@ -57,7 +58,10 @@ import com.terraformation.backend.seedbank.model.AccessionHistoryType
 import com.terraformation.backend.seedbank.model.AccessionModel
 import com.terraformation.backend.seedbank.model.AccessionSummaryStatistics
 import com.terraformation.backend.seedbank.model.AccessionUpdateContext
+import com.terraformation.backend.seedbank.model.FinishedVisits
 import com.terraformation.backend.seedbank.model.SeedQuantityModel
+import com.terraformation.backend.seedbank.model.StateTimeCalculator
+import com.terraformation.backend.seedbank.model.StateTimeEvent
 import com.terraformation.backend.seedbank.model.ViabilityTestModel
 import com.terraformation.backend.seedbank.model.activeValues
 import com.terraformation.backend.seedbank.model.isV2Compatible
@@ -66,7 +70,9 @@ import com.terraformation.backend.util.nullIfEquals
 import jakarta.inject.Named
 import java.math.BigDecimal
 import java.time.Clock
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.Field
@@ -100,6 +106,15 @@ class AccessionStore(
   }
 
   private val log = perClassLogger()
+
+  private val displayedStates =
+      listOf(
+          AccessionState.AwaitingCheckIn,
+          AccessionState.AwaitingProcessing,
+          AccessionState.Processing,
+          AccessionState.Drying,
+          AccessionState.InStorage,
+      )
 
   private val hasDeliveriesField =
       DSL.field(
@@ -405,6 +420,7 @@ class AccessionStore(
               accession.viabilityTests,
           )
           withdrawalStore.updateWithdrawals(accessionId, emptyList(), accession.withdrawals)
+          updateStateTimes(accessionId)
 
           val dataSource = accession.source ?: DataSource.Web
           if (dataSource == DataSource.FileImport) {
@@ -613,6 +629,8 @@ class AccessionStore(
         log.error("Accession $accessionId exists in database but update failed")
         throw DataAccessException("Unable to update accession $accessionId")
       }
+
+      updateStateTimes(accessionId)
 
       val (changedFrom, changedTo) = accessionUpdatedEventValues(existing, accession)
       if (
@@ -1039,11 +1057,152 @@ class AccessionStore(
             parentFetcher.getOrganizationId(facilityId)
                 ?: throw FacilityNotFoundException(facilityId)
         insertStateHistory(accession, checkedIn, facilityId, organizationId)
+        updateStateTimes(accessionId)
       }
     }
 
     return checkedIn
   }
+
+  /** Recalculates an accession's time in each state from its history. */
+  fun recalculateStateTimes(accessionId: AccessionId) {
+    dslContext.transaction { _ ->
+      dslContext
+          .select(ACCESSIONS.ID)
+          .from(ACCESSIONS)
+          .where(ACCESSIONS.ID.eq(accessionId))
+          .forUpdate()
+          .fetchOne() ?: return@transaction
+
+      updateStateTimes(accessionId)
+    }
+  }
+
+  /**
+   * Replaces an accession's time-in-state details. Values are null if the history includes legacy
+   * states or can't be replayed.
+   */
+  private fun updateStateTimes(accessionId: AccessionId) {
+    val accession =
+        dslContext
+            .select(ACCESSIONS.COLLECTED_DATE, ACCESSIONS.RECEIVED_DATE, ACCESSIONS.STATE_ID)
+            .from(ACCESSIONS)
+            .where(ACCESSIONS.ID.eq(accessionId))
+            .fetchOne() ?: return
+    val history =
+        dslContext
+            .selectFrom(ACCESSION_STATE_HISTORY)
+            .where(ACCESSION_STATE_HISTORY.ACCESSION_ID.eq(accessionId))
+            .orderBy(ACCESSION_STATE_HISTORY.UPDATED_TIME)
+            .fetch()
+    val isReplayable =
+        history.isNotEmpty() &&
+            history.first().oldStateId == null &&
+            history.zipWithNext().all { (previous, row) ->
+              row.oldStateId == previous.newStateId
+            } &&
+            history.last().newStateId == accession[ACCESSIONS.STATE_ID] &&
+            history.all { it.newStateId!!.isV2Compatible }
+
+    val stateTimes =
+        if (isReplayable) {
+          val zone = parentFetcher.getEffectiveTimeZone(accessionId)
+          val createdTime = history.first().updatedTime!!
+          val initialDate =
+              when (history.first().newStateId) {
+                AccessionState.AwaitingCheckIn -> accession[ACCESSIONS.COLLECTED_DATE]
+                AccessionState.AwaitingProcessing -> accession[ACCESSIONS.RECEIVED_DATE]
+                else -> null
+              }
+          val usedUpTime = usedUpTimeCalculator(accessionId, zone)
+          val events = history.map { row ->
+            val state = row.newStateId!!
+            val updatedTime = row.updatedTime!!
+            StateTimeEvent(
+                if (state == AccessionState.UsedUp) usedUpTime(updatedTime) else updatedTime,
+                state,
+            )
+          }
+
+          StateTimeCalculator.calculate(
+              events,
+              initialDate?.let { effectiveTime(it, createdTime, zone) },
+          )
+        } else {
+          null
+        }
+
+    with(ACCESSION_STATE_DETAILS) {
+      dslContext.deleteFrom(ACCESSION_STATE_DETAILS).where(ACCESSION_ID.eq(accessionId)).execute()
+
+      displayedStates.forEach { state ->
+        val finished = stateTimes?.let { it.finishedVisits[state] ?: FinishedVisits() }
+        dslContext
+            .insertInto(ACCESSION_STATE_DETAILS)
+            .set(ACCESSION_ID, accessionId)
+            .set(ACCESSION_STATE_ID, state)
+            .set(
+                CURRENT_VISIT_LOWER_BOUND,
+                stateTimes?.let {
+                  it.currentVisitLowerBound && state == accession[ACCESSIONS.STATE_ID]
+                },
+            )
+            .set(LOWER_BOUND_SECONDS, finished?.lowerBoundDuration?.seconds)
+            .set(LOWER_BOUND_VISITS, finished?.lowerBoundVisits)
+            .set(TIME_IN_STATE_AS_OF, stateTimes?.asOfTime)
+            .set(TOTAL_SECONDS, finished?.totalDuration?.seconds)
+            .set(VISITS, finished?.visits)
+            .execute()
+      }
+    }
+  }
+
+  /**
+   * Returns a function that maps the recorded time of a change to Used Up to the time the previous
+   * state ended: the latest date of the withdrawals recorded since the last observed quantity, or
+   * the recorded time if the quantity was edited to zero or there are no such withdrawals.
+   */
+  private fun usedUpTimeCalculator(accessionId: AccessionId, zone: ZoneId): (Instant) -> Instant {
+    val observations by lazy {
+      with(ACCESSION_QUANTITY_HISTORY) {
+        dslContext
+            .selectFrom(ACCESSION_QUANTITY_HISTORY)
+            .where(ACCESSION_ID.eq(accessionId))
+            .and(HISTORY_TYPE_ID.eq(AccessionQuantityHistoryType.Observed))
+            .orderBy(CREATED_TIME)
+            .fetch()
+      }
+    }
+    val withdrawals by lazy { withdrawalStore.fetchWithdrawals(accessionId) }
+
+    return { recordedTime ->
+      val observation = observations.lastOrNull { it.createdTime!! <= recordedTime }
+      val withdrawalDate =
+          if (observation?.remainingQuantity?.signum() == 0) {
+            null
+          } else {
+            withdrawals
+                .filter { withdrawal ->
+                  withdrawal.createdTime?.let { it <= recordedTime } == true &&
+                      (observation == null || withdrawal.isAfter(observation.createdTime!!, zone))
+                }
+                .maxOfOrNull { it.date }
+          }
+
+      withdrawalDate?.let { effectiveTime(it, recordedTime, zone) } ?: recordedTime
+    }
+  }
+
+  /**
+   * Converts a user-entered date to the start of that day, unless that's later than the recorded
+   * time or the date is the day of the recorded time.
+   */
+  private fun effectiveTime(date: LocalDate, recordedTime: Instant, zone: ZoneId): Instant =
+      if (date == LocalDate.ofInstant(recordedTime, zone)) {
+        recordedTime
+      } else {
+        minOf(recordedTime, date.atStartOfDay(zone).toInstant())
+      }
 
   fun assignProject(projectId: ProjectId, accessionIds: Collection<AccessionId>) {
     requirePermissions { readProject(projectId) }

@@ -458,6 +458,7 @@ import com.terraformation.backend.db.seedbank.tables.pojos.ViabilityTestsRow
 import com.terraformation.backend.db.seedbank.tables.pojos.WithdrawalsRow as SeedbankWithdrawalsRow
 import com.terraformation.backend.db.seedbank.tables.records.AccessionCollectorsRecord
 import com.terraformation.backend.db.seedbank.tables.references.ACCESSION_STATE_DETAILS
+import com.terraformation.backend.db.seedbank.tables.references.ACCESSION_STATE_HISTORY
 import com.terraformation.backend.db.tracking.BiomassForestType
 import com.terraformation.backend.db.tracking.BiomassSpeciesId
 import com.terraformation.backend.db.tracking.DeliveryId
@@ -2295,6 +2296,25 @@ abstract class DatabaseBackedTest {
         )
         .attach(dslContext)
         .insert()
+  }
+
+  fun insertAccessionStateHistory(
+      newStateId: AccessionState,
+      oldStateId: AccessionState? = null,
+      accessionId: AccessionId = inserted.accessionId,
+      updatedTime: Instant = clock.instant(),
+  ) {
+    with(ACCESSION_STATE_HISTORY) {
+      dslContext
+          .insertInto(this)
+          .set(ACCESSION_ID, accessionId)
+          .set(NEW_STATE_ID, newStateId)
+          .set(OLD_STATE_ID, oldStateId)
+          .set(REASON, "Test")
+          .set(UPDATED_BY, inserted.userId)
+          .set(UPDATED_TIME, updatedTime)
+          .execute()
+    }
   }
 
   fun insertAccessionStateDetails(accessionId: AccessionId = inserted.accessionId) {
