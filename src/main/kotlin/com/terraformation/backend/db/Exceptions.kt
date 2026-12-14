@@ -130,6 +130,9 @@ class InternalTagNotFoundException(val internalTagId: InternalTagId) :
 class InvalidTerraformationContactEmail(val email: String) :
     RuntimeException("Invalid Terraformation Contact email $email")
 
+/** Keycloak rejected a password submitted to its admin API. */
+class KeycloakPasswordRejectedException(message: String) : IllegalArgumentException(message)
+
 /** A request to the Keycloak authentication server failed. */
 open class KeycloakRequestFailedException(
     override val message: String,
