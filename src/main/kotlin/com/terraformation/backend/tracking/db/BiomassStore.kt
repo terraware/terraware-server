@@ -96,7 +96,7 @@ class BiomassStore(
               TREE_CROWN_DIAMETER_CM,
               TREE_GROWTH_FORM_ID,
               TREE_NUMBER,
-              TRUNK_NUMBER,
+              STEM_NUMBER,
           )
           .from(RECORDED_TREES)
           .where(ID.eq(recordedTreeId))
@@ -326,7 +326,7 @@ class BiomassStore(
                                 "Biomass species ${treeModel.speciesName ?: "#${treeModel.speciesId}"} not found."
                             ),
                     treeNumber = treeModel.treeNumber,
-                    trunkNumber = treeModel.stemNumber,
+                    stemNumber = treeModel.stemNumber,
                     treeGrowthFormId = treeModel.treeGrowthForm,
                     gpsCoordinates = treeModel.gpsCoordinates,
                     isDead = treeModel.isDead,
@@ -334,21 +334,21 @@ class BiomassStore(
                     diameterAtBreastHeightCm =
                         if (
                             treeModel.treeGrowthForm == TreeGrowthForm.Tree ||
-                                treeModel.treeGrowthForm == TreeGrowthForm.Trunk
+                                treeModel.treeGrowthForm == TreeGrowthForm.Stem
                         )
                             treeModel.diameterAtBreastHeightCm
                         else null,
                     pointOfMeasurementM =
                         if (
                             treeModel.treeGrowthForm == TreeGrowthForm.Tree ||
-                                treeModel.treeGrowthForm == TreeGrowthForm.Trunk
+                                treeModel.treeGrowthForm == TreeGrowthForm.Stem
                         )
                             treeModel.pointOfMeasurementM
                         else null,
                     heightM =
                         if (
                             treeModel.treeGrowthForm == TreeGrowthForm.Tree ||
-                                treeModel.treeGrowthForm == TreeGrowthForm.Trunk
+                                treeModel.treeGrowthForm == TreeGrowthForm.Stem
                         )
                             treeModel.heightM
                         else null,
@@ -359,7 +359,7 @@ class BiomassStore(
                     treeCrownDiameterCm =
                         if (
                             treeModel.treeGrowthForm == TreeGrowthForm.Tree ||
-                                treeModel.treeGrowthForm == TreeGrowthForm.Trunk
+                                treeModel.treeGrowthForm == TreeGrowthForm.Stem
                         )
                             treeModel.treeCrownDiameterCm
                         else null,
@@ -406,8 +406,8 @@ class BiomassStore(
     require((model.speciesId == null) xor (model.speciesName == null)) {
       "One of species ID or scientific name must be specified"
     }
-    require(model.treeGrowthForm != TreeGrowthForm.Trunk) {
-      "Trunk growth form is not allowed for a new recorded tree"
+    require(model.treeGrowthForm != TreeGrowthForm.Stem) {
+      "Stem growth form is not allowed for a new recorded tree"
     }
 
     val plantingSiteId =
@@ -472,10 +472,10 @@ class BiomassStore(
                   observationId = observationId,
                   pointOfMeasurementM = newTree.pointOfMeasurementM,
                   shrubDiameterCm = newTree.shrubDiameterCm,
+                  stemNumber = newTree.stemNumber,
                   treeCrownDiameterCm = newTree.treeCrownDiameterCm,
                   treeGrowthFormId = newTree.treeGrowthForm,
                   treeNumber = newTree.treeNumber,
-                  trunkNumber = newTree.stemNumber,
               )
               .attach(dslContext)
       record.insert()
@@ -1509,7 +1509,7 @@ class BiomassStore(
               .where(RECORDED_TREES.OBSERVATION_ID.eq(observationId))
               .and(RECORDED_TREES.TREE_NUMBER.eq(recordedTree.treeNumber))
               .and(RECORDED_TREES.MONITORING_PLOT_ID.eq(monitoringPlotId))
-              .orderBy(RECORDED_TREES.TRUNK_NUMBER)
+              .orderBy(RECORDED_TREES.STEM_NUMBER)
               .fetch(RECORDED_TREES.ID.asNonNullable())
 
       dslContext
@@ -1587,7 +1587,7 @@ class BiomassStore(
                   getBiomassSpeciesName(biomassSpecies.speciesId, biomassSpecies.scientificName),
               treeGrowthForm = recordedTree.treeGrowthFormId!!,
               treeNumber = recordedTree.treeNumber!!,
-              stemNumber = recordedTree.trunkNumber!!,
+              stemNumber = recordedTree.stemNumber!!,
           )
       )
 
@@ -1828,7 +1828,7 @@ class BiomassStore(
             "Tree measurements may not be edited on shrubs"
           }
       TreeGrowthForm.Tree,
-      TreeGrowthForm.Trunk ->
+      TreeGrowthForm.Stem ->
           require(existing.shrubDiameterCm == updated.shrubDiameterCm) {
             "Shrub measurements may not be edited on trees"
           }

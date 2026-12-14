@@ -1341,7 +1341,7 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
     /** Live recorded trees and stems. */
     val IS_LIVE_TREE_CONDITION: Condition =
         RECORDED_TREES.IS_DEAD.isFalse.and(
-            RECORDED_TREES.TREE_GROWTH_FORM_ID.`in`(TreeGrowthForm.Tree, TreeGrowthForm.Trunk)
+            RECORDED_TREES.TREE_GROWTH_FORM_ID.`in`(TreeGrowthForm.Tree, TreeGrowthForm.Stem)
         )
 
     /** Live recorded shrubs. */

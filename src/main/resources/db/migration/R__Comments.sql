@@ -786,8 +786,8 @@ COMMENT ON COLUMN tracking.recorded_plants.species_id IS 'If certainty is "Known
 COMMENT ON COLUMN tracking.recorded_plants.species_name IS 'If certainty is "Other," the user-supplied name of the plant''s species. Null for other certainty values.';
 
 COMMENT ON TABLE tracking.recorded_trees IS 'Recorded trees or shrubs of a biomass observation.';
+COMMENT ON COLUMN tracking.recorded_trees.stem_number IS 'A unique incremental number starting at 1 for accounting stems at a biomass observation. Defaults to 1 for Trees/Shrubs.';
 COMMENT ON COLUMN tracking.recorded_trees.tree_number IS 'A unique incremental number per observation plot starting at 1 for accounting trees at a biomass observation.';
-COMMENT ON COLUMN tracking.recorded_trees.trunk_number IS 'A unique incremental number starting at 1 for accounting trunks at a biomass observation. Defaults to 1 for Trees/Shrubs.';
 
 COMMENT ON TABLE tracking.recorded_species_certainties IS '(Enum) Levels of certainty about the identity of a species recorded in a monitoring plot observation.';
 

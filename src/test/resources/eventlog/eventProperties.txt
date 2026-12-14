@@ -372,7 +372,7 @@ com.terraformation.backend.tracking.event.RecordedTreeCreatedEventV1/observation
 com.terraformation.backend.tracking.event.RecordedTreeCreatedEventV1/organizationId: OrganizationId
 com.terraformation.backend.tracking.event.RecordedTreeCreatedEventV1/plantingSiteId: PlantingSiteId
 com.terraformation.backend.tracking.event.RecordedTreeCreatedEventV1/recordedTreeId: RecordedTreeId
-com.terraformation.backend.tracking.event.RecordedTreeCreatedEventV1/treeGrowthForm: TreeGrowthForm
+com.terraformation.backend.tracking.event.RecordedTreeCreatedEventV1/treeGrowthForm: String
 com.terraformation.backend.tracking.event.RecordedTreeCreatedEventV1/treeNumber: Int
 com.terraformation.backend.tracking.event.RecordedTreeCreatedEventV1/trunkNumber: Int
 com.terraformation.backend.tracking.event.RecordedTreeCreatedEventV2/biomassSpeciesId: BiomassSpeciesId
@@ -392,7 +392,7 @@ com.terraformation.backend.tracking.event.RecordedTreeDeletedEventV1/organizatio
 com.terraformation.backend.tracking.event.RecordedTreeDeletedEventV1/plantingSiteId: PlantingSiteId
 com.terraformation.backend.tracking.event.RecordedTreeDeletedEventV1/recordedTreeId: RecordedTreeId
 com.terraformation.backend.tracking.event.RecordedTreeDeletedEventV1/speciesName: String
-com.terraformation.backend.tracking.event.RecordedTreeDeletedEventV1/treeGrowthForm: TreeGrowthForm
+com.terraformation.backend.tracking.event.RecordedTreeDeletedEventV1/treeGrowthForm: String
 com.terraformation.backend.tracking.event.RecordedTreeDeletedEventV1/treeNumber: Int
 com.terraformation.backend.tracking.event.RecordedTreeDeletedEventV1/trunkNumber: Int
 com.terraformation.backend.tracking.event.RecordedTreeDeletedEventV2/biomassSpeciesId: BiomassSpeciesId

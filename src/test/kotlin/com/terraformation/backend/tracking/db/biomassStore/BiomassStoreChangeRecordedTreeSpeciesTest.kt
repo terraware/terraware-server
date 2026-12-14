@@ -46,9 +46,9 @@ class BiomassStoreChangeRecordedTreeSpeciesTest : BaseBiomassStoreTest() {
   fun `updates all stems of a multi-stem tree`() {
     val oldBiomassSpeciesId = insertObservationBiomassSpecies(speciesId = speciesId)
     val newSpeciesId = insertSpecies(scientificName = "New tree")
-    val newTreeId = insertTree(oldBiomassSpeciesId, treeGrowthForm = TreeGrowthForm.Trunk)
+    val newTreeId = insertTree(oldBiomassSpeciesId, treeGrowthForm = TreeGrowthForm.Stem)
     val secondStemId =
-        insertTree(oldBiomassSpeciesId, stemNumber = 2, treeGrowthForm = TreeGrowthForm.Trunk)
+        insertTree(oldBiomassSpeciesId, stemNumber = 2, treeGrowthForm = TreeGrowthForm.Stem)
 
     changeSpecies(newTreeId, newSpeciesId)
 

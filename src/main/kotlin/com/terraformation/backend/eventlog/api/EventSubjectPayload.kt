@@ -1120,7 +1120,7 @@ data class RecordedTreeSubjectPayload(
       val growthFormName: String
       val treeIdentifier: String
 
-      if (treeGrowthForm == TreeGrowthForm.Trunk) {
+      if (treeGrowthForm == TreeGrowthForm.Stem) {
         growthFormName = TreeGrowthForm.Tree.getDisplayName(currentUser().locale)
         treeIdentifier = "${treeNumber}_${stemNumber}"
       } else {

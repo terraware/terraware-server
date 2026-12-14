@@ -194,7 +194,7 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                         pointOfMeasurementM = BigDecimal.valueOf(1.5),
                         heightM = BigDecimal.TEN,
                         speciesId = treeSpeciesId2,
-                        treeGrowthForm = TreeGrowthForm.Trunk,
+                        treeGrowthForm = TreeGrowthForm.Stem,
                         treeNumber = 3,
                         stemNumber = 1,
                     ),
@@ -205,7 +205,7 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                         pointOfMeasurementM = BigDecimal.valueOf(1.1),
                         isDead = false,
                         speciesId = treeSpeciesId2,
-                        treeGrowthForm = TreeGrowthForm.Trunk,
+                        treeGrowthForm = TreeGrowthForm.Stem,
                         treeNumber = 3,
                         stemNumber = 2,
                     ),
@@ -438,7 +438,7 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                 shrubDiameterCm = 25,
                 treeGrowthFormId = TreeGrowthForm.Shrub,
                 treeNumber = 1,
-                trunkNumber = 1,
+                stemNumber = 1,
             ),
             RecordedTreesRecord(
                 observationId = observationId,
@@ -452,7 +452,7 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                 treeCrownDiameterCm = 16,
                 treeGrowthFormId = TreeGrowthForm.Tree,
                 treeNumber = 2,
-                trunkNumber = 1,
+                stemNumber = 1,
             ),
             RecordedTreesRecord(
                 observationId = observationId,
@@ -463,9 +463,9 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                 pointOfMeasurementM = BigDecimal.valueOf(1.5),
                 heightM = BigDecimal.TEN,
                 isDead = false,
-                treeGrowthFormId = TreeGrowthForm.Trunk,
+                treeGrowthFormId = TreeGrowthForm.Stem,
                 treeNumber = 3,
-                trunkNumber = 1,
+                stemNumber = 1,
             ),
             RecordedTreesRecord(
                 observationId = observationId,
@@ -475,16 +475,16 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                 gpsCoordinates = point(2),
                 pointOfMeasurementM = BigDecimal.valueOf(1.1),
                 isDead = false,
-                treeGrowthFormId = TreeGrowthForm.Trunk,
+                treeGrowthFormId = TreeGrowthForm.Stem,
                 treeNumber = 3,
-                trunkNumber = 2,
+                stemNumber = 2,
             ),
         ),
         "Recorded trees table",
     )
 
     val recordedTreeIdsByTreeAndStem =
-        dslContext.fetch(RECORDED_TREES).associate { (it.treeNumber to it.trunkNumber) to it.id }
+        dslContext.fetch(RECORDED_TREES).associate { (it.treeNumber to it.stemNumber) to it.id }
 
     eventPublisher.assertEventsPublished(
         setOf(
@@ -535,7 +535,7 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                 recordedTreeId = recordedTreeIdsByTreeAndStem[3 to 1]!!,
                 speciesId = treeSpeciesId2,
                 stemNumber = 1,
-                treeGrowthForm = TreeGrowthForm.Trunk,
+                treeGrowthForm = TreeGrowthForm.Stem,
                 treeNumber = 3,
             ),
             RecordedTreeCreatedEvent(
@@ -551,7 +551,7 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                 recordedTreeId = recordedTreeIdsByTreeAndStem[3 to 2]!!,
                 speciesId = treeSpeciesId2,
                 stemNumber = 2,
-                treeGrowthForm = TreeGrowthForm.Trunk,
+                treeGrowthForm = TreeGrowthForm.Stem,
                 treeNumber = 3,
             ),
         )

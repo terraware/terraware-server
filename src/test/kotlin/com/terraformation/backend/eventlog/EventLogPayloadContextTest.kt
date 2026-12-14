@@ -154,7 +154,7 @@ class EventLogPayloadContextTest : DatabaseTest(), RunsAsDatabaseUser {
               speciesId = null,
               speciesName = "Other species",
               stemNumber = 8,
-              treeGrowthForm = TreeGrowthForm.Trunk,
+              treeGrowthForm = TreeGrowthForm.Stem,
               treeNumber = 7,
           )
       val context =
@@ -167,7 +167,7 @@ class EventLogPayloadContextTest : DatabaseTest(), RunsAsDatabaseUser {
       val treePayload = RecordedTreeSubjectPayload.forEvent(treeEvent, context)
 
       assertTrue(treePayload.deleted == true, "Deleted flag")
-      assertEquals(TreeGrowthForm.Trunk, treePayload.treeGrowthForm, "Growth form")
+      assertEquals(TreeGrowthForm.Stem, treePayload.treeGrowthForm, "Growth form")
       assertEquals(7, treePayload.treeNumber, "Tree number")
       assertEquals(8, treePayload.trunkNumber, "Stem number")
     }

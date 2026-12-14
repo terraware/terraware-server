@@ -199,7 +199,7 @@ class BiomassStoreCreateRecordedTreeTest : BaseBiomassStoreTest() {
     insertObservationBiomassDetails()
     listOf(
             newTreeModel(speciesId = null, speciesName = null),
-            newTreeModel(treeGrowthForm = TreeGrowthForm.Trunk),
+            newTreeModel(treeGrowthForm = TreeGrowthForm.Stem),
             newTreeModel(diameterAtBreastHeightCm = null),
             newTreeModel(heightM = null),
             newTreeModel(diameterAtBreastHeightCm = BigDecimal("-1")),

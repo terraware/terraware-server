@@ -4760,10 +4760,10 @@ abstract class DatabaseBackedTest {
             observationId = observationId,
             pointOfMeasurementM = pointOfMeasurementM,
             shrubDiameterCm = shrubDiameterCm,
+            stemNumber = effectiveStemNumber,
             treeCrownDiameterCm = treeCrownDiameterCm,
             treeGrowthFormId = treeGrowthForm,
             treeNumber = effectiveTreeNumber,
-            trunkNumber = effectiveStemNumber,
         )
 
     recordedTreesDao.insert(row)

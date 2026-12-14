@@ -211,9 +211,9 @@ data class ObservationPlotUpdateOperationPayload(
 data class RecordedTreeUpdateOperationPayload(
     val boleHeight: Optional<BigDecimal>?,
     val description: Optional<String>?,
-    @Schema(description = "Only valid for Tree and Trunk growth forms.") //
+    @Schema(description = "Only valid for Tree and Stem growth forms.") //
     val diameterAtBreastHeight: BigDecimal?,
-    @Schema(description = "Only valid for Tree and Trunk growth forms.") //
+    @Schema(description = "Only valid for Tree and Stem growth forms.") //
     val height: BigDecimal?,
     val isDead: Boolean?,
     @Schema(description = "ID of tree to update.") //
@@ -228,11 +228,11 @@ data class RecordedTreeUpdateOperationPayload(
             "Optional. If set, changes the species of every stem of this tree. At most one of speciesId and scientificName may be specified."
     )
     val scientificName: String? = null,
-    @Schema(description = "Only valid for Tree and Trunk growth forms.") //
+    @Schema(description = "Only valid for Tree and Stem growth forms.") //
     val pointOfMeasurement: BigDecimal?,
     @Schema(description = "Only valid for Shrub growth form.") //
     val shrubDiameter: Int?,
-    @Schema(description = "Only valid for Tree and Trunk growth forms.") //
+    @Schema(description = "Only valid for Tree and Stem growth forms.") //
     val treeCrownDiameter: Int?,
 ) : ObservationUpdateOperationPayload {
   init {
