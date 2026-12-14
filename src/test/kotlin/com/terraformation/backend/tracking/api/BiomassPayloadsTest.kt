@@ -331,7 +331,7 @@ class BiomassPayloadsTest {
                           treeNumber = 3,
                           trunkNumber = 2,
                       ),
-                      // Tree 4 counts as live because it has a live trunk, even though it also
+                      // Tree 4 counts as live because it has a live stem, even though it also
                       // has a dead one.
                       ExistingRecordedTreeModel(
                           id = RecordedTreeId(5),
@@ -355,7 +355,7 @@ class BiomassPayloadsTest {
                           treeNumber = 4,
                           trunkNumber = 2,
                       ),
-                      // Tree 5 counts as dead because all of its trunks are dead.
+                      // Tree 5 counts as dead because all of its stems are dead.
                       ExistingRecordedTreeModel(
                           id = RecordedTreeId(7),
                           diameterAtBreastHeightCm = BigDecimal.TEN,

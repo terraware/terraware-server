@@ -51,8 +51,8 @@ class ObservationRecalculationStoreBiomassTest : BaseObservationStoreTest() {
           repeat(3) { trunk ->
             tree(1, treeNumber = 1, trunkNumber = trunk + 1, growthForm = TreeGrowthForm.Trunk)
           }
-          // Tree with two live trunks, tree with one live and one dead trunk, and tree with all
-          // trunks dead: these count as 2 live trees and 1 dead tree, not 5 and 3.
+          // Tree with two live stems, tree with one live and one dead stem, and tree with all
+          // stems dead: these count as 2 live trees and 1 dead tree, not 5 and 3.
           tree(1, treeNumber = 100, trunkNumber = 1, growthForm = TreeGrowthForm.Trunk)
           tree(1, treeNumber = 100, trunkNumber = 2, growthForm = TreeGrowthForm.Trunk)
           tree(1, treeNumber = 101, trunkNumber = 1, growthForm = TreeGrowthForm.Trunk)
@@ -190,10 +190,10 @@ class ObservationRecalculationStoreBiomassTest : BaseObservationStoreTest() {
         biomassSpecies(2)
         biomassSpecies(3)
         plot(1) {
-          // Single-trunk live tree.
+          // Single-stem live tree.
           tree(1, diameterAtBreastHeightCm = BigDecimal(10), heightM = BigDecimal(10))
-          // Multi-trunk tree with one live and one dead trunk; counts as one tree per hectare,
-          // and the dead trunk's measurements are ignored.
+          // Multi-stem tree with one live and one dead stem; counts as one tree per hectare,
+          // and the dead stem's measurements are ignored.
           tree(
               2,
               diameterAtBreastHeightCm = BigDecimal(70),
@@ -211,7 +211,7 @@ class ObservationRecalculationStoreBiomassTest : BaseObservationStoreTest() {
               treeNumber = 2,
               trunkNumber = 2,
           )
-          // Multi-trunk tree with all trunks dead; contributes nothing.
+          // Multi-stem tree with all stems dead; contributes nothing.
           tree(
               1,
               growthForm = TreeGrowthForm.Trunk,
@@ -230,7 +230,7 @@ class ObservationRecalculationStoreBiomassTest : BaseObservationStoreTest() {
           tree(1, diameterAtBreastHeightCm = BigDecimal("69.9"))
           // Live tree with a tiny DBH; there is no minimum DBH cutoff.
           tree(2, diameterAtBreastHeightCm = BigDecimal("0.5"), heightM = BigDecimal("5.05"))
-          // Multi-trunk tree with two live trunks; counts as one tree and one large tree.
+          // Multi-stem tree with two live stems; counts as one tree and one large tree.
           tree(
               1,
               diameterAtBreastHeightCm = BigDecimal(75),
@@ -245,7 +245,7 @@ class ObservationRecalculationStoreBiomassTest : BaseObservationStoreTest() {
               treeNumber = 100,
               trunkNumber = 2,
           )
-          // Dead single-trunk tree; contributes nothing.
+          // Dead single-stem tree; contributes nothing.
           tree(1, isDead = true)
           // Live and dead shrubs.
           repeat(5) { tree(3, growthForm = TreeGrowthForm.Shrub) }
