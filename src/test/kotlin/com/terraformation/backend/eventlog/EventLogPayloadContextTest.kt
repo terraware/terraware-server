@@ -169,7 +169,7 @@ class EventLogPayloadContextTest : DatabaseTest(), RunsAsDatabaseUser {
       assertTrue(treePayload.deleted == true, "Deleted flag")
       assertEquals(TreeGrowthForm.Stem, treePayload.treeGrowthForm, "Growth form")
       assertEquals(7, treePayload.treeNumber, "Tree number")
-      assertEquals(8, treePayload.trunkNumber, "Stem number")
+      assertEquals(8, treePayload.stemNumber, "Stem number")
     }
 
     @Test

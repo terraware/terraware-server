@@ -1089,9 +1089,9 @@ data class RecordedTreeSubjectPayload(
     val observationId: ObservationId,
     val plantingSiteId: PlantingSiteId,
     val recordedTreeId: RecordedTreeId,
+    val stemNumber: Int,
     val treeGrowthForm: TreeGrowthForm,
     val treeNumber: Int,
-    val trunkNumber: Int,
     override val shortText: String,
 ) : EventSubjectPayload {
   companion object {
@@ -1136,9 +1136,9 @@ data class RecordedTreeSubjectPayload(
           observationId = event.observationId,
           plantingSiteId = event.plantingSiteId,
           recordedTreeId = event.recordedTreeId,
+          stemNumber = stemNumber,
           treeGrowthForm = treeGrowthForm,
           treeNumber = treeNumber,
-          trunkNumber = stemNumber,
           shortText = context.subjectShortText<RecordedTreeSubjectPayload>(growthFormName),
       )
     }

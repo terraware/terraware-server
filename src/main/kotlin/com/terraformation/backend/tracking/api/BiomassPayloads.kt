@@ -1,5 +1,6 @@
 package com.terraformation.backend.tracking.api
 
+import com.fasterxml.jackson.annotation.JsonAlias
 import com.fasterxml.jackson.annotation.JsonSubTypes
 import com.fasterxml.jackson.annotation.JsonTypeInfo
 import com.fasterxml.jackson.annotation.JsonTypeName
@@ -146,11 +147,11 @@ data class ExistingTreePayload(
     val shrubDiameter: Int?,
     val speciesId: SpeciesId?,
     val speciesName: String?,
+    val stemNumber: Int,
     @Schema(description = "Measured in centimeters.") //
     val treeCrownDiameter: Int?,
     val treeGrowthForm: TreeGrowthForm,
     val treeNumber: Int,
-    val trunkNumber: Int,
 ) {
   constructor(
       model: ExistingRecordedTreeModel,
@@ -169,16 +170,20 @@ data class ExistingTreePayload(
       shrubDiameter = model.shrubDiameterCm,
       speciesId = model.speciesId,
       speciesName = model.speciesName,
+      stemNumber = model.stemNumber,
       treeCrownDiameter = model.treeCrownDiameterCm,
       treeGrowthForm = model.treeGrowthForm,
       treeNumber = model.treeNumber,
-      trunkNumber = model.stemNumber,
   )
+
+  @get:Schema(description = "Use stemNumber instead.", deprecated = true)
+  val trunkNumber: Int
+    get() = stemNumber
 }
 
 @JsonSubTypes(
     JsonSubTypes.Type(name = "shrub", value = NewShrubPayload::class),
-    JsonSubTypes.Type(name = "tree", value = NewTreeWithTrunksPayload::class),
+    JsonSubTypes.Type(name = "tree", value = NewTreeWithStemsPayload::class),
 )
 @JsonTypeInfo(
     use = JsonTypeInfo.Id.NAME,
@@ -225,7 +230,7 @@ data class NewShrubPayload(
   }
 }
 
-data class NewTrunkPayload(
+data class NewStemPayload(
     @Min(0)
     @Schema(description = "Measured in meters.") //
     val boleHeight: BigDecimal?,
@@ -269,26 +274,26 @@ data class NewTrunkPayload(
 }
 
 @JsonTypeName("tree")
-data class NewTreeWithTrunksPayload(
+data class NewTreeWithStemsPayload(
     override val gpsCoordinates: Point? = null,
     override val speciesId: SpeciesId?,
     override val speciesName: String?,
-    val trunks: List<NewTrunkPayload>,
+    @JsonAlias("trunks") val stems: List<NewStemPayload>,
 ) : NewTreePayload {
   override fun toTreeModels(treeNumber: Int): List<NewRecordedTreeModel> {
-    if (trunks.isEmpty()) {
-      throw IllegalArgumentException("Tree $treeNumber has no trunks.")
+    if (stems.isEmpty()) {
+      throw IllegalArgumentException("Tree $treeNumber has no stems.")
     }
 
     val growthForm =
-        if (trunks.size > 1) {
+        if (stems.size > 1) {
           TreeGrowthForm.Stem
         } else {
           TreeGrowthForm.Tree
         }
 
-    return trunks.mapIndexed { index, trunk ->
-      trunk.toTreeModel(gpsCoordinates, growthForm, speciesId, speciesName, treeNumber, index + 1)
+    return stems.mapIndexed { index, stem ->
+      stem.toTreeModel(gpsCoordinates, growthForm, speciesId, speciesName, treeNumber, index + 1)
     }
   }
 }
