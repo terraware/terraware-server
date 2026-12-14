@@ -43,18 +43,18 @@ class BiomassStoreChangeRecordedTreeSpeciesTest : BaseBiomassStoreTest() {
   }
 
   @Test
-  fun `updates all trunks of a multi-trunk tree`() {
+  fun `updates all stems of a multi-stem tree`() {
     val oldBiomassSpeciesId = insertObservationBiomassSpecies(speciesId = speciesId)
     val newSpeciesId = insertSpecies(scientificName = "New tree")
     val newTreeId = insertTree(oldBiomassSpeciesId, treeGrowthForm = TreeGrowthForm.Trunk)
-    val secondTrunkId =
-        insertTree(oldBiomassSpeciesId, trunkNumber = 2, treeGrowthForm = TreeGrowthForm.Trunk)
+    val secondStemId =
+        insertTree(oldBiomassSpeciesId, stemNumber = 2, treeGrowthForm = TreeGrowthForm.Trunk)
 
     changeSpecies(newTreeId, newSpeciesId)
 
     val newBiomassSpecies = dslContext.fetchSingle(OBSERVATION_BIOMASS_SPECIES)
     assertEquals(
-        mapOf(newTreeId to newBiomassSpecies.id, secondTrunkId to newBiomassSpecies.id),
+        mapOf(newTreeId to newBiomassSpecies.id, secondStemId to newBiomassSpecies.id),
         dslContext.fetch(RECORDED_TREES).associate { it.id to it.biomassSpeciesId },
         "Biomass species IDs for tree IDs",
     )
@@ -109,12 +109,12 @@ class BiomassStoreChangeRecordedTreeSpeciesTest : BaseBiomassStoreTest() {
         listOf(
             speciesCreatedEvent,
             updateEvent,
-            updateEvent.copy(recordedTreeId = secondTrunkId),
+            updateEvent.copy(recordedTreeId = secondStemId),
             speciesDeletedEvent,
         )
     )
     changeSpecies(newTreeId, null, "Other tree")
-    changeSpecies(secondTrunkId, null, "Other tree")
+    changeSpecies(secondStemId, null, "Other tree")
     val otherBiomassSpecies = dslContext.fetchSingle(OBSERVATION_BIOMASS_SPECIES)
     assertEquals(
         "Other tree",
@@ -125,7 +125,7 @@ class BiomassStoreChangeRecordedTreeSpeciesTest : BaseBiomassStoreTest() {
     insertObservationBiomassQuadratDetails()
     insertObservationBiomassQuadratSpecies(biomassSpeciesId = otherBiomassSpecies.id)
     changeSpecies(newTreeId, newSpeciesId)
-    changeSpecies(secondTrunkId, newSpeciesId)
+    changeSpecies(secondStemId, newSpeciesId)
     assertEquals(
         2,
         dslContext.fetch(OBSERVATION_BIOMASS_SPECIES).size,
@@ -188,15 +188,15 @@ class BiomassStoreChangeRecordedTreeSpeciesTest : BaseBiomassStoreTest() {
   private fun insertTree(
       biomassSpeciesId: BiomassSpeciesId,
       treeNumber: Int = 1,
-      trunkNumber: Int = 1,
+      stemNumber: Int = 1,
       treeGrowthForm: TreeGrowthForm = TreeGrowthForm.Tree,
   ): RecordedTreeId =
       insertRecordedTree(
           biomassSpeciesId = biomassSpeciesId,
           diameterAtBreastHeightCm = BigDecimal.ONE,
           pointOfMeasurementM = BigDecimal("1.3"),
+          stemNumber = stemNumber,
           treeGrowthForm = treeGrowthForm,
           treeNumber = treeNumber,
-          trunkNumber = trunkNumber,
       )
 }

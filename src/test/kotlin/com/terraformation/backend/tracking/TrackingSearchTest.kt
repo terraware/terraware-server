@@ -269,13 +269,13 @@ class TrackingSearchTest : DatabaseTest(), RunsAsUser {
         treeNumber = 1,
     )
     insertRecordedTree(
-        description = "Trunk description",
+        description = "Stem description",
         diameterAtBreastHeightCm = BigDecimal("25.7"),
         heightM = BigDecimal("10.2"),
         pointOfMeasurementM = BigDecimal("1.3"),
+        stemNumber = 2,
         treeGrowthForm = TreeGrowthForm.Trunk,
         treeNumber = 1,
-        trunkNumber = 2,
     )
     insertObservationBiomassQuadratDetails(
         position = ObservationPlotPosition.NorthwestCorner,
@@ -685,7 +685,7 @@ class TrackingSearchTest : DatabaseTest(), RunsAsUser {
                                                         "trunkNumber" to "1",
                                                     ),
                                                     mapOf(
-                                                        "description" to "Trunk description",
+                                                        "description" to "Stem description",
                                                         "diameterAtBreastHeight" to "25.7",
                                                         "growthForm" to "Tree",
                                                         "height" to "10.2",

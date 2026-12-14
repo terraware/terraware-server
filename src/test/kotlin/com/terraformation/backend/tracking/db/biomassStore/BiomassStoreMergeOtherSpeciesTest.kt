@@ -161,7 +161,7 @@ class BiomassStoreMergeOtherSpeciesTest : BaseBiomassStoreTest() {
                         pointOfMeasurementM = BigDecimal(1.3),
                         speciesId = speciesId1,
                         treeNumber = 1,
-                        trunkNumber = 1,
+                        stemNumber = 1,
                         treeGrowthForm = TreeGrowthForm.Tree,
                     ),
                     NewRecordedTreeModel(
@@ -173,7 +173,7 @@ class BiomassStoreMergeOtherSpeciesTest : BaseBiomassStoreTest() {
                         pointOfMeasurementM = BigDecimal(1.4),
                         speciesName = "Other 1",
                         treeNumber = 2,
-                        trunkNumber = 1,
+                        stemNumber = 1,
                         treeGrowthForm = TreeGrowthForm.Trunk,
                     ),
                     NewRecordedTreeModel(
@@ -184,7 +184,7 @@ class BiomassStoreMergeOtherSpeciesTest : BaseBiomassStoreTest() {
                         pointOfMeasurementM = BigDecimal(1.2),
                         speciesName = "Other 1",
                         treeNumber = 2,
-                        trunkNumber = 2,
+                        stemNumber = 2,
                         treeGrowthForm = TreeGrowthForm.Trunk,
                     ),
                     NewRecordedTreeModel(
@@ -196,7 +196,7 @@ class BiomassStoreMergeOtherSpeciesTest : BaseBiomassStoreTest() {
                         pointOfMeasurementM = BigDecimal(1.2),
                         speciesName = "Other 2",
                         treeNumber = 3,
-                        trunkNumber = 1,
+                        stemNumber = 1,
                         treeGrowthForm = TreeGrowthForm.Tree,
                     ),
                 ),
@@ -392,7 +392,7 @@ class BiomassStoreMergeOtherSpeciesTest : BaseBiomassStoreTest() {
                         pointOfMeasurementM = BigDecimal(1.3),
                         speciesName = "Other",
                         treeNumber = 1,
-                        trunkNumber = 1,
+                        stemNumber = 1,
                         treeGrowthForm = TreeGrowthForm.Tree,
                     )
                 ),
