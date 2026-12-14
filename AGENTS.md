@@ -18,6 +18,7 @@ Run ./gradlew commands one at a time, serially, rather than launching multiple o
 - Avoid adding comments that say obvious things about what the code does.
 - The intended audience for comments is someone looking at the code in the future, long after your change has been merged. Don't write comments about how the code used to work or about why it was changed; future readers will care about the current behavior of the code, not its evolution over time.
 - Prefer imperative present tense in commit titles and in the parts of commit bodies that say what is changing.
+- Once the first draft of a change exists, list what it adds that similar code in the codebase doesn't do: input validation or malformed-input handling that other endpoints don't have, extra columns or flags, logging changes, or tests of logging. Remove each one unless the task asks for it; if you keep one, say why in the PR description.
 
 ## Workflow
 
