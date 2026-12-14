@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-PYTHON_VERSION=3.13
+PYTHON_VERSION=3.14
 
 .buildkite/scripts/install-deps.sh --python
 
