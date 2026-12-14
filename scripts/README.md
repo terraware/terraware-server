@@ -2,16 +2,18 @@
 
 ## Prerequisites
 
-Python 3.7 or higher.
+Python 3.14 or higher.
 
 ## Installation
 
-Make a venv and install the dependencies:
+From the `scripts` directory, create a virtual environment with Python 3.14 or
+newer and install the dependencies. If using a newer version, substitute its
+executable for `python3.14`.
 
 ```
-python3 -m venv .venv
+python3.14 -m venv .venv
 source .venv/bin/activate
-pip3 install -r requirements.txt
+python -m pip install -r requirements.txt
 ```
 
 ## Creating test accessions

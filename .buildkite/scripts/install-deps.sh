@@ -7,7 +7,7 @@ set -euo pipefail
 
 JAVA_VERSION=27
 YQ_VERSION=4.55.1
-PYTHON_VERSION=3.13
+PYTHON_VERSION=3.14
 
 install_corretto() {
     if [ -f "/usr/lib/jvm/java-${JAVA_VERSION}-amazon-corretto/bin/java" ]; then
