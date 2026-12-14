@@ -2,5 +2,6 @@ pyjwt==2.15.1
 requests==2.34.2
 
 # Not needed at runtime, but needed for dev/CI
-black==26.10.1
+black==26.10.1; python_version < "3.11"
+black==26.12.0; python_version >= "3.11"
 mypy==2.4.1

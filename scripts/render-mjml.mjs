@@ -9,7 +9,7 @@
 import { createRequire } from "module";
 import path from "path";
 import fs from "fs";
-import { minify } from 'html-minifier-next';
+import { minify } from 'html-minifier';
 import mjmlCoreModule from "mjml-core";
 import mjmlValidator from "mjml-validator";
 import mjmlPreset from "mjml-preset-core";

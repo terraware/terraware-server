@@ -6,7 +6,7 @@
 set -euo pipefail
 
 JAVA_VERSION=27
-YQ_VERSION=4.54.3
+YQ_VERSION=4.55.1
 PYTHON_VERSION=3.13
 
 install_corretto() {
