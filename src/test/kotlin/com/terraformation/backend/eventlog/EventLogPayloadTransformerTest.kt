@@ -1089,9 +1089,9 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
             organizationId = organizationId,
             plantingSiteId = plantingSiteId,
             recordedTreeId = recordedTreeId,
+            stemNumber = 1,
             treeGrowthForm = TreeGrowthForm.Tree,
             treeNumber = 1,
-            trunkNumber = 1,
         )
     val updatedEvent =
         RecordedTreeUpdatedEvent(

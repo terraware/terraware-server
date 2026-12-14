@@ -58,9 +58,9 @@ class BiomassStoreDeleteRecordedTreeTest : BaseBiomassStoreTest() {
                 recordedTreeId = recordedTreeId,
                 speciesId = speciesId,
                 speciesName = "Tree species",
+                stemNumber = 1,
                 treeGrowthForm = TreeGrowthForm.Tree,
                 treeNumber = 1,
-                trunkNumber = 1,
             ),
             BiomassSpeciesDeletedEvent(
                 biomassSpeciesId = biomassSpeciesId,

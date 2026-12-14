@@ -1099,19 +1099,19 @@ data class RecordedTreeSubjectPayload(
         event: RecordedTreePersistentEvent,
         context: EventLogPayloadContext,
     ): RecordedTreeSubjectPayload {
+      val stemNumber: Int
       val treeGrowthForm: TreeGrowthForm
       val treeNumber: Int
-      val trunkNumber: Int
       if (event is RecordedTreeDeletedEvent) {
         treeGrowthForm = event.treeGrowthForm
         treeNumber = event.treeNumber
-        trunkNumber = event.trunkNumber
+        stemNumber = event.stemNumber
       } else {
         val createEvent =
             context.first<RecordedTreeCreatedEvent> { it.recordedTreeId == event.recordedTreeId }
         treeGrowthForm = createEvent.treeGrowthForm
         treeNumber = createEvent.treeNumber
-        trunkNumber = createEvent.trunkNumber
+        stemNumber = createEvent.stemNumber
       }
       val deleteEvent =
           context.firstOrNull<RecordedTreeDeletedEvent> {
@@ -1122,7 +1122,7 @@ data class RecordedTreeSubjectPayload(
 
       if (treeGrowthForm == TreeGrowthForm.Trunk) {
         growthFormName = TreeGrowthForm.Tree.getDisplayName(currentUser().locale)
-        treeIdentifier = "${treeNumber}_${trunkNumber}"
+        treeIdentifier = "${treeNumber}_${stemNumber}"
       } else {
         growthFormName = treeGrowthForm.getDisplayName(currentUser().locale)
         treeIdentifier = "${treeNumber}"
@@ -1138,7 +1138,7 @@ data class RecordedTreeSubjectPayload(
           recordedTreeId = event.recordedTreeId,
           treeGrowthForm = treeGrowthForm,
           treeNumber = treeNumber,
-          trunkNumber = trunkNumber,
+          trunkNumber = stemNumber,
           shortText = context.subjectShortText<RecordedTreeSubjectPayload>(growthFormName),
       )
     }

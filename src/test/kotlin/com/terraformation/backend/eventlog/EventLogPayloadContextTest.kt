@@ -153,9 +153,9 @@ class EventLogPayloadContextTest : DatabaseTest(), RunsAsDatabaseUser {
               recordedTreeId = RecordedTreeId(6),
               speciesId = null,
               speciesName = "Other species",
+              stemNumber = 8,
               treeGrowthForm = TreeGrowthForm.Trunk,
               treeNumber = 7,
-              trunkNumber = 8,
           )
       val context =
           EventLogPayloadContext(
