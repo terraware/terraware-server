@@ -1,3 +1,8 @@
+87118029 SW-9522 Use "stem" in biomass API names (#5633)
+17df0c20 SW-9522 Rename biomass "trunk" to "stem" in the database (#5632)
+c0c2be6f SW-9522 Add stem-based versions of recorded tree events (#5631)
+13876b77 SW-9522 Rename trunkNumber to stemNumber in biomass models (#5630)
+75d1b84c SW-9522 Use "stem" in biomass descriptions (#5629)
 c9ca8062 SW-9469 Add password change API endpoints (#5617)
 feb1936c SW-9469 Support forced reauthentication (#5616)
 61164876 Check for unnecessary additions after the first draft (#5628)
