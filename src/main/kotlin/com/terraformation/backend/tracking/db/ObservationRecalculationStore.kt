@@ -112,8 +112,8 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
           )
           .execute()
 
-      // Count each tree once rather than once per trunk. A tree is live if at least one of its
-      // trunks is live, and dead only if all of its trunks are dead.
+      // Count each tree once rather than once per stem. A tree is live if at least one of its
+      // stems is live, and dead only if all of its stems are dead.
       val trees =
           DSL.select(
                   RECORDED_TREES.OBSERVATION_ID,
@@ -719,8 +719,8 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
   /**
    * Unrounded per-plot biomass statistics computed from the recorded trees of a planting site's
    * completed biomass observation plots, keyed by observation and monitoring plot. Only live trees
-   * count; a multi-trunk tree counts as one tree in the tree counts and per-hectare densities,
-   * while height and diameter measurements use one value per live trunk.
+   * count; a multi-stem tree counts as one tree in the tree counts and per-hectare densities, while
+   * height and diameter measurements use one value per live stem.
    *
    * [plotCondition] restricts which observation plots appear in the table; callers pass a condition
    * on [OBSERVATION_PLOTS]. The same unrounded per-plot values feed the plot-level and
@@ -1338,7 +1338,7 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
     /** Minimum diameter at breast height, in centimeters, for a tree to count as a large tree. */
     val LARGE_TREE_MIN_DBH_CM: BigDecimal = BigDecimal(70)
 
-    /** Live recorded trees and trunks. */
+    /** Live recorded trees and stems. */
     val IS_LIVE_TREE_CONDITION: Condition =
         RECORDED_TREES.IS_DEAD.isFalse.and(
             RECORDED_TREES.TREE_GROWTH_FORM_ID.`in`(TreeGrowthForm.Tree, TreeGrowthForm.Trunk)

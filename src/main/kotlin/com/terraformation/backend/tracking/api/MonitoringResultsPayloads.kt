@@ -73,7 +73,7 @@ data class BiomassStatsPayload(
     val minTreeHeightM: BigDecimal?,
     @Schema(
         description =
-            "Number of live trees with a trunk DBH of at least 70 cm. Multi-trunk trees count once."
+            "Number of live trees with a stem DBH of at least 70 cm. Multi-stem trees count once."
     )
     val numLargeTrees: Int?,
     @Schema(
@@ -87,7 +87,7 @@ data class BiomassStatsPayload(
     val numShrubs: Int?,
     @Schema(description = "Number of distinct biomass species among the live trees.")
     val numTreeSpecies: Int?,
-    @Schema(description = "Number of live trees. Multi-trunk trees count once.") //
+    @Schema(description = "Number of live trees. Multi-stem trees count once.") //
     val numTrees: Int?,
     @Schema(
         description = "Live shrubs per hectare. For strata, the mean of the observed plots' values."
@@ -95,7 +95,7 @@ data class BiomassStatsPayload(
     val shrubsPerHectare: BigDecimal?,
     @Schema(
         description =
-            "Live trees per hectare. Multi-trunk trees count once. For strata, the mean of the " +
+            "Live trees per hectare. Multi-stem trees count once. For strata, the mean of the " +
                 "observed plots' values."
     )
     val treesPerHectare: BigDecimal?,

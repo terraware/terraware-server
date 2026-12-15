@@ -220,12 +220,12 @@ data class RecordedTreeUpdateOperationPayload(
     val recordedTreeId: RecordedTreeId,
     @Schema(
         description =
-            "Optional. If set, changes the species of every trunk of this tree. At most one of speciesId and scientificName may be specified."
+            "Optional. If set, changes the species of every stem of this tree. At most one of speciesId and scientificName may be specified."
     )
     val speciesId: SpeciesId? = null,
     @Schema(
         description =
-            "Optional. If set, changes the species of every trunk of this tree. At most one of speciesId and scientificName may be specified."
+            "Optional. If set, changes the species of every stem of this tree. At most one of speciesId and scientificName may be specified."
     )
     val scientificName: String? = null,
     @Schema(description = "Only valid for Tree and Trunk growth forms.") //
@@ -316,7 +316,7 @@ data class CreateRecordedTreeOperationPayload(
 }
 
 @JsonTypeName("DeleteRecordedTree")
-@Schema(description = "Deletes one recorded-tree record, which represents one trunk.")
+@Schema(description = "Deletes one recorded-tree record, which represents one stem.")
 data class DeleteRecordedTreeOperationPayload(
     @Schema(description = "ID of the recorded-tree record to delete.")
     val recordedTreeId: RecordedTreeId

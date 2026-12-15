@@ -244,7 +244,7 @@ data class BiomassDetailsModel<
       throw IllegalStateException("Description must not be longer than 50 characters.")
     }
 
-    // Map of tree number to list of trunk numbers
+    // Map of tree number to list of stem numbers
     val treesByNumbers = trees.groupBy { it.treeNumber }
 
     treesByNumbers.forEach { (treeNumber, trees) ->

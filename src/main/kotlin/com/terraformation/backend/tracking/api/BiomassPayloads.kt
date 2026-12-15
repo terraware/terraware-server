@@ -303,14 +303,14 @@ data class BiomassTreeSpeciesResultsPayload(
     val speciesName: String?,
     @Schema(
         description =
-            "Number of live recorded trees and shrubs of this species. A multi-trunk tree " +
-                "counts as one tree if any of its trunks is live."
+            "Number of live recorded trees and shrubs of this species. A multi-stem tree " +
+                "counts as one tree if any of its stems is live."
     )
     val totalLive: Int,
     @Schema(
         description =
-            "Number of dead recorded trees and shrubs of this species. A multi-trunk tree " +
-                "counts as one dead tree only if all of its trunks are dead."
+            "Number of dead recorded trees and shrubs of this species. A multi-stem tree " +
+                "counts as one dead tree only if all of its stems are dead."
     )
     val totalDead: Int,
 )
@@ -350,14 +350,14 @@ data class ExistingBiomassMeasurementPayload(
     val tideTime: Instant?,
     @Schema(
         description =
-            "Number of dead recorded trees and shrubs across all species. A multi-trunk tree " +
-                "counts as one dead tree only if all of its trunks are dead."
+            "Number of dead recorded trees and shrubs across all species. A multi-stem tree " +
+                "counts as one dead tree only if all of its stems are dead."
     )
     val totalDead: Int,
     @Schema(
         description =
-            "Number of live recorded trees and shrubs across all species. A multi-trunk tree " +
-                "counts as one tree if any of its trunks is live."
+            "Number of live recorded trees and shrubs across all species. A multi-stem tree " +
+                "counts as one tree if any of its stems is live."
     )
     val totalLive: Int,
     @ArraySchema(
@@ -429,8 +429,8 @@ data class ExistingBiomassMeasurementPayload(
     }
 
     /**
-     * Returns the number of live and dead trees. A tree is live if at least one of its trunks is
-     * live, and dead only if all of its trunks are dead.
+     * Returns the number of live and dead trees. A tree is live if at least one of its stems is
+     * live, and dead only if all of its stems are dead.
      */
     private fun liveAndDeadTreeCounts(trees: List<ExistingRecordedTreeModel>): Pair<Int, Int> {
       val treeGroups = trees.groupBy { it.treeNumber }.values
