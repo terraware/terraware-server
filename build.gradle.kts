@@ -1,3 +1,5 @@
+import com.github.gradle.node.npm.task.NpmTask
+import com.github.gradle.node.task.NodeTask
 import com.github.jk1.license.filter.LicenseBundleNormalizer
 import com.github.jk1.license.render.InventoryHtmlReportRenderer
 import com.terraformation.gradle.PostgresDockerConfigTask
@@ -226,7 +228,46 @@ val generatePostgresDockerConfig =
 
 val renderGibberishTask =
     tasks.register<com.terraformation.gradle.RenderGibberishTask>("renderGibberish")
-val renderMjmlTask = tasks.register<com.terraformation.gradle.RenderMjmlTask>("renderMjml")
+
+val corepackDir = layout.buildDirectory.dir("corepack")
+val corepackScript = corepackDir.map { it.file("node_modules/corepack/dist/corepack.js") }
+val corepackVersion = providers.gradleProperty("corepackVersion").get()
+val corepackEnvironment =
+    mapOf(
+        "COREPACK_HOME" to layout.projectDirectory.dir(".yarn/corepack").asFile.absolutePath,
+        "COREPACK_ENABLE_AUTO_PIN" to "0",
+        "COREPACK_ENABLE_DOWNLOAD_PROMPT" to "0",
+    )
+val installCorepack =
+    tasks.register<NpmTask>("installCorepack") {
+      args.set(
+          corepackDir.map {
+            listOf(
+                "install",
+                "--prefix",
+                it.asFile.absolutePath,
+                "--no-save",
+                "--no-package-lock",
+                "--ignore-scripts",
+                "corepack@$corepackVersion",
+            )
+          }
+      )
+      outputs.dir(corepackDir)
+    }
+val installYarnDependencies =
+    tasks.register<NodeTask>("installYarnDependencies") {
+      dependsOn(installCorepack)
+      script.set(corepackScript)
+      args.set(listOf("yarn", "install", "--immutable"))
+      environment.putAll(corepackEnvironment)
+    }
+val renderMjmlTask =
+    tasks.register<com.terraformation.gradle.RenderMjmlTask>("renderMjml") {
+      dependsOn(installYarnDependencies)
+      corepack.set(corepackScript)
+      environment.set(corepackEnvironment)
+    }
 
 tasks {
   processResources {
@@ -310,7 +351,6 @@ java {
 node {
   download = true
   version = file(".nvmrc").readText().trim()
-  yarnVersion = "1.22.22"
 }
 
 tasks.withType<KotlinCompile> {
