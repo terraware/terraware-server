@@ -1,8 +1,10 @@
+import com.github.gradle.node.task.NodeTask
 import com.github.jk1.license.filter.LicenseBundleNormalizer
 import com.github.jk1.license.render.InventoryHtmlReportRenderer
 import com.terraformation.gradle.PostgresDockerConfigTask
 import com.terraformation.gradle.VersionFileTask
 import com.terraformation.gradle.computeGitVersion
+import groovy.json.JsonSlurper
 import org.apache.tools.ant.filters.FixCrLfFilter
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmDefaultMode
@@ -226,7 +228,22 @@ val generatePostgresDockerConfig =
 
 val renderGibberishTask =
     tasks.register<com.terraformation.gradle.RenderGibberishTask>("renderGibberish")
-val renderMjmlTask = tasks.register<com.terraformation.gradle.RenderMjmlTask>("renderMjml")
+
+val packageJson = JsonSlurper().parse(file("package.json")) as Map<*, *>
+val yarnVersion = (packageJson["packageManager"] as String).removePrefix("yarn@")
+val yarnRelease = layout.projectDirectory.file(".yarn/releases/yarn-$yarnVersion.cjs")
+
+val installYarnDependencies =
+    tasks.register<NodeTask>("installYarnDependencies") {
+      description = "Installs Node.js dependencies with the pinned Yarn release."
+      script.set(yarnRelease)
+      args.set(listOf("install", "--immutable"))
+    }
+val renderMjmlTask =
+    tasks.register<com.terraformation.gradle.RenderMjmlTask>("renderMjml") {
+      dependsOn(installYarnDependencies)
+      yarnScript.set(yarnRelease)
+    }
 
 tasks {
   processResources {
@@ -310,7 +327,6 @@ java {
 node {
   download = true
   version = file(".nvmrc").readText().trim()
-  yarnVersion = "1.22.22"
 }
 
 tasks.withType<KotlinCompile> {

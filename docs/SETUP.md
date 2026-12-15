@@ -241,6 +241,8 @@ Human-readable strings can be found in `.properties` files in `src/main/resource
 
 Use [llm-autotranslate](https://www.npmjs.com/package/llm-autotranslate) to generate translations into the other supported languages.
 
+Use the Node.js version pinned in `.nvmrc` (with `nvm install`, if using nvm). If Yarn is unavailable, install standalone Corepack and run `corepack enable yarn`. Run `yarn install` from the repository root before translating. The repository pins Yarn 4 and uses Plug'n'Play, so this does not create a `node_modules` directory.
+
 Get an OpenAI API key from your OpenAI account administrator or create one using [the OpenAI platform console](https://platform.openai.com/api-keys). It should have write permission on the Responses API.
 
 Put the key in your `.env` file under the name `OPENAI_API_KEY`. You can also set it as an environment variable if you prefer.

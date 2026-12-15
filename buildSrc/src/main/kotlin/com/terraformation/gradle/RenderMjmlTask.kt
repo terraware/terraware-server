@@ -2,18 +2,19 @@ package com.terraformation.gradle
 
 import com.github.gradle.node.NodeExtension
 import com.github.gradle.node.exec.NodeExecConfiguration
+import com.github.gradle.node.exec.NodeExecRunner
 import com.github.gradle.node.util.DefaultProjectApiHelper
 import com.github.gradle.node.variant.VariantComputer
-import com.github.gradle.node.yarn.exec.YarnExecRunner
-import com.github.gradle.node.yarn.task.YarnInstallTask
 import java.io.File
 import javax.inject.Inject
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.FileType
 import org.gradle.api.file.ProjectLayout
+import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.model.ObjectFactory
 import org.gradle.api.tasks.IgnoreEmptyDirectories
+import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.SkipWhenEmpty
@@ -47,11 +48,11 @@ constructor(
 
   @get:OutputDirectory val outputDir = resourcesBuildDir.resolve("templates/email")
 
+  @get:InputFile abstract val yarnScript: RegularFileProperty
+
   init {
     group = "build"
     description = "Renders MJML templates."
-    @Suppress("LeakingThis") // dependsOn is non-final, but that's harmless here.
-    dependsOn(YarnInstallTask.NAME)
   }
 
   @TaskAction
@@ -78,16 +79,23 @@ constructor(
 
   /** Runs Yarn to render one or more MJML files in a single Node process. */
   private fun renderMjmlFiles(files: List<File>) {
-    val command = mutableListOf("mjml", templatesSourceDir.absolutePath, outputDir.absolutePath)
+    val command =
+        mutableListOf(
+            yarnScript.get().asFile.absolutePath,
+            "run",
+            "mjml",
+            templatesSourceDir.absolutePath,
+            outputDir.absolutePath,
+        )
     files.forEach { source -> command.add(source.relativeTo(templatesSourceDir).path) }
 
-    val runner = objectFactory.newInstance(YarnExecRunner::class.java)
-    runner.executeYarnCommand(
-        objectFactory.newInstance(DefaultProjectApiHelper::class.java),
-        nodeExtension,
-        NodeExecConfiguration(command),
-        VariantComputer(),
-    )
+    NodeExecRunner()
+        .execute(
+            objectFactory.newInstance(DefaultProjectApiHelper::class.java),
+            nodeExtension,
+            NodeExecConfiguration(command),
+            VariantComputer(),
+        )
   }
 
   /**
