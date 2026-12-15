@@ -55,6 +55,10 @@ class AdminController(
     )
     model.addAttribute("canAddAnyOrganizationUser", currentUser().canAddAnyOrganizationUser())
     model.addAttribute(
+        "canBackfillAccessionTimeInState",
+        GlobalRole.SuperAdmin in currentUser().globalRoles,
+    )
+    model.addAttribute(
         "canBackfillNurseryRates",
         GlobalRole.SuperAdmin in currentUser().globalRoles,
     )
