@@ -21,13 +21,21 @@ common:
     path: ".gradle-home"
     manifest: *cache-gradle-home-manifest
 
-  - _: &cache-node-modules-manifest
+  - _: &cache-yarn-manifest
       - "yarn.lock"
 
-  - &cache-node-modules-args
+  - &cache-yarn-args
     <<: *cache-common-args
-    path: "node_modules"
-    manifest: *cache-node-modules-manifest
+    path: ".yarn/cache"
+    manifest: *cache-yarn-manifest
+
+  - _: &cache-corepack-manifest
+      - "package.json"
+
+  - &cache-corepack-args
+    <<: *cache-common-args
+    path: ".yarn/corepack"
+    manifest: *cache-corepack-manifest
 
   - &cache-pip-args
     <<: *cache-common-args
@@ -63,6 +71,8 @@ common:
       "aws:instance-id": "$BUILDKITE_AGENT_META_DATA_AWS_INSTANCE_ID"
 
 env:
+  # Keep Yarn's cache in the checkout so it can be cached between builds.
+  YARN_ENABLE_GLOBAL_CACHE: "false"
   BUILDKITE_ARTIFACT_UPLOAD_DESTINATION: "s3://$BUILDKITE_PLUGIN_S3_CACHE_BUCKET/artifacts/$BUILDKITE_PIPELINE_SLUG/$BUILDKITE_BUILD_ID"
 
 steps:
@@ -87,7 +97,11 @@ steps:
           save:
             - file
       - cache#v1.12.0:
-          <<: *cache-node-modules-args
+          <<: *cache-yarn-args
+          save:
+            - file
+      - cache#v1.12.0:
+          <<: *cache-corepack-args
           save:
             - file
     command: ".buildkite/scripts/build.sh"
@@ -204,16 +218,32 @@ steps:
     command: "rm -rf .gradle-home/caches/build-cache-1"
 
   - <<: *use-existing-checkout
-    label: ":buildkite: Promote Node modules cache to pipeline-level"
-    key: "promote-node-cache"
+    label: ":buildkite: Promote Yarn cache to pipeline-level"
+    key: "promote-yarn-cache"
     depends_on:
       - "docker"
       - "promote-gradle-cache"
     branches: "main"
-    if_changed: *cache-node-modules-manifest
+    if_changed: *cache-yarn-manifest
     plugins:
       - cache#v1.12.0:
-          <<: *cache-node-modules-args
+          <<: *cache-yarn-args
+          save: "pipeline"
+          force: true
+    command: "true"
+
+  - <<: *use-existing-checkout
+    label: ":buildkite: Promote Corepack cache to pipeline-level"
+    key: "promote-corepack-cache"
+    depends_on:
+      - "docker"
+      - "promote-gradle-cache"
+      - "promote-yarn-cache"
+    branches: "main"
+    if_changed: *cache-corepack-manifest
+    plugins:
+      - cache#v1.12.0:
+          <<: *cache-corepack-args
           save: "pipeline"
           force: true
     command: "true"
@@ -224,7 +254,8 @@ steps:
     depends_on:
       - "docker"
       - "promote-gradle-cache"
-      - "promote-node-cache"
+      - "promote-yarn-cache"
+      - "promote-corepack-cache"
     branches: "main"
     if_changed: "scripts/**"
     plugins:
@@ -240,7 +271,8 @@ steps:
     depends_on:
       - "docker"
       - "promote-gradle-cache"
-      - "promote-node-cache"
+      - "promote-yarn-cache"
+      - "promote-corepack-cache"
       - "promote-script-cache"
     branches: "main"
     if_changed: *cache-buildx-manifest
@@ -267,7 +299,8 @@ steps:
       - "docker"
       - "record-passed-tree"
       - "promote-gradle-cache"
-      - "promote-node-cache"
+      - "promote-yarn-cache"
+      - "promote-corepack-cache"
       - "promote-script-cache"
       - "promote-buildx-cache"
     allow_dependency_failure: true
@@ -281,7 +314,8 @@ steps:
       - "docker"
       - "promote-buildx-cache"
       - "promote-gradle-cache"
-      - "promote-node-cache"
+      - "promote-yarn-cache"
+      - "promote-corepack-cache"
       - "promote-script-cache"
       - "remove-checkout"
     if: "build.branch == 'main' || build.tag =~ /^v2[0-9]+\\.[0-9]+/"

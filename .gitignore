@@ -6,6 +6,12 @@ application-dev*.yaml
 !application-dev*.yaml.sample
 build
 node_modules
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/sdks
+!.yarn/versions
 out
 .idea
 openapi.yaml
