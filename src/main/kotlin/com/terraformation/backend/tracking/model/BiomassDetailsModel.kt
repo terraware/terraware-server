@@ -149,14 +149,14 @@ data class RecordedTreeModel<TreeId : RecordedTreeId?>(
           throw IllegalArgumentException("Tree $treeNumber: Stem number must be 1 for Tree")
         }
       }
-      TreeGrowthForm.Trunk -> {
+      TreeGrowthForm.Stem -> {
         if (diameterAtBreastHeightCm == null) {
           throw IllegalArgumentException(
-              "Tree $treeNumber: diameterAtBreastHeight missing for Trunk"
+              "Tree $treeNumber: diameterAtBreastHeight missing for Stem"
           )
         }
         if (pointOfMeasurementM == null) {
-          throw IllegalArgumentException("Tree $treeNumber: pointOfMeasurement missing for Trunk")
+          throw IllegalArgumentException("Tree $treeNumber: pointOfMeasurement missing for Stem")
         }
       }
     }
@@ -180,7 +180,7 @@ data class RecordedTreeModel<TreeId : RecordedTreeId?>(
             shrubDiameterCm = record[SHRUB_DIAMETER_CM],
             speciesId = record[recordedTreesBiomassSpeciesIdFkey.SPECIES_ID],
             speciesName = record[recordedTreesBiomassSpeciesIdFkey.SCIENTIFIC_NAME],
-            stemNumber = record[TRUNK_NUMBER]!!,
+            stemNumber = record[STEM_NUMBER]!!,
             treeCrownDiameterCm = record[TREE_CROWN_DIAMETER_CM],
             treeGrowthForm = record[TREE_GROWTH_FORM_ID]!!,
             treeNumber = record[TREE_NUMBER]!!,
@@ -258,9 +258,9 @@ data class BiomassDetailsModel<
           throw IllegalStateException("Tree $treeNumber consists of multiple growth forms")
         }
 
-        if (trees[0].treeGrowthForm != TreeGrowthForm.Trunk) {
+        if (trees[0].treeGrowthForm != TreeGrowthForm.Stem) {
           throw IllegalStateException(
-              "Tree $treeNumber consists of multiple stems, but does not have growth form Trunk"
+              "Tree $treeNumber consists of multiple stems, but does not have growth form Stem"
           )
         }
 

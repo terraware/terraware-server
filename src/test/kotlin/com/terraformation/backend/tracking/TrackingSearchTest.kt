@@ -274,7 +274,7 @@ class TrackingSearchTest : DatabaseTest(), RunsAsUser {
         heightM = BigDecimal("10.2"),
         pointOfMeasurementM = BigDecimal("1.3"),
         stemNumber = 2,
-        treeGrowthForm = TreeGrowthForm.Trunk,
+        treeGrowthForm = TreeGrowthForm.Stem,
         treeNumber = 1,
     )
     insertObservationBiomassQuadratDetails(

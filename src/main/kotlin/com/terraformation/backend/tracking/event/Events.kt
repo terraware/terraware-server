@@ -1119,7 +1119,7 @@ data class RecordedTreeCreatedEventV1(
     val speciesId: SpeciesId? = null,
     val speciesName: String? = null,
     val treeCrownDiameterCm: Int? = null,
-    val treeGrowthForm: TreeGrowthForm,
+    val treeGrowthForm: String,
     val treeNumber: Int,
     val trunkNumber: Int,
 ) : UpgradableEvent {
@@ -1146,7 +1146,7 @@ data class RecordedTreeCreatedEventV1(
           speciesName = speciesName,
           stemNumber = trunkNumber,
           treeCrownDiameterCm = treeCrownDiameterCm,
-          treeGrowthForm = treeGrowthForm,
+          treeGrowthForm = treeGrowthFormFromV1(treeGrowthForm),
           treeNumber = treeNumber,
       )
 }
@@ -1185,7 +1185,7 @@ data class RecordedTreeDeletedEventV1(
     val recordedTreeId: RecordedTreeId,
     val speciesId: SpeciesId?,
     val speciesName: String,
-    val treeGrowthForm: TreeGrowthForm,
+    val treeGrowthForm: String,
     val treeNumber: Int,
     val trunkNumber: Int,
 ) : UpgradableEvent {
@@ -1203,7 +1203,7 @@ data class RecordedTreeDeletedEventV1(
           speciesId = speciesId,
           speciesName = speciesName,
           stemNumber = trunkNumber,
-          treeGrowthForm = treeGrowthForm,
+          treeGrowthForm = treeGrowthFormFromV1(treeGrowthForm),
           treeNumber = treeNumber,
       )
 }
@@ -1223,6 +1223,10 @@ data class RecordedTreeDeletedEventV2(
 ) : EntityDeletedPersistentEvent, RecordedTreePersistentEvent
 
 typealias RecordedTreeDeletedEvent = RecordedTreeDeletedEventV2
+
+/** V1 events use "Trunk" as the growth form of each stem of a multi-stem tree. */
+private fun treeGrowthFormFromV1(value: String): TreeGrowthForm =
+    if (value == "Trunk") TreeGrowthForm.Stem else TreeGrowthForm.forJsonValue(value)
 
 data class RecordedTreeUpdatedEventV1(
     val changedFrom: Values,

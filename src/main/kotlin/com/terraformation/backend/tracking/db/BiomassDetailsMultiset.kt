@@ -125,13 +125,13 @@ internal val recordedTreesMultiset =
                       TREE_CROWN_DIAMETER_CM,
                       TREE_GROWTH_FORM_ID,
                       TREE_NUMBER,
-                      TRUNK_NUMBER,
+                      STEM_NUMBER,
                       recordedTreesGpsCoordinatesField,
                   )
                   .from(this)
                   .where(OBSERVATION_ID.eq(OBSERVATION_BIOMASS_DETAILS.OBSERVATION_ID))
                   .and(MONITORING_PLOT_ID.eq(OBSERVATION_BIOMASS_DETAILS.MONITORING_PLOT_ID))
-                  .orderBy(TREE_NUMBER, TRUNK_NUMBER)
+                  .orderBy(TREE_NUMBER, STEM_NUMBER)
           )
           .convertFrom { result ->
             result.map { RecordedTreeModel.of(it, recordedTreesGpsCoordinatesField) }

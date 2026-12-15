@@ -56,7 +56,7 @@ class RecordedTreesTable(private val tables: SearchTables) : SearchTable() {
           integerField("shrubDiameter", RECORDED_TREES.SHRUB_DIAMETER_CM),
           integerField("treeCrownDiameter", RECORDED_TREES.TREE_CROWN_DIAMETER_CM),
           integerField("treeNumber", RECORDED_TREES.TREE_NUMBER),
-          integerField("trunkNumber", RECORDED_TREES.TRUNK_NUMBER),
+          integerField("trunkNumber", RECORDED_TREES.STEM_NUMBER),
       )
 
   override val visibilitySublistName: String

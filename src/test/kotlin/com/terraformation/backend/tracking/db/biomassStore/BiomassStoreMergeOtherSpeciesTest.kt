@@ -174,7 +174,7 @@ class BiomassStoreMergeOtherSpeciesTest : BaseBiomassStoreTest() {
                         speciesName = "Other 1",
                         treeNumber = 2,
                         stemNumber = 1,
-                        treeGrowthForm = TreeGrowthForm.Trunk,
+                        treeGrowthForm = TreeGrowthForm.Stem,
                     ),
                     NewRecordedTreeModel(
                         diameterAtBreastHeightCm = BigDecimal(1.9),
@@ -185,7 +185,7 @@ class BiomassStoreMergeOtherSpeciesTest : BaseBiomassStoreTest() {
                         speciesName = "Other 1",
                         treeNumber = 2,
                         stemNumber = 2,
-                        treeGrowthForm = TreeGrowthForm.Trunk,
+                        treeGrowthForm = TreeGrowthForm.Stem,
                     ),
                     NewRecordedTreeModel(
                         diameterAtBreastHeightCm = BigDecimal(12),

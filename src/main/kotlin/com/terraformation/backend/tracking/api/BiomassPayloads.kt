@@ -282,7 +282,7 @@ data class NewTreeWithTrunksPayload(
 
     val growthForm =
         if (trunks.size > 1) {
-          TreeGrowthForm.Trunk
+          TreeGrowthForm.Stem
         } else {
           TreeGrowthForm.Tree
         }

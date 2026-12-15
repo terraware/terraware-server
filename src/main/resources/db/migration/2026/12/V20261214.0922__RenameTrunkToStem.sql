@@ -1,0 +1,3 @@
+ALTER TABLE tracking.recorded_trees RENAME COLUMN trunk_number TO stem_number;
+ALTER TABLE tracking.recorded_trees RENAME CONSTRAINT recorded_trees_trunk_number_check TO recorded_trees_stem_number_check;
+ALTER TABLE tracking.recorded_trees RENAME CONSTRAINT recorded_trees_observation_plot_tree_trunk_key TO recorded_trees_observation_plot_tree_stem_key;
