@@ -302,8 +302,6 @@ internal class AccessionStoreDatabaseTest : AccessionStoreTest() {
             .addWithdrawal(withdrawal.toModel(accessionId))
     store.update(updated)
 
-    insertAccessionStateDetails(accessionId)
-
     store.delete(accessionId)
 
     assertTableEmpty(ACCESSION_COLLECTORS)

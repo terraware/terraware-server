@@ -458,6 +458,7 @@ import com.terraformation.backend.db.seedbank.tables.pojos.ViabilityTestsRow
 import com.terraformation.backend.db.seedbank.tables.pojos.WithdrawalsRow as SeedbankWithdrawalsRow
 import com.terraformation.backend.db.seedbank.tables.records.AccessionCollectorsRecord
 import com.terraformation.backend.db.seedbank.tables.references.ACCESSION_STATE_DETAILS
+import com.terraformation.backend.db.seedbank.tables.references.ACCESSION_STATE_HISTORY
 import com.terraformation.backend.db.tracking.BiomassForestType
 import com.terraformation.backend.db.tracking.BiomassSpeciesId
 import com.terraformation.backend.db.tracking.DeliveryId
@@ -617,6 +618,7 @@ import com.terraformation.backend.documentproducer.model.StableIds
 import com.terraformation.backend.point
 import com.terraformation.backend.rectangle
 import com.terraformation.backend.rectanglePolygon
+import com.terraformation.backend.seedbank.model.activeValues
 import com.terraformation.backend.species.db.GbifImporterTest
 import com.terraformation.backend.species.db.GbifStore
 import com.terraformation.backend.splat.CoordinateModel
@@ -2297,18 +2299,31 @@ abstract class DatabaseBackedTest {
         .insert()
   }
 
+  fun insertAccessionStateHistory(
+      accessionId: AccessionId = inserted.accessionId,
+      newStateId: AccessionState = AccessionState.AwaitingCheckIn,
+      oldStateId: AccessionState? = null,
+      reason: String = "Test",
+      updatedBy: UserId = inserted.userId,
+      updatedTime: Instant = clock.instant(),
+  ) {
+    with(ACCESSION_STATE_HISTORY) {
+      dslContext
+          .insertInto(this)
+          .set(ACCESSION_ID, accessionId)
+          .set(NEW_STATE_ID, newStateId)
+          .set(OLD_STATE_ID, oldStateId)
+          .set(REASON, reason)
+          .set(UPDATED_BY, updatedBy)
+          .set(UPDATED_TIME, updatedTime)
+          .execute()
+    }
+  }
+
   fun insertAccessionStateDetails(accessionId: AccessionId = inserted.accessionId) {
     val asOfTime = clock.instant()
-    val displayedStates =
-        listOf(
-            AccessionState.AwaitingCheckIn,
-            AccessionState.AwaitingProcessing,
-            AccessionState.Processing,
-            AccessionState.Drying,
-            AccessionState.InStorage,
-        )
     with(ACCESSION_STATE_DETAILS) {
-      displayedStates.forEach { state ->
+      AccessionState.activeValues.forEach { state ->
         dslContext
             .insertInto(this)
             .set(ACCESSION_ID, accessionId)
