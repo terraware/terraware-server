@@ -8,7 +8,6 @@ import com.terraformation.backend.db.seedbank.SeedQuantityUnits
 import com.terraformation.backend.i18n.Messages
 import com.terraformation.backend.i18n.currentLocale
 import com.terraformation.backend.importer.CsvValidator
-import com.terraformation.backend.seedbank.model.isV2Compatible
 import java.text.ParseException
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
@@ -27,10 +26,7 @@ class AccessionCsvValidator(
       val locale = currentLocale()
       val statesForLocale =
           validStates.getOrPut(locale) {
-            AccessionState.entries
-                .filter { it.isV2Compatible }
-                .map { it.getDisplayName(locale) }
-                .toSet()
+            AccessionState.entries.map { it.getDisplayName(locale) }.toSet()
           }
       return state in statesForLocale
     }

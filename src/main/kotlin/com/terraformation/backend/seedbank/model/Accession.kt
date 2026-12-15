@@ -41,22 +41,6 @@ private val activeStates = AccessionState.entries.filter { it.active }.toSet()
 val AccessionState.Companion.activeValues: Set<AccessionState>
   get() = activeStates
 
-val AccessionState.isV2Compatible: Boolean
-  get() =
-      when (this) {
-        AccessionState.AwaitingCheckIn,
-        AccessionState.AwaitingProcessing,
-        AccessionState.Processing,
-        AccessionState.Drying,
-        AccessionState.InStorage,
-        AccessionState.UsedUp -> true
-        AccessionState.Pending,
-        AccessionState.Withdrawn,
-        AccessionState.Nursery,
-        AccessionState.Processed,
-        AccessionState.Dried -> false
-      }
-
 data class AccessionModel(
     val id: AccessionId? = null,
     val accessionNumber: String? = null,

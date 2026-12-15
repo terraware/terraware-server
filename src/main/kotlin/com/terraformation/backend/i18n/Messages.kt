@@ -21,7 +21,6 @@ import com.terraformation.backend.db.seedbank.SeedQuantityUnits
 import com.terraformation.backend.db.seedbank.WithdrawalPurpose
 import com.terraformation.backend.db.tracking.ObservationType
 import com.terraformation.backend.seedbank.model.SeedQuantityModel
-import com.terraformation.backend.seedbank.model.isV2Compatible
 import com.terraformation.backend.support.atlassian.model.SupportRequestType
 import com.terraformation.backend.util.equalsIgnoreScale
 import jakarta.inject.Named
@@ -856,7 +855,7 @@ class Messages {
       NumberFormat.getNumberInstance(currentLocale()) as DecimalFormat
 
   private val validAccessionStates
-    get() = getEnumValuesList(AccessionState.entries.filter { it.isV2Compatible })
+    get() = getEnumValuesList(AccessionState.entries)
 
   private val validEcosystemTypes
     get() = getEnumValuesList(EcosystemType.entries)

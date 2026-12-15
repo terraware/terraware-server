@@ -15,7 +15,6 @@ import com.terraformation.backend.db.seedbank.tables.pojos.AccessionCollectorsRo
 import com.terraformation.backend.db.seedbank.tables.pojos.AccessionQuantityHistoryRow
 import com.terraformation.backend.db.seedbank.tables.pojos.AccessionsRow
 import com.terraformation.backend.db.seedbank.tables.references.ACCESSION_QUANTITY_HISTORY
-import com.terraformation.backend.seedbank.api.AccessionStateV2
 import com.terraformation.backend.seedbank.api.CreateAccessionRequestPayloadV2
 import com.terraformation.backend.seedbank.model.AccessionModel
 import com.terraformation.backend.seedbank.model.Geolocation
@@ -109,13 +108,6 @@ internal class AccessionStoreCreateTest : AccessionStoreTest() {
   }
 
   @Test
-  fun `create with isManualState does not allow v1-only states`() {
-    assertThrows<IllegalArgumentException> {
-      store.create(accessionModel(state = AccessionState.Dried))
-    }
-  }
-
-  @Test
   fun `create with isManualState uses caller-supplied species ID`() {
     val oldSpeciesName = "Old species"
     val newSpeciesName = "New species"
@@ -203,7 +195,7 @@ internal class AccessionStoreCreateTest : AccessionStoreTest() {
             receivedDate = today,
             source = DataSource.FileImport,
             speciesId = speciesId,
-            state = AccessionStateV2.AwaitingProcessing,
+            state = AccessionState.AwaitingProcessing,
             subLocation = "Location 1",
         )
 

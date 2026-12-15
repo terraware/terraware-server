@@ -198,13 +198,11 @@ internal class PublicStatisticsStoreTest : DatabaseTest(), RunsAsDatabaseUser {
   fun `excludes seeds in inactive accession states from storage count`() {
     val organizationId = insertOrganization()
     val facilityId = insertFacility(organizationId = organizationId, type = FacilityType.SeedBank)
-    for (state in listOf(AccessionState.Withdrawn, AccessionState.UsedUp, AccessionState.Nursery)) {
-      insertAccession(
-          row = AccessionsRow(estSeedCount = 100),
-          facilityId = facilityId,
-          stateId = state,
-      )
-    }
+    insertAccession(
+        row = AccessionsRow(estSeedCount = 100),
+        facilityId = facilityId,
+        stateId = AccessionState.UsedUp,
+    )
 
     assertEquals(0L, store.fetchStatistics().totalSeedsInStorage)
   }

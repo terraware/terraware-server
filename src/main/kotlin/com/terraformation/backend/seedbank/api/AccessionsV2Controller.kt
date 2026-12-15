@@ -1,9 +1,7 @@
 package com.terraformation.backend.seedbank.api
 
 import com.fasterxml.jackson.annotation.JsonAutoDetect
-import com.fasterxml.jackson.annotation.JsonCreator
 import com.fasterxml.jackson.annotation.JsonInclude
-import com.fasterxml.jackson.annotation.JsonValue
 import com.terraformation.backend.api.ApiResponse404
 import com.terraformation.backend.api.ApiResponse409
 import com.terraformation.backend.api.SeedBankAppEndpoint
@@ -118,43 +116,6 @@ class AccessionsV2Controller(
   }
 }
 
-/**
- * Supported accession states. This is a subset of the values in [AccessionState], minus obsolete
- * states that can still appear in accessions' state histories (and thus need to be kept around as
- * [AccessionState] enum values) but that can no longer be used as the current states for any
- * accessions.
- */
-enum class AccessionStateV2(val modelState: AccessionState) {
-  AwaitingCheckIn(AccessionState.AwaitingCheckIn),
-  AwaitingProcessing(AccessionState.AwaitingProcessing),
-  Processing(AccessionState.Processing),
-  Drying(AccessionState.Drying),
-  InStorage(AccessionState.InStorage),
-  UsedUp(AccessionState.UsedUp);
-
-  @get:JsonValue val jsonValue: String = modelState.jsonValue
-
-  companion object {
-    private val byModelState: Map<AccessionState, AccessionStateV2> by lazy {
-      entries.associateBy { it.modelState }
-    }
-
-    private val byJsonValue: Map<String, AccessionStateV2> by lazy {
-      entries.associateBy { it.jsonValue }
-    }
-
-    fun of(state: AccessionState): AccessionStateV2 =
-        byModelState[state] ?: throw IllegalArgumentException("$state is no longer supported")
-
-    @JsonCreator
-    @JvmStatic
-    fun forJsonValue(value: String): AccessionStateV2 =
-        byJsonValue[value] ?: throw IllegalArgumentException("Unknown state $value")
-
-    fun isValid(state: AccessionState): Boolean = state in byModelState
-  }
-}
-
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @Schema
 data class AccessionPayloadV2(
@@ -248,7 +209,7 @@ data class AccessionPayloadV2(
         description = "Server-generated unique ID of the species.",
     )
     val speciesId: SpeciesId?,
-    val state: AccessionStateV2,
+    val state: AccessionState,
     val subLocation: String?,
     val subsetCount: Int?,
     @Schema(
@@ -312,7 +273,7 @@ data class AccessionPayloadV2(
       speciesScientificName = model.species,
       speciesCommonName = model.speciesCommonName,
       speciesId = model.speciesId,
-      state = AccessionStateV2.of(model.state),
+      state = model.state,
       subLocation = model.subLocation,
       subsetCount = model.subsetCount,
       subsetWeight = model.subsetWeightQuantity?.toPayload(),
@@ -351,7 +312,7 @@ data class CreateAccessionRequestPayloadV2(
     val receivedDate: LocalDate? = null,
     val source: DataSource? = null,
     val speciesId: SpeciesId? = null,
-    val state: AccessionStateV2? = null,
+    val state: AccessionState? = null,
     val subLocation: String? = null,
 ) {
   fun toModel(clock: Clock): AccessionModel {
@@ -377,7 +338,7 @@ data class CreateAccessionRequestPayloadV2(
         receivedDate = receivedDate,
         source = source,
         speciesId = speciesId,
-        state = state?.modelState ?: AccessionState.AwaitingCheckIn,
+        state = state ?: AccessionState.AwaitingCheckIn,
         subLocation = subLocation,
     )
   }
@@ -417,7 +378,7 @@ data class UpdateAccessionRequestPayloadV2(
     @Schema(description = "Notes associated with remaining quantity updates if any.")
     val remainingQuantityNotes: String? = null,
     val speciesId: SpeciesId? = null,
-    val state: AccessionStateV2,
+    val state: AccessionState,
     val subLocation: String? = null,
     val subsetCount: Int? = null,
     @Schema(
@@ -451,7 +412,7 @@ data class UpdateAccessionRequestPayloadV2(
           receivedDate = receivedDate,
           remaining = remainingQuantity?.toModel(),
           speciesId = speciesId,
-          state = state.modelState,
+          state = state,
           subLocation = subLocation,
           subsetCount = subsetCount,
           subsetWeightQuantity = subsetWeight?.toModel(),
