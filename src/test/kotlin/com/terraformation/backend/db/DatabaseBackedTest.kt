@@ -457,6 +457,7 @@ import com.terraformation.backend.db.seedbank.tables.pojos.ViabilityTestResultsR
 import com.terraformation.backend.db.seedbank.tables.pojos.ViabilityTestsRow
 import com.terraformation.backend.db.seedbank.tables.pojos.WithdrawalsRow as SeedbankWithdrawalsRow
 import com.terraformation.backend.db.seedbank.tables.records.AccessionCollectorsRecord
+import com.terraformation.backend.db.seedbank.tables.references.ACCESSION_STATE_DETAILS
 import com.terraformation.backend.db.tracking.BiomassForestType
 import com.terraformation.backend.db.tracking.BiomassSpeciesId
 import com.terraformation.backend.db.tracking.DeliveryId
@@ -2294,6 +2295,33 @@ abstract class DatabaseBackedTest {
         )
         .attach(dslContext)
         .insert()
+  }
+
+  fun insertAccessionStateDetails(accessionId: AccessionId = inserted.accessionId) {
+    val asOfTime = clock.instant()
+    val displayedStates =
+        listOf(
+            AccessionState.AwaitingCheckIn,
+            AccessionState.AwaitingProcessing,
+            AccessionState.Processing,
+            AccessionState.Drying,
+            AccessionState.InStorage,
+        )
+    with(ACCESSION_STATE_DETAILS) {
+      displayedStates.forEach { state ->
+        dslContext
+            .insertInto(this)
+            .set(ACCESSION_ID, accessionId)
+            .set(ACCESSION_STATE_ID, state)
+            .set(CURRENT_VISIT_LOWER_BOUND, false)
+            .set(LOWER_BOUND_SECONDS, 0L)
+            .set(LOWER_BOUND_VISITS, 0)
+            .set(TIME_IN_STATE_AS_OF, asOfTime)
+            .set(TOTAL_SECONDS, 0L)
+            .set(VISITS, 0)
+            .execute()
+      }
+    }
   }
 
   private var nextBagNumber = 1
