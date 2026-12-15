@@ -25,7 +25,7 @@ class BiomassPayloadsTest {
   @Nested
   inner class NewTreePayloadsTest {
     @Test
-    fun `converts to NewRecordedTreeModels and assign tree and trunk numbers correctly`() {
+    fun `converts to NewRecordedTreeModels and assign tree and stem numbers correctly`() {
       val treeList =
           listOf(
               NewShrubPayload(
@@ -51,7 +51,7 @@ class BiomassPayloadsTest {
                       listOf(
                           NewTrunkPayload(
                               boleHeight = null,
-                              description = "Single trunk description",
+                              description = "Single stem description",
                               diameterAtBreastHeight = BigDecimal(7),
                               height = BigDecimal(16),
                               isDead = false,
@@ -68,7 +68,7 @@ class BiomassPayloadsTest {
                       listOf(
                           NewTrunkPayload(
                               boleHeight = BigDecimal(3),
-                              description = "Multi-trunk description 1",
+                              description = "Multi-stem description 1",
                               diameterAtBreastHeight = BigDecimal(4),
                               height = BigDecimal(4),
                               isDead = false,
@@ -77,7 +77,7 @@ class BiomassPayloadsTest {
                           ),
                           NewTrunkPayload(
                               boleHeight = null,
-                              description = "Multi-trunk description 2",
+                              description = "Multi-stem description 2",
                               diameterAtBreastHeight = BigDecimal(8),
                               height = BigDecimal(9),
                               isDead = false,
@@ -99,9 +99,9 @@ class BiomassPayloadsTest {
                   shrubDiameterCm = 5,
                   speciesId = SpeciesId(10),
                   speciesName = null,
+                  stemNumber = 1,
                   treeGrowthForm = TreeGrowthForm.Shrub,
                   treeNumber = 1,
-                  trunkNumber = 1,
               ),
               NewRecordedTreeModel(
                   id = null,
@@ -111,13 +111,13 @@ class BiomassPayloadsTest {
                   shrubDiameterCm = 3,
                   speciesId = SpeciesId(10),
                   speciesName = null,
+                  stemNumber = 1,
                   treeGrowthForm = TreeGrowthForm.Shrub,
                   treeNumber = 2,
-                  trunkNumber = 1,
               ),
               NewRecordedTreeModel(
                   id = null,
-                  description = "Single trunk description",
+                  description = "Single stem description",
                   diameterAtBreastHeightCm = BigDecimal(7),
                   gpsCoordinates = point(2),
                   heightM = BigDecimal(16),
@@ -125,15 +125,15 @@ class BiomassPayloadsTest {
                   pointOfMeasurementM = BigDecimal(1.3),
                   speciesId = null,
                   speciesName = "Other tree",
+                  stemNumber = 1,
                   treeCrownDiameterCm = 30,
                   treeGrowthForm = TreeGrowthForm.Tree,
                   treeNumber = 3,
-                  trunkNumber = 1,
               ),
               NewRecordedTreeModel(
                   id = null,
                   boleHeightM = BigDecimal(3),
-                  description = "Multi-trunk description 1",
+                  description = "Multi-stem description 1",
                   diameterAtBreastHeightCm = BigDecimal(4),
                   gpsCoordinates = point(3),
                   heightM = BigDecimal(4),
@@ -141,13 +141,13 @@ class BiomassPayloadsTest {
                   pointOfMeasurementM = BigDecimal(1.3),
                   speciesId = SpeciesId(5),
                   speciesName = null,
+                  stemNumber = 1,
                   treeGrowthForm = TreeGrowthForm.Trunk,
                   treeNumber = 4,
-                  trunkNumber = 1,
               ),
               NewRecordedTreeModel(
                   id = null,
-                  description = "Multi-trunk description 2",
+                  description = "Multi-stem description 2",
                   diameterAtBreastHeightCm = BigDecimal(8),
                   gpsCoordinates = point(3),
                   heightM = BigDecimal(9),
@@ -155,10 +155,10 @@ class BiomassPayloadsTest {
                   pointOfMeasurementM = BigDecimal(1.3),
                   speciesId = SpeciesId(5),
                   speciesName = null,
+                  stemNumber = 2,
                   treeCrownDiameterCm = 15,
                   treeGrowthForm = TreeGrowthForm.Trunk,
                   treeNumber = 4,
-                  trunkNumber = 2,
               ),
           )
 
@@ -289,9 +289,9 @@ class BiomassPayloadsTest {
                           isDead = false,
                           shrubDiameterCm = 25,
                           speciesId = SpeciesId(11),
+                          stemNumber = 1,
                           treeGrowthForm = TreeGrowthForm.Shrub,
                           treeNumber = 1,
-                          trunkNumber = 1,
                       ),
                       ExistingRecordedTreeModel(
                           id = RecordedTreeId(2),
@@ -304,12 +304,12 @@ class BiomassPayloadsTest {
                           treeCrownDiameterCm = 22,
                           treeGrowthForm = TreeGrowthForm.Tree,
                           treeNumber = 2,
-                          trunkNumber = 1,
+                          stemNumber = 1,
                       ),
                       ExistingRecordedTreeModel(
                           id = RecordedTreeId(3),
                           boleHeightM = BigDecimal(8),
-                          description = "Multi-trunk description 1",
+                          description = "Multi-stem description 1",
                           diameterAtBreastHeightCm = BigDecimal.TEN,
                           gpsCoordinates = point(2),
                           pointOfMeasurementM = BigDecimal.valueOf(1.5),
@@ -317,11 +317,11 @@ class BiomassPayloadsTest {
                           speciesId = SpeciesId(12),
                           treeGrowthForm = TreeGrowthForm.Trunk,
                           treeNumber = 3,
-                          trunkNumber = 1,
+                          stemNumber = 1,
                       ),
                       ExistingRecordedTreeModel(
                           id = RecordedTreeId(4),
-                          description = "Multi-trunk description 2",
+                          description = "Multi-stem description 2",
                           diameterAtBreastHeightCm = BigDecimal.TWO,
                           gpsCoordinates = point(2),
                           pointOfMeasurementM = BigDecimal.valueOf(1.1),
@@ -329,7 +329,7 @@ class BiomassPayloadsTest {
                           speciesId = SpeciesId(12),
                           treeGrowthForm = TreeGrowthForm.Trunk,
                           treeNumber = 3,
-                          trunkNumber = 2,
+                          stemNumber = 2,
                       ),
                       // Tree 4 counts as live because it has a live stem, even though it also
                       // has a dead one.
@@ -342,7 +342,7 @@ class BiomassPayloadsTest {
                           speciesId = SpeciesId(12),
                           treeGrowthForm = TreeGrowthForm.Trunk,
                           treeNumber = 4,
-                          trunkNumber = 1,
+                          stemNumber = 1,
                       ),
                       ExistingRecordedTreeModel(
                           id = RecordedTreeId(6),
@@ -353,7 +353,7 @@ class BiomassPayloadsTest {
                           speciesId = SpeciesId(12),
                           treeGrowthForm = TreeGrowthForm.Trunk,
                           treeNumber = 4,
-                          trunkNumber = 2,
+                          stemNumber = 2,
                       ),
                       // Tree 5 counts as dead because all of its stems are dead.
                       ExistingRecordedTreeModel(
@@ -365,7 +365,7 @@ class BiomassPayloadsTest {
                           speciesId = SpeciesId(12),
                           treeGrowthForm = TreeGrowthForm.Trunk,
                           treeNumber = 5,
-                          trunkNumber = 1,
+                          stemNumber = 1,
                       ),
                       ExistingRecordedTreeModel(
                           id = RecordedTreeId(8),
@@ -376,7 +376,7 @@ class BiomassPayloadsTest {
                           speciesId = SpeciesId(12),
                           treeGrowthForm = TreeGrowthForm.Trunk,
                           treeNumber = 5,
-                          trunkNumber = 2,
+                          stemNumber = 2,
                       ),
                   ),
           )
@@ -532,7 +532,7 @@ class BiomassPayloadsTest {
                       ),
                       ExistingTreePayload(
                           boleHeight = BigDecimal(8),
-                          description = "Multi-trunk description 1",
+                          description = "Multi-stem description 1",
                           diameterAtBreastHeight = BigDecimal.TEN,
                           gpsCoordinates = point(2),
                           height = null,
@@ -551,7 +551,7 @@ class BiomassPayloadsTest {
                       ),
                       ExistingTreePayload(
                           boleHeight = null,
-                          description = "Multi-trunk description 2",
+                          description = "Multi-stem description 2",
                           diameterAtBreastHeight = BigDecimal.TWO,
                           gpsCoordinates = point(2),
                           height = null,

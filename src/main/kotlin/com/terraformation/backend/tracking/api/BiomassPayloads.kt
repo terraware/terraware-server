@@ -172,7 +172,7 @@ data class ExistingTreePayload(
       treeCrownDiameter = model.treeCrownDiameterCm,
       treeGrowthForm = model.treeGrowthForm,
       treeNumber = model.treeNumber,
-      trunkNumber = model.trunkNumber,
+      trunkNumber = model.stemNumber,
   )
 }
 
@@ -217,9 +217,9 @@ data class NewShrubPayload(
             shrubDiameterCm = shrubDiameter,
             speciesId = speciesId,
             speciesName = speciesName,
+            stemNumber = 1,
             treeGrowthForm = TreeGrowthForm.Shrub,
             treeNumber = treeNumber,
-            trunkNumber = 1,
         )
     )
   }
@@ -246,7 +246,7 @@ data class NewTrunkPayload(
       speciesId: SpeciesId?,
       speciesName: String?,
       treeNumber: Int,
-      trunkNumber: Int,
+      stemNumber: Int,
   ): NewRecordedTreeModel {
     return NewRecordedTreeModel(
         id = null,
@@ -260,10 +260,10 @@ data class NewTrunkPayload(
         shrubDiameterCm = null,
         speciesId = speciesId,
         speciesName = speciesName,
+        stemNumber = stemNumber,
         treeCrownDiameterCm = treeCrownDiameter,
         treeGrowthForm = growthForm,
         treeNumber = treeNumber,
-        trunkNumber = trunkNumber,
     )
   }
 }

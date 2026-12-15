@@ -60,10 +60,10 @@ data class RecordedTreeModel<TreeId : RecordedTreeId?>(
     val shrubDiameterCm: Int? = null,
     val speciesId: SpeciesId? = null,
     val speciesName: String? = null,
+    val stemNumber: Int,
     val treeCrownDiameterCm: Int? = null,
     val treeGrowthForm: TreeGrowthForm,
     val treeNumber: Int,
-    val trunkNumber: Int,
 ) {
   fun toEventValues(other: RecordedTreeModel<*>) =
       RecordedTreeUpdatedEventValues(
@@ -126,8 +126,8 @@ data class RecordedTreeModel<TreeId : RecordedTreeId?>(
               "Tree $treeNumber: treeCrownDiameter not allowed for Shrub"
           )
         }
-        if (trunkNumber != 1) {
-          throw IllegalArgumentException("Tree $treeNumber: Trunk number must be 1 for Shrub")
+        if (stemNumber != 1) {
+          throw IllegalArgumentException("Tree $treeNumber: Stem number must be 1 for Shrub")
         }
       }
       TreeGrowthForm.Tree -> {
@@ -145,8 +145,8 @@ data class RecordedTreeModel<TreeId : RecordedTreeId?>(
         if (shrubDiameterCm != null) {
           throw IllegalArgumentException("Tree $treeNumber: shrubDiameter not allowed for Tree")
         }
-        if (trunkNumber != 1) {
-          throw IllegalArgumentException("Tree $treeNumber: Trunk number must be 1 for Tree")
+        if (stemNumber != 1) {
+          throw IllegalArgumentException("Tree $treeNumber: Stem number must be 1 for Tree")
         }
       }
       TreeGrowthForm.Trunk -> {
@@ -180,10 +180,10 @@ data class RecordedTreeModel<TreeId : RecordedTreeId?>(
             shrubDiameterCm = record[SHRUB_DIAMETER_CM],
             speciesId = record[recordedTreesBiomassSpeciesIdFkey.SPECIES_ID],
             speciesName = record[recordedTreesBiomassSpeciesIdFkey.SCIENTIFIC_NAME],
+            stemNumber = record[TRUNK_NUMBER]!!,
             treeCrownDiameterCm = record[TREE_CROWN_DIAMETER_CM],
             treeGrowthForm = record[TREE_GROWTH_FORM_ID]!!,
             treeNumber = record[TREE_NUMBER]!!,
-            trunkNumber = record[TRUNK_NUMBER]!!,
         )
       }
     }
@@ -248,8 +248,8 @@ data class BiomassDetailsModel<
     val treesByNumbers = trees.groupBy { it.treeNumber }
 
     treesByNumbers.forEach { (treeNumber, trees) ->
-      val trunkNumbers = trees.map { it.trunkNumber }
-      if (trunkNumbers.distinct() != trunkNumbers) {
+      val stemNumbers = trees.map { it.stemNumber }
+      if (stemNumbers.distinct() != stemNumbers) {
         throw IllegalStateException("Tree $treeNumber contains duplicates")
       }
 
@@ -260,7 +260,7 @@ data class BiomassDetailsModel<
 
         if (trees[0].treeGrowthForm != TreeGrowthForm.Trunk) {
           throw IllegalStateException(
-              "Tree $treeNumber consists of multiple trunks, but does not have growth form Trunk"
+              "Tree $treeNumber consists of multiple stems, but does not have growth form Trunk"
           )
         }
 

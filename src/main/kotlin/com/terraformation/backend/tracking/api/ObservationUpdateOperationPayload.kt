@@ -308,10 +308,10 @@ data class CreateRecordedTreeOperationPayload(
           shrubDiameterCm = shrubDiameter,
           speciesId = speciesId,
           speciesName = scientificName,
+          stemNumber = 1,
           treeCrownDiameterCm = treeCrownDiameter,
           treeGrowthForm = treeGrowthForm,
           treeNumber = 1,
-          trunkNumber = 1,
       )
 }
 

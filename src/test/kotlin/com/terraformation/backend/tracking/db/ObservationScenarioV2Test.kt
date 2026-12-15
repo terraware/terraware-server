@@ -1332,9 +1332,9 @@ class ObservationScenarioV2Test : ObservationScenarioTest() {
                                       isDead = false,
                                       pointOfMeasurementM = BigDecimal("1.3"),
                                       speciesId = speciesId,
+                                      stemNumber = 1,
                                       treeGrowthForm = TreeGrowthForm.Tree,
                                       treeNumber = 1,
-                                      trunkNumber = 1,
                                   )
                               ),
                       ),

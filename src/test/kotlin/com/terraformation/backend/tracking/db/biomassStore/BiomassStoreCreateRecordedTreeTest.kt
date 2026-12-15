@@ -254,8 +254,8 @@ class BiomassStoreCreateRecordedTreeTest : BaseBiomassStoreTest() {
           shrubDiameterCm = shrubDiameterCm,
           speciesId = speciesId,
           speciesName = speciesName,
+          stemNumber = 1,
           treeGrowthForm = treeGrowthForm,
           treeNumber = 1,
-          trunkNumber = 1,
       )
 }

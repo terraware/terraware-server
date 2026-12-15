@@ -225,7 +225,7 @@ class ObservationCompletedStep(
     fun tree(
         species: Int,
         treeNumber: Int? = null,
-        trunkNumber: Int? = null,
+        stemNumber: Int? = null,
         growthForm: TreeGrowthForm = TreeGrowthForm.Tree,
         isDead: Boolean = false,
         diameterAtBreastHeightCm: BigDecimal? =
@@ -252,7 +252,7 @@ class ObservationCompletedStep(
           shrubDiameterCm = shrubDiameterCm,
           treeGrowthForm = growthForm,
           treeNumber = treeNumber,
-          trunkNumber = trunkNumber,
+          stemNumber = stemNumber,
       )
     }
 

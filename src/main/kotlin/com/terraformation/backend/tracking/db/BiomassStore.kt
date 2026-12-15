@@ -326,7 +326,7 @@ class BiomassStore(
                                 "Biomass species ${treeModel.speciesName ?: "#${treeModel.speciesId}"} not found."
                             ),
                     treeNumber = treeModel.treeNumber,
-                    trunkNumber = treeModel.trunkNumber,
+                    trunkNumber = treeModel.stemNumber,
                     treeGrowthFormId = treeModel.treeGrowthForm,
                     gpsCoordinates = treeModel.gpsCoordinates,
                     isDead = treeModel.isDead,
@@ -390,7 +390,7 @@ class BiomassStore(
                 treeCrownDiameterCm = record.treeCrownDiameterCm,
                 treeGrowthForm = treeModel.treeGrowthForm,
                 treeNumber = treeModel.treeNumber,
-                trunkNumber = treeModel.trunkNumber,
+                trunkNumber = treeModel.stemNumber,
             )
         )
       }
@@ -439,7 +439,7 @@ class BiomassStore(
               .fetchOne()
               ?.value1() ?: throw ObservationPlotNotFoundException(observationId, monitoringPlotId)
 
-      val newTree = model.copy(treeNumber = treeNumber, trunkNumber = 1)
+      val newTree = model.copy(stemNumber = 1, treeNumber = treeNumber)
       newTree.validate()
 
       val biomassSpeciesId =
@@ -475,7 +475,7 @@ class BiomassStore(
                   treeCrownDiameterCm = newTree.treeCrownDiameterCm,
                   treeGrowthFormId = newTree.treeGrowthForm,
                   treeNumber = newTree.treeNumber,
-                  trunkNumber = newTree.trunkNumber,
+                  trunkNumber = newTree.stemNumber,
               )
               .attach(dslContext)
       record.insert()
@@ -505,7 +505,7 @@ class BiomassStore(
               treeCrownDiameterCm = newTree.treeCrownDiameterCm,
               treeGrowthForm = newTree.treeGrowthForm,
               treeNumber = newTree.treeNumber,
-              trunkNumber = newTree.trunkNumber,
+              trunkNumber = newTree.stemNumber,
           )
       )
     }

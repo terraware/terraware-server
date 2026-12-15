@@ -4727,14 +4727,14 @@ abstract class DatabaseBackedTest {
   }
 
   private val nextTreeNumber = mutableMapOf<ObservationId, Int>()
-  private val nextTrunkNumber = mutableMapOf<Pair<ObservationId, Int>, Int>()
+  private val nextStemNumber = mutableMapOf<Pair<ObservationId, Int>, Int>()
 
   fun insertRecordedTree(
       observationId: ObservationId = inserted.observationId,
       monitoringPlotId: MonitoringPlotId = inserted.monitoringPlotId,
       biomassSpeciesId: BiomassSpeciesId? = inserted.biomassSpeciesId,
       treeNumber: Int? = null,
-      trunkNumber: Int? = null,
+      stemNumber: Int? = null,
       treeGrowthForm: TreeGrowthForm = TreeGrowthForm.Tree,
       isDead: Boolean = false,
       boleHeightM: BigDecimal? = null,
@@ -4746,8 +4746,8 @@ abstract class DatabaseBackedTest {
       description: String? = null,
   ): RecordedTreeId {
     val effectiveTreeNumber = treeNumber ?: nextTreeNumber.getOrDefault(observationId, 1)
-    val effectiveTrunkNumber =
-        trunkNumber ?: nextTrunkNumber.getOrDefault(observationId to effectiveTreeNumber, 1)
+    val effectiveStemNumber =
+        stemNumber ?: nextStemNumber.getOrDefault(observationId to effectiveTreeNumber, 1)
     val row =
         RecordedTreesRow(
             biomassSpeciesId = biomassSpeciesId,
@@ -4763,12 +4763,12 @@ abstract class DatabaseBackedTest {
             treeCrownDiameterCm = treeCrownDiameterCm,
             treeGrowthFormId = treeGrowthForm,
             treeNumber = effectiveTreeNumber,
-            trunkNumber = effectiveTrunkNumber,
+            trunkNumber = effectiveStemNumber,
         )
 
     recordedTreesDao.insert(row)
     nextTreeNumber[observationId] = effectiveTreeNumber + 1
-    nextTrunkNumber[observationId to effectiveTreeNumber] = effectiveTrunkNumber + 1
+    nextStemNumber[observationId to effectiveTreeNumber] = effectiveStemNumber + 1
 
     return row.id!!.also { inserted.recordedTreeIds.add(it) }
   }

@@ -48,32 +48,32 @@ class ObservationRecalculationStoreBiomassTest : BaseObservationStoreTest() {
         biomassSpecies(3, scientificName = "Herbaceous species")
         biomassSpecies(4, scientificName = "Additional species")
         plot(1) {
-          repeat(3) { trunk ->
-            tree(1, treeNumber = 1, trunkNumber = trunk + 1, growthForm = TreeGrowthForm.Trunk)
+          repeat(3) { stem ->
+            tree(1, treeNumber = 1, stemNumber = stem + 1, growthForm = TreeGrowthForm.Trunk)
           }
           // Tree with two live stems, tree with one live and one dead stem, and tree with all
           // stems dead: these count as 2 live trees and 1 dead tree, not 5 and 3.
-          tree(1, treeNumber = 100, trunkNumber = 1, growthForm = TreeGrowthForm.Trunk)
-          tree(1, treeNumber = 100, trunkNumber = 2, growthForm = TreeGrowthForm.Trunk)
-          tree(1, treeNumber = 101, trunkNumber = 1, growthForm = TreeGrowthForm.Trunk)
+          tree(1, treeNumber = 100, stemNumber = 1, growthForm = TreeGrowthForm.Trunk)
+          tree(1, treeNumber = 100, stemNumber = 2, growthForm = TreeGrowthForm.Trunk)
+          tree(1, treeNumber = 101, stemNumber = 1, growthForm = TreeGrowthForm.Trunk)
           tree(
               1,
               treeNumber = 101,
-              trunkNumber = 2,
+              stemNumber = 2,
               growthForm = TreeGrowthForm.Trunk,
               isDead = true,
           )
           tree(
               1,
               treeNumber = 102,
-              trunkNumber = 1,
+              stemNumber = 1,
               growthForm = TreeGrowthForm.Trunk,
               isDead = true,
           )
           tree(
               1,
               treeNumber = 102,
-              trunkNumber = 2,
+              stemNumber = 2,
               growthForm = TreeGrowthForm.Trunk,
               isDead = true,
           )
@@ -200,7 +200,7 @@ class ObservationRecalculationStoreBiomassTest : BaseObservationStoreTest() {
               growthForm = TreeGrowthForm.Trunk,
               heightM = BigDecimal(20),
               treeNumber = 2,
-              trunkNumber = 1,
+              stemNumber = 1,
           )
           tree(
               2,
@@ -209,7 +209,7 @@ class ObservationRecalculationStoreBiomassTest : BaseObservationStoreTest() {
               heightM = BigDecimal(30),
               isDead = true,
               treeNumber = 2,
-              trunkNumber = 2,
+              stemNumber = 2,
           )
           // Multi-stem tree with all stems dead; contributes nothing.
           tree(
@@ -217,14 +217,14 @@ class ObservationRecalculationStoreBiomassTest : BaseObservationStoreTest() {
               growthForm = TreeGrowthForm.Trunk,
               isDead = true,
               treeNumber = 3,
-              trunkNumber = 1,
+              stemNumber = 1,
           )
           tree(
               1,
               growthForm = TreeGrowthForm.Trunk,
               isDead = true,
               treeNumber = 3,
-              trunkNumber = 2,
+              stemNumber = 2,
           )
           // Live tree with no height, just below the large-tree DBH threshold.
           tree(1, diameterAtBreastHeightCm = BigDecimal("69.9"))
@@ -236,14 +236,14 @@ class ObservationRecalculationStoreBiomassTest : BaseObservationStoreTest() {
               diameterAtBreastHeightCm = BigDecimal(75),
               growthForm = TreeGrowthForm.Trunk,
               treeNumber = 100,
-              trunkNumber = 1,
+              stemNumber = 1,
           )
           tree(
               1,
               diameterAtBreastHeightCm = BigDecimal(80),
               growthForm = TreeGrowthForm.Trunk,
               treeNumber = 100,
-              trunkNumber = 2,
+              stemNumber = 2,
           )
           // Dead single-stem tree; contributes nothing.
           tree(1, isDead = true)
