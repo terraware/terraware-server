@@ -1109,6 +1109,56 @@ data class RecordedTreeCreatedEventV1(
     val gpsCoordinates: Point? = null,
     val heightM: BigDecimal? = null,
     val isDead: Boolean,
+    val monitoringPlotId: MonitoringPlotId,
+    val observationId: ObservationId,
+    val organizationId: OrganizationId,
+    val plantingSiteId: PlantingSiteId,
+    val pointOfMeasurementM: BigDecimal? = null,
+    val recordedTreeId: RecordedTreeId,
+    val shrubDiameterCm: Int? = null,
+    val speciesId: SpeciesId? = null,
+    val speciesName: String? = null,
+    val treeCrownDiameterCm: Int? = null,
+    val treeGrowthForm: TreeGrowthForm,
+    val treeNumber: Int,
+    val trunkNumber: Int,
+) : UpgradableEvent {
+  override fun toNextVersion(
+      eventLogId: EventLogId,
+      eventUpgradeUtils: EventUpgradeUtils,
+  ): RecordedTreeCreatedEventV2 =
+      RecordedTreeCreatedEventV2(
+          biomassSpeciesId = biomassSpeciesId,
+          boleHeightM = boleHeightM,
+          description = description,
+          diameterAtBreastHeightCm = diameterAtBreastHeightCm,
+          gpsCoordinates = gpsCoordinates,
+          heightM = heightM,
+          isDead = isDead,
+          monitoringPlotId = monitoringPlotId,
+          observationId = observationId,
+          organizationId = organizationId,
+          plantingSiteId = plantingSiteId,
+          pointOfMeasurementM = pointOfMeasurementM,
+          recordedTreeId = recordedTreeId,
+          shrubDiameterCm = shrubDiameterCm,
+          speciesId = speciesId,
+          speciesName = speciesName,
+          stemNumber = trunkNumber,
+          treeCrownDiameterCm = treeCrownDiameterCm,
+          treeGrowthForm = treeGrowthForm,
+          treeNumber = treeNumber,
+      )
+}
+
+data class RecordedTreeCreatedEventV2(
+    val biomassSpeciesId: BiomassSpeciesId,
+    val boleHeightM: BigDecimal? = null,
+    val description: String? = null,
+    val diameterAtBreastHeightCm: BigDecimal? = null,
+    val gpsCoordinates: Point? = null,
+    val heightM: BigDecimal? = null,
+    val isDead: Boolean,
     override val monitoringPlotId: MonitoringPlotId,
     override val observationId: ObservationId,
     override val organizationId: OrganizationId,
@@ -1118,15 +1168,47 @@ data class RecordedTreeCreatedEventV1(
     val shrubDiameterCm: Int? = null,
     val speciesId: SpeciesId? = null,
     val speciesName: String? = null,
+    val stemNumber: Int,
     val treeCrownDiameterCm: Int? = null,
     val treeGrowthForm: TreeGrowthForm,
     val treeNumber: Int,
-    val trunkNumber: Int,
 ) : EntityCreatedPersistentEvent, RecordedTreePersistentEvent
 
-typealias RecordedTreeCreatedEvent = RecordedTreeCreatedEventV1
+typealias RecordedTreeCreatedEvent = RecordedTreeCreatedEventV2
 
 data class RecordedTreeDeletedEventV1(
+    val biomassSpeciesId: BiomassSpeciesId,
+    val monitoringPlotId: MonitoringPlotId,
+    val observationId: ObservationId,
+    val organizationId: OrganizationId,
+    val plantingSiteId: PlantingSiteId,
+    val recordedTreeId: RecordedTreeId,
+    val speciesId: SpeciesId?,
+    val speciesName: String,
+    val treeGrowthForm: TreeGrowthForm,
+    val treeNumber: Int,
+    val trunkNumber: Int,
+) : UpgradableEvent {
+  override fun toNextVersion(
+      eventLogId: EventLogId,
+      eventUpgradeUtils: EventUpgradeUtils,
+  ): RecordedTreeDeletedEventV2 =
+      RecordedTreeDeletedEventV2(
+          biomassSpeciesId = biomassSpeciesId,
+          monitoringPlotId = monitoringPlotId,
+          observationId = observationId,
+          organizationId = organizationId,
+          plantingSiteId = plantingSiteId,
+          recordedTreeId = recordedTreeId,
+          speciesId = speciesId,
+          speciesName = speciesName,
+          stemNumber = trunkNumber,
+          treeGrowthForm = treeGrowthForm,
+          treeNumber = treeNumber,
+      )
+}
+
+data class RecordedTreeDeletedEventV2(
     val biomassSpeciesId: BiomassSpeciesId,
     override val monitoringPlotId: MonitoringPlotId,
     override val observationId: ObservationId,
@@ -1135,12 +1217,12 @@ data class RecordedTreeDeletedEventV1(
     override val recordedTreeId: RecordedTreeId,
     val speciesId: SpeciesId?,
     val speciesName: String,
+    val stemNumber: Int,
     val treeGrowthForm: TreeGrowthForm,
     val treeNumber: Int,
-    val trunkNumber: Int,
 ) : EntityDeletedPersistentEvent, RecordedTreePersistentEvent
 
-typealias RecordedTreeDeletedEvent = RecordedTreeDeletedEventV1
+typealias RecordedTreeDeletedEvent = RecordedTreeDeletedEventV2
 
 data class RecordedTreeUpdatedEventV1(
     val changedFrom: Values,

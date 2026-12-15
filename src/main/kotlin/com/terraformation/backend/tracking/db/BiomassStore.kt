@@ -387,10 +387,10 @@ class BiomassStore(
                 shrubDiameterCm = record.shrubDiameterCm,
                 speciesId = treeModel.speciesId,
                 speciesName = treeModel.speciesName,
+                stemNumber = treeModel.stemNumber,
                 treeCrownDiameterCm = record.treeCrownDiameterCm,
                 treeGrowthForm = treeModel.treeGrowthForm,
                 treeNumber = treeModel.treeNumber,
-                trunkNumber = treeModel.stemNumber,
             )
         )
       }
@@ -502,10 +502,10 @@ class BiomassStore(
               shrubDiameterCm = newTree.shrubDiameterCm,
               speciesId = newTree.speciesId,
               speciesName = newTree.speciesName,
+              stemNumber = newTree.stemNumber,
               treeCrownDiameterCm = newTree.treeCrownDiameterCm,
               treeGrowthForm = newTree.treeGrowthForm,
               treeNumber = newTree.treeNumber,
-              trunkNumber = newTree.stemNumber,
           )
       )
     }
@@ -1587,7 +1587,7 @@ class BiomassStore(
                   getBiomassSpeciesName(biomassSpecies.speciesId, biomassSpecies.scientificName),
               treeGrowthForm = recordedTree.treeGrowthFormId!!,
               treeNumber = recordedTree.treeNumber!!,
-              trunkNumber = recordedTree.trunkNumber!!,
+              stemNumber = recordedTree.trunkNumber!!,
           )
       )
 

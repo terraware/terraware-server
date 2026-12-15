@@ -27,6 +27,9 @@ import com.terraformation.backend.db.tracking.MonitoringPlotId
 import com.terraformation.backend.db.tracking.ObservationId
 import com.terraformation.backend.db.tracking.ObservationPlotPosition
 import com.terraformation.backend.db.tracking.ObservationType
+import com.terraformation.backend.db.tracking.PlantingSiteId
+import com.terraformation.backend.db.tracking.RecordedTreeId
+import com.terraformation.backend.db.tracking.TreeGrowthForm
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_BIOMASS_SPECIES
 import com.terraformation.backend.eventlog.PersistentEvent
 import com.terraformation.backend.eventlog.UpgradableEvent
@@ -48,6 +51,10 @@ import com.terraformation.backend.tracking.event.BiomassSpeciesCreatedEvent
 import com.terraformation.backend.tracking.event.BiomassSpeciesCreatedEventV1
 import com.terraformation.backend.tracking.event.BiomassSpeciesCreatedEventV2
 import com.terraformation.backend.tracking.event.BiomassSpeciesUpdatedEventV1
+import com.terraformation.backend.tracking.event.RecordedTreeCreatedEventV1
+import com.terraformation.backend.tracking.event.RecordedTreeCreatedEventV2
+import com.terraformation.backend.tracking.event.RecordedTreeDeletedEventV1
+import com.terraformation.backend.tracking.event.RecordedTreeDeletedEventV2
 import java.math.BigDecimal
 import java.time.LocalDate
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -870,6 +877,68 @@ class EventUpgradeUtilsTest : DatabaseTest(), RunsAsDatabaseUser {
             plantingSiteId = inserted.plantingSiteId,
             position = ObservationPlotPosition.SouthwestCorner,
         )
+  }
+
+  @Nested
+  inner class RecordedTreeEventUpgrades {
+    @Test
+    fun `upgrades V1 events to stem-based V2 events`() {
+      testUpgrade(
+          RecordedTreeCreatedEventV1(
+              biomassSpeciesId = BiomassSpeciesId(1),
+              isDead = false,
+              monitoringPlotId = MonitoringPlotId(3),
+              observationId = ObservationId(4),
+              organizationId = organizationId,
+              plantingSiteId = PlantingSiteId(5),
+              recordedTreeId = RecordedTreeId(2),
+              treeGrowthForm = TreeGrowthForm.Trunk,
+              treeNumber = 3,
+              trunkNumber = 2,
+          ),
+          RecordedTreeCreatedEventV2(
+              biomassSpeciesId = BiomassSpeciesId(1),
+              isDead = false,
+              monitoringPlotId = MonitoringPlotId(3),
+              observationId = ObservationId(4),
+              organizationId = organizationId,
+              plantingSiteId = PlantingSiteId(5),
+              recordedTreeId = RecordedTreeId(2),
+              stemNumber = 2,
+              treeGrowthForm = TreeGrowthForm.Trunk,
+              treeNumber = 3,
+          ),
+      )
+
+      testUpgrade(
+          RecordedTreeDeletedEventV1(
+              biomassSpeciesId = BiomassSpeciesId(1),
+              monitoringPlotId = MonitoringPlotId(3),
+              observationId = ObservationId(4),
+              organizationId = organizationId,
+              plantingSiteId = PlantingSiteId(5),
+              recordedTreeId = RecordedTreeId(2),
+              speciesId = null,
+              speciesName = "Species",
+              treeGrowthForm = TreeGrowthForm.Tree,
+              treeNumber = 3,
+              trunkNumber = 1,
+          ),
+          RecordedTreeDeletedEventV2(
+              biomassSpeciesId = BiomassSpeciesId(1),
+              monitoringPlotId = MonitoringPlotId(3),
+              observationId = ObservationId(4),
+              organizationId = organizationId,
+              plantingSiteId = PlantingSiteId(5),
+              recordedTreeId = RecordedTreeId(2),
+              speciesId = null,
+              speciesName = "Species",
+              stemNumber = 1,
+              treeGrowthForm = TreeGrowthForm.Tree,
+              treeNumber = 3,
+          ),
+      )
+    }
   }
 
   private fun insertEvent(event: PersistentEvent): EventLogId {

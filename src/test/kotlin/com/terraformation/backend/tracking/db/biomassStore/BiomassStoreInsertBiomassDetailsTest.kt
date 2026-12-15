@@ -499,9 +499,9 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                 recordedTreeId = recordedTreeIdsByTreeAndStem[1 to 1]!!,
                 shrubDiameterCm = 25,
                 speciesId = treeSpeciesId1,
+                stemNumber = 1,
                 treeGrowthForm = TreeGrowthForm.Shrub,
                 treeNumber = 1,
-                trunkNumber = 1,
             ),
             RecordedTreeCreatedEvent(
                 biomassSpeciesId = biomassTreeSpeciesId3,
@@ -516,10 +516,10 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                 pointOfMeasurementM = BigDecimal.valueOf(1.3),
                 recordedTreeId = recordedTreeIdsByTreeAndStem[2 to 1]!!,
                 speciesName = "Other tree species",
+                stemNumber = 1,
                 treeCrownDiameterCm = 16,
                 treeGrowthForm = TreeGrowthForm.Tree,
                 treeNumber = 2,
-                trunkNumber = 1,
             ),
             RecordedTreeCreatedEvent(
                 biomassSpeciesId = biomassTreeSpeciesId2,
@@ -534,9 +534,9 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                 pointOfMeasurementM = BigDecimal.valueOf(1.5),
                 recordedTreeId = recordedTreeIdsByTreeAndStem[3 to 1]!!,
                 speciesId = treeSpeciesId2,
+                stemNumber = 1,
                 treeGrowthForm = TreeGrowthForm.Trunk,
                 treeNumber = 3,
-                trunkNumber = 1,
             ),
             RecordedTreeCreatedEvent(
                 biomassSpeciesId = biomassTreeSpeciesId2,
@@ -550,9 +550,9 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                 pointOfMeasurementM = BigDecimal.valueOf(1.1),
                 recordedTreeId = recordedTreeIdsByTreeAndStem[3 to 2]!!,
                 speciesId = treeSpeciesId2,
+                stemNumber = 2,
                 treeGrowthForm = TreeGrowthForm.Trunk,
                 treeNumber = 3,
-                trunkNumber = 2,
             ),
         )
     )

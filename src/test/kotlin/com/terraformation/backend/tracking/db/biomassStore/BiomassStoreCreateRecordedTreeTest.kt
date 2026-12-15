@@ -140,9 +140,9 @@ class BiomassStoreCreateRecordedTreeTest : BaseBiomassStoreTest() {
             recordedTreeId = shrubRecord.id!!,
             shrubDiameterCm = 31,
             speciesId = speciesId,
+            stemNumber = 1,
             treeGrowthForm = TreeGrowthForm.Shrub,
             treeNumber = 1,
-            trunkNumber = 1,
         )
     )
 
