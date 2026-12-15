@@ -351,6 +351,20 @@
             <input type="submit" value="Backfill Time in Stage"/>
         </form>
     </th:block>
+
+    <th:block th:if="${canBackfillAccessionTimeInState}">
+        <h3>Backfill Accession Time in State</h3>
+
+        <p>
+            This computes time-in-state statistics for existing accessions that have no stored
+            time-in-state details yet. Accessions whose history can't be replayed are marked as
+            not available.
+        </p>
+
+        <form method="POST" action="/admin/backfillAccessionTimeInState">
+            <input type="submit" value="Backfill Accession Time in State"/>
+        </form>
+    </th:block>
 </details>
 
 <details id="sendTestEmail" class="section" th:if="${canSendTestEmail}">

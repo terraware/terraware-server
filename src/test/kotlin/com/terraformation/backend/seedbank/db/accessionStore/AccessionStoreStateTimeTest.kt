@@ -14,6 +14,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
 internal class AccessionStoreStateTimeTest : AccessionStoreTest() {
@@ -135,6 +136,21 @@ internal class AccessionStoreStateTimeTest : AccessionStoreTest() {
     store.recalculateStateTimes(gapAccessionId)
 
     assertTableEquals(stateDetails(gapAccessionId, null))
+  }
+
+  @Test
+  fun `fetchAccessionIdsWithoutStateDetails skips accessions with stored details`() {
+    val uncalculatedId = insertAccession(AccessionsRow(stateId = AccessionState.AwaitingCheckIn))
+    val calculatedId = insertAccession(AccessionsRow(stateId = AccessionState.AwaitingCheckIn))
+    insertAccessionStateDetails(calculatedId)
+    val notAvailableId = insertAccession(AccessionsRow(stateId = AccessionState.InStorage))
+    store.recalculateStateTimes(notAvailableId)
+
+    assertEquals(
+        listOf(uncalculatedId),
+        store.fetchAccessionIdsWithoutStateDetails(),
+        "Uncalculated accession IDs",
+    )
   }
 
   private fun finished(hours: Long, lowerBound: Boolean = false): FinishedVisits {

@@ -1046,6 +1046,20 @@ class AccessionStore(
     return checkedIn
   }
 
+  /** Returns IDs of accessions that have no stored time-in-state details yet. */
+  fun fetchAccessionIdsWithoutStateDetails(): List<AccessionId> =
+      dslContext
+          .select(ACCESSIONS.ID)
+          .from(ACCESSIONS)
+          .whereNotExists(
+              dslContext
+                  .selectOne()
+                  .from(ACCESSION_STATE_DETAILS)
+                  .where(ACCESSION_STATE_DETAILS.ACCESSION_ID.eq(ACCESSIONS.ID))
+          )
+          .orderBy(ACCESSIONS.ID)
+          .fetch(ACCESSIONS.ID.asNonNullable())
+
   /** Recalculates an accession's time in each state from its history. */
   fun recalculateStateTimes(accessionId: AccessionId) {
     dslContext.transaction { _ ->
