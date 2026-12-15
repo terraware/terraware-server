@@ -43,13 +43,13 @@ class BiomassPayloadsTest {
                   speciesId = SpeciesId(10),
                   speciesName = null,
               ),
-              NewTreeWithTrunksPayload(
+              NewTreeWithStemsPayload(
                   gpsCoordinates = point(2),
                   speciesId = null,
                   speciesName = "Other tree",
-                  trunks =
+                  stems =
                       listOf(
-                          NewTrunkPayload(
+                          NewStemPayload(
                               boleHeight = null,
                               description = "Single stem description",
                               diameterAtBreastHeight = BigDecimal(7),
@@ -60,13 +60,13 @@ class BiomassPayloadsTest {
                           ),
                       ),
               ),
-              NewTreeWithTrunksPayload(
+              NewTreeWithStemsPayload(
                   gpsCoordinates = point(3),
                   speciesId = SpeciesId(5),
                   speciesName = null,
-                  trunks =
+                  stems =
                       listOf(
-                          NewTrunkPayload(
+                          NewStemPayload(
                               boleHeight = BigDecimal(3),
                               description = "Multi-stem description 1",
                               diameterAtBreastHeight = BigDecimal(4),
@@ -75,7 +75,7 @@ class BiomassPayloadsTest {
                               pointOfMeasurement = BigDecimal(1.3),
                               treeCrownDiameter = null,
                           ),
-                          NewTrunkPayload(
+                          NewStemPayload(
                               boleHeight = null,
                               description = "Multi-stem description 2",
                               diameterAtBreastHeight = BigDecimal(8),
@@ -506,10 +506,10 @@ class BiomassPayloadsTest {
                           shrubDiameter = 25,
                           speciesId = SpeciesId(11),
                           speciesName = null,
+                          stemNumber = 1,
                           treeCrownDiameter = null,
                           treeGrowthForm = TreeGrowthForm.Shrub,
                           treeNumber = 1,
-                          trunkNumber = 1,
                       ),
                       ExistingTreePayload(
                           boleHeight = null,
@@ -525,10 +525,10 @@ class BiomassPayloadsTest {
                           shrubDiameter = null,
                           speciesId = null,
                           speciesName = "Tree species",
+                          stemNumber = 1,
                           treeCrownDiameter = 22,
                           treeGrowthForm = TreeGrowthForm.Tree,
                           treeNumber = 2,
-                          trunkNumber = 1,
                       ),
                       ExistingTreePayload(
                           boleHeight = BigDecimal(8),
@@ -544,10 +544,10 @@ class BiomassPayloadsTest {
                           shrubDiameter = null,
                           speciesId = SpeciesId(12),
                           speciesName = null,
+                          stemNumber = 1,
                           treeCrownDiameter = null,
                           treeGrowthForm = TreeGrowthForm.Stem,
                           treeNumber = 3,
-                          trunkNumber = 1,
                       ),
                       ExistingTreePayload(
                           boleHeight = null,
@@ -563,10 +563,10 @@ class BiomassPayloadsTest {
                           shrubDiameter = null,
                           speciesId = SpeciesId(12),
                           speciesName = null,
+                          stemNumber = 2,
                           treeCrownDiameter = null,
                           treeGrowthForm = TreeGrowthForm.Stem,
                           treeNumber = 3,
-                          trunkNumber = 2,
                       ),
                       ExistingTreePayload(
                           boleHeight = null,
@@ -582,10 +582,10 @@ class BiomassPayloadsTest {
                           shrubDiameter = null,
                           speciesId = SpeciesId(12),
                           speciesName = null,
+                          stemNumber = 1,
                           treeCrownDiameter = null,
                           treeGrowthForm = TreeGrowthForm.Stem,
                           treeNumber = 4,
-                          trunkNumber = 1,
                       ),
                       ExistingTreePayload(
                           boleHeight = null,
@@ -601,10 +601,10 @@ class BiomassPayloadsTest {
                           shrubDiameter = null,
                           speciesId = SpeciesId(12),
                           speciesName = null,
+                          stemNumber = 2,
                           treeCrownDiameter = null,
                           treeGrowthForm = TreeGrowthForm.Stem,
                           treeNumber = 4,
-                          trunkNumber = 2,
                       ),
                       ExistingTreePayload(
                           boleHeight = null,
@@ -620,10 +620,10 @@ class BiomassPayloadsTest {
                           shrubDiameter = null,
                           speciesId = SpeciesId(12),
                           speciesName = null,
+                          stemNumber = 1,
                           treeCrownDiameter = null,
                           treeGrowthForm = TreeGrowthForm.Stem,
                           treeNumber = 5,
-                          trunkNumber = 1,
                       ),
                       ExistingTreePayload(
                           boleHeight = null,
@@ -639,10 +639,10 @@ class BiomassPayloadsTest {
                           shrubDiameter = null,
                           speciesId = SpeciesId(12),
                           speciesName = null,
+                          stemNumber = 2,
                           treeCrownDiameter = null,
                           treeGrowthForm = TreeGrowthForm.Stem,
                           treeNumber = 5,
-                          trunkNumber = 2,
                       ),
                   ),
               waterDepth = null,
