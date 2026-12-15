@@ -7,6 +7,7 @@ import com.terraformation.backend.db.seedbank.WithdrawalPurpose
 import com.terraformation.backend.db.seedbank.tables.pojos.AccessionsRow
 import com.terraformation.backend.db.seedbank.tables.records.AccessionStateDetailsRecord
 import com.terraformation.backend.seedbank.model.FinishedVisits
+import com.terraformation.backend.seedbank.model.StateTimeStats
 import com.terraformation.backend.seedbank.model.WithdrawalModel
 import com.terraformation.backend.seedbank.model.activeValues
 import com.terraformation.backend.seedbank.seeds
@@ -15,6 +16,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 internal class AccessionStoreStateTimeTest : AccessionStoreTest() {
@@ -150,6 +152,25 @@ internal class AccessionStoreStateTimeTest : AccessionStoreTest() {
         listOf(uncalculatedId),
         store.fetchAccessionIdsWithoutStateDetails(),
         "Uncalculated accession IDs",
+    )
+    assertEquals(
+        emptyMap<AccessionState, StateTimeStats>(),
+        store.fetchOneById(uncalculatedId).timeInState,
+        "Uncalculated accession has empty timeInState",
+    )
+    assertEquals(
+        AccessionState.activeValues,
+        store.fetchOneById(calculatedId).timeInState.keys,
+        "Calculated accession loads all active state details",
+    )
+    assertTrue(
+        store.fetchOneById(notAvailableId).timeInState.values.none { it.isAvailable },
+        "Not Available accession loads null-valued state details",
+    )
+    assertEquals(
+        emptyMap<AccessionState, StateTimeStats>(),
+        store.dryRun(store.fetchOneById(calculatedId)).timeInState,
+        "Simulated update omits timeInState",
     )
   }
 

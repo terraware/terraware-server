@@ -32,6 +32,7 @@ import com.terraformation.backend.db.seedbank.AccessionQuantityHistoryType
 import com.terraformation.backend.db.seedbank.AccessionState
 import com.terraformation.backend.db.seedbank.DataSource
 import com.terraformation.backend.db.seedbank.SeedQuantityUnits
+import com.terraformation.backend.db.seedbank.tables.pojos.AccessionStateDetailsRow
 import com.terraformation.backend.db.seedbank.tables.records.AccessionStateDetailsRecord
 import com.terraformation.backend.db.seedbank.tables.references.ACCESSIONS
 import com.terraformation.backend.db.seedbank.tables.references.ACCESSION_COLLECTORS
@@ -63,6 +64,7 @@ import com.terraformation.backend.seedbank.model.FinishedVisits
 import com.terraformation.backend.seedbank.model.SeedQuantityModel
 import com.terraformation.backend.seedbank.model.StateTimeCalculator
 import com.terraformation.backend.seedbank.model.StateTimeEvent
+import com.terraformation.backend.seedbank.model.StateTimeStats
 import com.terraformation.backend.seedbank.model.ViabilityTestModel
 import com.terraformation.backend.seedbank.model.activeValues
 import com.terraformation.backend.util.normalizeWhitespaceOrNull
@@ -70,6 +72,7 @@ import com.terraformation.backend.util.nullIfEquals
 import jakarta.inject.Named
 import java.math.BigDecimal
 import java.time.Clock
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -120,6 +123,14 @@ class AccessionStore(
           )
       )
 
+  private val stateDetailsField: Field<List<AccessionStateDetailsRow>> =
+      DSL.multiset(
+              DSL.selectFrom(ACCESSION_STATE_DETAILS)
+                  .where(ACCESSION_STATE_DETAILS.ACCESSION_ID.eq(ACCESSIONS.ID))
+                  .orderBy(ACCESSION_STATE_DETAILS.ACCESSION_STATE_ID)
+          )
+          .convertFrom { it.into(AccessionStateDetailsRow::class.java) }
+
   fun fetchOneById(accessionId: AccessionId): AccessionModel {
     requirePermissions { readAccession(accessionId) }
 
@@ -169,6 +180,7 @@ class AccessionStore(
                 hasDeliveriesField,
                 photoFilenamesField,
                 collectorsField,
+                stateDetailsField,
                 viabilityTestsField,
                 withdrawalsField,
             )
@@ -224,6 +236,21 @@ class AccessionStore(
                   record[SUBSET_WEIGHT_QUANTITY],
                   record[SUBSET_WEIGHT_UNITS_ID],
               ),
+          timeInState =
+              record[stateDetailsField].associate { row ->
+                val state = row.accessionStateId!!
+                state to
+                    StateTimeStats(
+                        asOfTime = row.timeInStateAsOf,
+                        currentVisitLowerBound = row.currentVisitLowerBound,
+                        inProgress = state == record[STATE_ID],
+                        lowerBoundDuration = row.lowerBoundSeconds?.let(Duration::ofSeconds),
+                        lowerBoundVisits = row.lowerBoundVisits,
+                        state = state,
+                        totalDuration = row.totalSeconds?.let(Duration::ofSeconds),
+                        visits = row.visits,
+                    )
+              },
           totalViabilityPercent = record[TOTAL_VIABILITY_PERCENT],
           totalWithdrawnCount = record[TOTAL_WITHDRAWN_COUNT],
           totalWithdrawnWeight =
@@ -1278,7 +1305,7 @@ class AccessionStore(
   fun dryRun(accession: AccessionModel): AccessionModel {
     val accessionId = accession.id ?: throw IllegalArgumentException("Missing accession ID")
     val existing = fetchOneById(accessionId)
-    return accession.withCalculatedValues(existing)
+    return accession.withCalculatedValues(existing).copy(timeInState = emptyMap())
   }
 
   private fun photoFilenamesMultiset(): Field<List<String>> {

@@ -20,6 +20,7 @@ import com.terraformation.backend.seedbank.model.AccessionActive
 import com.terraformation.backend.seedbank.model.AccessionModel
 import com.terraformation.backend.seedbank.model.AccessionUpdateContext
 import com.terraformation.backend.seedbank.model.Geolocation
+import com.terraformation.backend.seedbank.model.StateTimeStats
 import com.terraformation.backend.util.orNull
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.media.ArraySchema
@@ -113,6 +114,66 @@ class AccessionsV2Controller(
     val accession = accessionStore.fetchOneById(accessionId)
 
     return GetAccessionResponsePayloadV2(AccessionPayloadV2(accession))
+  }
+}
+
+data class AccessionStateTimePayload(
+    @Schema(
+        description =
+            "Total whole days spent in this state, rounded to the nearest day. 0 means less " +
+                "than one day."
+    )
+    val days: Int,
+    @Schema(description = "True if the accession is currently in this state.")
+    val inProgress: Boolean,
+    @Schema(description = "True if any counted visit to this state is a lower bound.")
+    val isLowerBound: Boolean,
+    @Schema(description = "Number of counted visits to this state.") val periods: Int,
+) {
+  companion object {
+    fun of(now: Instant, stats: StateTimeStats): AccessionStateTimePayload? {
+      val days = stats.roundedDays(now) ?: return null
+      return AccessionStateTimePayload(
+          days = days,
+          inProgress = stats.inProgress && stats.isAvailable,
+          isLowerBound = stats.isLowerBound,
+          periods = stats.periods,
+      )
+    }
+  }
+}
+
+@JsonInclude(JsonInclude.Include.NON_NULL)
+data class AccessionTimeInStatePayload(
+    val awaitingCheckIn: AccessionStateTimePayload? = null,
+    val awaitingProcessing: AccessionStateTimePayload? = null,
+    val drying: AccessionStateTimePayload? = null,
+    val inStorage: AccessionStateTimePayload? = null,
+    @Schema(
+        description =
+            "True if the accession's state history could be replayed and time-in-state values " +
+                "are available."
+    )
+    val isAvailable: Boolean,
+    val processing: AccessionStateTimePayload? = null,
+) {
+  companion object {
+    fun of(stats: Map<AccessionState, StateTimeStats>, now: Instant): AccessionTimeInStatePayload? {
+      if (stats.isEmpty()) {
+        return null
+      }
+
+      return AccessionTimeInStatePayload(
+          awaitingCheckIn =
+              AccessionStateTimePayload.of(now, stats.getValue(AccessionState.AwaitingCheckIn)),
+          awaitingProcessing =
+              AccessionStateTimePayload.of(now, stats.getValue(AccessionState.AwaitingProcessing)),
+          drying = AccessionStateTimePayload.of(now, stats.getValue(AccessionState.Drying)),
+          inStorage = AccessionStateTimePayload.of(now, stats.getValue(AccessionState.InStorage)),
+          isAvailable = stats.values.all { it.isAvailable },
+          processing = AccessionStateTimePayload.of(now, stats.getValue(AccessionState.Processing)),
+      )
+    }
   }
 }
 
@@ -219,6 +280,12 @@ data class AccessionPayloadV2(
     val subsetWeight: SeedQuantityPayload?,
     @Schema(
         description =
+            "How long the accession has spent in each active state. Absent if time in state " +
+                "has not been calculated yet."
+    )
+    val timeInState: AccessionTimeInStatePayload?,
+    @Schema(
+        description =
             "Total number of seeds withdrawn. If withdrawals are measured by weight, this is an " +
                 "estimate based on the accession's subset count and weight."
     )
@@ -277,6 +344,7 @@ data class AccessionPayloadV2(
       subLocation = model.subLocation,
       subsetCount = model.subsetCount,
       subsetWeight = model.subsetWeightQuantity?.toPayload(),
+      timeInState = AccessionTimeInStatePayload.of(model.timeInState, model.clock.instant()),
       totalWithdrawnCount = model.totalWithdrawnCount,
       totalWithdrawnWeight = model.totalWithdrawnWeight?.toPayload(),
       viabilityPercent = model.totalViabilityPercent,
