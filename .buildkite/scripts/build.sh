@@ -10,7 +10,7 @@ if [ -d "$GRADLE_USER_HOME/caches/build-cache-1" ]; then
     rm -rf "$GRADLE_USER_HOME/caches/build-cache-1"
 fi
 
-./gradlew downloadDependencies installYarnDependencies
+./gradlew downloadDependencies yarn
 
 echo "--- :gradle: Generate jOOQ classes"
 ./gradlew generateJooqClasses
