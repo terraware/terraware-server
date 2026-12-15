@@ -3,6 +3,7 @@ package com.terraformation.backend.seedbank.model
 import com.terraformation.backend.db.seedbank.AccessionState
 import java.time.Duration
 import java.time.Instant
+import kotlin.math.floor
 
 /**
  * A state an accession entered at [effectiveTime]. For Used Up, [effectiveTime] is when the
@@ -31,6 +32,48 @@ data class StateTimes(
 )
 
 /**
+ * Stored time-in-state totals for one active state of an accession. Null [asOfTime] indicates that
+ * the accession's history could not be replayed (Not Available).
+ */
+data class StateTimeStats(
+    val asOfTime: Instant?,
+    val currentVisitLowerBound: Boolean?,
+    val inProgress: Boolean,
+    val lowerBoundDuration: Duration?,
+    val lowerBoundVisits: Int?,
+    val state: AccessionState,
+    val totalDuration: Duration?,
+    val visits: Int?,
+) {
+  val isAvailable: Boolean
+    get() = asOfTime != null
+
+  val includeCurrentVisit: Boolean
+    get() = inProgress && isAvailable
+
+  val isLowerBound: Boolean
+    get() =
+        isAvailable &&
+            ((lowerBoundVisits ?: 0) > 0 || (includeCurrentVisit && currentVisitLowerBound == true))
+
+  val periods: Int
+    get() =
+        if (!isAvailable) {
+          0
+        } else {
+          (visits ?: 0) + if (includeCurrentVisit) 1 else 0
+        }
+
+  fun roundedDays(now: Instant): Int? {
+    if (!isAvailable || periods == 0) {
+      return null
+    }
+    val openDuration = if (includeCurrentVisit) Duration.between(asOfTime!!, now) else Duration.ZERO
+    return StateTimeCalculator.roundDays((totalDuration ?: Duration.ZERO) + openDuration)
+  }
+}
+
+/**
  * Replays an accession's state history to total the time it spent in each state.
  *
  * A stay in a state counts only if it lasts more than [MIN_VISIT_DURATION]. Counted stays in the
@@ -42,6 +85,11 @@ data class StateTimes(
  */
 object StateTimeCalculator {
   val MIN_VISIT_DURATION: Duration = Duration.ofMinutes(15)
+
+  fun roundDays(duration: Duration): Int {
+    val days = duration.toMillis() / 86_400_000.0
+    return if (days < 1) 0 else floor(days + 0.5).toInt()
+  }
 
   private val lowerBoundInitialStates =
       setOf(AccessionState.Processing, AccessionState.Drying, AccessionState.InStorage)

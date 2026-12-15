@@ -86,13 +86,14 @@ data class AccessionModel(
     val subLocation: String? = null,
     val subsetCount: Int? = null,
     val subsetWeightQuantity: SeedQuantityModel? = null,
+    val timeInState: Map<AccessionState, StateTimeStats> = emptyMap(),
     val totalViabilityPercent: Int? = null,
     val totalWithdrawnCount: Long? = null,
     val totalWithdrawnWeight: SeedQuantityModel? = null,
     val viabilityTests: List<ViabilityTestModel> = emptyList(),
     val withdrawals: List<WithdrawalModel> = emptyList(),
     /** Clock to use for time-aware calculations. This must be in the seed bank's time zone. */
-    private val clock: Clock,
+    val clock: Clock,
 ) {
   init {
     validate()

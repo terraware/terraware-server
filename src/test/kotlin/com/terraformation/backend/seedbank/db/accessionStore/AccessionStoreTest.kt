@@ -141,8 +141,8 @@ internal abstract class AccessionStoreTest : DatabaseTest(), RunsAsDatabaseUser 
    * @return [this]
    */
   protected fun AccessionModel.andAdvanceClock(duration: Duration): AccessionModel {
-    val desiredTime = clock.instant() + duration
-    clock.instant = desiredTime
+    val desiredTime = this@AccessionStoreTest.clock.instant() + duration
+    this@AccessionStoreTest.clock.instant = desiredTime
     return this
   }
 
