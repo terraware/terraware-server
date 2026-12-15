@@ -7,7 +7,6 @@ import com.terraformation.backend.db.seedbank.tables.references.ACCESSION_STATE_
 import com.terraformation.backend.seedbank.seeds
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.assertThrows
 
 internal class AccessionStoreStateTest : AccessionStoreTest() {
   @Test
@@ -17,15 +16,6 @@ internal class AccessionStoreStateTest : AccessionStoreTest() {
     val updated = store.updateAndFetch(initial.copy(state = AccessionState.AwaitingCheckIn))
 
     assertEquals(AccessionState.Processing, updated.state)
-  }
-
-  @Test
-  fun `update throws exception if caller tries to manually change to a v1-only state`() {
-    val initial = store.create(accessionModel(state = AccessionState.Processing))
-
-    assertThrows<IllegalArgumentException> {
-      store.update(initial.copy(state = AccessionState.Dried))
-    }
   }
 
   @Test

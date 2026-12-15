@@ -653,9 +653,7 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
     @Test
     fun `rejects rows with malformed statuses`() {
       testValidation(
-          ",Scientific name,,,,Bogus,2022-03-04,,,,,,,,,,,,,\n" +
-              // Withdrawn is a v1-only state
-              ",Scientific name,,,,Withdrawn,2022-03-04,,,,,,,,,,,,,\n",
+          ",Scientific name,,,,Bogus,2022-03-04,,,,,,,,,,,,,\n",
           UploadStatus.Invalid,
           UploadProblemsRow(
               typeId = UploadProblemType.UnrecognizedValue,
@@ -664,14 +662,6 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
               field = "Status",
               message = messages.accessionCsvStatusInvalid(),
               value = "Bogus",
-          ),
-          UploadProblemsRow(
-              typeId = UploadProblemType.UnrecognizedValue,
-              isError = true,
-              position = 3,
-              field = "Status",
-              message = messages.accessionCsvStatusInvalid(),
-              value = "Withdrawn",
           ),
       )
     }

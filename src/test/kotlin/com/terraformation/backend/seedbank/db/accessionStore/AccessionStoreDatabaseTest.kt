@@ -4,6 +4,7 @@ import com.terraformation.backend.db.AccessionSpeciesHasDeliveriesException
 import com.terraformation.backend.db.ProjectInDifferentOrganizationException
 import com.terraformation.backend.db.default_schema.FacilityType
 import com.terraformation.backend.db.default_schema.Role
+import com.terraformation.backend.db.seedbank.AccessionState
 import com.terraformation.backend.db.seedbank.CollectionSource
 import com.terraformation.backend.db.seedbank.DataSource
 import com.terraformation.backend.db.seedbank.ViabilityTestType
@@ -18,7 +19,6 @@ import com.terraformation.backend.db.seedbank.tables.references.GEOLOCATIONS
 import com.terraformation.backend.db.seedbank.tables.references.VIABILITY_TESTS
 import com.terraformation.backend.db.seedbank.tables.references.VIABILITY_TEST_RESULTS
 import com.terraformation.backend.db.seedbank.tables.references.WITHDRAWALS
-import com.terraformation.backend.seedbank.api.AccessionStateV2
 import com.terraformation.backend.seedbank.api.CreateViabilityTestRequestPayload
 import com.terraformation.backend.seedbank.api.CreateWithdrawalRequestPayload
 import com.terraformation.backend.seedbank.api.UpdateAccessionRequestPayloadV2
@@ -147,7 +147,7 @@ internal class AccessionStoreDatabaseTest : AccessionStoreTest() {
             remainingQuantity = kilograms(15),
             remainingQuantityNotes = "more seeds",
             speciesId = speciesId,
-            state = AccessionStateV2.Drying,
+            state = AccessionState.Drying,
             subLocation = subLocationName,
             subsetCount = 5,
             subsetWeight = grams(9),
@@ -271,7 +271,7 @@ internal class AccessionStoreDatabaseTest : AccessionStoreTest() {
             receivedDate = today,
             remainingQuantity = seeds(100),
             speciesId = speciesId,
-            state = AccessionStateV2.InStorage,
+            state = AccessionState.InStorage,
             subLocation = subLocationName,
         )
 

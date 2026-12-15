@@ -86,7 +86,7 @@ data class SummaryResponsePayload(
     val activeAccessions: Int,
     val species: Int,
     @Schema(description = "Number of accessions in each state.")
-    val accessionsByState: Map<AccessionStateV2, Int>,
+    val accessionsByState: Map<AccessionState, Int>,
     @Schema(description = "Summary of the number of seeds remaining across all active accessions.")
     val seedsRemaining: SeedCountSummaryPayload,
 ) : SuccessResponsePayload {
@@ -96,11 +96,7 @@ data class SummaryResponsePayload(
   ) : this(
       activeAccessions = stats.accessions,
       species = stats.species,
-      accessionsByState =
-          counts
-              .filterKeys { AccessionStateV2.isValid(it) }
-              .mapKeys { AccessionStateV2.of(it.key) }
-              .toMap(),
+      accessionsByState = counts,
       seedsRemaining = SeedCountSummaryPayload(stats),
   )
 }

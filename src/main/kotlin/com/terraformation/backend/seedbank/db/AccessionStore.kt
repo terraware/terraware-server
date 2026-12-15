@@ -60,7 +60,6 @@ import com.terraformation.backend.seedbank.model.AccessionUpdateContext
 import com.terraformation.backend.seedbank.model.SeedQuantityModel
 import com.terraformation.backend.seedbank.model.ViabilityTestModel
 import com.terraformation.backend.seedbank.model.activeValues
-import com.terraformation.backend.seedbank.model.isV2Compatible
 import com.terraformation.backend.util.normalizeWhitespaceOrNull
 import com.terraformation.backend.util.nullIfEquals
 import jakarta.inject.Named
@@ -238,11 +237,6 @@ class AccessionStore(
     val facility =
         facilitiesDao.fetchOneById(facilityId) ?: throw FacilityNotFoundException(facilityId)
     val organizationId = facility.organizationId!!
-    val state =
-        when {
-          accession.state.isV2Compatible -> accession.state
-          else -> throw IllegalArgumentException("Initial state must be v2-compatible")
-        }
     val estimatedWeight =
         if (accession.remaining?.units != SeedQuantityUnits.Seeds) {
           accession.remaining
@@ -358,7 +352,7 @@ class AccessionStore(
                     .set(REMAINING_QUANTITY, accession.remaining?.quantity)
                     .set(REMAINING_UNITS_ID, accession.remaining?.units)
                     .set(SPECIES_ID, accession.speciesId)
-                    .set(STATE_ID, state)
+                    .set(STATE_ID, accession.state)
                     .set(SUB_LOCATION_ID, getSubLocationId(facilityId, accession.subLocation))
                     .set(TOTAL_VIABILITY_PERCENT, accession.totalViabilityPercent)
                     .set(TREES_COLLECTED_FROM, accession.numberOfTrees)
@@ -385,7 +379,7 @@ class AccessionStore(
                 .insertInto(ACCESSION_STATE_HISTORY)
                 .set(ACCESSION_ID, accessionId)
                 .set(REASON, "Accession created")
-                .set(NEW_STATE_ID, state)
+                .set(NEW_STATE_ID, accession.state)
                 .set(UPDATED_BY, currentUser().userId)
                 .set(UPDATED_TIME, clock.instant())
                 .execute()
@@ -455,10 +449,6 @@ class AccessionStore(
     val facilityId = updated.facilityId ?: existing.facilityId
     val organizationId =
         parentFetcher.getOrganizationId(facilityId) ?: throw FacilityNotFoundException(facilityId)
-
-    if (!updated.state.isV2Compatible) {
-      throw IllegalArgumentException("State must be v2-compatible")
-    }
 
     if (
         facilityId != existingFacilityId &&
@@ -1305,7 +1295,7 @@ class AccessionStore(
 
     // The query results won't include states with no accessions, but we want to return the full
     // list with counts of 0.
-    return AccessionState.entries.filter { it.isV2Compatible }.associateWith { totals[it] ?: 0 }
+    return AccessionState.entries.associateWith { totals[it] ?: 0 }
   }
 
   fun getSummaryStatistics(facilityId: FacilityId): AccessionSummaryStatistics {
