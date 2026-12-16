@@ -1,0 +1,19 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Terraware</title>
+</head>
+<body>
+<p th:text="${message}"></p>
+<script th:data-channel="${channel}">
+    try {
+        const channel = new BroadcastChannel(document.currentScript.dataset.channel);
+        channel.postMessage('complete');
+        channel.close();
+    } finally {
+        window.close();
+    }
+</script>
+</body>
+</html>

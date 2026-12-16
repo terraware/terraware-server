@@ -7,6 +7,7 @@ import java.net.URI
 import java.net.URISyntaxException
 import java.nio.charset.StandardCharsets.UTF_8
 import java.time.Instant
+import java.util.UUID
 import org.apache.http.HttpHeaders
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository
@@ -51,6 +52,15 @@ class CustomOAuth2AuthorizationRequestResolver(
       val authentication = SecurityContextHolder.getContext().authentication
       val user = authentication?.takeIf { it.isAuthenticated }?.principal as? OidcUser
       val subject = user?.subject
+      request.getParameter("popup")?.let { channel ->
+        if (subject == null) {
+          return null
+        }
+        val id = runCatching { UUID.fromString(channel) }.getOrNull() ?: return null
+        // Keycloak only needs the layout hint. The channel is for the two Terraware tabs.
+        modifiedParams["display"] = "popup"
+        builder.attributes { it[ReauthenticationRequestRepository.POPUP_ATTRIBUTE] = id }
+      }
       if (operation != null) {
         if (subject == null) {
           return null
