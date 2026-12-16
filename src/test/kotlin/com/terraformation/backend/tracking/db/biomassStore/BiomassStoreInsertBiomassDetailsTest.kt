@@ -10,6 +10,7 @@ import com.terraformation.backend.db.tracking.ObservationPlotPosition
 import com.terraformation.backend.db.tracking.ObservationType
 import com.terraformation.backend.db.tracking.SoilType
 import com.terraformation.backend.db.tracking.TreeGrowthForm
+import com.terraformation.backend.db.tracking.TreeOrigin
 import com.terraformation.backend.db.tracking.tables.records.ObservationBiomassAdditionalSpeciesRecord
 import com.terraformation.backend.db.tracking.tables.records.ObservationBiomassDetailsRecord
 import com.terraformation.backend.db.tracking.tables.records.ObservationBiomassQuadratDetailsRecord
@@ -67,6 +68,13 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
 
     val treeSpeciesId1 = insertSpecies()
     val treeSpeciesId2 = insertSpecies()
+
+    val expectedDefaultTreeOrigin =
+        if (type == ObservationType.BaselineSurvey) {
+          TreeOrigin.PreExisting
+        } else {
+          TreeOrigin.Planted
+        }
 
     val model =
         NewBiomassDetailsModel(
@@ -184,6 +192,7 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                         treeCrownDiameterCm = 16,
                         treeGrowthForm = TreeGrowthForm.Tree,
                         treeNumber = 2,
+                        treeOrigin = TreeOrigin.Unknown,
                         stemNumber = 1,
                     ),
                     NewRecordedTreeModel(
@@ -452,6 +461,7 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                 treeCrownDiameterCm = 16,
                 treeGrowthFormId = TreeGrowthForm.Tree,
                 treeNumber = 2,
+                treeOriginId = TreeOrigin.Unknown,
                 stemNumber = 1,
             ),
             RecordedTreesRecord(
@@ -465,6 +475,7 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                 isDead = false,
                 treeGrowthFormId = TreeGrowthForm.Stem,
                 treeNumber = 3,
+                treeOriginId = expectedDefaultTreeOrigin,
                 stemNumber = 1,
             ),
             RecordedTreesRecord(
@@ -477,6 +488,7 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                 isDead = false,
                 treeGrowthFormId = TreeGrowthForm.Stem,
                 treeNumber = 3,
+                treeOriginId = expectedDefaultTreeOrigin,
                 stemNumber = 2,
             ),
         ),
@@ -520,6 +532,7 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                 treeCrownDiameterCm = 16,
                 treeGrowthForm = TreeGrowthForm.Tree,
                 treeNumber = 2,
+                treeOrigin = TreeOrigin.Unknown,
             ),
             RecordedTreeCreatedEvent(
                 biomassSpeciesId = biomassTreeSpeciesId2,
@@ -537,6 +550,7 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                 stemNumber = 1,
                 treeGrowthForm = TreeGrowthForm.Stem,
                 treeNumber = 3,
+                treeOrigin = expectedDefaultTreeOrigin,
             ),
             RecordedTreeCreatedEvent(
                 biomassSpeciesId = biomassTreeSpeciesId2,
@@ -553,6 +567,7 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                 stemNumber = 2,
                 treeGrowthForm = TreeGrowthForm.Stem,
                 treeNumber = 3,
+                treeOrigin = expectedDefaultTreeOrigin,
             ),
         )
     )

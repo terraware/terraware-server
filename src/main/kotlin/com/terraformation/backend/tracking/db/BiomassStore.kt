@@ -18,6 +18,7 @@ import com.terraformation.backend.db.tracking.ObservationState
 import com.terraformation.backend.db.tracking.ObservationType
 import com.terraformation.backend.db.tracking.RecordedTreeId
 import com.terraformation.backend.db.tracking.TreeGrowthForm
+import com.terraformation.backend.db.tracking.TreeOrigin
 import com.terraformation.backend.db.tracking.tables.records.ObservationBiomassAdditionalSpeciesRecord
 import com.terraformation.backend.db.tracking.tables.records.ObservationBiomassDetailsRecord
 import com.terraformation.backend.db.tracking.tables.records.ObservationBiomassQuadratDetailsRecord
@@ -96,6 +97,7 @@ class BiomassStore(
               TREE_CROWN_DIAMETER_CM,
               TREE_GROWTH_FORM_ID,
               TREE_NUMBER,
+              TREE_ORIGIN_ID,
               STEM_NUMBER,
           )
           .from(RECORDED_TREES)
@@ -328,6 +330,7 @@ class BiomassStore(
                     treeNumber = treeModel.treeNumber,
                     stemNumber = treeModel.stemNumber,
                     treeGrowthFormId = treeModel.treeGrowthForm,
+                    treeOriginId = treeOriginOrDefault(treeModel, observationType),
                     gpsCoordinates = treeModel.gpsCoordinates,
                     isDead = treeModel.isDead,
                     boleHeightM = treeModel.boleHeightM,
@@ -391,6 +394,7 @@ class BiomassStore(
                 treeCrownDiameterCm = record.treeCrownDiameterCm,
                 treeGrowthForm = treeModel.treeGrowthForm,
                 treeNumber = treeModel.treeNumber,
+                treeOrigin = record.treeOriginId,
             )
         )
       }
@@ -417,7 +421,7 @@ class BiomassStore(
         parentFetcher.getOrganizationId(plantingSiteId)
             ?: throw PlotNotFoundException(monitoringPlotId)
 
-    entityLocker.withLockedObservation(observationId) { _ ->
+    entityLocker.withLockedObservation(observationId) { observation ->
       val isObservationPlot =
           dslContext.fetchExists(
               OBSERVATION_PLOTS,
@@ -476,6 +480,7 @@ class BiomassStore(
                   treeCrownDiameterCm = newTree.treeCrownDiameterCm,
                   treeGrowthFormId = newTree.treeGrowthForm,
                   treeNumber = newTree.treeNumber,
+                  treeOriginId = treeOriginOrDefault(newTree, observation.observationType),
               )
               .attach(dslContext)
       record.insert()
@@ -506,6 +511,7 @@ class BiomassStore(
               treeCrownDiameterCm = newTree.treeCrownDiameterCm,
               treeGrowthForm = newTree.treeGrowthForm,
               treeNumber = newTree.treeNumber,
+              treeOrigin = record.treeOriginId,
           )
       )
     }
@@ -1641,6 +1647,22 @@ class BiomassStore(
           .fetchOne() ?: throw BiomassSpeciesNotFoundException(speciesId, scientificName)
     }
   }
+
+  /**
+   * Returns the tree origin to store for a new recorded tree. Shrubs have no origin. Trees whose
+   * origin wasn't supplied by the client default to PreExisting in baseline surveys and Planted in
+   * other observations.
+   */
+  private fun treeOriginOrDefault(
+      tree: NewRecordedTreeModel,
+      observationType: ObservationType,
+  ): TreeOrigin? =
+      when {
+        tree.treeGrowthForm == TreeGrowthForm.Shrub -> null
+        tree.treeOrigin != null -> tree.treeOrigin
+        observationType == ObservationType.BaselineSurvey -> TreeOrigin.PreExisting
+        else -> TreeOrigin.Planted
+      }
 
   private fun getBiomassSpeciesName(speciesId: SpeciesId?, scientificName: String?): String =
       speciesId?.let { dslContext.fetchValue(SPECIES.SCIENTIFIC_NAME, SPECIES.ID.eq(it)) }

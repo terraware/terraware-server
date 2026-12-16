@@ -125,6 +125,7 @@ internal val recordedTreesMultiset =
                       TREE_CROWN_DIAMETER_CM,
                       TREE_GROWTH_FORM_ID,
                       TREE_NUMBER,
+                      TREE_ORIGIN_ID,
                       STEM_NUMBER,
                       recordedTreesGpsCoordinatesField,
                   )

@@ -499,6 +499,7 @@ import com.terraformation.backend.db.tracking.StratumId
 import com.terraformation.backend.db.tracking.SubstratumHistoryId
 import com.terraformation.backend.db.tracking.SubstratumId
 import com.terraformation.backend.db.tracking.TreeGrowthForm
+import com.terraformation.backend.db.tracking.TreeOrigin
 import com.terraformation.backend.db.tracking.keys.PLANTING_SITES_PKEY
 import com.terraformation.backend.db.tracking.tables.daos.DeliveriesDao
 import com.terraformation.backend.db.tracking.tables.daos.DraftPlantingSitesDao
@@ -4786,6 +4787,7 @@ abstract class DatabaseBackedTest {
       heightM: BigDecimal? = null,
       shrubDiameterCm: Int? = null,
       treeCrownDiameterCm: Int? = null,
+      treeOrigin: TreeOrigin? = null,
       description: String? = null,
   ): RecordedTreeId {
     val effectiveTreeNumber = treeNumber ?: nextTreeNumber.getOrDefault(observationId, 1)
@@ -4807,6 +4809,7 @@ abstract class DatabaseBackedTest {
             treeCrownDiameterCm = treeCrownDiameterCm,
             treeGrowthFormId = treeGrowthForm,
             treeNumber = effectiveTreeNumber,
+            treeOriginId = treeOrigin,
         )
 
     recordedTreesDao.insert(row)

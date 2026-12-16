@@ -501,6 +501,7 @@ class SchemaDocsGenerator : DatabaseTest() {
                   "substratum_histories" to setOf(ALL, TRACKING),
                   "substratum_populations" to setOf(ALL, TRACKING),
                   "tree_growth_forms" to setOf(ALL, TRACKING),
+                  "tree_origins" to setOf(ALL, TRACKING),
               ),
       )
 

@@ -57,6 +57,7 @@ class RecordedTreesTable(private val tables: SearchTables) : SearchTable() {
           integerField("stemNumber", RECORDED_TREES.STEM_NUMBER),
           integerField("treeCrownDiameter", RECORDED_TREES.TREE_CROWN_DIAMETER_CM),
           integerField("treeNumber", RECORDED_TREES.TREE_NUMBER),
+          enumField("treeOrigin", RECORDED_TREES.TREE_ORIGIN_ID),
           integerField("trunkNumber", RECORDED_TREES.STEM_NUMBER),
       )
 

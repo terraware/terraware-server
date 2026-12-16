@@ -6,6 +6,7 @@ import com.terraformation.backend.db.tracking.MonitoringPlotId
 import com.terraformation.backend.db.tracking.ObservationId
 import com.terraformation.backend.db.tracking.ObservationType
 import com.terraformation.backend.db.tracking.TreeGrowthForm
+import com.terraformation.backend.db.tracking.TreeOrigin
 import com.terraformation.backend.db.tracking.tables.records.ObservationBiomassAdditionalSpeciesRecord
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_BIOMASS_DETAILS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_BIOMASS_SPECIES
@@ -16,6 +17,7 @@ import com.terraformation.backend.tracking.event.RecordedTreeCreatedEvent
 import com.terraformation.backend.tracking.model.NewRecordedTreeModel
 import io.mockk.every
 import java.math.BigDecimal
+import org.jooq.impl.DSL
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -195,6 +197,43 @@ class BiomassStoreCreateRecordedTreeTest : BaseBiomassStoreTest() {
   }
 
   @Test
+  fun `stores explicit tree origin and defaults it based on observation type`() {
+    insertObservationBiomassDetails()
+
+    store.createRecordedTree(
+        observationId,
+        monitoringPlotId,
+        newTreeModel(treeOrigin = TreeOrigin.NaturallyRegenerated),
+    )
+
+    store.createRecordedTree(observationId, monitoringPlotId, newTreeModel())
+
+    assertEquals(
+        mapOf(1 to TreeOrigin.NaturallyRegenerated, 2 to TreeOrigin.Planted),
+        dslContext.fetchMap(
+            DSL.select(RECORDED_TREES.TREE_NUMBER, RECORDED_TREES.TREE_ORIGIN_ID)
+                .from(RECORDED_TREES)
+        ),
+        "Tree origins by tree number for biomass measurements observation",
+    )
+
+    val baselineObservationId =
+        insertObservation(isAdHoc = true, observationType = ObservationType.BaselineSurvey)
+    insertObservationPlot(completedBy = user.userId)
+    insertObservationBiomassDetails()
+
+    store.createRecordedTree(baselineObservationId, monitoringPlotId, newTreeModel())
+
+    assertEquals(
+        TreeOrigin.PreExisting,
+        dslContext
+            .fetchSingle(RECORDED_TREES, RECORDED_TREES.OBSERVATION_ID.eq(baselineObservationId))
+            .treeOriginId,
+        "Defaulted tree origin for baseline survey observation",
+    )
+  }
+
+  @Test
   fun `rejects invalid species and measurements`() {
     insertObservationBiomassDetails()
     listOf(
@@ -205,6 +244,11 @@ class BiomassStoreCreateRecordedTreeTest : BaseBiomassStoreTest() {
             newTreeModel(diameterAtBreastHeightCm = BigDecimal("-1")),
             newTreeModel(shrubDiameterCm = 12),
             newTreeModel(treeGrowthForm = TreeGrowthForm.Shrub),
+            newTreeModel(
+                shrubDiameterCm = 12,
+                treeGrowthForm = TreeGrowthForm.Shrub,
+                treeOrigin = TreeOrigin.Planted,
+            ),
         )
         .forEach { model ->
           assertThrows<IllegalArgumentException> {
@@ -243,6 +287,7 @@ class BiomassStoreCreateRecordedTreeTest : BaseBiomassStoreTest() {
       heightM: BigDecimal? = BigDecimal.TEN,
       pointOfMeasurementM: BigDecimal? = BigDecimal("1.3"),
       shrubDiameterCm: Int? = null,
+      treeOrigin: TreeOrigin? = null,
   ): NewRecordedTreeModel =
       NewRecordedTreeModel(
           id = null,
@@ -257,5 +302,6 @@ class BiomassStoreCreateRecordedTreeTest : BaseBiomassStoreTest() {
           stemNumber = 1,
           treeGrowthForm = treeGrowthForm,
           treeNumber = 1,
+          treeOrigin = treeOrigin,
       )
 }

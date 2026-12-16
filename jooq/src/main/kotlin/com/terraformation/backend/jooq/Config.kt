@@ -395,6 +395,7 @@ val ENUM_TABLES =
                 ),
                 EnumTable("soil_types", listOf("observation_biomass_details\\.soil_type_id")),
                 EnumTable("tree_growth_forms", listOf("recorded_trees\\.tree_growth_form_id")),
+                EnumTable("tree_origins", listOf("recorded_trees\\.tree_origin_id")),
             ),
     )
 
