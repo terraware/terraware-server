@@ -3,6 +3,7 @@ package com.terraformation.backend.customer.api
 import com.terraformation.backend.api.ApiResponse200
 import com.terraformation.backend.api.ApiResponse400
 import com.terraformation.backend.api.ApiResponse409
+import com.terraformation.backend.api.ApiResponse423
 import com.terraformation.backend.api.ApiResponseSimpleSuccess
 import com.terraformation.backend.api.CustomerEndpoint
 import com.terraformation.backend.api.SimpleSuccessResponsePayload
@@ -17,7 +18,9 @@ import org.springframework.security.core.Authentication
 import org.springframework.security.oauth2.core.oidc.IdTokenClaimNames
 import org.springframework.security.oauth2.core.oidc.user.OidcUser
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken
+import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RestController
@@ -33,11 +36,30 @@ class UserSecurityController(
   @Operation(summary = "Gets the current user's account security settings.")
   @ApiResponse200
   fun getMySecurity(authentication: Authentication): GetUserSecurityResponsePayload {
+    val security = userSecurityService.getSecurity(authenticatedAt(authentication))
     return GetUserSecurityResponsePayload(
-        canChangePassword = userSecurityService.canChangePassword(),
-        reauthenticationRequired =
-            userSecurityService.reauthenticationRequired(authenticatedAt(authentication)),
+        authenticators = security.authenticators.map { AuthenticatorPayload(it.id, it.label) },
+        canChangePassword = security.canChangePassword,
+        canManageTwoFactor = security.canManageTwoFactor,
+        hasRecoveryCodes = security.hasRecoveryCodes,
+        reauthenticationRequired = security.reauthenticationRequired,
     )
+  }
+
+  @DeleteMapping("/api/v1/users/me/security/authenticators/{credentialId}")
+  @Operation(
+      summary = "Removes an authenticator. Removing the last one also removes recovery codes."
+  )
+  @ApiResponseSimpleSuccess
+  @ApiResponse400
+  @ApiResponse409("The user must sign in again before removing an authenticator.")
+  @ApiResponse423("Another removal is in progress.")
+  fun removeMyAuthenticator(
+      @PathVariable credentialId: String,
+      authentication: Authentication,
+  ): SimpleSuccessResponsePayload {
+    userSecurityService.removeAuthenticator(credentialId, authenticatedAt(authentication))
+    return SimpleSuccessResponsePayload()
   }
 
   @PutMapping(SET_PASSWORD_ENDPOINT)
@@ -63,8 +85,23 @@ class UserSecurityController(
       .getOrNull()
 }
 
+data class AuthenticatorPayload(
+    @Schema(description = "Keycloak credential ID to use when removing this authenticator.") //
+    val id: String,
+    @Schema(description = "Name supplied by the user during setup, if any.") //
+    val label: String?,
+)
+
 data class GetUserSecurityResponsePayload(
+    @Schema(description = "Enrolled time-based one-time password (TOTP) authenticators.") //
+    val authenticators: List<AuthenticatorPayload>,
     val canChangePassword: Boolean,
+    @Schema(
+        description = "Includes users who sign in through a social provider without a password."
+    )
+    val canManageTwoFactor: Boolean,
+    val hasRecoveryCodes: Boolean,
+    @Schema(description = "True if security changes require a fresh sign-in.") //
     val reauthenticationRequired: Boolean,
 ) : SuccessResponsePayload
 

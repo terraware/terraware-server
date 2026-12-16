@@ -35,4 +35,6 @@ interface KeycloakAdminClient {
   fun setPassword(keycloakId: String, password: String)
 
   fun update(representation: UserRepresentation)
+
+  fun updateRequiredActions(keycloakId: String, actions: List<String>)
 }

@@ -392,10 +392,14 @@ class UserStore(
             keycloakAdminClient.get(usersRow.authId!!)
                 ?: throw KeycloakUserNotFoundException("Current user not found in Keycloak")
 
-        representation.firstName = model.firstName
-        representation.lastName = model.lastName
-
-        keycloakAdminClient.update(representation)
+        // Keycloak replaces the entire list of required actions if we send it with a profile edit.
+        keycloakAdminClient.update(
+            representation.copy(
+                firstName = model.firstName,
+                lastName = model.lastName,
+                requiredActions = null,
+            )
+        )
       } catch (e: KeycloakUserNotFoundException) {
         throw e
       } catch (e: Exception) {

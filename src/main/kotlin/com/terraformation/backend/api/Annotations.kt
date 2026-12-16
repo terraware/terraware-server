@@ -166,6 +166,14 @@ annotation class ApiResponse422(
 
 @Retention(AnnotationRetention.RUNTIME)
 @Target(AnnotationTarget.FUNCTION)
+@ApiResponseSimpleError(responseCode = "423")
+annotation class ApiResponse423(
+    @get:AliasFor(annotation = ApiResponse::class, attribute = "description")
+    val description: String = "Another operation is in progress."
+)
+
+@Retention(AnnotationRetention.RUNTIME)
+@Target(AnnotationTarget.FUNCTION)
 @ApiResponse(
     responseCode = "200",
     content =

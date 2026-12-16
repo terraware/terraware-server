@@ -3,6 +3,8 @@ package com.terraformation.backend.auth
 import com.fasterxml.jackson.annotation.JsonAnyGetter
 import com.fasterxml.jackson.annotation.JsonAnySetter
 
+internal const val CONFIGURE_RECOVERY_AUTHN_CODES = "CONFIGURE_RECOVERY_AUTHN_CODES"
+
 /**
  * Partial implementation of the Keycloak API's UserRepresentation model. This only includes fields
  * we care about in our application, though other values are preserved so that they can be passed
@@ -13,10 +15,11 @@ data class UserRepresentation(
     val email: String,
     val emailVerified: Boolean? = null,
     val enabled: Boolean? = null,
-    var firstName: String?,
+    val firstName: String?,
     val groups: List<String>? = null,
     var id: String? = null,
-    var lastName: String?,
+    val lastName: String?,
+    val requiredActions: List<String>? = null,
     val username: String,
     @get:JsonAnyGetter @JsonAnySetter val otherValues: Map<String, Any?> = mutableMapOf(),
 )

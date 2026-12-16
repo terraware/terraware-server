@@ -8,5 +8,6 @@ data class CredentialRepresentation(
     val id: String? = null,
     val temporary: Boolean = false,
     val type: String,
+    val userLabel: String? = null,
     val value: String?,
 )
