@@ -48,6 +48,12 @@ These steps apply to a local instance of Keycloak, and also to an existing one t
    9. Set "Alias" to `registration-password-config`.
    10. Enable "Always set password on register form."
    11. Click "Save."
+   12. Click "Authentication" in the left navbar.
+   13. Click the "Policies" tab, then the "Password policy" sub-tab.
+   14. Select "Minimum length" from the "Add policy" drop-down menu and set it to `8`.
+   15. Select "Maximum length" from the "Add policy" drop-down menu and set it to `100`.
+   16. Select "Not email" from the "Add policy" drop-down menu.
+   17. Click "Save."
 3. Create a client for terraware-server to use for its Keycloak admin API requests.
    1. Click "Clients" in the left navbar.
    2. Click "Create client."
