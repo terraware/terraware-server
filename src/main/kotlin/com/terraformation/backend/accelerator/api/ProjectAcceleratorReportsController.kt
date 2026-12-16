@@ -620,16 +620,14 @@ data class UpdateAcceleratorReportConfigPayload(
     val logframeUrl: URI?,
     val reportingEndDate: LocalDate? = null,
     val reportingStartDate: LocalDate,
-    // The default is only for backwards compatibility and will be removed in the future.
-    val targetPlanningMethod: ReportTargetPlanningMethod = ReportTargetPlanningMethod.EndDate,
+    val targetPlanningMethod: ReportTargetPlanningMethod,
 )
 
 data class NewAcceleratorReportConfigPayload(
     val logframeUrl: URI?,
     val reportingEndDate: LocalDate? = null,
     val reportingStartDate: LocalDate,
-    // The default is only for backwards compatibility and will be removed in the future.
-    val targetPlanningMethod: ReportTargetPlanningMethod = ReportTargetPlanningMethod.EndDate,
+    val targetPlanningMethod: ReportTargetPlanningMethod,
 )
 
 data class ReportYearsPayload(val startYear: Int, val endYear: Int)
