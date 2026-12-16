@@ -54,18 +54,19 @@ These steps apply to a local instance of Keycloak, and also to an existing one t
    3. Set the client ID to `dev-terraware-server`.
    4. Click "Next."
    5. Set "Client authentication" to "On," disable "Standard flow," and enable "Service accounts roles."
-   6. Click "Save." This will cause a bunch of additional fields to appear in the UI.
-   7. Set "Valid redirect URIs" to `http://localhost:3000/*` (assuming you're going to use the default port for the terraware-web dev server).
-   8. Click "Save."
-   9. Click the "Service Account Roles" tab.
-   10. Click "Assign Roles."
-   11. Select each of the following roles and click the "Add selected" button (note that the list of roles in the dialog is paginated, so search for them or navigate to the appropriate pages):
+   6. Click "Next."
+   7. Set "Root URL" to `http://localhost:3000/` (assuming you're going to use the default port for the terraware-web dev server).
+   8. Click "Save." This will take you to a settings page.
+   9. In the "Capability config" section, enable "Standard flow."
+   10. Click the "Service Account Roles" tab.
+   11. Click "Assign Roles" then "Client Roles."
+   12. Select each of the following roles and click the "Add selected" button (note that the list of roles in the dialog is paginated, so search for them or navigate to the appropriate pages):
    - manage-users
    - view-realm
    - view-users
-   12. Click the "Assign" button.
-   13. Click the "Credentials" tab.
-   14. Copy the value of the "client secret" field; you'll be using it later.
+   13. Click the "Assign" button.
+   14. Click the "Credentials" tab.
+   15. Copy the value of the "client secret" field; you'll be using it later.
 4. Create a role that will identify the synthetic Keycloak users for API clients.
    1. Click "Realm roles" in the left navbar.
    2. Click "Create Role."
