@@ -152,7 +152,9 @@ class AppMessageStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     val translated =
         content.copy(
             translations =
-                mapOf(Locale.FRENCH to MobileAppMessageTranslation("Titre", "Corps", "Mettre à jour"))
+                mapOf(
+                    Locale.FRENCH to MobileAppMessageTranslation("Titre", "Corps", "Mettre à jour")
+                )
         )
     assertThrows<IllegalArgumentException> {
       store.create(translated.copy(actionUrl = URI.create("https://example.com/")))
