@@ -128,6 +128,39 @@ These steps apply to a local instance of Keycloak, and also to an existing one t
    8. In the "Authentication flow overrides" section, set "Browser Flow" to "API Client Authentication."
    9. Set "Direct Grant Flow" to "API Client Authentication."
    10. Click "Save."
+8. Configure opt-in two-factor authentication in the `terraware` realm.
+   1. Click "Authentication" in the left navbar.
+   2. Click the "Required actions" tab.
+   3. Enable "Configure OTP" and "Recovery Authentication Codes." Leave "Set as default action" off for both.
+   4. Click the gear icon on the "Configure OTP" line.
+   5. Turn on "Add Recovery Codes" and click "Save."
+   6. Click the "Policies" tab, then the "OTP Policy" sub-tab.
+   7. Check that "OTP type" is set to "Time based."
+   8. Click the "Flows" tab. Check the active realm bindings and any overrides for interactive clients and identity providers. Duplicate the active flows to preserve any custom checks.
+   9. Select "Duplicate" from the actions menu for the browser flow. Give the copy a name and click "Duplicate."
+   10. Open the copy and find the "Conditional 2FA" sub-flow.
+   11. Set "Condition - user configured" to "Required."
+   12. Set "OTP Form" and "Recovery Authentication Code Form" to "Alternative."
+   13. Select "Bind flow" from the actions menu and bind the copy as the "Browser flow."
+   14. Repeat steps 9 through 13 for the first broker login flow, binding the copy as the "First broker login flow."
+   15. Duplicate the reset credentials flow and open the copy.
+   16. In the "Conditional OTP" sub-flow, set "Reset OTP" to "Disabled."
+   17. Select "Add step" from the "+" menu on the sub-flow. Add "OTP Form" and "Recovery Authentication Code Form" and set both to "Alternative."
+   18. Bind the copy as the "Reset credentials flow."
+   19. On the "Flows" tab, click "Create flow." For providers that already use a custom post-login flow, open that flow and skip to step 22.
+   20. Set the name to `terraware-post-login` and the flow type to "Basic flow." Click "Create."
+   21. Click "Add step," select "Allow access" and click "Add." Set it to "Required."
+   22. Click "Add sub-flow." Set the name to `broker-2fa` and the flow type to "Generic." Click "Add."
+   23. Select "Conditional" in the "Requirement" drop-down menu on the "broker-2fa" line.
+   24. Use "Add condition" on the "+" menu for "broker-2fa" to add "Condition - user configured" and "Condition - credential." Set both to "Required."
+   25. Click the gear icon on the "Condition - credential" line.
+   26. Set "Alias" to `broker-second-factor-not-used`. Under "Credentials," select `otp` and `recovery-authn-codes`. Turn off "Included" and click "Save." This skips the second prompt if account linking already verified a factor.
+   27. Add "OTP Form" and "Recovery Authentication Code Form" to "broker-2fa" and set both to "Alternative."
+   28. Click "Identity providers" in the left navbar.
+   29. Click "Google," set "Post login flow" to the flow you configured in steps 19 through 27 and click "Save." Repeat for Apple.
+   30. Verify password, Google and Apple sign-in with and without two-factor authentication, including first-time account linking. Check that resetting a password preserves enrolled authenticators.
+
+   Android zero-tap restore uses its own direct grant flow and works with TOTP enrolled. If a user closes the window after verifying their first authenticator or using their last recovery code, Keycloak keeps recovery setup pending on the account. Keycloak 26.8.1 rejects direct grants with “Account is not fully set up” until the user finishes recovery setup at an interactive sign-in.
 
 ### Terraware-server configuration
 
