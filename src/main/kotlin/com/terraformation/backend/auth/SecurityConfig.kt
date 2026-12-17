@@ -6,8 +6,11 @@ import com.terraformation.backend.customer.UserSecurityService
 import com.terraformation.backend.customer.db.UserStore
 import com.terraformation.backend.customer.model.DeviceManagerUser
 import com.terraformation.backend.customer.model.IndividualUser
+import com.terraformation.backend.i18n.Messages
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
+import java.time.InstantSource
+import java.util.UUID
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.http.HttpMethod
@@ -39,6 +42,8 @@ import org.springframework.security.web.util.matcher.OrRequestMatcher
 import org.springframework.web.cors.CorsConfiguration
 import org.springframework.web.cors.CorsConfigurationSource
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource
+import org.thymeleaf.context.Context
+import org.thymeleaf.spring6.SpringTemplateEngine
 
 /**
  * Configures Spring Security to authenticate incoming requests.
@@ -68,7 +73,10 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource
 @Configuration
 @EnableWebSecurity
 class SecurityConfig(
+    private val clock: InstantSource,
     private val config: TerrawareServerConfig,
+    private val messages: Messages,
+    private val templateEngine: SpringTemplateEngine,
     private val userStore: UserStore,
 ) {
   @Bean
@@ -185,7 +193,11 @@ class SecurityConfig(
       // This gives us the behavior we want: a session cookie for interactive users, and no cookie
       // for programmatic clients because they never go through the interactive login process and
       // thus never hit the /sso/login endpoint.
-      sessionManagement { sessionCreationPolicy = SessionCreationPolicy.NEVER }
+      sessionManagement {
+        sessionCreationPolicy = SessionCreationPolicy.NEVER
+        // Use a new JDBC row so an in-flight request can't write the old session ID back.
+        sessionFixation { migrateSession() }
+      }
 
       // This has nothing to do with security, but Spring Security supports adding custom headers.
       headers { addHeaderWriter(StaticHeadersWriter("Server", "Terraware-Server/$VERSION")) }
@@ -200,12 +212,15 @@ class SecurityConfig(
               ) { authId, authenticatedAt ->
                 userSecurityService.getSecurity(authenticatedAt, userStore.fetchByAuthId(authId))
               }
-          authorizationRequestRepository = ReauthenticationRequestRepository()
+          authorizationRequestRepository = ReauthenticationRequestRepository(clock)
         }
         redirectionEndpoint { baseUri = "/api/oauth2/code/*" }
 
         authenticationSuccessHandler = { request, response, authentication ->
-          if (ReauthenticationRequestRepository.getReturnTo(request) != null) {
+          val popup = ReauthenticationRequestRepository.getPopup(request)
+          if (popup != null) {
+            finishPopup(response, popup)
+          } else if (ReauthenticationRequestRepository.getReturnTo(request) != null) {
             // If this login was a reauthentication, go to whichever URL the client requested.
             savedRequestCache.removeRequest(request, response)
             reauthenticationSuccess.onAuthenticationSuccess(request, response, authentication)
@@ -214,11 +229,12 @@ class SecurityConfig(
           }
         }
         authenticationFailureHandler = { request, response, exception ->
+          val popup = ReauthenticationRequestRepository.getPopup(request)
           val returnTo = ReauthenticationRequestRepository.getReturnTo(request)
-          if (returnTo != null) {
-            response.sendRedirect(returnTo)
-          } else {
-            loginFailure.onAuthenticationFailure(request, response, exception)
+          when {
+            popup != null -> finishPopup(response, popup)
+            returnTo != null -> response.sendRedirect(returnTo)
+            else -> loginFailure.onAuthenticationFailure(request, response, exception)
           }
         }
       }
@@ -263,6 +279,20 @@ class SecurityConfig(
     }
 
     return http.build()
+  }
+
+  /**
+   * Keycloak can save the authenticator before the user cancels recovery setup. Signal the original
+   * tab to refresh its security settings on either outcome.
+   */
+  private fun finishPopup(response: HttpServletResponse, channel: UUID) {
+    val context = Context()
+    context.setVariable("channel", channel)
+    context.setVariable("message", messages.authenticationCloseWindow())
+
+    response.contentType = "text/html;charset=UTF-8"
+    response.setHeader("Cache-Control", "no-store")
+    templateEngine.process("/auth/finishPopup.html", context, response.writer)
   }
 
   @Bean

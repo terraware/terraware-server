@@ -8,6 +8,8 @@ import jakarta.servlet.http.HttpServletRequest
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets.UTF_8
 import java.time.Instant
+import java.time.InstantSource
+import java.util.UUID
 import java.util.stream.Stream
 import org.apache.http.HttpHeaders
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -41,6 +43,7 @@ class CustomOAuth2AuthorizationRequestResolverTest {
           .tokenUri("https://example.org/token")
           .scope("openid")
           .build()
+  private val repository = ReauthenticationRequestRepository(InstantSource.fixed(Instant.EPOCH))
   private var security =
       UserSecurity(
           authenticators = emptyList(),
@@ -85,20 +88,23 @@ class CustomOAuth2AuthorizationRequestResolverTest {
   fun `recent login skips forced authentication but still binds setup to the initiating account`() {
     val request = MockHttpServletRequest("GET", "/api/oauth2/authorization/keycloak")
     request.setParameter("operation", "configureTotp")
+    val channel = UUID.randomUUID()
+    request.setParameter("popup", channel.toString())
     val setup = resolveAsUser(request)!!
     assertEquals("CONFIGURE_TOTP", setup.additionalParameters["kc_action"], "Authenticator setup")
     assertNull(setup.additionalParameters["max_age"], "Recent login max_age")
 
-    val repository = ReauthenticationRequestRepository()
     val response = MockHttpServletResponse()
     repository.saveAuthorizationRequest(setup, request, response)
     val callback = MockHttpServletRequest("GET", "/api/oauth2/code/keycloak")
     callback.setSession(request.session)
     callback.setParameter("state", "unrelated")
     assertNull(repository.removeAuthorizationRequest(callback, response), "Unmatched state")
+    assertNull(ReauthenticationRequestRepository.getPopup(callback), "Unmatched popup")
 
     callback.setParameter("state", setup.state!!)
     val saved = repository.removeAuthorizationRequest(callback, response)!!
+    assertEquals(channel, ReauthenticationRequestRepository.getPopup(callback), "Setup channel")
     assertEquals(
         ReauthenticationRequestRepository.DEFAULT_RETURN_TO,
         ReauthenticationRequestRepository.getReturnTo(callback),
@@ -166,7 +172,6 @@ class CustomOAuth2AuthorizationRequestResolverTest {
     returnTo?.let { request.setParameter("returnTo", it) }
     val authorizationRequest = resolver.resolve(request)!!
     val response = MockHttpServletResponse()
-    val repository = ReauthenticationRequestRepository()
     repository.saveAuthorizationRequest(authorizationRequest, request, response)
     val callback = MockHttpServletRequest("GET", "/api/oauth2/code/keycloak")
     callback.setSession(request.session)
