@@ -31,8 +31,15 @@
         <legend>English (fallback)</legend>
         <p><label>Title <input name="title" required th:value="${content.title}"/></label></p>
         <p><label>Body <textarea name="body" required th:text="${content.body}"></textarea></label></p>
+        <p><label>Action type
+            <select name="actionType">
+                <option value="">No action</option>
+                <option th:each="actionType : ${actionTypes}" th:text="${actionType.jsonValue}"
+                        th:value="${actionType.jsonValue}" th:selected="${actionType == content.actionType}"></option>
+            </select>
+        </label></p>
         <p><label>Action text <input name="actionText" th:value="${content.actionText}"/></label></p>
-        <p><label>Action URL <input type="url" name="actionUrl" th:value="${content.actionUrl}"/></label></p>
+        <p><label>Action URL (Open URL only) <input type="url" name="actionUrl" th:value="${content.actionUrl}"/></label></p>
     </fieldset>
     <fieldset th:each="locale : ${translationLocales}"
               th:with="tag=${locale.toLanguageTag()}, translation=${content.translations.get(locale)}">

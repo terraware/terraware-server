@@ -5,6 +5,7 @@ import com.terraformation.backend.customer.db.MobileAppMessageStore
 import com.terraformation.backend.customer.model.MobileAppMessageContent
 import com.terraformation.backend.customer.model.MobileAppMessageTranslation
 import com.terraformation.backend.db.default_schema.GlobalRole
+import com.terraformation.backend.db.default_schema.MobileAppMessageActionType
 import com.terraformation.backend.db.default_schema.MobilePlatform
 import com.terraformation.backend.db.default_schema.OrganizationId
 import com.terraformation.backend.db.default_schema.tables.daos.OrganizationsDao
@@ -35,6 +36,7 @@ class AdminMobileAppMessagesController(
     model.addAttribute("content", MobileAppMessageContent(title = "", body = ""))
     model.addAttribute("organizations", organizationsDao.findAll().sortedBy { it.name })
     model.addAttribute("platforms", MobilePlatform.entries)
+    model.addAttribute("actionTypes", MobileAppMessageActionType.entries)
     model.addAttribute("translationLocales", MobileAppMessageStore.translationLocales)
     return "/admin/mobileAppMessages"
   }
@@ -75,6 +77,7 @@ class AdminMobileAppMessagesController(
     return MobileAppMessageContent(
         title = value("title").orEmpty(),
         body = value("body").orEmpty(),
+        actionType = value("actionType")?.let(MobileAppMessageActionType::forJsonValue),
         actionText = value("actionText"),
         actionUrl = value("actionUrl")?.let(URI::create),
         platform = value("platform")?.let(MobilePlatform::forJsonValue),
