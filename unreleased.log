@@ -1,3 +1,4 @@
+0e2e0fee SW-9460 Check observation modules and calculation eligibility (#5656)
 d5731f53 SW-9471 SW-9472 Support Keycloak 2FA enrollment in a popup (#5651)
 0c2ceff3 SW-9471 SW-9472 Start authenticator and recovery setup in Keycloak (#5650)
 7f451604 SW-9471 SW-9472 Expose and manage authenticators in the security API (#5649)
