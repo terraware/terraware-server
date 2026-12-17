@@ -988,9 +988,7 @@ abstract class DatabaseBackedTest {
               .value1()!!
         }
     organizationId?.let {
-      with(MOBILE_APP_MESSAGE_ORGANIZATIONS) {
-        dslContext.insertInto(this, MESSAGE_ID, ORGANIZATION_ID).values(messageId, it).execute()
-      }
+      insertMobileAppMessageOrganization(messageId, it)
     }
     locale?.let {
       with(MOBILE_APP_MESSAGE_TRANSLATIONS) {
@@ -1001,6 +999,18 @@ abstract class DatabaseBackedTest {
       }
     }
     return messageId
+  }
+
+  protected fun insertMobileAppMessageOrganization(
+      messageId: MobileAppMessageId,
+      organizationId: OrganizationId,
+  ) {
+    with(MOBILE_APP_MESSAGE_ORGANIZATIONS) {
+      dslContext
+          .insertInto(this, MESSAGE_ID, ORGANIZATION_ID)
+          .values(messageId, organizationId)
+          .execute()
+    }
   }
 
   private var nextOrganizationNumber = 1

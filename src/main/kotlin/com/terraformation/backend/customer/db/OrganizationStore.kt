@@ -32,6 +32,8 @@ import com.terraformation.backend.db.default_schema.tables.references.BOTANICAL_
 import com.terraformation.backend.db.default_schema.tables.references.COUNTRIES
 import com.terraformation.backend.db.default_schema.tables.references.COUNTRY_SUBDIVISIONS
 import com.terraformation.backend.db.default_schema.tables.references.FACILITIES
+import com.terraformation.backend.db.default_schema.tables.references.MOBILE_APP_MESSAGES
+import com.terraformation.backend.db.default_schema.tables.references.MOBILE_APP_MESSAGE_ORGANIZATIONS
 import com.terraformation.backend.db.default_schema.tables.references.ORGANIZATIONS
 import com.terraformation.backend.db.default_schema.tables.references.ORGANIZATION_INTERNAL_TAGS
 import com.terraformation.backend.db.default_schema.tables.references.ORGANIZATION_MANAGED_LOCATION_TYPES
@@ -362,7 +364,37 @@ class OrganizationStore(
     // Deleting the organization will trigger cascading deletes of data in other tables that refer
     // to the organization. This can cause the deletion to take a long time to finish: consider,
     // for example, an organization with a month's worth of historical sensor data.
-    organizationsDao.deleteById(organizationId)
+    dslContext.transaction { config ->
+      val tx = config.dsl()
+      // Prevent new targets for this organization and serialize deletions that share a message.
+      tx.select(ORGANIZATIONS.ID)
+          .from(ORGANIZATIONS)
+          .where(ORGANIZATIONS.ID.eq(organizationId))
+          .forUpdate()
+          .fetch()
+      val targets = MOBILE_APP_MESSAGE_ORGANIZATIONS
+      val messages = MOBILE_APP_MESSAGES
+      val messageIds =
+          tx.select(messages.ID)
+              .from(messages)
+              .join(targets)
+              .on(messages.ID.eq(targets.MESSAGE_ID))
+              .where(targets.ORGANIZATION_ID.eq(organizationId))
+              .orderBy(messages.ID)
+              .forUpdate()
+              .of(messages)
+              .fetch(messages.ID)
+
+      tx.deleteFrom(ORGANIZATIONS).where(ORGANIZATIONS.ID.eq(organizationId)).execute()
+
+      if (messageIds.isNotEmpty()) {
+        tx.update(messages)
+            .set(messages.IS_ACTIVE, false)
+            .where(messages.ID.`in`(messageIds), messages.IS_ACTIVE.isTrue)
+            .andNotExists(DSL.selectOne().from(targets).where(targets.MESSAGE_ID.eq(messages.ID)))
+            .execute()
+      }
+    }
 
     publisher.publishEvent(OrganizationDeletedEvent(organizationId))
   }
