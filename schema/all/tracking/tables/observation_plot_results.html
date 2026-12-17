@@ -3,7 +3,7 @@
     <head>
         <meta charset="utf-8">
         <meta http-equiv="X-UA-Compatible" content="IE=edge">
-        <title>observation_plot_results - terraware_85315731_212445d324a0.tracking</title>
+        <title>observation_plot_results - terraware_ec1b9b37_d0f8aaf56ad8.tracking</title>
         <!-- Tell the browser to be responsive to screen width -->
         <meta content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" name="viewport">
         <link rel="icon" type="image/png" sizes="16x16" href="../favicon.png">
@@ -46,7 +46,7 @@
                 <nav class="navbar navbar-static-top">
                     <div class="container">
                         <div class="navbar-header">
-                            <a href="../../index.html" class="navbar-brand"><b>terraware_85315731_212445d324a0</b></a><span class="navbar-brand" style="padding-left: 0">.tracking</span>
+                            <a href="../../index.html" class="navbar-brand"><b>terraware_ec1b9b37_d0f8aaf56ad8</b></a><span class="navbar-brand" style="padding-left: 0">.tracking</span>
                             <button type="button" class="navbar-toggle collapsed" data-toggle="collapse" data-target="#navbar-collapse"><i class="fa fa-bars"></i></button>
                         </div>
 
@@ -135,13 +135,13 @@
                                     <td>
                                         <table border='0' cellspacing='0' cellpadding='0'>
                                             <tr>
-                                                <td title="observation_plot_results.observation_id references observations.id via observation_plot_results_observation_id_fkey"><a href='observations.html'>observations</a><span class='relatedKey'>.id</span></td>
-                                                <td class="constraint detail">observation_plot_results_observation_id_fkey</td>
+                                                <td title="observation_plot_results.[observation_id, monitoring_plot_id] references observation_plots.[observation_id, monitoring_plot_id] via observation_plot_results_observation_id_monitoring_plot_id_fkey"><a href='observation_plots.html'>observation_plots</a><span class='relatedKey'>.observation_id</span></td>
+                                                <td class="constraint detail">observation_plot_results_observation_id_monitoring_plot_id_fkey</td>
                                                 <td class="constraint detail"><span title='Cascade on delete:&#10;Deletion of parent deletes child'>C</span></td>
                                             </tr>
                                             <tr>
-                                                <td title="observation_plot_results.[observation_id, monitoring_plot_id] references observation_plots.[observation_id, monitoring_plot_id] via observation_plot_results_observation_id_monitoring_plot_id_fkey"><a href='observation_plots.html'>observation_plots</a><span class='relatedKey'>.observation_id</span></td>
-                                                <td class="constraint detail">observation_plot_results_observation_id_monitoring_plot_id_fkey</td>
+                                                <td title="observation_plot_results.observation_id references observations.id via observation_plot_results_observation_id_fkey"><a href='observations.html'>observations</a><span class='relatedKey'>.id</span></td>
+                                                <td class="constraint detail">observation_plot_results_observation_id_fkey</td>
                                                 <td class="constraint detail"><span title='Cascade on delete:&#10;Deletion of parent deletes child'>C</span></td>
                                             </tr>
                                         </table>
@@ -331,7 +331,7 @@
                                         <table border='0' cellspacing='0' cellpadding='0'>
                                         </table>
                                     </td>
-                                    <td><p>Number of live trees in the plot. A multi-trunk tree counts as one tree if any of its trunks is live. Only set for biomass observations.</p></td>
+                                    <td><p>Number of live trees in the plot. A multi-stem tree counts as one tree if any of its stems is live. Only set for biomass observations.</p></td>
                                 </tr>
                                 <tr>
                                     <td><span id="num_shrubs">num_shrubs</span></td>
@@ -399,7 +399,7 @@
                                         <table border='0' cellspacing='0' cellpadding='0'>
                                         </table>
                                     </td>
-                                    <td><p>Number of live trees in the plot with diameter at breast height of at least 70 cm. A multi-trunk tree counts as one large tree if any of its live trunks has diameter at breast height of at least 70 cm. Only set for biomass observations.</p></td>
+                                    <td><p>Number of live trees in the plot with diameter at breast height of at least 70 cm. A multi-stem tree counts as one large tree if any of its live stems has diameter at breast height of at least 70 cm. Only set for biomass observations.</p></td>
                                 </tr>
                                 <tr>
                                     <td><span id="trees_per_hectare">trees_per_hectare</span></td>
@@ -416,7 +416,7 @@
                                         <table border='0' cellspacing='0' cellpadding='0'>
                                         </table>
                                     </td>
-                                    <td><p>Number of live trees in the plot divided by the plot&rsquo;s area in hectares, rounded to 1 decimal place. A multi-trunk tree counts as one tree if any of its trunks is live. Only set for biomass observations.</p></td>
+                                    <td><p>Number of live trees in the plot divided by the plot&rsquo;s area in hectares, rounded to 1 decimal place. A multi-stem tree counts as one tree if any of its stems is live. Only set for biomass observations.</p></td>
                                 </tr>
                                 <tr>
                                     <td><span id="shrubs_per_hectare">shrubs_per_hectare</span></td>
@@ -450,7 +450,7 @@
                                         <table border='0' cellspacing='0' cellpadding='0'>
                                         </table>
                                     </td>
-                                    <td><p>Height of the shortest live tree in the plot, in meters, rounded to 1 decimal place. Each trunk of a multi-trunk tree counts separately. Only set for biomass observations.</p></td>
+                                    <td><p>Height of the shortest live tree in the plot, in meters, rounded to 1 decimal place. Each stem of a multi-stem tree counts separately. Only set for biomass observations.</p></td>
                                 </tr>
                                 <tr>
                                     <td><span id="max_tree_height_m">max_tree_height_m</span></td>
@@ -467,7 +467,7 @@
                                         <table border='0' cellspacing='0' cellpadding='0'>
                                         </table>
                                     </td>
-                                    <td><p>Height of the tallest live tree in the plot, in meters, rounded to 1 decimal place. Each trunk of a multi-trunk tree counts separately. Only set for biomass observations.</p></td>
+                                    <td><p>Height of the tallest live tree in the plot, in meters, rounded to 1 decimal place. Each stem of a multi-stem tree counts separately. Only set for biomass observations.</p></td>
                                 </tr>
                                 <tr>
                                     <td><span id="mean_tree_height_m">mean_tree_height_m</span></td>
@@ -484,7 +484,7 @@
                                         <table border='0' cellspacing='0' cellpadding='0'>
                                         </table>
                                     </td>
-                                    <td><p>Mean height of the live trees in the plot, in meters, rounded to 1 decimal place. Each trunk of a multi-trunk tree counts separately. Only set for biomass observations.</p></td>
+                                    <td><p>Mean height of the live trees in the plot, in meters, rounded to 1 decimal place. Each stem of a multi-stem tree counts separately. Only set for biomass observations.</p></td>
                                 </tr>
                                 <tr>
                                     <td><span id="min_tree_dbh_cm">min_tree_dbh_cm</span></td>
@@ -501,7 +501,7 @@
                                         <table border='0' cellspacing='0' cellpadding='0'>
                                         </table>
                                     </td>
-                                    <td><p>Smallest diameter at breast height of a live tree in the plot, in centimeters, rounded to 1 decimal place. Each trunk of a multi-trunk tree counts separately. Only set for biomass observations.</p></td>
+                                    <td><p>Smallest diameter at breast height of a live tree in the plot, in centimeters, rounded to 1 decimal place. Each stem of a multi-stem tree counts separately. Only set for biomass observations.</p></td>
                                 </tr>
                                 <tr>
                                     <td><span id="max_tree_dbh_cm">max_tree_dbh_cm</span></td>
@@ -518,7 +518,7 @@
                                         <table border='0' cellspacing='0' cellpadding='0'>
                                         </table>
                                     </td>
-                                    <td><p>Largest diameter at breast height of a live tree in the plot, in centimeters, rounded to 1 decimal place. Each trunk of a multi-trunk tree counts separately. Only set for biomass observations.</p></td>
+                                    <td><p>Largest diameter at breast height of a live tree in the plot, in centimeters, rounded to 1 decimal place. Each stem of a multi-stem tree counts separately. Only set for biomass observations.</p></td>
                                 </tr>
                                 <tr>
                                     <td><span id="mean_tree_dbh_cm">mean_tree_dbh_cm</span></td>
@@ -535,7 +535,7 @@
                                         <table border='0' cellspacing='0' cellpadding='0'>
                                         </table>
                                     </td>
-                                    <td><p>Mean diameter at breast height of the live trees in the plot, in centimeters, rounded to 1 decimal place. Each trunk of a multi-trunk tree counts separately. Only set for biomass observations.</p></td>
+                                    <td><p>Mean diameter at breast height of the live trees in the plot, in centimeters, rounded to 1 decimal place. Each stem of a multi-stem tree counts separately. Only set for biomass observations.</p></td>
                                 </tr>
                                 </tbody>
                             </table>

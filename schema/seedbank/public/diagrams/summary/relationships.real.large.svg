@@ -376,10 +376,37 @@
 </a>
 </g>
 </g>
-<!-- species -->
+<!-- seed_storage_behaviors -->
 <g id="node8" class="node">
+<title>seed_storage_behaviors</title>
+<g id="a_node8"><a xlink:href="../../tables/seed_storage_behaviors.html" xlink:title="seed_storage_behaviors" target="_top">
+<polygon fill="#ffffff" stroke="transparent" points="491,-3970 491,-4054 714,-4054 714,-3970 491,-3970"/>
+<polygon fill="#f5f5f5" stroke="transparent" points="491.5,-4032 491.5,-4054 714.5,-4054 714.5,-4032 491.5,-4032"/>
+<polygon fill="none" stroke="black" points="491.5,-4032 491.5,-4054 714.5,-4054 714.5,-4032 491.5,-4032"/>
+<text text-anchor="start" x="496.5" y="-4041.2" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="11.00">seed_storage_behaviors</text>
+<text text-anchor="start" x="672.5" y="-4040.2" font-family="Helvetica,sans-Serif" font-size="11.00">[table]</text>
+<polygon fill="none" stroke="black" points="491.5,-4010 491.5,-4032 714.5,-4032 714.5,-4010 491.5,-4010"/>
+<image xlink:href="../../images/primaryKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="496.5" y="-4027"/>
+<text text-anchor="start" x="524.5" y="-4018.2" font-family="Helvetica,sans-Serif" font-size="11.00">id</text>
+<polygon fill="none" stroke="black" points="491.5,-3988 491.5,-4010 714.5,-4010 714.5,-3988 491.5,-3988"/>
+<text text-anchor="start" x="524.5" y="-3996.2" font-family="Helvetica,sans-Serif" font-size="11.00">name</text>
+<polygon fill="#ffffff" stroke="transparent" points="491.5,-3970 491.5,-3988 714.5,-3988 714.5,-3970 491.5,-3970"/>
+<polygon fill="none" stroke="black" points="491.5,-3970 491.5,-3988 714.5,-3988 714.5,-3970 491.5,-3970"/>
+<polygon fill="#ffffff" stroke="transparent" points="492.5,-3971 492.5,-3987 562.5,-3987 562.5,-3971 492.5,-3971"/>
+<text text-anchor="start" x="494.5" y="-3976.2" font-family="Helvetica,sans-Serif" font-size="11.00"> &#160;</text>
+<polygon fill="#ffffff" stroke="transparent" points="562.5,-3971 562.5,-3987 632.5,-3987 632.5,-3971 562.5,-3971"/>
+<text text-anchor="start" x="593.5" y="-3976.2" font-family="Helvetica,sans-Serif" font-size="11.00"> &#160;</text>
+<polygon fill="#ffffff" stroke="transparent" points="632.5,-3971 632.5,-3987 713.5,-3987 713.5,-3971 632.5,-3971"/>
+<text text-anchor="start" x="691.5" y="-3976.2" font-family="Helvetica,sans-Serif" font-size="11.00">1 &gt;</text>
+<polygon fill="black" stroke="black" points="562.5,-3971 562.5,-3987 562.5,-3987 562.5,-3971 562.5,-3971"/>
+<polygon fill="black" stroke="black" points="632.5,-3971 632.5,-3987 632.5,-3987 632.5,-3971 632.5,-3971"/>
+</a>
+</g>
+</g>
+<!-- species -->
+<g id="node9" class="node">
 <title>species</title>
-<g id="a_node8"><a xlink:href="../../tables/species.html" xlink:title="species" target="_top">
+<g id="a_node9"><a xlink:href="../../tables/species.html" xlink:title="species" target="_top">
 <polygon fill="#ffffff" stroke="transparent" points="812,-3486 812,-4186 1063,-4186 1063,-3486 812,-3486"/>
 <polygon fill="#f5f5f5" stroke="transparent" points="812.5,-4164 812.5,-4186 1063.5,-4186 1063.5,-4164 812.5,-4164"/>
 <polygon fill="none" stroke="black" points="812.5,-4164 812.5,-4186 1063.5,-4186 1063.5,-4164 812.5,-4164"/>
@@ -470,33 +497,6 @@
 <path fill="none" stroke="black" d="M798.71,-4124.16C662.5,-3969.24 863.99,-1234 707.5,-1234"/>
 <polygon fill="black" stroke="black" points="804.45,-4127.23 809.8,-4134.17 807.97,-4129.11 811.5,-4131 811.5,-4131 811.5,-4131 807.97,-4129.11 813.2,-4127.83 804.45,-4127.23 804.45,-4127.23"/>
 <ellipse fill="none" stroke="black" cx="801.62" cy="-4125.72" rx="3.2" ry="3.2"/>
-</g>
-<!-- seed_storage_behaviors -->
-<g id="node9" class="node">
-<title>seed_storage_behaviors</title>
-<g id="a_node9"><a xlink:href="../../tables/seed_storage_behaviors.html" xlink:title="seed_storage_behaviors" target="_top">
-<polygon fill="#ffffff" stroke="transparent" points="491,-3970 491,-4054 714,-4054 714,-3970 491,-3970"/>
-<polygon fill="#f5f5f5" stroke="transparent" points="491.5,-4032 491.5,-4054 714.5,-4054 714.5,-4032 491.5,-4032"/>
-<polygon fill="none" stroke="black" points="491.5,-4032 491.5,-4054 714.5,-4054 714.5,-4032 491.5,-4032"/>
-<text text-anchor="start" x="496.5" y="-4041.2" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="11.00">seed_storage_behaviors</text>
-<text text-anchor="start" x="672.5" y="-4040.2" font-family="Helvetica,sans-Serif" font-size="11.00">[table]</text>
-<polygon fill="none" stroke="black" points="491.5,-4010 491.5,-4032 714.5,-4032 714.5,-4010 491.5,-4010"/>
-<image xlink:href="../../images/primaryKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="496.5" y="-4027"/>
-<text text-anchor="start" x="524.5" y="-4018.2" font-family="Helvetica,sans-Serif" font-size="11.00">id</text>
-<polygon fill="none" stroke="black" points="491.5,-3988 491.5,-4010 714.5,-4010 714.5,-3988 491.5,-3988"/>
-<text text-anchor="start" x="524.5" y="-3996.2" font-family="Helvetica,sans-Serif" font-size="11.00">name</text>
-<polygon fill="#ffffff" stroke="transparent" points="491.5,-3970 491.5,-3988 714.5,-3988 714.5,-3970 491.5,-3970"/>
-<polygon fill="none" stroke="black" points="491.5,-3970 491.5,-3988 714.5,-3988 714.5,-3970 491.5,-3970"/>
-<polygon fill="#ffffff" stroke="transparent" points="492.5,-3971 492.5,-3987 562.5,-3987 562.5,-3971 492.5,-3971"/>
-<text text-anchor="start" x="494.5" y="-3976.2" font-family="Helvetica,sans-Serif" font-size="11.00"> &#160;</text>
-<polygon fill="#ffffff" stroke="transparent" points="562.5,-3971 562.5,-3987 632.5,-3987 632.5,-3971 562.5,-3971"/>
-<text text-anchor="start" x="593.5" y="-3976.2" font-family="Helvetica,sans-Serif" font-size="11.00"> &#160;</text>
-<polygon fill="#ffffff" stroke="transparent" points="632.5,-3971 632.5,-3987 713.5,-3987 713.5,-3971 632.5,-3971"/>
-<text text-anchor="start" x="691.5" y="-3976.2" font-family="Helvetica,sans-Serif" font-size="11.00">1 &gt;</text>
-<polygon fill="black" stroke="black" points="562.5,-3971 562.5,-3987 562.5,-3987 562.5,-3971 562.5,-3971"/>
-<polygon fill="black" stroke="black" points="632.5,-3971 632.5,-3987 632.5,-3987 632.5,-3971 632.5,-3971"/>
-</a>
-</g>
 </g>
 <!-- species&#45;&gt;seed_storage_behaviors -->
 <g id="edge26" class="edge">

@@ -14,6 +14,7 @@ geolocations
 viability_test_results
 accession_collectors
 accession_photos
+accession_state_details
 accession_quantity_history
 accession_state_history
 withdrawals

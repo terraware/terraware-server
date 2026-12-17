@@ -3,7 +3,7 @@
     <head>
         <meta charset="utf-8">
         <meta http-equiv="X-UA-Compatible" content="IE=edge">
-        <title>terraware_85315731_212445d324a0.seedbank</title>
+        <title>terraware_ec1b9b37_d0f8aaf56ad8.seedbank</title>
         <!-- Tell the browser to be responsive to screen width -->
         <meta content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" name="viewport">
         <link rel="icon" type="image/png" sizes="16x16" href="favicon.png">
@@ -46,7 +46,7 @@
                 <nav class="navbar navbar-static-top">
                     <div class="container">
                         <div class="navbar-header">
-                            <a href="../index.html" class="navbar-brand"><b>terraware_85315731_212445d324a0</b></a><span class="navbar-brand" style="padding-left: 0">.seedbank</span>
+                            <a href="../index.html" class="navbar-brand"><b>terraware_ec1b9b37_d0f8aaf56ad8</b></a><span class="navbar-brand" style="padding-left: 0">.seedbank</span>
                             <button type="button" class="navbar-toggle collapsed" data-toggle="collapse" data-target="#navbar-collapse"><i class="fa fa-bars"></i></button>
                         </div>
 
@@ -333,6 +333,118 @@
         "autoUpdated": "",
         "defaultValue": "null",
         "comments": ""
+    },
+    {
+        "tableName": "accession_state_details",
+        "tableFileName": "accession_state_details",
+        "tableType": "Table",
+        "keyClass": "primaryKey",
+        "keyTitle": "Primary Key",
+        "name": "<i class='icon ion-key iconkey' style='padding-left: 5px;'></i>accession_id",
+        "type": "int8",
+        "length": 19,
+        "nullable": "",
+        "autoUpdated": "",
+        "defaultValue": "null",
+        "comments": ""
+    },
+    {
+        "tableName": "accession_state_details",
+        "tableFileName": "accession_state_details",
+        "tableType": "Table",
+        "keyClass": "primaryKey",
+        "keyTitle": "Primary Key",
+        "name": "<i class='icon ion-key iconkey' style='padding-left: 5px;'></i>accession_state_id",
+        "type": "int4",
+        "length": 10,
+        "nullable": "",
+        "autoUpdated": "",
+        "defaultValue": "null",
+        "comments": ""
+    },
+    {
+        "tableName": "accession_state_details",
+        "tableFileName": "accession_state_details",
+        "tableType": "Table",
+        "keyClass": "",
+        "keyTitle": "",
+        "name": "total_seconds",
+        "type": "int8",
+        "length": 19,
+        "nullable": "√",
+        "autoUpdated": "",
+        "defaultValue": "null",
+        "comments": "<p>Total time in finished visits, including lower-bound time but excluding the current visit.</p>"
+    },
+    {
+        "tableName": "accession_state_details",
+        "tableFileName": "accession_state_details",
+        "tableType": "Table",
+        "keyClass": "",
+        "keyTitle": "",
+        "name": "visits",
+        "type": "int4",
+        "length": 10,
+        "nullable": "√",
+        "autoUpdated": "",
+        "defaultValue": "null",
+        "comments": "<p>Number of finished visits, excluding the current visit.</p>"
+    },
+    {
+        "tableName": "accession_state_details",
+        "tableFileName": "accession_state_details",
+        "tableType": "Table",
+        "keyClass": "",
+        "keyTitle": "",
+        "name": "lower_bound_seconds",
+        "type": "int8",
+        "length": 19,
+        "nullable": "√",
+        "autoUpdated": "",
+        "defaultValue": "null",
+        "comments": "<p>Seconds known to have elapsed during finished visits whose actual start is unknown, such as when the accession was first recorded already in this state. Exclude this time from species averages.</p>"
+    },
+    {
+        "tableName": "accession_state_details",
+        "tableFileName": "accession_state_details",
+        "tableType": "Table",
+        "keyClass": "",
+        "keyTitle": "",
+        "name": "lower_bound_visits",
+        "type": "int4",
+        "length": 10,
+        "nullable": "√",
+        "autoUpdated": "",
+        "defaultValue": "null",
+        "comments": "<p>Number of finished visits with an unknown start time.</p>"
+    },
+    {
+        "tableName": "accession_state_details",
+        "tableFileName": "accession_state_details",
+        "tableType": "Table",
+        "keyClass": "",
+        "keyTitle": "",
+        "name": "time_in_state_as_of",
+        "type": "timestamptz",
+        "length": 35,
+        "nullable": "√",
+        "autoUpdated": "",
+        "defaultValue": "null",
+        "comments": "<p>Start of the current visit, shared by all rows for the accession. On read, add the elapsed time and one visit to the current state once the visit qualifies.</p>"
+    },
+    {
+        "tableName": "accession_state_details",
+        "tableFileName": "accession_state_details",
+        "tableType": "Table",
+        "keyClass": "",
+        "keyTitle": "",
+        "name": "current_visit_lower_bound",
+        "type": "bool",
+        "length": 1,
+        "nullable": "√",
+        "autoUpdated": "",
+        "defaultValue": "null",
+        "comments": "<p>True if the actual start of the current visit is unknown, so the elapsed time is a lower bound. For example, the accession may have been first recorded in Processing, Drying, or In Storage, or it may have been created as Used Up and later reopened. Only meaningful for the current state.</p>"
     },
     {
         "tableName": "accession_state_history",

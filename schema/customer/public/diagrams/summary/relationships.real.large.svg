@@ -248,9 +248,9 @@
 </g>
 </g>
 <!-- organizations -->
-<g id="node14" class="node">
+<g id="node13" class="node">
 <title>organizations</title>
-<g id="a_node14"><a xlink:href="../../tables/organizations.html" xlink:title="organizations" target="_top">
+<g id="a_node13"><a xlink:href="../../tables/organizations.html" xlink:title="organizations" target="_top">
 <polygon fill="#ffffff" stroke="transparent" points="1694,-9680.23 1694,-10050.23 1902,-10050.23 1902,-9680.23 1694,-9680.23"/>
 <polygon fill="#f5f5f5" stroke="transparent" points="1694,-10028.23 1694,-10050.23 1902,-10050.23 1902,-10028.23 1694,-10028.23"/>
 <polygon fill="none" stroke="black" points="1694,-10028.23 1694,-10050.23 1902,-10050.23 1902,-10028.23 1694,-10028.23"/>
@@ -711,111 +711,6 @@
 <polygon fill="black" stroke="black" points="2581.01,-14722.92 2588.86,-14726.83 2585,-14723.08 2589,-14723.23 2589,-14723.23 2589,-14723.23 2585,-14723.08 2589.14,-14719.64 2581.01,-14722.92 2581.01,-14722.92"/>
 <ellipse fill="none" stroke="black" cx="2577.81" cy="-14722.8" rx="3.2" ry="3.2"/>
 </g>
-<!-- project_internal_users -->
-<g id="node13" class="node">
-<title>project_internal_users</title>
-<g id="a_node13"><a xlink:href="../../tables/project_internal_users.html" xlink:title="project_internal_users" target="_top">
-<polygon fill="#ffffff" stroke="transparent" points="2619.5,-3391.23 2619.5,-3607.23 2828.5,-3607.23 2828.5,-3391.23 2619.5,-3391.23"/>
-<polygon fill="#f5f5f5" stroke="transparent" points="2620,-3585.23 2620,-3607.23 2829,-3607.23 2829,-3585.23 2620,-3585.23"/>
-<polygon fill="none" stroke="black" points="2620,-3585.23 2620,-3607.23 2829,-3607.23 2829,-3585.23 2620,-3585.23"/>
-<text text-anchor="start" x="2625" y="-3594.43" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="11.00">project_internal_users</text>
-<text text-anchor="start" x="2787" y="-3593.43" font-family="Helvetica,sans-Serif" font-size="11.00">[table]</text>
-<polygon fill="none" stroke="black" points="2620,-3563.23 2620,-3585.23 2829,-3585.23 2829,-3563.23 2620,-3563.23"/>
-<image xlink:href="../../images/primaryKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="2625" y="-3580.23"/>
-<text text-anchor="start" x="2649" y="-3571.43" font-family="Helvetica,sans-Serif" font-size="11.00">project_id</text>
-<polygon fill="none" stroke="black" points="2620,-3541.23 2620,-3563.23 2829,-3563.23 2829,-3541.23 2620,-3541.23"/>
-<image xlink:href="../../images/primaryKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="2625" y="-3558.23"/>
-<text text-anchor="start" x="2649" y="-3549.43" font-family="Helvetica,sans-Serif" font-size="11.00">user_id</text>
-<polygon fill="none" stroke="black" points="2620,-3519.23 2620,-3541.23 2829,-3541.23 2829,-3519.23 2620,-3519.23"/>
-<image xlink:href="../../images/foreignKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="2625" y="-3536.23"/>
-<text text-anchor="start" x="2649" y="-3527.43" font-family="Helvetica,sans-Serif" font-size="11.00">project_internal_role_id</text>
-<polygon fill="none" stroke="black" points="2620,-3497.23 2620,-3519.23 2829,-3519.23 2829,-3497.23 2620,-3497.23"/>
-<text text-anchor="start" x="2649" y="-3505.43" font-family="Helvetica,sans-Serif" font-size="11.00">role_name</text>
-<polygon fill="none" stroke="black" points="2620,-3475.23 2620,-3497.23 2829,-3497.23 2829,-3475.23 2620,-3475.23"/>
-<text text-anchor="start" x="2649" y="-3483.43" font-family="Helvetica,sans-Serif" font-size="11.00">created_time</text>
-<polygon fill="none" stroke="black" points="2620,-3453.23 2620,-3475.23 2829,-3475.23 2829,-3453.23 2620,-3453.23"/>
-<text text-anchor="start" x="2649" y="-3461.43" font-family="Helvetica,sans-Serif" font-size="11.00">modified_time</text>
-<polygon fill="none" stroke="black" points="2620,-3431.23 2620,-3453.23 2829,-3453.23 2829,-3431.23 2620,-3431.23"/>
-<image xlink:href="../../images/foreignKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="2625" y="-3448.23"/>
-<text text-anchor="start" x="2649" y="-3439.43" font-family="Helvetica,sans-Serif" font-size="11.00">created_by</text>
-<polygon fill="none" stroke="black" points="2620,-3409.23 2620,-3431.23 2829,-3431.23 2829,-3409.23 2620,-3409.23"/>
-<image xlink:href="../../images/foreignKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="2625" y="-3426.23"/>
-<text text-anchor="start" x="2649" y="-3417.43" font-family="Helvetica,sans-Serif" font-size="11.00">modified_by</text>
-<polygon fill="#ffffff" stroke="transparent" points="2620,-3391.23 2620,-3409.23 2829,-3409.23 2829,-3391.23 2620,-3391.23"/>
-<polygon fill="none" stroke="black" points="2620,-3391.23 2620,-3409.23 2829,-3409.23 2829,-3391.23 2620,-3391.23"/>
-<polygon fill="#ffffff" stroke="transparent" points="2621,-3392.23 2621,-3408.23 2698,-3408.23 2698,-3392.23 2621,-3392.23"/>
-<text text-anchor="start" x="2623" y="-3397.43" font-family="Helvetica,sans-Serif" font-size="11.00">&lt; 5</text>
-<polygon fill="#ffffff" stroke="transparent" points="2698,-3392.23 2698,-3408.23 2763,-3408.23 2763,-3392.23 2698,-3392.23"/>
-<text text-anchor="start" x="2726.5" y="-3397.43" font-family="Helvetica,sans-Serif" font-size="11.00"> &#160;</text>
-<polygon fill="#ffffff" stroke="transparent" points="2763,-3392.23 2763,-3408.23 2828,-3408.23 2828,-3392.23 2763,-3392.23"/>
-<text text-anchor="start" x="2818" y="-3397.43" font-family="Helvetica,sans-Serif" font-size="11.00"> &#160;</text>
-<polygon fill="black" stroke="black" points="2698,-3392.23 2698,-3408.23 2698,-3408.23 2698,-3392.23 2698,-3392.23"/>
-<polygon fill="black" stroke="black" points="2763,-3392.23 2763,-3408.23 2763,-3408.23 2763,-3392.23 2763,-3392.23"/>
-</a>
-</g>
-</g>
-<!-- project_internal_users&#45;&gt;users -->
-<g id="edge152" class="edge">
-<title>project_internal_users:w&#45;&gt;users:e</title>
-<path fill="none" stroke="black" d="M2604.31,-3442.84C2543.32,-3448.08 2529.76,-3485.71 2462,-3497.23 2367.36,-3513.33 2098.98,-3564 2030,-3497.23 1949,-3418.83 2078,-2561.64 1997,-2483.23 1965.23,-2452.48 1630.52,-2452.22 1599,-2483.23 1527.47,-2553.61 1640.85,-6095.23 1540.5,-6095.23"/>
-<polygon fill="black" stroke="black" points="2611.01,-3442.56 2619.15,-3445.83 2615,-3442.4 2619,-3442.23 2619,-3442.23 2619,-3442.23 2615,-3442.4 2618.85,-3438.64 2611.01,-3442.56 2611.01,-3442.56"/>
-<ellipse fill="none" stroke="black" cx="2607.81" cy="-3442.7" rx="3.2" ry="3.2"/>
-</g>
-<!-- project_internal_users&#45;&gt;users -->
-<g id="edge153" class="edge">
-<title>project_internal_users:w&#45;&gt;users:e</title>
-<path fill="none" stroke="black" d="M2604.43,-3420.79C2543.86,-3425.55 2529.27,-3459.78 2462,-3470.23 2414.57,-3477.6 2064.49,-3503.62 2030,-3470.23 1949.08,-3391.91 2077.92,-2535.56 1997,-2457.23 1965.23,-2426.48 1630.52,-2426.22 1599,-2457.23 1526.96,-2528.12 1641.57,-6095.23 1540.5,-6095.23"/>
-<polygon fill="black" stroke="black" points="2611.01,-3420.54 2619.14,-3423.83 2615,-3420.39 2619,-3420.23 2619,-3420.23 2619,-3420.23 2615,-3420.39 2618.86,-3416.64 2611.01,-3420.54 2611.01,-3420.54"/>
-<ellipse fill="none" stroke="black" cx="2607.81" cy="-3420.66" rx="3.2" ry="3.2"/>
-</g>
-<!-- project_internal_users&#45;&gt;users -->
-<g id="edge156" class="edge">
-<title>project_internal_users:w&#45;&gt;users:e</title>
-<path fill="none" stroke="black" d="M2604.58,-3552.76C2554.13,-3556.63 2539.16,-3581.71 2495,-3618.23 2476.98,-3633.14 2483.1,-3649.13 2462,-3659.23 2288.83,-3742.15 2167.69,-3793.04 2030,-3659.23 1938.17,-3569.99 2088.83,-2596.48 1997,-2507.23 1965.29,-2476.42 1630.52,-2476.22 1599,-2507.23 1527.94,-2577.14 1640.18,-6095.23 1540.5,-6095.23"/>
-<polygon fill="black" stroke="black" points="2611.01,-3552.52 2619.13,-3555.83 2615,-3552.38 2619,-3552.23 2619,-3552.23 2619,-3552.23 2615,-3552.38 2618.87,-3548.64 2611.01,-3552.52 2611.01,-3552.52"/>
-<ellipse fill="none" stroke="black" cx="2607.81" cy="-3552.64" rx="3.2" ry="3.2"/>
-</g>
-<!-- project_internal_users&#45;&gt;projects -->
-<g id="edge154" class="edge">
-<title>project_internal_users:w&#45;&gt;projects:e</title>
-<path fill="none" stroke="black" d="M2604.5,-3574.19C2555.06,-3573.98 2525.95,-3574.65 2495,-3618.23 2442.97,-3691.5 2478.46,-9999.89 2462,-10088.23 2434.74,-10234.54 2491.83,-10401.23 2343,-10401.23"/>
-<polygon fill="black" stroke="black" points="2611,-3574.21 2618.99,-3577.83 2615,-3574.22 2619,-3574.23 2619,-3574.23 2619,-3574.23 2615,-3574.22 2619.01,-3570.63 2611,-3574.21 2611,-3574.21"/>
-<ellipse fill="none" stroke="black" cx="2607.8" cy="-3574.2" rx="3.2" ry="3.2"/>
-</g>
-<!-- project_internal_roles -->
-<g id="node47" class="node">
-<title>project_internal_roles</title>
-<g id="a_node47"><a xlink:href="../../tables/project_internal_roles.html" xlink:title="project_internal_roles" target="_top">
-<polygon fill="#ffffff" stroke="transparent" points="2143.5,-3565.23 2143.5,-3649.23 2348.5,-3649.23 2348.5,-3565.23 2143.5,-3565.23"/>
-<polygon fill="#f5f5f5" stroke="transparent" points="2144,-3627.23 2144,-3649.23 2349,-3649.23 2349,-3627.23 2144,-3627.23"/>
-<polygon fill="none" stroke="black" points="2144,-3627.23 2144,-3649.23 2349,-3649.23 2349,-3627.23 2144,-3627.23"/>
-<text text-anchor="start" x="2149" y="-3636.43" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="11.00">project_internal_roles</text>
-<text text-anchor="start" x="2307" y="-3635.43" font-family="Helvetica,sans-Serif" font-size="11.00">[table]</text>
-<polygon fill="none" stroke="black" points="2144,-3605.23 2144,-3627.23 2349,-3627.23 2349,-3605.23 2144,-3605.23"/>
-<image xlink:href="../../images/primaryKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="2149" y="-3622.23"/>
-<text text-anchor="start" x="2177" y="-3613.43" font-family="Helvetica,sans-Serif" font-size="11.00">id</text>
-<polygon fill="none" stroke="black" points="2144,-3583.23 2144,-3605.23 2349,-3605.23 2349,-3583.23 2144,-3583.23"/>
-<text text-anchor="start" x="2177" y="-3591.43" font-family="Helvetica,sans-Serif" font-size="11.00">name</text>
-<polygon fill="#ffffff" stroke="transparent" points="2144,-3565.23 2144,-3583.23 2349,-3583.23 2349,-3565.23 2144,-3565.23"/>
-<polygon fill="none" stroke="black" points="2144,-3565.23 2144,-3583.23 2349,-3583.23 2349,-3565.23 2144,-3565.23"/>
-<polygon fill="#ffffff" stroke="transparent" points="2145,-3566.23 2145,-3582.23 2209,-3582.23 2209,-3566.23 2145,-3566.23"/>
-<text text-anchor="start" x="2147" y="-3571.43" font-family="Helvetica,sans-Serif" font-size="11.00"> &#160;</text>
-<polygon fill="#ffffff" stroke="transparent" points="2209,-3566.23 2209,-3582.23 2273,-3582.23 2273,-3566.23 2209,-3566.23"/>
-<text text-anchor="start" x="2237" y="-3571.43" font-family="Helvetica,sans-Serif" font-size="11.00"> &#160;</text>
-<polygon fill="#ffffff" stroke="transparent" points="2273,-3566.23 2273,-3582.23 2348,-3582.23 2348,-3566.23 2273,-3566.23"/>
-<text text-anchor="start" x="2326" y="-3571.43" font-family="Helvetica,sans-Serif" font-size="11.00">1 &gt;</text>
-<polygon fill="black" stroke="black" points="2209,-3566.23 2209,-3582.23 2209,-3582.23 2209,-3566.23 2209,-3566.23"/>
-<polygon fill="black" stroke="black" points="2273,-3566.23 2273,-3582.23 2273,-3582.23 2273,-3566.23 2273,-3566.23"/>
-</a>
-</g>
-</g>
-<!-- project_internal_users&#45;&gt;project_internal_roles -->
-<g id="edge155" class="edge">
-<title>project_internal_users:w&#45;&gt;project_internal_roles:e</title>
-<path fill="none" stroke="black" d="M2604.43,-3530.64C2491.87,-3536.98 2470.49,-3616.23 2350,-3616.23"/>
-<polygon fill="black" stroke="black" points="2611,-3530.46 2619.1,-3533.83 2615,-3530.34 2619,-3530.23 2619,-3530.23 2619,-3530.23 2615,-3530.34 2618.9,-3526.64 2611,-3530.46 2611,-3530.46"/>
-<ellipse fill="none" stroke="black" cx="2607.8" cy="-3530.54" rx="3.2" ry="3.2"/>
-</g>
 <!-- countries -->
 <g id="node15" class="node">
 <title>countries</title>
@@ -944,6 +839,111 @@
 <path fill="none" stroke="black" d="M1678.54,-9775.23C1613.99,-9775.23 1592.66,-9775.23 1521.5,-9775.23"/>
 <polygon fill="black" stroke="black" points="1685,-9775.23 1693,-9778.83 1689,-9775.23 1693,-9775.23 1693,-9775.23 1693,-9775.23 1689,-9775.23 1693,-9771.63 1685,-9775.23 1685,-9775.23"/>
 <ellipse fill="none" stroke="black" cx="1681.8" cy="-9775.23" rx="3.2" ry="3.2"/>
+</g>
+<!-- project_internal_users -->
+<g id="node14" class="node">
+<title>project_internal_users</title>
+<g id="a_node14"><a xlink:href="../../tables/project_internal_users.html" xlink:title="project_internal_users" target="_top">
+<polygon fill="#ffffff" stroke="transparent" points="2619.5,-3391.23 2619.5,-3607.23 2828.5,-3607.23 2828.5,-3391.23 2619.5,-3391.23"/>
+<polygon fill="#f5f5f5" stroke="transparent" points="2620,-3585.23 2620,-3607.23 2829,-3607.23 2829,-3585.23 2620,-3585.23"/>
+<polygon fill="none" stroke="black" points="2620,-3585.23 2620,-3607.23 2829,-3607.23 2829,-3585.23 2620,-3585.23"/>
+<text text-anchor="start" x="2625" y="-3594.43" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="11.00">project_internal_users</text>
+<text text-anchor="start" x="2787" y="-3593.43" font-family="Helvetica,sans-Serif" font-size="11.00">[table]</text>
+<polygon fill="none" stroke="black" points="2620,-3563.23 2620,-3585.23 2829,-3585.23 2829,-3563.23 2620,-3563.23"/>
+<image xlink:href="../../images/primaryKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="2625" y="-3580.23"/>
+<text text-anchor="start" x="2649" y="-3571.43" font-family="Helvetica,sans-Serif" font-size="11.00">project_id</text>
+<polygon fill="none" stroke="black" points="2620,-3541.23 2620,-3563.23 2829,-3563.23 2829,-3541.23 2620,-3541.23"/>
+<image xlink:href="../../images/primaryKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="2625" y="-3558.23"/>
+<text text-anchor="start" x="2649" y="-3549.43" font-family="Helvetica,sans-Serif" font-size="11.00">user_id</text>
+<polygon fill="none" stroke="black" points="2620,-3519.23 2620,-3541.23 2829,-3541.23 2829,-3519.23 2620,-3519.23"/>
+<image xlink:href="../../images/foreignKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="2625" y="-3536.23"/>
+<text text-anchor="start" x="2649" y="-3527.43" font-family="Helvetica,sans-Serif" font-size="11.00">project_internal_role_id</text>
+<polygon fill="none" stroke="black" points="2620,-3497.23 2620,-3519.23 2829,-3519.23 2829,-3497.23 2620,-3497.23"/>
+<text text-anchor="start" x="2649" y="-3505.43" font-family="Helvetica,sans-Serif" font-size="11.00">role_name</text>
+<polygon fill="none" stroke="black" points="2620,-3475.23 2620,-3497.23 2829,-3497.23 2829,-3475.23 2620,-3475.23"/>
+<text text-anchor="start" x="2649" y="-3483.43" font-family="Helvetica,sans-Serif" font-size="11.00">created_time</text>
+<polygon fill="none" stroke="black" points="2620,-3453.23 2620,-3475.23 2829,-3475.23 2829,-3453.23 2620,-3453.23"/>
+<text text-anchor="start" x="2649" y="-3461.43" font-family="Helvetica,sans-Serif" font-size="11.00">modified_time</text>
+<polygon fill="none" stroke="black" points="2620,-3431.23 2620,-3453.23 2829,-3453.23 2829,-3431.23 2620,-3431.23"/>
+<image xlink:href="../../images/foreignKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="2625" y="-3448.23"/>
+<text text-anchor="start" x="2649" y="-3439.43" font-family="Helvetica,sans-Serif" font-size="11.00">created_by</text>
+<polygon fill="none" stroke="black" points="2620,-3409.23 2620,-3431.23 2829,-3431.23 2829,-3409.23 2620,-3409.23"/>
+<image xlink:href="../../images/foreignKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="2625" y="-3426.23"/>
+<text text-anchor="start" x="2649" y="-3417.43" font-family="Helvetica,sans-Serif" font-size="11.00">modified_by</text>
+<polygon fill="#ffffff" stroke="transparent" points="2620,-3391.23 2620,-3409.23 2829,-3409.23 2829,-3391.23 2620,-3391.23"/>
+<polygon fill="none" stroke="black" points="2620,-3391.23 2620,-3409.23 2829,-3409.23 2829,-3391.23 2620,-3391.23"/>
+<polygon fill="#ffffff" stroke="transparent" points="2621,-3392.23 2621,-3408.23 2698,-3408.23 2698,-3392.23 2621,-3392.23"/>
+<text text-anchor="start" x="2623" y="-3397.43" font-family="Helvetica,sans-Serif" font-size="11.00">&lt; 5</text>
+<polygon fill="#ffffff" stroke="transparent" points="2698,-3392.23 2698,-3408.23 2763,-3408.23 2763,-3392.23 2698,-3392.23"/>
+<text text-anchor="start" x="2726.5" y="-3397.43" font-family="Helvetica,sans-Serif" font-size="11.00"> &#160;</text>
+<polygon fill="#ffffff" stroke="transparent" points="2763,-3392.23 2763,-3408.23 2828,-3408.23 2828,-3392.23 2763,-3392.23"/>
+<text text-anchor="start" x="2818" y="-3397.43" font-family="Helvetica,sans-Serif" font-size="11.00"> &#160;</text>
+<polygon fill="black" stroke="black" points="2698,-3392.23 2698,-3408.23 2698,-3408.23 2698,-3392.23 2698,-3392.23"/>
+<polygon fill="black" stroke="black" points="2763,-3392.23 2763,-3408.23 2763,-3408.23 2763,-3392.23 2763,-3392.23"/>
+</a>
+</g>
+</g>
+<!-- project_internal_users&#45;&gt;users -->
+<g id="edge152" class="edge">
+<title>project_internal_users:w&#45;&gt;users:e</title>
+<path fill="none" stroke="black" d="M2604.31,-3442.84C2543.32,-3448.08 2529.76,-3485.71 2462,-3497.23 2367.36,-3513.33 2098.98,-3564 2030,-3497.23 1949,-3418.83 2078,-2561.64 1997,-2483.23 1965.23,-2452.48 1630.52,-2452.22 1599,-2483.23 1527.47,-2553.61 1640.85,-6095.23 1540.5,-6095.23"/>
+<polygon fill="black" stroke="black" points="2611.01,-3442.56 2619.15,-3445.83 2615,-3442.4 2619,-3442.23 2619,-3442.23 2619,-3442.23 2615,-3442.4 2618.85,-3438.64 2611.01,-3442.56 2611.01,-3442.56"/>
+<ellipse fill="none" stroke="black" cx="2607.81" cy="-3442.7" rx="3.2" ry="3.2"/>
+</g>
+<!-- project_internal_users&#45;&gt;users -->
+<g id="edge153" class="edge">
+<title>project_internal_users:w&#45;&gt;users:e</title>
+<path fill="none" stroke="black" d="M2604.43,-3420.79C2543.86,-3425.55 2529.27,-3459.78 2462,-3470.23 2414.57,-3477.6 2064.49,-3503.62 2030,-3470.23 1949.08,-3391.91 2077.92,-2535.56 1997,-2457.23 1965.23,-2426.48 1630.52,-2426.22 1599,-2457.23 1526.96,-2528.12 1641.57,-6095.23 1540.5,-6095.23"/>
+<polygon fill="black" stroke="black" points="2611.01,-3420.54 2619.14,-3423.83 2615,-3420.39 2619,-3420.23 2619,-3420.23 2619,-3420.23 2615,-3420.39 2618.86,-3416.64 2611.01,-3420.54 2611.01,-3420.54"/>
+<ellipse fill="none" stroke="black" cx="2607.81" cy="-3420.66" rx="3.2" ry="3.2"/>
+</g>
+<!-- project_internal_users&#45;&gt;users -->
+<g id="edge156" class="edge">
+<title>project_internal_users:w&#45;&gt;users:e</title>
+<path fill="none" stroke="black" d="M2604.58,-3552.76C2554.13,-3556.63 2539.16,-3581.71 2495,-3618.23 2476.98,-3633.14 2483.1,-3649.13 2462,-3659.23 2288.83,-3742.15 2167.69,-3793.04 2030,-3659.23 1938.17,-3569.99 2088.83,-2596.48 1997,-2507.23 1965.29,-2476.42 1630.52,-2476.22 1599,-2507.23 1527.94,-2577.14 1640.18,-6095.23 1540.5,-6095.23"/>
+<polygon fill="black" stroke="black" points="2611.01,-3552.52 2619.13,-3555.83 2615,-3552.38 2619,-3552.23 2619,-3552.23 2619,-3552.23 2615,-3552.38 2618.87,-3548.64 2611.01,-3552.52 2611.01,-3552.52"/>
+<ellipse fill="none" stroke="black" cx="2607.81" cy="-3552.64" rx="3.2" ry="3.2"/>
+</g>
+<!-- project_internal_users&#45;&gt;projects -->
+<g id="edge154" class="edge">
+<title>project_internal_users:w&#45;&gt;projects:e</title>
+<path fill="none" stroke="black" d="M2604.5,-3574.19C2555.06,-3573.98 2525.95,-3574.65 2495,-3618.23 2442.97,-3691.5 2478.46,-9999.89 2462,-10088.23 2434.74,-10234.54 2491.83,-10401.23 2343,-10401.23"/>
+<polygon fill="black" stroke="black" points="2611,-3574.21 2618.99,-3577.83 2615,-3574.22 2619,-3574.23 2619,-3574.23 2619,-3574.23 2615,-3574.22 2619.01,-3570.63 2611,-3574.21 2611,-3574.21"/>
+<ellipse fill="none" stroke="black" cx="2607.8" cy="-3574.2" rx="3.2" ry="3.2"/>
+</g>
+<!-- project_internal_roles -->
+<g id="node47" class="node">
+<title>project_internal_roles</title>
+<g id="a_node47"><a xlink:href="../../tables/project_internal_roles.html" xlink:title="project_internal_roles" target="_top">
+<polygon fill="#ffffff" stroke="transparent" points="2143.5,-3565.23 2143.5,-3649.23 2348.5,-3649.23 2348.5,-3565.23 2143.5,-3565.23"/>
+<polygon fill="#f5f5f5" stroke="transparent" points="2144,-3627.23 2144,-3649.23 2349,-3649.23 2349,-3627.23 2144,-3627.23"/>
+<polygon fill="none" stroke="black" points="2144,-3627.23 2144,-3649.23 2349,-3649.23 2349,-3627.23 2144,-3627.23"/>
+<text text-anchor="start" x="2149" y="-3636.43" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="11.00">project_internal_roles</text>
+<text text-anchor="start" x="2307" y="-3635.43" font-family="Helvetica,sans-Serif" font-size="11.00">[table]</text>
+<polygon fill="none" stroke="black" points="2144,-3605.23 2144,-3627.23 2349,-3627.23 2349,-3605.23 2144,-3605.23"/>
+<image xlink:href="../../images/primaryKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="2149" y="-3622.23"/>
+<text text-anchor="start" x="2177" y="-3613.43" font-family="Helvetica,sans-Serif" font-size="11.00">id</text>
+<polygon fill="none" stroke="black" points="2144,-3583.23 2144,-3605.23 2349,-3605.23 2349,-3583.23 2144,-3583.23"/>
+<text text-anchor="start" x="2177" y="-3591.43" font-family="Helvetica,sans-Serif" font-size="11.00">name</text>
+<polygon fill="#ffffff" stroke="transparent" points="2144,-3565.23 2144,-3583.23 2349,-3583.23 2349,-3565.23 2144,-3565.23"/>
+<polygon fill="none" stroke="black" points="2144,-3565.23 2144,-3583.23 2349,-3583.23 2349,-3565.23 2144,-3565.23"/>
+<polygon fill="#ffffff" stroke="transparent" points="2145,-3566.23 2145,-3582.23 2209,-3582.23 2209,-3566.23 2145,-3566.23"/>
+<text text-anchor="start" x="2147" y="-3571.43" font-family="Helvetica,sans-Serif" font-size="11.00"> &#160;</text>
+<polygon fill="#ffffff" stroke="transparent" points="2209,-3566.23 2209,-3582.23 2273,-3582.23 2273,-3566.23 2209,-3566.23"/>
+<text text-anchor="start" x="2237" y="-3571.43" font-family="Helvetica,sans-Serif" font-size="11.00"> &#160;</text>
+<polygon fill="#ffffff" stroke="transparent" points="2273,-3566.23 2273,-3582.23 2348,-3582.23 2348,-3566.23 2273,-3566.23"/>
+<text text-anchor="start" x="2326" y="-3571.43" font-family="Helvetica,sans-Serif" font-size="11.00">1 &gt;</text>
+<polygon fill="black" stroke="black" points="2209,-3566.23 2209,-3582.23 2209,-3582.23 2209,-3566.23 2209,-3566.23"/>
+<polygon fill="black" stroke="black" points="2273,-3566.23 2273,-3582.23 2273,-3582.23 2273,-3566.23 2273,-3566.23"/>
+</a>
+</g>
+</g>
+<!-- project_internal_users&#45;&gt;project_internal_roles -->
+<g id="edge155" class="edge">
+<title>project_internal_users:w&#45;&gt;project_internal_roles:e</title>
+<path fill="none" stroke="black" d="M2604.43,-3530.64C2491.87,-3536.98 2470.49,-3616.23 2350,-3616.23"/>
+<polygon fill="black" stroke="black" points="2611,-3530.46 2619.1,-3533.83 2615,-3530.34 2619,-3530.23 2619,-3530.23 2619,-3530.23 2615,-3530.34 2618.9,-3526.64 2611,-3530.46 2611,-3530.46"/>
+<ellipse fill="none" stroke="black" cx="2607.8" cy="-3530.54" rx="3.2" ry="3.2"/>
 </g>
 <!-- regions -->
 <g id="node39" class="node">

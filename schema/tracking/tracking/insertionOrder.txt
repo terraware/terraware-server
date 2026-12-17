@@ -18,6 +18,7 @@ plot_selection_modes
 recorded_plant_statuses
 soil_types
 tree_growth_forms
+tree_origins
 planting_sites
 draft_planting_sites
 strata
@@ -74,8 +75,8 @@ observed_site_species_totals
 observed_stratum_species_totals
 observed_substratum_species_totals
 recorded_plants
-recorded_trees
 stratum_species_targets
 observation_biomass_additional_species
+recorded_trees
 plantings
 observation_biomass_quadrat_species

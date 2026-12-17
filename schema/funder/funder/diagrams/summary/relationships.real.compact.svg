@@ -76,40 +76,10 @@
 </a>
 </g>
 </g>
-<!-- published_auto_calculated_indicator_baselines -->
-<g id="node3" class="node">
-<title>published_auto_calculated_indicator_baselines</title>
-<g id="a_node3"><a xlink:href="../../tables/published_auto_calculated_indic_82736b5c.html" xlink:title="published_auto_calculated_indicator_baselines" target="_top">
-<polygon fill="#ffffff" stroke="transparent" points="994,-377 994,-479 1382,-479 1382,-377 994,-377"/>
-<polygon fill="#f5f5f5" stroke="transparent" points="994,-457 994,-479 1382,-479 1382,-457 994,-457"/>
-<polygon fill="none" stroke="black" points="994,-457 994,-479 1382,-479 1382,-457 994,-457"/>
-<text text-anchor="start" x="999" y="-466.2" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="11.00">published_auto_calculated_indicator_baselines</text>
-<text text-anchor="start" x="1340" y="-465.2" font-family="Helvetica,sans-Serif" font-size="11.00">[table]</text>
-<polygon fill="none" stroke="black" points="994,-435 994,-457 1382,-457 1382,-435 994,-435"/>
-<image xlink:href="../../images/primaryKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="999" y="-452"/>
-<text text-anchor="start" x="1027" y="-443.2" font-family="Helvetica,sans-Serif" font-size="11.00">project_id</text>
-<polygon fill="none" stroke="black" points="994,-413 994,-435 1382,-435 1382,-413 994,-413"/>
-<image xlink:href="../../images/primaryKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="999" y="-430"/>
-<text text-anchor="start" x="1027" y="-421.2" font-family="Helvetica,sans-Serif" font-size="11.00">auto_calculated_indicator_id</text>
-<polygon fill="none" stroke="black" points="994,-395 994,-413 1382,-413 1382,-395 994,-395"/>
-<text text-anchor="start" x="997" y="-401.2" font-family="Helvetica,sans-Serif" font-size="11.00">...</text>
-<polygon fill="#ffffff" stroke="transparent" points="994,-377 994,-395 1382,-395 1382,-377 994,-377"/>
-<polygon fill="none" stroke="black" points="994,-377 994,-395 1382,-395 1382,-377 994,-377"/>
-<polygon fill="#ffffff" stroke="transparent" points="995,-378 995,-394 1124,-394 1124,-378 995,-378"/>
-<text text-anchor="start" x="997" y="-383.2" font-family="Helvetica,sans-Serif" font-size="11.00"> &#160;</text>
-<polygon fill="#ffffff" stroke="transparent" points="1124,-378 1124,-394 1253,-394 1253,-378 1124,-378"/>
-<text text-anchor="start" x="1184.5" y="-383.2" font-family="Helvetica,sans-Serif" font-size="11.00"> &#160;</text>
-<polygon fill="#ffffff" stroke="transparent" points="1253,-378 1253,-394 1381,-394 1381,-378 1253,-378"/>
-<text text-anchor="start" x="1371" y="-383.2" font-family="Helvetica,sans-Serif" font-size="11.00"> &#160;</text>
-<polygon fill="black" stroke="black" points="1124,-378 1124,-394 1124,-394 1124,-378 1124,-378"/>
-<polygon fill="black" stroke="black" points="1253,-378 1253,-394 1253,-394 1253,-378 1253,-378"/>
-</a>
-</g>
-</g>
 <!-- published_activity_observations -->
-<g id="node4" class="node">
+<g id="node3" class="node">
 <title>published_activity_observations</title>
-<g id="a_node4"><a xlink:href="../../tables/published_activity_observations.html" xlink:title="published_activity_observations" target="_top">
+<g id="a_node3"><a xlink:href="../../tables/published_activity_observations.html" xlink:title="published_activity_observations" target="_top">
 <polygon fill="#ffffff" stroke="transparent" points="1275.5,-1313 1275.5,-1415 1556.5,-1415 1556.5,-1313 1275.5,-1313"/>
 <polygon fill="#f5f5f5" stroke="transparent" points="1276,-1393 1276,-1415 1557,-1415 1557,-1393 1276,-1393"/>
 <polygon fill="none" stroke="black" points="1276,-1393 1276,-1415 1557,-1415 1557,-1393 1276,-1393"/>
@@ -173,6 +143,36 @@
 <polygon fill="black" stroke="black" points="1274.66,-1377.93 1273.75,-1385.88 1272.16,-1385.7 1273.07,-1377.75 1274.66,-1377.93"/>
 <polyline fill="none" stroke="black" points="1275,-1382 1271.03,-1381.54 "/>
 <ellipse fill="none" stroke="black" cx="1267.85" cy="-1381.18" rx="3.2" ry="3.2"/>
+</g>
+<!-- published_auto_calculated_indicator_baselines -->
+<g id="node4" class="node">
+<title>published_auto_calculated_indicator_baselines</title>
+<g id="a_node4"><a xlink:href="../../tables/published_auto_calculated_indic_82736b5c.html" xlink:title="published_auto_calculated_indicator_baselines" target="_top">
+<polygon fill="#ffffff" stroke="transparent" points="994,-377 994,-479 1382,-479 1382,-377 994,-377"/>
+<polygon fill="#f5f5f5" stroke="transparent" points="994,-457 994,-479 1382,-479 1382,-457 994,-457"/>
+<polygon fill="none" stroke="black" points="994,-457 994,-479 1382,-479 1382,-457 994,-457"/>
+<text text-anchor="start" x="999" y="-466.2" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="11.00">published_auto_calculated_indicator_baselines</text>
+<text text-anchor="start" x="1340" y="-465.2" font-family="Helvetica,sans-Serif" font-size="11.00">[table]</text>
+<polygon fill="none" stroke="black" points="994,-435 994,-457 1382,-457 1382,-435 994,-435"/>
+<image xlink:href="../../images/primaryKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="999" y="-452"/>
+<text text-anchor="start" x="1027" y="-443.2" font-family="Helvetica,sans-Serif" font-size="11.00">project_id</text>
+<polygon fill="none" stroke="black" points="994,-413 994,-435 1382,-435 1382,-413 994,-413"/>
+<image xlink:href="../../images/primaryKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="999" y="-430"/>
+<text text-anchor="start" x="1027" y="-421.2" font-family="Helvetica,sans-Serif" font-size="11.00">auto_calculated_indicator_id</text>
+<polygon fill="none" stroke="black" points="994,-395 994,-413 1382,-413 1382,-395 994,-395"/>
+<text text-anchor="start" x="997" y="-401.2" font-family="Helvetica,sans-Serif" font-size="11.00">...</text>
+<polygon fill="#ffffff" stroke="transparent" points="994,-377 994,-395 1382,-395 1382,-377 994,-377"/>
+<polygon fill="none" stroke="black" points="994,-377 994,-395 1382,-395 1382,-377 994,-377"/>
+<polygon fill="#ffffff" stroke="transparent" points="995,-378 995,-394 1124,-394 1124,-378 995,-378"/>
+<text text-anchor="start" x="997" y="-383.2" font-family="Helvetica,sans-Serif" font-size="11.00"> &#160;</text>
+<polygon fill="#ffffff" stroke="transparent" points="1124,-378 1124,-394 1253,-394 1253,-378 1124,-378"/>
+<text text-anchor="start" x="1184.5" y="-383.2" font-family="Helvetica,sans-Serif" font-size="11.00"> &#160;</text>
+<polygon fill="#ffffff" stroke="transparent" points="1253,-378 1253,-394 1381,-394 1381,-378 1253,-378"/>
+<text text-anchor="start" x="1371" y="-383.2" font-family="Helvetica,sans-Serif" font-size="11.00"> &#160;</text>
+<polygon fill="black" stroke="black" points="1124,-378 1124,-394 1124,-394 1124,-378 1124,-378"/>
+<polygon fill="black" stroke="black" points="1253,-378 1253,-394 1253,-394 1253,-378 1253,-378"/>
+</a>
+</g>
 </g>
 <!-- published_project_sdg -->
 <g id="node5" class="node">

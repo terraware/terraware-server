@@ -3,7 +3,7 @@
     <head>
         <meta charset="utf-8">
         <meta http-equiv="X-UA-Compatible" content="IE=edge">
-        <title>terraware_85315731_212445d324a0.seedbank</title>
+        <title>terraware_ec1b9b37_d0f8aaf56ad8.seedbank</title>
         <!-- Tell the browser to be responsive to screen width -->
         <meta content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" name="viewport">
         <link rel="icon" type="image/png" sizes="16x16" href="favicon.png">
@@ -46,7 +46,7 @@
                 <nav class="navbar navbar-static-top">
                     <div class="container">
                         <div class="navbar-header">
-                            <a href="../index.html" class="navbar-brand"><b>terraware_85315731_212445d324a0</b></a><span class="navbar-brand" style="padding-left: 0">.seedbank</span>
+                            <a href="../index.html" class="navbar-brand"><b>terraware_ec1b9b37_d0f8aaf56ad8</b></a><span class="navbar-brand" style="padding-left: 0">.seedbank</span>
                             <button type="button" class="navbar-toggle collapsed" data-toggle="collapse" data-target="#navbar-collapse"><i class="fa fa-bars"></i></button>
                         </div>
 
@@ -80,7 +80,7 @@
                     <div class="box box-primary">
                         <div class="box-header with-border">
                             <i class="ion ion-key"></i>
-                            <h3 class="box-title">44 Foreign Key Constraints</h3>
+                            <h3 class="box-title">46 Foreign Key Constraints</h3>
                             <div class="box-tools pull-right">
                                 <button type="button" class="btn btn-box-tool" data-widget="collapse"><i class="fa fa-minus"></i></button>
                                 <button type="button" class="btn btn-box-tool" data-widget="remove"><i class="fa fa-times"></i></button>
@@ -152,6 +152,42 @@
                                             <table border='0' cellspacing='0' cellpadding='0'>
                                                 <tr>
                                                     <td><a href='tables/accessions.html'>accessions</a><span>.id</span></td>
+                                                </tr>
+                                            </table>
+                                        </td>
+                                        <td><span title='Cascade on delete:&#10;Deletion of parent deletes child'>Cascade on delete</span></td>
+                                    </tr>
+                                    <tr>
+                                        <td>accession_state_details_accession_id_fkey</td>
+                                        <td>
+                                            <table border='0' cellspacing='0' cellpadding='0'>
+                                                <tr>
+                                                    <td><a href='tables/accession_state_details.html'>accession_state_details</a><span>.accession_id</span></td>
+                                                </tr>
+                                            </table>
+                                        </td>
+                                        <td>
+                                            <table border='0' cellspacing='0' cellpadding='0'>
+                                                <tr>
+                                                    <td><a href='tables/accessions.html'>accessions</a><span>.id</span></td>
+                                                </tr>
+                                            </table>
+                                        </td>
+                                        <td><span title='Cascade on delete:&#10;Deletion of parent deletes child'>Cascade on delete</span></td>
+                                    </tr>
+                                    <tr>
+                                        <td>accession_state_details_accession_state_id_fkey</td>
+                                        <td>
+                                            <table border='0' cellspacing='0' cellpadding='0'>
+                                                <tr>
+                                                    <td><a href='tables/accession_state_details.html'>accession_state_details</a><span>.accession_state_id</span></td>
+                                                </tr>
+                                            </table>
+                                        </td>
+                                        <td>
+                                            <table border='0' cellspacing='0' cellpadding='0'>
+                                                <tr>
+                                                    <td><a href='tables/accession_states.html'>accession_states</a><span>.id</span></td>
                                                 </tr>
                                             </table>
                                         </td>
@@ -938,6 +974,26 @@
                                         <td><a href='tables/accession_collectors.html'>accession_collectors</a></td>
                                         <td>name_whitespace</td>
                                         <td>((name !~ (&#39;\s\s&#39;::text COLLATE &quot;en-x-icu&quot;)) AND (name !~ (&#39;^\s&#39;::text COLLATE &quot;en-x-icu&quot;)) AND (name !~ (&#39;\s$&#39;::text COLLATE &quot;en-x-icu&quot;)))</td>
+                                    </tr>
+                                    <tr>
+                                        <td><a href='tables/accession_state_details.html'>accession_state_details</a></td>
+                                        <td>accession_state_details_available</td>
+                                        <td>(num_nonnulls(total_seconds, visits, lower_bound_seconds, lower_bound_visits, time_in_state_as_of, current_visit_lower_bound) &#61; ANY (ARRAY[0, 6]))</td>
+                                    </tr>
+                                    <tr>
+                                        <td><a href='tables/accession_state_details.html'>accession_state_details</a></td>
+                                        <td>accession_state_details_displayed_state</td>
+                                        <td>(accession_state_id &#61; ANY (ARRAY[5, 15, 20, 40, 60]))</td>
+                                    </tr>
+                                    <tr>
+                                        <td><a href='tables/accession_state_details.html'>accession_state_details</a></td>
+                                        <td>accession_state_details_seconds</td>
+                                        <td>((lower_bound_seconds &gt;&#61; 0) AND (lower_bound_seconds &lt;&#61; total_seconds))</td>
+                                    </tr>
+                                    <tr>
+                                        <td><a href='tables/accession_state_details.html'>accession_state_details</a></td>
+                                        <td>accession_state_details_visits</td>
+                                        <td>((lower_bound_visits &gt;&#61; 0) AND (lower_bound_visits &lt;&#61; visits))</td>
                                     </tr>
                                     <tr>
                                         <td><a href='tables/accessions.html'>accessions</a></td>

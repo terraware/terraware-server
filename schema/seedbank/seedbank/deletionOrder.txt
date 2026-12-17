@@ -1,6 +1,7 @@
 withdrawals
 accession_state_history
 accession_quantity_history
+accession_state_details
 accession_photos
 accession_collectors
 viability_test_results
