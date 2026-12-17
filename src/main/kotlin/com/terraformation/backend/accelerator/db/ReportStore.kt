@@ -94,7 +94,6 @@ import com.terraformation.backend.db.nursery.tables.references.BATCH_STAGE_DETAI
 import com.terraformation.backend.db.nursery.tables.references.BATCH_WITHDRAWALS
 import com.terraformation.backend.db.nursery.tables.references.WITHDRAWAL_SUMMARIES
 import com.terraformation.backend.db.seedbank.tables.references.ACCESSIONS
-import com.terraformation.backend.db.tracking.ObservationType
 import com.terraformation.backend.db.tracking.PlantingSiteId
 import com.terraformation.backend.db.tracking.tables.references.DELIVERIES
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATIONS
@@ -106,7 +105,9 @@ import com.terraformation.backend.db.tracking.tables.references.STRATUM_HISTORIE
 import com.terraformation.backend.db.tracking.tables.references.SUBSTRATA
 import com.terraformation.backend.db.tracking.tables.references.SUBSTRATUM_HISTORIES
 import com.terraformation.backend.i18n.Messages
+import com.terraformation.backend.tracking.db.isEligibleFor
 import com.terraformation.backend.tracking.db.substratumObservedAtOrBefore
+import com.terraformation.backend.tracking.model.ObservationCalculation
 import com.terraformation.backend.util.letIf
 import com.terraformation.backend.util.letIfNotNull
 import jakarta.inject.Named
@@ -2204,7 +2205,7 @@ class ReportStore(
           )
           .and(OBSERVATIONS.plantingSites.PROJECT_ID.eq(REPORTS.PROJECT_ID))
           .and(OBSERVATIONS.IS_AD_HOC.isFalse)
-          .and(OBSERVATIONS.OBSERVATION_TYPE_ID.eq(ObservationType.Monitoring))
+          .and(OBSERVATIONS.isEligibleFor(ObservationCalculation.SurvivalRate))
           .orderBy(
               OBSERVATIONS.PLANTING_SITE_ID,
               OBSERVATIONS.COMPLETED_TIME.desc(),

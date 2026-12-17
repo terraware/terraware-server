@@ -9,7 +9,6 @@ import com.terraformation.backend.db.tracking.MonitoringPlotId
 import com.terraformation.backend.db.tracking.ObservationId
 import com.terraformation.backend.db.tracking.ObservationPlotStatus
 import com.terraformation.backend.db.tracking.ObservationState
-import com.terraformation.backend.db.tracking.ObservationType
 import com.terraformation.backend.db.tracking.PlantingSiteId
 import com.terraformation.backend.db.tracking.RecordedSpeciesCertainty
 import com.terraformation.backend.db.tracking.StratumId
@@ -38,6 +37,7 @@ import com.terraformation.backend.tracking.event.StratumT0DensityUpdatedEventVal
 import com.terraformation.backend.tracking.event.T0PlotDataAssignedEvent
 import com.terraformation.backend.tracking.event.T0StratumDataAssignedEvent
 import com.terraformation.backend.tracking.model.MonitoringPlotT0StatusModel
+import com.terraformation.backend.tracking.model.ObservationCalculation
 import com.terraformation.backend.tracking.model.ObservationSpeciesDensityModel
 import com.terraformation.backend.tracking.model.OptionalSpeciesDensityModel
 import com.terraformation.backend.tracking.model.PlotObservationSpeciesDensityModel
@@ -1061,7 +1061,7 @@ class T0Store(
           OBSERVATIONS,
           OBSERVATIONS.ID.eq(observationId)
               .and(OBSERVATIONS.IS_AD_HOC.isFalse)
-              .and(OBSERVATIONS.OBSERVATION_TYPE_ID.eq(ObservationType.Monitoring)),
+              .and(OBSERVATIONS.isEligibleFor(ObservationCalculation.SurvivalRate)),
       )
 
   private fun wasMonitoringPlotInObservation(
@@ -1277,5 +1277,5 @@ class T0Store(
   private val completedObservationsCondition =
       OBSERVATIONS.STATE_ID.`in`(listOf(ObservationState.Completed, ObservationState.Abandoned))
           .and(OBSERVATIONS.IS_AD_HOC.isFalse)
-          .and(OBSERVATIONS.OBSERVATION_TYPE_ID.eq(ObservationType.Monitoring))
+          .and(OBSERVATIONS.isEligibleFor(ObservationCalculation.SurvivalRate))
 }

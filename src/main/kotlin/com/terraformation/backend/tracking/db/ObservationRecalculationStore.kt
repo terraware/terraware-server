@@ -6,7 +6,6 @@ import com.terraformation.backend.db.rounded
 import com.terraformation.backend.db.tracking.ObservationId
 import com.terraformation.backend.db.tracking.ObservationPlotStatus
 import com.terraformation.backend.db.tracking.ObservationState
-import com.terraformation.backend.db.tracking.ObservationType
 import com.terraformation.backend.db.tracking.PlantingSiteId
 import com.terraformation.backend.db.tracking.RecordedSpeciesCertainty
 import com.terraformation.backend.db.tracking.TreeGrowthForm
@@ -28,6 +27,7 @@ import com.terraformation.backend.db.tracking.tables.references.OBSERVED_SUBSTRA
 import com.terraformation.backend.db.tracking.tables.references.RECORDED_TREES
 import com.terraformation.backend.db.tracking.tables.references.STRATUM_HISTORIES
 import com.terraformation.backend.db.tracking.tables.references.SUBSTRATUM_HISTORIES
+import com.terraformation.backend.tracking.model.ObservationCalculation
 import com.terraformation.backend.tracking.util.ObservationResultsPlotRow
 import com.terraformation.backend.tracking.util.ObservationResultsScope
 import com.terraformation.backend.tracking.util.ObservationResultsSite
@@ -95,8 +95,7 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
                 DSL.selectOne()
                     .from(OBSERVATIONS)
                     .where(OBSERVATIONS.ID.eq(OBSERVATION_PLOT_RESULTS.OBSERVATION_ID))
-                    .and(OBSERVATIONS.OBSERVATION_TYPE_ID.eq(ObservationType.BiomassMeasurements))
-                    .and(OBSERVATIONS.IS_AD_HOC.isFalse)
+                    .and(OBSERVATIONS.useBiomassSpeciesTotals)
             ),
         )
 
@@ -247,7 +246,7 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
           )
           .where(flaggedPlotSpecies)
           .and(siteObservationCondition(OBSERVATION_ID, plantingSiteId))
-          .and(plantMonitoringObservationCondition(OBSERVATION_ID))
+          .and(OBSERVATION_ID.isEligibleFor(ObservationCalculation.SurvivalRate))
           .execute()
     }
 
@@ -287,7 +286,7 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
           .set(TOTAL_DEAD, sumOfTotals(totals.TOTAL_DEAD))
           .set(TOTAL_EXISTING, sumOfTotals(totals.TOTAL_EXISTING))
           .set(PERMANENT_LIVE, sumOfTotals(totals.PERMANENT_LIVE))
-          .set(PLANT_DENSITY, plantMonitoringValue(OBSERVATION_ID, plantDensity))
+          .set(PLANT_DENSITY, plantDensityValue(OBSERVATION_ID, plantDensity))
           .where(NEEDS_RECALCULATION.eq(true))
           .and(siteObservationCondition(OBSERVATION_ID, plantingSiteId))
           .execute()
@@ -395,11 +394,11 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
           .set(PERMANENT_LIVE, sumOfTotals(totals.PERMANENT_LIVE))
           .set(
               PLANT_DENSITY,
-              plantMonitoringValue(OBSERVATION_ID, scope.latestPlantDensityField(OBSERVATION_ID)),
+              plantDensityValue(OBSERVATION_ID, scope.latestPlantDensityField(OBSERVATION_ID)),
           )
           .set(
               PLANT_DENSITY_STD_DEV,
-              plantMonitoringValue(
+              plantDensityValue(
                   OBSERVATION_ID,
                   scope.latestPlantDensityStdDevField(OBSERVATION_ID),
               ),
@@ -504,18 +503,18 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
           .set(PERMANENT_LIVE, sumOfTotals(totals.PERMANENT_LIVE))
           .set(
               PLANT_DENSITY,
-              plantMonitoringValue(OBSERVATION_ID, scope.latestPlantDensityField(OBSERVATION_ID)),
+              plantDensityValue(OBSERVATION_ID, scope.latestPlantDensityField(OBSERVATION_ID)),
           )
           .set(
               PLANT_DENSITY_STD_DEV,
-              plantMonitoringValue(
+              plantDensityValue(
                   OBSERVATION_ID,
                   scope.latestPlantDensityStdDevField(OBSERVATION_ID),
               ),
           )
           .set(
               OBSERVED_DENSITY,
-              plantMonitoringValue(OBSERVATION_ID, scope.observedPlantDensityField(OBSERVATION_ID)),
+              plantDensityValue(OBSERVATION_ID, scope.observedPlantDensityField(OBSERVATION_ID)),
           )
           .where(NEEDS_RECALCULATION.eq(true))
           .and(siteObservationCondition(OBSERVATION_ID, plantingSiteId))
@@ -653,14 +652,14 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
           .set(TOTAL_DEAD, sumOfTotals(totals.TOTAL_DEAD))
           .set(TOTAL_EXISTING, sumOfTotals(totals.TOTAL_EXISTING))
           .set(PERMANENT_LIVE, sumOfTotals(totals.PERMANENT_LIVE))
-          .set(PLANT_DENSITY, plantMonitoringValue(OBSERVATION_ID, densityField { DSL.avg(it) }))
+          .set(PLANT_DENSITY, plantDensityValue(OBSERVATION_ID, densityField { DSL.avg(it) }))
           .set(
               PLANT_DENSITY_STD_DEV,
-              plantMonitoringValue(OBSERVATION_ID, densityField { DSL.stddevSamp(it) }),
+              plantDensityValue(OBSERVATION_ID, densityField { DSL.stddevSamp(it) }),
           )
           .set(
               OBSERVED_DENSITY,
-              plantMonitoringValue(OBSERVATION_ID, scope.observedPlantDensityField(OBSERVATION_ID)),
+              plantDensityValue(OBSERVATION_ID, scope.observedPlantDensityField(OBSERVATION_ID)),
           )
           .where(NEEDS_RECALCULATION.eq(true))
           .and(siteObservationCondition(OBSERVATION_ID, plantingSiteId))
@@ -800,12 +799,7 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
                     DSL.select(OBSERVATIONS.ID)
                         .from(OBSERVATIONS)
                         .where(OBSERVATIONS.PLANTING_SITE_ID.eq(plantingSiteId))
-                        .and(
-                            OBSERVATIONS.OBSERVATION_TYPE_ID.`in`(
-                                ObservationType.BiomassMeasurements,
-                                ObservationType.BaselineSurvey,
-                            )
-                        )
+                        .and(OBSERVATIONS.isEligibleFor(ObservationCalculation.BiomassStats))
                 )
             )
             .groupBy(
@@ -1068,7 +1062,7 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
             .on(substratumSpecies.SUBSTRATUM_ID.eq(snapshotSubstrata.SUBSTRATUM_ID))
             .where(OBSERVATIONS.PLANTING_SITE_ID.eq(plantingSiteId))
             .and(OBSERVATIONS.IS_AD_HOC.isFalse)
-            .and(OBSERVATIONS.OBSERVATION_TYPE_ID.eq(ObservationType.Monitoring))
+            .and(OBSERVATIONS.isEligibleFor(ObservationCalculation.SurvivalRate))
             .and(OBSERVATIONS.STATE_ID.`in`(ObservationState.Completed, ObservationState.Abandoned))
             .and(flaggedCondition(OBSERVATIONS.ID, snapshotStrata))
             .and(
@@ -1207,7 +1201,7 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
         )
         .where(flaggedCondition)
         .and(siteObservationCondition(observationIdField, plantingSiteId))
-        .and(plantMonitoringObservationCondition(observationIdField))
+        .and(observationIdField.isEligibleFor(ObservationCalculation.SurvivalRate))
         .execute()
   }
 
@@ -1233,7 +1227,7 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
             needsRecalculationField.eq(true),
             siteObservationCondition(observationIdField, plantingSiteId),
             nonAdHocObservationCondition(observationIdField),
-            plantMonitoringObservationCondition(observationIdField),
+            observationIdField.isEligibleFor(ObservationCalculation.SurvivalRate),
             DSL.notExists(
                 DSL.selectOne()
                     .from(OBSERVATION_PLOTS)
@@ -1306,20 +1300,14 @@ class ObservationRecalculationStore(private val dslContext: DSLContext) {
               .where(OBSERVATIONS.PLANTING_SITE_ID.eq(plantingSiteId))
       )
 
-  private fun plantMonitoringValue(
+  private fun plantDensityValue(
       observationIdField: Field<ObservationId?>,
       value: Field<Int?>,
-  ): Field<Int?> = DSL.`when`(plantMonitoringObservationCondition(observationIdField), value)
-
-  private fun plantMonitoringObservationCondition(
-      observationIdField: Field<ObservationId?>
-  ): Condition =
-      DSL.field(
-              DSL.select(OBSERVATIONS.OBSERVATION_TYPE_ID)
-                  .from(OBSERVATIONS)
-                  .where(OBSERVATIONS.ID.eq(observationIdField))
-          )
-          .eq(ObservationType.Monitoring)
+  ): Field<Int?> =
+      DSL.`when`(
+          observationIdField.isEligibleFor(ObservationCalculation.PlantDensity),
+          value,
+      )
 
   private fun nonAdHocObservationCondition(observationIdField: Field<ObservationId?>): Condition =
       observationIdField.`in`(

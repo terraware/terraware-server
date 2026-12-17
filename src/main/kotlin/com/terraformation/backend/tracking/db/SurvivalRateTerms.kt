@@ -3,13 +3,13 @@ package com.terraformation.backend.tracking.db
 import com.terraformation.backend.db.default_schema.SpeciesId
 import com.terraformation.backend.db.tracking.MonitoringPlotId
 import com.terraformation.backend.db.tracking.ObservationId
-import com.terraformation.backend.db.tracking.ObservationType
 import com.terraformation.backend.db.tracking.tables.ObservationPlots
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_PLOTS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_PLOT_RESULTS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVED_PLOT_SPECIES_TOTALS
 import com.terraformation.backend.db.tracking.tables.references.PLOT_T0_DENSITIES
 import com.terraformation.backend.db.tracking.tables.references.STRATUM_T0_TEMP_DENSITIES
+import com.terraformation.backend.tracking.model.ObservationCalculation
 import com.terraformation.backend.tracking.util.ObservationResultsScope
 import com.terraformation.backend.tracking.util.ObservationSpeciesScope
 import com.terraformation.backend.util.HECTARES_PER_PLOT
@@ -172,8 +172,8 @@ internal fun plotHasCompletedObservations(
                 DSL.select(OBSERVATION_PLOTS.IS_PERMANENT)
                     .from(OBSERVATION_PLOTS)
                     .where(
-                        OBSERVATION_PLOTS.observations.OBSERVATION_TYPE_ID.eq(
-                            ObservationType.Monitoring
+                        OBSERVATION_PLOTS.observations.isEligibleFor(
+                            ObservationCalculation.SurvivalRate
                         )
                     )
                     .and(

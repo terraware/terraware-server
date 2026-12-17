@@ -57,6 +57,7 @@ import com.terraformation.backend.tracking.model.EditableBiomassSpeciesModel
 import com.terraformation.backend.tracking.model.ExistingRecordedTreeModel
 import com.terraformation.backend.tracking.model.NewBiomassDetailsModel
 import com.terraformation.backend.tracking.model.NewRecordedTreeModel
+import com.terraformation.backend.tracking.model.ObservationModule
 import com.terraformation.backend.tracking.model.RecordedTreeModel
 import jakarta.inject.Named
 import org.jooq.Condition
@@ -120,12 +121,13 @@ class BiomassStore(
     val organizationId =
         parentFetcher.getOrganizationId(plantingSiteId) ?: throw PlotNotFoundException(plotId)
 
-    val (observationType, observationState) =
+    val (observationType, observationState, hasTreeMeasurements) =
         with(OBSERVATION_PLOTS) {
           dslContext
               .select(
                   observations.OBSERVATION_TYPE_ID.asNonNullable(),
                   observations.STATE_ID.asNonNullable(),
+                  observations.hasModule(ObservationModule.TreeMeasurements),
               )
               .from(this)
               .where(OBSERVATION_ID.eq(observationId))
@@ -140,10 +142,7 @@ class BiomassStore(
       throw IllegalStateException("Observation $observationId is already completed.")
     }
 
-    if (
-        observationType != ObservationType.BiomassMeasurements &&
-            observationType != ObservationType.BaselineSurvey
-    ) {
+    if (!hasTreeMeasurements) {
       throw IllegalStateException("Observation $observationId is not a biomass measurement")
     }
 

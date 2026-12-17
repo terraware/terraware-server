@@ -35,10 +35,12 @@ import com.terraformation.backend.tracking.edit.PlantingSiteEditSummaryItem
 import com.terraformation.backend.tracking.mapbox.MapboxService
 import com.terraformation.backend.tracking.model.ExistingPlantingSiteModel
 import com.terraformation.backend.tracking.model.NewObservationModel
+import com.terraformation.backend.tracking.model.ObservationModule
 import com.terraformation.backend.tracking.model.PlantingSiteDepth
 import com.terraformation.backend.tracking.model.PlantingSiteModel
 import com.terraformation.backend.tracking.model.Shapefile
 import com.terraformation.backend.tracking.model.StratumPlotCounts
+import com.terraformation.backend.tracking.model.modules
 import com.terraformation.backend.util.toMultiPolygon
 import io.swagger.v3.oas.annotations.Hidden
 import java.math.BigDecimal
@@ -135,8 +137,7 @@ class AdminPlantingSitesController(
               observation.startDate <= LocalDate.now(clock) &&
               canManageObservations[observation.id] == true &&
               (plantCounts.isNotEmpty() ||
-                  observation.observationType == ObservationType.BaselineSurvey ||
-                  observation.observationType == ObservationType.BiomassMeasurements))
+                  ObservationModule.TreeMeasurements in observation.modules))
     }
 
     model.addAttribute("allOrganizations", allOrganizations)

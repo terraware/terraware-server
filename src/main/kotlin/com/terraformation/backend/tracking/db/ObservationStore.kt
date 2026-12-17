@@ -67,7 +67,12 @@ import com.terraformation.backend.tracking.model.EditableObservationPlotDetailsM
 import com.terraformation.backend.tracking.model.ExistingObservationModel
 import com.terraformation.backend.tracking.model.NewObservationModel
 import com.terraformation.backend.tracking.model.NewObservedPlotCoordinatesModel
+import com.terraformation.backend.tracking.model.ObservationCalculation
 import com.terraformation.backend.tracking.model.ObservationModel
+import com.terraformation.backend.tracking.model.ObservationModule
+import com.terraformation.backend.tracking.model.isEligibleFor
+import com.terraformation.backend.tracking.model.modules
+import com.terraformation.backend.tracking.model.usesRecordedPlants
 import com.terraformation.backend.tracking.util.ObservationSpeciesPlot
 import com.terraformation.backend.tracking.util.ObservationSpeciesScope
 import com.terraformation.backend.util.HECTARES_PER_PLOT
@@ -634,13 +639,17 @@ class ObservationStore(
           monitoringPlotHistoryId,
           substratumId,
           plantingSiteId,
-          observationType,
+          hasPlantSurvival,
+          usesRecordedPlants,
+          eligibleForVariability,
       ) = dslContext
           .select(
               OBSERVATION_PLOTS.MONITORING_PLOT_HISTORY_ID.asNonNullable(),
               OBSERVATION_PLOTS.monitoringPlotHistories.substratumHistories.SUBSTRATUM_ID,
               OBSERVATION_PLOTS.observations.PLANTING_SITE_ID.asNonNullable(),
-              OBSERVATION_PLOTS.observations.OBSERVATION_TYPE_ID.asNonNullable(),
+              OBSERVATION_PLOTS.observations.hasModule(ObservationModule.PlantSurvival),
+              OBSERVATION_PLOTS.observations.usesRecordedPlants,
+              OBSERVATION_PLOTS.observations.isEligibleFor(ObservationCalculation.PlantVariability),
           )
           .from(OBSERVATION_PLOTS)
           .where(OBSERVATION_PLOTS.MONITORING_PLOT_ID.eq(monitoringPlotId))
@@ -674,7 +683,7 @@ class ObservationStore(
         throw PlotAlreadyCompletedException(monitoringPlotId)
       }
 
-      if (plants.isNotEmpty() && observationType != ObservationType.Monitoring) {
+      if (plants.isNotEmpty() && !usesRecordedPlants) {
         throw IllegalArgumentException("Only Monitoring observations may contain recorded plants")
       }
 
@@ -715,11 +724,11 @@ class ObservationStore(
           )
       )
 
-      if (!isAdHoc && observationType == ObservationType.Monitoring) {
-        recordSubstratumDependencies(observationId)
+      if (!isAdHoc) {
+        recordSubstratumDependencies(observationId, hasPlantSurvival)
       }
 
-      if (observationType == ObservationType.Monitoring) {
+      if (usesRecordedPlants) {
         updateSpeciesTotals(
             observationId,
             plantingSite,
@@ -741,7 +750,7 @@ class ObservationStore(
 
       completeObservationIfAllPlotsCompleted(
           observationId,
-          observationType,
+          eligibleForVariability,
           isAdHoc,
           plantingSite.projectId,
       )
@@ -776,7 +785,7 @@ class ObservationStore(
 
     return completeObservationIfAllPlotsCompleted(
         observationId,
-        observation.observationType,
+        observation.isEligibleFor(ObservationCalculation.PlantVariability),
         observation.isAdHoc,
         projectId,
     )
@@ -784,7 +793,7 @@ class ObservationStore(
 
   private fun completeObservationIfAllPlotsCompleted(
       observationId: ObservationId,
-      observationType: ObservationType,
+      eligibleForVariability: Boolean,
       isAdHoc: Boolean,
       projectId: ProjectId?,
   ): Boolean {
@@ -804,11 +813,7 @@ class ObservationStore(
       return false
     }
 
-    if (
-        observationType == ObservationType.Monitoring &&
-            !isAdHoc &&
-            !parentFetcher.isProjectInAccelerator(projectId)
-    ) {
+    if (eligibleForVariability && !isAdHoc && !parentFetcher.isProjectInAccelerator(projectId)) {
       variabilityStore.recordVariability(observationId)
     }
     completeObservation(observationId, isAdHoc)
@@ -1079,7 +1084,7 @@ class ObservationStore(
     requirePermissions { updateObservationQuantities(observationId) }
 
     entityLocker.withLockedObservation(observationId) { observation ->
-      if (observation.observationType != ObservationType.Monitoring) {
+      if (!observation.modules.usesRecordedPlants) {
         throw IllegalArgumentException("Observation type is not Monitoring")
       }
 
@@ -1267,8 +1272,7 @@ class ObservationStore(
   }
 
   private val isAssignedPlantMonitoringObservationCondition =
-      OBSERVATIONS.OBSERVATION_TYPE_ID.eq(ObservationType.Monitoring)
-          .and(OBSERVATIONS.IS_AD_HOC.isFalse)
+      OBSERVATIONS.hasModule(ObservationModule.PlantSurvival).and(OBSERVATIONS.IS_AD_HOC.isFalse)
 
   /**
    * Deletes the observation if no plot has been observed, or sets the observation status to
@@ -1351,7 +1355,7 @@ class ObservationStore(
                 )
             )
             .and(candidateObs.IS_AD_HOC.isFalse)
-            .and(candidateObs.OBSERVATION_TYPE_ID.eq(ObservationType.Monitoring))
+            .and(candidateObs.hasModule(ObservationModule.PlantSurvival))
             .orderBy(
                 // Prefer results from the same observation as the `observationId` if it exists.
                 candidateObs.ID.eq(observationId).desc(),
@@ -1362,9 +1366,19 @@ class ObservationStore(
     )
   }
 
-  private fun recordSubstratumDependencies(observationId: ObservationId) {
-    val observationType = fetchObservationType(observationId)
-    if (observationType != ObservationType.Monitoring) {
+  private fun hasPlantSurvivalModule(observationId: ObservationId): Boolean =
+      dslContext
+          .select(OBSERVATIONS.hasModule(ObservationModule.PlantSurvival))
+          .from(OBSERVATIONS)
+          .where(OBSERVATIONS.ID.eq(observationId))
+          .fetchOne()
+          ?.value1() ?: throw ObservationNotFoundException(observationId)
+
+  private fun recordSubstratumDependencies(
+      observationId: ObservationId,
+      hasPlantSurvival: Boolean = hasPlantSurvivalModule(observationId),
+  ) {
+    if (!hasPlantSurvival) {
       return
     }
 
@@ -1435,7 +1449,10 @@ class ObservationStore(
 
     dslContext.transaction { _ ->
       if (!observation.isAdHoc) {
-        recordSubstratumDependencies(observationId)
+        recordSubstratumDependencies(
+            observationId,
+            ObservationModule.PlantSurvival in observation.modules,
+        )
       }
 
       observationResultsInvalidator.invalidateObservation(observationId)
@@ -1478,12 +1495,6 @@ class ObservationStore(
       dependentObservationIds.forEach { recordSubstratumDependencies(it) }
     }
   }
-
-  private fun fetchObservationType(observationId: ObservationId): ObservationType =
-      dslContext.fetchValue(
-          OBSERVATIONS.OBSERVATION_TYPE_ID,
-          OBSERVATIONS.ID.eq(observationId),
-      ) ?: throw ObservationNotFoundException(observationId)
 
   /**
    * Deletes incomplete plots from an observation. Optionally retains permanent plots that weren't

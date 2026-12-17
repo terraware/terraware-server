@@ -166,7 +166,9 @@ import com.terraformation.backend.tracking.event.ScheduleObservationNotification
 import com.terraformation.backend.tracking.event.ScheduleObservationReminderNotificationEvent
 import com.terraformation.backend.tracking.event.StratumDensityUpdatedEvent
 import com.terraformation.backend.tracking.model.ExistingPlantingSiteModel
+import com.terraformation.backend.tracking.model.ObservationModule
 import com.terraformation.backend.tracking.model.PlantingSiteDepth
+import com.terraformation.backend.tracking.model.modules
 import com.terraformation.backend.util.processToString
 import freemarker.template.Configuration
 import jakarta.inject.Named
@@ -711,7 +713,7 @@ class NotificationService(
 
   @EventListener
   fun on(event: ObservationPlotReplacedEvent) {
-    if (event.observation.observationType != ObservationType.Monitoring) {
+    if (ObservationModule.PlantSurvival !in event.observation.modules) {
       return
     }
 

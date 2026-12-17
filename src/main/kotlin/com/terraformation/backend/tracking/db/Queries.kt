@@ -2,7 +2,6 @@ package com.terraformation.backend.tracking.db
 
 import com.terraformation.backend.db.tracking.MonitoringPlotId
 import com.terraformation.backend.db.tracking.ObservationId
-import com.terraformation.backend.db.tracking.ObservationType
 import com.terraformation.backend.db.tracking.StratumHistoryId
 import com.terraformation.backend.db.tracking.StratumId
 import com.terraformation.backend.db.tracking.SubstratumId
@@ -14,6 +13,7 @@ import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_REQU
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_STRATUM_RESULTS
 import com.terraformation.backend.db.tracking.tables.references.STRATUM_HISTORIES
 import com.terraformation.backend.db.tracking.tables.references.SUBSTRATUM_HISTORIES
+import com.terraformation.backend.tracking.model.ObservationModule
 import org.jooq.Condition
 import org.jooq.Field
 import org.jooq.Record1
@@ -145,7 +145,7 @@ fun observationIdForPlot(
                     .and(SUBSTRATUM_ID.`in`(substrataInSite))
                     .and(SUBSTRATUM_ID.notIn(substrataInCurrentObservation))
                     .and(remainingObservations.COMPLETED_TIME.le(observationCompletedTime))
-                    .and(remainingObservations.OBSERVATION_TYPE_ID.eq(ObservationType.Monitoring))
+                    .and(remainingObservations.hasModule(ObservationModule.PlantSurvival))
             )
             .where(DSL.field(DSL.name("rn")).eq(1))
       }
