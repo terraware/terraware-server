@@ -86,6 +86,15 @@ class AppMessageStore(private val dslContext: DSLContext, private val clock: Clo
     }
   }
 
+  fun delete(id: AppMessageId) {
+    requirePermissions { manageAppMessages() }
+    val deleted =
+        dslContext.deleteFrom(APP_MESSAGES).where(APP_MESSAGES.ID.eq(id)).execute()
+    if (deleted == 0) {
+      throw AppMessageNotFoundException(id)
+    }
+  }
+
   private fun AppMessagesRecord.setContent(content: AppMessageContent) {
     actionTypeId = content.actionType
     actionUrl = content.actionUrl
