@@ -5,6 +5,7 @@ import com.terraformation.backend.api.SuccessResponsePayload
 import com.terraformation.backend.customer.db.MobileAppMessageStore
 import com.terraformation.backend.customer.model.MobileAppMessageModel
 import com.terraformation.backend.customer.model.MobileAppMessageTranslation
+import com.terraformation.backend.db.default_schema.MobileAppMessageActionType
 import com.terraformation.backend.db.default_schema.MobileAppMessageId
 import com.terraformation.backend.db.default_schema.MobilePlatform
 import io.swagger.v3.oas.annotations.Operation
@@ -37,6 +38,7 @@ data class MobileAppMessagePayload(
     val id: MobileAppMessageId,
     val title: String,
     val body: String,
+    val actionType: MobileAppMessageActionType?,
     val actionText: String?,
     val actionUrl: URI?,
     @Schema(description = "If unset, applies to all mobile platforms.")
@@ -55,6 +57,7 @@ data class MobileAppMessagePayload(
       id = message.id,
       title = message.content.title,
       body = message.content.body,
+      actionType = message.content.actionType,
       actionText = message.content.actionText,
       actionUrl = message.content.actionUrl,
       platform = message.content.platform,
