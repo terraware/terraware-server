@@ -17,6 +17,7 @@ import com.terraformation.backend.db.default_schema.FacilityId
 import com.terraformation.backend.db.default_schema.FacilityType
 import com.terraformation.backend.db.default_schema.OrganizationId
 import com.terraformation.backend.db.default_schema.ProjectId
+import com.terraformation.backend.db.default_schema.SpeciesId
 import com.terraformation.backend.db.default_schema.SubLocationId
 import com.terraformation.backend.db.default_schema.UserType
 import com.terraformation.backend.db.default_schema.tables.daos.FacilitiesDao
@@ -62,6 +63,8 @@ import com.terraformation.backend.seedbank.model.AccessionSummaryStatistics
 import com.terraformation.backend.seedbank.model.AccessionUpdateContext
 import com.terraformation.backend.seedbank.model.FinishedVisits
 import com.terraformation.backend.seedbank.model.SeedQuantityModel
+import com.terraformation.backend.seedbank.model.SpeciesStateTimeModel
+import com.terraformation.backend.seedbank.model.SpeciesSummary
 import com.terraformation.backend.seedbank.model.StateTimeCalculator
 import com.terraformation.backend.seedbank.model.StateTimeEvent
 import com.terraformation.backend.seedbank.model.StateTimeStats
@@ -1493,6 +1496,54 @@ class AccessionStore(
     // The query results won't include states with no accessions, but we want to return the full
     // list with counts of 0.
     return AccessionState.entries.associateWith { totals[it] ?: 0 }
+  }
+
+  fun getSpeciesSummary(speciesId: SpeciesId): SpeciesSummary {
+    requirePermissions { readSpecies(speciesId) }
+
+    val stateTimes =
+        with(ACCESSION_STATE_DETAILS) {
+          val accessionCount = DSL.count()
+          val percentile25th = DSL.percentileCont(0.25).withinGroupOrderBy(TOTAL_SECONDS)
+          val percentile50th = DSL.percentileCont(0.50).withinGroupOrderBy(TOTAL_SECONDS)
+          val percentile75th = DSL.percentileCont(0.75).withinGroupOrderBy(TOTAL_SECONDS)
+
+          dslContext
+              .select(
+                  ACCESSION_STATE_ID,
+                  accessionCount,
+                  percentile25th,
+                  percentile50th,
+                  percentile75th,
+              )
+              .from(ACCESSION_STATE_DETAILS)
+              .join(ACCESSIONS)
+              .on(ACCESSIONS.ID.eq(ACCESSION_ID))
+              .where(ACCESSIONS.SPECIES_ID.eq(speciesId))
+              .and(ACCESSIONS.facilities.ORGANIZATION_ID.eq(ACCESSIONS.species.ORGANIZATION_ID))
+              .and(ACCESSIONS.STATE_ID.gt(ACCESSION_STATE_ID))
+              .and(VISITS.gt(0))
+              .and(LOWER_BOUND_VISITS.eq(0))
+              .groupBy(ACCESSION_STATE_ID)
+              .fetch()
+              .associate { row ->
+                row[ACCESSION_STATE_ID]!! to
+                    SpeciesStateTimeModel.of(
+                        accessionCount = row[accessionCount]!!,
+                        medianSeconds = row[percentile50th]?.toDouble(),
+                        typicalMaxSeconds = row[percentile75th]?.toDouble(),
+                        typicalMinSeconds = row[percentile25th]?.toDouble(),
+                    )
+              }
+        }
+
+    return SpeciesSummary(
+        speciesId = speciesId,
+        timeInState =
+            AccessionState.activeValues.associateWith {
+              stateTimes[it] ?: SpeciesStateTimeModel.of()
+            },
+    )
   }
 
   fun getSummaryStatistics(facilityId: FacilityId): AccessionSummaryStatistics {

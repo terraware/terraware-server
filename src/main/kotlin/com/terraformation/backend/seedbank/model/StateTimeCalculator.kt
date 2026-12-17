@@ -86,10 +86,9 @@ data class StateTimeStats(
 object StateTimeCalculator {
   val MIN_VISIT_DURATION: Duration = Duration.ofMinutes(15)
 
-  fun roundDays(duration: Duration): Int {
-    val days = duration.toMillis() / 86_400_000.0
-    return if (days < 1) 0 else floor(days + 0.5).toInt()
-  }
+  fun roundDays(duration: Duration): Int = roundDays(duration.toMillis() / 86_400_000.0)
+
+  fun roundDays(days: Double): Int = if (days < 1) 0 else floor(days + 0.5).toInt()
 
   private val lowerBoundInitialStates =
       setOf(AccessionState.Processing, AccessionState.Drying, AccessionState.InStorage)
