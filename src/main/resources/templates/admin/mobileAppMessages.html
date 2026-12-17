@@ -58,7 +58,7 @@
             <select name="organizationIds" multiple>
                 <option th:each="organization : ${organizations}" th:text="${organization.name}"
                         th:value="${organization.id.value}"
-                        th:selected="${content.organizationIds.contains(organization.id)}"></option>
+                        th:selected="${#sets.contains(content.organizationIds, organization.id)}"></option>
             </select>
         </label></p>
         <p><label><input type="checkbox" name="isActive" value="true" th:checked="${content.isActive}"/> Active</label></p>
