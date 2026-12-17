@@ -106,6 +106,7 @@ import com.terraformation.backend.tracking.model.MonitoringPlotModel
 import com.terraformation.backend.tracking.model.NewPlantingSiteModel
 import com.terraformation.backend.tracking.model.NewStratumModel
 import com.terraformation.backend.tracking.model.NewSubstratumModel
+import com.terraformation.backend.tracking.model.ObservationModule
 import com.terraformation.backend.tracking.model.ObservationStratumVariabilityModel
 import com.terraformation.backend.tracking.model.PermanentPlotPlacementRequest
 import com.terraformation.backend.tracking.model.PlantingSiteDepth
@@ -2398,7 +2399,7 @@ class PlantingSiteStore(
               .join(OBSERVATION_PLOTS)
               .on(OBSERVATION_PLOTS.OBSERVATION_ID.eq(OBSERVATIONS.ID))
               .where(OBSERVATIONS.IS_AD_HOC.isFalse)
-              .and(OBSERVATIONS.OBSERVATION_TYPE_ID.eq(ObservationType.Monitoring))
+              .and(OBSERVATIONS.hasModule(ObservationModule.PlantSurvival))
               .and(OBSERVATIONS.COMPLETED_TIME.isNotNull)
               .and(OBSERVATION_PLOTS.STATUS_ID.eq(ObservationPlotStatus.Completed))
               .and(observationPlotCondition)

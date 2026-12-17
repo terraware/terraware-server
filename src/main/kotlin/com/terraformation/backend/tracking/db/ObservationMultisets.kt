@@ -8,7 +8,6 @@ import com.terraformation.backend.db.forMultiset
 import com.terraformation.backend.db.tracking.MonitoringPlotId
 import com.terraformation.backend.db.tracking.ObservationId
 import com.terraformation.backend.db.tracking.ObservationPlotStatus
-import com.terraformation.backend.db.tracking.ObservationType
 import com.terraformation.backend.db.tracking.PlantingSiteIdConverter
 import com.terraformation.backend.db.tracking.RecordedSpeciesCertainty
 import com.terraformation.backend.db.tracking.StratumIdConverter
@@ -32,6 +31,7 @@ import com.terraformation.backend.db.tracking.tables.references.STRATUM_HISTORIE
 import com.terraformation.backend.db.tracking.tables.references.STRATUM_T0_TEMP_DENSITIES
 import com.terraformation.backend.db.tracking.tables.references.SUBSTRATA
 import com.terraformation.backend.db.tracking.tables.references.SUBSTRATUM_HISTORIES
+import com.terraformation.backend.tracking.model.ObservationModule
 import com.terraformation.backend.tracking.model.ObservationMonitoringPlotMediaModel
 import com.terraformation.backend.tracking.model.ObservationSpeciesResultsModel
 import com.terraformation.backend.tracking.model.ObservedPlotCoordinatesModel
@@ -135,11 +135,7 @@ internal fun plotHasCompletedObservations(
                             .and(OBSERVATION_PLOTS.COMPLETED_TIME.isNotNull)
                     )
                     .and(OBSERVATION_PLOTS.COMPLETED_TIME.le(OBSERVATIONS.COMPLETED_TIME))
-                    .and(
-                        OBSERVATION_PLOTS.observations.OBSERVATION_TYPE_ID.eq(
-                            ObservationType.Monitoring
-                        )
-                    )
+                    .and(OBSERVATION_PLOTS.observations.hasModule(ObservationModule.PlantSurvival))
                     .orderBy(
                         OBSERVATION_PLOTS.COMPLETED_TIME.desc(),
                         OBSERVATION_PLOTS.OBSERVATION_ID.desc(),
@@ -173,8 +169,7 @@ internal fun observationSpeciesTotalsMultiset(
     scopeCondition: Condition,
 ): Field<List<ObservationSpeciesResultsModel>> {
   return DSL.`when`(
-          OBSERVATIONS.OBSERVATION_TYPE_ID.eq(ObservationType.BiomassMeasurements)
-              .and(OBSERVATIONS.IS_AD_HOC.isFalse),
+          OBSERVATIONS.useBiomassSpeciesTotals,
           DSL.multiset(biomassSpeciesTotalsQuery(totals, OBSERVATIONS.ID, scopeCondition)),
       )
       .otherwise(DSL.multiset(query))

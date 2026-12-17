@@ -4,7 +4,6 @@ import com.terraformation.backend.db.asNonNullable
 import com.terraformation.backend.db.tracking.MonitoringPlotId
 import com.terraformation.backend.db.tracking.ObservationId
 import com.terraformation.backend.db.tracking.ObservationPlotStatus
-import com.terraformation.backend.db.tracking.ObservationType
 import com.terraformation.backend.db.tracking.PlantingSiteId
 import com.terraformation.backend.db.tracking.StratumId
 import com.terraformation.backend.db.tracking.tables.references.MONITORING_PLOT_HISTORIES
@@ -20,6 +19,8 @@ import com.terraformation.backend.db.tracking.tables.references.SUBSTRATUM_HISTO
 import com.terraformation.backend.tracking.event.SurvivalRateIncludesTempPlotsChangedEvent
 import com.terraformation.backend.tracking.event.T0PlotDataAssignedEvent
 import com.terraformation.backend.tracking.event.T0StratumDataAssignedEvent
+import com.terraformation.backend.tracking.model.ObservationCalculation
+import com.terraformation.backend.tracking.model.ObservationModule
 import jakarta.inject.Named
 import org.jooq.Condition
 import org.jooq.DSLContext
@@ -88,7 +89,7 @@ class ObservationResultsInvalidator(private val dslContext: DSLContext) {
   fun on(event: T0PlotDataAssignedEvent) {
     invalidate(
         OBSERVATION_PLOTS.MONITORING_PLOT_ID.eq(event.monitoringPlotId)
-            .and(OBSERVATIONS.OBSERVATION_TYPE_ID.eq(ObservationType.Monitoring))
+            .and(OBSERVATIONS.isEligibleFor(ObservationCalculation.SurvivalRate))
     )
   }
 
@@ -96,7 +97,7 @@ class ObservationResultsInvalidator(private val dslContext: DSLContext) {
   fun on(event: T0StratumDataAssignedEvent) {
     invalidate(
         stratumPlotsCondition(event.stratumId)
-            .and(OBSERVATIONS.OBSERVATION_TYPE_ID.eq(ObservationType.Monitoring))
+            .and(OBSERVATIONS.isEligibleFor(ObservationCalculation.SurvivalRate))
     )
   }
 
@@ -104,7 +105,7 @@ class ObservationResultsInvalidator(private val dslContext: DSLContext) {
   fun on(event: SurvivalRateIncludesTempPlotsChangedEvent) {
     invalidate(
         OBSERVATIONS.PLANTING_SITE_ID.eq(event.plantingSiteId)
-            .and(OBSERVATIONS.OBSERVATION_TYPE_ID.eq(ObservationType.Monitoring))
+            .and(OBSERVATIONS.isEligibleFor(ObservationCalculation.SurvivalRate))
     )
   }
 
@@ -195,10 +196,10 @@ class ObservationResultsInvalidator(private val dslContext: DSLContext) {
     flagSubstratumResults(nonAdHocCondition)
     flagStratumResults(nonAdHocCondition)
     flagSiteResults(
-        nonAdHocCondition.and(OBSERVATIONS.OBSERVATION_TYPE_ID.ne(ObservationType.BaselineSurvey))
+        nonAdHocCondition.and(OBSERVATIONS.isEligibleFor(ObservationCalculation.SiteResults))
     )
     flagDependentObservations(
-        nonAdHocCondition.and(OBSERVATIONS.OBSERVATION_TYPE_ID.eq(ObservationType.Monitoring))
+        nonAdHocCondition.and(OBSERVATIONS.hasModule(ObservationModule.PlantSurvival))
     )
   }
 
@@ -393,7 +394,7 @@ class ObservationResultsInvalidator(private val dslContext: DSLContext) {
               .where(
                   OBSERVATION_DEPENDENT_SUBSTRATA.DEPENDS_ON_OBSERVATION_ID.`in`(dependencySources)
               )
-              .and(OBSERVATIONS.OBSERVATION_TYPE_ID.eq(ObservationType.Monitoring))
+              .and(OBSERVATIONS.hasModule(ObservationModule.PlantSurvival))
               .fetchSet(OBSERVATION_DEPENDENT_SUBSTRATA.OBSERVATION_ID.asNonNullable())
               .minus(changedObservationIds)
               .minus(dependentObservationIds)

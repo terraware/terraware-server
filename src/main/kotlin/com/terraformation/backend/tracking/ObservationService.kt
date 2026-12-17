@@ -85,12 +85,15 @@ import com.terraformation.backend.tracking.model.MONITORING_PLOT_SIZE_INT
 import com.terraformation.backend.tracking.model.NewBiomassDetailsModel
 import com.terraformation.backend.tracking.model.NewObservationModel
 import com.terraformation.backend.tracking.model.NotificationCriteria
+import com.terraformation.backend.tracking.model.ObservationModule
 import com.terraformation.backend.tracking.model.PlantingSiteDepth
 import com.terraformation.backend.tracking.model.ReplacementDuration
 import com.terraformation.backend.tracking.model.ReplacementPreview
 import com.terraformation.backend.tracking.model.ReplacementResult
 import com.terraformation.backend.tracking.model.StratumFullException
 import com.terraformation.backend.tracking.model.StratumPlotAllocator
+import com.terraformation.backend.tracking.model.modules
+import com.terraformation.backend.tracking.model.usesRecordedPlants
 import jakarta.inject.Named
 import java.io.InputStream
 import java.time.Instant
@@ -709,12 +712,12 @@ class ObservationService(
     }
 
     entityLocker.withLockedObservation(observationId) { observation ->
+      val modules = observation.modules
       @Suppress("DEPRECATION")
-      when (observation.observationType) {
-        ObservationType.BaselineSurvey,
-        ObservationType.BiomassMeasurements ->
+      when {
+        ObservationModule.TreeMeasurements in modules ->
             biomassStore.mergeOtherSpecies(observationId, otherSpeciesName, speciesId)
-        ObservationType.Monitoring ->
+        modules.usesRecordedPlants ->
             observationStore.mergeOtherSpeciesForMonitoring(
                 observationId,
                 observation.plantingSiteId,
@@ -1148,7 +1151,7 @@ class ObservationService(
         throw ObservationNotStartedException(observationId)
       }
 
-      validateObservationData(observation.observationType, biomassDetails, plants)
+      validateObservationData(observation.modules, biomassDetails, plants)
 
       val plotStatus =
           dslContext.fetchValue(
@@ -1205,7 +1208,7 @@ class ObservationService(
       throw PlantingSiteNotDetailedException(plantingSiteId)
     }
 
-    validateObservationData(observationType, biomassDetails, plants)
+    validateObservationData(observationType.modules, biomassDetails, plants)
 
     val effectiveTimeZone = parentFetcher.getEffectiveTimeZone(plantingSiteId)
     val date = LocalDate.ofInstant(observedTime, effectiveTimeZone)
@@ -1248,29 +1251,22 @@ class ObservationService(
   }
 
   private fun validateObservationData(
-      observationType: ObservationType,
+      modules: Set<ObservationModule>,
       biomassDetails: NewBiomassDetailsModel?,
       plants: Collection<RecordedPlantsRow>?,
   ) {
-    if (!plants.isNullOrEmpty() && observationType != ObservationType.Monitoring) {
+    if (!plants.isNullOrEmpty() && !modules.usesRecordedPlants) {
       throw IllegalArgumentException("Only Monitoring observations may contain recorded plants")
     }
 
-    when (observationType) {
-      ObservationType.BaselineSurvey,
-      ObservationType.BiomassMeasurements -> {
-        if (biomassDetails == null) {
-          throw IllegalArgumentException("Biomass observations must contain biomass details")
-        }
-      }
-      ObservationType.Monitoring -> {
-        if (biomassDetails != null) {
-          throw IllegalArgumentException("Monitoring observations must not contain biomass details")
-        }
-        if (plants == null) {
-          throw IllegalArgumentException("Monitoring observations must contain plants")
-        }
-      }
+    if (ObservationModule.TreeMeasurements in modules) {
+      requireNotNull(biomassDetails) { "Biomass observations must contain biomass details" }
+    } else {
+      require(biomassDetails == null) { "Monitoring observations must not contain biomass details" }
+    }
+
+    if (modules.usesRecordedPlants) {
+      requireNotNull(plants) { "Monitoring observations must contain plants" }
     }
   }
 

@@ -10,7 +10,6 @@ import com.terraformation.backend.db.emptyMultiset
 import com.terraformation.backend.db.tracking.ObservationId
 import com.terraformation.backend.db.tracking.ObservationPlotStatus
 import com.terraformation.backend.db.tracking.ObservationState
-import com.terraformation.backend.db.tracking.ObservationType
 import com.terraformation.backend.db.tracking.PlantingSiteHistoryId
 import com.terraformation.backend.db.tracking.PlantingSiteId
 import com.terraformation.backend.db.tracking.RecordedSpeciesCertainty
@@ -36,7 +35,9 @@ import com.terraformation.backend.db.tracking.tables.references.STRATUM_T0_TEMP_
 import com.terraformation.backend.db.tracking.tables.references.SUBSTRATA
 import com.terraformation.backend.db.tracking.tables.references.SUBSTRATUM_HISTORIES
 import com.terraformation.backend.tracking.model.BiomassStatsModel
+import com.terraformation.backend.tracking.model.ObservationCalculation
 import com.terraformation.backend.tracking.model.ObservationIncludedPlotModel
+import com.terraformation.backend.tracking.model.ObservationModule
 import com.terraformation.backend.tracking.model.ObservationMonitoringPlotResultsModel
 import com.terraformation.backend.tracking.model.ObservationResultsDepth
 import com.terraformation.backend.tracking.model.ObservationResultsModel
@@ -70,14 +71,10 @@ import org.locationtech.jts.geom.Polygon
 @Named
 class ObservationResultsStoreV2(private val dslContext: DSLContext) {
   private val scheduledBiomassField =
-      DSL.field(
-              OBSERVATIONS.OBSERVATION_TYPE_ID.eq(ObservationType.BiomassMeasurements)
-                  .and(OBSERVATIONS.IS_AD_HOC.isFalse)
-          )
-          .`as`("scheduled_biomass")
-
-  private val biomassObservationTypes =
-      setOf(ObservationType.BiomassMeasurements, ObservationType.BaselineSurvey)
+      DSL.field(OBSERVATIONS.useBiomassSpeciesTotals).`as`("scheduled_biomass")
+  private val biomassStatsField =
+      DSL.field(OBSERVATIONS.isEligibleFor(ObservationCalculation.BiomassStats))
+          .`as`("biomass_stats_eligible")
 
   /**
    * The planting site history whose map an observation's plots are reported against. Upcoming
@@ -355,7 +352,7 @@ class ObservationResultsStoreV2(private val dslContext: DSLContext) {
                     observationPlotCoordinatesMultiset,
                     observationMediaMultiset,
                     recordedPlantsField,
-                    OBSERVATIONS.OBSERVATION_TYPE_ID,
+                    biomassStatsField,
                     OBSERVATION_PLOT_RESULTS.MAX_TREE_DBH_CM,
                     OBSERVATION_PLOT_RESULTS.MAX_TREE_HEIGHT_M,
                     OBSERVATION_PLOT_RESULTS.MEAN_TREE_DBH_CM,
@@ -448,7 +445,7 @@ class ObservationResultsStoreV2(private val dslContext: DSLContext) {
             ObservationMonitoringPlotResultsModel(
                 biomassDetails = biomassDetails,
                 biomassStats =
-                    if (record[OBSERVATIONS.OBSERVATION_TYPE_ID] in biomassObservationTypes) {
+                    if (record[biomassStatsField] == true) {
                       BiomassStatsModel(
                           maxTreeDbhCm = record[OBSERVATION_PLOT_RESULTS.MAX_TREE_DBH_CM],
                           maxTreeHeightM = record[OBSERVATION_PLOT_RESULTS.MAX_TREE_HEIGHT_M],
@@ -760,7 +757,7 @@ class ObservationResultsStoreV2(private val dslContext: DSLContext) {
                     STRATUM_HISTORIES.plantingSiteHistories.plantingSites
                         .SURVIVAL_RATE_INCLUDES_TEMP_PLOTS,
                     OBSERVATIONS.IS_AD_HOC,
-                    OBSERVATIONS.OBSERVATION_TYPE_ID,
+                    biomassStatsField,
                     OBSERVATION_STRATUM_RESULTS.MAX_TREE_DBH_CM,
                     OBSERVATION_STRATUM_RESULTS.MAX_TREE_HEIGHT_M,
                     OBSERVATION_STRATUM_RESULTS.MEAN_HERBACEOUS_COVER_PERCENT,
@@ -870,8 +867,7 @@ class ObservationResultsStoreV2(private val dslContext: DSLContext) {
                 areaHa = areaHa,
                 biomassStats =
                     if (
-                        record[OBSERVATIONS.OBSERVATION_TYPE_ID] in biomassObservationTypes &&
-                            record[OBSERVATIONS.IS_AD_HOC] == false
+                        record[biomassStatsField] == true && record[OBSERVATIONS.IS_AD_HOC] == false
                     ) {
                       BiomassStatsModel(
                           maxTreeDbhCm = record[OBSERVATION_STRATUM_RESULTS.MAX_TREE_DBH_CM],
@@ -1247,7 +1243,7 @@ class ObservationResultsStoreV2(private val dslContext: DSLContext) {
             .join(observations)
             .on(observations.ID.eq(results.OBSERVATION_ID))
             .where(results.SUBSTRATUM_ID.eq(SUBSTRATA.ID))
-            .and(observations.OBSERVATION_TYPE_ID.eq(ObservationType.Monitoring))
+            .and(observations.hasModule(ObservationModule.PlantSurvival))
             .and(observations.COMPLETED_TIME.isNotNull)
             .and(observations.IS_AD_HOC.isFalse)
             .and(
@@ -1273,7 +1269,7 @@ class ObservationResultsStoreV2(private val dslContext: DSLContext) {
             .join(observations)
             .on(observations.ID.eq(results.OBSERVATION_ID))
             .where(results.STRATUM_ID.eq(STRATA.ID))
-            .and(observations.OBSERVATION_TYPE_ID.eq(ObservationType.Monitoring))
+            .and(observations.hasModule(ObservationModule.PlantSurvival))
             .and(observations.COMPLETED_TIME.isNotNull)
             .and(observations.IS_AD_HOC.isFalse)
             .and(
@@ -1305,7 +1301,7 @@ class ObservationResultsStoreV2(private val dslContext: DSLContext) {
             .join(observations)
             .on(observations.ID.eq(results.OBSERVATION_ID))
             .where(results.PLANTING_SITE_ID.eq(PLANTING_SITES.ID))
-            .and(observations.OBSERVATION_TYPE_ID.eq(ObservationType.Monitoring))
+            .and(observations.hasModule(ObservationModule.PlantSurvival))
             .and(observations.COMPLETED_TIME.isNotNull)
             .and(observations.IS_AD_HOC.isFalse)
             .and(anyPlotCompletedCondition(results.OBSERVATION_ID, DSL.trueCondition()))
