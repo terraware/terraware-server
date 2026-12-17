@@ -41,13 +41,21 @@ class AppMessageStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     val createdTime = clock.instant()
     clock.instant = createdTime.plusSeconds(3600)
     val content =
-        AppMessageContent(title = "Welcome", body = "Welcome back.", isActive = true)
+        AppMessageContent(
+            title = "Welcome",
+            body = "Welcome back.",
+            actionType = AppMessageActionType.UpdateApp,
+            actionText = "Update now",
+            isActive = true,
+        )
 
     store.update(id, content)
 
     assertEquals(AppMessageModel(id, content, createdTime), store.fetchOne(id))
     assertTableEquals(
         AppMessagesRecord(
+            actionText = "Update now",
+            actionTypeId = AppMessageActionType.UpdateApp,
             body = content.body,
             createdBy = inserted.userId,
             createdTime = createdTime,
