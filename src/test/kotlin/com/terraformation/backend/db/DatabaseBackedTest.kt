@@ -2322,21 +2322,31 @@ abstract class DatabaseBackedTest {
   }
 
   fun insertAccessionStateDetails(accessionId: AccessionId = inserted.accessionId) {
-    val asOfTime = clock.instant()
+    AccessionState.activeValues.forEach { state ->
+      insertAccessionStateDetails(accessionId = accessionId, state = state)
+    }
+  }
+
+  fun insertAccessionStateDetails(
+      accessionId: AccessionId = inserted.accessionId,
+      lowerBoundSeconds: Long = 0,
+      lowerBoundVisits: Int = 0,
+      state: AccessionState,
+      totalSeconds: Long = 0,
+      visits: Int = 0,
+  ) {
     with(ACCESSION_STATE_DETAILS) {
-      AccessionState.activeValues.forEach { state ->
-        dslContext
-            .insertInto(this)
-            .set(ACCESSION_ID, accessionId)
-            .set(ACCESSION_STATE_ID, state)
-            .set(CURRENT_VISIT_LOWER_BOUND, false)
-            .set(LOWER_BOUND_SECONDS, 0L)
-            .set(LOWER_BOUND_VISITS, 0)
-            .set(TIME_IN_STATE_AS_OF, asOfTime)
-            .set(TOTAL_SECONDS, 0L)
-            .set(VISITS, 0)
-            .execute()
-      }
+      dslContext
+          .insertInto(this)
+          .set(ACCESSION_ID, accessionId)
+          .set(ACCESSION_STATE_ID, state)
+          .set(CURRENT_VISIT_LOWER_BOUND, false)
+          .set(LOWER_BOUND_SECONDS, lowerBoundSeconds)
+          .set(LOWER_BOUND_VISITS, lowerBoundVisits)
+          .set(TIME_IN_STATE_AS_OF, clock.instant())
+          .set(TOTAL_SECONDS, totalSeconds)
+          .set(VISITS, visits)
+          .execute()
     }
   }
 
