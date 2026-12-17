@@ -98,6 +98,18 @@ class AdminAppMessagesController(
     }
   }
 
+  @PostMapping("/{id}/delete")
+  fun delete(@PathVariable id: AppMessageId, redirectAttributes: RedirectAttributes): String {
+    try {
+      store.delete(id)
+      redirectAttributes.successMessage = "Mobile app message deleted."
+    } catch (e: Exception) {
+      log.error("Failed to delete mobile app message $id", e)
+      redirectAttributes.failureMessage = "Delete failed: ${e.message}"
+    }
+    return "redirect:/admin/appMessages"
+  }
+
   private fun parseContent(form: MultiValueMap<String, String>): AppMessageContent {
     fun value(name: String) = form.getFirst(name)?.trim()?.takeIf { it.isNotEmpty() }
 

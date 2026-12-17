@@ -7,6 +7,7 @@ import com.terraformation.backend.customer.model.AppMessagePlatformTarget
 import com.terraformation.backend.customer.model.AppMessageTranslation
 import com.terraformation.backend.customer.model.TerrawareUser
 import com.terraformation.backend.db.DatabaseTest
+import com.terraformation.backend.db.MobileAppMessageNotFoundException
 import com.terraformation.backend.db.default_schema.AppMessageActionType
 import com.terraformation.backend.db.default_schema.AppPlatform
 import com.terraformation.backend.db.default_schema.GlobalRole
@@ -78,6 +79,20 @@ class AppMessageStoreTest : DatabaseTest(), RunsAsDatabaseUser {
         )
     )
     assertTableEmpty(APP_MESSAGE_TRANSLATIONS)
+  }
+
+  @Test
+  fun `deletes only the selected message and its related records`() {
+    val keepId = insertMobileAppMessage()
+    val organizationId = insertOrganization()
+    val deleteId = insertMobileAppMessage(organizationId = organizationId, locale = Locale.FRENCH)
+
+    store.delete(deleteId)
+
+    assertThrows<MobileAppMessageNotFoundException> { store.fetchOne(deleteId) }
+    assertEquals(listOf(keepId), store.findAll().map { it.id })
+    assertTableEmpty(MOBILE_APP_MESSAGE_ORGANIZATIONS)
+    assertTableEmpty(MOBILE_APP_MESSAGE_TRANSLATIONS)
   }
 
   @Test
