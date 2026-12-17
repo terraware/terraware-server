@@ -1,3 +1,5 @@
+beedf2cc Expose seed bank species state times in the API (#5654)
+eee1edc1 Summarize accession time in state by species (#5653)
 6ad2bfc2 Require target planning method in report config requests (#5647)
 17f62c9f SW-9509 Add password policies setup to docs (#5646)
 0279959c Update Keycloak instructions for 26.8 admin console (#5645)
