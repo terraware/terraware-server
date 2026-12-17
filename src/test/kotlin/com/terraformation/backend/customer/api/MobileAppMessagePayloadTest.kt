@@ -28,8 +28,8 @@ class MobileAppMessagePayloadTest {
         )
     val json = jacksonObjectMapper().valueToTree<JsonNode>(MobileAppMessagePayload(message))
 
-    assertEquals("Update App", json.get("actionType").asText(), "Action type")
-    assertEquals("Update now", json.get("actionText").asText(), "Action text")
+    assertEquals("Update App", json.get("actionType").stringValue(), "Action type")
+    assertEquals("Update now", json.get("actionText").stringValue(), "Action text")
     assertTrue(json.get("actionUrl").isNull, "Action URL")
   }
 }
