@@ -2,6 +2,7 @@ package com.terraformation.backend.auth
 
 import com.terraformation.backend.VERSION
 import com.terraformation.backend.config.TerrawareServerConfig
+import com.terraformation.backend.customer.UserSecurityService
 import com.terraformation.backend.customer.db.UserStore
 import com.terraformation.backend.customer.model.DeviceManagerUser
 import com.terraformation.backend.customer.model.IndividualUser
@@ -12,17 +13,22 @@ import org.springframework.context.annotation.Configuration
 import org.springframework.http.HttpMethod
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
+import org.springframework.security.config.ObjectPostProcessor
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity
 import org.springframework.security.config.annotation.web.invoke
 import org.springframework.security.config.http.SessionCreationPolicy
 import org.springframework.security.core.context.SecurityContextHolder
+import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken
 import org.springframework.security.oauth2.client.oidc.web.logout.OidcClientInitiatedLogoutSuccessHandler
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository
+import org.springframework.security.oauth2.client.web.OAuth2LoginAuthenticationFilter
+import org.springframework.security.oauth2.core.oidc.user.OidcUser
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter
 import org.springframework.security.web.SecurityFilterChain
 import org.springframework.security.web.authentication.HttpStatusEntryPoint
 import org.springframework.security.web.authentication.SavedRequestAwareAuthenticationSuccessHandler
+import org.springframework.security.web.authentication.SimpleUrlAuthenticationFailureHandler
 import org.springframework.security.web.authentication.SimpleUrlAuthenticationSuccessHandler
 import org.springframework.security.web.context.SecurityContextHolderFilter
 import org.springframework.security.web.header.writers.StaticHeadersWriter
@@ -69,6 +75,7 @@ class SecurityConfig(
   fun securityFilter(
       http: HttpSecurity,
       clientRegistrationRepository: ClientRegistrationRepository,
+      userSecurityService: UserSecurityService,
   ): SecurityFilterChain {
     val savedRequestCache = HttpSessionRequestCache()
     savedRequestCache.setRequestMatcher(
@@ -82,14 +89,42 @@ class SecurityConfig(
 
     val loginSuccess = SavedRequestAwareAuthenticationSuccessHandler()
     loginSuccess.setRequestCache(savedRequestCache)
+    val loginFailure = SimpleUrlAuthenticationFailureHandler("/login?error")
 
     val reauthenticationSuccess =
         object : SimpleUrlAuthenticationSuccessHandler() {
           override fun determineTargetUrl(
               request: HttpServletRequest,
               response: HttpServletResponse,
-          ): String = checkNotNull(ReauthenticationRequestRepository.getReturnTo(request))
+          ): String = ReauthenticationRequestRepository.getReturnTo(request)!!
         }
+
+    // The success handler runs after Spring saves the authorized client and replaces the session's
+    // authentication. Check the account while converting the verified OIDC result, before either.
+    http.oauth2Login { login ->
+      login.withObjectPostProcessor(
+          object : ObjectPostProcessor<OAuth2LoginAuthenticationFilter> {
+            override fun <O : OAuth2LoginAuthenticationFilter> postProcess(filter: O): O {
+              filter.setAuthenticationResultConverter { result ->
+                val principal = result.principal!!
+                val current =
+                    SecurityContextHolder.getContext().authentication?.principal as? OidcUser
+                ReauthenticationRequestRepository.checkAccount(
+                    result.authorizationExchange.authorizationRequest,
+                    current?.subject,
+                    (principal as? OidcUser)?.subject,
+                )
+                OAuth2AuthenticationToken(
+                    principal,
+                    result.authorities,
+                    result.clientRegistration.registrationId,
+                )
+              }
+              return filter
+            }
+          }
+      )
+    }
 
     http {
       cors {}
@@ -162,7 +197,9 @@ class SecurityConfig(
               CustomOAuth2AuthorizationRequestResolver(
                   clientRegistrationRepository,
                   "/api/oauth2/authorization",
-              )
+              ) { authId, authenticatedAt ->
+                userSecurityService.getSecurity(authenticatedAt, userStore.fetchByAuthId(authId))
+              }
           authorizationRequestRepository = ReauthenticationRequestRepository()
         }
         redirectionEndpoint { baseUri = "/api/oauth2/code/*" }
@@ -174,6 +211,14 @@ class SecurityConfig(
             reauthenticationSuccess.onAuthenticationSuccess(request, response, authentication)
           } else {
             loginSuccess.onAuthenticationSuccess(request, response, authentication)
+          }
+        }
+        authenticationFailureHandler = { request, response, exception ->
+          val returnTo = ReauthenticationRequestRepository.getReturnTo(request)
+          if (returnTo != null) {
+            response.sendRedirect(returnTo)
+          } else {
+            loginFailure.onAuthenticationFailure(request, response, exception)
           }
         }
       }

@@ -1,5 +1,7 @@
 package com.terraformation.backend.auth
 
+import com.terraformation.backend.customer.Authenticator
+import com.terraformation.backend.customer.UserSecurity
 import io.mockk.every
 import io.mockk.mockk
 import jakarta.servlet.http.HttpServletRequest
@@ -12,6 +14,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
@@ -22,6 +25,8 @@ import org.springframework.security.oauth2.client.authentication.OAuth2Authentic
 import org.springframework.security.oauth2.client.registration.ClientRegistration
 import org.springframework.security.oauth2.client.registration.InMemoryClientRegistrationRepository
 import org.springframework.security.oauth2.core.AuthorizationGrantType
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException
+import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest
 import org.springframework.security.oauth2.core.oidc.OidcIdToken
 import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser
 import org.springframework.web.util.UriComponentsBuilder
@@ -36,11 +41,21 @@ class CustomOAuth2AuthorizationRequestResolverTest {
           .tokenUri("https://example.org/token")
           .scope("openid")
           .build()
+  private var security =
+      UserSecurity(
+          authenticators = emptyList(),
+          canChangePassword = false,
+          canManageTwoFactor = true,
+          hasRecoveryCodes = false,
+          reauthenticationRequired = false,
+      )
   private val resolver =
       CustomOAuth2AuthorizationRequestResolver(
           InMemoryClientRegistrationRepository(client),
           "/api/oauth2/authorization",
-      )
+      ) { _, _ ->
+        security
+      }
 
   @Test
   fun `only a matching callback for a forced login is marked as reauthentication`() {
@@ -48,28 +63,15 @@ class CustomOAuth2AuthorizationRequestResolverTest {
     request.setParameter("returnTo", "/settings/security?tab=passkeys&filter=a%2Bb#details")
 
     val email = "user+security@example.com"
-    val idToken =
-        OidcIdToken(
-            "token",
-            Instant.EPOCH,
-            Instant.EPOCH.plusSeconds(60),
-            mapOf("sub" to "user", "email" to email),
-        )
-    val user = DefaultOidcUser(emptyList(), idToken)
-    val context = SecurityContextHolder.getContext()
-    val previousAuthentication = context.authentication
-    context.authentication = OAuth2AuthenticationToken(user, user.authorities, "keycloak")
 
-    val normal = resolver.resolve(request)!!
+    val normal = resolveAsUser(request, email)!!
     assertNull(normal.additionalParameters["max_age"], "Normal login max_age")
     assertNull(normal.additionalParameters["login_hint"], "Normal login hint")
 
     request.setParameter("reauthenticate", "true")
-    val forced = resolver.resolve(request)!!
+    val forced = resolveAsUser(request, email)!!
     assertEquals(0, forced.additionalParameters["max_age"], "Forced login max_age")
     assertEquals(email, forced.additionalParameters["login_hint"], "Forced login hint")
-
-    context.authentication = previousAuthentication
 
     val hintParam =
         UriComponentsBuilder.fromUriString(forced.authorizationRequestUri)
@@ -77,6 +79,80 @@ class CustomOAuth2AuthorizationRequestResolverTest {
             .queryParams
             .getFirst("login_hint")
     assertEquals(email, hintParam?.let { URLDecoder.decode(it, UTF_8) }, "Redirect login hint")
+  }
+
+  @Test
+  fun `recent login skips forced authentication but still binds setup to the initiating account`() {
+    val request = MockHttpServletRequest("GET", "/api/oauth2/authorization/keycloak")
+    request.setParameter("operation", "configureTotp")
+    val setup = resolveAsUser(request)!!
+    assertEquals("CONFIGURE_TOTP", setup.additionalParameters["kc_action"], "Authenticator setup")
+    assertNull(setup.additionalParameters["max_age"], "Recent login max_age")
+
+    val repository = ReauthenticationRequestRepository()
+    val response = MockHttpServletResponse()
+    repository.saveAuthorizationRequest(setup, request, response)
+    val callback = MockHttpServletRequest("GET", "/api/oauth2/code/keycloak")
+    callback.setSession(request.session)
+    callback.setParameter("state", "unrelated")
+    assertNull(repository.removeAuthorizationRequest(callback, response), "Unmatched state")
+
+    callback.setParameter("state", setup.state!!)
+    val saved = repository.removeAuthorizationRequest(callback, response)!!
+    assertEquals(
+        ReauthenticationRequestRepository.DEFAULT_RETURN_TO,
+        ReauthenticationRequestRepository.getReturnTo(callback),
+        "Default destination after setup",
+    )
+    ReauthenticationRequestRepository.checkAccount(saved, "user", "user")
+    assertThrows<OAuth2AuthenticationException> {
+      ReauthenticationRequestRepository.checkAccount(saved, "user", "other")
+    }
+    assertThrows<OAuth2AuthenticationException> {
+      ReauthenticationRequestRepository.checkAccount(saved, "other", "user")
+    }
+  }
+
+  @Test
+  fun `recovery setup requires an enrolled authenticator and a recent login`() {
+    val request = MockHttpServletRequest("GET", "/api/oauth2/authorization/keycloak")
+    request.setParameter("operation", "configureRecoveryCodes")
+    assertNull(resolveAsUser(request), "Recovery setup without an authenticator")
+
+    security =
+        security.copy(
+            authenticators = listOf(Authenticator("otp", null)),
+            reauthenticationRequired = true,
+        )
+    val setup = resolveAsUser(request)!!
+    assertEquals(
+        "CONFIGURE_RECOVERY_AUTHN_CODES",
+        setup.additionalParameters["kc_action"],
+        "Recovery setup",
+    )
+    assertEquals(0, setup.additionalParameters["max_age"], "Stale login max_age")
+  }
+
+  private fun resolveAsUser(
+      request: MockHttpServletRequest,
+      email: String = "user@example.org",
+  ): OAuth2AuthorizationRequest? {
+    val idToken =
+        OidcIdToken(
+            "token",
+            Instant.EPOCH,
+            Instant.EPOCH.plusSeconds(60),
+            mapOf("sub" to "user", "email" to email, "auth_time" to Instant.EPOCH),
+        )
+    val user = DefaultOidcUser(emptyList(), idToken)
+    val context = SecurityContextHolder.getContext()
+    val previousAuthentication = context.authentication
+    try {
+      context.authentication = OAuth2AuthenticationToken(user, user.authorities, "keycloak")
+      return resolver.resolve(request)
+    } finally {
+      context.authentication = previousAuthentication
+    }
   }
 
   @ParameterizedTest
@@ -94,7 +170,7 @@ class CustomOAuth2AuthorizationRequestResolverTest {
     repository.saveAuthorizationRequest(authorizationRequest, request, response)
     val callback = MockHttpServletRequest("GET", "/api/oauth2/code/keycloak")
     callback.setSession(request.session)
-    callback.setParameter("state", checkNotNull(authorizationRequest.state))
+    callback.setParameter("state", authorizationRequest.state!!)
 
     repository.removeAuthorizationRequest(callback, response)
 

@@ -1,10 +1,12 @@
 package com.terraformation.backend.auth
 
+import com.terraformation.backend.customer.UserSecurity
 import com.terraformation.backend.log.perClassLogger
 import jakarta.servlet.http.HttpServletRequest
 import java.net.URI
 import java.net.URISyntaxException
 import java.nio.charset.StandardCharsets.UTF_8
+import java.time.Instant
 import org.apache.http.HttpHeaders
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository
@@ -17,6 +19,7 @@ import org.springframework.web.util.UriUtils
 class CustomOAuth2AuthorizationRequestResolver(
     repo: ClientRegistrationRepository,
     authorizationRequestBaseUri: String,
+    private val getSecurity: (String, Instant?) -> UserSecurity,
 ) : OAuth2AuthorizationRequestResolver {
   private val log = perClassLogger()
   private val delegate =
@@ -37,28 +40,60 @@ class CustomOAuth2AuthorizationRequestResolver(
 
   private fun customizeAuthorizationRequest(
       authorizationRequest: OAuth2AuthorizationRequest,
-      request: HttpServletRequest?,
-  ): OAuth2AuthorizationRequest {
+      request: HttpServletRequest,
+  ): OAuth2AuthorizationRequest? {
     val modifiedParams = authorizationRequest.additionalParameters.toMutableMap()
     val builder = OAuth2AuthorizationRequest.from(authorizationRequest)
 
-    if (request?.getParameter("reauthenticate") == "true") {
-      // Setting max_age to 0 forces Keycloak to reject the current auth session since it is always
-      // more than 0 seconds old.
-      modifiedParams["max_age"] = 0
+    val operation = request.getParameter("operation")
+    val forceLogin = request.getParameter("reauthenticate") == "true"
+    if (forceLogin || operation != null) {
+      val authentication = SecurityContextHolder.getContext().authentication
+      val user = authentication?.takeIf { it.isAuthenticated }?.principal as? OidcUser
+      val subject = user?.subject
+      if (operation != null) {
+        if (subject == null) {
+          return null
+        }
+        val security = getSecurity(subject, user.authenticatedAt)
+        if (!security.canManageTwoFactor) {
+          return null
+        }
+        // kc_action lets Keycloak handle setup so Terraware never sees the TOTP secret or codes.
+        modifiedParams["kc_action"] =
+            when (operation) {
+              "configureTotp" -> "CONFIGURE_TOTP"
+              "configureRecoveryCodes" -> {
+                if (security.authenticators.isEmpty()) {
+                  return null
+                }
+                CONFIGURE_RECOVERY_AUTHN_CODES
+              }
+              else -> return null
+            }
+        // max_age=0 forces a fresh sign-in. Setup can reuse SSO if the user signed in recently.
+        if (security.reauthenticationRequired) {
+          modifiedParams["max_age"] = 0
+        }
+      }
+      if (forceLogin) {
+        modifiedParams["max_age"] = 0
+      }
 
-      // If the client specified a valid URL path to return to after reauthentication, save it as
-      // a session attribute.
-      getReturnTo(request)?.let { returnTo ->
-        builder.attributes {
-          it[ReauthenticationRequestRepository.RETURN_TO_ATTRIBUTE] = returnTo
+      // Spring saves these attributes with the request so the callback can recover the original
+      // account and destination without sending either value as a query parameter to Keycloak.
+      builder.attributes { attributes ->
+        getReturnTo(request)?.let { target ->
+          attributes[ReauthenticationRequestRepository.RETURN_TO_ATTRIBUTE] = target
+        }
+        if (subject != null) {
+          attributes[ReauthenticationRequestRepository.SUBJECT_ATTRIBUTE] = subject
         }
       }
 
       // Prefill the current user's email address in the login form.
-      val authentication = SecurityContextHolder.getContext().authentication
-      val email = (authentication?.principal as? OidcUser)?.email
-      if (authentication?.isAuthenticated == true && !email.isNullOrBlank()) {
+      val email = user?.email
+      if (!email.isNullOrBlank()) {
         modifiedParams["login_hint"] = email
         builder.authorizationRequestUri { uri ->
           uri.replaceQueryParam("login_hint", UriUtils.encode(email, UTF_8)).build()
