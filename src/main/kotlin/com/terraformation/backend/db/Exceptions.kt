@@ -14,6 +14,7 @@ import com.terraformation.backend.db.default_schema.FacilityType
 import com.terraformation.backend.db.default_schema.FileBatchId
 import com.terraformation.backend.db.default_schema.FileId
 import com.terraformation.backend.db.default_schema.InternalTagId
+import com.terraformation.backend.db.default_schema.MobileAppMessageId
 import com.terraformation.backend.db.default_schema.NotificationId
 import com.terraformation.backend.db.default_schema.OrganizationId
 import com.terraformation.backend.db.default_schema.ProjectId
@@ -141,6 +142,9 @@ open class KeycloakRequestFailedException(
 
 /** Keycloak couldn't find a user that we expected to be able to find. */
 class KeycloakUserNotFoundException(message: String) : EntityNotFoundException(message)
+
+class MobileAppMessageNotFoundException(val messageId: MobileAppMessageId) :
+    EntityNotFoundException("Mobile app message $messageId not found")
 
 /**
  * Thrown when the system detects that an operation is already in progress that prevents a requested

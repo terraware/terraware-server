@@ -30,7 +30,7 @@
 <table class="message-list">
     <thead>
     <tr><th scope="col">ID</th><th scope="col">Title</th><th scope="col">Body</th><th scope="col">Targeting</th>
-        <th scope="col">Action</th><th scope="col">Active</th></tr>
+        <th scope="col">Action</th><th scope="col">Active</th><th scope="col">Edit</th></tr>
     </thead>
     <tbody>
     <tr class="striped" th:each="message : ${messages}" th:with="copy=${message.content}">
@@ -58,6 +58,7 @@
         </td>
         <td th:text="${copy.actionType?.jsonValue ?: 'None'}"></td>
         <td th:text="${copy.isActive ? 'Yes' : 'No'}"></td>
+        <td><a th:href="|/admin/mobileAppMessages/${message.id}/edit|">Edit</a></td>
     </tr>
     </tbody>
 </table>

@@ -15,6 +15,8 @@ import com.terraformation.backend.db.default_schema.tables.records.AppMessagePla
 import com.terraformation.backend.db.default_schema.tables.records.AppMessageTranslationsRecord
 import com.terraformation.backend.db.default_schema.tables.records.AppMessagesRecord
 import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGES
+import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGE_ORGANIZATIONS
+import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGE_TRANSLATIONS
 import java.net.URI
 import java.util.Locale
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -30,6 +32,34 @@ class AppMessageStoreTest : DatabaseTest(), RunsAsDatabaseUser {
   @BeforeEach
   fun setUp() {
     insertUserGlobalRole(role = GlobalRole.SuperAdmin)
+  }
+
+  @Test
+  fun `updates the copy and removes cleared targets and translations`() {
+    val organizationId = insertOrganization()
+    val id = insertAppMessage(organizationId = organizationId, locale = Locale.FRENCH)
+    val createdTime = clock.instant()
+    clock.instant = createdTime.plusSeconds(3600)
+    val content =
+        AppMessageContent(title = "Welcome", body = "Welcome back.", isActive = true)
+
+    store.update(id, content)
+
+    assertEquals(AppMessageModel(id, content, createdTime), store.fetchOne(id))
+    assertTableEquals(
+        AppMessagesRecord(
+            body = content.body,
+            createdBy = inserted.userId,
+            createdTime = createdTime,
+            id = id,
+            isActive = true,
+            modifiedBy = inserted.userId,
+            modifiedTime = clock.instant(),
+            title = content.title,
+        )
+    )
+    assertTableEmpty(APP_MESSAGE_ORGANIZATIONS)
+    assertTableEmpty(APP_MESSAGE_TRANSLATIONS)
   }
 
   @Test
