@@ -161,11 +161,15 @@ COMMENT ON TABLE land_use_model_types IS '(Enum) Types of ways a project''s land
 
 COMMENT ON TABLE managed_location_types IS '(Enum) Type of managed location for business analytics purposes.';
 
+COMMENT ON TABLE mobile_app_message_action_types IS '(Enum) Actions available in mobile app messages.';
+
 COMMENT ON TABLE mobile_app_message_organizations IS 'Organizations targeted by a mobile app message. A message with no rows targets all organizations.';
 
 COMMENT ON TABLE mobile_app_message_translations IS 'Localized copy for mobile app messages.';
 
 COMMENT ON TABLE mobile_app_messages IS 'Admin-authored mobile app messages and their English fallback copy.';
+COMMENT ON COLUMN mobile_app_messages.action_type_id IS 'Action taken by the app. Null means no action.';
+COMMENT ON COLUMN mobile_app_messages.action_url IS 'Destination for an Open URL action.';
 COMMENT ON COLUMN mobile_app_messages.end_time IS 'Exclusive end of the display window. Null means no end.';
 COMMENT ON COLUMN mobile_app_messages.maximum_app_version IS 'Newest eligible app version, inclusive. Null means no upper limit.';
 COMMENT ON COLUMN mobile_app_messages.minimum_app_version IS 'Oldest eligible app version, inclusive. Null means no lower limit.';

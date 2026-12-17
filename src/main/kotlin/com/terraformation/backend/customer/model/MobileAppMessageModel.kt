@@ -1,5 +1,6 @@
 package com.terraformation.backend.customer.model
 
+import com.terraformation.backend.db.default_schema.MobileAppMessageActionType
 import com.terraformation.backend.db.default_schema.MobileAppMessageId
 import com.terraformation.backend.db.default_schema.MobilePlatform
 import com.terraformation.backend.db.default_schema.OrganizationId
@@ -16,6 +17,7 @@ data class MobileAppMessageModel(
 data class MobileAppMessageContent(
     val title: String,
     val body: String,
+    val actionType: MobileAppMessageActionType? = null,
     val actionText: String? = null,
     val actionUrl: URI? = null,
     val platform: MobilePlatform? = null,

@@ -1,3 +1,9 @@
+CREATE TABLE mobile_app_message_action_types
+(
+    id   INTEGER PRIMARY KEY,
+    name TEXT NOT NULL
+);
+
 CREATE TABLE mobile_platforms
 (
     id   INTEGER PRIMARY KEY,
@@ -10,6 +16,7 @@ CREATE TABLE mobile_app_messages
     platform_id         INTEGER REFERENCES mobile_platforms,
     title               TEXT NOT NULL,
     body                TEXT NOT NULL,
+    action_type_id      INTEGER REFERENCES mobile_app_message_action_types,
     action_text         TEXT,
     action_url          TEXT,
     minimum_app_version TEXT,
@@ -22,7 +29,13 @@ CREATE TABLE mobile_app_messages
     modified_by         BIGINT NOT NULL REFERENCES users,
     modified_time       TIMESTAMP WITH TIME ZONE NOT NULL,
 
-    CONSTRAINT mobile_app_messages_action_check CHECK ((action_text IS NULL) = (action_url IS NULL)),
+    CONSTRAINT mobile_app_messages_action_check CHECK (
+        CASE action_type_id
+            WHEN 1 THEN action_text IS NOT NULL AND action_url IS NULL
+            WHEN 2 THEN action_text IS NOT NULL AND action_url IS NOT NULL
+            ELSE action_type_id IS NULL AND action_text IS NULL AND action_url IS NULL
+        END
+    ),
     CONSTRAINT mobile_app_messages_time_check CHECK (start_time < end_time)
 );
 

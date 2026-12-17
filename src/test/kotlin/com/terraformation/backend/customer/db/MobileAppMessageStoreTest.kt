@@ -7,6 +7,8 @@ import com.terraformation.backend.customer.model.MobileAppMessageTranslation
 import com.terraformation.backend.customer.model.TerrawareUser
 import com.terraformation.backend.db.DatabaseTest
 import com.terraformation.backend.db.default_schema.GlobalRole
+import com.terraformation.backend.db.default_schema.MobileAppMessageActionType
+import com.terraformation.backend.db.default_schema.tables.references.MOBILE_APP_MESSAGES
 import java.util.Locale
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
@@ -26,6 +28,14 @@ class MobileAppMessageStoreTest : DatabaseTest(), RunsAsDatabaseUser {
   fun `fetches inactive messages with organization targets and translations`() {
     val organizationId = insertOrganization()
     val id = insertMobileAppMessage(organizationId = organizationId, locale = Locale.FRENCH)
+    with(MOBILE_APP_MESSAGES) {
+      dslContext
+          .update(this)
+          .set(ACTION_TYPE_ID, MobileAppMessageActionType.UpdateApp)
+          .set(ACTION_TEXT, "Update now")
+          .where(ID.eq(id))
+          .execute()
+    }
 
     assertEquals(
         listOf(
@@ -35,6 +45,8 @@ class MobileAppMessageStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                     MobileAppMessageContent(
                         title = "Update",
                         body = "Update the app.",
+                        actionType = MobileAppMessageActionType.UpdateApp,
+                        actionText = "Update now",
                         organizationIds = setOf(organizationId),
                         translations =
                             mapOf(

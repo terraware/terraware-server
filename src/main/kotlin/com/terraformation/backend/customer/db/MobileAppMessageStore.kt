@@ -56,6 +56,7 @@ class MobileAppMessageStore(private val dslContext: DSLContext) {
                     MobileAppMessageContent(
                         title = message.title!!,
                         body = message.body!!,
+                        actionType = message.actionTypeId,
                         actionText = message.actionText,
                         actionUrl = message.actionUrl,
                         platform = message.platformId,

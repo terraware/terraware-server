@@ -217,6 +217,11 @@ val ENUM_TABLES =
                 EnumTable("land_use_model_types"),
                 EnumTable("managed_location_types", isLocalizable = false),
                 EnumTable(
+                    "mobile_app_message_action_types",
+                    listOf("mobile_app_messages\\.action_type_id"),
+                    isLocalizable = false,
+                ),
+                EnumTable(
                     "mobile_platforms",
                     listOf("mobile_app_messages\\.platform_id"),
                     isLocalizable = false,

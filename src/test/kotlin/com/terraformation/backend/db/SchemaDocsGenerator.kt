@@ -326,6 +326,7 @@ class SchemaDocsGenerator : DatabaseTest() {
                   "internal_tags" to setOf(ALL, CUSTOMER),
                   "land_use_model_types" to setOf(ALL, ACCELERATOR, CUSTOMER),
                   "managed_location_types" to setOf(ALL, CUSTOMER),
+                  "mobile_app_message_action_types" to setOf(ALL, CUSTOMER),
                   "mobile_app_message_organizations" to setOf(ALL, CUSTOMER),
                   "mobile_app_message_translations" to setOf(ALL, CUSTOMER),
                   "mobile_app_messages" to setOf(ALL, CUSTOMER),
