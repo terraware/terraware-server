@@ -747,6 +747,14 @@ class PermissionRequirements(private val user: TerrawareUser) {
     }
   }
 
+  fun manageMobileAppMessages() {
+    user.recordPermissionChecks {
+      if (!user.canManageMobileAppMessages()) {
+        throw AccessDeniedException("No permission to manage mobile app messages")
+      }
+    }
+  }
+
   fun manageModuleEvents() {
     user.recordPermissionChecks {
       if (!user.canManageModuleEvents()) {

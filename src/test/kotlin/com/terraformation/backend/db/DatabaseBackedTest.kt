@@ -158,6 +158,7 @@ import com.terraformation.backend.db.default_schema.GriisResourceId
 import com.terraformation.backend.db.default_schema.GrowthForm
 import com.terraformation.backend.db.default_schema.InternalTagId
 import com.terraformation.backend.db.default_schema.LandUseModelType
+import com.terraformation.backend.db.default_schema.MobileAppMessageId
 import com.terraformation.backend.db.default_schema.NotificationId
 import com.terraformation.backend.db.default_schema.NotificationType
 import com.terraformation.backend.db.default_schema.OrganizationId
@@ -276,6 +277,9 @@ import com.terraformation.backend.db.default_schema.tables.references.GBIF_NAMES
 import com.terraformation.backend.db.default_schema.tables.references.GBIF_NAME_WORDS
 import com.terraformation.backend.db.default_schema.tables.references.GBIF_TAXA
 import com.terraformation.backend.db.default_schema.tables.references.GBIF_VERNACULAR_NAMES
+import com.terraformation.backend.db.default_schema.tables.references.MOBILE_APP_MESSAGES
+import com.terraformation.backend.db.default_schema.tables.references.MOBILE_APP_MESSAGE_ORGANIZATIONS
+import com.terraformation.backend.db.default_schema.tables.references.MOBILE_APP_MESSAGE_TRANSLATIONS
 import com.terraformation.backend.db.default_schema.tables.references.NOTIFICATIONS
 import com.terraformation.backend.db.default_schema.tables.references.ORGANIZATIONS
 import com.terraformation.backend.db.default_schema.tables.references.ORGANIZATION_MEDIA_FILES
@@ -960,6 +964,44 @@ abstract class DatabaseBackedTest {
   protected val viabilityTestsDao: ViabilityTestsDao by lazyDao()
   protected val withdrawalPhotosDao: WithdrawalPhotosDao by lazyDao()
   protected val withdrawalsDao: WithdrawalsDao by lazyDao()
+
+  protected fun insertMobileAppMessage(
+      title: String = "Update",
+      body: String = "Update the app.",
+      isActive: Boolean = false,
+      organizationId: OrganizationId? = null,
+      locale: Locale? = null,
+  ): MobileAppMessageId {
+    val messageId =
+        with(MOBILE_APP_MESSAGES) {
+          dslContext
+              .insertInto(this)
+              .set(TITLE, title)
+              .set(BODY, body)
+              .set(IS_ACTIVE, isActive)
+              .set(CREATED_BY, inserted.userId)
+              .set(CREATED_TIME, clock.instant())
+              .set(MODIFIED_BY, inserted.userId)
+              .set(MODIFIED_TIME, clock.instant())
+              .returningResult(ID)
+              .fetchSingle()
+              .value1()!!
+        }
+    organizationId?.let {
+      with(MOBILE_APP_MESSAGE_ORGANIZATIONS) {
+        dslContext.insertInto(this, MESSAGE_ID, ORGANIZATION_ID).values(messageId, it).execute()
+      }
+    }
+    locale?.let {
+      with(MOBILE_APP_MESSAGE_TRANSLATIONS) {
+        dslContext
+            .insertInto(this, MESSAGE_ID, LOCALE, TITLE, BODY)
+            .values(messageId, it, "Localized title", "Localized body")
+            .execute()
+      }
+    }
+    return messageId
+  }
 
   private var nextOrganizationNumber = 1
 

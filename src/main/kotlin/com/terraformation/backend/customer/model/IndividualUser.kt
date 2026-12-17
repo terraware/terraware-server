@@ -320,6 +320,8 @@ data class IndividualUser(
 
   override fun canManageInternalTags() = isSuperAdmin()
 
+  override fun canManageMobileAppMessages() = isSuperAdmin()
+
   override fun canManageModuleEvents() = isAcceleratorAdmin()
 
   override fun canManageModuleEventStatuses() = false
