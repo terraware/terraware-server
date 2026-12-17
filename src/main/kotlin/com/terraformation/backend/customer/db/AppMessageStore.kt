@@ -1,24 +1,115 @@
 package com.terraformation.backend.customer.db
 
+import com.terraformation.backend.auth.currentUser
 import com.terraformation.backend.customer.model.AppMessageContent
 import com.terraformation.backend.customer.model.AppMessageModel
 import com.terraformation.backend.customer.model.AppMessagePlatformTarget
 import com.terraformation.backend.customer.model.AppMessageTranslation
 import com.terraformation.backend.customer.model.requirePermissions
+import com.terraformation.backend.db.default_schema.AppMessageId
+import com.terraformation.backend.db.default_schema.tables.records.AppMessagesRecord
 import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGES
 import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGE_ORGANIZATIONS
 import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGE_PLATFORMS
 import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGE_TRANSLATIONS
 import jakarta.inject.Named
+import java.time.Clock
+import java.util.Locale
 import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.impl.DSL
 
 @Named
-class AppMessageStore(private val dslContext: DSLContext) {
+class AppMessageStore(private val dslContext: DSLContext, private val clock: Clock) {
+  companion object {
+    val translationLocales = listOf(Locale.of("es"), Locale.FRENCH)
+  }
+
   fun findAll(): List<AppMessageModel> {
     requirePermissions { manageAppMessages() }
     return findByCondition(DSL.noCondition())
+  }
+
+  fun create(content: AppMessageContent): AppMessageId {
+    requirePermissions { manageAppMessages() }
+    validate(content)
+    val now = clock.instant()
+    val userId = currentUser().userId
+
+    return dslContext.transactionResult { config ->
+      val tx = config.dsl()
+      val message =
+          tx.newRecord(APP_MESSAGES).apply {
+            setContent(content)
+            createdBy = userId
+            createdTime = now
+            modifiedBy = userId
+            modifiedTime = now
+            insert()
+          }
+      val id = message.id!!
+      insertTargetsAndTranslations(tx, id, content)
+      id
+    }
+  }
+
+  private fun AppMessagesRecord.setContent(content: AppMessageContent) {
+    title = content.title
+    body = content.body
+    actionText = content.actionText
+    actionUrl = content.actionUrl
+    appMessagePlatformId = content.platform
+    minimumAppVersion = content.minimumAppVersion
+    maximumAppVersion = content.maximumAppVersion
+    startTime = content.startTime
+    endTime = content.endTime
+    isActive = content.isActive
+  }
+
+  private fun insertTargetsAndTranslations(
+      tx: DSLContext,
+      id: AppMessageId,
+      content: AppMessageContent,
+  ) {
+    with(APP_MESSAGE_ORGANIZATIONS) {
+      content.organizationIds.forEach {
+        tx.insertInto(this, MESSAGE_ID, ORGANIZATION_ID).values(id, it).execute()
+      }
+    }
+    with(APP_MESSAGE_TRANSLATIONS) {
+      content.translations.forEach { (locale, translation) ->
+        tx.insertInto(this, MESSAGE_ID, LOCALE, TITLE, BODY, ACTION_TEXT)
+            .values(id, locale, translation.title, translation.body, translation.actionText)
+            .execute()
+      }
+    }
+  }
+
+  private fun validate(content: AppMessageContent) {
+    if (content.title.isBlank() || content.body.isBlank()) {
+      throw IllegalArgumentException("The English title and body are required.")
+    }
+    if ((content.actionText == null) != (content.actionUrl == null)) {
+      throw IllegalArgumentException("Supply both the action text and URL, or neither.")
+    }
+    if (
+        content.startTime != null && content.endTime != null && content.startTime >= content.endTime
+    ) {
+      throw IllegalArgumentException("The end time must be after the start time.")
+    }
+    content.translations.forEach { (locale, translation) ->
+      if (locale !in translationLocales) {
+        throw IllegalArgumentException("Unsupported translation locale: ${locale.toLanguageTag()}")
+      }
+      if (translation.title.isBlank() || translation.body.isBlank()) {
+        throw IllegalArgumentException("A translation needs both a title and a body.")
+      }
+      if ((content.actionUrl != null) == translation.actionText.isNullOrBlank()) {
+        throw IllegalArgumentException(
+            "Translated action text is required only for messages with an action."
+        )
+      }
+    }
   }
 
   private fun findByCondition(condition: Condition): List<AppMessageModel> {

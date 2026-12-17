@@ -63,6 +63,11 @@
         </p>
     </th:block>
 
+    <th:block th:if="${canManageMobileAppMessages}">
+        <h3>Mobile App Messages</h3>
+        <p><a href="/admin/mobileAppMessages">Manage mobile app messages</a></p>
+    </th:block>
+
     <th:block th:if="${canUpdateGlobalRoles}">
         <h3>Global Roles</h3>
 
