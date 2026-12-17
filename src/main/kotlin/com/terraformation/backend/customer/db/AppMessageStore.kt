@@ -6,6 +6,7 @@ import com.terraformation.backend.customer.model.AppMessageModel
 import com.terraformation.backend.customer.model.AppMessagePlatformTarget
 import com.terraformation.backend.customer.model.AppMessageTranslation
 import com.terraformation.backend.customer.model.requirePermissions
+import com.terraformation.backend.db.default_schema.AppMessageActionType
 import com.terraformation.backend.db.default_schema.AppMessageId
 import com.terraformation.backend.db.default_schema.tables.records.AppMessagesRecord
 import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGES
@@ -56,6 +57,7 @@ class AppMessageStore(private val dslContext: DSLContext, private val clock: Clo
   private fun AppMessagesRecord.setContent(content: AppMessageContent) {
     title = content.title
     body = content.body
+    actionTypeId = content.actionType
     actionText = content.actionText
     actionUrl = content.actionUrl
     appMessagePlatformId = content.platform
@@ -89,8 +91,18 @@ class AppMessageStore(private val dslContext: DSLContext, private val clock: Clo
     if (content.title.isBlank() || content.body.isBlank()) {
       throw IllegalArgumentException("The English title and body are required.")
     }
-    if ((content.actionText == null) != (content.actionUrl == null)) {
-      throw IllegalArgumentException("Supply both the action text and URL, or neither.")
+    val hasAction = content.actionType != null
+    if (hasAction && content.actionText.isNullOrBlank()) {
+      throw IllegalArgumentException("Action text is required when an action is selected.")
+    }
+    if (!hasAction && content.actionText != null) {
+      throw IllegalArgumentException("Select an action type to supply action text.")
+    }
+    if (content.actionType == AppMessageActionType.OpenURL && content.actionUrl == null) {
+      throw IllegalArgumentException("Open URL requires an action URL.")
+    }
+    if (content.actionType != AppMessageActionType.OpenURL && content.actionUrl != null) {
+      throw IllegalArgumentException("Only Open URL accepts an action URL.")
     }
     if (
         content.startTime != null && content.endTime != null && content.startTime >= content.endTime
@@ -104,7 +116,7 @@ class AppMessageStore(private val dslContext: DSLContext, private val clock: Clo
       if (translation.title.isBlank() || translation.body.isBlank()) {
         throw IllegalArgumentException("A translation needs both a title and a body.")
       }
-      if ((content.actionUrl != null) == translation.actionText.isNullOrBlank()) {
+      if (hasAction == translation.actionText.isNullOrBlank()) {
         throw IllegalArgumentException(
             "Translated action text is required only for messages with an action."
         )

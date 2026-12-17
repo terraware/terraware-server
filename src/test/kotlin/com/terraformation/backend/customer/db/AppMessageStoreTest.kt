@@ -95,6 +95,7 @@ class AppMessageStoreTest : DatabaseTest(), RunsAsDatabaseUser {
         AppMessageContent(
             title = "Update",
             body = "Update the app.",
+            actionType = MobileAppMessageActionType.OpenURL,
             actionText = "Update now",
             actionUrl = url,
             organizationIds = setOf(organizationId),
@@ -102,6 +103,7 @@ class AppMessageStoreTest : DatabaseTest(), RunsAsDatabaseUser {
         )
 
     assertThrows<IllegalArgumentException> { store.create(content) }
+    assertThrows<IllegalArgumentException> { store.create(content.copy(actionUrl = null)) }
     val id =
         store.create(
             content.copy(
@@ -115,6 +117,7 @@ class AppMessageStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     assertTableEquals(
         AppMessagesRecord(
             actionText = "Update now",
+            actionTypeId = MobileAppMessageActionType.OpenURL,
             actionUrl = url,
             body = content.body,
             createdBy = inserted.userId,
@@ -138,5 +141,29 @@ class AppMessageStoreTest : DatabaseTest(), RunsAsDatabaseUser {
             title = "Titre",
         )
     )
+  }
+
+  @Test
+  fun `creates an update app action with translated text and no URL`() {
+    val content =
+        MobileAppMessageContent(
+            title = "Update",
+            body = "Update the app.",
+            actionType = MobileAppMessageActionType.UpdateApp,
+            actionText = "Update now",
+            translations = mapOf(Locale.FRENCH to MobileAppMessageTranslation("Titre", "Corps")),
+        )
+
+    assertThrows<IllegalArgumentException> { store.create(content) }
+    val translated =
+        content.copy(
+            translations =
+                mapOf(Locale.FRENCH to MobileAppMessageTranslation("Titre", "Corps", "Mettre à jour"))
+        )
+    assertThrows<IllegalArgumentException> {
+      store.create(translated.copy(actionUrl = URI.create("https://example.com/")))
+    }
+    store.create(translated)
+    assertEquals(translated, store.findAll().single().content)
   }
 }
