@@ -147,10 +147,18 @@ class KeycloakAdminClientImpl(
   }
 
   override fun update(representation: UserRepresentation) {
+    updateUser(representation.id!!, representation)
+  }
+
+  override fun updateRequiredActions(keycloakId: String, actions: List<String>) {
+    updateUser(keycloakId, RequiredActionsUpdate(actions))
+  }
+
+  private fun updateUser(keycloakId: String, changes: Any) {
     webClient
         .put()
-        .uri("/users/{id}", representation.id)
-        .bodyValue(representation)
+        .uri("/users/{id}", keycloakId)
+        .bodyValue(changes)
         .retrieve()
         .toBodilessEntity()
         .block()
@@ -235,6 +243,8 @@ class KeycloakAdminClientImpl(
       clients.remove(clientRegistrationId)
     }
   }
+
+  private data class RequiredActionsUpdate(val requiredActions: List<String>)
 
   private data class KeycloakErrorResponse(
       @JsonProperty("error_description") val errorDescription: String? = null,

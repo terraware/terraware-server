@@ -136,6 +136,18 @@ class InMemoryKeycloakAdminClient : KeycloakAdminClient {
       throw IOException("Simulated request failure")
     }
 
-    users.replaceAll { if (it.id != representation.id) it else representation }
+    users.replaceAll { user ->
+      if (user.id == representation.id) {
+        representation.copy(
+            requiredActions = representation.requiredActions ?: user.requiredActions
+        )
+      } else {
+        user
+      }
+    }
+  }
+
+  override fun updateRequiredActions(keycloakId: String, actions: List<String>) {
+    update(get(keycloakId)!!.copy(requiredActions = actions))
   }
 }
