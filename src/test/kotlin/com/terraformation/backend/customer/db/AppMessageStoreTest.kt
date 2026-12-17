@@ -10,15 +10,21 @@ import com.terraformation.backend.db.DatabaseTest
 import com.terraformation.backend.db.default_schema.AppMessageActionType
 import com.terraformation.backend.db.default_schema.AppPlatform
 import com.terraformation.backend.db.default_schema.GlobalRole
+import com.terraformation.backend.db.default_schema.tables.records.AppMessageOrganizationsRecord
+import com.terraformation.backend.db.default_schema.tables.records.AppMessageTranslationsRecord
+import com.terraformation.backend.db.default_schema.tables.records.AppMessagesRecord
+import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGES
+import java.net.URI
 import java.util.Locale
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 
 class AppMessageStoreTest : DatabaseTest(), RunsAsDatabaseUser {
   override lateinit var user: TerrawareUser
 
-  private val store by lazy { AppMessageStore(dslContext) }
+  private val store by lazy { AppMessageStore(dslContext, clock) }
 
   @BeforeEach
   fun setUp() {
@@ -78,6 +84,59 @@ class AppMessageStoreTest : DatabaseTest(), RunsAsDatabaseUser {
             )
         ),
         store.findAll(),
+    )
+  }
+
+  @Test
+  fun `creates a message with targets and translated action text`() {
+    val organizationId = insertOrganization()
+    val url = URI.create("https://apps.apple.com/")
+    val content =
+        AppMessageContent(
+            title = "Update",
+            body = "Update the app.",
+            actionText = "Update now",
+            actionUrl = url,
+            organizationIds = setOf(organizationId),
+            translations = mapOf(Locale.FRENCH to AppMessageTranslation("Titre", "Corps")),
+        )
+
+    assertThrows<IllegalArgumentException> { store.create(content) }
+    val id =
+        store.create(
+            content.copy(
+                translations =
+                    mapOf(
+                        Locale.FRENCH to AppMessageTranslation("Titre", "Corps", "Mettre à jour")
+                    ),
+            )
+        )
+
+    assertTableEquals(
+        AppMessagesRecord(
+            actionText = "Update now",
+            actionUrl = url,
+            body = content.body,
+            createdBy = inserted.userId,
+            createdTime = clock.instant(),
+            id = id,
+            isActive = false,
+            modifiedBy = inserted.userId,
+            modifiedTime = clock.instant(),
+            title = content.title,
+        )
+    )
+    assertTableEquals(
+        AppMessageOrganizationsRecord(messageId = id, organizationId = organizationId)
+    )
+    assertTableEquals(
+        AppMessageTranslationsRecord(
+            actionText = "Mettre à jour",
+            body = "Corps",
+            locale = Locale.FRENCH,
+            messageId = id,
+            title = "Titre",
+        )
     )
   }
 }
