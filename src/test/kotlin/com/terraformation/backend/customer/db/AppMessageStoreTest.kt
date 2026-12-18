@@ -17,6 +17,8 @@ import com.terraformation.backend.db.default_schema.tables.records.AppMessageTra
 import com.terraformation.backend.db.default_schema.tables.records.AppMessagesRecord
 import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGES
 import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGE_ORGANIZATIONS
+import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGE_PLATFORMS
+import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGE_TRANSLATIONS
 import java.net.URI
 import java.util.Locale
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -93,12 +95,14 @@ class AppMessageStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     val keepId = insertAppMessage()
     val organizationId = insertOrganization()
     val deleteId = insertAppMessage(organizationId = organizationId, locale = Locale.FRENCH)
+    insertAppMessagePlatform(deleteId, AppPlatform.Android)
 
     store.delete(deleteId)
 
     assertThrows<AppMessageNotFoundException> { store.fetchOne(deleteId) }
     assertEquals(listOf(keepId), store.findAll().map { it.id })
     assertTableEmpty(APP_MESSAGE_ORGANIZATIONS)
+    assertTableEmpty(APP_MESSAGE_PLATFORMS)
     assertTableEmpty(APP_MESSAGE_TRANSLATIONS)
   }
 
