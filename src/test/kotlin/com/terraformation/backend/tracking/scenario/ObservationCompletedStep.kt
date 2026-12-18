@@ -15,13 +15,13 @@ import com.terraformation.backend.db.tracking.RecordedTreeId
 import com.terraformation.backend.db.tracking.SubstratumId
 import com.terraformation.backend.db.tracking.TreeGrowthForm
 import com.terraformation.backend.db.tracking.tables.pojos.ObservationBiomassSpeciesRow
-import com.terraformation.backend.db.tracking.tables.pojos.RecordedPlantsRow
 import com.terraformation.backend.db.tracking.tables.references.MONITORING_PLOTS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_BIOMASS_DETAILS
 import com.terraformation.backend.db.tracking.tables.references.PLANTING_SITE_HISTORIES
 import com.terraformation.backend.db.tracking.tables.references.RECORDED_TREES
 import com.terraformation.backend.point
-import com.terraformation.backend.tracking.db.completePlot
+import com.terraformation.backend.tracking.model.NewRecordedTreeModel
+import com.terraformation.backend.tracking.model.newRecordedPlant
 import java.math.BigDecimal
 import org.jooq.impl.DSL
 
@@ -134,7 +134,7 @@ class ObservationCompletedStep(
           observedTime = scenario.clock.instant(),
           plants =
               if (type == ObservationType.Monitoring) {
-                children.flatMap { species -> species.toRecordedPlantsRows() }
+                buildList { children.forEach { it.addPlantsTo(this) } }
               } else {
                 emptyList()
               },
@@ -267,29 +267,26 @@ class ObservationCompletedStep(
       private var speciesId: SpeciesId? = null
       private var speciesName: String? = null
 
-      fun toRecordedPlantsRows(): List<RecordedPlantsRow> {
-        return toRecordedPlantsRows(RecordedPlantStatus.Dead, dead) +
-            toRecordedPlantsRows(RecordedPlantStatus.Existing, existing) +
-            toRecordedPlantsRows(RecordedPlantStatus.Live, live)
-      }
+      fun addPlantsTo(plants: MutableList<NewRecordedTreeModel>) {
+        fun addPlants(status: RecordedPlantStatus, count: Int?) {
+          repeat(count ?: 0) {
+            plants.add(
+                newRecordedPlant(
+                    certainty = certainty,
+                    gpsCoordinates = point(1),
+                    speciesId = speciesId,
+                    speciesName = speciesName,
+                    status = status,
+                    treeNumber = plants.size + 1,
+                )
+            )
+          }
+        }
 
-      private fun toRecordedPlantsRows(
-          status: RecordedPlantStatus,
-          count: Int?,
-      ): List<RecordedPlantsRow> {
-        return (0..<(count ?: 0)).map { toRecordedPlantsRow(status) }
+        addPlants(RecordedPlantStatus.Dead, dead)
+        addPlants(RecordedPlantStatus.Existing, existing)
+        addPlants(RecordedPlantStatus.Live, live)
       }
-
-      private fun toRecordedPlantsRow(status: RecordedPlantStatus) =
-          RecordedPlantsRow(
-              certaintyId = certainty,
-              gpsCoordinates = point(1),
-              monitoringPlotId = monitoringPlotId,
-              observationId = observationId,
-              speciesId = speciesId,
-              speciesName = speciesName,
-              statusId = status,
-          )
 
       override fun prepare() {
         when (number) {
