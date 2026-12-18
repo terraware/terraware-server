@@ -59,7 +59,7 @@
         </td>
         <td th:text="${copy.actionType?.jsonValue ?: 'None'}"></td>
         <td th:text="${copy.isActive ? 'Yes' : 'No'}"></td>
-        <td><a th:href="|/admin/mobileAppMessages/${message.id}/edit|">Edit</a></td>
+        <td><a th:href="|/admin/appMessages/${message.id}/edit|">Edit</a></td>
     </tr>
     </tbody>
 </table>

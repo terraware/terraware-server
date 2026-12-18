@@ -54,7 +54,7 @@ class AdminAppMessagesController(
     val message = store.fetchOne(id)
     model.addAttribute("messageId", message.id)
     addFormAttributes(model, message.content)
-    return "/admin/editMobileAppMessage"
+    return "/admin/editAppMessage"
   }
 
   private fun addFormAttributes(model: Model, content: AppMessageContent) {
