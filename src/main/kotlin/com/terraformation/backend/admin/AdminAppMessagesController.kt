@@ -4,9 +4,9 @@ import com.terraformation.backend.api.RequireGlobalRole
 import com.terraformation.backend.customer.db.AppMessageStore
 import com.terraformation.backend.customer.model.AppMessageContent
 import com.terraformation.backend.customer.model.AppMessageTranslation
-import com.terraformation.backend.db.default_schema.GlobalRole
 import com.terraformation.backend.db.default_schema.AppMessageActionType
 import com.terraformation.backend.db.default_schema.AppMessagePlatform
+import com.terraformation.backend.db.default_schema.GlobalRole
 import com.terraformation.backend.db.default_schema.OrganizationId
 import com.terraformation.backend.db.default_schema.tables.daos.OrganizationsDao
 import com.terraformation.backend.log.perClassLogger
