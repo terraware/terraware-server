@@ -5,8 +5,8 @@ import com.terraformation.backend.db.default_schema.SpeciesId
 import com.terraformation.backend.db.tracking.MonitoringPlotId
 import com.terraformation.backend.db.tracking.ObservationId
 import com.terraformation.backend.db.tracking.ObservationType
+import com.terraformation.backend.db.tracking.PlantOrigin
 import com.terraformation.backend.db.tracking.TreeGrowthForm
-import com.terraformation.backend.db.tracking.TreeOrigin
 import com.terraformation.backend.db.tracking.tables.records.ObservationBiomassAdditionalSpeciesRecord
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_BIOMASS_DETAILS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_BIOMASS_SPECIES
@@ -113,6 +113,7 @@ class BiomassStoreCreateRecordedTreeTest : BaseBiomassStoreTest() {
             gpsCoordinates = gpsCoordinates,
             heightM = null,
             diameterAtBreastHeightCm = null,
+            plantOrigin = PlantOrigin.PreExisting,
             pointOfMeasurementM = null,
             shrubDiameterCm = 31,
             treeGrowthForm = TreeGrowthForm.Shrub,
@@ -127,6 +128,7 @@ class BiomassStoreCreateRecordedTreeTest : BaseBiomassStoreTest() {
         shrubRecord.biomassSpeciesId,
         "Shrub should reuse existing biomass species",
     )
+    assertEquals(PlantOrigin.PreExisting, shrubRecord.plantOriginId, "Shrub origin")
     assertEquals(31, shrubRecord.shrubDiameterCm, "Shrub diameter")
 
     eventPublisher.assertEventNotPublished<BiomassSpeciesCreatedEvent>()
@@ -138,6 +140,7 @@ class BiomassStoreCreateRecordedTreeTest : BaseBiomassStoreTest() {
             monitoringPlotId = monitoringPlotId,
             observationId = observationId,
             organizationId = organizationId,
+            plantOrigin = PlantOrigin.PreExisting,
             plantingSiteId = plantingSiteId,
             recordedTreeId = shrubRecord.id!!,
             shrubDiameterCm = 31,
@@ -197,24 +200,24 @@ class BiomassStoreCreateRecordedTreeTest : BaseBiomassStoreTest() {
   }
 
   @Test
-  fun `stores explicit tree origin and defaults it based on observation type`() {
+  fun `stores explicit plant origin and defaults it based on observation type`() {
     insertObservationBiomassDetails()
 
     store.createRecordedTree(
         observationId,
         monitoringPlotId,
-        newTreeModel(treeOrigin = TreeOrigin.NaturallyRegenerated),
+        newTreeModel(plantOrigin = PlantOrigin.NaturallyRegenerated),
     )
 
     store.createRecordedTree(observationId, monitoringPlotId, newTreeModel())
 
     assertEquals(
-        mapOf(1 to TreeOrigin.NaturallyRegenerated, 2 to TreeOrigin.Planted),
+        mapOf(1 to PlantOrigin.NaturallyRegenerated, 2 to PlantOrigin.Planted),
         dslContext.fetchMap(
-            DSL.select(RECORDED_TREES.TREE_NUMBER, RECORDED_TREES.TREE_ORIGIN_ID)
+            DSL.select(RECORDED_TREES.TREE_NUMBER, RECORDED_TREES.PLANT_ORIGIN_ID)
                 .from(RECORDED_TREES)
         ),
-        "Tree origins by tree number for biomass measurements observation",
+        "Plant origins by tree number for biomass measurements observation",
     )
 
     val baselineObservationId =
@@ -225,11 +228,11 @@ class BiomassStoreCreateRecordedTreeTest : BaseBiomassStoreTest() {
     store.createRecordedTree(baselineObservationId, monitoringPlotId, newTreeModel())
 
     assertEquals(
-        TreeOrigin.PreExisting,
+        PlantOrigin.PreExisting,
         dslContext
             .fetchSingle(RECORDED_TREES, RECORDED_TREES.OBSERVATION_ID.eq(baselineObservationId))
-            .treeOriginId,
-        "Defaulted tree origin for baseline survey observation",
+            .plantOriginId,
+        "Defaulted plant origin for baseline survey observation",
     )
   }
 
@@ -244,11 +247,6 @@ class BiomassStoreCreateRecordedTreeTest : BaseBiomassStoreTest() {
             newTreeModel(diameterAtBreastHeightCm = BigDecimal("-1")),
             newTreeModel(shrubDiameterCm = 12),
             newTreeModel(treeGrowthForm = TreeGrowthForm.Shrub),
-            newTreeModel(
-                shrubDiameterCm = 12,
-                treeGrowthForm = TreeGrowthForm.Shrub,
-                treeOrigin = TreeOrigin.Planted,
-            ),
         )
         .forEach { model ->
           assertThrows<IllegalArgumentException> {
@@ -287,7 +285,7 @@ class BiomassStoreCreateRecordedTreeTest : BaseBiomassStoreTest() {
       heightM: BigDecimal? = BigDecimal.TEN,
       pointOfMeasurementM: BigDecimal? = BigDecimal("1.3"),
       shrubDiameterCm: Int? = null,
-      treeOrigin: TreeOrigin? = null,
+      plantOrigin: PlantOrigin? = null,
   ): NewRecordedTreeModel =
       NewRecordedTreeModel(
           id = null,
@@ -295,6 +293,7 @@ class BiomassStoreCreateRecordedTreeTest : BaseBiomassStoreTest() {
           gpsCoordinates = gpsCoordinates,
           heightM = heightM,
           isDead = false,
+          plantOrigin = plantOrigin,
           pointOfMeasurementM = pointOfMeasurementM,
           shrubDiameterCm = shrubDiameterCm,
           speciesId = speciesId,
@@ -302,6 +301,5 @@ class BiomassStoreCreateRecordedTreeTest : BaseBiomassStoreTest() {
           stemNumber = 1,
           treeGrowthForm = treeGrowthForm,
           treeNumber = 1,
-          treeOrigin = treeOrigin,
       )
 }

@@ -497,12 +497,12 @@ class ObservationsController(
                   element.scientificName,
               )
             }
-            if (element.treeOrigin != null) {
-              biomassStore.changeRecordedTreeOrigin(
+            if (element.plantOrigin != null) {
+              biomassStore.changeRecordedPlantOrigin(
                   observationId,
                   plotId,
                   element.recordedTreeId,
-                  element.treeOrigin,
+                  element.plantOrigin,
               )
             }
           }

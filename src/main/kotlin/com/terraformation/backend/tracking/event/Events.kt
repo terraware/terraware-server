@@ -1,5 +1,6 @@
 package com.terraformation.backend.tracking.event
 
+import com.fasterxml.jackson.annotation.JsonAlias
 import com.terraformation.backend.auth.currentUser
 import com.terraformation.backend.db.default_schema.EventLogId
 import com.terraformation.backend.db.default_schema.FileId
@@ -16,6 +17,7 @@ import com.terraformation.backend.db.tracking.ObservationMediaType
 import com.terraformation.backend.db.tracking.ObservationPlotPosition
 import com.terraformation.backend.db.tracking.ObservationState
 import com.terraformation.backend.db.tracking.ObservationType
+import com.terraformation.backend.db.tracking.PlantOrigin
 import com.terraformation.backend.db.tracking.PlantingSeasonId
 import com.terraformation.backend.db.tracking.PlantingSiteHistoryId
 import com.terraformation.backend.db.tracking.PlantingSiteId
@@ -26,7 +28,6 @@ import com.terraformation.backend.db.tracking.SoilType
 import com.terraformation.backend.db.tracking.StratumId
 import com.terraformation.backend.db.tracking.SubstratumId
 import com.terraformation.backend.db.tracking.TreeGrowthForm
-import com.terraformation.backend.db.tracking.TreeOrigin
 import com.terraformation.backend.eventlog.EntityCreatedPersistentEvent
 import com.terraformation.backend.eventlog.EntityDeletedPersistentEvent
 import com.terraformation.backend.eventlog.FieldsCreatedPersistentEvent
@@ -1164,6 +1165,7 @@ data class RecordedTreeCreatedEventV2(
     override val observationId: ObservationId,
     override val organizationId: OrganizationId,
     override val plantingSiteId: PlantingSiteId,
+    @JsonAlias("treeOrigin") val plantOrigin: PlantOrigin? = null,
     val pointOfMeasurementM: BigDecimal? = null,
     override val recordedTreeId: RecordedTreeId,
     val shrubDiameterCm: Int? = null,
@@ -1173,7 +1175,6 @@ data class RecordedTreeCreatedEventV2(
     val treeCrownDiameterCm: Int? = null,
     val treeGrowthForm: TreeGrowthForm,
     val treeNumber: Int,
-    val treeOrigin: TreeOrigin? = null,
 ) : EntityCreatedPersistentEvent, RecordedTreePersistentEvent
 
 typealias RecordedTreeCreatedEvent = RecordedTreeCreatedEventV2
@@ -1246,12 +1247,12 @@ data class RecordedTreeUpdatedEventV1(
       val diameterAtBreastHeightCm: BigDecimal? = null,
       val heightM: BigDecimal? = null,
       val isDead: Boolean? = null,
+      val plantOrigin: PlantOrigin? = null,
       val pointOfMeasurementM: BigDecimal? = null,
       val speciesId: SpeciesId? = null,
       val speciesName: String? = null,
       val shrubDiameterCm: Int? = null,
       val treeCrownDiameterCm: Int? = null,
-      val treeOrigin: TreeOrigin? = null,
   )
 
   override fun listUpdatedFields(messages: Messages) =
@@ -1294,9 +1295,9 @@ data class RecordedTreeUpdatedEventV1(
               messages.numericValueOrNull(changedTo.treeCrownDiameterCm),
           ),
           createUpdatedField(
-              "treeOrigin",
-              changedFrom.treeOrigin?.getDisplayName(currentLocale()),
-              changedTo.treeOrigin?.getDisplayName(currentLocale()),
+              "plantOrigin",
+              changedFrom.plantOrigin?.getDisplayName(currentLocale()),
+              changedTo.plantOrigin?.getDisplayName(currentLocale()),
           ),
       )
 }

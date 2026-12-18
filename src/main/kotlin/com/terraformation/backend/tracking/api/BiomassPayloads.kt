@@ -8,10 +8,10 @@ import com.terraformation.backend.db.default_schema.SpeciesId
 import com.terraformation.backend.db.tracking.BiomassForestType
 import com.terraformation.backend.db.tracking.MangroveTide
 import com.terraformation.backend.db.tracking.ObservationPlotPosition
+import com.terraformation.backend.db.tracking.PlantOrigin
 import com.terraformation.backend.db.tracking.RecordedTreeId
 import com.terraformation.backend.db.tracking.SoilType
 import com.terraformation.backend.db.tracking.TreeGrowthForm
-import com.terraformation.backend.db.tracking.TreeOrigin
 import com.terraformation.backend.tracking.model.BiomassQuadratModel
 import com.terraformation.backend.tracking.model.BiomassQuadratSpeciesModel
 import com.terraformation.backend.tracking.model.BiomassSpeciesKey
@@ -142,6 +142,8 @@ data class ExistingTreePayload(
     val isDead: Boolean,
     val isInvasive: Boolean,
     val isThreatened: Boolean,
+    @Schema(description = "Null if the origin was not recorded.") //
+    val plantOrigin: PlantOrigin?,
     @Schema(description = "Measured in meters.") //
     val pointOfMeasurement: BigDecimal?,
     @Schema(description = "Measured in centimeters.") //
@@ -153,8 +155,6 @@ data class ExistingTreePayload(
     val treeCrownDiameter: Int?,
     val treeGrowthForm: TreeGrowthForm,
     val treeNumber: Int,
-    @Schema(description = "Null for shrubs and for trees recorded before tree origin was tracked.")
-    val treeOrigin: TreeOrigin?,
 ) {
   constructor(
       model: ExistingRecordedTreeModel,
@@ -169,6 +169,7 @@ data class ExistingTreePayload(
       isDead = model.isDead,
       isInvasive = species[BiomassSpeciesKey(model.speciesId, model.speciesName)]!!.isInvasive,
       isThreatened = species[BiomassSpeciesKey(model.speciesId, model.speciesName)]!!.isThreatened,
+      plantOrigin = model.plantOrigin,
       pointOfMeasurement = model.pointOfMeasurementM,
       shrubDiameter = model.shrubDiameterCm,
       speciesId = model.speciesId,
@@ -177,7 +178,6 @@ data class ExistingTreePayload(
       treeCrownDiameter = model.treeCrownDiameterCm,
       treeGrowthForm = model.treeGrowthForm,
       treeNumber = model.treeNumber,
-      treeOrigin = model.treeOrigin,
   )
 
   @get:Schema(description = "Use stemNumber instead.", deprecated = true)
@@ -197,6 +197,11 @@ data class ExistingTreePayload(
 sealed interface NewTreePayload {
   @get:Schema(description = "GPS coordinates where plant was observed.") //
   val gpsCoordinates: Point?
+  @get:Schema(
+      description =
+          "Defaults to PreExisting for baseline surveys and Planted for other observations."
+  )
+  val plantOrigin: PlantOrigin?
   val speciesId: SpeciesId?
   val speciesName: String?
 
@@ -208,6 +213,7 @@ data class NewShrubPayload(
     val description: String?,
     override val gpsCoordinates: Point? = null,
     val isDead: Boolean,
+    override val plantOrigin: PlantOrigin? = null,
     override val speciesId: SpeciesId?,
     override val speciesName: String?,
     @Schema(description = "Measured in centimeters.") //
@@ -222,6 +228,7 @@ data class NewShrubPayload(
             gpsCoordinates = gpsCoordinates,
             heightM = null,
             isDead = isDead,
+            plantOrigin = plantOrigin,
             pointOfMeasurementM = null,
             shrubDiameterCm = shrubDiameter,
             speciesId = speciesId,
@@ -256,7 +263,7 @@ data class NewStemPayload(
       speciesName: String?,
       treeNumber: Int,
       stemNumber: Int,
-      treeOrigin: TreeOrigin?,
+      plantOrigin: PlantOrigin?,
   ): NewRecordedTreeModel {
     return NewRecordedTreeModel(
         id = null,
@@ -266,6 +273,7 @@ data class NewStemPayload(
         gpsCoordinates = gpsCoordinates,
         heightM = height,
         isDead = isDead,
+        plantOrigin = plantOrigin,
         pointOfMeasurementM = pointOfMeasurement,
         shrubDiameterCm = null,
         speciesId = speciesId,
@@ -274,7 +282,6 @@ data class NewStemPayload(
         treeCrownDiameterCm = treeCrownDiameter,
         treeGrowthForm = growthForm,
         treeNumber = treeNumber,
-        treeOrigin = treeOrigin,
     )
   }
 }
@@ -282,14 +289,10 @@ data class NewStemPayload(
 @JsonTypeName("tree")
 data class NewTreeWithStemsPayload(
     override val gpsCoordinates: Point? = null,
+    override val plantOrigin: PlantOrigin? = null,
     override val speciesId: SpeciesId?,
     override val speciesName: String?,
     @JsonAlias("trunks") val stems: List<NewStemPayload>,
-    @Schema(
-        description =
-            "Defaults to PreExisting for baseline surveys and Planted for other observations."
-    )
-    val treeOrigin: TreeOrigin? = null,
 ) : NewTreePayload {
   override fun toTreeModels(treeNumber: Int): List<NewRecordedTreeModel> {
     if (stems.isEmpty()) {
@@ -311,7 +314,7 @@ data class NewTreeWithStemsPayload(
           speciesName,
           treeNumber,
           index + 1,
-          treeOrigin,
+          plantOrigin,
       )
     }
   }
