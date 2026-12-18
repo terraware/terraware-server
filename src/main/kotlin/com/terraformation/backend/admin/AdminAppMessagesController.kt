@@ -3,9 +3,10 @@ package com.terraformation.backend.admin
 import com.terraformation.backend.api.RequireGlobalRole
 import com.terraformation.backend.customer.db.AppMessageStore
 import com.terraformation.backend.customer.model.AppMessageContent
+import com.terraformation.backend.customer.model.AppMessagePlatformTarget
 import com.terraformation.backend.customer.model.AppMessageTranslation
 import com.terraformation.backend.db.default_schema.AppMessageActionType
-import com.terraformation.backend.db.default_schema.AppMessagePlatform
+import com.terraformation.backend.db.default_schema.AppPlatform
 import com.terraformation.backend.db.default_schema.GlobalRole
 import com.terraformation.backend.db.default_schema.OrganizationId
 import com.terraformation.backend.db.default_schema.tables.daos.OrganizationsDao
@@ -35,7 +36,8 @@ class AdminAppMessagesController(
     model.addAttribute("messages", store.findAll())
     model.addAttribute("content", AppMessageContent(title = "", body = ""))
     model.addAttribute("organizations", organizationsDao.findAll().sortedBy { it.name })
-    model.addAttribute("platforms", AppMessagePlatform.entries)
+    model.addAttribute("platforms", AppPlatform.entries)
+    model.addAttribute("platformTargets", emptyMap<AppPlatform, AppMessagePlatformTarget>())
     model.addAttribute("actionTypes", AppMessageActionType.entries)
     model.addAttribute("translationLocales", AppMessageStore.translationLocales)
     return "/admin/appMessages"
@@ -80,9 +82,16 @@ class AdminAppMessagesController(
         actionType = value("actionType")?.let(AppMessageActionType::forJsonValue),
         actionText = value("actionText"),
         actionUrl = value("actionUrl")?.let(URI::create),
-        platform = value("platform")?.let(AppMessagePlatform::forJsonValue),
-        minimumAppVersion = value("minimumAppVersion"),
-        maximumAppVersion = value("maximumAppVersion"),
+        platforms =
+            AppPlatform.entries
+                .filter { value("${it.name}-enabled") == "true" }
+                .map {
+                  AppMessagePlatformTarget(
+                      it,
+                      minimumAppVersion = value("${it.name}-minimumAppVersion"),
+                      maximumAppVersion = value("${it.name}-maximumAppVersion"),
+                  )
+                },
         startTime = value("startTime")?.let(Instant::parse),
         endTime = value("endTime")?.let(Instant::parse),
         isActive = value("isActive") == "true",

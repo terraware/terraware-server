@@ -60,9 +60,6 @@ class AppMessageStore(private val dslContext: DSLContext, private val clock: Clo
     actionTypeId = content.actionType
     actionText = content.actionText
     actionUrl = content.actionUrl
-    appMessagePlatformId = content.platform
-    minimumAppVersion = content.minimumAppVersion
-    maximumAppVersion = content.maximumAppVersion
     startTime = content.startTime
     endTime = content.endTime
     isActive = content.isActive
@@ -73,6 +70,13 @@ class AppMessageStore(private val dslContext: DSLContext, private val clock: Clo
       id: AppMessageId,
       content: AppMessageContent,
   ) {
+    with(APP_MESSAGE_PLATFORMS) {
+      content.platforms.forEach { target ->
+        tx.insertInto(this, MESSAGE_ID, PLATFORM_ID, MINIMUM_APP_VERSION, MAXIMUM_APP_VERSION)
+            .values(id, target.platform, target.minimumAppVersion, target.maximumAppVersion)
+            .execute()
+      }
+    }
     with(APP_MESSAGE_ORGANIZATIONS) {
       content.organizationIds.forEach {
         tx.insertInto(this, MESSAGE_ID, ORGANIZATION_ID).values(id, it).execute()
