@@ -6,7 +6,6 @@ import com.terraformation.backend.db.tracking.RecordedPlantStatus
 import com.terraformation.backend.db.tracking.RecordedSpeciesCertainty
 import com.terraformation.backend.db.tracking.StratumId
 import com.terraformation.backend.db.tracking.SubstratumId
-import com.terraformation.backend.db.tracking.tables.pojos.RecordedPlantsRow
 import com.terraformation.backend.db.tracking.tables.records.ObservedPlotSpeciesTotalsRecord
 import com.terraformation.backend.db.tracking.tables.records.ObservedSiteSpeciesTotalsRecord
 import com.terraformation.backend.db.tracking.tables.records.ObservedStratumSpeciesTotalsRecord
@@ -17,7 +16,7 @@ import com.terraformation.backend.db.tracking.tables.references.OBSERVED_SITE_SP
 import com.terraformation.backend.db.tracking.tables.references.OBSERVED_STRATUM_SPECIES_TOTALS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVED_SUBSTRATUM_SPECIES_TOTALS
 import com.terraformation.backend.point
-import com.terraformation.backend.tracking.db.completePlot
+import com.terraformation.backend.tracking.model.newRecordedPlant
 import com.terraformation.backend.util.toPlantsPerHectare
 import io.mockk.every
 import java.math.BigDecimal
@@ -113,23 +112,26 @@ class ObservationStoreMergeOtherSpeciesTest : BaseObservationStoreTest() {
         null,
         Instant.EPOCH,
         listOf(
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Known,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Known,
                 gpsCoordinates = gpsCoordinates,
                 speciesId = speciesId,
-                statusId = RecordedPlantStatus.Live,
+                status = RecordedPlantStatus.Live,
+                treeNumber = 1,
             ),
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Other,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Other,
                 gpsCoordinates = gpsCoordinates,
-                speciesName = "Merge",
-                statusId = RecordedPlantStatus.Live,
+                speciesName = " Merge ",
+                status = RecordedPlantStatus.Live,
+                treeNumber = 2,
             ),
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Other,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Other,
                 gpsCoordinates = gpsCoordinates,
-                speciesName = "Merge",
-                statusId = RecordedPlantStatus.Dead,
+                speciesName = " Merge ",
+                status = RecordedPlantStatus.Dead,
+                treeNumber = 3,
             ),
         ),
     )
@@ -148,23 +150,26 @@ class ObservationStoreMergeOtherSpeciesTest : BaseObservationStoreTest() {
         null,
         Instant.EPOCH,
         listOf(
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Known,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Known,
                 gpsCoordinates = gpsCoordinates,
                 speciesId = speciesId,
-                statusId = RecordedPlantStatus.Live,
+                status = RecordedPlantStatus.Live,
+                treeNumber = 1,
             ),
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Other,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Other,
                 gpsCoordinates = gpsCoordinates,
-                speciesName = "Merge",
-                statusId = RecordedPlantStatus.Live,
+                speciesName = " Merge ",
+                status = RecordedPlantStatus.Live,
+                treeNumber = 2,
             ),
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Other,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Other,
                 gpsCoordinates = gpsCoordinates,
-                speciesName = "Merge",
-                statusId = RecordedPlantStatus.Dead,
+                speciesName = " Merge ",
+                status = RecordedPlantStatus.Dead,
+                treeNumber = 3,
             ),
         ),
     )
@@ -191,7 +196,7 @@ class ObservationStoreMergeOtherSpeciesTest : BaseObservationStoreTest() {
                 monitoringPlotId = monitoringPlotId,
                 monitoringPlotHistoryId = monitoringPlotHistoryId,
                 speciesId = null,
-                speciesName = "Merge",
+                speciesName = " Merge ",
                 certaintyId = RecordedSpeciesCertainty.Other,
                 totalLive = 1,
                 totalDead = 1,
@@ -216,7 +221,7 @@ class ObservationStoreMergeOtherSpeciesTest : BaseObservationStoreTest() {
                 monitoringPlotId = monitoringPlotId,
                 monitoringPlotHistoryId = monitoringPlotHistoryId,
                 speciesId = null,
-                speciesName = "Merge",
+                speciesName = " Merge ",
                 certaintyId = RecordedSpeciesCertainty.Other,
                 totalLive = 1,
                 totalDead = 1,
@@ -230,7 +235,7 @@ class ObservationStoreMergeOtherSpeciesTest : BaseObservationStoreTest() {
     assertTableEquals(expectedPlotsBeforeMerge.map { it.toStratum() }, "Before merge")
     assertTableEquals(expectedPlotsBeforeMerge.map { it.toSite() }, "Before merge")
 
-    store.mergeOtherSpeciesForMonitoring(observationId1, plantingSiteId, "Merge", speciesId)
+    store.mergeOtherSpeciesForMonitoring(observationId1, plantingSiteId, " Merge ", speciesId)
 
     assertEquals(
         mapOf(observationId1 to true, observationId2 to false),
@@ -285,23 +290,26 @@ class ObservationStoreMergeOtherSpeciesTest : BaseObservationStoreTest() {
         null,
         Instant.EPOCH,
         listOf(
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Known,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Known,
                 gpsCoordinates = gpsCoordinates,
                 speciesId = speciesId,
-                statusId = RecordedPlantStatus.Live,
+                status = RecordedPlantStatus.Live,
+                treeNumber = 1,
             ),
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Other,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Other,
                 gpsCoordinates = gpsCoordinates,
-                speciesName = "Merge",
-                statusId = RecordedPlantStatus.Live,
+                speciesName = " Merge ",
+                status = RecordedPlantStatus.Live,
+                treeNumber = 2,
             ),
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Other,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Other,
                 gpsCoordinates = gpsCoordinates,
-                speciesName = "Merge",
-                statusId = RecordedPlantStatus.Dead,
+                speciesName = " Merge ",
+                status = RecordedPlantStatus.Dead,
+                treeNumber = 3,
             ),
         ),
     )
@@ -328,7 +336,7 @@ class ObservationStoreMergeOtherSpeciesTest : BaseObservationStoreTest() {
                 monitoringPlotId = monitoringPlotId,
                 monitoringPlotHistoryId = inserted.monitoringPlotHistoryId,
                 speciesId = null,
-                speciesName = "Merge",
+                speciesName = " Merge ",
                 certaintyId = RecordedSpeciesCertainty.Other,
                 totalLive = 1,
                 totalDead = 1,
@@ -342,7 +350,7 @@ class ObservationStoreMergeOtherSpeciesTest : BaseObservationStoreTest() {
     assertTableEmpty(OBSERVED_STRATUM_SPECIES_TOTALS)
     assertTableEmpty(OBSERVED_SITE_SPECIES_TOTALS)
 
-    store.mergeOtherSpeciesForMonitoring(observationId1, plantingSiteId, "Merge", speciesId)
+    store.mergeOtherSpeciesForMonitoring(observationId1, plantingSiteId, " Merge ", speciesId)
 
     recalculator.recalculateAllSites()
 
