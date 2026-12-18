@@ -4,7 +4,7 @@
 <body>
 <span th:replace="~{/admin/header :: top}"/>
 <a href="/admin/">Home</a>
-<h2>Mobile App Messages</h2>
+<h2>App Messages</h2>
 <table>
     <thead>
     <tr><th>Title</th><th>Body</th><th>Platform</th><th>Active</th></tr>
@@ -19,9 +19,9 @@
     </tbody>
 </table>
 
-<h3>Create Mobile App Message</h3>
-<form method="POST" action="/admin/mobileAppMessages/create">
-    <div th:replace="~{/admin/mobileAppMessages :: messageFields}"></div>
+<h3>Create App Message</h3>
+<form method="POST" action="/admin/appMessages/create">
+    <div th:replace="~{/admin/appMessages :: messageFields}"></div>
     <button type="submit">Create</button>
 </form>
 

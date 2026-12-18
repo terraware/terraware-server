@@ -95,7 +95,7 @@ class AppMessageStoreTest : DatabaseTest(), RunsAsDatabaseUser {
         AppMessageContent(
             title = "Update",
             body = "Update the app.",
-            actionType = MobileAppMessageActionType.OpenURL,
+            actionType = AppMessageActionType.OpenURL,
             actionText = "Update now",
             actionUrl = url,
             organizationIds = setOf(organizationId),
@@ -117,7 +117,7 @@ class AppMessageStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     assertTableEquals(
         AppMessagesRecord(
             actionText = "Update now",
-            actionTypeId = MobileAppMessageActionType.OpenURL,
+            actionTypeId = AppMessageActionType.OpenURL,
             actionUrl = url,
             body = content.body,
             createdBy = inserted.userId,
@@ -146,12 +146,12 @@ class AppMessageStoreTest : DatabaseTest(), RunsAsDatabaseUser {
   @Test
   fun `creates an update app action with translated text and no URL`() {
     val content =
-        MobileAppMessageContent(
+        AppMessageContent(
             title = "Update",
             body = "Update the app.",
-            actionType = MobileAppMessageActionType.UpdateApp,
+            actionType = AppMessageActionType.UpdateApp,
             actionText = "Update now",
-            translations = mapOf(Locale.FRENCH to MobileAppMessageTranslation("Titre", "Corps")),
+            translations = mapOf(Locale.FRENCH to AppMessageTranslation("Titre", "Corps")),
         )
 
     assertThrows<IllegalArgumentException> { store.create(content) }
@@ -159,7 +159,7 @@ class AppMessageStoreTest : DatabaseTest(), RunsAsDatabaseUser {
         content.copy(
             translations =
                 mapOf(
-                    Locale.FRENCH to MobileAppMessageTranslation("Titre", "Corps", "Mettre à jour")
+                    Locale.FRENCH to AppMessageTranslation("Titre", "Corps", "Mettre à jour")
                 )
         )
     assertThrows<IllegalArgumentException> {

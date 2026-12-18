@@ -1,12 +1,12 @@
 package com.terraformation.backend.admin
 
 import com.terraformation.backend.api.RequireGlobalRole
-import com.terraformation.backend.customer.db.MobileAppMessageStore
-import com.terraformation.backend.customer.model.MobileAppMessageContent
-import com.terraformation.backend.customer.model.MobileAppMessageTranslation
+import com.terraformation.backend.customer.db.AppMessageStore
+import com.terraformation.backend.customer.model.AppMessageContent
+import com.terraformation.backend.customer.model.AppMessageTranslation
 import com.terraformation.backend.db.default_schema.GlobalRole
-import com.terraformation.backend.db.default_schema.MobileAppMessageActionType
-import com.terraformation.backend.db.default_schema.MobilePlatform
+import com.terraformation.backend.db.default_schema.AppMessageActionType
+import com.terraformation.backend.db.default_schema.AppMessagePlatform
 import com.terraformation.backend.db.default_schema.OrganizationId
 import com.terraformation.backend.db.default_schema.tables.daos.OrganizationsDao
 import com.terraformation.backend.log.perClassLogger
@@ -22,10 +22,10 @@ import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.servlet.mvc.support.RedirectAttributes
 
 @Controller
-@RequestMapping("/admin/mobileAppMessages")
+@RequestMapping("/admin/appMessages")
 @RequireGlobalRole([GlobalRole.SuperAdmin])
-class AdminMobileAppMessagesController(
-    private val store: MobileAppMessageStore,
+class AdminAppMessagesController(
+    private val store: AppMessageStore,
     private val organizationsDao: OrganizationsDao,
 ) {
   private val log = perClassLogger()
@@ -33,12 +33,12 @@ class AdminMobileAppMessagesController(
   @GetMapping
   fun getMessages(model: Model): String {
     model.addAttribute("messages", store.findAll())
-    model.addAttribute("content", MobileAppMessageContent(title = "", body = ""))
+    model.addAttribute("content", AppMessageContent(title = "", body = ""))
     model.addAttribute("organizations", organizationsDao.findAll().sortedBy { it.name })
-    model.addAttribute("platforms", MobilePlatform.entries)
-    model.addAttribute("actionTypes", MobileAppMessageActionType.entries)
-    model.addAttribute("translationLocales", MobileAppMessageStore.translationLocales)
-    return "/admin/mobileAppMessages"
+    model.addAttribute("platforms", AppMessagePlatform.entries)
+    model.addAttribute("actionTypes", AppMessageActionType.entries)
+    model.addAttribute("translationLocales", AppMessageStore.translationLocales)
+    return "/admin/appMessages"
   }
 
   @PostMapping("/create")
@@ -48,19 +48,19 @@ class AdminMobileAppMessagesController(
   ): String {
     try {
       store.create(parseContent(form))
-      redirectAttributes.successMessage = "Mobile app message created."
+      redirectAttributes.successMessage = "App message created."
     } catch (e: Exception) {
-      log.error("Failed to create mobile app message", e)
+      log.error("Failed to create app message", e)
       redirectAttributes.failureMessage = "Create failed: ${e.message}"
     }
-    return "redirect:/admin/mobileAppMessages"
+    return "redirect:/admin/appMessages"
   }
 
-  private fun parseContent(form: MultiValueMap<String, String>): MobileAppMessageContent {
+  private fun parseContent(form: MultiValueMap<String, String>): AppMessageContent {
     fun value(name: String) = form.getFirst(name)?.trim()?.takeIf { it.isNotEmpty() }
 
     val translations =
-        MobileAppMessageStore.translationLocales
+        AppMessageStore.translationLocales
             .mapNotNull { locale ->
               val tag = locale.toLanguageTag()
               val title = value("$tag-title")
@@ -69,18 +69,18 @@ class AdminMobileAppMessagesController(
               if (title == null && body == null && actionText == null) {
                 null
               } else {
-                locale to MobileAppMessageTranslation(title.orEmpty(), body.orEmpty(), actionText)
+                locale to AppMessageTranslation(title.orEmpty(), body.orEmpty(), actionText)
               }
             }
             .toMap()
 
-    return MobileAppMessageContent(
+    return AppMessageContent(
         title = value("title").orEmpty(),
         body = value("body").orEmpty(),
-        actionType = value("actionType")?.let(MobileAppMessageActionType::forJsonValue),
+        actionType = value("actionType")?.let(AppMessageActionType::forJsonValue),
         actionText = value("actionText"),
         actionUrl = value("actionUrl")?.let(URI::create),
-        platform = value("platform")?.let(MobilePlatform::forJsonValue),
+        platform = value("platform")?.let(AppMessagePlatform::forJsonValue),
         minimumAppVersion = value("minimumAppVersion"),
         maximumAppVersion = value("maximumAppVersion"),
         startTime = value("startTime")?.let(Instant::parse),
