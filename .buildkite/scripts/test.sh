@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-.buildkite/scripts/install-deps.sh --java --tools --node
+.buildkite/scripts/install-deps.sh --java --libatomic
 
 echo "--- :junit: Run tests"
 

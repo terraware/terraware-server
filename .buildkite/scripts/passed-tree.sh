@@ -4,6 +4,8 @@
 
 set -euo pipefail
 
+.buildkite/scripts/install-deps.sh --jq
+
 record() {
   tree=$(git rev-parse 'HEAD^{tree}')
   jq -n \

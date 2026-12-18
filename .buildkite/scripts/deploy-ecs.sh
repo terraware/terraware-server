@@ -19,7 +19,7 @@ case "$TIER" in
         ;;
 esac
 
-.buildkite/scripts/install-deps.sh --tools
+.buildkite/scripts/install-deps.sh --jq
 
 echo "~~~ :aws: Assuming role in target tier"
 

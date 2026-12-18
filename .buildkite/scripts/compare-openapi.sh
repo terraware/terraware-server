@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-.buildkite/scripts/install-deps.sh --java --tools --node
+.buildkite/scripts/install-deps.sh --java --yq --libatomic
 
 echo "--- :openapi: Generate OpenAPI docs to test that server can start up"
 ./gradlew generateOpenApiDocs

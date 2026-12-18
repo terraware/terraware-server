@@ -3,7 +3,7 @@
 
 set -euo pipefail
 
-.buildkite/scripts/install-deps.sh --java --python --tools
+.buildkite/scripts/install-deps.sh --java --python --rsync --libatomic
 
 . .buildkite/scripts/lib/github-pages.sh
 
