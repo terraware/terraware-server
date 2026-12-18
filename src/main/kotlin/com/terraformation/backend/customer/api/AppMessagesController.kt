@@ -41,8 +41,7 @@ data class AppMessagePayload(
     val actionType: AppMessageActionType?,
     val actionText: String?,
     val actionUrl: URI?,
-    @Schema(description = "If unset, applies to all platforms.")
-    val platform: AppMessagePlatform?,
+    @Schema(description = "If unset, applies to all platforms.") val platform: AppMessagePlatform?,
     @Schema(description = "Inclusive lower app version limit.") val minimumAppVersion: String?,
     @Schema(description = "Inclusive upper app version limit.") val maximumAppVersion: String?,
     @Schema(description = "Inclusive start of the display window.") val startTime: Instant?,
