@@ -352,7 +352,7 @@ VALUES (1, 'Update App'),
        (2, 'Open URL')
 ON CONFLICT (id) DO UPDATE SET name = excluded.name;
 
-INSERT INTO app_message_platforms (id, name)
+INSERT INTO app_platforms (id, name)
 VALUES (1, 'iOS'),
        (2, 'Android')
 ON CONFLICT (id) DO UPDATE SET name = excluded.name;

@@ -136,6 +136,7 @@ import com.terraformation.backend.db.accelerator.tables.pojos.SubmissionsRow
 import com.terraformation.backend.db.accelerator.tables.pojos.UserInternalInterestsRow
 import com.terraformation.backend.db.accelerator.tables.references.ACTIVITY_OBSERVATIONS
 import com.terraformation.backend.db.default_schema.AppMessageId
+import com.terraformation.backend.db.default_schema.AppPlatform
 import com.terraformation.backend.db.default_schema.AssetStatus
 import com.terraformation.backend.db.default_schema.AutomationId
 import com.terraformation.backend.db.default_schema.BalenaDeviceId
@@ -271,6 +272,7 @@ import com.terraformation.backend.db.default_schema.tables.records.WcvpTaxaRecor
 import com.terraformation.backend.db.default_schema.tables.records.WithdrawalCustomPurposesRecord
 import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGES
 import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGE_ORGANIZATIONS
+import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGE_PLATFORMS
 import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGE_TRANSLATIONS
 import com.terraformation.backend.db.default_schema.tables.references.AUTOMATIONS
 import com.terraformation.backend.db.default_schema.tables.references.DEVICES
@@ -1009,6 +1011,20 @@ abstract class DatabaseBackedTest {
       dslContext
           .insertInto(this, MESSAGE_ID, ORGANIZATION_ID)
           .values(messageId, organizationId)
+          .execute()
+    }
+  }
+
+  protected fun insertAppMessagePlatform(
+      messageId: AppMessageId,
+      platform: AppPlatform,
+      minimumAppVersion: String? = null,
+      maximumAppVersion: String? = null,
+  ) {
+    with(APP_MESSAGE_PLATFORMS) {
+      dslContext
+          .insertInto(this, MESSAGE_ID, PLATFORM_ID, MINIMUM_APP_VERSION, MAXIMUM_APP_VERSION)
+          .values(messageId, platform, minimumAppVersion, maximumAppVersion)
           .execute()
     }
   }

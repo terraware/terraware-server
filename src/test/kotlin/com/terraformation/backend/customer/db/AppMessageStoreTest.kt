@@ -3,10 +3,12 @@ package com.terraformation.backend.customer.db
 import com.terraformation.backend.RunsAsDatabaseUser
 import com.terraformation.backend.customer.model.AppMessageContent
 import com.terraformation.backend.customer.model.AppMessageModel
+import com.terraformation.backend.customer.model.AppMessagePlatformTarget
 import com.terraformation.backend.customer.model.AppMessageTranslation
 import com.terraformation.backend.customer.model.TerrawareUser
 import com.terraformation.backend.db.DatabaseTest
 import com.terraformation.backend.db.default_schema.AppMessageActionType
+import com.terraformation.backend.db.default_schema.AppPlatform
 import com.terraformation.backend.db.default_schema.GlobalRole
 import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGES
 import java.util.Locale
@@ -25,9 +27,12 @@ class AppMessageStoreTest : DatabaseTest(), RunsAsDatabaseUser {
   }
 
   @Test
-  fun `fetches inactive messages with organization targets and translations`() {
+  fun `fetches inactive messages with platform and organization targets and translations`() {
     val organizationId = insertOrganization()
     val id = insertAppMessage(organizationId = organizationId, locale = Locale.FRENCH)
+    val ios = AppPlatform.forJsonValue("iOS")!!
+    insertAppMessagePlatform(id, ios, maximumAppVersion = "2.3")
+    insertAppMessagePlatform(id, AppPlatform.Android, minimumAppVersion = "2.0")
     with(APP_MESSAGES) {
       dslContext
           .update(this)
@@ -47,6 +52,14 @@ class AppMessageStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                         body = "Update the app.",
                         actionType = AppMessageActionType.UpdateApp,
                         actionText = "Update now",
+                        platforms =
+                            listOf(
+                                AppMessagePlatformTarget(ios, maximumAppVersion = "2.3"),
+                                AppMessagePlatformTarget(
+                                    AppPlatform.Android,
+                                    minimumAppVersion = "2.0",
+                                ),
+                            ),
                         organizationIds = setOf(organizationId),
                         translations =
                             mapOf(

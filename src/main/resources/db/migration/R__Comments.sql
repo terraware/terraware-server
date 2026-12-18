@@ -165,18 +165,19 @@ COMMENT ON TABLE app_message_action_types IS '(Enum) Actions available in app me
 
 COMMENT ON TABLE app_message_organizations IS 'Organizations targeted by a app message. A message with no rows targets all organizations.';
 
+COMMENT ON TABLE app_message_platforms IS 'Targeted platforms and their version ranges. A message with no rows targets all platforms and versions.';
+COMMENT ON COLUMN app_message_platforms.maximum_app_version IS 'Newest eligible app version, inclusive. Null means no upper limit.';
+COMMENT ON COLUMN app_message_platforms.minimum_app_version IS 'Oldest eligible app version, inclusive. Null means no lower limit.';
+
 COMMENT ON TABLE app_message_translations IS 'Localized copy for app messages.';
 
 COMMENT ON TABLE app_messages IS 'Admin-authored app messages and their English fallback copy.';
 COMMENT ON COLUMN app_messages.action_type_id IS 'Action taken by the app. Null means no action.';
 COMMENT ON COLUMN app_messages.action_url IS 'Destination for an Open URL action.';
 COMMENT ON COLUMN app_messages.end_time IS 'Exclusive end of the display window. Null means no end.';
-COMMENT ON COLUMN app_messages.maximum_app_version IS 'Newest eligible app version, inclusive. Null means no upper limit.';
-COMMENT ON COLUMN app_messages.minimum_app_version IS 'Oldest eligible app version, inclusive. Null means no lower limit.';
-COMMENT ON COLUMN app_messages.app_message_platform_id IS 'Targeted app platform. Null targets all platforms.';
 COMMENT ON COLUMN app_messages.start_time IS 'Inclusive start of the display window. Null means no start.';
 
-COMMENT ON TABLE app_message_platforms IS '(Enum) Platforms targeted by app messages.';
+COMMENT ON TABLE app_platforms IS '(Enum) Platforms that can be targeted by app messages.';
 
 COMMENT ON TABLE mux_assets IS 'Information about Mux (video streaming) assets associated with files.';
 COMMENT ON COLUMN mux_assets.asset_id IS 'ID of the Mux asset as a whole. Used when updating or deleting assets.';

@@ -2,10 +2,12 @@ package com.terraformation.backend.customer.db
 
 import com.terraformation.backend.customer.model.AppMessageContent
 import com.terraformation.backend.customer.model.AppMessageModel
+import com.terraformation.backend.customer.model.AppMessagePlatformTarget
 import com.terraformation.backend.customer.model.AppMessageTranslation
 import com.terraformation.backend.customer.model.requirePermissions
 import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGES
 import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGE_ORGANIZATIONS
+import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGE_PLATFORMS
 import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGE_TRANSLATIONS
 import jakarta.inject.Named
 import org.jooq.Condition
@@ -20,6 +22,20 @@ class AppMessageStore(private val dslContext: DSLContext) {
   }
 
   private fun findByCondition(condition: Condition): List<AppMessageModel> {
+    val platforms =
+        with(APP_MESSAGE_PLATFORMS) {
+          DSL.multiset(
+                  DSL.select(PLATFORM_ID, MINIMUM_APP_VERSION, MAXIMUM_APP_VERSION)
+                      .from(this)
+                      .where(MESSAGE_ID.eq(APP_MESSAGES.ID))
+                      .orderBy(PLATFORM_ID)
+              )
+              .convertFrom { rows ->
+                rows.map { (platform, minimum, maximum) ->
+                  AppMessagePlatformTarget(platform!!, minimum, maximum)
+                }
+              }
+        }
     val organizations =
         with(APP_MESSAGE_ORGANIZATIONS) {
           DSL.multiset(DSL.select(ORGANIZATION_ID).from(this).where(MESSAGE_ID.eq(APP_MESSAGES.ID)))
@@ -41,11 +57,11 @@ class AppMessageStore(private val dslContext: DSLContext) {
 
     return with(APP_MESSAGES) {
       dslContext
-          .select(this, organizations, translations)
+          .select(this, platforms, organizations, translations)
           .from(this)
           .where(condition)
           .orderBy(CREATED_TIME.desc(), ID.desc())
-          .fetch { (message, organizationIds, localizedContent) ->
+          .fetch { (message, platformTargets, organizationIds, localizedContent) ->
             AppMessageModel(
                 id = message.id!!,
                 content =
@@ -55,9 +71,7 @@ class AppMessageStore(private val dslContext: DSLContext) {
                         actionType = message.actionTypeId,
                         actionText = message.actionText,
                         actionUrl = message.actionUrl,
-                        platform = message.appMessagePlatformId,
-                        minimumAppVersion = message.minimumAppVersion,
-                        maximumAppVersion = message.maximumAppVersion,
+                        platforms = platformTargets,
                         startTime = message.startTime,
                         endTime = message.endTime,
                         isActive = message.isActive!!,

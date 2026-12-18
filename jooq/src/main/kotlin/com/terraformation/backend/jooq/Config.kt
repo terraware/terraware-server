@@ -222,8 +222,8 @@ val ENUM_TABLES =
                     isLocalizable = false,
                 ),
                 EnumTable(
-                    "app_message_platforms",
-                    listOf("app_messages\\.app_message_platform_id"),
+                    "app_platforms",
+                    listOf("app_message_platforms\\.platform_id"),
                     isLocalizable = false,
                 ),
                 EnumTable(
@@ -759,6 +759,10 @@ val EMBEDDABLES =
             .withName("app_message_organization_id")
             .withTables("public.app_message_organizations")
             .withColumns("message_id", "organization_id"),
+        EmbeddableDefinitionType()
+            .withName("app_message_platform_id")
+            .withTables("public.app_message_platforms")
+            .withColumns("message_id", "platform_id"),
         EmbeddableDefinitionType()
             .withName("app_message_translation_id")
             .withTables("public.app_message_translations")
