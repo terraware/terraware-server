@@ -1,5 +1,6 @@
 package com.terraformation.backend.tracking.event
 
+import com.fasterxml.jackson.annotation.JsonAlias
 import com.terraformation.backend.auth.currentUser
 import com.terraformation.backend.db.default_schema.EventLogId
 import com.terraformation.backend.db.default_schema.FileId
@@ -1164,7 +1165,7 @@ data class RecordedTreeCreatedEventV2(
     override val observationId: ObservationId,
     override val organizationId: OrganizationId,
     override val plantingSiteId: PlantingSiteId,
-    val plantOrigin: PlantOrigin? = null,
+    @JsonAlias("treeOrigin") val plantOrigin: PlantOrigin? = null,
     val pointOfMeasurementM: BigDecimal? = null,
     override val recordedTreeId: RecordedTreeId,
     val shrubDiameterCm: Int? = null,
