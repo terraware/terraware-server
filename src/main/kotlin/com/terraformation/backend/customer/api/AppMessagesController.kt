@@ -2,12 +2,12 @@ package com.terraformation.backend.customer.api
 
 import com.terraformation.backend.api.CustomerEndpoint
 import com.terraformation.backend.api.SuccessResponsePayload
-import com.terraformation.backend.customer.db.MobileAppMessageStore
-import com.terraformation.backend.customer.model.MobileAppMessageModel
-import com.terraformation.backend.customer.model.MobileAppMessageTranslation
-import com.terraformation.backend.db.default_schema.MobileAppMessageActionType
-import com.terraformation.backend.db.default_schema.MobileAppMessageId
-import com.terraformation.backend.db.default_schema.MobilePlatform
+import com.terraformation.backend.customer.db.AppMessageStore
+import com.terraformation.backend.customer.model.AppMessageModel
+import com.terraformation.backend.customer.model.AppMessageTranslation
+import com.terraformation.backend.db.default_schema.AppMessageActionType
+import com.terraformation.backend.db.default_schema.AppMessageId
+import com.terraformation.backend.db.default_schema.AppMessagePlatform
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.media.Schema
 import java.net.URI
@@ -17,42 +17,42 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 
 @CustomerEndpoint
-@RequestMapping("/api/v1/mobileAppMessages")
+@RequestMapping("/api/v1/appMessages")
 @RestController
-class MobileAppMessagesController(private val store: MobileAppMessageStore) {
+class AppMessagesController(private val store: AppMessageStore) {
   @GetMapping
-  @Operation(summary = "Get active mobile app messages applicable to the current user.")
-  fun getMessages(): GetMobileAppMessagesResponsePayload {
-    return GetMobileAppMessagesResponsePayload(
-        store.findActiveForCurrentUser().map { MobileAppMessagePayload(it) }
+  @Operation(summary = "Get active app messages applicable to the current user.")
+  fun getMessages(): GetAppMessagesResponsePayload {
+    return GetAppMessagesResponsePayload(
+        store.findActiveForCurrentUser().map { AppMessagePayload(it) }
     )
   }
 }
 
-data class GetMobileAppMessagesResponsePayload(
+data class GetAppMessagesResponsePayload(
     @Schema(description = "Global and organization-targeted messages, newest first.")
-    val messages: List<MobileAppMessagePayload>
+    val messages: List<AppMessagePayload>
 ) : SuccessResponsePayload
 
-data class MobileAppMessagePayload(
-    val id: MobileAppMessageId,
+data class AppMessagePayload(
+    val id: AppMessageId,
     val title: String,
     val body: String,
-    val actionType: MobileAppMessageActionType?,
+    val actionType: AppMessageActionType?,
     val actionText: String?,
     val actionUrl: URI?,
-    @Schema(description = "If unset, applies to all mobile platforms.")
-    val platform: MobilePlatform?,
+    @Schema(description = "If unset, applies to all platforms.")
+    val platform: AppMessagePlatform?,
     @Schema(description = "Inclusive lower app version limit.") val minimumAppVersion: String?,
     @Schema(description = "Inclusive upper app version limit.") val maximumAppVersion: String?,
     @Schema(description = "Inclusive start of the display window.") val startTime: Instant?,
     @Schema(description = "Exclusive end of the display window.") val endTime: Instant?,
     val createdTime: Instant,
     @Schema(description = "Translated copy keyed by BCP 47 language tag. Base copy is English.")
-    val translations: Map<String, MobileAppMessageTranslation>,
+    val translations: Map<String, AppMessageTranslation>,
 ) {
   constructor(
-      message: MobileAppMessageModel
+      message: AppMessageModel
   ) : this(
       id = message.id,
       title = message.content.title,
