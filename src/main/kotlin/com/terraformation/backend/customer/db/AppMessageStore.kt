@@ -22,11 +22,7 @@ class AppMessageStore(private val dslContext: DSLContext) {
   private fun findByCondition(condition: Condition): List<AppMessageModel> {
     val organizations =
         with(APP_MESSAGE_ORGANIZATIONS) {
-          DSL.multiset(
-                  DSL.select(ORGANIZATION_ID)
-                      .from(this)
-                      .where(MESSAGE_ID.eq(APP_MESSAGES.ID))
-              )
+          DSL.multiset(DSL.select(ORGANIZATION_ID).from(this).where(MESSAGE_ID.eq(APP_MESSAGES.ID)))
               .convertFrom { rows -> rows.map { it.value1()!! }.toSet() }
         }
     val translations =

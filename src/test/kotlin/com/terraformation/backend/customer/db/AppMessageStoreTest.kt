@@ -6,8 +6,8 @@ import com.terraformation.backend.customer.model.AppMessageModel
 import com.terraformation.backend.customer.model.AppMessageTranslation
 import com.terraformation.backend.customer.model.TerrawareUser
 import com.terraformation.backend.db.DatabaseTest
-import com.terraformation.backend.db.default_schema.GlobalRole
 import com.terraformation.backend.db.default_schema.AppMessageActionType
+import com.terraformation.backend.db.default_schema.GlobalRole
 import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGES
 import java.util.Locale
 import org.junit.jupiter.api.Assertions.assertEquals

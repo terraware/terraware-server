@@ -135,6 +135,7 @@ import com.terraformation.backend.db.accelerator.tables.pojos.SubmissionSnapshot
 import com.terraformation.backend.db.accelerator.tables.pojos.SubmissionsRow
 import com.terraformation.backend.db.accelerator.tables.pojos.UserInternalInterestsRow
 import com.terraformation.backend.db.accelerator.tables.references.ACTIVITY_OBSERVATIONS
+import com.terraformation.backend.db.default_schema.AppMessageId
 import com.terraformation.backend.db.default_schema.AssetStatus
 import com.terraformation.backend.db.default_schema.AutomationId
 import com.terraformation.backend.db.default_schema.BalenaDeviceId
@@ -158,7 +159,6 @@ import com.terraformation.backend.db.default_schema.GriisResourceId
 import com.terraformation.backend.db.default_schema.GrowthForm
 import com.terraformation.backend.db.default_schema.InternalTagId
 import com.terraformation.backend.db.default_schema.LandUseModelType
-import com.terraformation.backend.db.default_schema.AppMessageId
 import com.terraformation.backend.db.default_schema.NotificationId
 import com.terraformation.backend.db.default_schema.NotificationType
 import com.terraformation.backend.db.default_schema.OrganizationId
@@ -269,6 +269,9 @@ import com.terraformation.backend.db.default_schema.tables.records.SpeciesProble
 import com.terraformation.backend.db.default_schema.tables.records.WcvpDistributionsRecord
 import com.terraformation.backend.db.default_schema.tables.records.WcvpTaxaRecord
 import com.terraformation.backend.db.default_schema.tables.records.WithdrawalCustomPurposesRecord
+import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGES
+import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGE_ORGANIZATIONS
+import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGE_TRANSLATIONS
 import com.terraformation.backend.db.default_schema.tables.references.AUTOMATIONS
 import com.terraformation.backend.db.default_schema.tables.references.DEVICES
 import com.terraformation.backend.db.default_schema.tables.references.FACILITIES
@@ -277,9 +280,6 @@ import com.terraformation.backend.db.default_schema.tables.references.GBIF_NAMES
 import com.terraformation.backend.db.default_schema.tables.references.GBIF_NAME_WORDS
 import com.terraformation.backend.db.default_schema.tables.references.GBIF_TAXA
 import com.terraformation.backend.db.default_schema.tables.references.GBIF_VERNACULAR_NAMES
-import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGES
-import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGE_ORGANIZATIONS
-import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGE_TRANSLATIONS
 import com.terraformation.backend.db.default_schema.tables.references.NOTIFICATIONS
 import com.terraformation.backend.db.default_schema.tables.references.ORGANIZATIONS
 import com.terraformation.backend.db.default_schema.tables.references.ORGANIZATION_MEDIA_FILES

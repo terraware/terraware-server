@@ -912,8 +912,7 @@ internal class OrganizationStoreTest : DatabaseTest(), RunsAsUser {
         )
     val createdModel =
         store.createWithAdmin(row, setOf(ManagedLocationType.Nursery, ManagedLocationType.SeedBank))
-    val soleTargetMessage =
-        insertAppMessage(isActive = true, organizationId = createdModel.id)
+    val soleTargetMessage = insertAppMessage(isActive = true, organizationId = createdModel.id)
     val sharedMessage = insertAppMessage(isActive = true, organizationId = createdModel.id)
     insertAppMessageOrganization(sharedMessage, organizationId)
     insertAppMessage(isActive = true)
