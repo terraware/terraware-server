@@ -67,10 +67,8 @@ class AppMessageStore(private val dslContext: DSLContext, private val clock: Clo
     dslContext.transaction { config ->
       val tx = config.dsl()
       val message =
-          tx.selectFrom(APP_MESSAGES)
-              .where(APP_MESSAGES.ID.eq(id))
-              .forUpdate()
-              .fetchOne() ?: throw AppMessageNotFoundException(id)
+          tx.selectFrom(APP_MESSAGES).where(APP_MESSAGES.ID.eq(id)).forUpdate().fetchOne()
+              ?: throw AppMessageNotFoundException(id)
       message.setContent(content)
       message.modifiedBy = currentUser().userId
       message.modifiedTime = clock.instant()
