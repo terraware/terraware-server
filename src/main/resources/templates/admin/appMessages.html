@@ -1,24 +1,63 @@
 <!DOCTYPE HTML>
 <html xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{/admin/header :: head}"/>
+<head th:replace="~{/admin/header :: head}">
+    <style th:fragment="additionalStyle">
+        .message-list {
+            border-collapse: collapse;
+        }
+
+        .message-list th, .message-list td {
+            border: 1px solid #aaa;
+            padding: 8px 12px;
+            text-align: left;
+            vertical-align: top;
+        }
+
+        .message-list thead {
+            background-color: #eee;
+        }
+
+        .message-list .message-copy {
+            max-width: 40ch;
+            overflow-wrap: anywhere;
+        }
+    </style>
+</head>
 <body>
 <span th:replace="~{/admin/header :: top}"/>
 <a href="/admin/">Home</a>
 <h2>App Messages</h2>
-<table>
+<table class="message-list">
     <thead>
-    <tr><th>Title</th><th>Body</th><th>Platforms</th><th>Active</th></tr>
+    <tr><th scope="col">ID</th><th scope="col">Title</th><th scope="col">Body</th><th scope="col">Targeting</th>
+        <th scope="col">Action</th><th scope="col">Active</th></tr>
     </thead>
     <tbody>
-    <tr th:each="message : ${messages}">
-        <td th:text="${message.content.title}"></td>
-        <td th:text="${message.content.body}"></td>
+    <tr class="striped" th:each="message : ${messages}" th:with="copy=${message.content}">
+        <td th:text="${message.id}"></td>
+        <th scope="row" class="message-copy" th:text="${copy.title}"></th>
+        <td class="message-copy" th:text="${copy.body}"></td>
         <td>
-            <span th:if="${#lists.isEmpty(message.content.platforms)}">All platforms</span>
-            <th:block th:each="target, status : ${message.content.platforms}"><span
-                    th:text="${target.platform.jsonValue}"></span><span th:unless="${status.last}">, </span></th:block>
+            <div th:if="${#lists.isEmpty(copy.platforms)}"><strong>Platforms:</strong> All</div>
+            <div th:each="target : ${copy.platforms}">
+                <strong th:text="|${target.platform.jsonValue}:|"></strong>
+                <span th:if="${target.minimumAppVersion != null}" th:text="|≥ ${target.minimumAppVersion}|"></span>
+                <span th:if="${target.maximumAppVersion != null}" th:text="|≤ ${target.maximumAppVersion}|"></span>
+                <span th:if="${target.minimumAppVersion == null and target.maximumAppVersion == null}">All versions</span>
+            </div>
+            <div>
+                <strong>Organizations:</strong>
+                <span th:if="${#sets.isEmpty(copy.organizationIds)}">All</span>
+            </div>
+            <div th:each="organization : ${organizations}"
+                 th:if="${#sets.contains(copy.organizationIds, organization.id)}"
+                 th:text="${organization.name}"></div>
+            <div th:if="${copy.startTime == null and copy.endTime == null}"><strong>Schedule:</strong> Any time</div>
+            <div th:if="${copy.startTime != null}"><strong>Starts:</strong> <span th:text="${copy.startTime}"></span></div>
+            <div th:if="${copy.endTime != null}"><strong>Ends:</strong> <span th:text="${copy.endTime}"></span></div>
         </td>
-        <td th:text="${message.content.isActive ? 'Yes' : 'No'}"></td>
+        <td th:text="${copy.actionType?.jsonValue ?: 'None'}"></td>
+        <td th:text="${copy.isActive ? 'Yes' : 'No'}"></td>
     </tr>
     </tbody>
 </table>
@@ -32,7 +71,7 @@
 <div th:remove="all">
 <div th:fragment="messageFields" th:remove="tag">
     <fieldset>
-        <legend>English (fallback)</legend>
+        <legend>English (default)</legend>
         <p><label>Title <input name="title" required th:value="${content.title}"/></label></p>
         <p><label>Body <textarea name="body" required th:text="${content.body}"></textarea></label></p>
         <p><label>Action type
