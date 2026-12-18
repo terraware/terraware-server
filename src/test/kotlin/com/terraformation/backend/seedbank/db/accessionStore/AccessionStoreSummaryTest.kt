@@ -451,8 +451,8 @@ internal class AccessionStoreSummaryTest : AccessionStoreTest() {
     val otherOrganizationId = insertOrganization()
     val otherOrgFacilityId = insertFacility()
 
-    val speciesId = insertSpecies()
-    val sameOrgSpeciesId = insertSpecies()
+    val speciesId = insertSpecies(organizationId = organizationId)
+    val sameOrgSpeciesId = insertSpecies(organizationId = organizationId)
     val otherOrgSpeciesId = insertSpecies(organizationId = otherOrganizationId)
     insertSpecies()
 
