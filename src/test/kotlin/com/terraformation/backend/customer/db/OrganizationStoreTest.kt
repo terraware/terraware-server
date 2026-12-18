@@ -32,7 +32,7 @@ import com.terraformation.backend.db.default_schema.UserType
 import com.terraformation.backend.db.default_schema.tables.pojos.OrganizationsRow
 import com.terraformation.backend.db.default_schema.tables.pojos.UserPreferencesRow
 import com.terraformation.backend.db.default_schema.tables.records.OrganizationManagedLocationTypesRecord
-import com.terraformation.backend.db.default_schema.tables.references.MOBILE_APP_MESSAGES
+import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGES
 import com.terraformation.backend.db.default_schema.tables.references.ORGANIZATIONS
 import com.terraformation.backend.db.default_schema.tables.references.USER_PREFERENCES
 import com.terraformation.backend.mockUser
@@ -913,11 +913,11 @@ internal class OrganizationStoreTest : DatabaseTest(), RunsAsUser {
     val createdModel =
         store.createWithAdmin(row, setOf(ManagedLocationType.Nursery, ManagedLocationType.SeedBank))
     val soleTargetMessage =
-        insertMobileAppMessage(isActive = true, organizationId = createdModel.id)
-    val sharedMessage = insertMobileAppMessage(isActive = true, organizationId = createdModel.id)
-    insertMobileAppMessageOrganization(sharedMessage, organizationId)
-    insertMobileAppMessage(isActive = true)
-    val messagesBefore = dslContext.fetch(MOBILE_APP_MESSAGES)
+        insertAppMessage(isActive = true, organizationId = createdModel.id)
+    val sharedMessage = insertAppMessage(isActive = true, organizationId = createdModel.id)
+    insertAppMessageOrganization(sharedMessage, organizationId)
+    insertAppMessage(isActive = true)
+    val messagesBefore = dslContext.fetch(APP_MESSAGES)
 
     assertTableEquals(
         listOf(

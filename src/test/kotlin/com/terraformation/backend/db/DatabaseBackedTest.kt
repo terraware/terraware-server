@@ -158,7 +158,7 @@ import com.terraformation.backend.db.default_schema.GriisResourceId
 import com.terraformation.backend.db.default_schema.GrowthForm
 import com.terraformation.backend.db.default_schema.InternalTagId
 import com.terraformation.backend.db.default_schema.LandUseModelType
-import com.terraformation.backend.db.default_schema.MobileAppMessageId
+import com.terraformation.backend.db.default_schema.AppMessageId
 import com.terraformation.backend.db.default_schema.NotificationId
 import com.terraformation.backend.db.default_schema.NotificationType
 import com.terraformation.backend.db.default_schema.OrganizationId
@@ -277,9 +277,9 @@ import com.terraformation.backend.db.default_schema.tables.references.GBIF_NAMES
 import com.terraformation.backend.db.default_schema.tables.references.GBIF_NAME_WORDS
 import com.terraformation.backend.db.default_schema.tables.references.GBIF_TAXA
 import com.terraformation.backend.db.default_schema.tables.references.GBIF_VERNACULAR_NAMES
-import com.terraformation.backend.db.default_schema.tables.references.MOBILE_APP_MESSAGES
-import com.terraformation.backend.db.default_schema.tables.references.MOBILE_APP_MESSAGE_ORGANIZATIONS
-import com.terraformation.backend.db.default_schema.tables.references.MOBILE_APP_MESSAGE_TRANSLATIONS
+import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGES
+import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGE_ORGANIZATIONS
+import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGE_TRANSLATIONS
 import com.terraformation.backend.db.default_schema.tables.references.NOTIFICATIONS
 import com.terraformation.backend.db.default_schema.tables.references.ORGANIZATIONS
 import com.terraformation.backend.db.default_schema.tables.references.ORGANIZATION_MEDIA_FILES
@@ -965,15 +965,15 @@ abstract class DatabaseBackedTest {
   protected val withdrawalPhotosDao: WithdrawalPhotosDao by lazyDao()
   protected val withdrawalsDao: WithdrawalsDao by lazyDao()
 
-  protected fun insertMobileAppMessage(
+  protected fun insertAppMessage(
       title: String = "Update",
       body: String = "Update the app.",
       isActive: Boolean = false,
       organizationId: OrganizationId? = null,
       locale: Locale? = null,
-  ): MobileAppMessageId {
+  ): AppMessageId {
     val messageId =
-        with(MOBILE_APP_MESSAGES) {
+        with(APP_MESSAGES) {
           dslContext
               .insertInto(this)
               .set(TITLE, title)
@@ -988,10 +988,10 @@ abstract class DatabaseBackedTest {
               .value1()!!
         }
     organizationId?.let {
-      insertMobileAppMessageOrganization(messageId, it)
+      insertAppMessageOrganization(messageId, it)
     }
     locale?.let {
-      with(MOBILE_APP_MESSAGE_TRANSLATIONS) {
+      with(APP_MESSAGE_TRANSLATIONS) {
         dslContext
             .insertInto(this, MESSAGE_ID, LOCALE, TITLE, BODY)
             .values(messageId, it, "Localized title", "Localized body")
@@ -1001,11 +1001,11 @@ abstract class DatabaseBackedTest {
     return messageId
   }
 
-  protected fun insertMobileAppMessageOrganization(
-      messageId: MobileAppMessageId,
+  protected fun insertAppMessageOrganization(
+      messageId: AppMessageId,
       organizationId: OrganizationId,
   ) {
-    with(MOBILE_APP_MESSAGE_ORGANIZATIONS) {
+    with(APP_MESSAGE_ORGANIZATIONS) {
       dslContext
           .insertInto(this, MESSAGE_ID, ORGANIZATION_ID)
           .values(messageId, organizationId)

@@ -1,23 +1,23 @@
 package com.terraformation.backend.customer.db
 
 import com.terraformation.backend.RunsAsDatabaseUser
-import com.terraformation.backend.customer.model.MobileAppMessageContent
-import com.terraformation.backend.customer.model.MobileAppMessageModel
-import com.terraformation.backend.customer.model.MobileAppMessageTranslation
+import com.terraformation.backend.customer.model.AppMessageContent
+import com.terraformation.backend.customer.model.AppMessageModel
+import com.terraformation.backend.customer.model.AppMessageTranslation
 import com.terraformation.backend.customer.model.TerrawareUser
 import com.terraformation.backend.db.DatabaseTest
 import com.terraformation.backend.db.default_schema.GlobalRole
-import com.terraformation.backend.db.default_schema.MobileAppMessageActionType
-import com.terraformation.backend.db.default_schema.tables.references.MOBILE_APP_MESSAGES
+import com.terraformation.backend.db.default_schema.AppMessageActionType
+import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGES
 import java.util.Locale
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
-class MobileAppMessageStoreTest : DatabaseTest(), RunsAsDatabaseUser {
+class AppMessageStoreTest : DatabaseTest(), RunsAsDatabaseUser {
   override lateinit var user: TerrawareUser
 
-  private val store by lazy { MobileAppMessageStore(dslContext) }
+  private val store by lazy { AppMessageStore(dslContext) }
 
   @BeforeEach
   fun setUp() {
@@ -27,11 +27,11 @@ class MobileAppMessageStoreTest : DatabaseTest(), RunsAsDatabaseUser {
   @Test
   fun `fetches inactive messages with organization targets and translations`() {
     val organizationId = insertOrganization()
-    val id = insertMobileAppMessage(organizationId = organizationId, locale = Locale.FRENCH)
-    with(MOBILE_APP_MESSAGES) {
+    val id = insertAppMessage(organizationId = organizationId, locale = Locale.FRENCH)
+    with(APP_MESSAGES) {
       dslContext
           .update(this)
-          .set(ACTION_TYPE_ID, MobileAppMessageActionType.UpdateApp)
+          .set(ACTION_TYPE_ID, AppMessageActionType.UpdateApp)
           .set(ACTION_TEXT, "Update now")
           .where(ID.eq(id))
           .execute()
@@ -39,19 +39,19 @@ class MobileAppMessageStoreTest : DatabaseTest(), RunsAsDatabaseUser {
 
     assertEquals(
         listOf(
-            MobileAppMessageModel(
+            AppMessageModel(
                 id = id,
                 content =
-                    MobileAppMessageContent(
+                    AppMessageContent(
                         title = "Update",
                         body = "Update the app.",
-                        actionType = MobileAppMessageActionType.UpdateApp,
+                        actionType = AppMessageActionType.UpdateApp,
                         actionText = "Update now",
                         organizationIds = setOf(organizationId),
                         translations =
                             mapOf(
                                 Locale.FRENCH to
-                                    MobileAppMessageTranslation("Localized title", "Localized body")
+                                    AppMessageTranslation("Localized title", "Localized body")
                             ),
                     ),
                 createdTime = clock.instant(),

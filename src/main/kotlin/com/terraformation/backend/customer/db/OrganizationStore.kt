@@ -32,8 +32,8 @@ import com.terraformation.backend.db.default_schema.tables.references.BOTANICAL_
 import com.terraformation.backend.db.default_schema.tables.references.COUNTRIES
 import com.terraformation.backend.db.default_schema.tables.references.COUNTRY_SUBDIVISIONS
 import com.terraformation.backend.db.default_schema.tables.references.FACILITIES
-import com.terraformation.backend.db.default_schema.tables.references.MOBILE_APP_MESSAGES
-import com.terraformation.backend.db.default_schema.tables.references.MOBILE_APP_MESSAGE_ORGANIZATIONS
+import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGES
+import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGE_ORGANIZATIONS
 import com.terraformation.backend.db.default_schema.tables.references.ORGANIZATIONS
 import com.terraformation.backend.db.default_schema.tables.references.ORGANIZATION_INTERNAL_TAGS
 import com.terraformation.backend.db.default_schema.tables.references.ORGANIZATION_MANAGED_LOCATION_TYPES
@@ -372,8 +372,8 @@ class OrganizationStore(
           .where(ORGANIZATIONS.ID.eq(organizationId))
           .forUpdate()
           .fetch()
-      val targets = MOBILE_APP_MESSAGE_ORGANIZATIONS
-      val messages = MOBILE_APP_MESSAGES
+      val targets = APP_MESSAGE_ORGANIZATIONS
+      val messages = APP_MESSAGES
       val messageIds =
           tx.select(messages.ID)
               .from(messages)

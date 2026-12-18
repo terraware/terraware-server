@@ -1641,7 +1641,7 @@ internal class PermissionTest : DatabaseTest() {
         createDeviceManager = true,
         deleteSupportIssue = true,
         manageDisclaimers = true,
-        manageMobileAppMessages = true,
+        manageAppMessages = true,
         manageModuleEventStatuses = true,
         manageNotifications = true,
         manageProjectReportConfigs = true,
@@ -2143,7 +2143,7 @@ internal class PermissionTest : DatabaseTest() {
         manageDeliverables = true,
         manageDisclaimers = true,
         manageInternalTags = true,
-        manageMobileAppMessages = true,
+        manageAppMessages = true,
         manageModuleEvents = true,
         manageModules = true,
         manageProjectReportConfigs = true,
@@ -3851,7 +3851,7 @@ internal class PermissionTest : DatabaseTest() {
         manageDeliverables: Boolean = false,
         manageDisclaimers: Boolean = false,
         manageInternalTags: Boolean = false,
-        manageMobileAppMessages: Boolean = false,
+        manageAppMessages: Boolean = false,
         manageModuleEvents: Boolean = false,
         manageModuleEventStatuses: Boolean = false,
         manageModules: Boolean = false,
@@ -3900,9 +3900,9 @@ internal class PermissionTest : DatabaseTest() {
       assertEquals(manageDisclaimers, user.canManageDisclaimers(), "Can manage disclaimers")
       assertEquals(manageInternalTags, user.canManageInternalTags(), "Can manage internal tags")
       assertEquals(
-          manageMobileAppMessages,
-          user.canManageMobileAppMessages(),
-          "Can manage mobile app messages",
+          manageAppMessages,
+          user.canManageAppMessages(),
+          "Can manage app messages",
       )
       assertEquals(manageModuleEvents, user.canManageModuleEvents(), "Can manage module events")
       assertEquals(
