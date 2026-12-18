@@ -11,11 +11,11 @@ import com.terraformation.backend.db.tracking.MangroveTide
 import com.terraformation.backend.db.tracking.ObservableCondition
 import com.terraformation.backend.db.tracking.ObservationPlotPosition
 import com.terraformation.backend.db.tracking.ObservationType
+import com.terraformation.backend.db.tracking.PlantOrigin
 import com.terraformation.backend.db.tracking.PlantingDateRequestStatus
 import com.terraformation.backend.db.tracking.PlantingSeasonStatus
 import com.terraformation.backend.db.tracking.PlantingType
 import com.terraformation.backend.db.tracking.TreeGrowthForm
-import com.terraformation.backend.db.tracking.TreeOrigin
 import com.terraformation.backend.mockUser
 import com.terraformation.backend.multiPolygon
 import com.terraformation.backend.polygon
@@ -265,10 +265,10 @@ class TrackingSearchTest : DatabaseTest(), RunsAsUser {
         description = "Tree description",
         diameterAtBreastHeightCm = BigDecimal("30.1"),
         heightM = BigDecimal("13.1"),
+        plantOrigin = PlantOrigin.PreExisting,
         pointOfMeasurementM = BigDecimal("1.3"),
         treeGrowthForm = TreeGrowthForm.Tree,
         treeNumber = 1,
-        treeOrigin = TreeOrigin.PreExisting,
     )
     insertRecordedTree(
         description = "Stem description",
@@ -685,7 +685,7 @@ class TrackingSearchTest : DatabaseTest(), RunsAsUser {
                                                         "pointOfMeasurement" to "1.3",
                                                         "stemNumber" to "1",
                                                         "treeNumber" to "1",
-                                                        "treeOrigin" to "Pre-existing",
+                                                        "plantOrigin" to "Pre-existing",
                                                         "trunkNumber" to "1",
                                                     ),
                                                     mapOf(
@@ -1112,7 +1112,7 @@ class TrackingSearchTest : DatabaseTest(), RunsAsUser {
                 "observations.observationPlots.recordedTrees.shrubDiameter",
                 "observations.observationPlots.recordedTrees.stemNumber",
                 "observations.observationPlots.recordedTrees.treeNumber",
-                "observations.observationPlots.recordedTrees.treeOrigin",
+                "observations.observationPlots.recordedTrees.plantOrigin",
                 "observations.observationPlots.recordedTrees.trunkNumber",
                 "observations.plantingSiteHistoryId",
                 "observations.plotResults.maxTreeDbhCm",

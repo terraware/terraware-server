@@ -8,9 +8,9 @@ import com.terraformation.backend.db.tracking.MonitoringPlotId
 import com.terraformation.backend.db.tracking.ObservationId
 import com.terraformation.backend.db.tracking.ObservationPlotPosition
 import com.terraformation.backend.db.tracking.ObservationType
+import com.terraformation.backend.db.tracking.PlantOrigin
 import com.terraformation.backend.db.tracking.SoilType
 import com.terraformation.backend.db.tracking.TreeGrowthForm
-import com.terraformation.backend.db.tracking.TreeOrigin
 import com.terraformation.backend.db.tracking.tables.records.ObservationBiomassAdditionalSpeciesRecord
 import com.terraformation.backend.db.tracking.tables.records.ObservationBiomassDetailsRecord
 import com.terraformation.backend.db.tracking.tables.records.ObservationBiomassQuadratDetailsRecord
@@ -69,11 +69,11 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
     val treeSpeciesId1 = insertSpecies()
     val treeSpeciesId2 = insertSpecies()
 
-    val expectedDefaultTreeOrigin =
+    val expectedDefaultPlantOrigin =
         if (type == ObservationType.BaselineSurvey) {
-          TreeOrigin.PreExisting
+          PlantOrigin.PreExisting
         } else {
-          TreeOrigin.Planted
+          PlantOrigin.Planted
         }
 
     val model =
@@ -188,11 +188,11 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                         gpsCoordinates = null,
                         pointOfMeasurementM = BigDecimal.valueOf(1.3),
                         heightM = BigDecimal.TEN,
+                        plantOrigin = PlantOrigin.Unknown,
                         speciesName = "Other tree species",
                         treeCrownDiameterCm = 16,
                         treeGrowthForm = TreeGrowthForm.Tree,
                         treeNumber = 2,
-                        treeOrigin = TreeOrigin.Unknown,
                         stemNumber = 1,
                     ),
                     NewRecordedTreeModel(
@@ -444,6 +444,7 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                 biomassSpeciesId = biomassTreeSpeciesId1,
                 gpsCoordinates = point(1),
                 isDead = false,
+                plantOriginId = expectedDefaultPlantOrigin,
                 shrubDiameterCm = 25,
                 treeGrowthFormId = TreeGrowthForm.Shrub,
                 treeNumber = 1,
@@ -458,10 +459,10 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                 heightM = BigDecimal.TEN,
                 pointOfMeasurementM = BigDecimal.valueOf(1.3),
                 isDead = true,
+                plantOriginId = PlantOrigin.Unknown,
                 treeCrownDiameterCm = 16,
                 treeGrowthFormId = TreeGrowthForm.Tree,
                 treeNumber = 2,
-                treeOriginId = TreeOrigin.Unknown,
                 stemNumber = 1,
             ),
             RecordedTreesRecord(
@@ -473,9 +474,9 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                 pointOfMeasurementM = BigDecimal.valueOf(1.5),
                 heightM = BigDecimal.TEN,
                 isDead = false,
+                plantOriginId = expectedDefaultPlantOrigin,
                 treeGrowthFormId = TreeGrowthForm.Stem,
                 treeNumber = 3,
-                treeOriginId = expectedDefaultTreeOrigin,
                 stemNumber = 1,
             ),
             RecordedTreesRecord(
@@ -486,9 +487,9 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                 gpsCoordinates = point(2),
                 pointOfMeasurementM = BigDecimal.valueOf(1.1),
                 isDead = false,
+                plantOriginId = expectedDefaultPlantOrigin,
                 treeGrowthFormId = TreeGrowthForm.Stem,
                 treeNumber = 3,
-                treeOriginId = expectedDefaultTreeOrigin,
                 stemNumber = 2,
             ),
         ),
@@ -507,6 +508,7 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                 monitoringPlotId = plotId,
                 observationId = observationId,
                 organizationId = organizationId,
+                plantOrigin = expectedDefaultPlantOrigin,
                 plantingSiteId = plantingSiteId,
                 recordedTreeId = recordedTreeIdsByTreeAndStem[1 to 1]!!,
                 shrubDiameterCm = 25,
@@ -524,6 +526,7 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                 monitoringPlotId = plotId,
                 observationId = observationId,
                 organizationId = organizationId,
+                plantOrigin = PlantOrigin.Unknown,
                 plantingSiteId = plantingSiteId,
                 pointOfMeasurementM = BigDecimal.valueOf(1.3),
                 recordedTreeId = recordedTreeIdsByTreeAndStem[2 to 1]!!,
@@ -532,7 +535,6 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                 treeCrownDiameterCm = 16,
                 treeGrowthForm = TreeGrowthForm.Tree,
                 treeNumber = 2,
-                treeOrigin = TreeOrigin.Unknown,
             ),
             RecordedTreeCreatedEvent(
                 biomassSpeciesId = biomassTreeSpeciesId2,
@@ -543,6 +545,7 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                 monitoringPlotId = plotId,
                 observationId = observationId,
                 organizationId = organizationId,
+                plantOrigin = expectedDefaultPlantOrigin,
                 plantingSiteId = plantingSiteId,
                 pointOfMeasurementM = BigDecimal.valueOf(1.5),
                 recordedTreeId = recordedTreeIdsByTreeAndStem[3 to 1]!!,
@@ -550,7 +553,6 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                 stemNumber = 1,
                 treeGrowthForm = TreeGrowthForm.Stem,
                 treeNumber = 3,
-                treeOrigin = expectedDefaultTreeOrigin,
             ),
             RecordedTreeCreatedEvent(
                 biomassSpeciesId = biomassTreeSpeciesId2,
@@ -560,6 +562,7 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                 monitoringPlotId = plotId,
                 observationId = observationId,
                 organizationId = organizationId,
+                plantOrigin = expectedDefaultPlantOrigin,
                 plantingSiteId = plantingSiteId,
                 pointOfMeasurementM = BigDecimal.valueOf(1.1),
                 recordedTreeId = recordedTreeIdsByTreeAndStem[3 to 2]!!,
@@ -567,7 +570,6 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
                 stemNumber = 2,
                 treeGrowthForm = TreeGrowthForm.Stem,
                 treeNumber = 3,
-                treeOrigin = expectedDefaultTreeOrigin,
             ),
         )
     )

@@ -52,12 +52,12 @@ class RecordedTreesTable(private val tables: SearchTables) : SearchTable() {
           bigDecimalField("height", RECORDED_TREES.HEIGHT_M),
           idWrapperField("id", RECORDED_TREES.ID) { RecordedTreeId(it) },
           booleanField("isDead", RECORDED_TREES.IS_DEAD),
+          enumField("plantOrigin", RECORDED_TREES.PLANT_ORIGIN_ID),
           bigDecimalField("pointOfMeasurement", RECORDED_TREES.POINT_OF_MEASUREMENT_M),
           integerField("shrubDiameter", RECORDED_TREES.SHRUB_DIAMETER_CM),
           integerField("stemNumber", RECORDED_TREES.STEM_NUMBER),
           integerField("treeCrownDiameter", RECORDED_TREES.TREE_CROWN_DIAMETER_CM),
           integerField("treeNumber", RECORDED_TREES.TREE_NUMBER),
-          enumField("treeOrigin", RECORDED_TREES.TREE_ORIGIN_ID),
           integerField("trunkNumber", RECORDED_TREES.STEM_NUMBER),
       )
 

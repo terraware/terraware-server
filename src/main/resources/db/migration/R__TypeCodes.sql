@@ -474,6 +474,13 @@ VALUES (1, 'Seed collection & germination'),
        (7, 'Other')
 ON CONFLICT (id) DO UPDATE SET name = excluded.name;
 
+INSERT INTO tracking.plant_origins (id, name)
+VALUES (1, 'Planted'),
+       (2, 'PreExisting'),
+       (3, 'NaturallyRegenerated'),
+       (4, 'Unknown')
+ON CONFLICT (id) DO UPDATE SET name = excluded.name;
+
 INSERT INTO tracking.planting_date_request_statuses (id, name)
 VALUES (1, 'Pending'),
        (2, 'Partial'),
@@ -744,13 +751,6 @@ INSERT INTO tracking.tree_growth_forms (id, name)
 VALUES (1, 'Tree'),
        (2, 'Shrub'),
        (3, 'Stem')
-ON CONFLICT (id) DO UPDATE SET name = excluded.name;
-
-INSERT INTO tracking.tree_origins (id, name)
-VALUES (1, 'Planted'),
-       (2, 'PreExisting'),
-       (3, 'NaturallyRegenerated'),
-       (4, 'Unknown')
 ON CONFLICT (id) DO UPDATE SET name = excluded.name;
 
 INSERT INTO upload_problem_types (id, name)

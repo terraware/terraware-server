@@ -5,10 +5,10 @@ import com.terraformation.backend.db.tracking.BiomassForestType
 import com.terraformation.backend.db.tracking.MonitoringPlotId
 import com.terraformation.backend.db.tracking.ObservationId
 import com.terraformation.backend.db.tracking.ObservationPlotPosition
+import com.terraformation.backend.db.tracking.PlantOrigin
 import com.terraformation.backend.db.tracking.RecordedTreeId
 import com.terraformation.backend.db.tracking.SoilType
 import com.terraformation.backend.db.tracking.TreeGrowthForm
-import com.terraformation.backend.db.tracking.TreeOrigin
 import com.terraformation.backend.point
 import com.terraformation.backend.tracking.model.BiomassQuadratModel
 import com.terraformation.backend.tracking.model.BiomassQuadratSpeciesModel
@@ -33,6 +33,7 @@ class BiomassPayloadsTest {
                   description = "Live shrub description",
                   gpsCoordinates = point(1),
                   isDead = false,
+                  plantOrigin = PlantOrigin.NaturallyRegenerated,
                   shrubDiameter = 5,
                   speciesId = SpeciesId(10),
                   speciesName = null,
@@ -86,7 +87,7 @@ class BiomassPayloadsTest {
                               treeCrownDiameter = 15,
                           ),
                       ),
-                  treeOrigin = TreeOrigin.NaturallyRegenerated,
+                  plantOrigin = PlantOrigin.NaturallyRegenerated,
               ),
           )
 
@@ -98,6 +99,7 @@ class BiomassPayloadsTest {
                   description = "Live shrub description",
                   gpsCoordinates = point(1),
                   isDead = false,
+                  plantOrigin = PlantOrigin.NaturallyRegenerated,
                   shrubDiameterCm = 5,
                   speciesId = SpeciesId(10),
                   speciesName = null,
@@ -140,13 +142,13 @@ class BiomassPayloadsTest {
                   gpsCoordinates = point(3),
                   heightM = BigDecimal(4),
                   isDead = false,
+                  plantOrigin = PlantOrigin.NaturallyRegenerated,
                   pointOfMeasurementM = BigDecimal(1.3),
                   speciesId = SpeciesId(5),
                   speciesName = null,
                   stemNumber = 1,
                   treeGrowthForm = TreeGrowthForm.Stem,
                   treeNumber = 4,
-                  treeOrigin = TreeOrigin.NaturallyRegenerated,
               ),
               NewRecordedTreeModel(
                   id = null,
@@ -155,6 +157,7 @@ class BiomassPayloadsTest {
                   gpsCoordinates = point(3),
                   heightM = BigDecimal(9),
                   isDead = false,
+                  plantOrigin = PlantOrigin.NaturallyRegenerated,
                   pointOfMeasurementM = BigDecimal(1.3),
                   speciesId = SpeciesId(5),
                   speciesName = null,
@@ -162,7 +165,6 @@ class BiomassPayloadsTest {
                   treeCrownDiameterCm = 15,
                   treeGrowthForm = TreeGrowthForm.Stem,
                   treeNumber = 4,
-                  treeOrigin = TreeOrigin.NaturallyRegenerated,
               ),
           )
 
@@ -291,6 +293,7 @@ class BiomassPayloadsTest {
                           gpsCoordinates = point(1),
                           id = RecordedTreeId(1),
                           isDead = false,
+                          plantOrigin = PlantOrigin.NaturallyRegenerated,
                           shrubDiameterCm = 25,
                           speciesId = SpeciesId(11),
                           stemNumber = 1,
@@ -304,11 +307,11 @@ class BiomassPayloadsTest {
                           pointOfMeasurementM = BigDecimal.valueOf(1.3),
                           heightM = BigDecimal.TEN,
                           isDead = true,
+                          plantOrigin = PlantOrigin.PreExisting,
                           speciesName = "Tree species",
                           treeCrownDiameterCm = 22,
                           treeGrowthForm = TreeGrowthForm.Tree,
                           treeNumber = 2,
-                          treeOrigin = TreeOrigin.PreExisting,
                           stemNumber = 1,
                       ),
                       ExistingRecordedTreeModel(
@@ -507,6 +510,7 @@ class BiomassPayloadsTest {
                           isDead = false,
                           isInvasive = false,
                           isThreatened = true,
+                          plantOrigin = PlantOrigin.NaturallyRegenerated,
                           pointOfMeasurement = null,
                           shrubDiameter = 25,
                           speciesId = SpeciesId(11),
@@ -515,7 +519,6 @@ class BiomassPayloadsTest {
                           treeCrownDiameter = null,
                           treeGrowthForm = TreeGrowthForm.Shrub,
                           treeNumber = 1,
-                          treeOrigin = null,
                       ),
                       ExistingTreePayload(
                           boleHeight = null,
@@ -527,6 +530,7 @@ class BiomassPayloadsTest {
                           isDead = true,
                           isInvasive = false,
                           isThreatened = false,
+                          plantOrigin = PlantOrigin.PreExisting,
                           pointOfMeasurement = BigDecimal.valueOf(1.3),
                           shrubDiameter = null,
                           speciesId = null,
@@ -535,7 +539,6 @@ class BiomassPayloadsTest {
                           treeCrownDiameter = 22,
                           treeGrowthForm = TreeGrowthForm.Tree,
                           treeNumber = 2,
-                          treeOrigin = TreeOrigin.PreExisting,
                       ),
                       ExistingTreePayload(
                           boleHeight = BigDecimal(8),
@@ -547,6 +550,7 @@ class BiomassPayloadsTest {
                           isDead = false,
                           isInvasive = true,
                           isThreatened = false,
+                          plantOrigin = null,
                           pointOfMeasurement = BigDecimal.valueOf(1.5),
                           shrubDiameter = null,
                           speciesId = SpeciesId(12),
@@ -555,7 +559,6 @@ class BiomassPayloadsTest {
                           treeCrownDiameter = null,
                           treeGrowthForm = TreeGrowthForm.Stem,
                           treeNumber = 3,
-                          treeOrigin = null,
                       ),
                       ExistingTreePayload(
                           boleHeight = null,
@@ -567,6 +570,7 @@ class BiomassPayloadsTest {
                           isDead = false,
                           isInvasive = true,
                           isThreatened = false,
+                          plantOrigin = null,
                           pointOfMeasurement = BigDecimal.valueOf(1.1),
                           shrubDiameter = null,
                           speciesId = SpeciesId(12),
@@ -575,7 +579,6 @@ class BiomassPayloadsTest {
                           treeCrownDiameter = null,
                           treeGrowthForm = TreeGrowthForm.Stem,
                           treeNumber = 3,
-                          treeOrigin = null,
                       ),
                       ExistingTreePayload(
                           boleHeight = null,
@@ -587,6 +590,7 @@ class BiomassPayloadsTest {
                           isDead = false,
                           isInvasive = true,
                           isThreatened = false,
+                          plantOrigin = null,
                           pointOfMeasurement = BigDecimal.valueOf(1.3),
                           shrubDiameter = null,
                           speciesId = SpeciesId(12),
@@ -595,7 +599,6 @@ class BiomassPayloadsTest {
                           treeCrownDiameter = null,
                           treeGrowthForm = TreeGrowthForm.Stem,
                           treeNumber = 4,
-                          treeOrigin = null,
                       ),
                       ExistingTreePayload(
                           boleHeight = null,
@@ -607,6 +610,7 @@ class BiomassPayloadsTest {
                           isDead = true,
                           isInvasive = true,
                           isThreatened = false,
+                          plantOrigin = null,
                           pointOfMeasurement = BigDecimal.valueOf(1.3),
                           shrubDiameter = null,
                           speciesId = SpeciesId(12),
@@ -615,7 +619,6 @@ class BiomassPayloadsTest {
                           treeCrownDiameter = null,
                           treeGrowthForm = TreeGrowthForm.Stem,
                           treeNumber = 4,
-                          treeOrigin = null,
                       ),
                       ExistingTreePayload(
                           boleHeight = null,
@@ -627,6 +630,7 @@ class BiomassPayloadsTest {
                           isDead = true,
                           isInvasive = true,
                           isThreatened = false,
+                          plantOrigin = null,
                           pointOfMeasurement = BigDecimal.valueOf(1.3),
                           shrubDiameter = null,
                           speciesId = SpeciesId(12),
@@ -635,7 +639,6 @@ class BiomassPayloadsTest {
                           treeCrownDiameter = null,
                           treeGrowthForm = TreeGrowthForm.Stem,
                           treeNumber = 5,
-                          treeOrigin = null,
                       ),
                       ExistingTreePayload(
                           boleHeight = null,
@@ -647,6 +650,7 @@ class BiomassPayloadsTest {
                           isDead = true,
                           isInvasive = true,
                           isThreatened = false,
+                          plantOrigin = null,
                           pointOfMeasurement = BigDecimal.valueOf(1.3),
                           shrubDiameter = null,
                           speciesId = SpeciesId(12),
@@ -655,7 +659,6 @@ class BiomassPayloadsTest {
                           treeCrownDiameter = null,
                           treeGrowthForm = TreeGrowthForm.Stem,
                           treeNumber = 5,
-                          treeOrigin = null,
                       ),
                   ),
               waterDepth = null,

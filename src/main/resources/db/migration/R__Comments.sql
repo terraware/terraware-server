@@ -663,6 +663,8 @@ COMMENT ON COLUMN tracking.observed_stratum_species_totals.biomass_species_id IS
 COMMENT ON COLUMN tracking.observed_stratum_species_totals.permanent_live IS 'The number of live plants observed in permanent monitoring plots, not including existing plants.';
 COMMENT ON COLUMN tracking.observed_stratum_species_totals.survival_rate IS 'Percentage of plants of the species observed in permanent monitoring plots in the stratum, in either the current observation or in previous ones, that have survived since the t0 point.';
 
+COMMENT ON TABLE tracking.plant_origins IS '(Enum) Origin of a recorded tree or shrub in a biomass observation, e.g., whether it was planted.';
+
 COMMENT ON TABLE tracking.planting_date_request_statuses IS '(Enum) Possible statuses of a planting date request.';
 
 COMMENT ON TABLE tracking.planting_date_requests IS 'Requested planting date for a planting season.';
@@ -801,15 +803,13 @@ COMMENT ON COLUMN tracking.recorded_plants.species_id IS 'If certainty is "Known
 COMMENT ON COLUMN tracking.recorded_plants.species_name IS 'If certainty is "Other," the user-supplied name of the plant''s species. Null for other certainty values.';
 
 COMMENT ON TABLE tracking.recorded_trees IS 'Recorded trees or shrubs of a biomass observation.';
+COMMENT ON COLUMN tracking.recorded_trees.plant_origin_id IS 'Origin of the plant. Null if the origin was not recorded.';
 COMMENT ON COLUMN tracking.recorded_trees.stem_number IS 'A unique incremental number starting at 1 for accounting stems at a biomass observation. Defaults to 1 for Trees/Shrubs.';
 COMMENT ON COLUMN tracking.recorded_trees.tree_number IS 'A unique incremental number per observation plot starting at 1 for accounting trees at a biomass observation.';
-COMMENT ON COLUMN tracking.recorded_trees.tree_origin_id IS 'Origin of the tree, e.g., whether it was planted. Null for shrubs and for trees recorded before tree origin was tracked.';
 
 COMMENT ON TABLE tracking.recorded_species_certainties IS '(Enum) Levels of certainty about the identity of a species recorded in a monitoring plot observation.';
 
 COMMENT ON TABLE tracking.tree_growth_forms IS '(Enum) Growth form of each species in a biomass observation.';
-
-COMMENT ON TABLE tracking.tree_origins IS '(Enum) Origin of a recorded tree in a biomass observation, e.g., whether it was planted.';
 
 COMMENT ON CONSTRAINT num_plants_sign_consistent_with_type ON tracking.plantings IS 'If the planting represents the "from" side of a reassignment or an undo of a withdrawal, the number of plants must be negative. Otherwise it must be positive.';
 

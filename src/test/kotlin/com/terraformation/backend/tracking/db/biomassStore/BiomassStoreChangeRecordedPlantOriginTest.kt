@@ -3,9 +3,9 @@ package com.terraformation.backend.tracking.db.biomassStore
 import com.terraformation.backend.db.tracking.MonitoringPlotId
 import com.terraformation.backend.db.tracking.ObservationId
 import com.terraformation.backend.db.tracking.ObservationType
+import com.terraformation.backend.db.tracking.PlantOrigin
 import com.terraformation.backend.db.tracking.RecordedTreeId
 import com.terraformation.backend.db.tracking.TreeGrowthForm
-import com.terraformation.backend.db.tracking.TreeOrigin
 import com.terraformation.backend.db.tracking.tables.references.RECORDED_TREES
 import com.terraformation.backend.tracking.db.RecordedTreeNotFoundException
 import com.terraformation.backend.tracking.event.RecordedTreeUpdatedEvent
@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.security.access.AccessDeniedException
 
-class BiomassStoreChangeRecordedTreeOriginTest : BaseBiomassStoreTest() {
+class BiomassStoreChangeRecordedPlantOriginTest : BaseBiomassStoreTest() {
   private lateinit var monitoringPlotId: MonitoringPlotId
   private lateinit var observationId: ObservationId
 
@@ -37,36 +37,36 @@ class BiomassStoreChangeRecordedTreeOriginTest : BaseBiomassStoreTest() {
 
   @Test
   fun `updates all stems of a multi-stem tree and publishes per-stem events`() {
-    val otherTreeId = insertTree(treeNumber = 2, treeOrigin = TreeOrigin.Planted)
+    val otherTreeId = insertTree(treeNumber = 2, plantOrigin = PlantOrigin.Planted)
     val firstStemId =
-        insertTree(treeGrowthForm = TreeGrowthForm.Stem, treeOrigin = TreeOrigin.Planted)
+        insertTree(treeGrowthForm = TreeGrowthForm.Stem, plantOrigin = PlantOrigin.Planted)
     val secondStemId =
-        insertTree(stemNumber = 2, treeGrowthForm = TreeGrowthForm.Stem, treeOrigin = null)
+        insertTree(stemNumber = 2, treeGrowthForm = TreeGrowthForm.Stem, plantOrigin = null)
 
-    store.changeRecordedTreeOrigin(
+    store.changeRecordedPlantOrigin(
         observationId,
         monitoringPlotId,
         firstStemId,
-        TreeOrigin.NaturallyRegenerated,
+        PlantOrigin.NaturallyRegenerated,
     )
 
     assertEquals(
         mapOf(
-            firstStemId to TreeOrigin.NaturallyRegenerated,
-            secondStemId to TreeOrigin.NaturallyRegenerated,
-            otherTreeId to TreeOrigin.Planted,
+            firstStemId to PlantOrigin.NaturallyRegenerated,
+            secondStemId to PlantOrigin.NaturallyRegenerated,
+            otherTreeId to PlantOrigin.Planted,
         ),
         dslContext.fetchMap(
-            DSL.select(RECORDED_TREES.ID, RECORDED_TREES.TREE_ORIGIN_ID).from(RECORDED_TREES)
+            DSL.select(RECORDED_TREES.ID, RECORDED_TREES.PLANT_ORIGIN_ID).from(RECORDED_TREES)
         ),
-        "Tree origins for tree IDs",
+        "Plant origins for tree IDs",
     )
 
     val event =
         RecordedTreeUpdatedEvent(
-            changedFrom = RecordedTreeUpdatedEventValues(treeOrigin = TreeOrigin.Planted),
+            changedFrom = RecordedTreeUpdatedEventValues(plantOrigin = PlantOrigin.Planted),
             changedTo =
-                RecordedTreeUpdatedEventValues(treeOrigin = TreeOrigin.NaturallyRegenerated),
+                RecordedTreeUpdatedEventValues(plantOrigin = PlantOrigin.NaturallyRegenerated),
             monitoringPlotId = monitoringPlotId,
             observationId = observationId,
             organizationId = organizationId,
@@ -86,34 +86,33 @@ class BiomassStoreChangeRecordedTreeOriginTest : BaseBiomassStoreTest() {
 
   @Test
   fun `does nothing when the tree already has the requested origin`() {
-    val treeId = insertTree(treeOrigin = TreeOrigin.Planted)
+    val treeId = insertTree(plantOrigin = PlantOrigin.Planted)
 
-    store.changeRecordedTreeOrigin(observationId, monitoringPlotId, treeId, TreeOrigin.Planted)
+    store.changeRecordedPlantOrigin(observationId, monitoringPlotId, treeId, PlantOrigin.Planted)
 
     assertEquals(
-        TreeOrigin.Planted,
-        dslContext.fetchSingle(RECORDED_TREES).treeOriginId,
-        "Tree origin",
+        PlantOrigin.Planted,
+        dslContext.fetchSingle(RECORDED_TREES).plantOriginId,
+        "Plant origin",
     )
     eventPublisher.assertNoEventsPublished()
   }
 
   @Test
-  fun `rejects shrubs`() {
+  fun `changes the origin of a shrub`() {
     val shrubId =
         insertRecordedTree(
             shrubDiameterCm = 12,
             treeGrowthForm = TreeGrowthForm.Shrub,
         )
 
-    assertThrows<IllegalArgumentException> {
-      store.changeRecordedTreeOrigin(
-          observationId,
-          monitoringPlotId,
-          shrubId,
-          TreeOrigin.Planted,
-      )
-    }
+    store.changeRecordedPlantOrigin(observationId, monitoringPlotId, shrubId, PlantOrigin.Planted)
+
+    assertEquals(
+        PlantOrigin.Planted,
+        dslContext.fetchSingle(RECORDED_TREES).plantOriginId,
+        "Shrub origin",
+    )
   }
 
   @Test
@@ -122,11 +121,11 @@ class BiomassStoreChangeRecordedTreeOriginTest : BaseBiomassStoreTest() {
         insertObservation(observationType = ObservationType.BiomassMeasurements)
 
     assertThrows<RecordedTreeNotFoundException> {
-      store.changeRecordedTreeOrigin(
+      store.changeRecordedPlantOrigin(
           otherObservationId,
           monitoringPlotId,
           RecordedTreeId(1),
-          TreeOrigin.Planted,
+          PlantOrigin.Planted,
       )
     }
   }
@@ -136,11 +135,11 @@ class BiomassStoreChangeRecordedTreeOriginTest : BaseBiomassStoreTest() {
     every { user.canUpdateObservation(observationId) } returns false
 
     assertThrows<AccessDeniedException> {
-      store.changeRecordedTreeOrigin(
+      store.changeRecordedPlantOrigin(
           observationId,
           monitoringPlotId,
           RecordedTreeId(1),
-          TreeOrigin.Planted,
+          PlantOrigin.Planted,
       )
     }
   }
@@ -149,14 +148,14 @@ class BiomassStoreChangeRecordedTreeOriginTest : BaseBiomassStoreTest() {
       stemNumber: Int = 1,
       treeGrowthForm: TreeGrowthForm = TreeGrowthForm.Tree,
       treeNumber: Int = 1,
-      treeOrigin: TreeOrigin? = TreeOrigin.Planted,
+      plantOrigin: PlantOrigin? = PlantOrigin.Planted,
   ): RecordedTreeId =
       insertRecordedTree(
           diameterAtBreastHeightCm = BigDecimal.ONE,
+          plantOrigin = plantOrigin,
           pointOfMeasurementM = BigDecimal("1.3"),
           stemNumber = stemNumber,
           treeGrowthForm = treeGrowthForm,
           treeNumber = treeNumber,
-          treeOrigin = treeOrigin,
       )
 }

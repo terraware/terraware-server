@@ -366,6 +366,7 @@ val ENUM_TABLES =
                     listOf("planting_season_notifications\\.page_id"),
                     isLocalizable = false,
                 ),
+                EnumTable("plant_origins", listOf("recorded_trees\\.plant_origin_id")),
                 EnumTable("planting_season_statuses", listOf("planting_seasons\\.status_id")),
                 EnumTable("planting_types"),
                 EnumTable(
@@ -395,7 +396,6 @@ val ENUM_TABLES =
                 ),
                 EnumTable("soil_types", listOf("observation_biomass_details\\.soil_type_id")),
                 EnumTable("tree_growth_forms", listOf("recorded_trees\\.tree_growth_form_id")),
-                EnumTable("tree_origins", listOf("recorded_trees\\.tree_origin_id")),
             ),
     )
 
