@@ -1,0 +1,13 @@
+<!DOCTYPE HTML>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{/admin/header :: head}"/>
+<body>
+<span th:replace="~{/admin/header :: top}"/>
+<a href="/admin/appMessages">App Messages</a>
+<h2>Edit App Message</h2>
+<form method="POST" th:action="|/admin/appMessages/${messageId}/update|">
+    <div th:replace="~{/admin/appMessages :: messageFields}"></div>
+    <button type="submit">Update</button>
+</form>
+</body>
+</html>

@@ -6,7 +6,7 @@ import com.terraformation.backend.customer.model.AppMessageModel
 import com.terraformation.backend.customer.model.AppMessagePlatformTarget
 import com.terraformation.backend.customer.model.AppMessageTranslation
 import com.terraformation.backend.customer.model.requirePermissions
-import com.terraformation.backend.db.MobileAppMessageNotFoundException
+import com.terraformation.backend.db.AppMessageNotFoundException
 import com.terraformation.backend.db.default_schema.AppMessageActionType
 import com.terraformation.backend.db.default_schema.AppMessageId
 import com.terraformation.backend.db.default_schema.tables.records.AppMessagesRecord
@@ -35,7 +35,7 @@ class AppMessageStore(private val dslContext: DSLContext, private val clock: Clo
   fun fetchOne(id: AppMessageId): AppMessageModel {
     requirePermissions { manageAppMessages() }
     return findByCondition(APP_MESSAGES.ID.eq(id)).singleOrNull()
-        ?: throw MobileAppMessageNotFoundException(id)
+        ?: throw AppMessageNotFoundException(id)
   }
 
   fun create(content: AppMessageContent): AppMessageId {
@@ -71,7 +71,7 @@ class AppMessageStore(private val dslContext: DSLContext, private val clock: Clo
           tx.selectFrom(APP_MESSAGES)
               .where(APP_MESSAGES.ID.eq(id))
               .forUpdate()
-              .fetchOne() ?: throw MobileAppMessageNotFoundException(id)
+              .fetchOne() ?: throw AppMessageNotFoundException(id)
       message.setContent(content)
       message.modifiedBy = currentUser().userId
       message.modifiedTime = clock.instant()
