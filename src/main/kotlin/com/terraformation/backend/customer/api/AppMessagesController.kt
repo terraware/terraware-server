@@ -7,7 +7,7 @@ import com.terraformation.backend.customer.model.AppMessageModel
 import com.terraformation.backend.customer.model.AppMessageTranslation
 import com.terraformation.backend.db.default_schema.AppMessageActionType
 import com.terraformation.backend.db.default_schema.AppMessageId
-import com.terraformation.backend.db.default_schema.AppMessagePlatform
+import com.terraformation.backend.db.default_schema.AppPlatform
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.media.Schema
 import java.net.URI
@@ -41,9 +41,11 @@ data class AppMessagePayload(
     val actionType: AppMessageActionType?,
     val actionText: String?,
     val actionUrl: URI?,
-    @Schema(description = "If unset, applies to all platforms.") val platform: AppMessagePlatform?,
-    @Schema(description = "Inclusive lower app version limit.") val minimumAppVersion: String?,
-    @Schema(description = "Inclusive upper app version limit.") val maximumAppVersion: String?,
+    @Schema(
+        description =
+            "Per-platform version ranges. An empty list targets all platforms and versions."
+    )
+    val platforms: List<AppMessagePlatformPayload>,
     @Schema(description = "Inclusive start of the display window.") val startTime: Instant?,
     @Schema(description = "Exclusive end of the display window.") val endTime: Instant?,
     val createdTime: Instant,
@@ -59,12 +61,21 @@ data class AppMessagePayload(
       actionType = message.content.actionType,
       actionText = message.content.actionText,
       actionUrl = message.content.actionUrl,
-      platform = message.content.platform,
-      minimumAppVersion = message.content.minimumAppVersion,
-      maximumAppVersion = message.content.maximumAppVersion,
+      platforms =
+          message.content.platforms.map {
+            AppMessagePlatformPayload(it.platform, it.minimumAppVersion, it.maximumAppVersion)
+          },
       startTime = message.content.startTime,
       endTime = message.content.endTime,
       createdTime = message.createdTime,
       translations = message.content.translations.mapKeys { (locale, _) -> locale.toLanguageTag() },
   )
 }
+
+data class AppMessagePlatformPayload(
+    val platform: AppPlatform,
+    @Schema(description = "Inclusive lower app version limit. Null means no lower limit.")
+    val minimumAppVersion: String?,
+    @Schema(description = "Inclusive upper app version limit. Null means no upper limit.")
+    val maximumAppVersion: String?,
+)
