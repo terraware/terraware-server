@@ -78,6 +78,9 @@ class AppMessageStore(private val dslContext: DSLContext, private val clock: Clo
       with(APP_MESSAGE_ORGANIZATIONS) {
         tx.deleteFrom(this).where(MESSAGE_ID.eq(id)).execute()
       }
+      with(APP_MESSAGE_PLATFORMS) {
+        tx.deleteFrom(this).where(MESSAGE_ID.eq(id)).execute()
+      }
       with(APP_MESSAGE_TRANSLATIONS) {
         tx.deleteFrom(this).where(MESSAGE_ID.eq(id)).execute()
       }
