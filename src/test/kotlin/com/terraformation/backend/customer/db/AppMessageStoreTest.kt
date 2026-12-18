@@ -38,6 +38,7 @@ class AppMessageStoreTest : DatabaseTest(), RunsAsDatabaseUser {
   fun `updates the copy and removes cleared targets and translations`() {
     val organizationId = insertOrganization()
     val id = insertAppMessage(organizationId = organizationId, locale = Locale.FRENCH)
+    insertAppMessagePlatform(id, AppPlatform.Android, maximumAppVersion = "2.3")
     val createdTime = clock.instant()
     clock.instant = createdTime.plusSeconds(3600)
     val content =
@@ -46,6 +47,8 @@ class AppMessageStoreTest : DatabaseTest(), RunsAsDatabaseUser {
             body = "Welcome back.",
             actionType = AppMessageActionType.UpdateApp,
             actionText = "Update now",
+            platforms =
+                listOf(AppMessagePlatformTarget(AppPlatform.IOS, minimumAppVersion = "2.0")),
             isActive = true,
         )
 
@@ -67,6 +70,13 @@ class AppMessageStoreTest : DatabaseTest(), RunsAsDatabaseUser {
         )
     )
     assertTableEmpty(APP_MESSAGE_ORGANIZATIONS)
+    assertTableEquals(
+        AppMessagePlatformsRecord(
+            messageId = id,
+            minimumAppVersion = "2.0",
+            platformId = AppPlatform.IOS,
+        )
+    )
     assertTableEmpty(APP_MESSAGE_TRANSLATIONS)
   }
 

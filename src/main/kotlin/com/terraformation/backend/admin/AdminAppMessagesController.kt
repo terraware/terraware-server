@@ -62,7 +62,7 @@ class AdminAppMessagesController(
     model.addAttribute("english", content.translations[Locale.ENGLISH])
     model.addAttribute("organizations", listOrganizations())
     model.addAttribute("platforms", AppPlatform.entries)
-    model.addAttribute("platformTargets", emptyMap<AppPlatform, AppMessagePlatformTarget>())
+    model.addAttribute("platformTargets", content.platforms.associateBy { it.platform })
     model.addAttribute("actionTypes", AppMessageActionType.entries)
     model.addAttribute("translationLocales", optionalTranslationLocales)
   }
