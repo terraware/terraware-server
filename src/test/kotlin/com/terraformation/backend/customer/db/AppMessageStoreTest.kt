@@ -30,8 +30,7 @@ class AppMessageStoreTest : DatabaseTest(), RunsAsDatabaseUser {
   fun `fetches inactive messages with platform and organization targets and translations`() {
     val organizationId = insertOrganization()
     val id = insertAppMessage(organizationId = organizationId, locale = Locale.FRENCH)
-    val ios = AppPlatform.forJsonValue("iOS")!!
-    insertAppMessagePlatform(id, ios, maximumAppVersion = "2.3")
+    insertAppMessagePlatform(id, AppPlatform.IOS, maximumAppVersion = "2.3")
     insertAppMessagePlatform(id, AppPlatform.Android, minimumAppVersion = "2.0")
     with(APP_MESSAGES) {
       dslContext
@@ -54,7 +53,10 @@ class AppMessageStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                         actionText = "Update now",
                         platforms =
                             listOf(
-                                AppMessagePlatformTarget(ios, maximumAppVersion = "2.3"),
+                                AppMessagePlatformTarget(
+                                    AppPlatform.IOS,
+                                    maximumAppVersion = "2.3",
+                                ),
                                 AppMessagePlatformTarget(
                                     AppPlatform.Android,
                                     minimumAppVersion = "2.0",
