@@ -11,6 +11,7 @@ import com.terraformation.backend.db.default_schema.AppMessageActionType
 import com.terraformation.backend.db.default_schema.AppPlatform
 import com.terraformation.backend.db.default_schema.GlobalRole
 import com.terraformation.backend.db.default_schema.tables.records.AppMessageOrganizationsRecord
+import com.terraformation.backend.db.default_schema.tables.records.AppMessagePlatformsRecord
 import com.terraformation.backend.db.default_schema.tables.records.AppMessageTranslationsRecord
 import com.terraformation.backend.db.default_schema.tables.records.AppMessagesRecord
 import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGES
@@ -98,6 +99,8 @@ class AppMessageStoreTest : DatabaseTest(), RunsAsDatabaseUser {
             actionType = AppMessageActionType.OpenURL,
             actionText = "Update now",
             actionUrl = url,
+            platforms =
+                listOf(AppMessagePlatformTarget(AppPlatform.Android, maximumAppVersion = "2.4")),
             organizationIds = setOf(organizationId),
             translations = mapOf(Locale.FRENCH to AppMessageTranslation("Titre", "Corps")),
         )
@@ -131,6 +134,13 @@ class AppMessageStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     )
     assertTableEquals(
         AppMessageOrganizationsRecord(messageId = id, organizationId = organizationId)
+    )
+    assertTableEquals(
+        AppMessagePlatformsRecord(
+            maximumAppVersion = "2.4",
+            messageId = id,
+            platformId = AppPlatform.Android,
+        )
     )
     assertTableEquals(
         AppMessageTranslationsRecord(

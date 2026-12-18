@@ -7,13 +7,17 @@
 <h2>App Messages</h2>
 <table>
     <thead>
-    <tr><th>Title</th><th>Body</th><th>Platform</th><th>Active</th></tr>
+    <tr><th>Title</th><th>Body</th><th>Platforms</th><th>Active</th></tr>
     </thead>
     <tbody>
     <tr th:each="message : ${messages}">
         <td th:text="${message.content.title}"></td>
         <td th:text="${message.content.body}"></td>
-        <td th:text="${message.content.platform?.jsonValue ?: 'All platforms'}"></td>
+        <td>
+            <span th:if="${#lists.isEmpty(message.content.platforms)}">All platforms</span>
+            <th:block th:each="target, status : ${message.content.platforms}"><span
+                    th:text="${target.platform.jsonValue}"></span><span th:unless="${status.last}">, </span></th:block>
+        </td>
         <td th:text="${message.content.isActive ? 'Yes' : 'No'}"></td>
     </tr>
     </tbody>
@@ -50,15 +54,23 @@
     </fieldset>
     <fieldset>
         <legend>Targeting</legend>
-        <p><label>Platform
-            <select name="platform">
-                <option value="">All platforms</option>
-                <option th:each="platform : ${platforms}" th:text="${platform.jsonValue}"
-                        th:value="${platform.jsonValue}" th:selected="${platform == content.platform}"></option>
-            </select>
-        </label></p>
-        <p><label>Minimum app version <input name="minimumAppVersion" th:value="${content.minimumAppVersion}"/></label></p>
-        <p><label>Maximum app version <input name="maximumAppVersion" th:value="${content.maximumAppVersion}"/></label></p>
+        <p>Select platforms to target. If none are selected, the message applies to all platforms
+            and versions. Version limits are inclusive; leave either limit blank for no limit.</p>
+        <table>
+            <thead>
+            <tr><th>Platform</th><th>Minimum app version</th><th>Maximum app version</th></tr>
+            </thead>
+            <tbody>
+            <tr th:each="platform : ${platforms}" th:with="target=${platformTargets[platform]}">
+                <td><label><input type="checkbox" th:name="|${platform.name()}-enabled|" value="true"
+                                  th:checked="${target != null}"/> <span th:text="${platform.jsonValue}"></span></label></td>
+                <td><input th:name="|${platform.name()}-minimumAppVersion|" th:value="${target?.minimumAppVersion}"
+                           th:attr="aria-label=|${platform.jsonValue} minimum app version|"/></td>
+                <td><input th:name="|${platform.name()}-maximumAppVersion|" th:value="${target?.maximumAppVersion}"
+                           th:attr="aria-label=|${platform.jsonValue} maximum app version|"/></td>
+            </tr>
+            </tbody>
+        </table>
         <p><label>Start time (UTC) <input name="startTime" placeholder="2026-12-31T10:00:00Z" th:value="${content.startTime}"/></label></p>
         <p><label>End time (UTC) <input name="endTime" placeholder="2026-12-31T11:00:00Z" th:value="${content.endTime}"/></label></p>
         <p><label>Organizations (none selected means all)
