@@ -106,9 +106,9 @@ class AdminAppMessagesController(
   fun delete(@PathVariable id: AppMessageId, redirectAttributes: RedirectAttributes): String {
     try {
       store.delete(id)
-      redirectAttributes.successMessage = "Mobile app message deleted."
+      redirectAttributes.successMessage = "App message deleted."
     } catch (e: Exception) {
-      log.error("Failed to delete mobile app message $id", e)
+      log.error("Failed to delete app message $id", e)
       redirectAttributes.failureMessage = "Delete failed: ${e.message}"
     }
     return "redirect:/admin/appMessages"
