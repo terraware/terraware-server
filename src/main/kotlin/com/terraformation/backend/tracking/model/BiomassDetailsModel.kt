@@ -7,6 +7,7 @@ import com.terraformation.backend.db.tracking.MonitoringPlotId
 import com.terraformation.backend.db.tracking.ObservationId
 import com.terraformation.backend.db.tracking.ObservationPlotPosition
 import com.terraformation.backend.db.tracking.PlantOrigin
+import com.terraformation.backend.db.tracking.RecordedPlantStatus
 import com.terraformation.backend.db.tracking.RecordedTreeId
 import com.terraformation.backend.db.tracking.SoilType
 import com.terraformation.backend.db.tracking.TreeGrowthForm
@@ -64,7 +65,7 @@ data class RecordedTreeModel<TreeId : RecordedTreeId?>(
     val speciesName: String? = null,
     val stemNumber: Int,
     val treeCrownDiameterCm: Int? = null,
-    val treeGrowthForm: TreeGrowthForm,
+    val treeGrowthForm: TreeGrowthForm?,
     val treeNumber: Int,
 ) {
   fun toEventValues(other: RecordedTreeModel<*>) =
@@ -80,7 +81,7 @@ data class RecordedTreeModel<TreeId : RecordedTreeId?>(
           treeCrownDiameterCm = treeCrownDiameterCm.nullIfEquals(other.treeCrownDiameterCm),
       )
 
-  fun validate() {
+  fun validateForBiomass() {
     if (speciesId == null && speciesName == null) {
       throw IllegalArgumentException("Tree $treeNumber: speciesId or speciesName missing")
     }
@@ -102,7 +103,7 @@ data class RecordedTreeModel<TreeId : RecordedTreeId?>(
     if (treeCrownDiameterCm != null && treeCrownDiameterCm < 0) {
       throw IllegalArgumentException("Tree $treeNumber: treeCrownDiameter may not be negative")
     }
-    when (treeGrowthForm) {
+    when (requireNotNull(treeGrowthForm) { "Tree $treeNumber: treeGrowthForm missing" }) {
       TreeGrowthForm.Shrub -> {
         if (boleHeightM != null) {
           throw IllegalArgumentException("Tree $treeNumber: boleHeight not allowed for Shrub")
@@ -164,6 +165,37 @@ data class RecordedTreeModel<TreeId : RecordedTreeId?>(
     }
   }
 
+  /**
+   * Validates this tree for plant monitoring and returns its [RecordedPlantStatus].
+   *
+   * Rejects biomass measurements and combinations of origin and liveness that plant monitoring
+   * cannot represent.
+   */
+  fun validatedPlantStatus(): RecordedPlantStatus {
+    requireNotNull(gpsCoordinates) { "Plant $treeNumber: GPS coordinates missing" }
+    require(stemNumber == 1) { "Plant $treeNumber: Stem number must be 1" }
+    require(
+        treeGrowthForm == null &&
+            boleHeightM == null &&
+            diameterAtBreastHeightCm == null &&
+            heightM == null &&
+            pointOfMeasurementM == null &&
+            shrubDiameterCm == null &&
+            treeCrownDiameterCm == null
+    ) {
+      "Plant $treeNumber: Growth form and measurements are not allowed"
+    }
+
+    return when (plantOrigin) {
+      PlantOrigin.Planted -> if (isDead) RecordedPlantStatus.Dead else RecordedPlantStatus.Live
+      PlantOrigin.PreExisting -> {
+        require(!isDead) { "Plant $treeNumber: Pre-existing plants must be alive" }
+        RecordedPlantStatus.Existing
+      }
+      else -> throw IllegalArgumentException("Plant $treeNumber: Invalid origin $plantOrigin")
+    }
+  }
+
   companion object {
     fun of(
         record: Record,
@@ -185,7 +217,7 @@ data class RecordedTreeModel<TreeId : RecordedTreeId?>(
             speciesName = record[recordedTreesBiomassSpeciesIdFkey.SCIENTIFIC_NAME],
             stemNumber = record[STEM_NUMBER]!!,
             treeCrownDiameterCm = record[TREE_CROWN_DIAMETER_CM],
-            treeGrowthForm = record[TREE_GROWTH_FORM_ID]!!,
+            treeGrowthForm = record[TREE_GROWTH_FORM_ID],
             treeNumber = record[TREE_NUMBER]!!,
         )
       }
@@ -281,7 +313,7 @@ data class BiomassDetailsModel<
       }
     }
 
-    trees.forEach { it.validate() }
+    trees.forEach { it.validateForBiomass() }
   }
 }
 

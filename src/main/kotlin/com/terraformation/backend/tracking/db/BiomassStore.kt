@@ -392,7 +392,7 @@ class BiomassStore(
                 speciesName = treeModel.speciesName,
                 stemNumber = treeModel.stemNumber,
                 treeCrownDiameterCm = record.treeCrownDiameterCm,
-                treeGrowthForm = treeModel.treeGrowthForm,
+                treeGrowthForm = treeModel.treeGrowthForm!!,
                 treeNumber = treeModel.treeNumber,
             )
         )
@@ -443,7 +443,7 @@ class BiomassStore(
               ?.value1() ?: throw ObservationPlotNotFoundException(observationId, monitoringPlotId)
 
       val newTree = model.copy(stemNumber = 1, treeNumber = treeNumber)
-      newTree.validate()
+      newTree.validateForBiomass()
 
       val biomassSpeciesId =
           getOrCreateMeasuredBiomassSpecies(
@@ -509,7 +509,7 @@ class BiomassStore(
               speciesName = newTree.speciesName,
               stemNumber = newTree.stemNumber,
               treeCrownDiameterCm = newTree.treeCrownDiameterCm,
-              treeGrowthForm = newTree.treeGrowthForm,
+              treeGrowthForm = newTree.treeGrowthForm!!,
               treeNumber = newTree.treeNumber,
           )
       )
@@ -1889,7 +1889,7 @@ class BiomassStore(
       existing: ExistingRecordedTreeModel,
       updated: ExistingRecordedTreeModel,
   ) {
-    when (existing.treeGrowthForm) {
+    when (existing.treeGrowthForm!!) {
       TreeGrowthForm.Shrub ->
           require(
               updated.boleHeightM == null &&

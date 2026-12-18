@@ -24,6 +24,7 @@ import com.terraformation.backend.db.tracking.tables.records.ObservationStratumR
 import com.terraformation.backend.db.tracking.tables.records.ObservationStratumVariabilityRecord
 import com.terraformation.backend.db.tracking.tables.records.ObservationSubstratumResultsRecord
 import com.terraformation.backend.db.tracking.tables.records.PlantingSitePopulationsRecord
+import com.terraformation.backend.db.tracking.tables.records.RecordedPlantsRecord
 import com.terraformation.backend.db.tracking.tables.records.StratumPopulationsRecord
 import com.terraformation.backend.db.tracking.tables.records.SubstratumPopulationsRecord
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_DEPENDENT_SUBSTRATA
@@ -174,10 +175,31 @@ class ObservationStoreCompletePlotTest : BaseObservationStoreTest() {
         )
 
     val expectedPlants =
-        recordedPlants
-            .map { it.copy(monitoringPlotId = plotId, observationId = observationId) }
-            .toSet()
-
+        listOf(
+            RecordedPlantsRecord(
+                certaintyId = RecordedSpeciesCertainty.Known,
+                gpsCoordinates = point(1),
+                monitoringPlotId = plotId,
+                observationId = observationId,
+                speciesId = speciesId,
+                statusId = RecordedPlantStatus.Live,
+            ),
+            RecordedPlantsRecord(
+                certaintyId = RecordedSpeciesCertainty.Unknown,
+                gpsCoordinates = point(2),
+                monitoringPlotId = plotId,
+                observationId = observationId,
+                statusId = RecordedPlantStatus.Dead,
+            ),
+            RecordedPlantsRecord(
+                certaintyId = RecordedSpeciesCertainty.Other,
+                gpsCoordinates = point(3),
+                monitoringPlotId = plotId,
+                observationId = observationId,
+                speciesName = "Who knows",
+                statusId = RecordedPlantStatus.Existing,
+            ),
+        )
     // Verify that only the row for this plot in this observation was updated.
     val expectedRows =
         initialRows
@@ -197,7 +219,7 @@ class ObservationStoreCompletePlotTest : BaseObservationStoreTest() {
             .toSet()
 
     assertEquals(expectedConditions, observationPlotConditionsDao.findAll().toSet())
-    assertEquals(expectedPlants, recordedPlantsDao.findAll().map { it.copy(id = null) }.toSet())
+    assertTableEquals(expectedPlants)
     assertEquals(expectedRows, observationPlotsDao.findAll().toSet())
 
     assertEquals(
