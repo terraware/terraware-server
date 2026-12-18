@@ -34,28 +34,41 @@ class AdminAppMessagesController(
   @GetMapping
   fun getMessages(model: Model): String {
     model.addAttribute("messages", store.findAll())
-    model.addAttribute("content", AppMessageContent(title = "", body = ""))
-    model.addAttribute("organizations", organizationsDao.findAll().sortedBy { it.name })
+    model.addAttribute("organizations", listOrganizations())
+    return "/admin/appMessages"
+  }
+
+  @GetMapping("/new")
+  fun getCreate(model: Model): String {
+    addFormAttributes(model, AppMessageContent(title = "", body = ""))
+    return "/admin/appMessageForm"
+  }
+
+  private fun addFormAttributes(model: Model, content: AppMessageContent) {
+    model.addAttribute("content", content)
+    model.addAttribute("organizations", listOrganizations())
     model.addAttribute("platforms", AppPlatform.entries)
     model.addAttribute("platformTargets", emptyMap<AppPlatform, AppMessagePlatformTarget>())
     model.addAttribute("actionTypes", AppMessageActionType.entries)
     model.addAttribute("translationLocales", AppMessageStore.translationLocales)
-    return "/admin/appMessages"
   }
+
+  private fun listOrganizations() = organizationsDao.findAll().sortedBy { it.name }
 
   @PostMapping("/create")
   fun create(
       @RequestParam form: MultiValueMap<String, String>,
       redirectAttributes: RedirectAttributes,
   ): String {
-    try {
+    return try {
       store.create(parseContent(form))
       redirectAttributes.successMessage = "App message created."
+      "redirect:/admin/appMessages"
     } catch (e: Exception) {
       log.error("Failed to create app message", e)
       redirectAttributes.failureMessage = "Create failed: ${e.message}"
+      "redirect:/admin/appMessages/new"
     }
-    return "redirect:/admin/appMessages"
   }
 
   private fun parseContent(form: MultiValueMap<String, String>): AppMessageContent {
