@@ -62,66 +62,6 @@
     </tbody>
 </table>
 
-<h3>Create App Message</h3>
-<form method="POST" action="/admin/appMessages/create">
-    <div th:replace="~{/admin/appMessages :: messageFields}"></div>
-    <button type="submit">Create</button>
-</form>
-
-<div th:remove="all">
-<div th:fragment="messageFields" th:remove="tag">
-    <fieldset>
-        <legend>English (default)</legend>
-        <p><label>Title <input name="title" required th:value="${content.title}"/></label></p>
-        <p><label>Body <textarea name="body" required th:text="${content.body}"></textarea></label></p>
-        <p><label>Action type
-            <select name="actionType">
-                <option value="">No action</option>
-                <option th:each="actionType : ${actionTypes}" th:text="${actionType.jsonValue}"
-                        th:value="${actionType.jsonValue}" th:selected="${actionType == content.actionType}"></option>
-            </select>
-        </label></p>
-        <p><label>Action text <input name="actionText" th:value="${content.actionText}"/></label></p>
-        <p><label>Action URL (Open URL only) <input type="url" name="actionUrl" th:value="${content.actionUrl}"/></label></p>
-    </fieldset>
-    <fieldset th:each="locale : ${translationLocales}"
-              th:with="tag=${locale.toLanguageTag()}, translation=${content.translations.get(locale)}">
-        <legend th:text="${locale.language == 'es' ? 'Spanish' : 'French'}"></legend>
-        <p><label>Title <input th:name="|${tag}-title|" th:value="${translation?.title}"/></label></p>
-        <p><label>Body <textarea th:name="|${tag}-body|" th:text="${translation?.body}"></textarea></label></p>
-        <p><label>Action text <input th:name="|${tag}-actionText|" th:value="${translation?.actionText}"/></label></p>
-    </fieldset>
-    <fieldset>
-        <legend>Targeting</legend>
-        <p>Select platforms to target. If none are selected, the message applies to all platforms
-            and versions. Version limits are inclusive; leave either limit blank for no limit.</p>
-        <table>
-            <thead>
-            <tr><th>Platform</th><th>Minimum app version</th><th>Maximum app version</th></tr>
-            </thead>
-            <tbody>
-            <tr th:each="platform : ${platforms}" th:with="target=${platformTargets.get(platform)}">
-                <td><label><input type="checkbox" th:name="|${platform.name()}-enabled|" value="true"
-                                  th:checked="${target != null}"/> <span th:text="${platform.jsonValue}"></span></label></td>
-                <td><input th:name="|${platform.name()}-minimumAppVersion|" th:value="${target?.minimumAppVersion}"
-                           th:attr="aria-label=|${platform.jsonValue} minimum app version|"/></td>
-                <td><input th:name="|${platform.name()}-maximumAppVersion|" th:value="${target?.maximumAppVersion}"
-                           th:attr="aria-label=|${platform.jsonValue} maximum app version|"/></td>
-            </tr>
-            </tbody>
-        </table>
-        <p><label>Start time (UTC) <input name="startTime" placeholder="2026-12-31T10:00:00Z" th:value="${content.startTime}"/></label></p>
-        <p><label>End time (UTC) <input name="endTime" placeholder="2026-12-31T11:00:00Z" th:value="${content.endTime}"/></label></p>
-        <p><label>Organizations (none selected means all)
-            <select name="organizationIds" multiple>
-                <option th:each="organization : ${organizations}" th:text="${organization.name}"
-                        th:value="${organization.id.value}"
-                        th:selected="${#sets.contains(content.organizationIds, organization.id)}"></option>
-            </select>
-        </label></p>
-        <p><label><input type="checkbox" name="isActive" value="true" th:checked="${content.isActive}"/> Active</label></p>
-    </fieldset>
-</div>
-</div>
+<p><a href="/admin/appMessages/new">Create App Message</a></p>
 </body>
 </html>
