@@ -61,7 +61,7 @@
             <tr><th>Platform</th><th>Minimum app version</th><th>Maximum app version</th></tr>
             </thead>
             <tbody>
-            <tr th:each="platform : ${platforms}" th:with="target=${platformTargets[platform]}">
+            <tr th:each="platform : ${platforms}" th:with="target=${platformTargets.get(platform)}">
                 <td><label><input type="checkbox" th:name="|${platform.name()}-enabled|" value="true"
                                   th:checked="${target != null}"/> <span th:text="${platform.jsonValue}"></span></label></td>
                 <td><input th:name="|${platform.name()}-minimumAppVersion|" th:value="${target?.minimumAppVersion}"
