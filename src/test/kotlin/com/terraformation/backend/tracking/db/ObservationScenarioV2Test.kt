@@ -13,7 +13,6 @@ import com.terraformation.backend.db.tracking.RecordedPlantStatus
 import com.terraformation.backend.db.tracking.RecordedSpeciesCertainty
 import com.terraformation.backend.db.tracking.SoilType
 import com.terraformation.backend.db.tracking.TreeGrowthForm
-import com.terraformation.backend.db.tracking.tables.pojos.RecordedPlantsRow
 import com.terraformation.backend.db.tracking.tables.references.MONITORING_PLOTS
 import com.terraformation.backend.mockUser
 import com.terraformation.backend.point
@@ -33,6 +32,7 @@ import com.terraformation.backend.tracking.model.ObservationStratumStatsModel
 import com.terraformation.backend.tracking.model.ObservationSubstratumStatsModel
 import com.terraformation.backend.tracking.model.ObservedPlotCoordinatesModel
 import com.terraformation.backend.tracking.model.RecordedPlantModel
+import com.terraformation.backend.tracking.model.newRecordedPlant
 import com.terraformation.backend.util.toPlantsPerHectare
 import io.mockk.every
 import java.math.BigDecimal
@@ -627,12 +627,26 @@ class ObservationScenarioV2Test : ObservationScenarioTest() {
           null,
           Instant.EPOCH,
           listOf(
-              RecordedPlantsRow(
-                  certaintyId = RecordedSpeciesCertainty.Known,
+              newRecordedPlant(
+                  certainty = RecordedSpeciesCertainty.Known,
                   gpsCoordinates = point(1),
                   speciesId = speciesId,
-                  statusId = RecordedPlantStatus.Live,
-              )
+                  status = RecordedPlantStatus.Live,
+                  treeNumber = 1,
+              ),
+              newRecordedPlant(
+                  certainty = RecordedSpeciesCertainty.Other,
+                  gpsCoordinates = point(2, 3),
+                  speciesName = " Wild ",
+                  status = RecordedPlantStatus.Existing,
+                  treeNumber = 2,
+              ),
+              newRecordedPlant(
+                  certainty = RecordedSpeciesCertainty.Unknown,
+                  gpsCoordinates = point(4, 5),
+                  status = RecordedPlantStatus.Dead,
+                  treeNumber = 3,
+              ),
           ),
       )
       insertObservation(
@@ -642,10 +656,42 @@ class ObservationScenarioV2Test : ObservationScenarioTest() {
       insertObservationPlot(completedTime = Instant.ofEpochSecond(1), isPermanent = false)
       observationResultsRecalculator.recalculateAllSites()
 
-      val results = resultsStoreV2.fetchOneById(observationId)
+      val results = resultsStoreV2.fetchOneById(observationId, ObservationResultsDepth.Plant)
       val stratumResults = results.strata[0]
       val substratumResults = stratumResults.substrata[0]
       val plotResults = substratumResults.monitoringPlots[0]
+
+      val ids = recordedPlantsDao.findAll().map { it.id!! }.sorted()
+      assertEquals(
+          listOf(
+              RecordedPlantModel(
+                  RecordedSpeciesCertainty.Known,
+                  point(1),
+                  ids[0],
+                  speciesId,
+                  null,
+                  RecordedPlantStatus.Live,
+              ),
+              RecordedPlantModel(
+                  RecordedSpeciesCertainty.Other,
+                  point(2, 3),
+                  ids[1],
+                  null,
+                  " Wild ",
+                  RecordedPlantStatus.Existing,
+              ),
+              RecordedPlantModel(
+                  RecordedSpeciesCertainty.Unknown,
+                  point(4, 5),
+                  ids[2],
+                  null,
+                  null,
+                  RecordedPlantStatus.Dead,
+              ),
+          ),
+          plotResults.plants,
+          "Recorded plants in submission order",
+      )
 
       // 1 live / 10 T0 = 10%
       assertEquals(10, plotResults.survivalRate, "Plot survival rate")
@@ -697,11 +743,12 @@ class ObservationScenarioV2Test : ObservationScenarioTest() {
           null,
           Instant.EPOCH,
           listOf(
-              RecordedPlantsRow(
-                  certaintyId = RecordedSpeciesCertainty.Known,
+              newRecordedPlant(
+                  certainty = RecordedSpeciesCertainty.Known,
                   gpsCoordinates = point(1),
                   speciesId = speciesId,
-                  statusId = RecordedPlantStatus.Live,
+                  status = RecordedPlantStatus.Live,
+                  treeNumber = 1,
               )
           ),
       )
@@ -714,12 +761,13 @@ class ObservationScenarioV2Test : ObservationScenarioTest() {
           emptySet(),
           null,
           Instant.EPOCH,
-          List(3) {
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Known,
+          List(3) { index ->
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Known,
                 gpsCoordinates = point(1),
                 speciesId = speciesId,
-                statusId = RecordedPlantStatus.Live,
+                status = RecordedPlantStatus.Live,
+                treeNumber = index + 1,
             )
           },
       )
@@ -829,11 +877,12 @@ class ObservationScenarioV2Test : ObservationScenarioTest() {
           null,
           Instant.EPOCH,
           listOf(
-              RecordedPlantsRow(
-                  certaintyId = RecordedSpeciesCertainty.Known,
+              newRecordedPlant(
+                  certainty = RecordedSpeciesCertainty.Known,
                   gpsCoordinates = point(1),
                   speciesId = speciesId,
-                  statusId = RecordedPlantStatus.Live,
+                  status = RecordedPlantStatus.Live,
+                  treeNumber = 1,
               )
           ),
       )
@@ -1474,13 +1523,12 @@ class ObservationScenarioV2Test : ObservationScenarioTest() {
           "Notes",
           Instant.EPOCH,
           listOf(
-              RecordedPlantsRow(
-                  certaintyId = RecordedSpeciesCertainty.Known,
+              newRecordedPlant(
+                  certainty = RecordedSpeciesCertainty.Known,
                   gpsCoordinates = point(1),
-                  observationId = inserted.observationId,
-                  monitoringPlotId = completePlotId,
                   speciesId = inserted.speciesId,
-                  statusId = RecordedPlantStatus.Live,
+                  status = RecordedPlantStatus.Live,
+                  treeNumber = 1,
               )
           ),
       )

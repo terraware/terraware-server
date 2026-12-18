@@ -38,7 +38,6 @@ import com.terraformation.backend.db.tracking.RecordedPlantStatus
 import com.terraformation.backend.db.tracking.RecordedSpeciesCertainty
 import com.terraformation.backend.db.tracking.SubstratumId
 import com.terraformation.backend.db.tracking.tables.pojos.ObservationMediaFilesRow
-import com.terraformation.backend.db.tracking.tables.pojos.RecordedPlantsRow
 import com.terraformation.backend.file.SUPPORTED_ADDITIONAL_MEDIA_TYPES
 import com.terraformation.backend.file.SUPPORTED_PHOTO_TYPES
 import com.terraformation.backend.file.api.GetMuxStreamResponsePayload
@@ -46,6 +45,7 @@ import com.terraformation.backend.file.model.FileMetadata
 import com.terraformation.backend.i18n.Messages
 import com.terraformation.backend.tracking.ObservationService
 import com.terraformation.backend.tracking.api.RecordedPlantPayload.Companion.createPoint
+import com.terraformation.backend.tracking.api.RecordedPlantPayload.Companion.toTreeModels
 import com.terraformation.backend.tracking.db.BiomassStore
 import com.terraformation.backend.tracking.db.ObservationPlotStore
 import com.terraformation.backend.tracking.db.ObservationResultsStoreV2
@@ -364,7 +364,7 @@ class ObservationsController(
         conditions = payload.conditions,
         notes = payload.notes,
         observedTime = payload.observedTime,
-        plants = payload.plants?.map { plantPayloadToRow(it, payload.lngFirst ?: false) },
+        plants = payload.plants?.toTreeModels(payload.lngFirst ?: false),
     )
 
     return SimpleSuccessResponsePayload()
@@ -797,7 +797,7 @@ class ObservationsController(
             payload.observedTime,
             payload.observationType,
             payload.plantingSiteId,
-            payload.plants?.map { plantPayloadToRow(it, payload.lngFirst ?: false) } ?: emptyList(),
+            payload.plants?.toTreeModels(payload.lngFirst ?: false) ?: emptyList(),
             payload.swCorner,
         )
 
@@ -838,23 +838,6 @@ class ObservationsController(
     observationService.mergeOtherSpecies(observationId, payload.otherSpeciesName, payload.speciesId)
 
     return SimpleSuccessResponsePayload()
-  }
-
-  private fun plantPayloadToRow(
-      payload: RecordedPlantPayload,
-      lngFirst: Boolean,
-  ): RecordedPlantsRow {
-    val point = createPoint(payload.gpsCoordinates, lngFirst)
-
-    return RecordedPlantsRow(
-        certaintyId = payload.certainty,
-        gpsCoordinates = point,
-        speciesId =
-            if (payload.certainty == RecordedSpeciesCertainty.Known) payload.speciesId else null,
-        speciesName =
-            if (payload.certainty == RecordedSpeciesCertainty.Other) payload.speciesName else null,
-        statusId = payload.status,
-    )
   }
 }
 

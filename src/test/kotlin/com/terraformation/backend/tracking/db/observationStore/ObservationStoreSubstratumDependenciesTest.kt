@@ -8,6 +8,7 @@ import com.terraformation.backend.db.tracking.tables.records.ObservationDependen
 import com.terraformation.backend.mockUser
 import com.terraformation.backend.point
 import com.terraformation.backend.tracking.db.ObservationScenarioTest
+import com.terraformation.backend.tracking.db.completePlot
 import java.time.Instant
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
