@@ -70,6 +70,7 @@ import com.terraformation.backend.tracking.model.NewObservedPlotCoordinatesModel
 import com.terraformation.backend.tracking.model.ObservationCalculation
 import com.terraformation.backend.tracking.model.ObservationModel
 import com.terraformation.backend.tracking.model.ObservationModule
+import com.terraformation.backend.tracking.model.RecordedSpeciesKey
 import com.terraformation.backend.tracking.model.isEligibleFor
 import com.terraformation.backend.tracking.model.modules
 import com.terraformation.backend.tracking.model.usesRecordedPlants
@@ -1551,7 +1552,8 @@ class ObservationStore(
   ) {
     val table = updateScope.observedTotalsTable
     val observationIdField = table.field("observation_id", OBSERVATIONS.ID.dataType)!!
-    val certaintyField = table.field("certainty_id", RECORDED_PLANTS.CERTAINTY_ID.dataType)!!
+    val certaintyField =
+        table.field("certainty_id", OBSERVED_PLOT_SPECIES_TOTALS.CERTAINTY_ID.dataType)!!
     val speciesIdField = table.field("species_id", SPECIES.ID.dataType)!!
     val speciesNameField = table.field("species_name", String::class.java)!!
     val totalLiveField = table.field("total_live", Int::class.java)!!
@@ -1726,10 +1728,4 @@ class ObservationStore(
             numerator.mul(100).div(DSL.value(denominator)),
         )
       }
-
-  data class RecordedSpeciesKey(
-      val certainty: RecordedSpeciesCertainty,
-      val id: SpeciesId?,
-      val name: String?,
-  )
 }
