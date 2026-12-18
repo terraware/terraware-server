@@ -135,6 +135,8 @@ import com.terraformation.backend.db.accelerator.tables.pojos.SubmissionSnapshot
 import com.terraformation.backend.db.accelerator.tables.pojos.SubmissionsRow
 import com.terraformation.backend.db.accelerator.tables.pojos.UserInternalInterestsRow
 import com.terraformation.backend.db.accelerator.tables.references.ACTIVITY_OBSERVATIONS
+import com.terraformation.backend.db.default_schema.AppMessageId
+import com.terraformation.backend.db.default_schema.AppPlatform
 import com.terraformation.backend.db.default_schema.AssetStatus
 import com.terraformation.backend.db.default_schema.AutomationId
 import com.terraformation.backend.db.default_schema.BalenaDeviceId
@@ -268,6 +270,10 @@ import com.terraformation.backend.db.default_schema.tables.records.SpeciesProble
 import com.terraformation.backend.db.default_schema.tables.records.WcvpDistributionsRecord
 import com.terraformation.backend.db.default_schema.tables.records.WcvpTaxaRecord
 import com.terraformation.backend.db.default_schema.tables.records.WithdrawalCustomPurposesRecord
+import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGES
+import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGE_ORGANIZATIONS
+import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGE_PLATFORMS
+import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGE_TRANSLATIONS
 import com.terraformation.backend.db.default_schema.tables.references.AUTOMATIONS
 import com.terraformation.backend.db.default_schema.tables.references.DEVICES
 import com.terraformation.backend.db.default_schema.tables.references.FACILITIES
@@ -960,6 +966,68 @@ abstract class DatabaseBackedTest {
   protected val viabilityTestsDao: ViabilityTestsDao by lazyDao()
   protected val withdrawalPhotosDao: WithdrawalPhotosDao by lazyDao()
   protected val withdrawalsDao: WithdrawalsDao by lazyDao()
+
+  protected fun insertAppMessage(
+      title: String = "Update",
+      body: String = "Update the app.",
+      isActive: Boolean = false,
+      organizationId: OrganizationId? = null,
+      locale: Locale? = null,
+  ): AppMessageId {
+    val messageId =
+        with(APP_MESSAGES) {
+          dslContext
+              .insertInto(this)
+              .set(TITLE, title)
+              .set(BODY, body)
+              .set(IS_ACTIVE, isActive)
+              .set(CREATED_BY, inserted.userId)
+              .set(CREATED_TIME, clock.instant())
+              .set(MODIFIED_BY, inserted.userId)
+              .set(MODIFIED_TIME, clock.instant())
+              .returningResult(ID)
+              .fetchSingle()
+              .value1()!!
+        }
+    organizationId?.let {
+      insertAppMessageOrganization(messageId, it)
+    }
+    locale?.let {
+      with(APP_MESSAGE_TRANSLATIONS) {
+        dslContext
+            .insertInto(this, MESSAGE_ID, LOCALE, TITLE, BODY)
+            .values(messageId, it, "Localized title", "Localized body")
+            .execute()
+      }
+    }
+    return messageId
+  }
+
+  protected fun insertAppMessageOrganization(
+      messageId: AppMessageId,
+      organizationId: OrganizationId,
+  ) {
+    with(APP_MESSAGE_ORGANIZATIONS) {
+      dslContext
+          .insertInto(this, MESSAGE_ID, ORGANIZATION_ID)
+          .values(messageId, organizationId)
+          .execute()
+    }
+  }
+
+  protected fun insertAppMessagePlatform(
+      messageId: AppMessageId,
+      platform: AppPlatform,
+      minimumAppVersion: String? = null,
+      maximumAppVersion: String? = null,
+  ) {
+    with(APP_MESSAGE_PLATFORMS) {
+      dslContext
+          .insertInto(this, MESSAGE_ID, PLATFORM_ID, MINIMUM_APP_VERSION, MAXIMUM_APP_VERSION)
+          .values(messageId, platform, minimumAppVersion, maximumAppVersion)
+          .execute()
+    }
+  }
 
   private var nextOrganizationNumber = 1
 
