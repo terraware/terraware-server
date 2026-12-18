@@ -37,10 +37,13 @@ COMMENT ON COLUMN seedbank.accessions.latest_observed_quantity IS 'Most recent r
 COMMENT ON COLUMN seedbank.accessions.latest_observed_units_id IS 'Measurement units of `observed_quantity`.';
 COMMENT ON COLUMN seedbank.accessions.latest_observed_time IS 'Time of most recent change to observed quantity.';
 COMMENT ON COLUMN seedbank.accessions.number IS 'Displayed as the accession number to the user.';
+COMMENT ON COLUMN seedbank.accessions.species_id IS 'When set, the species belongs to the facility''s organization; no separate organization check is needed.';
 COMMENT ON COLUMN seedbank.accessions.total_viability_percent IS 'Percentage of viable seeds across all tests.';
 COMMENT ON COLUMN seedbank.accessions.total_withdrawn_count IS 'Total number of seeds withdrawn. May be an estimate if withdrawals were measured by weight.';
 COMMENT ON COLUMN seedbank.accessions.total_withdrawn_weight_quantity IS 'Total weight of seeds withdrawn. May be an estimate if withdrawals were measured by seed count.';
 COMMENT ON COLUMN seedbank.accessions.total_withdrawn_weight_units_id IS 'Measurement units of `total_withdrawn_weight_quantity`.';
+
+COMMENT ON CONSTRAINT accession_species_matches_facility ON seedbank.accessions IS 'Requires the species, if set, to share the facility''s organization via `organization_id_of`. Facilities and species never change organizations.';
 
 COMMENT ON TABLE app_versions IS 'Minimum and recommended versions for Terraware mobile apps.';
 
@@ -175,6 +178,8 @@ COMMENT ON TABLE notification_criticalities IS '(Enum) Criticality information o
 COMMENT ON TABLE notification_types IS '(Enum) Types of notifications in the application.';
 
 COMMENT ON TABLE notifications IS 'Notifications for application users.';
+
+COMMENT ON FUNCTION organization_id_of(REGCLASS, BIGINT) IS 'Looks up a row''s `organization_id` by `id`. Use in constraints only when the referenced rows never change organizations.';
 
 COMMENT ON TABLE organization_internal_tags IS 'Which internal (non-user-facing) tags apply to which organizations.';
 

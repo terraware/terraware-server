@@ -1262,7 +1262,9 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
     val otherFacilityId = insertFacility()
 
     accessionsDao.update(
-        accessionsDao.fetchOneById(accessionId1)!!.copy(facilityId = otherFacilityId)
+        accessionsDao
+            .fetchOneById(accessionId1)!!
+            .copy(facilityId = otherFacilityId, speciesId = null)
     )
 
     val expected = SearchResults(listOf(mapOf("number" to "2"), mapOf("number" to "6")))
@@ -1285,7 +1287,9 @@ internal class SearchServiceNestedFieldsTest : SearchServiceTest() {
     val otherFacilityId = insertFacility()
 
     accessionsDao.update(
-        accessionsDao.fetchOneById(accessionId1)!!.copy(facilityId = otherFacilityId)
+        accessionsDao
+            .fetchOneById(accessionId1)!!
+            .copy(facilityId = otherFacilityId, speciesId = null)
     )
 
     val viabilityTestResultsRow =

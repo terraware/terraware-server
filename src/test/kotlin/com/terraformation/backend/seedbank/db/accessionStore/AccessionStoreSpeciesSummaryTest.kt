@@ -100,6 +100,7 @@ internal class AccessionStoreSpeciesSummaryTest : AccessionStoreTest() {
     val otherSpeciesId = insertSpecies()
     val otherOrganizationId = insertOrganization()
     val otherFacilityId = insertFacility(organizationId = otherOrganizationId)
+    val otherOrganizationSpeciesId = insertSpecies(organizationId = otherOrganizationId)
 
     // One lower-bound visit excludes Processing, but the known Drying visit still counts.
     insertAccession(facilityId = facilityId, speciesId = speciesId, stateId = AccessionState.UsedUp)
@@ -166,7 +167,7 @@ internal class AccessionStoreSpeciesSummaryTest : AccessionStoreTest() {
     // The accession is in a different organization's seed bank.
     insertAccession(
         facilityId = otherFacilityId,
-        speciesId = speciesId,
+        speciesId = otherOrganizationSpeciesId,
         stateId = AccessionState.UsedUp,
     )
     insertAccessionStateDetails(
