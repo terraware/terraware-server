@@ -1,3 +1,4 @@
+e08f1b93 Install only the tools each Buildkite step needs (#5665)
 4e1e9f68 Update Node to 26.15.1 (#5664)
 389f3702 Constrain accession species to the facility's organization (#5657)
 0e2e0fee SW-9460 Check observation modules and calculation eligibility (#5656)
