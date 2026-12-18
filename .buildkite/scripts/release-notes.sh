@@ -5,7 +5,7 @@
 
 set -euo pipefail
 
-.buildkite/scripts/install-deps.sh --tools
+.buildkite/scripts/install-deps.sh --jq
 
 echo "--- :git: Generate release notes"
 

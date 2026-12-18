@@ -3,7 +3,7 @@
 
 set -euo pipefail
 
-.buildkite/scripts/install-deps.sh --tools
+.buildkite/scripts/install-deps.sh --rsync
 
 . .buildkite/scripts/lib/github-pages.sh
 

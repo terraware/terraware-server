@@ -46,6 +46,14 @@ install_rsync() {
     sudo dnf install -y rsync
 }
 
+install_libatomic() {
+    if ldconfig -p | grep 'libatomic\.so\.1[[:space:]]' >/dev/null; then
+        return
+    fi
+    echo "Installing libatomic..."
+    sudo dnf install -y libatomic
+}
+
 install_node() {
     local node_version
     node_version=$(<"$(dirname "${BASH_SOURCE[0]}")/../../.nvmrc")
@@ -71,7 +79,10 @@ echo "--- :linux: Install system packages"
 for arg in "$@"; do
     case "$arg" in
         --java)   install_corretto ;;
-        --tools)  install_jq && install_yq && install_rsync ;;
+        --jq)     install_jq ;;
+        --yq)     install_yq ;;
+        --rsync)  install_rsync ;;
+        --libatomic) install_libatomic ;;
         --node)   install_node ;;
         --python) install_python ;;
         *)
