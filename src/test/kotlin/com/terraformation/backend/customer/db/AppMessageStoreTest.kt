@@ -99,6 +99,36 @@ class AppMessageStoreTest : DatabaseTest(), RunsAsDatabaseUser {
   }
 
   @Test
+  fun `fetches active messages for all of the current user's memberships and global messages`() {
+    val globalMessage = insertAppMessage(isActive = true)
+    val firstOrganization = insertOrganization()
+    insertOrganizationUser()
+    clock.instant = clock.instant().plusSeconds(1)
+    val firstMessage = insertAppMessage(isActive = true, organizationId = firstOrganization)
+    insertAppMessage(organizationId = firstOrganization)
+
+    val secondOrganization = insertOrganization()
+    insertOrganizationUser()
+    clock.instant = clock.instant().plusSeconds(1)
+    val secondMessage =
+        insertAppMessage(
+            isActive = true,
+            organizationId = secondOrganization,
+            locale = Locale.FRENCH,
+        )
+    val otherOrganization = insertOrganization()
+    insertAppMessage(isActive = true, organizationId = otherOrganization)
+
+    val messages = store.findActiveForCurrentUser()
+
+    assertEquals(listOf(secondMessage, firstMessage, globalMessage), messages.map { it.id })
+    assertEquals(
+        mapOf(Locale.FRENCH to AppMessageTranslation("Localized title", "Localized body")),
+        messages.first().content.translations,
+    )
+  }
+
+  @Test
   fun `fetches inactive messages with platform and organization targets and translations`() {
     val organizationId = insertOrganization()
     val id = insertAppMessage(organizationId = organizationId, locale = Locale.FRENCH)
