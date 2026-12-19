@@ -76,6 +76,7 @@ class AdminController(
         currentUser().canManageModules() || currentUser().canManageDeliverables(),
     )
     model.addAttribute("canManageInternalTags", currentUser().canManageInternalTags())
+    model.addAttribute("canManageAppMessages", currentUser().canManageAppMessages())
 
     model.addAttribute(
         "canManageProjectReportConfigs",
