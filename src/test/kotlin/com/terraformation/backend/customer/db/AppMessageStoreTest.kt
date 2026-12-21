@@ -16,7 +16,6 @@ import com.terraformation.backend.db.default_schema.tables.records.AppMessageTra
 import com.terraformation.backend.db.default_schema.tables.records.AppMessagesRecord
 import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGES
 import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGE_ORGANIZATIONS
-import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGE_TRANSLATIONS
 import java.net.URI
 import java.util.Locale
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -43,10 +42,12 @@ class AppMessageStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     clock.instant = createdTime.plusSeconds(3600)
     val content =
         AppMessageContent(
-            title = "Welcome",
-            body = "Welcome back.",
+            translations =
+                mapOf(
+                    Locale.ENGLISH to
+                        AppMessageTranslation("Welcome", "Welcome back.", "Update now")
+                ),
             actionType = AppMessageActionType.UpdateApp,
-            actionText = "Update now",
             platforms =
                 listOf(AppMessagePlatformTarget(AppPlatform.IOS, minimumAppVersion = "2.0")),
             isActive = true,
@@ -57,16 +58,13 @@ class AppMessageStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     assertEquals(AppMessageModel(id, content, createdTime), store.fetchOne(id))
     assertTableEquals(
         AppMessagesRecord(
-            actionText = "Update now",
             actionTypeId = AppMessageActionType.UpdateApp,
-            body = content.body,
             createdBy = inserted.userId,
             createdTime = createdTime,
             id = id,
             isActive = true,
             modifiedBy = inserted.userId,
             modifiedTime = clock.instant(),
-            title = content.title,
         )
     )
     assertTableEmpty(APP_MESSAGE_ORGANIZATIONS)
@@ -77,7 +75,15 @@ class AppMessageStoreTest : DatabaseTest(), RunsAsDatabaseUser {
             platformId = AppPlatform.IOS,
         )
     )
-    assertTableEmpty(APP_MESSAGE_TRANSLATIONS)
+    assertTableEquals(
+        AppMessageTranslationsRecord(
+            actionText = "Update now",
+            body = "Welcome back.",
+            locale = Locale.ENGLISH,
+            messageId = id,
+            title = "Welcome",
+        )
+    )
   }
 
   @Test
