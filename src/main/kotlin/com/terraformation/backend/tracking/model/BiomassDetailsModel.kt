@@ -6,10 +6,10 @@ import com.terraformation.backend.db.tracking.MangroveTide
 import com.terraformation.backend.db.tracking.MonitoringPlotId
 import com.terraformation.backend.db.tracking.ObservationId
 import com.terraformation.backend.db.tracking.ObservationPlotPosition
+import com.terraformation.backend.db.tracking.PlantOrigin
 import com.terraformation.backend.db.tracking.RecordedTreeId
 import com.terraformation.backend.db.tracking.SoilType
 import com.terraformation.backend.db.tracking.TreeGrowthForm
-import com.terraformation.backend.db.tracking.TreeOrigin
 import com.terraformation.backend.db.tracking.tables.references.RECORDED_TREES
 import com.terraformation.backend.tracking.event.RecordedTreeUpdatedEventValues
 import com.terraformation.backend.util.nullIfEquals
@@ -57,6 +57,7 @@ data class RecordedTreeModel<TreeId : RecordedTreeId?>(
     val gpsCoordinates: Point?,
     val heightM: BigDecimal? = null,
     val isDead: Boolean,
+    val plantOrigin: PlantOrigin? = null,
     val pointOfMeasurementM: BigDecimal? = null,
     val shrubDiameterCm: Int? = null,
     val speciesId: SpeciesId? = null,
@@ -65,7 +66,6 @@ data class RecordedTreeModel<TreeId : RecordedTreeId?>(
     val treeCrownDiameterCm: Int? = null,
     val treeGrowthForm: TreeGrowthForm,
     val treeNumber: Int,
-    val treeOrigin: TreeOrigin? = null,
 ) {
   fun toEventValues(other: RecordedTreeModel<*>) =
       RecordedTreeUpdatedEventValues(
@@ -104,9 +104,6 @@ data class RecordedTreeModel<TreeId : RecordedTreeId?>(
     }
     when (treeGrowthForm) {
       TreeGrowthForm.Shrub -> {
-        if (treeOrigin != null) {
-          throw IllegalArgumentException("Tree $treeNumber: treeOrigin not allowed for Shrub")
-        }
         if (boleHeightM != null) {
           throw IllegalArgumentException("Tree $treeNumber: boleHeight not allowed for Shrub")
         }
@@ -181,6 +178,7 @@ data class RecordedTreeModel<TreeId : RecordedTreeId?>(
             heightM = record[HEIGHT_M],
             id = record[ID]!!,
             isDead = record[IS_DEAD]!!,
+            plantOrigin = record[PLANT_ORIGIN_ID],
             pointOfMeasurementM = record[POINT_OF_MEASUREMENT_M],
             shrubDiameterCm = record[SHRUB_DIAMETER_CM],
             speciesId = record[recordedTreesBiomassSpeciesIdFkey.SPECIES_ID],
@@ -189,7 +187,6 @@ data class RecordedTreeModel<TreeId : RecordedTreeId?>(
             treeCrownDiameterCm = record[TREE_CROWN_DIAMETER_CM],
             treeGrowthForm = record[TREE_GROWTH_FORM_ID]!!,
             treeNumber = record[TREE_NUMBER]!!,
-            treeOrigin = record[TREE_ORIGIN_ID],
         )
       }
     }
@@ -278,8 +275,8 @@ data class BiomassDetailsModel<
           throw IllegalStateException("Tree $treeNumber consists of multiple species")
         }
 
-        if (!trees.all { it.treeOrigin == trees[0].treeOrigin }) {
-          throw IllegalStateException("Tree $treeNumber consists of multiple tree origins")
+        if (!trees.all { it.plantOrigin == trees[0].plantOrigin }) {
+          throw IllegalStateException("Tree $treeNumber consists of multiple plant origins")
         }
       }
     }

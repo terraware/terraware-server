@@ -457,6 +457,7 @@ class SchemaDocsGenerator : DatabaseTest() {
                   "observed_site_species_totals" to setOf(ALL, TRACKING),
                   "observed_stratum_species_totals" to setOf(ALL, TRACKING),
                   "observed_substratum_species_totals" to setOf(ALL, TRACKING),
+                  "plant_origins" to setOf(ALL, TRACKING),
                   "planting_date_request_species" to setOf(ALL, TRACKING),
                   "planting_date_request_statuses" to setOf(ALL, TRACKING),
                   "planting_date_requests" to setOf(ALL, TRACKING),
@@ -501,7 +502,6 @@ class SchemaDocsGenerator : DatabaseTest() {
                   "substratum_histories" to setOf(ALL, TRACKING),
                   "substratum_populations" to setOf(ALL, TRACKING),
                   "tree_growth_forms" to setOf(ALL, TRACKING),
-                  "tree_origins" to setOf(ALL, TRACKING),
               ),
       )
 

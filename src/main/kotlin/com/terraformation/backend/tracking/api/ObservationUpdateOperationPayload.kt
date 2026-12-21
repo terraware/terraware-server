@@ -7,11 +7,11 @@ import com.terraformation.backend.db.tracking.BiomassForestType
 import com.terraformation.backend.db.tracking.MangroveTide
 import com.terraformation.backend.db.tracking.ObservableCondition
 import com.terraformation.backend.db.tracking.ObservationPlotPosition
+import com.terraformation.backend.db.tracking.PlantOrigin
 import com.terraformation.backend.db.tracking.RecordedSpeciesCertainty
 import com.terraformation.backend.db.tracking.RecordedTreeId
 import com.terraformation.backend.db.tracking.SoilType
 import com.terraformation.backend.db.tracking.TreeGrowthForm
-import com.terraformation.backend.db.tracking.TreeOrigin
 import com.terraformation.backend.tracking.model.EditableBiomassDetailsModel
 import com.terraformation.backend.tracking.model.EditableBiomassQuadratDetailsModel
 import com.terraformation.backend.tracking.model.EditableBiomassQuadratSpeciesModel
@@ -235,11 +235,8 @@ data class RecordedTreeUpdateOperationPayload(
     val shrubDiameter: Int?,
     @Schema(description = "Only valid for Tree and Stem growth forms.") //
     val treeCrownDiameter: Int?,
-    @Schema(
-        description =
-            "Optional. If set, changes the origin of every stem of this tree. Not allowed for shrubs."
-    )
-    val treeOrigin: TreeOrigin? = null,
+    @Schema(description = "Changes the origin of the shrub or all stems of the tree.")
+    val plantOrigin: PlantOrigin? = null,
 ) : ObservationUpdateOperationPayload {
   init {
     require(speciesId == null || scientificName == null) {
@@ -300,8 +297,8 @@ data class CreateRecordedTreeOperationPayload(
     val boleHeight: BigDecimal?,
     @Schema(description = "Additional notes about the recorded tree.") //
     val description: String?,
-    @Schema(description = "Not allowed for Shrubs. Defaults based on observation type if absent.")
-    val treeOrigin: TreeOrigin? = null,
+    @Schema(description = "Defaults based on observation type if absent.")
+    val plantOrigin: PlantOrigin? = null,
 ) : ObservationUpdateOperationPayload {
   fun toModel(): NewRecordedTreeModel =
       NewRecordedTreeModel(
@@ -312,6 +309,7 @@ data class CreateRecordedTreeOperationPayload(
           gpsCoordinates = null,
           heightM = height,
           isDead = isDead,
+          plantOrigin = plantOrigin,
           pointOfMeasurementM = pointOfMeasurement,
           shrubDiameterCm = shrubDiameter,
           speciesId = speciesId,
@@ -320,7 +318,6 @@ data class CreateRecordedTreeOperationPayload(
           treeCrownDiameterCm = treeCrownDiameter,
           treeGrowthForm = treeGrowthForm,
           treeNumber = 1,
-          treeOrigin = treeOrigin,
       )
 }
 

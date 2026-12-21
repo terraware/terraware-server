@@ -16,9 +16,9 @@ import com.terraformation.backend.db.tracking.ObservationId
 import com.terraformation.backend.db.tracking.ObservationPlotPosition
 import com.terraformation.backend.db.tracking.ObservationState
 import com.terraformation.backend.db.tracking.ObservationType
+import com.terraformation.backend.db.tracking.PlantOrigin
 import com.terraformation.backend.db.tracking.RecordedTreeId
 import com.terraformation.backend.db.tracking.TreeGrowthForm
-import com.terraformation.backend.db.tracking.TreeOrigin
 import com.terraformation.backend.db.tracking.tables.records.ObservationBiomassAdditionalSpeciesRecord
 import com.terraformation.backend.db.tracking.tables.records.ObservationBiomassDetailsRecord
 import com.terraformation.backend.db.tracking.tables.records.ObservationBiomassQuadratDetailsRecord
@@ -98,7 +98,7 @@ class BiomassStore(
               TREE_CROWN_DIAMETER_CM,
               TREE_GROWTH_FORM_ID,
               TREE_NUMBER,
-              TREE_ORIGIN_ID,
+              PLANT_ORIGIN_ID,
               STEM_NUMBER,
           )
           .from(RECORDED_TREES)
@@ -326,10 +326,10 @@ class BiomassStore(
                             ?: throw IllegalArgumentException(
                                 "Biomass species ${treeModel.speciesName ?: "#${treeModel.speciesId}"} not found."
                             ),
+                    plantOriginId = plantOriginOrDefault(treeModel, observationType),
                     treeNumber = treeModel.treeNumber,
                     stemNumber = treeModel.stemNumber,
                     treeGrowthFormId = treeModel.treeGrowthForm,
-                    treeOriginId = treeOriginOrDefault(treeModel, observationType),
                     gpsCoordinates = treeModel.gpsCoordinates,
                     isDead = treeModel.isDead,
                     boleHeightM = treeModel.boleHeightM,
@@ -383,6 +383,7 @@ class BiomassStore(
                 monitoringPlotId = plotId,
                 observationId = observationId,
                 organizationId = organizationId,
+                plantOrigin = record.plantOriginId,
                 plantingSiteId = plantingSiteId,
                 pointOfMeasurementM = record.pointOfMeasurementM,
                 recordedTreeId = record.id!!,
@@ -393,7 +394,6 @@ class BiomassStore(
                 treeCrownDiameterCm = record.treeCrownDiameterCm,
                 treeGrowthForm = treeModel.treeGrowthForm,
                 treeNumber = treeModel.treeNumber,
-                treeOrigin = record.treeOriginId,
             )
         )
       }
@@ -473,13 +473,13 @@ class BiomassStore(
                   isDead = newTree.isDead,
                   monitoringPlotId = monitoringPlotId,
                   observationId = observationId,
+                  plantOriginId = plantOriginOrDefault(newTree, observation.observationType),
                   pointOfMeasurementM = newTree.pointOfMeasurementM,
                   shrubDiameterCm = newTree.shrubDiameterCm,
                   stemNumber = newTree.stemNumber,
                   treeCrownDiameterCm = newTree.treeCrownDiameterCm,
                   treeGrowthFormId = newTree.treeGrowthForm,
                   treeNumber = newTree.treeNumber,
-                  treeOriginId = treeOriginOrDefault(newTree, observation.observationType),
               )
               .attach(dslContext)
       record.insert()
@@ -500,6 +500,7 @@ class BiomassStore(
               monitoringPlotId = monitoringPlotId,
               observationId = observationId,
               organizationId = organizationId,
+              plantOrigin = record.plantOriginId,
               plantingSiteId = plantingSiteId,
               pointOfMeasurementM = newTree.pointOfMeasurementM,
               recordedTreeId = record.id!!,
@@ -510,7 +511,6 @@ class BiomassStore(
               treeCrownDiameterCm = newTree.treeCrownDiameterCm,
               treeGrowthForm = newTree.treeGrowthForm,
               treeNumber = newTree.treeNumber,
-              treeOrigin = record.treeOriginId,
           )
       )
     }
@@ -1547,11 +1547,11 @@ class BiomassStore(
     }
   }
 
-  fun changeRecordedTreeOrigin(
+  fun changeRecordedPlantOrigin(
       observationId: ObservationId,
       monitoringPlotId: MonitoringPlotId,
       recordedTreeId: RecordedTreeId,
-      treeOrigin: TreeOrigin,
+      plantOrigin: PlantOrigin,
   ) {
     requirePermissions { updateObservation(observationId) }
 
@@ -1564,22 +1564,18 @@ class BiomassStore(
               .and(RECORDED_TREES.MONITORING_PLOT_ID.eq(monitoringPlotId))
               .fetchOne() ?: throw RecordedTreeNotFoundException(recordedTreeId)
 
-      require(recordedTree.treeGrowthFormId != TreeGrowthForm.Shrub) {
-        "Tree origin is not allowed for shrubs"
-      }
-
       val organizationId =
           parentFetcher.getOrganizationId(observationId)
               ?: throw ObservationNotFoundException(observationId)
 
       val stems =
           dslContext
-              .select(RECORDED_TREES.ID.asNonNullable(), RECORDED_TREES.TREE_ORIGIN_ID)
+              .select(RECORDED_TREES.ID.asNonNullable(), RECORDED_TREES.PLANT_ORIGIN_ID)
               .from(RECORDED_TREES)
               .where(RECORDED_TREES.OBSERVATION_ID.eq(observationId))
               .and(RECORDED_TREES.TREE_NUMBER.eq(recordedTree.treeNumber))
               .and(RECORDED_TREES.MONITORING_PLOT_ID.eq(monitoringPlotId))
-              .and(RECORDED_TREES.TREE_ORIGIN_ID.isDistinctFrom(treeOrigin))
+              .and(RECORDED_TREES.PLANT_ORIGIN_ID.isDistinctFrom(plantOrigin))
               .orderBy(RECORDED_TREES.STEM_NUMBER)
               .fetch()
 
@@ -1589,15 +1585,15 @@ class BiomassStore(
 
       dslContext
           .update(RECORDED_TREES)
-          .set(RECORDED_TREES.TREE_ORIGIN_ID, treeOrigin)
+          .set(RECORDED_TREES.PLANT_ORIGIN_ID, plantOrigin)
           .where(RECORDED_TREES.ID.`in`(stems.map { it.value1() }))
           .execute()
 
-      stems.forEach { (stemId, oldTreeOrigin) ->
+      stems.forEach { (stemId, oldPlantOrigin) ->
         eventPublisher.publishEvent(
             RecordedTreeUpdatedEvent(
-                changedFrom = RecordedTreeUpdatedEventValues(treeOrigin = oldTreeOrigin),
-                changedTo = RecordedTreeUpdatedEventValues(treeOrigin = treeOrigin),
+                changedFrom = RecordedTreeUpdatedEventValues(plantOrigin = oldPlantOrigin),
+                changedTo = RecordedTreeUpdatedEventValues(plantOrigin = plantOrigin),
                 monitoringPlotId = monitoringPlotId,
                 observationId = observationId,
                 organizationId = organizationId,
@@ -1709,20 +1705,14 @@ class BiomassStore(
     }
   }
 
-  /**
-   * Returns the tree origin to store for a new recorded tree. Shrubs have no origin. Trees whose
-   * origin wasn't supplied by the client default to PreExisting in baseline surveys and Planted in
-   * other observations.
-   */
-  private fun treeOriginOrDefault(
+  private fun plantOriginOrDefault(
       tree: NewRecordedTreeModel,
       observationType: ObservationType,
-  ): TreeOrigin? =
+  ): PlantOrigin =
       when {
-        tree.treeGrowthForm == TreeGrowthForm.Shrub -> null
-        tree.treeOrigin != null -> tree.treeOrigin
-        observationType == ObservationType.BaselineSurvey -> TreeOrigin.PreExisting
-        else -> TreeOrigin.Planted
+        tree.plantOrigin != null -> tree.plantOrigin
+        observationType == ObservationType.BaselineSurvey -> PlantOrigin.PreExisting
+        else -> PlantOrigin.Planted
       }
 
   private fun getBiomassSpeciesName(speciesId: SpeciesId?, scientificName: String?): String =
