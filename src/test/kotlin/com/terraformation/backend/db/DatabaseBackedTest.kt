@@ -973,7 +973,6 @@ abstract class DatabaseBackedTest {
       body: String = "Update the app.",
       isActive: Boolean = false,
       organizationId: OrganizationId? = null,
-      locale: Locale? = null,
       updateActionText: String? = null,
   ): AppMessageId {
     val messageId =
@@ -993,24 +992,7 @@ abstract class DatabaseBackedTest {
     organizationId?.let {
       insertAppMessageOrganization(messageId, it)
     }
-    with(APP_MESSAGE_TRANSLATIONS) {
-      dslContext
-          .insertInto(this, MESSAGE_ID, LOCALE, TITLE, BODY, ACTION_TEXT)
-          .values(messageId, Locale.ENGLISH, title, body, updateActionText)
-          .execute()
-      if (locale != null && locale != Locale.ENGLISH) {
-        dslContext
-            .insertInto(this, MESSAGE_ID, LOCALE, TITLE, BODY, ACTION_TEXT)
-            .values(
-                messageId,
-                locale,
-                "Localized title",
-                "Localized body",
-                updateActionText?.let { "Localized action text" },
-            )
-            .execute()
-      }
-    }
+    insertAppMessageTranslation(messageId, Locale.ENGLISH, title, body, updateActionText)
     return messageId
   }
 
@@ -1022,6 +1004,21 @@ abstract class DatabaseBackedTest {
       dslContext
           .insertInto(this, MESSAGE_ID, ORGANIZATION_ID)
           .values(messageId, organizationId)
+          .execute()
+    }
+  }
+
+  protected fun insertAppMessageTranslation(
+      messageId: AppMessageId,
+      locale: Locale,
+      title: String,
+      body: String,
+      actionText: String? = null,
+  ) {
+    with(APP_MESSAGE_TRANSLATIONS) {
+      dslContext
+          .insertInto(this, MESSAGE_ID, LOCALE, TITLE, BODY, ACTION_TEXT)
+          .values(messageId, locale, title, body, actionText)
           .execute()
     }
   }

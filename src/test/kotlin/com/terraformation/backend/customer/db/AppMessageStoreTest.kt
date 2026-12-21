@@ -28,12 +28,14 @@ class AppMessageStoreTest : DatabaseTest(), RunsAsDatabaseUser {
   @Test
   fun `fetches inactive messages with platform and organization targets and translations`() {
     val organizationId = insertOrganization()
-    val id =
-        insertAppMessage(
-            organizationId = organizationId,
-            locale = Locale.FRENCH,
-            updateActionText = "Update now",
-        )
+    val id = insertAppMessage(organizationId = organizationId, updateActionText = "Update now")
+    insertAppMessageTranslation(
+        id,
+        Locale.FRENCH,
+        "Localized title",
+        "Localized body",
+        "Localized action text",
+    )
     insertAppMessagePlatform(id, AppPlatform.IOS, maximumAppVersion = "2.3")
     insertAppMessagePlatform(id, AppPlatform.Android, minimumAppVersion = "2.0")
 
