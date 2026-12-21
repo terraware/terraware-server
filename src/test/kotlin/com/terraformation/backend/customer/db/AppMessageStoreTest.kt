@@ -6,6 +6,7 @@ import com.terraformation.backend.customer.model.AppMessageModel
 import com.terraformation.backend.customer.model.AppMessagePlatformTarget
 import com.terraformation.backend.customer.model.AppMessageTranslation
 import com.terraformation.backend.customer.model.TerrawareUser
+import com.terraformation.backend.db.AppMessageNotFoundException
 import com.terraformation.backend.db.DatabaseTest
 import com.terraformation.backend.db.default_schema.AppMessageActionType
 import com.terraformation.backend.db.default_schema.AppPlatform
@@ -16,6 +17,7 @@ import com.terraformation.backend.db.default_schema.tables.records.AppMessageTra
 import com.terraformation.backend.db.default_schema.tables.records.AppMessagesRecord
 import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGES
 import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGE_ORGANIZATIONS
+import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGE_PLATFORMS
 import java.net.URI
 import java.util.Locale
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -83,6 +85,30 @@ class AppMessageStoreTest : DatabaseTest(), RunsAsDatabaseUser {
             locale = Locale.ENGLISH,
             messageId = id,
             title = "Welcome",
+        )
+    )
+  }
+
+  @Test
+  fun `deletes only the selected message and its related records`() {
+    val keepId = insertAppMessage()
+    val organizationId = insertOrganization()
+    val deleteId = insertAppMessage(organizationId = organizationId)
+    insertAppMessageTranslation(deleteId, Locale.FRENCH, "Localized title", "Localized body")
+    insertAppMessagePlatform(deleteId, AppPlatform.Android)
+
+    store.delete(deleteId)
+
+    assertThrows<AppMessageNotFoundException> { store.fetchOne(deleteId) }
+    assertEquals(listOf(keepId), store.findAll().map { it.id })
+    assertTableEmpty(APP_MESSAGE_ORGANIZATIONS)
+    assertTableEmpty(APP_MESSAGE_PLATFORMS)
+    assertTableEquals(
+        AppMessageTranslationsRecord(
+            body = "Update the app.",
+            locale = Locale.ENGLISH,
+            messageId = keepId,
+            title = "Update",
         )
     )
   }

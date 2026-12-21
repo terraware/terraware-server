@@ -102,6 +102,18 @@ class AdminAppMessagesController(
     }
   }
 
+  @PostMapping("/{id}/delete")
+  fun delete(@PathVariable id: AppMessageId, redirectAttributes: RedirectAttributes): String {
+    try {
+      store.delete(id)
+      redirectAttributes.successMessage = "App message deleted."
+    } catch (e: Exception) {
+      log.error("Failed to delete app message $id", e)
+      redirectAttributes.failureMessage = "Delete failed: ${e.message}"
+    }
+    return redirectToAppMessages()
+  }
+
   private fun redirectToAppMessages() = "redirect:/admin/appMessages"
 
   private fun redirectToCreate() = "redirect:/admin/appMessages/new"
