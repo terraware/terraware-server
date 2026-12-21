@@ -67,13 +67,17 @@ class AdminAppMessagesController(
     return try {
       store.create(parseContent(form))
       redirectAttributes.successMessage = "App message created."
-      "redirect:/admin/appMessages"
+      redirectToAppMessages()
     } catch (e: Exception) {
       log.error("Failed to create app message", e)
       redirectAttributes.failureMessage = "Create failed: ${e.message}"
-      "redirect:/admin/appMessages/new"
+      redirectToCreate()
     }
   }
+
+  private fun redirectToAppMessages() = "redirect:/admin/appMessages"
+
+  private fun redirectToCreate() = "redirect:/admin/appMessages/new"
 
   private fun parseContent(form: MultiValueMap<String, String>): AppMessageContent {
     fun value(name: String) = form.getFirst(name)?.trim()?.takeIf { it.isNotEmpty() }
