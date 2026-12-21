@@ -64,6 +64,7 @@ class PlotAssignmentTest : DatabaseTest(), RunsAsUser {
         parentFetcher,
         RecordedTreeBackfiller(
             dslContext,
+            entityLocker,
             ObservationSpeciesResolver(dslContext),
         ),
     )

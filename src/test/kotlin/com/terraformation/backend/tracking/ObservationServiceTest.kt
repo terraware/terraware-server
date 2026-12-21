@@ -234,6 +234,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
   private val recordedTreeBackfiller: RecordedTreeBackfiller by lazy {
     RecordedTreeBackfiller(
         dslContext,
+        entityLocker,
         ObservationSpeciesResolver(dslContext),
     )
   }

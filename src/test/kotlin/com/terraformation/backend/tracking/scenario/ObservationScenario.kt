@@ -112,6 +112,7 @@ class ObservationScenario(
                 parentFetcher,
                 RecordedTreeBackfiller(
                     test.dslContext,
+                    entityLocker,
                     ObservationSpeciesResolver(test.dslContext),
                 ),
             ),
