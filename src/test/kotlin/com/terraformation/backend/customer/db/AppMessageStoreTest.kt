@@ -106,7 +106,11 @@ class AppMessageStoreTest : DatabaseTest(), RunsAsDatabaseUser {
         )
 
     assertThrows<IllegalArgumentException> { store.create(content) }
-    assertThrows<IllegalArgumentException> { store.create(content.copy(actionUrl = null)) }
+    assertEquals(
+        "Open URL requires an action URL.",
+        assertThrows<IllegalArgumentException> { store.create(content.copy(actionUrl = null)) }
+            .message,
+    )
     val id =
         store.create(content.copy(translations = content.translations + (Locale.FRENCH to french)))
 
