@@ -36,7 +36,8 @@ class AppMessageStoreTest : DatabaseTest(), RunsAsDatabaseUser {
   @Test
   fun `updates the copy and removes cleared targets and translations`() {
     val organizationId = insertOrganization()
-    val id = insertAppMessage(organizationId = organizationId, locale = Locale.FRENCH)
+    val id = insertAppMessage(organizationId = organizationId)
+    insertAppMessageTranslation(id, Locale.FRENCH, "Localized title", "Localized body")
     insertAppMessagePlatform(id, AppPlatform.Android, maximumAppVersion = "2.3")
     val createdTime = clock.instant()
     clock.instant = createdTime.plusSeconds(3600)
