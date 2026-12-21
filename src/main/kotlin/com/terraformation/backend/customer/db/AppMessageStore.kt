@@ -14,6 +14,7 @@ import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAG
 import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGE_ORGANIZATIONS
 import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGE_PLATFORMS
 import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGE_TRANSLATIONS
+import com.terraformation.backend.db.default_schema.tables.references.ORGANIZATION_USERS
 import jakarta.inject.Named
 import java.time.Clock
 import java.util.Locale
@@ -30,6 +31,26 @@ class AppMessageStore(private val dslContext: DSLContext, private val clock: Clo
   fun findAll(): List<AppMessageModel> {
     requirePermissions { manageAppMessages() }
     return findByCondition(DSL.noCondition())
+  }
+
+  fun findActiveForCurrentUser(): List<AppMessageModel> {
+    val userId = currentUser().userId
+    val memberships =
+        with(ORGANIZATION_USERS) {
+          DSL.select(ORGANIZATION_ID).from(this).where(USER_ID.eq(userId))
+        }
+    val audience =
+        with(APP_MESSAGE_ORGANIZATIONS) {
+          val targets = MESSAGE_ID.eq(APP_MESSAGES.ID)
+          DSL.notExists(DSL.selectOne().from(this).where(targets))
+              .or(
+                  DSL.exists(
+                      DSL.selectOne().from(this).where(targets, ORGANIZATION_ID.`in`(memberships))
+                  )
+              )
+        }
+
+    return findByCondition(APP_MESSAGES.IS_ACTIVE.isTrue.and(audience))
   }
 
   fun fetchOne(id: AppMessageId): AppMessageModel {
