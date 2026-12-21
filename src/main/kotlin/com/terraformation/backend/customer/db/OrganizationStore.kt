@@ -364,34 +364,39 @@ class OrganizationStore(
     // Deleting the organization will trigger cascading deletes of data in other tables that refer
     // to the organization. This can cause the deletion to take a long time to finish: consider,
     // for example, an organization with a month's worth of historical sensor data.
-    dslContext.transaction { config ->
-      val tx = config.dsl()
+    dslContext.transaction { _ ->
       // Prevent new targets for this organization and serialize deletions that share a message.
-      tx.select(ORGANIZATIONS.ID)
+      dslContext
+          .select(ORGANIZATIONS.ID)
           .from(ORGANIZATIONS)
           .where(ORGANIZATIONS.ID.eq(organizationId))
           .forUpdate()
           .fetch()
-      val targets = APP_MESSAGE_ORGANIZATIONS
-      val messages = APP_MESSAGES
       val messageIds =
-          tx.select(messages.ID)
-              .from(messages)
-              .join(targets)
-              .on(messages.ID.eq(targets.MESSAGE_ID))
-              .where(targets.ORGANIZATION_ID.eq(organizationId))
-              .orderBy(messages.ID)
+          dslContext
+              .select(APP_MESSAGES.ID)
+              .from(APP_MESSAGES)
+              .join(APP_MESSAGE_ORGANIZATIONS)
+              .on(APP_MESSAGES.ID.eq(APP_MESSAGE_ORGANIZATIONS.MESSAGE_ID))
+              .where(APP_MESSAGE_ORGANIZATIONS.ORGANIZATION_ID.eq(organizationId))
+              .orderBy(APP_MESSAGES.ID)
               .forUpdate()
-              .of(messages)
-              .fetch(messages.ID)
+              .of(APP_MESSAGES)
+              .fetch(APP_MESSAGES.ID)
 
-      tx.deleteFrom(ORGANIZATIONS).where(ORGANIZATIONS.ID.eq(organizationId)).execute()
+      dslContext.deleteFrom(ORGANIZATIONS).where(ORGANIZATIONS.ID.eq(organizationId)).execute()
 
       if (messageIds.isNotEmpty()) {
-        tx.update(messages)
-            .set(messages.IS_ACTIVE, false)
-            .where(messages.ID.`in`(messageIds), messages.IS_ACTIVE.isTrue)
-            .andNotExists(DSL.selectOne().from(targets).where(targets.MESSAGE_ID.eq(messages.ID)))
+        dslContext
+            .update(APP_MESSAGES)
+            .set(APP_MESSAGES.IS_ACTIVE, false)
+            .where(APP_MESSAGES.ID.`in`(messageIds))
+            .and(APP_MESSAGES.IS_ACTIVE.isTrue)
+            .andNotExists(
+                DSL.selectOne()
+                    .from(APP_MESSAGE_ORGANIZATIONS)
+                    .where(APP_MESSAGE_ORGANIZATIONS.MESSAGE_ID.eq(APP_MESSAGES.ID))
+            )
             .execute()
       }
     }
