@@ -186,7 +186,8 @@ class AppMessageStoreTest : DatabaseTest(), RunsAsDatabaseUser {
         "The English title and body are required.",
         assertThrows<IllegalArgumentException> { store.create(content) }.message,
     )
-    val missingTitle = content.copy(translations = mapOf(Locale.ENGLISH to english.copy(title = "")))
+    val missingTitle =
+        content.copy(translations = mapOf(Locale.ENGLISH to english.copy(title = "")))
     assertEquals(
         "A translation needs both a title and a body.",
         assertThrows<IllegalArgumentException> { store.create(missingTitle) }.message,
