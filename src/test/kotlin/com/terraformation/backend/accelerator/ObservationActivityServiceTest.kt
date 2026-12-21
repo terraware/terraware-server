@@ -37,6 +37,7 @@ import com.terraformation.backend.tracking.db.BiomassStore
 import com.terraformation.backend.tracking.db.ObservationPlotStore
 import com.terraformation.backend.tracking.db.ObservationResultsInvalidator
 import com.terraformation.backend.tracking.db.ObservationResultsStoreV2
+import com.terraformation.backend.tracking.db.ObservationSpeciesResolver
 import com.terraformation.backend.tracking.db.ObservationStore
 import com.terraformation.backend.tracking.db.PlantingSiteNotificationStore
 import com.terraformation.backend.tracking.db.PlantingSiteStore
@@ -111,6 +112,7 @@ class ObservationActivityServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                 entityLocker,
                 eventPublisher,
                 ObservationResultsInvalidator(dslContext),
+                ObservationSpeciesResolver(dslContext),
                 parentFetcher,
             ),
             clock,

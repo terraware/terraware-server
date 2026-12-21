@@ -108,6 +108,7 @@ import com.terraformation.backend.tracking.db.ObservationRecalculationStore
 import com.terraformation.backend.tracking.db.ObservationRescheduleStateException
 import com.terraformation.backend.tracking.db.ObservationResultsInvalidator
 import com.terraformation.backend.tracking.db.ObservationResultsStoreV2
+import com.terraformation.backend.tracking.db.ObservationSpeciesResolver
 import com.terraformation.backend.tracking.db.ObservationStore
 import com.terraformation.backend.tracking.db.ObservationTestHelper
 import com.terraformation.backend.tracking.db.PlantingSiteNotDetailedException
@@ -217,6 +218,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
         entityLocker,
         eventPublisher,
         observationResultsInvalidator,
+        ObservationSpeciesResolver(dslContext),
         parentFetcher,
     )
   }

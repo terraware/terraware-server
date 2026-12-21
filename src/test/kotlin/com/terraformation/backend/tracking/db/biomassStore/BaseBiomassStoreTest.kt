@@ -11,6 +11,7 @@ import com.terraformation.backend.db.tracking.PlantingSiteId
 import com.terraformation.backend.mockUser
 import com.terraformation.backend.tracking.db.BiomassStore
 import com.terraformation.backend.tracking.db.ObservationResultsInvalidator
+import com.terraformation.backend.tracking.db.ObservationSpeciesResolver
 import io.mockk.every
 import org.junit.jupiter.api.BeforeEach
 
@@ -24,6 +25,7 @@ abstract class BaseBiomassStoreTest : DatabaseTest(), RunsAsUser {
         EntityLocker(dslContext),
         eventPublisher,
         ObservationResultsInvalidator(dslContext),
+        ObservationSpeciesResolver(dslContext),
         ParentFetcher(dslContext),
     )
   }
