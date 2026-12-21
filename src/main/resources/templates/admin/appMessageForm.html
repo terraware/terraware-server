@@ -7,7 +7,7 @@
 
 <div th:remove="all">
 <div th:fragment="messageForm(heading, formAction, submitLabel)" th:remove="tag">
-<a href="/admin/appMessages">App Messages</a>
+<a href="/admin/">Home</a> - <a href="/admin/appMessages">App Messages</a>
 <h2 th:text="${heading}"></h2>
 <form method="POST" th:action="${formAction}">
     <fieldset>
