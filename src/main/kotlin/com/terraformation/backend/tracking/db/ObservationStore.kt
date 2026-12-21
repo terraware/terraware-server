@@ -106,6 +106,7 @@ class ObservationStore(
     private val observationPlotConditionsDao: ObservationPlotConditionsDao,
     private val observationPlotsDao: ObservationPlotsDao,
     private val observationRequestedSubstrataDao: ObservationRequestedSubstrataDao,
+    private val observationSpeciesResolver: ObservationSpeciesResolver,
     private val parentFetcher: ParentFetcher,
 ) {
   companion object {
@@ -883,6 +884,8 @@ class ObservationStore(
           .and(CERTAINTY_ID.eq(RecordedSpeciesCertainty.Other))
           .execute()
     }
+
+    observationSpeciesResolver.mergeOtherPlantSpecies(observationId, otherSpeciesName, speciesId)
 
     // We need to adjust the plot-level summary statistics for all the sightings of the Other
     // species in this observation. The aggregate statistics are rebuilt from the plot-level ones

@@ -1,10 +1,12 @@
 package com.terraformation.backend.tracking.db
 
 import com.terraformation.backend.db.asNonNullable
+import com.terraformation.backend.db.default_schema.SpeciesId
 import com.terraformation.backend.db.tracking.BiomassSpeciesId
 import com.terraformation.backend.db.tracking.ObservationId
 import com.terraformation.backend.db.tracking.tables.records.ObservationBiomassSpeciesRecord
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_BIOMASS_SPECIES
+import com.terraformation.backend.db.tracking.tables.references.RECORDED_TREES
 import com.terraformation.backend.tracking.model.BiomassSpeciesKey
 import jakarta.inject.Named
 import org.jooq.DSLContext
@@ -66,6 +68,46 @@ class ObservationSpeciesResolver(private val dslContext: DSLContext) {
           .associate {
             BiomassSpeciesKey(it[SPECIES_ID], it[SCIENTIFIC_NAME]) to it[ID.asNonNullable()]
           }
+    }
+  }
+
+  /**
+   * Changes an Other species to a known one for all the recorded plants of a plant monitoring
+   * observation. Does nothing if the Other species isn't in `observation_biomass_species`, e.g.,
+   * because the observation's plants haven't been copied to `recorded_trees` yet.
+   */
+  fun mergeOtherPlantSpecies(
+      observationId: ObservationId,
+      otherSpeciesName: String,
+      speciesId: SpeciesId,
+  ) {
+    val ids = fetchIds(observationId)
+    val otherId = ids[BiomassSpeciesKey(scientificName = otherSpeciesName)] ?: return
+    val targetId = ids[BiomassSpeciesKey(speciesId = speciesId)]
+
+    if (targetId == null) {
+      with(OBSERVATION_BIOMASS_SPECIES) {
+        dslContext
+            .update(this)
+            .set(SPECIES_ID, speciesId)
+            .setNull(SCIENTIFIC_NAME)
+            .where(ID.eq(otherId))
+            .execute()
+      }
+    } else {
+      with(RECORDED_TREES) {
+        dslContext
+            .update(this)
+            .set(BIOMASS_SPECIES_ID, targetId)
+            .where(OBSERVATION_ID.eq(observationId))
+            .and(BIOMASS_SPECIES_ID.eq(otherId))
+            .execute()
+      }
+
+      dslContext
+          .deleteFrom(OBSERVATION_BIOMASS_SPECIES)
+          .where(OBSERVATION_BIOMASS_SPECIES.ID.eq(otherId))
+          .execute()
     }
   }
 }
