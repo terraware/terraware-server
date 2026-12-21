@@ -37,10 +37,9 @@ class AppMessageStore(private val dslContext: DSLContext, private val clock: Clo
     val now = clock.instant()
     val userId = currentUser().userId
 
-    return dslContext.transactionResult { config ->
-      val tx = config.dsl()
+    return dslContext.transactionResult { _ ->
       val message =
-          tx.newRecord(APP_MESSAGES).apply {
+          dslContext.newRecord(APP_MESSAGES).apply {
             setContent(content)
             createdBy = userId
             createdTime = now
@@ -49,7 +48,7 @@ class AppMessageStore(private val dslContext: DSLContext, private val clock: Clo
             insert()
           }
       val id = message.id!!
-      insertTargetsAndTranslations(tx, id, content)
+      insertTargetsAndTranslations(id, content)
       id
     }
   }
@@ -62,26 +61,24 @@ class AppMessageStore(private val dslContext: DSLContext, private val clock: Clo
     isActive = content.isActive
   }
 
-  private fun insertTargetsAndTranslations(
-      tx: DSLContext,
-      id: AppMessageId,
-      content: AppMessageContent,
-  ) {
+  private fun insertTargetsAndTranslations(id: AppMessageId, content: AppMessageContent) {
     with(APP_MESSAGE_PLATFORMS) {
       content.platforms.forEach { target ->
-        tx.insertInto(this, MESSAGE_ID, PLATFORM_ID, MINIMUM_APP_VERSION, MAXIMUM_APP_VERSION)
+        dslContext
+            .insertInto(this, MESSAGE_ID, PLATFORM_ID, MINIMUM_APP_VERSION, MAXIMUM_APP_VERSION)
             .values(id, target.platform, target.minimumAppVersion, target.maximumAppVersion)
             .execute()
       }
     }
     with(APP_MESSAGE_ORGANIZATIONS) {
       content.organizationIds.forEach {
-        tx.insertInto(this, MESSAGE_ID, ORGANIZATION_ID).values(id, it).execute()
+        dslContext.insertInto(this, MESSAGE_ID, ORGANIZATION_ID).values(id, it).execute()
       }
     }
     with(APP_MESSAGE_TRANSLATIONS) {
       content.translations.forEach { (locale, translation) ->
-        tx.insertInto(this, MESSAGE_ID, LOCALE, TITLE, BODY, ACTION_TEXT)
+        dslContext
+            .insertInto(this, MESSAGE_ID, LOCALE, TITLE, BODY, ACTION_TEXT)
             .values(id, locale, translation.title, translation.body, translation.actionText)
             .execute()
       }
