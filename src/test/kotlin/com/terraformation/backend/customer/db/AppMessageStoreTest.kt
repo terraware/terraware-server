@@ -103,7 +103,14 @@ class AppMessageStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     assertEquals(listOf(keepId), store.findAll().map { it.id })
     assertTableEmpty(APP_MESSAGE_ORGANIZATIONS)
     assertTableEmpty(APP_MESSAGE_PLATFORMS)
-    assertTableEmpty(APP_MESSAGE_TRANSLATIONS)
+    assertTableEquals(
+        AppMessageTranslationsRecord(
+            body = "Update the app.",
+            locale = Locale.ENGLISH,
+            messageId = keepId,
+            title = "Update",
+        )
+    )
   }
 
   @Test
