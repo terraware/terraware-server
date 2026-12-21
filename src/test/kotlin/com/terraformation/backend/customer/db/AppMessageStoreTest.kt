@@ -138,7 +138,10 @@ class AppMessageStoreTest : DatabaseTest(), RunsAsDatabaseUser {
 
     assertEquals(listOf(secondMessage, firstMessage, globalMessage), messages.map { it.id })
     assertEquals(
-        mapOf(Locale.FRENCH to AppMessageTranslation("Localized title", "Localized body")),
+        mapOf(
+            Locale.ENGLISH to AppMessageTranslation("Update", "Update the app."),
+            Locale.FRENCH to AppMessageTranslation("Localized title", "Localized body"),
+        ),
         messages.first().content.translations,
     )
   }
