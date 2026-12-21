@@ -17,6 +17,7 @@ import com.terraformation.backend.tracking.db.ObservationResultsInvalidator
 import com.terraformation.backend.tracking.db.ObservationSpeciesResolver
 import com.terraformation.backend.tracking.db.ObservationStore
 import com.terraformation.backend.tracking.db.ObservationTestHelper
+import com.terraformation.backend.tracking.db.RecordedTreeBackfiller
 import io.mockk.every
 import io.mockk.mockk
 import org.jobrunr.scheduling.JobScheduler
@@ -26,6 +27,12 @@ import org.springframework.transaction.TransactionDefinition
 abstract class BaseObservationStoreTest : DatabaseTest(), RunsAsUser {
   override val user: TerrawareUser = mockUser()
 
+  protected val recordedTreeBackfiller: RecordedTreeBackfiller by lazy {
+    RecordedTreeBackfiller(
+        dslContext,
+        ObservationSpeciesResolver(dslContext),
+    )
+  }
   protected val eventPublisher = TestEventPublisher()
   protected val jobScheduler: JobScheduler = mockk()
   protected val systemUser: SystemUser by lazy { SystemUser(usersDao) }
@@ -42,6 +49,7 @@ abstract class BaseObservationStoreTest : DatabaseTest(), RunsAsUser {
         observationRequestedSubstrataDao,
         ObservationSpeciesResolver(dslContext),
         ParentFetcher(dslContext),
+        recordedTreeBackfiller,
     )
   }
   protected val recalculator: ObservationResultsRecalculator by lazy {

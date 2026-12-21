@@ -41,6 +41,7 @@ import com.terraformation.backend.tracking.db.ObservationSpeciesResolver
 import com.terraformation.backend.tracking.db.ObservationStore
 import com.terraformation.backend.tracking.db.PlantingSiteNotificationStore
 import com.terraformation.backend.tracking.db.PlantingSiteStore
+import com.terraformation.backend.tracking.db.RecordedTreeBackfiller
 import com.terraformation.backend.tracking.event.ObservationCompletedEvent
 import com.terraformation.backend.tracking.event.ObservationMediaFileDeletedEvent
 import com.terraformation.backend.tracking.event.ObservationMediaFileEditedEvent
@@ -82,6 +83,10 @@ class ObservationActivityServiceTest : DatabaseTest(), RunsAsDatabaseUser {
         observationRequestedSubstrataDao,
         ObservationSpeciesResolver(dslContext),
         parentFetcher,
+        RecordedTreeBackfiller(
+            dslContext,
+            ObservationSpeciesResolver(dslContext),
+        ),
     )
   }
   private val plantingSiteStore: PlantingSiteStore by lazy {
