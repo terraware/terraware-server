@@ -111,7 +111,7 @@ class AdminAppMessagesController(
       log.error("Failed to delete app message $id", e)
       redirectAttributes.failureMessage = "Delete failed: ${e.message}"
     }
-    return "redirect:/admin/appMessages"
+    return redirectToAppMessages()
   }
 
   private fun redirectToAppMessages() = "redirect:/admin/appMessages"
