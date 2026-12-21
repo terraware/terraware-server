@@ -176,6 +176,13 @@
                 addOrganization();
             }
         });
+        form.addEventListener('submit', event => {
+            if (picker.value.trim() !== '') {
+                event.preventDefault();
+                status.textContent = 'Click Add to include this organization, or clear the add box.';
+                picker.focus();
+            }
+        });
     })();
 </script>
 </div>
