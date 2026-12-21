@@ -93,7 +93,8 @@ class AppMessageStoreTest : DatabaseTest(), RunsAsDatabaseUser {
   fun `deletes only the selected message and its related records`() {
     val keepId = insertAppMessage()
     val organizationId = insertOrganization()
-    val deleteId = insertAppMessage(organizationId = organizationId, locale = Locale.FRENCH)
+    val deleteId = insertAppMessage(organizationId = organizationId)
+    insertAppMessageTranslation(deleteId, Locale.FRENCH, "Localized title", "Localized body")
     insertAppMessagePlatform(deleteId, AppPlatform.Android)
 
     store.delete(deleteId)
