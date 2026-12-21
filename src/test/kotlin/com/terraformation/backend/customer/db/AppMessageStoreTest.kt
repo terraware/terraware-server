@@ -125,12 +125,8 @@ class AppMessageStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     val secondOrganization = insertOrganization()
     insertOrganizationUser()
     clock.instant = clock.instant().plusSeconds(1)
-    val secondMessage =
-        insertAppMessage(
-            isActive = true,
-            organizationId = secondOrganization,
-            locale = Locale.FRENCH,
-        )
+    val secondMessage = insertAppMessage(isActive = true, organizationId = secondOrganization)
+    insertAppMessageTranslation(secondMessage, Locale.FRENCH, "Localized title", "Localized body")
     val otherOrganization = insertOrganization()
     insertAppMessage(isActive = true, organizationId = otherOrganization)
 
