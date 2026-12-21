@@ -5,7 +5,7 @@
 <span th:replace="~{/admin/header :: top}"/>
 <div th:replace="~{/admin/appMessageForm :: messageForm('Edit App Message', |/admin/appMessages/${messageId}/update|, 'Update')}"></div>
 <form method="POST" th:action="|/admin/appMessages/${messageId}/delete|">
-    <button type="submit">Delete</button>
+    <button type="submit">Delete this message</button>
 </form>
 </body>
 </html>
