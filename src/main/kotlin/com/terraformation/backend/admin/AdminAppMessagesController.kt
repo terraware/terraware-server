@@ -94,17 +94,19 @@ class AdminAppMessagesController(
     return try {
       store.update(id, parseContent(form))
       redirectAttributes.successMessage = "App message updated."
-      "redirect:/admin/appMessages"
+      redirectToAppMessages()
     } catch (e: Exception) {
       log.error("Failed to update app message $id", e)
       redirectAttributes.failureMessage = "Update failed: ${e.message}"
-      "redirect:/admin/appMessages/$id/edit"
+      redirectToEditMessage(id)
     }
   }
 
   private fun redirectToAppMessages() = "redirect:/admin/appMessages"
 
   private fun redirectToCreate() = "redirect:/admin/appMessages/new"
+
+  private fun redirectToEditMessage(id: AppMessageId) = "redirect:/admin/appMessages/$id/edit"
 
   private fun parseContent(form: MultiValueMap<String, String>): AppMessageContent {
     fun value(name: String) = form.getFirst(name)?.trim()?.takeIf { it.isNotEmpty() }
