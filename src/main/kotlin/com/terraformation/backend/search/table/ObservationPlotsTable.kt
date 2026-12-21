@@ -13,6 +13,7 @@ import com.terraformation.backend.search.SearchTable
 import com.terraformation.backend.search.SublistField
 import com.terraformation.backend.search.field.SearchField
 import com.terraformation.backend.search.field.column
+import com.terraformation.backend.search.field.columnsEqual
 import org.jooq.OrderField
 import org.jooq.Record
 import org.jooq.TableField
@@ -64,11 +65,16 @@ class ObservationPlotsTable(private val tables: SearchTables) : SearchTable() {
               OBSERVATION_PLOTS.OBSERVATION_PLOT_ID,
               OBSERVATION_BIOMASS_QUADRAT_SPECIES.OBSERVATION_PLOT_ID,
           ),
-          recordedTrees.asMultiValueSublist(
-              "recordedTrees",
-              OBSERVATION_PLOTS.OBSERVATION_PLOT_ID,
-              RECORDED_TREES.OBSERVATION_PLOT_ID,
-          ),
+          // Filters on sublist fields join directly without applying child visibility conditions.
+          recordedTrees.asMultiValueSublist("recordedTrees") { plots, trees ->
+            columnsEqual(
+                    plots,
+                    OBSERVATION_PLOTS.OBSERVATION_PLOT_ID,
+                    trees,
+                    RECORDED_TREES.OBSERVATION_PLOT_ID,
+                )
+                .and(trees.column(RECORDED_TREES.TREE_GROWTH_FORM_ID).isNotNull)
+          },
       )
     }
   }

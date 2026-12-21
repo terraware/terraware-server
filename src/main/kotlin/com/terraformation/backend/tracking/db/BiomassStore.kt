@@ -77,6 +77,7 @@ class BiomassStore(
 
   fun fetchRecordedTree(
       observationId: ObservationId,
+      monitoringPlotId: MonitoringPlotId,
       recordedTreeId: RecordedTreeId,
   ): ExistingRecordedTreeModel {
     requirePermissions { readObservation(observationId) }
@@ -104,6 +105,7 @@ class BiomassStore(
           .from(RECORDED_TREES)
           .where(ID.eq(recordedTreeId))
           .and(OBSERVATION_ID.eq(observationId))
+          .and(MONITORING_PLOT_ID.eq(monitoringPlotId))
           .fetchOne { RecordedTreeModel.of(it) }
           ?: throw RecordedTreeNotFoundException(recordedTreeId)
     }
@@ -1387,13 +1389,14 @@ class BiomassStore(
 
   fun updateRecordedTree(
       observationId: ObservationId,
+      monitoringPlotId: MonitoringPlotId,
       recordedTreeId: RecordedTreeId,
       updateFunc: (ExistingRecordedTreeModel) -> ExistingRecordedTreeModel,
   ) {
     requirePermissions { updateObservation(observationId) }
 
     entityLocker.withLockedObservation(observationId) { observation ->
-      val existing = fetchRecordedTree(observationId, recordedTreeId)
+      val existing = fetchRecordedTree(observationId, monitoringPlotId, recordedTreeId)
       val updated = updateFunc(existing)
       validateRecordedTreeUpdate(existing, updated)
 
@@ -1415,15 +1418,9 @@ class BiomassStore(
               .where(ID.eq(recordedTreeId))
               .execute()
 
-          val (monitoringPlotId, organizationId) =
-              dslContext
-                  .select(
-                      MONITORING_PLOT_ID.asNonNullable(),
-                      monitoringPlots.plantingSites.ORGANIZATION_ID.asNonNullable(),
-                  )
-                  .from(RECORDED_TREES)
-                  .where(ID.eq(recordedTreeId))
-                  .fetchSingle()
+          val organizationId =
+              parentFetcher.getOrganizationId(observationId)
+                  ?: throw ObservationNotFoundException(observationId)
 
           if (
               existing.isDead != updated.isDead ||

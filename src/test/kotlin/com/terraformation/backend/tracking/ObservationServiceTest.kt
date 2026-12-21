@@ -94,6 +94,7 @@ import com.terraformation.backend.i18n.TimeZones
 import com.terraformation.backend.onePixelPng
 import com.terraformation.backend.point
 import com.terraformation.backend.rectangle
+import com.terraformation.backend.tracking.db.BiomassSpeciesNotFoundException
 import com.terraformation.backend.tracking.db.BiomassStore
 import com.terraformation.backend.tracking.db.InvalidObservationEndDateException
 import com.terraformation.backend.tracking.db.InvalidObservationStartDateException
@@ -118,6 +119,7 @@ import com.terraformation.backend.tracking.db.PlotNotCompletedException
 import com.terraformation.backend.tracking.db.PlotNotFoundException
 import com.terraformation.backend.tracking.db.PlotNotInObservationException
 import com.terraformation.backend.tracking.db.PlotSizeNotReplaceableException
+import com.terraformation.backend.tracking.db.RecordedTreeNotFoundException
 import com.terraformation.backend.tracking.db.ScheduleObservationWithoutPlantsException
 import com.terraformation.backend.tracking.db.SpeciesInWrongOrganizationException
 import com.terraformation.backend.tracking.edit.PlantingSiteEdit
@@ -6107,6 +6109,47 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
       }
 
       assertTableEquals(expected)
+    }
+
+    @Test
+    fun `rejects trees from another plot or observation and species from another observation`() {
+      val biomassId = insertObservation(observationType = ObservationType.BiomassMeasurements)
+      insertObservationPlot(completedBy = user.userId)
+      insertObservationBiomassDetails()
+      insertMonitoringPlot()
+      insertObservationPlot(completedBy = user.userId)
+      insertObservationBiomassDetails()
+      insertObservationBiomassSpecies(scientificName = "Shrub")
+      val otherPlotTree =
+          insertRecordedTree(treeGrowthForm = TreeGrowthForm.Shrub, shrubDiameterCm = 2)
+
+      insertObservation(observationType = ObservationType.BiomassMeasurements)
+      insertObservationPlot(monitoringPlotId = monitoringPlotId, completedBy = user.userId)
+      insertObservationBiomassDetails(monitoringPlotId = monitoringPlotId)
+      insertObservationBiomassSpecies(speciesId = insertSpecies())
+      val otherTree =
+          insertRecordedTree(
+              monitoringPlotId = monitoringPlotId,
+              treeGrowthForm = TreeGrowthForm.Shrub,
+              shrubDiameterCm = 1,
+          )
+
+      for (treeId in listOf(otherTree, otherPlotTree)) {
+        assertThrows<RecordedTreeNotFoundException> {
+          service.updateCompletedPlot(biomassId, monitoringPlotId) {
+            biomassStore.updateRecordedTree(biomassId, monitoringPlotId, treeId) {
+              it.copy(isDead = true)
+            }
+          }
+        }
+      }
+      assertThrows<BiomassSpeciesNotFoundException> {
+        service.updateCompletedPlot(biomassId, monitoringPlotId) {
+          biomassStore.updateBiomassSpecies(biomassId, monitoringPlotId, inserted.speciesId) {
+            it.copy(isInvasive = true)
+          }
+        }
+      }
     }
 
     @Test

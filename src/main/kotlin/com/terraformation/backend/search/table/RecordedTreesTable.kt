@@ -9,7 +9,12 @@ import com.terraformation.backend.db.tracking.tables.references.RECORDED_TREES
 import com.terraformation.backend.search.SearchTable
 import com.terraformation.backend.search.SublistField
 import com.terraformation.backend.search.field.SearchField
+import com.terraformation.backend.search.field.column
+import com.terraformation.backend.tracking.db.hasModule
+import com.terraformation.backend.tracking.model.ObservationModule
+import org.jooq.Condition
 import org.jooq.Record
+import org.jooq.Table
 import org.jooq.TableField
 
 class RecordedTreesTable(private val tables: SearchTables) : SearchTable() {
@@ -63,4 +68,7 @@ class RecordedTreesTable(private val tables: SearchTables) : SearchTable() {
 
   override val visibilitySublistName: String
     get() = "observation"
+
+  override fun conditionForVisibility(table: Table<*>): Condition =
+      table.column(RECORDED_TREES.OBSERVATION_ID).hasModule(ObservationModule.TreeMeasurements)
 }

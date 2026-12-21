@@ -18,7 +18,9 @@ import com.terraformation.backend.db.tracking.PlantingType
 import com.terraformation.backend.db.tracking.TreeGrowthForm
 import com.terraformation.backend.mockUser
 import com.terraformation.backend.multiPolygon
+import com.terraformation.backend.point
 import com.terraformation.backend.polygon
+import com.terraformation.backend.search.FieldNode
 import com.terraformation.backend.search.NoConditionNode
 import com.terraformation.backend.search.SearchFieldPrefix
 import com.terraformation.backend.search.SearchResults
@@ -224,6 +226,13 @@ class TrackingSearchTest : DatabaseTest(), RunsAsUser {
         completedTime = Instant.ofEpochSecond(6),
         monitoringPlotId = monitoringPlotId5,
         isPermanent = true,
+    )
+    insertObservationBiomassSpecies(isInvasive = null, isThreatened = null)
+    insertRecordedTree(
+        monitoringPlotId = monitoringPlotId5,
+        treeGrowthForm = null,
+        plantOrigin = PlantOrigin.Planted,
+        gpsCoordinates = point(1),
     )
     insertObservationPlot(monitoringPlotId = monitoringPlotId6)
     val observationId2 =
@@ -1363,7 +1372,7 @@ class TrackingSearchTest : DatabaseTest(), RunsAsUser {
   }
 
   @Test
-  fun `biomass species search returns monitoring plot number for ad-hoc observations`() {
+  fun `ad-hoc biomass searches return the plot number and exclude recorded plants`() {
     insertPlantingSite()
     val monitoringPlotId = insertMonitoringPlot(isAdHoc = true, plotNumber = 42)
     val observationId =
@@ -1379,6 +1388,42 @@ class TrackingSearchTest : DatabaseTest(), RunsAsUser {
     insertObservationBiomassSpecies(
         observationId = observationId,
         scientificName = "Other species",
+    )
+
+    insertRecordedTree(treeGrowthForm = TreeGrowthForm.Shrub, shrubDiameterCm = 10)
+    insertObservation(isAdHoc = true, observationType = ObservationType.Monitoring)
+    insertObservationPlot()
+    insertObservationBiomassSpecies(
+        scientificName = "Plant",
+        isInvasive = null,
+        isThreatened = null,
+    )
+    insertRecordedTree(
+        treeNumber = 2,
+        treeGrowthForm = null,
+        plantOrigin = PlantOrigin.Planted,
+        gpsCoordinates = point(1),
+    )
+
+    val plots = SearchFieldPrefix(searchTables.observationPlots)
+    val treeNumber = plots.resolve("recordedTrees.treeNumber")
+    assertEquals(
+        1L,
+        searchService.searchCount(plots, mapOf(plots to FieldNode(treeNumber, listOf("1")))),
+        "Measured trees match the plot filter",
+    )
+    assertEquals(
+        0L,
+        searchService.searchCount(plots, mapOf(plots to FieldNode(treeNumber, listOf("2")))),
+        "Recorded plants must not match a plot filter on recorded trees",
+    )
+
+    val trees = SearchFieldPrefix(searchTables.recordedTrees)
+    assertEquals(
+        SearchResults(listOf(mapOf("treeNumber" to "1"))),
+        searchService
+            .search(trees, listOf(trees.resolve("treeNumber")), mapOf(trees to NoConditionNode()))
+            .flattenForCsv(),
     )
 
     val prefix = SearchFieldPrefix(searchTables.observationBiomassSpecies)

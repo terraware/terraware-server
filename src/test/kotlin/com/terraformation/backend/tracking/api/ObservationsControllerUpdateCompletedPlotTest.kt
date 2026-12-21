@@ -3,9 +3,12 @@ package com.terraformation.backend.tracking.api
 import com.terraformation.backend.db.default_schema.SpeciesId
 import com.terraformation.backend.db.tracking.MonitoringPlotId
 import com.terraformation.backend.db.tracking.ObservationId
+import com.terraformation.backend.db.tracking.ObservationType
+import com.terraformation.backend.db.tracking.RecordedSpeciesCertainty
 import com.terraformation.backend.db.tracking.RecordedTreeId
 import com.terraformation.backend.tracking.ObservationService
 import com.terraformation.backend.tracking.db.BiomassStore
+import com.terraformation.backend.tracking.db.ObservationStore
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
@@ -16,18 +19,20 @@ import org.junit.jupiter.api.assertThrows
 
 class ObservationsControllerUpdateCompletedPlotTest {
   @Test
-  fun `only updates species if new species is supplied`() {
+  fun `only dispatches supplied species changes for compatible observations`() {
     val biomassStore = mockk<BiomassStore>(relaxed = true)
+    var type = ObservationType.BiomassMeasurements
     val observationService = mockk<ObservationService>()
     val quantityUpdate = slot<Boolean>()
     val quantityUpdates = mutableListOf<Boolean>()
+    val observationStore = mockk<ObservationStore>(relaxed = true)
     val controller =
         ObservationsController(
             biomassStore = biomassStore,
             messages = mockk(relaxed = true),
             observationService = observationService,
             observationPlotStore = mockk(relaxed = true),
-            observationStore = mockk(relaxed = true),
+            observationStore = observationStore,
             observationResultsStoreV2 = mockk(relaxed = true),
             plantingSiteStore = mockk(relaxed = true),
         )
@@ -60,7 +65,7 @@ class ObservationsControllerUpdateCompletedPlotTest {
     } answers
         {
           quantityUpdates.add(quantityUpdate.captured)
-          arg<() -> Unit>(3).invoke()
+          arg<(ObservationType) -> Unit>(3).invoke(type)
         }
 
     controller.updateCompletedObservationPlot(
@@ -79,6 +84,35 @@ class ObservationsControllerUpdateCompletedPlotTest {
         quantityUpdates,
         "Whether each request included quantity updates (species supplied, then omitted)",
     )
+    val countUpdate =
+        MonitoringSpeciesUpdateOperationPayload(
+            certainty = RecordedSpeciesCertainty.Known,
+            speciesId = speciesId,
+            speciesName = null,
+            totalDead = null,
+            totalExisting = null,
+            totalLive = 2,
+        )
+    assertThrows<IllegalArgumentException> {
+      controller.updateCompletedObservationPlot(
+          observationId,
+          monitoringPlotId,
+          UpdateObservationRequestPayload(listOf(speciesUpdate, countUpdate)),
+      )
+    }
+
+    type = ObservationType.Monitoring
+    assertThrows<IllegalArgumentException> {
+      controller.updateCompletedObservationPlot(
+          observationId,
+          monitoringPlotId,
+          UpdateObservationRequestPayload(listOf(countUpdate, speciesUpdate)),
+      )
+    }
+
+    verify(exactly = 0) {
+      observationStore.updateMonitoringSpecies(any(), any(), any(), any(), any(), any())
+    }
     verify(exactly = 1) {
       biomassStore.changeRecordedTreeSpecies(
           observationId,

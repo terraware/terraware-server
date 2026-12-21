@@ -59,6 +59,7 @@ import com.terraformation.backend.tracking.model.ExistingPlantingSiteModel
 import com.terraformation.backend.tracking.model.NewObservationModel
 import com.terraformation.backend.tracking.model.NewObservedPlotCoordinatesModel
 import com.terraformation.backend.tracking.model.NewRecordedTreeModel
+import com.terraformation.backend.tracking.model.ObservationModule
 import com.terraformation.backend.tracking.model.ObservationPlotCounts
 import com.terraformation.backend.tracking.model.ObservationResultsDepth
 import com.terraformation.backend.tracking.model.ObservedPlotCoordinatesModel
@@ -67,7 +68,9 @@ import com.terraformation.backend.tracking.model.RecordedPlantModel
 import com.terraformation.backend.tracking.model.ReplacementDuration
 import com.terraformation.backend.tracking.model.ReplacementPreview
 import com.terraformation.backend.tracking.model.ReplacementResult
+import com.terraformation.backend.tracking.model.modules
 import com.terraformation.backend.tracking.model.newRecordedPlant
+import com.terraformation.backend.tracking.model.usesRecordedPlants
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.media.ArraySchema
@@ -406,7 +409,20 @@ class ObservationsController(
               it is MonitoringSpeciesUpdateOperationPayload
         }
 
-    observationService.updateCompletedPlot(observationId, plotId, includesQuantityUpdates) {
+    observationService.updateCompletedPlot(observationId, plotId, includesQuantityUpdates) { type ->
+      val modules = type.modules
+      payload.updates.forEach { update ->
+        when (update) {
+          is ObservationPlotUpdateOperationPayload -> Unit
+          is MonitoringSpeciesUpdateOperationPayload ->
+              require(modules.usesRecordedPlants) { "Observation type is not Monitoring" }
+          else ->
+              require(ObservationModule.TreeMeasurements in modules) {
+                "Observation type $type does not support biomass updates"
+              }
+        }
+      }
+
       payload.updates.forEach { element ->
         when (element) {
           is CreateBiomassSpeciesOperationPayload ->
@@ -486,6 +502,7 @@ class ObservationsController(
           is RecordedTreeUpdateOperationPayload -> {
             biomassStore.updateRecordedTree(
                 observationId,
+                plotId,
                 element.recordedTreeId,
                 element::applyTo,
             )
