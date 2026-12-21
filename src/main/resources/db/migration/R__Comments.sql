@@ -631,8 +631,10 @@ COMMENT ON COLUMN tracking.observation_biomass_details.tide_id IS 'High/low tide
 COMMENT ON COLUMN tracking.observation_biomass_details.tide_time IS 'Time when the tide is recorded. Only allowed if forest type is "Mangrove". Null value indicates no water in monitoring plot.';
 COMMENT ON COLUMN tracking.observation_biomass_details.water_depth_cm IS 'Depth of water in centimeters (cm). Only allowed if forest type is "Mangrove". Null value indicates no water in monitoring plot.';
 
-COMMENT ON TABLE tracking.observation_biomass_species IS 'Herbaceous and tree species data for a biomass observation. Shared by all the monitoring plots in the observation.';
-COMMENT ON COLUMN tracking.observation_biomass_species.scientific_name IS 'The user-supplied scientific name of the plant''s species. Must be provided if ID is null. Null if ID is known.';
+COMMENT ON TABLE tracking.observation_biomass_species IS 'Plant species shared by all plots in an observation. A species ID indicates Known, a scientific name indicates Other, and both null indicate the single Unknown species.';
+COMMENT ON COLUMN tracking.observation_biomass_species.is_invasive IS 'Whether the species is invasive. Null if not collected.';
+COMMENT ON COLUMN tracking.observation_biomass_species.is_threatened IS 'Whether the species is threatened. Null if not collected.';
+COMMENT ON COLUMN tracking.observation_biomass_species.scientific_name IS 'The user-supplied scientific name for a species without a known ID.';
 COMMENT ON COLUMN tracking.observation_biomass_species.species_id IS 'The ID of the plant''s species, if known.';
 
 COMMENT ON TABLE tracking.observation_biomass_quadrat_details IS 'Details of a biomass observation at each quadrat of a monitoring plot.';
@@ -802,10 +804,12 @@ COMMENT ON TABLE tracking.recorded_plants IS 'Information about individual plant
 COMMENT ON COLUMN tracking.recorded_plants.species_id IS 'If certainty is "Known," the ID of the plant''s species. Null for other certainty values.';
 COMMENT ON COLUMN tracking.recorded_plants.species_name IS 'If certainty is "Other," the user-supplied name of the plant''s species. Null for other certainty values.';
 
-COMMENT ON TABLE tracking.recorded_trees IS 'Recorded trees or shrubs of a biomass observation.';
-COMMENT ON COLUMN tracking.recorded_trees.plant_origin_id IS 'Origin of the plant. Null if the origin was not recorded.';
-COMMENT ON COLUMN tracking.recorded_trees.stem_number IS 'A unique incremental number starting at 1 for accounting stems at a biomass observation. Defaults to 1 for Trees/Shrubs.';
-COMMENT ON COLUMN tracking.recorded_trees.tree_number IS 'A unique incremental number per observation plot starting at 1 for accounting trees at a biomass observation.';
+COMMENT ON TABLE tracking.recorded_trees IS 'Recorded plants and biomass measurements. Multi-stem trees have one row per stem.';
+COMMENT ON COLUMN tracking.recorded_trees.gps_coordinates IS 'Location of the plant. Required for plant monitoring.';
+COMMENT ON COLUMN tracking.recorded_trees.plant_origin_id IS 'Plant monitoring records Live and Dead as Planted and Existing as live PreExisting. Biomass origin is null if not recorded.';
+COMMENT ON COLUMN tracking.recorded_trees.stem_number IS 'Stem number within a tree, starting at 1. Always 1 for single-stem trees, shrubs and plant monitoring.';
+COMMENT ON COLUMN tracking.recorded_trees.tree_growth_form_id IS 'Growth form for biomass measurements. Null for plant monitoring, which collects no measurements.';
+COMMENT ON COLUMN tracking.recorded_trees.tree_number IS 'Plant number within an observation plot, starting at 1. All stems of a tree share the same number.';
 
 COMMENT ON TABLE tracking.recorded_species_certainties IS '(Enum) Levels of certainty about the identity of a species recorded in a monitoring plot observation.';
 
