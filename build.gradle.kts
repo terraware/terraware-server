@@ -24,9 +24,9 @@ plugins {
   // Uncomment the kapt line in the dependencies block if you enable this.
   // kotlin("kapt")
 
-  id("dev.monosoul.jooq-docker") version "9.0.13"
+  id("dev.monosoul.jooq-docker") version "9.0.14"
   id("com.diffplug.spotless") version "8.12.0"
-  id("org.springframework.boot") version "4.2.0"
+  id("org.springframework.boot") version "4.2.1"
   id("io.spring.dependency-management") version "1.1.7"
 
   // Add the build target to generate Swagger docs
@@ -106,8 +106,8 @@ dependencies {
   implementation("com.drewnoakes:metadata-extractor:2.22.0")
   implementation("com.dropbox.core:dropbox-core-sdk:8.0.2")
   implementation("com.google.api-client:google-api-client:2.9.4")
-  implementation("com.google.auth:google-auth-library-oauth2-http:1.60.0")
-  implementation("com.google.apis:google-api-services-drive:v3-rev20261206-2.9.4")
+  implementation("com.google.auth:google-auth-library-oauth2-http:1.61.0")
+  implementation("com.google.apis:google-api-services-drive:v3-rev20261211-2.9.4")
   implementation("com.opencsv:opencsv:5.12.0")
   implementation("com.squarespace.cldr-engine:cldr-engine:1.16.0")
   implementation("commons-codec:commons-codec:1.23.0")
@@ -136,7 +136,7 @@ dependencies {
   implementation("org.geotools.xsd:gt-xsd-core:$geoToolsVersion")
   implementation("org.geotools.xsd:gt-xsd-kml:$geoToolsVersion")
   implementation("org.glassfish.jersey.core:jersey-common:4.0.3")
-  implementation("org.jobrunr:jobrunr-spring-boot-4-starter:9.1.0")
+  implementation("org.jobrunr:jobrunr-spring-boot-4-starter:9.1.1")
   implementation("org.jooq:jooq:$jooqVersion")
   implementation("org.locationtech.jts:jts-core:$jtsVersion")
   implementation("org.locationtech.jts.io:jts-io-common:$jtsVersion")
