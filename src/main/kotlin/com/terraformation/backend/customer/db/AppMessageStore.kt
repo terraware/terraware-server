@@ -64,10 +64,9 @@ class AppMessageStore(private val dslContext: DSLContext, private val clock: Clo
     requirePermissions { manageAppMessages() }
     validate(content)
 
-    dslContext.transaction { config ->
-      val tx = config.dsl()
+    dslContext.transaction { _ ->
       val message =
-          tx.selectFrom(APP_MESSAGES).where(APP_MESSAGES.ID.eq(id)).forUpdate().fetchOne()
+          dslContext.selectFrom(APP_MESSAGES).where(APP_MESSAGES.ID.eq(id)).forUpdate().fetchOne()
               ?: throw AppMessageNotFoundException(id)
       message.setContent(content)
       message.modifiedBy = currentUser().userId
@@ -75,15 +74,15 @@ class AppMessageStore(private val dslContext: DSLContext, private val clock: Clo
       message.update()
 
       with(APP_MESSAGE_ORGANIZATIONS) {
-        tx.deleteFrom(this).where(MESSAGE_ID.eq(id)).execute()
+        dslContext.deleteFrom(this).where(MESSAGE_ID.eq(id)).execute()
       }
       with(APP_MESSAGE_PLATFORMS) {
-        tx.deleteFrom(this).where(MESSAGE_ID.eq(id)).execute()
+        dslContext.deleteFrom(this).where(MESSAGE_ID.eq(id)).execute()
       }
       with(APP_MESSAGE_TRANSLATIONS) {
-        tx.deleteFrom(this).where(MESSAGE_ID.eq(id)).execute()
+        dslContext.deleteFrom(this).where(MESSAGE_ID.eq(id)).execute()
       }
-      insertTargetsAndTranslations(tx, id, content)
+      insertTargetsAndTranslations(id, content)
     }
   }
 
