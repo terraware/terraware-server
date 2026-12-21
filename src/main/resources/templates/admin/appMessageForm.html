@@ -59,14 +59,38 @@
         </table>
         <p><label>Start time (UTC) <input name="startTime" placeholder="2026-12-31T10:00:00Z" th:value="${content.startTime}"/></label></p>
         <p><label>End time (UTC) <input name="endTime" placeholder="2026-12-31T11:00:00Z" th:value="${content.endTime}"/></label></p>
-        <p><label>Organizations (none selected means all)
-            <select name="organizationIds" multiple>
-                <option th:each="organization : ${organizations}" th:text="|${organization.name} (${organization.id.value})|"
-                        th:value="${organization.id.value}"
-                        th:selected="${#sets.contains(content.organizationIds, organization.id)}"></option>
-            </select>
-        </label></p>
         <p><label><input type="checkbox" name="isActive" value="true" th:checked="${content.isActive}"/> Active</label></p>
+    </fieldset>
+    <fieldset data-organizations>
+        <legend>Organizations</legend>
+        <p>If no organizations are selected when you save, the message applies to all organizations.</p>
+        <table>
+            <thead><tr><th scope="col">Name</th><th scope="col">ID</th><th scope="col">Change</th><th scope="col">Remove</th></tr></thead>
+            <tbody>
+            <tr th:each="organization : ${organizations}"
+                th:if="${#sets.contains(content.organizationIds, organization.id)}">
+                <td th:text="${organization.name}"></td>
+                <td th:text="${organization.id.value}"></td>
+                <td></td>
+                <td><input type="hidden" name="organizationIds" th:value="${organization.id.value}"/>
+                    <input type="checkbox" th:attr="aria-label=|Remove ${organization.name} (${organization.id.value})|"/></td>
+            </tr>
+            </tbody>
+        </table>
+        <p><label>Add organization <input list="appMessageOrganizations" autocomplete="off"
+                                          placeholder="Name or ID"/></label>
+            <button type="button" data-add-organization>Add</button></p>
+        <datalist id="appMessageOrganizations">
+            <option th:each="organization : ${organizations}" th:value="|${organization.name} (${organization.id.value})|"
+                    th:attr="data-id=${organization.id.value},data-name=${organization.name}"></option>
+        </datalist>
+        <p role="status"></p>
+        <template>
+            <tr style="background-color: #d8f5db;">
+                <td></td><td></td><td aria-label="Pending addition">+</td>
+                <td><input type="hidden" name="organizationIds"/><button type="button">Undo add</button></td>
+            </tr>
+        </template>
     </fieldset>
     <button type="submit" th:text="${submitLabel}"></button>
 </form>
@@ -104,6 +128,54 @@
 
         form.addEventListener('input', updateFields);
         updateFields();
+
+        const organizations = form.querySelector('[data-organizations]');
+        const rows = organizations.querySelector('tbody');
+        const picker = organizations.querySelector('input[list]');
+        const options = Array.from(organizations.querySelector('datalist').options);
+        const status = organizations.querySelector('[role="status"]');
+
+        rows.addEventListener('change', event => {
+            const row = event.target.closest('tr');
+            const removing = event.target.checked;
+            row.querySelector('input[type="hidden"]').disabled = removing;
+            row.cells[2].textContent = removing ? '−' : '';
+            row.cells[2].setAttribute('aria-label', removing ? 'Pending removal' : '');
+            row.style.backgroundColor = removing ? '#fbdada' : '';
+        });
+
+        function addOrganization() {
+            const value = picker.value.trim();
+            const option = options.find(item => item.value === value || item.dataset.id === value);
+            if (!option) {
+                status.textContent = 'Choose an organization from the suggestions or enter its ID.';
+                return;
+            }
+            const id = option.dataset.id;
+            if (Array.from(rows.querySelectorAll('input[type="hidden"]')).some(input => input.value === id)) {
+                status.textContent = 'This organization is already listed.';
+                return;
+            }
+            const row = organizations.querySelector('template').content.firstElementChild.cloneNode(true);
+            row.cells[0].textContent = option.dataset.name;
+            row.cells[1].textContent = id;
+            row.querySelector('input').value = id;
+            row.querySelector('button').addEventListener('click', () => {
+                row.remove();
+                status.textContent = '';
+            });
+            rows.append(row);
+            picker.value = '';
+            status.textContent = '';
+        }
+
+        organizations.querySelector('[data-add-organization]').addEventListener('click', addOrganization);
+        picker.addEventListener('keydown', event => {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                addOrganization();
+            }
+        });
     })();
 </script>
 </div>
