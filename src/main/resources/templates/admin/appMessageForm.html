@@ -58,7 +58,7 @@
         <p><label>End time (UTC) <input name="endTime" placeholder="2026-12-31T11:00:00Z" th:value="${content.endTime}"/></label></p>
         <p><label>Organizations (none selected means all)
             <select name="organizationIds" multiple>
-                <option th:each="organization : ${organizations}" th:text="${organization.name}"
+                <option th:each="organization : ${organizations}" th:text="|${organization.name} (${organization.id.value})|"
                         th:value="${organization.id.value}"
                         th:selected="${#sets.contains(content.organizationIds, organization.id)}"></option>
             </select>
