@@ -36,10 +36,7 @@ data class GetAppMessagesResponsePayload(
 
 data class AppMessagePayload(
     val id: AppMessageId,
-    val title: String,
-    val body: String,
     val actionType: AppMessageActionType?,
-    val actionText: String?,
     val actionUrl: URI?,
     @Schema(
         description =
@@ -49,17 +46,17 @@ data class AppMessagePayload(
     @Schema(description = "Inclusive start of the display window.") val startTime: Instant?,
     @Schema(description = "Exclusive end of the display window.") val endTime: Instant?,
     val createdTime: Instant,
-    @Schema(description = "Translated copy keyed by BCP 47 language tag. Base copy is English.")
+    @Schema(
+        description =
+            "Message text keyed by BCP 47 language tag. The English (en) entry is always present and is the fallback."
+    )
     val translations: Map<String, AppMessageTranslation>,
 ) {
   constructor(
       message: AppMessageModel
   ) : this(
       id = message.id,
-      title = message.content.title,
-      body = message.content.body,
       actionType = message.content.actionType,
-      actionText = message.content.actionText,
       actionUrl = message.content.actionUrl,
       platforms =
           message.content.platforms.map {
