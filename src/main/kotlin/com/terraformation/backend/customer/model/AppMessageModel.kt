@@ -15,17 +15,14 @@ data class AppMessageModel(
 )
 
 data class AppMessageContent(
-    val title: String,
-    val body: String,
+    val translations: Map<Locale, AppMessageTranslation>,
     val actionType: AppMessageActionType? = null,
-    val actionText: String? = null,
     val actionUrl: URI? = null,
     val platforms: List<AppMessagePlatformTarget> = emptyList(),
     val startTime: Instant? = null,
     val endTime: Instant? = null,
     val isActive: Boolean = false,
     val organizationIds: Set<OrganizationId> = emptySet(),
-    val translations: Map<Locale, AppMessageTranslation> = emptyMap(),
 )
 
 data class AppMessagePlatformTarget(

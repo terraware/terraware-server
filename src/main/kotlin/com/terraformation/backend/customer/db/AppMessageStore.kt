@@ -66,10 +66,7 @@ class AppMessageStore(private val dslContext: DSLContext) {
                 id = message.id!!,
                 content =
                     AppMessageContent(
-                        title = message.title!!,
-                        body = message.body!!,
                         actionType = message.actionTypeId,
-                        actionText = message.actionText,
                         actionUrl = message.actionUrl,
                         platforms = platformTargets,
                         startTime = message.startTime,

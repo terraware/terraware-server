@@ -10,7 +10,6 @@ import com.terraformation.backend.db.DatabaseTest
 import com.terraformation.backend.db.default_schema.AppMessageActionType
 import com.terraformation.backend.db.default_schema.AppPlatform
 import com.terraformation.backend.db.default_schema.GlobalRole
-import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGES
 import java.util.Locale
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
@@ -29,17 +28,14 @@ class AppMessageStoreTest : DatabaseTest(), RunsAsDatabaseUser {
   @Test
   fun `fetches inactive messages with platform and organization targets and translations`() {
     val organizationId = insertOrganization()
-    val id = insertAppMessage(organizationId = organizationId, locale = Locale.FRENCH)
+    val id =
+        insertAppMessage(
+            organizationId = organizationId,
+            locale = Locale.FRENCH,
+            updateActionText = "Update now",
+        )
     insertAppMessagePlatform(id, AppPlatform.IOS, maximumAppVersion = "2.3")
     insertAppMessagePlatform(id, AppPlatform.Android, minimumAppVersion = "2.0")
-    with(APP_MESSAGES) {
-      dslContext
-          .update(this)
-          .set(ACTION_TYPE_ID, AppMessageActionType.UpdateApp)
-          .set(ACTION_TEXT, "Update now")
-          .where(ID.eq(id))
-          .execute()
-    }
 
     assertEquals(
         listOf(
@@ -47,10 +43,7 @@ class AppMessageStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                 id = id,
                 content =
                     AppMessageContent(
-                        title = "Update",
-                        body = "Update the app.",
                         actionType = AppMessageActionType.UpdateApp,
-                        actionText = "Update now",
                         platforms =
                             listOf(
                                 AppMessagePlatformTarget(
@@ -65,8 +58,18 @@ class AppMessageStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                         organizationIds = setOf(organizationId),
                         translations =
                             mapOf(
+                                Locale.ENGLISH to
+                                    AppMessageTranslation(
+                                        "Update",
+                                        "Update the app.",
+                                        "Update now",
+                                    ),
                                 Locale.FRENCH to
-                                    AppMessageTranslation("Localized title", "Localized body")
+                                    AppMessageTranslation(
+                                        "Localized title",
+                                        "Localized body",
+                                        "Localized action text",
+                                    ),
                             ),
                     ),
                 createdTime = clock.instant(),

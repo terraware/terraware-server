@@ -169,9 +169,9 @@ COMMENT ON TABLE app_message_platforms IS 'Targeted platforms and their version 
 COMMENT ON COLUMN app_message_platforms.maximum_app_version IS 'Newest eligible app version, inclusive. Null means no upper limit.';
 COMMENT ON COLUMN app_message_platforms.minimum_app_version IS 'Oldest eligible app version, inclusive. Null means no lower limit.';
 
-COMMENT ON TABLE app_message_translations IS 'Localized copy for app messages.';
+COMMENT ON TABLE app_message_translations IS 'Localized copy for app messages. Each message has an English (en) row.';
 
-COMMENT ON TABLE app_messages IS 'Admin-authored app messages and their English fallback copy.';
+COMMENT ON TABLE app_messages IS 'Admin-authored app messages.';
 COMMENT ON COLUMN app_messages.action_type_id IS 'Action taken by the app. Null means no action.';
 COMMENT ON COLUMN app_messages.action_url IS 'Destination for an Open URL action.';
 COMMENT ON COLUMN app_messages.end_time IS 'Exclusive end of the display window. Null means no end.';

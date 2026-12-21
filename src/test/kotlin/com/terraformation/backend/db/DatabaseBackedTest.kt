@@ -135,6 +135,7 @@ import com.terraformation.backend.db.accelerator.tables.pojos.SubmissionSnapshot
 import com.terraformation.backend.db.accelerator.tables.pojos.SubmissionsRow
 import com.terraformation.backend.db.accelerator.tables.pojos.UserInternalInterestsRow
 import com.terraformation.backend.db.accelerator.tables.references.ACTIVITY_OBSERVATIONS
+import com.terraformation.backend.db.default_schema.AppMessageActionType
 import com.terraformation.backend.db.default_schema.AppMessageId
 import com.terraformation.backend.db.default_schema.AppPlatform
 import com.terraformation.backend.db.default_schema.AssetStatus
@@ -973,13 +974,13 @@ abstract class DatabaseBackedTest {
       isActive: Boolean = false,
       organizationId: OrganizationId? = null,
       locale: Locale? = null,
+      updateActionText: String? = null,
   ): AppMessageId {
     val messageId =
         with(APP_MESSAGES) {
           dslContext
               .insertInto(this)
-              .set(TITLE, title)
-              .set(BODY, body)
+              .set(ACTION_TYPE_ID, updateActionText?.let { AppMessageActionType.UpdateApp })
               .set(IS_ACTIVE, isActive)
               .set(CREATED_BY, inserted.userId)
               .set(CREATED_TIME, clock.instant())
@@ -992,11 +993,21 @@ abstract class DatabaseBackedTest {
     organizationId?.let {
       insertAppMessageOrganization(messageId, it)
     }
-    locale?.let {
-      with(APP_MESSAGE_TRANSLATIONS) {
+    with(APP_MESSAGE_TRANSLATIONS) {
+      dslContext
+          .insertInto(this, MESSAGE_ID, LOCALE, TITLE, BODY, ACTION_TEXT)
+          .values(messageId, Locale.ENGLISH, title, body, updateActionText)
+          .execute()
+      if (locale != null && locale != Locale.ENGLISH) {
         dslContext
-            .insertInto(this, MESSAGE_ID, LOCALE, TITLE, BODY)
-            .values(messageId, it, "Localized title", "Localized body")
+            .insertInto(this, MESSAGE_ID, LOCALE, TITLE, BODY, ACTION_TEXT)
+            .values(
+                messageId,
+                locale,
+                "Localized title",
+                "Localized body",
+                updateActionText?.let { "Localized action text" },
+            )
             .execute()
       }
     }
