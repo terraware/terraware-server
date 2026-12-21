@@ -1,0 +1,68 @@
+<!DOCTYPE HTML>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{/admin/header :: head}">
+    <style th:fragment="additionalStyle">
+        .message-list {
+            border-collapse: collapse;
+        }
+
+        .message-list th, .message-list td {
+            border: 1px solid #aaa;
+            padding: 8px 12px;
+            text-align: left;
+            vertical-align: top;
+        }
+
+        .message-list thead {
+            background-color: #eee;
+        }
+
+        .message-list .message-copy {
+            max-width: 40ch;
+            overflow-wrap: anywhere;
+        }
+    </style>
+</head>
+<body>
+<span th:replace="~{/admin/header :: top}"/>
+<a href="/admin/">Home</a>
+<h2>App Messages</h2>
+<table class="message-list">
+    <thead>
+    <tr><th scope="col">ID</th><th scope="col">Title</th><th scope="col">Body</th><th scope="col">Targeting</th>
+        <th scope="col">Action</th><th scope="col">Active</th></tr>
+    </thead>
+    <tbody>
+    <tr class="striped" th:each="message : ${messages}"
+        th:with="copy=${message.content}, english=${copy.translations.get(englishLocale)}">
+        <td th:text="${message.id}"></td>
+        <th scope="row" class="message-copy" th:text="${english.title}"></th>
+        <td class="message-copy" th:text="${english.body}"></td>
+        <td>
+            <div th:if="${#lists.isEmpty(copy.platforms)}"><strong>Platforms:</strong> All</div>
+            <div th:each="target : ${copy.platforms}">
+                <strong th:text="|${target.platform.jsonValue}:|"></strong>
+                <span th:if="${target.minimumAppVersion != null}" th:text="|≥ ${target.minimumAppVersion}|"></span>
+                <span th:if="${target.maximumAppVersion != null}" th:text="|≤ ${target.maximumAppVersion}|"></span>
+                <span th:if="${target.minimumAppVersion == null and target.maximumAppVersion == null}">All versions</span>
+            </div>
+            <div>
+                <strong>Organizations:</strong>
+                <span th:if="${#sets.isEmpty(copy.organizationIds)}">All</span>
+            </div>
+            <div th:each="organization : ${organizations}"
+                 th:if="${#sets.contains(copy.organizationIds, organization.id)}"
+                 th:text="${organization.name}"></div>
+            <div th:if="${copy.startTime == null and copy.endTime == null}"><strong>Schedule:</strong> Any time</div>
+            <div th:if="${copy.startTime != null}"><strong>Starts:</strong> <span th:text="${copy.startTime}"></span></div>
+            <div th:if="${copy.endTime != null}"><strong>Ends:</strong> <span th:text="${copy.endTime}"></span></div>
+        </td>
+        <td th:text="${copy.actionType?.jsonValue ?: 'None'}"></td>
+        <td th:text="${copy.isActive ? 'Yes' : 'No'}"></td>
+    </tr>
+    </tbody>
+</table>
+
+<p><a href="/admin/appMessages/new">Create App Message</a></p>
+</body>
+</html>

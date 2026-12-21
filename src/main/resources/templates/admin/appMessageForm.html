@@ -1,0 +1,112 @@
+<!DOCTYPE HTML>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{/admin/header :: head}"/>
+<body>
+<span th:replace="~{/admin/header :: top}"/>
+<div th:replace="~{/admin/appMessageForm :: messageForm('Create App Message', '/admin/appMessages/create', 'Create')}"></div>
+
+<div th:remove="all">
+<div th:fragment="messageForm(heading, formAction, submitLabel)" th:remove="tag">
+<a href="/admin/">Home</a> - <a href="/admin/appMessages">App Messages</a>
+<h2 th:text="${heading}"></h2>
+<form method="POST" th:action="${formAction}">
+    <fieldset>
+        <legend>English (default)</legend>
+        <p><label>Title * <input name="title" required th:value="${english?.title}"/></label></p>
+        <p><label>Body * <textarea name="body" required th:text="${english?.body}"></textarea></label></p>
+        <p><label>Action text <span data-required hidden>*</span> <input name="actionText" th:value="${english?.actionText}"/></label></p>
+    </fieldset>
+    <fieldset>
+        <legend>Action</legend>
+        <p><label>Action type
+            <select name="actionType">
+                <option value="">No action</option>
+                <option th:each="actionType : ${actionTypes}" th:text="${actionType.jsonValue}"
+                        th:value="${actionType.jsonValue}" th:selected="${actionType == content.actionType}"></option>
+            </select>
+        </label></p>
+        <p><label>Action URL (Open URL only) <span data-required hidden>*</span>
+            <input type="url" name="actionUrl" th:value="${content.actionUrl}"/></label></p>
+    </fieldset>
+    <fieldset data-translation th:each="locale : ${translationLocales}"
+              th:with="tag=${locale.toLanguageTag()}, translation=${content.translations.get(locale)},
+                       language=${locale.language == 'es' ? 'Spanish' : 'French'}">
+        <legend th:text="${language}"></legend>
+        <p><label><input type="checkbox" th:name="|${tag}-enabled|" value="true"
+                          th:checked="${translation != null}"/> <span th:text="|Include ${language}|"></span></label></p>
+        <p><label>Title <span data-required hidden>*</span> <input th:name="|${tag}-title|" th:value="${translation?.title}"/></label></p>
+        <p><label>Body <span data-required hidden>*</span> <textarea th:name="|${tag}-body|" th:text="${translation?.body}"></textarea></label></p>
+        <p><label>Action text <span data-required hidden>*</span> <input th:name="|${tag}-actionText|" th:value="${translation?.actionText}"/></label></p>
+    </fieldset>
+    <fieldset>
+        <legend>Targeting</legend>
+        <p>Select platforms to target. If none are selected, the message applies to all platforms
+            and versions. Version limits are inclusive; leave either limit blank for no limit.</p>
+        <table>
+            <thead>
+            <tr><th>Platform</th><th>Minimum app version</th><th>Maximum app version</th></tr>
+            </thead>
+            <tbody>
+            <tr data-platform th:each="platform : ${platforms}" th:with="target=${platformTargets.get(platform)}">
+                <td><label><input type="checkbox" th:name="|${platform.name()}-enabled|" value="true"
+                                  th:checked="${target != null}"/> <span th:text="${platform.jsonValue}"></span></label></td>
+                <td><input th:name="|${platform.name()}-minimumAppVersion|" th:value="${target?.minimumAppVersion}"
+                           th:attr="aria-label=|${platform.jsonValue} minimum app version|"/></td>
+                <td><input th:name="|${platform.name()}-maximumAppVersion|" th:value="${target?.maximumAppVersion}"
+                           th:attr="aria-label=|${platform.jsonValue} maximum app version|"/></td>
+            </tr>
+            </tbody>
+        </table>
+        <p><label>Start time (UTC) <input name="startTime" placeholder="2026-12-31T10:00:00Z" th:value="${content.startTime}"/></label></p>
+        <p><label>End time (UTC) <input name="endTime" placeholder="2026-12-31T11:00:00Z" th:value="${content.endTime}"/></label></p>
+        <p><label>Organizations (none selected means all)
+            <select name="organizationIds" multiple>
+                <option th:each="organization : ${organizations}" th:text="|${organization.name} (${organization.id.value})|"
+                        th:value="${organization.id.value}"
+                        th:selected="${#sets.contains(content.organizationIds, organization.id)}"></option>
+            </select>
+        </label></p>
+        <p><label><input type="checkbox" name="isActive" value="true" th:checked="${content.isActive}"/> Active</label></p>
+    </fieldset>
+    <button type="submit" th:text="${submitLabel}"></button>
+</form>
+<script>
+    (() => {
+        const form = document.currentScript.previousElementSibling;
+
+        function setRequired(input, required) {
+            input.required = required;
+            input.labels[0].querySelector('[data-required]').hidden = !required;
+        }
+
+        function updateFields() {
+            const hasAction = form.elements.actionType.value !== '';
+            const opensUrl = form.elements.actionType.value === 'Open URL';
+            form.elements.actionText.disabled = !hasAction;
+            form.elements.actionUrl.disabled = !opensUrl;
+            setRequired(form.elements.actionText, hasAction);
+            setRequired(form.elements.actionUrl, opensUrl);
+
+            form.querySelectorAll('[data-translation]').forEach(translation => {
+                const [enabled, title, body, actionText] = translation.querySelectorAll('input, textarea');
+                title.disabled = body.disabled = !enabled.checked;
+                actionText.disabled = !enabled.checked || !hasAction;
+                setRequired(title, !title.disabled);
+                setRequired(body, !body.disabled);
+                setRequired(actionText, !actionText.disabled);
+            });
+
+            form.querySelectorAll('[data-platform]').forEach(row => {
+                const [enabled, minimum, maximum] = row.querySelectorAll('input');
+                minimum.disabled = maximum.disabled = !enabled.checked;
+            });
+        }
+
+        form.addEventListener('input', updateFields);
+        updateFields();
+    })();
+</script>
+</div>
+</div>
+</body>
+</html>

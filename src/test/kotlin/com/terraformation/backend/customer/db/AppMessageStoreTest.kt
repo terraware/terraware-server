@@ -10,15 +10,22 @@ import com.terraformation.backend.db.DatabaseTest
 import com.terraformation.backend.db.default_schema.AppMessageActionType
 import com.terraformation.backend.db.default_schema.AppPlatform
 import com.terraformation.backend.db.default_schema.GlobalRole
+import com.terraformation.backend.db.default_schema.tables.records.AppMessageOrganizationsRecord
+import com.terraformation.backend.db.default_schema.tables.records.AppMessagePlatformsRecord
+import com.terraformation.backend.db.default_schema.tables.records.AppMessageTranslationsRecord
+import com.terraformation.backend.db.default_schema.tables.records.AppMessagesRecord
+import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGES
+import java.net.URI
 import java.util.Locale
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 
 class AppMessageStoreTest : DatabaseTest(), RunsAsDatabaseUser {
   override lateinit var user: TerrawareUser
 
-  private val store by lazy { AppMessageStore(dslContext) }
+  private val store by lazy { AppMessageStore(dslContext, clock) }
 
   @BeforeEach
   fun setUp() {
@@ -79,5 +86,115 @@ class AppMessageStoreTest : DatabaseTest(), RunsAsDatabaseUser {
         ),
         store.findAll(),
     )
+  }
+
+  @Test
+  fun `creates a message with targets and translated action text`() {
+    val organizationId = insertOrganization()
+    val url = URI.create("https://apps.apple.com/")
+    val english = AppMessageTranslation("Update", "Update the app.", "Update now")
+    val french = AppMessageTranslation("Titre", "Corps", "Mettre à jour")
+    val content =
+        AppMessageContent(
+            actionType = AppMessageActionType.OpenURL,
+            actionUrl = url,
+            platforms =
+                listOf(AppMessagePlatformTarget(AppPlatform.Android, maximumAppVersion = "2.4")),
+            organizationIds = setOf(organizationId),
+            translations =
+                mapOf(Locale.ENGLISH to english, Locale.FRENCH to french.copy(actionText = null)),
+        )
+
+    assertThrows<IllegalArgumentException> { store.create(content) }
+    assertEquals(
+        "Open URL requires an action URL.",
+        assertThrows<IllegalArgumentException> { store.create(content.copy(actionUrl = null)) }
+            .message,
+    )
+    val id =
+        store.create(content.copy(translations = content.translations + (Locale.FRENCH to french)))
+
+    assertTableEquals(
+        AppMessagesRecord(
+            actionTypeId = AppMessageActionType.OpenURL,
+            actionUrl = url,
+            createdBy = inserted.userId,
+            createdTime = clock.instant(),
+            id = id,
+            isActive = false,
+            modifiedBy = inserted.userId,
+            modifiedTime = clock.instant(),
+        )
+    )
+    assertTableEquals(
+        AppMessageOrganizationsRecord(messageId = id, organizationId = organizationId)
+    )
+    assertTableEquals(
+        AppMessagePlatformsRecord(
+            maximumAppVersion = "2.4",
+            messageId = id,
+            platformId = AppPlatform.Android,
+        )
+    )
+    assertTableEquals(
+        listOf(
+            AppMessageTranslationsRecord(
+                actionText = "Update now",
+                body = "Update the app.",
+                locale = Locale.ENGLISH,
+                messageId = id,
+                title = "Update",
+            ),
+            AppMessageTranslationsRecord(
+                actionText = "Mettre à jour",
+                body = "Corps",
+                locale = Locale.FRENCH,
+                messageId = id,
+                title = "Titre",
+            ),
+        )
+    )
+  }
+
+  @Test
+  fun `creates an update app action with translated text and no URL`() {
+    val english = AppMessageTranslation("Update", "Update the app.", "Update now")
+    val french = AppMessageTranslation("Titre", "Corps", "Mettre à jour")
+    val content =
+        AppMessageContent(
+            actionType = AppMessageActionType.UpdateApp,
+            translations =
+                mapOf(Locale.ENGLISH to english, Locale.FRENCH to french.copy(actionText = null)),
+        )
+
+    assertThrows<IllegalArgumentException> { store.create(content) }
+    val translated = content.copy(translations = content.translations + (Locale.FRENCH to french))
+    assertThrows<IllegalArgumentException> {
+      store.create(translated.copy(actionUrl = URI.create("https://example.com/")))
+    }
+    store.create(translated)
+    assertEquals(translated, store.findAll().single().content)
+  }
+
+  @Test
+  fun `rejects messages without English text or with action text but no action`() {
+    val french = AppMessageTranslation("Titre", "Corps")
+    val english = AppMessageTranslation("Title", "Body", actionText = "")
+    val content = AppMessageContent(translations = mapOf(Locale.FRENCH to french))
+
+    assertEquals(
+        "The English title and body are required.",
+        assertThrows<IllegalArgumentException> { store.create(content) }.message,
+    )
+    val missingTitle =
+        content.copy(translations = mapOf(Locale.ENGLISH to english.copy(title = "")))
+    assertEquals(
+        "A translation needs both a title and a body.",
+        assertThrows<IllegalArgumentException> { store.create(missingTitle) }.message,
+    )
+    assertThrows<IllegalArgumentException> {
+      store.create(content.copy(translations = content.translations + (Locale.ENGLISH to english)))
+    }
+    assertTableEmpty(APP_MESSAGES)
   }
 }
