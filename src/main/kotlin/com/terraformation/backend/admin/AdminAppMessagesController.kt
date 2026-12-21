@@ -31,6 +31,7 @@ class AdminAppMessagesController(
     private val organizationsDao: OrganizationsDao,
 ) {
   private val log = perClassLogger()
+  private val optionalTranslationLocales = AppMessageStore.supportedLocales - Locale.ENGLISH
 
   @GetMapping
   fun getMessages(model: Model): String {
@@ -53,7 +54,7 @@ class AdminAppMessagesController(
     model.addAttribute("platforms", AppPlatform.entries)
     model.addAttribute("platformTargets", emptyMap<AppPlatform, AppMessagePlatformTarget>())
     model.addAttribute("actionTypes", AppMessageActionType.entries)
-    model.addAttribute("translationLocales", AppMessageStore.translationLocales)
+    model.addAttribute("translationLocales", optionalTranslationLocales)
   }
 
   private fun listOrganizations() = organizationsDao.findAll().sortedBy { it.name }
@@ -86,7 +87,7 @@ class AdminAppMessagesController(
               value("actionText"),
           ),
       )
-      AppMessageStore.translationLocales.forEach { locale ->
+      optionalTranslationLocales.forEach { locale ->
         val tag = locale.toLanguageTag()
         val title = value("$tag-title")
         val body = value("$tag-body")

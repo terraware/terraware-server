@@ -23,7 +23,7 @@ import org.jooq.impl.DSL
 @Named
 class AppMessageStore(private val dslContext: DSLContext, private val clock: Clock) {
   companion object {
-    val translationLocales = listOf(Locale.of("es"), Locale.FRENCH)
+    val supportedLocales = listOf(Locale.ENGLISH, Locale.of("es"), Locale.FRENCH)
   }
 
   fun findAll(): List<AppMessageModel> {
@@ -100,14 +100,11 @@ class AppMessageStore(private val dslContext: DSLContext, private val clock: Clo
       throw IllegalArgumentException("The end time must be after the start time.")
     }
     content.translations.forEach { (locale, translation) ->
-      if (locale != Locale.ENGLISH && locale !in translationLocales) {
+      if (locale !in supportedLocales) {
         throw IllegalArgumentException("Unsupported translation locale: ${locale.toLanguageTag()}")
       }
       if (translation.title.isBlank() || translation.body.isBlank()) {
-        throw IllegalArgumentException(
-            if (locale == Locale.ENGLISH) "The English title and body are required."
-            else "A translation needs both a title and a body."
-        )
+        throw IllegalArgumentException("A translation needs both a title and a body.")
       }
       if (hasAction && translation.actionText.isNullOrBlank()) {
         throw IllegalArgumentException(
