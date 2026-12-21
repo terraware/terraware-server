@@ -360,6 +360,8 @@ interface TerrawareUser : Principal, UserDetails {
 
   fun canManageInternalTags(): Boolean = defaultPermission
 
+  fun canManageAppMessages(): Boolean = defaultPermission
+
   fun canManageModuleEvents(): Boolean = defaultPermission
 
   fun canManageModuleEventStatuses(): Boolean = defaultPermission

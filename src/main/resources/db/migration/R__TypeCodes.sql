@@ -347,6 +347,16 @@ VALUES (1, 'Low'),
        (2, 'High')
 ON CONFLICT (id) DO UPDATE SET name = excluded.name;
 
+INSERT INTO app_message_action_types (id, name)
+VALUES (1, 'Update App'),
+       (2, 'Open URL')
+ON CONFLICT (id) DO UPDATE SET name = excluded.name;
+
+INSERT INTO app_platforms (id, name)
+VALUES (1, 'iOS'),
+       (2, 'Android')
+ON CONFLICT (id) DO UPDATE SET name = excluded.name;
+
 INSERT INTO notification_criticalities (id, name)
 VALUES (1, 'Info'),
        (2, 'Warning'),

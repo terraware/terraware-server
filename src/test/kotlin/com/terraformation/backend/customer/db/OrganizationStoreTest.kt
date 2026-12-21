@@ -32,6 +32,7 @@ import com.terraformation.backend.db.default_schema.UserType
 import com.terraformation.backend.db.default_schema.tables.pojos.OrganizationsRow
 import com.terraformation.backend.db.default_schema.tables.pojos.UserPreferencesRow
 import com.terraformation.backend.db.default_schema.tables.records.OrganizationManagedLocationTypesRecord
+import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGES
 import com.terraformation.backend.db.default_schema.tables.references.ORGANIZATIONS
 import com.terraformation.backend.db.default_schema.tables.references.USER_PREFERENCES
 import com.terraformation.backend.mockUser
@@ -899,7 +900,7 @@ internal class OrganizationStoreTest : DatabaseTest(), RunsAsUser {
   }
 
   @Test
-  fun `deleting an org should also delete managed location data`() {
+  fun `deleting an org cleans up managed locations and deactivates messages with no remaining target`() {
     every { user.canDeleteOrganization(any()) } returns true
     val row =
         OrganizationsRow(
@@ -911,6 +912,11 @@ internal class OrganizationStoreTest : DatabaseTest(), RunsAsUser {
         )
     val createdModel =
         store.createWithAdmin(row, setOf(ManagedLocationType.Nursery, ManagedLocationType.SeedBank))
+    val soleTargetMessage = insertAppMessage(isActive = true, organizationId = createdModel.id)
+    val sharedMessage = insertAppMessage(isActive = true, organizationId = createdModel.id)
+    insertAppMessageOrganization(sharedMessage, organizationId)
+    insertAppMessage(isActive = true)
+    val messagesBefore = dslContext.fetch(APP_MESSAGES)
 
     assertTableEquals(
         listOf(
@@ -930,6 +936,7 @@ internal class OrganizationStoreTest : DatabaseTest(), RunsAsUser {
     val expectedAfterDeletion = emptyList<ManagedLocationType>()
     val actualAfterDeletion = organizationManagedLocationTypesDao.findAll()
     assertEquals(expectedAfterDeletion, actualAfterDeletion)
+    assertTableEquals(messagesBefore.onEach { if (it.id == soleTargetMessage) it.isActive = false })
   }
 
   @Test

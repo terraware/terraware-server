@@ -217,6 +217,16 @@ val ENUM_TABLES =
                 EnumTable("land_use_model_types"),
                 EnumTable("managed_location_types", isLocalizable = false),
                 EnumTable(
+                    "app_message_action_types",
+                    listOf("app_messages\\.action_type_id"),
+                    isLocalizable = false,
+                ),
+                EnumTable(
+                    "app_platforms",
+                    listOf("app_message_platforms\\.platform_id"),
+                    isLocalizable = false,
+                ),
+                EnumTable(
                     "notification_criticalities",
                     listOf(".*\\.notification_criticality_id"),
                     "NotificationCriticality",
@@ -542,6 +552,10 @@ val ID_WRAPPERS =
                     listOf("griis_resources\\.id", ".*\\.griis_resource_id"),
                 ),
                 IdWrapper("InternalTagId", listOf("internal_tags\\.id", ".*\\.internal_tag_id")),
+                IdWrapper(
+                    "AppMessageId",
+                    listOf("app_messages\\.id", "app_message_.*\\.message_id"),
+                ),
                 IdWrapper("NotificationId", listOf("notifications\\.id", ".*\\.notification_id")),
                 IdWrapper("OperationId", listOf(".*\\.operation_id")),
                 IdWrapper("OrganizationId", listOf("organizations\\.id", ".*\\.organization_id")),
@@ -741,6 +755,18 @@ val EMBEDDABLES =
             .withName("facility_inventory_id")
             .withTables("nursery.facility_inventories")
             .withColumns("facility_id", "species_id"),
+        EmbeddableDefinitionType()
+            .withName("app_message_organization_id")
+            .withTables("public.app_message_organizations")
+            .withColumns("message_id", "organization_id"),
+        EmbeddableDefinitionType()
+            .withName("app_message_platform_id")
+            .withTables("public.app_message_platforms")
+            .withColumns("message_id", "platform_id"),
+        EmbeddableDefinitionType()
+            .withName("app_message_translation_id")
+            .withTables("public.app_message_translations")
+            .withColumns("message_id", "locale"),
         EmbeddableDefinitionType()
             .withName("nursery_species_project_id")
             .withTables("nursery.species_projects")
