@@ -29,8 +29,11 @@
             <input type="url" name="actionUrl" th:value="${content.actionUrl}"/></label></p>
     </fieldset>
     <fieldset data-translation th:each="locale : ${translationLocales}"
-              th:with="tag=${locale.toLanguageTag()}, translation=${content.translations.get(locale)}">
-        <legend th:text="${locale.language == 'es' ? 'Spanish' : 'French'}"></legend>
+              th:with="tag=${locale.toLanguageTag()}, translation=${content.translations.get(locale)},
+                       language=${locale.language == 'es' ? 'Spanish' : 'French'}">
+        <legend th:text="${language}"></legend>
+        <p><label><input type="checkbox" th:name="|${tag}-enabled|" value="true"
+                          th:checked="${translation != null}"/> <span th:text="|Include ${language}|"></span></label></p>
         <p><label>Title <span data-required hidden>*</span> <input th:name="|${tag}-title|" th:value="${translation?.title}"/></label></p>
         <p><label>Body <span data-required hidden>*</span> <textarea th:name="|${tag}-body|" th:text="${translation?.body}"></textarea></label></p>
         <p><label>Action text <span data-required hidden>*</span> <input th:name="|${tag}-actionText|" th:value="${translation?.actionText}"/></label></p>
@@ -85,13 +88,12 @@
             setRequired(form.elements.actionUrl, opensUrl);
 
             form.querySelectorAll('[data-translation]').forEach(translation => {
-                const [title, body, actionText] = translation.querySelectorAll('input, textarea');
-                const hasTranslation = [title, body, ...(hasAction ? [actionText] : [])]
-                    .some(input => input.value.trim() !== '');
-                actionText.disabled = !hasAction;
-                setRequired(title, hasTranslation);
-                setRequired(body, hasTranslation);
-                setRequired(actionText, hasTranslation && hasAction);
+                const [enabled, title, body, actionText] = translation.querySelectorAll('input, textarea');
+                title.disabled = body.disabled = !enabled.checked;
+                actionText.disabled = !enabled.checked || !hasAction;
+                setRequired(title, !title.disabled);
+                setRequired(body, !body.disabled);
+                setRequired(actionText, !actionText.disabled);
             });
 
             form.querySelectorAll('[data-platform]').forEach(row => {

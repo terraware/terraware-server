@@ -93,11 +93,15 @@ class AdminAppMessagesController(
       )
       optionalTranslationLocales.forEach { locale ->
         val tag = locale.toLanguageTag()
-        val title = value("$tag-title")
-        val body = value("$tag-body")
-        val actionText = value("$tag-actionText")
-        if (title != null || body != null || actionText != null) {
-          put(locale, AppMessageTranslation(title.orEmpty(), body.orEmpty(), actionText))
+        if (value("$tag-enabled") == "true") {
+          put(
+              locale,
+              AppMessageTranslation(
+                  value("$tag-title").orEmpty(),
+                  value("$tag-body").orEmpty(),
+                  value("$tag-actionText"),
+              ),
+          )
         }
       }
     }
