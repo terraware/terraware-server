@@ -33,10 +33,11 @@
         <th scope="col">Action</th><th scope="col">Active</th></tr>
     </thead>
     <tbody>
-    <tr class="striped" th:each="message : ${messages}" th:with="copy=${message.content}">
+    <tr class="striped" th:each="message : ${messages}"
+        th:with="copy=${message.content}, english=${copy.translations.get(englishLocale)}">
         <td th:text="${message.id}"></td>
-        <th scope="row" class="message-copy" th:text="${copy.title}"></th>
-        <td class="message-copy" th:text="${copy.body}"></td>
+        <th scope="row" class="message-copy" th:text="${english.title}"></th>
+        <td class="message-copy" th:text="${english.body}"></td>
         <td>
             <div th:if="${#lists.isEmpty(copy.platforms)}"><strong>Platforms:</strong> All</div>
             <div th:each="target : ${copy.platforms}">

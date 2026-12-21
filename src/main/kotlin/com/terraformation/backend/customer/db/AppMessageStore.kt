@@ -55,10 +55,7 @@ class AppMessageStore(private val dslContext: DSLContext, private val clock: Clo
   }
 
   private fun AppMessagesRecord.setContent(content: AppMessageContent) {
-    title = content.title
-    body = content.body
     actionTypeId = content.actionType
-    actionText = content.actionText
     actionUrl = content.actionUrl
     startTime = content.startTime
     endTime = content.endTime
@@ -92,16 +89,8 @@ class AppMessageStore(private val dslContext: DSLContext, private val clock: Clo
   }
 
   private fun validate(content: AppMessageContent) {
-    if (content.title.isBlank() || content.body.isBlank()) {
-      throw IllegalArgumentException("The English title and body are required.")
-    }
+    require(Locale.ENGLISH in content.translations) { "The English title and body are required." }
     val hasAction = content.actionType != null
-    if (hasAction && content.actionText.isNullOrBlank()) {
-      throw IllegalArgumentException("Action text is required when an action is selected.")
-    }
-    if (!hasAction && content.actionText != null) {
-      throw IllegalArgumentException("Select an action type to supply action text.")
-    }
     if (content.actionType == AppMessageActionType.OpenURL && content.actionUrl == null) {
       throw IllegalArgumentException("Open URL requires an action URL.")
     }
@@ -114,16 +103,22 @@ class AppMessageStore(private val dslContext: DSLContext, private val clock: Clo
       throw IllegalArgumentException("The end time must be after the start time.")
     }
     content.translations.forEach { (locale, translation) ->
-      if (locale !in translationLocales) {
+      if (locale != Locale.ENGLISH && locale !in translationLocales) {
         throw IllegalArgumentException("Unsupported translation locale: ${locale.toLanguageTag()}")
       }
       if (translation.title.isBlank() || translation.body.isBlank()) {
-        throw IllegalArgumentException("A translation needs both a title and a body.")
-      }
-      if (hasAction == translation.actionText.isNullOrBlank()) {
         throw IllegalArgumentException(
-            "Translated action text is required only for messages with an action."
+            if (locale == Locale.ENGLISH) "The English title and body are required."
+            else "A translation needs both a title and a body."
         )
+      }
+      if (hasAction && translation.actionText.isNullOrBlank()) {
+        throw IllegalArgumentException(
+            "Action text is required in every translation when an action is selected."
+        )
+      }
+      if (!hasAction && translation.actionText != null) {
+        throw IllegalArgumentException("Select an action type to supply action text.")
       }
     }
   }

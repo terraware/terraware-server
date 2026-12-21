@@ -13,6 +13,7 @@ import com.terraformation.backend.db.default_schema.tables.daos.OrganizationsDao
 import com.terraformation.backend.log.perClassLogger
 import java.net.URI
 import java.time.Instant
+import java.util.Locale
 import org.springframework.stereotype.Controller
 import org.springframework.ui.Model
 import org.springframework.util.MultiValueMap
@@ -34,18 +35,20 @@ class AdminAppMessagesController(
   @GetMapping
   fun getMessages(model: Model): String {
     model.addAttribute("messages", store.findAll())
+    model.addAttribute("englishLocale", Locale.ENGLISH)
     model.addAttribute("organizations", listOrganizations())
     return "/admin/appMessages"
   }
 
   @GetMapping("/new")
   fun getCreate(model: Model): String {
-    addFormAttributes(model, AppMessageContent(title = "", body = ""))
+    addFormAttributes(model, AppMessageContent(translations = emptyMap()))
     return "/admin/appMessageForm"
   }
 
   private fun addFormAttributes(model: Model, content: AppMessageContent) {
     model.addAttribute("content", content)
+    model.addAttribute("english", content.translations[Locale.ENGLISH])
     model.addAttribute("organizations", listOrganizations())
     model.addAttribute("platforms", AppPlatform.entries)
     model.addAttribute("platformTargets", emptyMap<AppPlatform, AppMessagePlatformTarget>())
@@ -74,26 +77,28 @@ class AdminAppMessagesController(
   private fun parseContent(form: MultiValueMap<String, String>): AppMessageContent {
     fun value(name: String) = form.getFirst(name)?.trim()?.takeIf { it.isNotEmpty() }
 
-    val translations =
-        AppMessageStore.translationLocales
-            .mapNotNull { locale ->
-              val tag = locale.toLanguageTag()
-              val title = value("$tag-title")
-              val body = value("$tag-body")
-              val actionText = value("$tag-actionText")
-              if (title == null && body == null && actionText == null) {
-                null
-              } else {
-                locale to AppMessageTranslation(title.orEmpty(), body.orEmpty(), actionText)
-              }
-            }
-            .toMap()
+    val translations = buildMap {
+      put(
+          Locale.ENGLISH,
+          AppMessageTranslation(
+              value("title").orEmpty(),
+              value("body").orEmpty(),
+              value("actionText"),
+          ),
+      )
+      AppMessageStore.translationLocales.forEach { locale ->
+        val tag = locale.toLanguageTag()
+        val title = value("$tag-title")
+        val body = value("$tag-body")
+        val actionText = value("$tag-actionText")
+        if (title != null || body != null || actionText != null) {
+          put(locale, AppMessageTranslation(title.orEmpty(), body.orEmpty(), actionText))
+        }
+      }
+    }
 
     return AppMessageContent(
-        title = value("title").orEmpty(),
-        body = value("body").orEmpty(),
         actionType = value("actionType")?.let(AppMessageActionType::forJsonValue),
-        actionText = value("actionText"),
         actionUrl = value("actionUrl")?.let(URI::create),
         platforms =
             AppPlatform.entries

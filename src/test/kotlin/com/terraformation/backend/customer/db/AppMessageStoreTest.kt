@@ -92,44 +92,34 @@ class AppMessageStoreTest : DatabaseTest(), RunsAsDatabaseUser {
   fun `creates a message with targets and translated action text`() {
     val organizationId = insertOrganization()
     val url = URI.create("https://apps.apple.com/")
+    val english = AppMessageTranslation("Update", "Update the app.", "Update now")
+    val french = AppMessageTranslation("Titre", "Corps", "Mettre à jour")
     val content =
         AppMessageContent(
-            title = "Update",
-            body = "Update the app.",
             actionType = AppMessageActionType.OpenURL,
-            actionText = "Update now",
             actionUrl = url,
             platforms =
                 listOf(AppMessagePlatformTarget(AppPlatform.Android, maximumAppVersion = "2.4")),
             organizationIds = setOf(organizationId),
-            translations = mapOf(Locale.FRENCH to AppMessageTranslation("Titre", "Corps")),
+            translations =
+                mapOf(Locale.ENGLISH to english, Locale.FRENCH to french.copy(actionText = null)),
         )
 
     assertThrows<IllegalArgumentException> { store.create(content) }
     assertThrows<IllegalArgumentException> { store.create(content.copy(actionUrl = null)) }
     val id =
-        store.create(
-            content.copy(
-                translations =
-                    mapOf(
-                        Locale.FRENCH to AppMessageTranslation("Titre", "Corps", "Mettre à jour")
-                    ),
-            )
-        )
+        store.create(content.copy(translations = content.translations + (Locale.FRENCH to french)))
 
     assertTableEquals(
         AppMessagesRecord(
-            actionText = "Update now",
             actionTypeId = AppMessageActionType.OpenURL,
             actionUrl = url,
-            body = content.body,
             createdBy = inserted.userId,
             createdTime = clock.instant(),
             id = id,
             isActive = false,
             modifiedBy = inserted.userId,
             modifiedTime = clock.instant(),
-            title = content.title,
         )
     )
     assertTableEquals(
@@ -143,37 +133,55 @@ class AppMessageStoreTest : DatabaseTest(), RunsAsDatabaseUser {
         )
     )
     assertTableEquals(
-        AppMessageTranslationsRecord(
-            actionText = "Mettre à jour",
-            body = "Corps",
-            locale = Locale.FRENCH,
-            messageId = id,
-            title = "Titre",
+        listOf(
+            AppMessageTranslationsRecord(
+                actionText = "Update now",
+                body = "Update the app.",
+                locale = Locale.ENGLISH,
+                messageId = id,
+                title = "Update",
+            ),
+            AppMessageTranslationsRecord(
+                actionText = "Mettre à jour",
+                body = "Corps",
+                locale = Locale.FRENCH,
+                messageId = id,
+                title = "Titre",
+            ),
         )
     )
   }
 
   @Test
   fun `creates an update app action with translated text and no URL`() {
+    val english = AppMessageTranslation("Update", "Update the app.", "Update now")
+    val french = AppMessageTranslation("Titre", "Corps", "Mettre à jour")
     val content =
         AppMessageContent(
-            title = "Update",
-            body = "Update the app.",
             actionType = AppMessageActionType.UpdateApp,
-            actionText = "Update now",
-            translations = mapOf(Locale.FRENCH to AppMessageTranslation("Titre", "Corps")),
+            translations =
+                mapOf(Locale.ENGLISH to english, Locale.FRENCH to french.copy(actionText = null)),
         )
 
     assertThrows<IllegalArgumentException> { store.create(content) }
-    val translated =
-        content.copy(
-            translations =
-                mapOf(Locale.FRENCH to AppMessageTranslation("Titre", "Corps", "Mettre à jour"))
-        )
+    val translated = content.copy(translations = content.translations + (Locale.FRENCH to french))
     assertThrows<IllegalArgumentException> {
       store.create(translated.copy(actionUrl = URI.create("https://example.com/")))
     }
     store.create(translated)
     assertEquals(translated, store.findAll().single().content)
+  }
+
+  @Test
+  fun `rejects messages without English text or with action text but no action`() {
+    val french = AppMessageTranslation("Titre", "Corps")
+    val english = AppMessageTranslation("Title", "Body", actionText = "")
+    val content = AppMessageContent(translations = mapOf(Locale.FRENCH to french))
+
+    assertThrows<IllegalArgumentException> { store.create(content) }
+    assertThrows<IllegalArgumentException> {
+      store.create(content.copy(translations = content.translations + (Locale.ENGLISH to english)))
+    }
+    assertTableEmpty(APP_MESSAGES)
   }
 }

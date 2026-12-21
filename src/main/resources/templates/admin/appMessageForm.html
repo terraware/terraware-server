@@ -12,9 +12,9 @@
 <form method="POST" th:action="${formAction}">
     <fieldset>
         <legend>English (default)</legend>
-        <p><label>Title * <input name="title" required th:value="${content.title}"/></label></p>
-        <p><label>Body * <textarea name="body" required th:text="${content.body}"></textarea></label></p>
-        <p><label>Action text <span data-required hidden>*</span> <input name="actionText" th:value="${content.actionText}"/></label></p>
+        <p><label>Title * <input name="title" required th:value="${english?.title}"/></label></p>
+        <p><label>Body * <textarea name="body" required th:text="${english?.body}"></textarea></label></p>
+        <p><label>Action text <span data-required hidden>*</span> <input name="actionText" th:value="${english?.actionText}"/></label></p>
     </fieldset>
     <fieldset>
         <legend>Action</legend>
