@@ -18,7 +18,6 @@ import com.terraformation.backend.db.default_schema.tables.records.AppMessagesRe
 import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGES
 import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGE_ORGANIZATIONS
 import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGE_PLATFORMS
-import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGE_TRANSLATIONS
 import java.net.URI
 import java.util.Locale
 import org.junit.jupiter.api.Assertions.assertEquals
