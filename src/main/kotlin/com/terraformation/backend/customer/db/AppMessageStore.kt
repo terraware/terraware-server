@@ -6,6 +6,7 @@ import com.terraformation.backend.customer.model.AppMessageModel
 import com.terraformation.backend.customer.model.AppMessagePlatformTarget
 import com.terraformation.backend.customer.model.AppMessageTranslation
 import com.terraformation.backend.customer.model.requirePermissions
+import com.terraformation.backend.db.AppMessageNotFoundException
 import com.terraformation.backend.db.default_schema.AppMessageActionType
 import com.terraformation.backend.db.default_schema.AppMessageId
 import com.terraformation.backend.db.default_schema.tables.records.AppMessagesRecord
@@ -31,6 +32,12 @@ class AppMessageStore(private val dslContext: DSLContext, private val clock: Clo
     return findByCondition(DSL.noCondition())
   }
 
+  fun fetchOne(id: AppMessageId): AppMessageModel {
+    requirePermissions { manageAppMessages() }
+    return findByCondition(APP_MESSAGES.ID.eq(id)).singleOrNull()
+        ?: throw AppMessageNotFoundException(id)
+  }
+
   fun create(content: AppMessageContent): AppMessageId {
     requirePermissions { manageAppMessages() }
     validate(content)
@@ -50,6 +57,32 @@ class AppMessageStore(private val dslContext: DSLContext, private val clock: Clo
       val id = message.id!!
       insertTargetsAndTranslations(id, content)
       id
+    }
+  }
+
+  fun update(id: AppMessageId, content: AppMessageContent) {
+    requirePermissions { manageAppMessages() }
+    validate(content)
+
+    dslContext.transaction { _ ->
+      val message =
+          dslContext.selectFrom(APP_MESSAGES).where(APP_MESSAGES.ID.eq(id)).forUpdate().fetchOne()
+              ?: throw AppMessageNotFoundException(id)
+      message.setContent(content)
+      message.modifiedBy = currentUser().userId
+      message.modifiedTime = clock.instant()
+      message.update()
+
+      with(APP_MESSAGE_ORGANIZATIONS) {
+        dslContext.deleteFrom(this).where(MESSAGE_ID.eq(id)).execute()
+      }
+      with(APP_MESSAGE_PLATFORMS) {
+        dslContext.deleteFrom(this).where(MESSAGE_ID.eq(id)).execute()
+      }
+      with(APP_MESSAGE_TRANSLATIONS) {
+        dslContext.deleteFrom(this).where(MESSAGE_ID.eq(id)).execute()
+      }
+      insertTargetsAndTranslations(id, content)
     }
   }
 

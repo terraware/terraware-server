@@ -1,0 +1,8 @@
+<!DOCTYPE HTML>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{/admin/header :: head}"/>
+<body>
+<span th:replace="~{/admin/header :: top}"/>
+<div th:replace="~{/admin/appMessageForm :: messageForm('Edit App Message', |/admin/appMessages/${messageId}/update|, 'Update')}"></div>
+</body>
+</html>

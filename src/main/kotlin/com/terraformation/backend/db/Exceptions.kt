@@ -5,6 +5,7 @@ import com.terraformation.backend.db.accelerator.EventId
 import com.terraformation.backend.db.accelerator.ProjectIndicatorId
 import com.terraformation.backend.db.accelerator.ProjectReportConfigId
 import com.terraformation.backend.db.accelerator.ReportId
+import com.terraformation.backend.db.default_schema.AppMessageId
 import com.terraformation.backend.db.default_schema.AutomationId
 import com.terraformation.backend.db.default_schema.DeviceId
 import com.terraformation.backend.db.default_schema.DeviceManagerId
@@ -141,6 +142,9 @@ open class KeycloakRequestFailedException(
 
 /** Keycloak couldn't find a user that we expected to be able to find. */
 class KeycloakUserNotFoundException(message: String) : EntityNotFoundException(message)
+
+class AppMessageNotFoundException(val messageId: AppMessageId) :
+    EntityNotFoundException("App message $messageId not found")
 
 /**
  * Thrown when the system detects that an operation is already in progress that prevents a requested

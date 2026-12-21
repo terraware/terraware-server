@@ -15,6 +15,7 @@ import com.terraformation.backend.db.default_schema.tables.records.AppMessagePla
 import com.terraformation.backend.db.default_schema.tables.records.AppMessageTranslationsRecord
 import com.terraformation.backend.db.default_schema.tables.records.AppMessagesRecord
 import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGES
+import com.terraformation.backend.db.default_schema.tables.references.APP_MESSAGE_ORGANIZATIONS
 import java.net.URI
 import java.util.Locale
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -30,6 +31,60 @@ class AppMessageStoreTest : DatabaseTest(), RunsAsDatabaseUser {
   @BeforeEach
   fun setUp() {
     insertUserGlobalRole(role = GlobalRole.SuperAdmin)
+  }
+
+  @Test
+  fun `updates the copy and removes cleared targets and translations`() {
+    val organizationId = insertOrganization()
+    val id = insertAppMessage(organizationId = organizationId)
+    insertAppMessageTranslation(id, Locale.FRENCH, "Localized title", "Localized body")
+    insertAppMessagePlatform(id, AppPlatform.Android, maximumAppVersion = "2.3")
+    val createdTime = clock.instant()
+    clock.instant = createdTime.plusSeconds(3600)
+    val content =
+        AppMessageContent(
+            translations =
+                mapOf(
+                    Locale.ENGLISH to
+                        AppMessageTranslation("Welcome", "Welcome back.", "Update now")
+                ),
+            actionType = AppMessageActionType.UpdateApp,
+            platforms =
+                listOf(AppMessagePlatformTarget(AppPlatform.IOS, minimumAppVersion = "2.0")),
+            isActive = true,
+        )
+
+    store.update(id, content)
+
+    assertEquals(AppMessageModel(id, content, createdTime), store.fetchOne(id))
+    assertTableEquals(
+        AppMessagesRecord(
+            actionTypeId = AppMessageActionType.UpdateApp,
+            createdBy = inserted.userId,
+            createdTime = createdTime,
+            id = id,
+            isActive = true,
+            modifiedBy = inserted.userId,
+            modifiedTime = clock.instant(),
+        )
+    )
+    assertTableEmpty(APP_MESSAGE_ORGANIZATIONS)
+    assertTableEquals(
+        AppMessagePlatformsRecord(
+            messageId = id,
+            minimumAppVersion = "2.0",
+            platformId = AppPlatform.IOS,
+        )
+    )
+    assertTableEquals(
+        AppMessageTranslationsRecord(
+            actionText = "Update now",
+            body = "Welcome back.",
+            locale = Locale.ENGLISH,
+            messageId = id,
+            title = "Welcome",
+        )
+    )
   }
 
   @Test
