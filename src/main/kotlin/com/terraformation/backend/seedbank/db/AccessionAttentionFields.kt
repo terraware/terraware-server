@@ -2,6 +2,7 @@ package com.terraformation.backend.seedbank.db
 
 import com.terraformation.backend.db.default_schema.OrganizationId
 import com.terraformation.backend.db.default_schema.tables.references.FACILITIES
+import com.terraformation.backend.db.default_schema.tables.references.ORGANIZATIONS
 import com.terraformation.backend.db.seedbank.AccessionState
 import com.terraformation.backend.db.seedbank.SeedQuantityUnits
 import com.terraformation.backend.db.seedbank.tables.Accessions
@@ -24,8 +25,18 @@ class AccessionAttentionFields(private val clock: Clock) {
       CustomField.of("today", SQLDataType.LOCALDATE) { ctx ->
         ctx.visit(DSL.value(LocalDate.now(clock)))
       }
+  private val now =
+      CustomField.of("now", SQLDataType.INSTANT) { ctx ->
+        ctx.visit(DSL.value(clock.instant()))
+      }
 
-  fun stageStartDate(accessions: Accessions): Field<LocalDate?> {
+  fun stageStartDate(accessions: Accessions): Field<LocalDate?> =
+      stageStartDate(accessions, effectiveTimeZone(accessions))
+
+  private fun stageStartDate(
+      accessions: Accessions,
+      timeZone: Field<String?>,
+  ): Field<LocalDate?> {
     val lastEntry =
         with(ACCESSION_STATE_HISTORY) {
           DSL.select(DSL.max(UPDATED_TIME))
@@ -33,12 +44,7 @@ class AccessionAttentionFields(private val clock: Clock) {
               .where(ACCESSION_ID.eq(accessions.ID), NEW_STATE_ID.eq(accessions.STATE_ID))
               .asField<Instant?>()
         }
-    return DSL.field(
-        "cast(({0} at time zone {1}) as date)",
-        SQLDataType.LOCALDATE,
-        DSL.coalesce(lastEntry, accessions.CREATED_TIME),
-        DSL.value(clock.zone.id),
-    )
+    return localDate(DSL.coalesce(lastEntry, accessions.CREATED_TIME), timeZone)
   }
 
   fun stalled(accessions: Accessions): Condition {
@@ -48,8 +54,9 @@ class AccessionAttentionFields(private val clock: Clock) {
             .where(FACILITIES.ID.eq(accessions.FACILITY_ID))
             .asField<OrganizationId?>()
     val limit = AccessionStalledLimitStore.effectiveDaysField(organizationId, accessions.STATE_ID)
-    return DSL.coalesce(DSL.localDateDiff(today, stageStartDate(accessions)).gt(limit), false)
-        .isTrue
+    val timeZone = effectiveTimeZone(accessions)
+    val days = DSL.localDateDiff(localDate(now, timeZone), stageStartDate(accessions, timeZone))
+    return DSL.coalesce(days.gt(limit), false).isTrue
   }
 
   fun aging(accessions: Accessions): Condition {
@@ -89,4 +96,26 @@ class AccessionAttentionFields(private val clock: Clock) {
 
   private fun active(accessions: Accessions): Condition =
       accessions.STATE_ID.`in`(AccessionState.activeValues)
+
+  private fun effectiveTimeZone(accessions: Accessions): Field<String?> =
+      DSL.coalesce(
+          DSL.select(
+                  DSL.coalesce(FACILITIES.TIME_ZONE, ORGANIZATIONS.TIME_ZONE)
+                      .cast(String::class.java)
+              )
+              .from(FACILITIES)
+              .join(ORGANIZATIONS)
+              .on(ORGANIZATIONS.ID.eq(FACILITIES.ORGANIZATION_ID))
+              .where(FACILITIES.ID.eq(accessions.FACILITY_ID))
+              .asField<String?>(),
+          "UTC",
+      )
+
+  private fun localDate(instant: Field<Instant?>, timeZone: Field<String?>): Field<LocalDate?> =
+      DSL.field(
+          "cast((cast({0} as timestamptz) at time zone {1}) as date)",
+          SQLDataType.LOCALDATE,
+          instant,
+          timeZone,
+      )
 }

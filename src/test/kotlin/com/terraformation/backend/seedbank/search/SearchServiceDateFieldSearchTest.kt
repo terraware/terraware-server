@@ -8,6 +8,7 @@ import com.terraformation.backend.search.SearchResults
 import com.terraformation.backend.search.SearchSortField
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -53,6 +54,48 @@ internal class SearchServiceDateFieldSearchTest : SearchServiceTest() {
         mapOf("$accessionId2" to "2020-06-12", "$noHistory" to "2020-06-12"),
         results.results.associate { it.getValue("id") to it.getValue("stageStartDate") },
     )
+  }
+
+  @Test
+  fun `stage start and stalled use the seed bank's local dates`() {
+    organizationsDao.update(
+        organizationsDao.fetchOneById(organizationId)!!.copy(timeZone = ZoneId.of("Asia/Tokyo"))
+    )
+    facilitiesDao.update(
+        facilitiesDao.fetchOneById(facilityId)!!.copy(timeZone = ZoneId.of("America/Los_Angeles"))
+    )
+    val atLimit = insertAccession(createdTime = Instant.parse("2020-06-07T12:00:00Z"))
+    val stalled = insertAccession()
+    insertAccessionStateHistory(
+        stalled,
+        AccessionState.Processing,
+        updatedTime = Instant.parse("2020-06-07T02:00:00Z"),
+    )
+    val start = rootPrefix.resolve("stageStartDate")
+    val stalledField = rootPrefix.resolve("stalled")
+
+    val results =
+        searchAccessions(
+            facilityId,
+            listOf(start, stalledField),
+            FieldNode(start, listOf("2020-06-06", "2020-06-07"), SearchFilterType.Range),
+        )
+
+    assertEquals(
+        mapOf(
+            "$atLimit" to listOf("2020-06-07", "false"),
+            "$stalled" to listOf("2020-06-06", "true"),
+        ),
+        results.results.associate {
+          it.getValue("id") to listOf(it["stageStartDate"], it["stalled"])
+        },
+    )
+
+    facilitiesDao.update(facilitiesDao.fetchOneById(facilityId)!!.copy(timeZone = null))
+    val fallback = insertAccession(createdTime = Instant.parse("2020-06-06T18:00:00Z"))
+    val id = FieldNode(accessionIdField, listOf("$fallback"))
+    val fallbackResult = searchAccessions(facilityId, listOf(start), id)
+    assertEquals("2020-06-07", fallbackResult.results.single()["stageStartDate"])
   }
 
   @Test
