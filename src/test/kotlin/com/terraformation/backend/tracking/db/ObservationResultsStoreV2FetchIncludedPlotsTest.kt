@@ -7,10 +7,10 @@ import com.terraformation.backend.db.tracking.ObservationId
 import com.terraformation.backend.db.tracking.ObservationPlotStatus
 import com.terraformation.backend.db.tracking.RecordedPlantStatus
 import com.terraformation.backend.db.tracking.RecordedSpeciesCertainty
-import com.terraformation.backend.db.tracking.tables.pojos.RecordedPlantsRow
 import com.terraformation.backend.mockUser
 import com.terraformation.backend.point
 import com.terraformation.backend.tracking.model.ObservationIncludedPlotModel
+import com.terraformation.backend.tracking.model.newRecordedPlant
 import com.terraformation.backend.util.toPlantsPerHectare
 import io.mockk.every
 import java.math.BigDecimal
@@ -276,11 +276,12 @@ class ObservationResultsStoreV2FetchIncludedPlotsTest : ObservationScenarioTest(
         "Notes",
         clock.instant,
         listOf(
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Known,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Known,
                 gpsCoordinates = point(1),
                 speciesId = speciesId,
-                statusId = RecordedPlantStatus.Live,
+                status = RecordedPlantStatus.Live,
+                treeNumber = 1,
             )
         ),
     )

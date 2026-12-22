@@ -1,5 +1,6 @@
 package com.terraformation.backend.tracking.db.observationStore
 
+import com.terraformation.backend.db.default_schema.SpeciesId
 import com.terraformation.backend.db.tracking.MonitoringPlotId
 import com.terraformation.backend.db.tracking.ObservableCondition
 import com.terraformation.backend.db.tracking.ObservationId
@@ -15,7 +16,6 @@ import com.terraformation.backend.db.tracking.tables.pojos.ObservedPlotSpeciesTo
 import com.terraformation.backend.db.tracking.tables.pojos.ObservedSiteSpeciesTotalsRow
 import com.terraformation.backend.db.tracking.tables.pojos.ObservedStratumSpeciesTotalsRow
 import com.terraformation.backend.db.tracking.tables.pojos.ObservedSubstratumSpeciesTotalsRow
-import com.terraformation.backend.db.tracking.tables.pojos.RecordedPlantsRow
 import com.terraformation.backend.db.tracking.tables.records.ObservationPlotConditionsRecord
 import com.terraformation.backend.db.tracking.tables.records.ObservationPlotResultsRecord
 import com.terraformation.backend.db.tracking.tables.records.ObservationPlotsRecord
@@ -40,11 +40,11 @@ import com.terraformation.backend.db.tracking.tables.references.RECORDED_PLANTS
 import com.terraformation.backend.point
 import com.terraformation.backend.tracking.db.PlotAlreadyCompletedException
 import com.terraformation.backend.tracking.db.PlotNotInObservationException
-import com.terraformation.backend.tracking.db.completePlot
 import com.terraformation.backend.tracking.event.ObservationCompletedEvent
 import com.terraformation.backend.tracking.model.ConfidenceLevel
 import com.terraformation.backend.tracking.model.MeasuredVariability
 import com.terraformation.backend.tracking.model.VariabilityCalculator
+import com.terraformation.backend.tracking.model.newRecordedPlant
 import com.terraformation.backend.util.toPlantsPerHectare
 import io.mockk.every
 import java.math.BigDecimal
@@ -87,11 +87,12 @@ class ObservationStoreCompletePlotTest : BaseObservationStoreTest() {
     )
     val plants =
         listOf(
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Other,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Other,
                 gpsCoordinates = point(1),
                 speciesName = "Other",
-                statusId = RecordedPlantStatus.Live,
+                status = RecordedPlantStatus.Live,
+                treeNumber = 1,
             )
         )
 
@@ -140,22 +141,25 @@ class ObservationStoreCompletePlotTest : BaseObservationStoreTest() {
 
     val recordedPlants =
         listOf(
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Known,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Known,
                 gpsCoordinates = point(1),
                 speciesId = speciesId,
-                statusId = RecordedPlantStatus.Live,
+                status = RecordedPlantStatus.Live,
+                treeNumber = 1,
             ),
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Unknown,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Unknown,
                 gpsCoordinates = point(2),
-                statusId = RecordedPlantStatus.Dead,
+                status = RecordedPlantStatus.Dead,
+                treeNumber = 2,
             ),
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Other,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Other,
                 gpsCoordinates = point(3),
                 speciesName = "Who knows",
-                statusId = RecordedPlantStatus.Existing,
+                status = RecordedPlantStatus.Existing,
+                treeNumber = 3,
             ),
         )
 
@@ -322,64 +326,74 @@ class ObservationStoreCompletePlotTest : BaseObservationStoreTest() {
         "Notes",
         observedTime,
         listOf(
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Known,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Known,
                 gpsCoordinates = point(1),
                 speciesId = speciesId1,
-                statusId = RecordedPlantStatus.Live,
+                status = RecordedPlantStatus.Live,
+                treeNumber = 1,
             ),
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Known,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Known,
                 gpsCoordinates = point(1),
                 speciesId = speciesId1,
-                statusId = RecordedPlantStatus.Live,
+                status = RecordedPlantStatus.Live,
+                treeNumber = 2,
             ),
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Known,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Known,
                 gpsCoordinates = point(1),
                 speciesId = speciesId1,
-                statusId = RecordedPlantStatus.Dead,
+                status = RecordedPlantStatus.Dead,
+                treeNumber = 3,
             ),
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Known,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Known,
                 gpsCoordinates = point(1),
                 speciesId = speciesId1,
-                statusId = RecordedPlantStatus.Existing,
+                status = RecordedPlantStatus.Existing,
+                treeNumber = 4,
             ),
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Known,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Known,
                 gpsCoordinates = point(1),
                 speciesId = speciesId2,
-                statusId = RecordedPlantStatus.Dead,
+                status = RecordedPlantStatus.Dead,
+                treeNumber = 5,
             ),
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Known,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Known,
                 gpsCoordinates = point(1),
                 speciesId = speciesId3,
-                statusId = RecordedPlantStatus.Existing,
+                status = RecordedPlantStatus.Existing,
+                treeNumber = 6,
             ),
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Other,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Other,
                 gpsCoordinates = point(1),
                 speciesName = "Other 1",
-                statusId = RecordedPlantStatus.Live,
+                status = RecordedPlantStatus.Live,
+                treeNumber = 7,
             ),
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Other,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Other,
                 gpsCoordinates = point(1),
                 speciesName = "Other 1",
-                statusId = RecordedPlantStatus.Dead,
+                status = RecordedPlantStatus.Dead,
+                treeNumber = 8,
             ),
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Other,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Other,
                 gpsCoordinates = point(1),
                 speciesName = "Other 2",
-                statusId = RecordedPlantStatus.Live,
+                status = RecordedPlantStatus.Live,
+                treeNumber = 9,
             ),
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Unknown,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Unknown,
                 gpsCoordinates = point(1),
-                statusId = RecordedPlantStatus.Live,
+                status = RecordedPlantStatus.Live,
+                treeNumber = 10,
             ),
         ),
     )
@@ -747,22 +761,25 @@ class ObservationStoreCompletePlotTest : BaseObservationStoreTest() {
         null,
         observedTime,
         listOf(
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Known,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Known,
                 gpsCoordinates = point(1),
                 speciesId = speciesId1,
-                statusId = RecordedPlantStatus.Live,
+                status = RecordedPlantStatus.Live,
+                treeNumber = 1,
             ),
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Known,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Known,
                 gpsCoordinates = point(1),
                 speciesId = speciesId3,
-                statusId = RecordedPlantStatus.Existing,
+                status = RecordedPlantStatus.Existing,
+                treeNumber = 2,
             ),
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Unknown,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Unknown,
                 gpsCoordinates = point(1),
-                statusId = RecordedPlantStatus.Live,
+                status = RecordedPlantStatus.Live,
+                treeNumber = 3,
             ),
         ),
     )
@@ -858,23 +875,26 @@ class ObservationStoreCompletePlotTest : BaseObservationStoreTest() {
         null,
         observedTime,
         listOf(
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Known,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Known,
                 gpsCoordinates = point(1),
                 speciesId = speciesId1,
-                statusId = RecordedPlantStatus.Dead,
+                status = RecordedPlantStatus.Dead,
+                treeNumber = 1,
             ),
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Known,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Known,
                 gpsCoordinates = point(1),
                 speciesId = speciesId1,
-                statusId = RecordedPlantStatus.Existing,
+                status = RecordedPlantStatus.Existing,
+                treeNumber = 2,
             ),
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Other,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Other,
                 gpsCoordinates = point(1),
                 speciesName = "Other 1",
-                statusId = RecordedPlantStatus.Live,
+                status = RecordedPlantStatus.Live,
+                treeNumber = 3,
             ),
         ),
     )
@@ -1161,10 +1181,11 @@ class ObservationStoreCompletePlotTest : BaseObservationStoreTest() {
     )
 
     val livePlant =
-        RecordedPlantsRow(
-            certaintyId = RecordedSpeciesCertainty.Unknown,
+        newRecordedPlant(
+            certainty = RecordedSpeciesCertainty.Unknown,
             gpsCoordinates = point(1),
-            statusId = RecordedPlantStatus.Live,
+            status = RecordedPlantStatus.Live,
+            treeNumber = 1,
         )
     store.completePlot(
         observationId,
@@ -1172,7 +1193,7 @@ class ObservationStoreCompletePlotTest : BaseObservationStoreTest() {
         emptySet(),
         null,
         Instant.EPOCH,
-        listOf(livePlant, livePlant),
+        listOf(livePlant, livePlant.copy(treeNumber = 2)),
     )
     store.updateMonitoringSpecies(
         observationId,
@@ -1189,11 +1210,11 @@ class ObservationStoreCompletePlotTest : BaseObservationStoreTest() {
         emptySet(),
         null,
         Instant.EPOCH,
-        listOf(livePlant, livePlant),
+        listOf(livePlant, livePlant.copy(treeNumber = 2)),
     )
     assertTableEmpty(OBSERVATION_STRATUM_VARIABILITY)
 
-    val deadPlant = livePlant.copy(statusId = RecordedPlantStatus.Dead)
+    val deadPlant = livePlant.copy(isDead = true)
     store.completePlot(observationId, emptyPlot, emptySet(), null, Instant.EPOCH, listOf(deadPlant))
 
     // The three densities are 100, 50, and 0 plants per hectare.
@@ -1246,29 +1267,33 @@ class ObservationStoreCompletePlotTest : BaseObservationStoreTest() {
 
     val plants =
         listOf(
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Known,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Known,
                 gpsCoordinates = point(0),
                 speciesId = speciesId,
-                statusId = RecordedPlantStatus.Live,
+                status = RecordedPlantStatus.Live,
+                treeNumber = 1,
             ),
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Known,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Known,
                 gpsCoordinates = point(0),
                 speciesId = speciesId,
-                statusId = RecordedPlantStatus.Live,
+                status = RecordedPlantStatus.Live,
+                treeNumber = 2,
             ),
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Known,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Known,
                 gpsCoordinates = point(0),
                 speciesId = speciesId,
-                statusId = RecordedPlantStatus.Dead,
+                status = RecordedPlantStatus.Dead,
+                treeNumber = 3,
             ),
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Known,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Known,
                 gpsCoordinates = point(0),
                 speciesId = speciesId,
-                statusId = RecordedPlantStatus.Existing,
+                status = RecordedPlantStatus.Existing,
+                treeNumber = 4,
             ),
         )
 
@@ -1361,14 +1386,7 @@ class ObservationStoreCompletePlotTest : BaseObservationStoreTest() {
         emptySet(),
         null,
         Instant.EPOCH,
-        listOf(
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Known,
-                gpsCoordinates = point(0),
-                speciesId = speciesId,
-                statusId = RecordedPlantStatus.Live,
-            ),
-        ),
+        livePlants(speciesId, 1),
     )
     recalculator.recalculateAllSites()
     // plot1: permanentLive=1, density=(1/0.09).toInt()=11; STDDEV_SAMP of single value is null
@@ -1440,14 +1458,7 @@ class ObservationStoreCompletePlotTest : BaseObservationStoreTest() {
         emptySet(),
         null,
         Instant.EPOCH,
-        List(3) {
-          RecordedPlantsRow(
-              certaintyId = RecordedSpeciesCertainty.Known,
-              gpsCoordinates = point(0),
-              speciesId = speciesId,
-              statusId = RecordedPlantStatus.Live,
-          )
-        },
+        livePlants(speciesId, 3),
     )
     recalculator.recalculateAllSites()
 
@@ -1581,14 +1592,7 @@ class ObservationStoreCompletePlotTest : BaseObservationStoreTest() {
         emptySet(),
         null,
         Instant.EPOCH,
-        listOf(
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Known,
-                gpsCoordinates = point(0),
-                speciesId = speciesId,
-                statusId = RecordedPlantStatus.Live,
-            ),
-        ),
+        livePlants(speciesId, 1),
     )
     recalculator.recalculateAllSites()
 
@@ -1667,14 +1671,7 @@ class ObservationStoreCompletePlotTest : BaseObservationStoreTest() {
         emptySet(),
         null,
         Instant.EPOCH,
-        List(3) {
-          RecordedPlantsRow(
-              certaintyId = RecordedSpeciesCertainty.Known,
-              gpsCoordinates = point(0),
-              speciesId = speciesId,
-              statusId = RecordedPlantStatus.Live,
-          )
-        },
+        livePlants(speciesId, 3),
     )
     recalculator.recalculateAllSites()
 
@@ -1767,14 +1764,7 @@ class ObservationStoreCompletePlotTest : BaseObservationStoreTest() {
         emptySet(),
         null,
         Instant.EPOCH,
-        List(6) {
-          RecordedPlantsRow(
-              certaintyId = RecordedSpeciesCertainty.Known,
-              gpsCoordinates = point(0),
-              speciesId = speciesId,
-              statusId = RecordedPlantStatus.Live,
-          )
-        },
+        livePlants(speciesId, 6),
     )
     recalculator.recalculateAllSites()
 
@@ -1942,14 +1932,7 @@ class ObservationStoreCompletePlotTest : BaseObservationStoreTest() {
         emptySet(),
         null,
         Instant.EPOCH,
-        listOf(
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Known,
-                gpsCoordinates = point(0),
-                speciesId = speciesId,
-                statusId = RecordedPlantStatus.Live,
-            ),
-        ),
+        livePlants(speciesId, 1),
     )
     recalculator.recalculateAllSites()
 
@@ -2028,14 +2011,7 @@ class ObservationStoreCompletePlotTest : BaseObservationStoreTest() {
         emptySet(),
         null,
         Instant.EPOCH,
-        List(3) {
-          RecordedPlantsRow(
-              certaintyId = RecordedSpeciesCertainty.Known,
-              gpsCoordinates = point(0),
-              speciesId = speciesId,
-              statusId = RecordedPlantStatus.Live,
-          )
-        },
+        livePlants(speciesId, 3),
     )
     recalculator.recalculateAllSites()
 
@@ -2128,14 +2104,7 @@ class ObservationStoreCompletePlotTest : BaseObservationStoreTest() {
         emptySet(),
         null,
         Instant.EPOCH,
-        List(6) {
-          RecordedPlantsRow(
-              certaintyId = RecordedSpeciesCertainty.Known,
-              gpsCoordinates = point(0),
-              speciesId = speciesId,
-              statusId = RecordedPlantStatus.Live,
-          )
-        },
+        livePlants(speciesId, 6),
     )
     recalculator.recalculateAllSites()
 
@@ -2269,14 +2238,7 @@ class ObservationStoreCompletePlotTest : BaseObservationStoreTest() {
         emptySet(),
         null,
         Instant.EPOCH,
-        listOf(
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Known,
-                gpsCoordinates = point(0),
-                speciesId = speciesId,
-                statusId = RecordedPlantStatus.Live,
-            ),
-        ),
+        livePlants(speciesId, 1),
     )
     recalculator.recalculateAllSites()
     store.completePlot(
@@ -2285,14 +2247,7 @@ class ObservationStoreCompletePlotTest : BaseObservationStoreTest() {
         emptySet(),
         null,
         Instant.EPOCH,
-        List(2) {
-          RecordedPlantsRow(
-              certaintyId = RecordedSpeciesCertainty.Known,
-              gpsCoordinates = point(0),
-              speciesId = speciesId,
-              statusId = RecordedPlantStatus.Live,
-          )
-        },
+        livePlants(speciesId, 2),
     )
     recalculator.recalculateAllSites()
 
@@ -2391,14 +2346,7 @@ class ObservationStoreCompletePlotTest : BaseObservationStoreTest() {
         emptySet(),
         null,
         Instant.EPOCH,
-        listOf(
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Known,
-                gpsCoordinates = point(0),
-                speciesId = speciesId,
-                statusId = RecordedPlantStatus.Live,
-            ),
-        ),
+        livePlants(speciesId, 1),
     )
     recalculator.recalculateAllSites()
     // plot2: 2 live, no T0 → survivalRate=null, plantDensity=22
@@ -2408,14 +2356,7 @@ class ObservationStoreCompletePlotTest : BaseObservationStoreTest() {
         emptySet(),
         null,
         Instant.EPOCH,
-        List(2) {
-          RecordedPlantsRow(
-              certaintyId = RecordedSpeciesCertainty.Known,
-              gpsCoordinates = point(0),
-              speciesId = speciesId,
-              statusId = RecordedPlantStatus.Live,
-          )
-        },
+        livePlants(speciesId, 2),
     )
     recalculator.recalculateAllSites()
 
@@ -2546,14 +2487,7 @@ class ObservationStoreCompletePlotTest : BaseObservationStoreTest() {
         emptySet(),
         null,
         Instant.EPOCH,
-        listOf(
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Known,
-                gpsCoordinates = point(0),
-                speciesId = speciesId,
-                statusId = RecordedPlantStatus.Live,
-            ),
-        ),
+        livePlants(speciesId, 1),
     )
     recalculator.recalculateAllSites()
     // plot2: 0 plants → survivalRate=0, plantDensity=0 (weight=0, non-existent in std dev)
@@ -2819,14 +2753,7 @@ class ObservationStoreCompletePlotTest : BaseObservationStoreTest() {
         emptySet(),
         null,
         Instant.EPOCH,
-        listOf(
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Known,
-                gpsCoordinates = point(0),
-                speciesId = speciesId,
-                statusId = RecordedPlantStatus.Live,
-            ),
-        ),
+        livePlants(speciesId, 1),
     )
     recalculator.recalculateAllSites()
 
@@ -2870,16 +2797,11 @@ class ObservationStoreCompletePlotTest : BaseObservationStoreTest() {
         emptySet(),
         null,
         Instant.ofEpochSecond(1),
-        if (type == ObservationType.Monitoring)
-            listOf(
-                RecordedPlantsRow(
-                    certaintyId = RecordedSpeciesCertainty.Known,
-                    gpsCoordinates = point(0),
-                    speciesId = speciesId,
-                    statusId = RecordedPlantStatus.Live,
-                ),
-            )
-        else emptyList(),
+        if (type == ObservationType.Monitoring) {
+          livePlants(speciesId, 1)
+        } else {
+          emptyList()
+        },
     )
 
     assertEquals(
@@ -2946,4 +2868,15 @@ class ObservationStoreCompletePlotTest : BaseObservationStoreTest() {
       recalculator.recalculateAllSites()
     }
   }
+
+  private fun livePlants(speciesId: SpeciesId, count: Int) =
+      List(count) { index ->
+        newRecordedPlant(
+            certainty = RecordedSpeciesCertainty.Known,
+            gpsCoordinates = point(0),
+            speciesId = speciesId,
+            status = RecordedPlantStatus.Live,
+            treeNumber = index + 1,
+        )
+      }
 }
