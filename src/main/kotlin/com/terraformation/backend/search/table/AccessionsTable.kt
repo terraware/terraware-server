@@ -8,6 +8,7 @@ import com.terraformation.backend.db.default_schema.tables.references.SPECIES
 import com.terraformation.backend.db.default_schema.tables.references.SUB_LOCATIONS
 import com.terraformation.backend.db.seedbank.AccessionId
 import com.terraformation.backend.db.seedbank.AccessionState
+import com.terraformation.backend.db.seedbank.tables.Accessions
 import com.terraformation.backend.db.seedbank.tables.references.ACCESSIONS
 import com.terraformation.backend.db.seedbank.tables.references.ACCESSION_COLLECTORS
 import com.terraformation.backend.db.seedbank.tables.references.BAGS
@@ -22,6 +23,7 @@ import com.terraformation.backend.search.field.AgeField
 import com.terraformation.backend.search.field.SearchField
 import com.terraformation.backend.search.field.column
 import com.terraformation.backend.search.field.columnSupplier
+import com.terraformation.backend.seedbank.db.AccessionAttentionFields
 import com.terraformation.backend.seedbank.model.AccessionActive
 import com.terraformation.backend.seedbank.model.toActiveEnum
 import java.time.Clock
@@ -37,6 +39,8 @@ import org.jooq.TableField
 import org.jooq.impl.DSL
 
 class AccessionsTable(private val tables: SearchTables, private val clock: Clock) : SearchTable() {
+  private val attentionFields = AccessionAttentionFields(clock)
+
   override val primaryKey: TableField<out Record, out Any?>
     get() = ACCESSIONS.ID
 
@@ -88,6 +92,7 @@ class AccessionsTable(private val tables: SearchTables, private val clock: Clock
         ActiveField("active", this),
         ageField("ageMonths", ACCESSIONS.COLLECTED_DATE, AgeField.MonthGranularity, clock),
         ageField("ageYears", ACCESSIONS.COLLECTED_DATE, AgeField.YearGranularity, clock),
+        booleanField("aging") { DSL.field(attentionFields.aging(it as Accessions)) },
         aliasField("bagNumber", "bags_number"),
         dateField("collectedDate", ACCESSIONS.COLLECTED_DATE),
         timestampField("collectedTime", ACCESSIONS.COLLECTED_TIME),
@@ -115,6 +120,9 @@ class AccessionsTable(private val tables: SearchTables, private val clock: Clock
             ACCESSIONS.EST_WEIGHT_GRAMS,
         ),
         idWrapperField("id", ACCESSIONS.ID) { AccessionId(it) },
+        booleanField("missingSpecies") {
+          DSL.field(attentionFields.missingSpecies(it as Accessions))
+        },
         textField("plantId", ACCESSIONS.FOUNDER_ID),
         integerField("plantsCollectedFrom", ACCESSIONS.TREES_COLLECTED_FROM),
         textField("processingNotes", ACCESSIONS.PROCESSING_NOTES),
@@ -127,6 +135,8 @@ class AccessionsTable(private val tables: SearchTables, private val clock: Clock
         ),
         enumField("source", ACCESSIONS.DATA_SOURCE_ID),
         aliasField("speciesName", "species_scientificName"),
+        dateField("stageStartDate") { attentionFields.stageStartDate(it as Accessions) },
+        booleanField("stalled") { DSL.field(attentionFields.stalled(it as Accessions)) },
         enumField("state", ACCESSIONS.STATE_ID),
         integerField("totalViabilityPercent", ACCESSIONS.TOTAL_VIABILITY_PERCENT),
         longField("totalWithdrawnCount", ACCESSIONS.TOTAL_WITHDRAWN_COUNT),
@@ -136,6 +146,7 @@ class AccessionsTable(private val tables: SearchTables, private val clock: Clock
             ACCESSIONS.TOTAL_WITHDRAWN_WEIGHT_UNITS_ID,
             ACCESSIONS.TOTAL_WITHDRAWN_WEIGHT_GRAMS,
         ),
+        booleanField("uncounted") { DSL.field(attentionFields.uncounted(it as Accessions)) },
         aliasField("withdrawalDate", "withdrawals_date"),
         aliasField("withdrawalDestination", "withdrawals_destination"),
         aliasField("withdrawalGrams", "withdrawals_grams"),

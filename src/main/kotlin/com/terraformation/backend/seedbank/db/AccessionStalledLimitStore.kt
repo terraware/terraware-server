@@ -6,6 +6,8 @@ import com.terraformation.backend.db.seedbank.AccessionState
 import com.terraformation.backend.db.seedbank.tables.references.ACCESSION_STALLED_LIMITS
 import jakarta.inject.Named
 import org.jooq.DSLContext
+import org.jooq.Field
+import org.jooq.impl.DSL
 
 @Named
 class AccessionStalledLimitStore(private val dslContext: DSLContext) {
@@ -46,6 +48,28 @@ class AccessionStalledLimitStore(private val dslContext: DSLContext) {
   }
 
   companion object {
+    fun effectiveDaysField(
+        organizationId: Field<OrganizationId?>,
+        state: Field<AccessionState?>,
+    ): Field<Int?> {
+      val override =
+          DSL.select(
+                  DSL.choose(state)
+                      .mapFields(
+                          stageColumns.entries.associate { (stage, column) ->
+                            DSL.inline(stage, state.dataType) to column
+                          }
+                      )
+              )
+              .from(ACCESSION_STALLED_LIMITS)
+              .where(ACCESSION_STALLED_LIMITS.ORGANIZATION_ID.eq(organizationId))
+              .asField<Int?>()
+      val defaultDays =
+          DSL.choose(state)
+              .mapValues(defaults.mapKeys<AccessionState, Int, AccessionState?> { it.key })
+      return DSL.coalesce(override, defaultDays)
+    }
+
     private val defaults =
         mapOf(
             AccessionState.AwaitingCheckIn to 7,

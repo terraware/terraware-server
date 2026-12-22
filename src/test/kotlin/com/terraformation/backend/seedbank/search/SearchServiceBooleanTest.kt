@@ -1,5 +1,11 @@
 package com.terraformation.backend.seedbank.search
 
+import com.terraformation.backend.db.default_schema.FacilityId
+import com.terraformation.backend.db.default_schema.Role
+import com.terraformation.backend.db.seedbank.AccessionState
+import com.terraformation.backend.db.seedbank.SeedQuantityUnits
+import com.terraformation.backend.db.seedbank.tables.pojos.AccessionsRow
+import com.terraformation.backend.db.seedbank.tables.references.ACCESSION_STALLED_LIMITS
 import com.terraformation.backend.i18n.Locales
 import com.terraformation.backend.i18n.toGibberish
 import com.terraformation.backend.i18n.use
@@ -8,6 +14,10 @@ import com.terraformation.backend.search.NoConditionNode
 import com.terraformation.backend.search.SearchFieldPrefix
 import com.terraformation.backend.search.SearchResults
 import com.terraformation.backend.search.SearchSortField
+import io.mockk.every
+import java.math.BigDecimal
+import java.time.Instant
+import java.time.LocalDate
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
@@ -46,5 +56,99 @@ internal class SearchServiceBooleanTest : SearchServiceTest() {
     val expected = SearchResults(listOf(mapOf("id" to "$speciesId2")))
 
     assertEquals(expected, result)
+  }
+
+  @Test
+  fun `stalled search uses each organization's limits and excludes the boundary`() {
+    val elapsedFiveDays = Instant.parse("2020-06-10T00:00:00Z")
+    val overLimit = insertAccession(createdTime = elapsedFiveDays)
+    insertAccession(stateId = AccessionState.InStorage, createdTime = elapsedFiveDays)
+    insertAccession(createdTime = Instant.parse("2020-06-11T00:00:00Z"))
+    with(ACCESSION_STALLED_LIMITS) {
+      dslContext
+          .insertInto(this)
+          .set(ORGANIZATION_ID, organizationId)
+          .set(PROCESSING_DAYS, 4)
+          .execute()
+    }
+
+    val otherOrg = insertOrganization()
+    val otherFacility = insertFacility(organizationId = otherOrg)
+    every { user.facilityRoles } returns
+        mapOf(facilityId to Role.Manager, otherFacility to Role.Manager)
+    insertAccession(facilityId = otherFacility, createdTime = elapsedFiveDays)
+    val overDefault =
+        insertAccession(
+            facilityId = otherFacility,
+            createdTime = Instant.parse("2020-06-07T00:00:00Z"),
+        )
+
+    assertEquals(setOf("$overLimit"), matchingAccessionIds("stalled"))
+    assertEquals(setOf("$overDefault"), matchingAccessionIds("stalled", otherFacility))
+  }
+
+  @Test
+  fun `aging search requires old stored seeds without a recent viability test`() {
+    val oldDate = LocalDate.of(2017, 6, 14)
+    val oldStoredRow = AccessionsRow(stateId = AccessionState.InStorage, collectedDate = oldDate)
+    val aging = insertAccession(oldStoredRow)
+    insertViabilityTest(accessionId = aging, endDate = LocalDate.of(2019, 6, 14))
+    insertViabilityTest(accessionId = aging)
+    val recentEndDate = insertAccession(oldStoredRow.copy())
+    insertViabilityTest(
+        accessionId = recentEndDate,
+        startDate = LocalDate.of(2019, 6, 14),
+        endDate = LocalDate.of(2019, 6, 15),
+    )
+    val recentStartDate = insertAccession(oldStoredRow.copy())
+    insertViabilityTest(accessionId = recentStartDate, startDate = LocalDate.of(2020, 5, 1))
+    insertAccession(oldStoredRow.copy(collectedDate = oldDate.plusDays(1)))
+    insertAccession(oldStoredRow.copy(collectedDate = null))
+    insertAccession(oldStoredRow.copy(stateId = AccessionState.Processing))
+
+    assertEquals(setOf("$aging"), matchingAccessionIds("aging"))
+  }
+
+  @Test
+  fun `uncounted search distinguishes unknown quantities from known zero and estimates`() {
+    val weight =
+        AccessionsRow(
+            remainingGrams = BigDecimal.TEN,
+            remainingQuantity = BigDecimal.TEN,
+            remainingUnitsId = SeedQuantityUnits.Grams,
+        )
+    val unknownWeight = insertAccession(weight)
+    val noQuantity = insertAccession()
+    insertAccession(weight.copy(subsetCount = 5, subsetWeightGrams = BigDecimal.ONE))
+    insertAccession(
+        AccessionsRow(
+            remainingQuantity = BigDecimal.ZERO,
+            remainingUnitsId = SeedQuantityUnits.Seeds,
+        )
+    )
+    insertAccession(stateId = AccessionState.UsedUp)
+
+    assertEquals(
+        setOf("$accessionId1", "$accessionId2", "$unknownWeight", "$noQuantity"),
+        matchingAccessionIds("uncounted"),
+    )
+  }
+
+  @Test
+  fun `missing species search excludes inactive accessions`() {
+    val noSpecies = insertAccession()
+    insertAccession(stateId = AccessionState.UsedUp)
+
+    assertEquals(setOf("$noSpecies"), matchingAccessionIds("missingSpecies"))
+  }
+
+  private fun matchingAccessionIds(
+      fieldName: String,
+      facility: FacilityId = facilityId,
+  ): Set<Any> {
+    val field = rootPrefix.resolve(fieldName)
+    val result = searchAccessions(facility, listOf(field), FieldNode(field, listOf("true")))
+    assertEquals(setOf("true"), result.results.map { it[fieldName] }.toSet())
+    return result.results.map { it.getValue("id") }.toSet()
   }
 }
