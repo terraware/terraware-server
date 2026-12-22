@@ -28,6 +28,12 @@ class AccessionStalledLimitStore(private val dslContext: DSLContext) {
   fun replace(organizationId: OrganizationId, limits: Map<AccessionState, Int>) {
     requirePermissions { updateSeedBankStalledLimits(organizationId) }
 
+    limits.forEach { (stage, days) ->
+      if (stage !in defaults || days !in 1..365) {
+        throw IllegalArgumentException("Invalid stalled limit for ${stage.jsonValue}: $days")
+      }
+    }
+
     dslContext.transaction { _ ->
       dslContext
           .select(ORGANIZATIONS.ID)
