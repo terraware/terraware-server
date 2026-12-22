@@ -21,7 +21,6 @@ import com.terraformation.backend.db.tracking.StratumHistoryId
 import com.terraformation.backend.db.tracking.StratumId
 import com.terraformation.backend.db.tracking.SubstratumHistoryId
 import com.terraformation.backend.db.tracking.SubstratumId
-import com.terraformation.backend.db.tracking.tables.pojos.RecordedPlantsRow
 import com.terraformation.backend.db.tracking.tables.references.MONITORING_PLOTS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_REQUESTED_SUBSTRATA
 import com.terraformation.backend.mockUser
@@ -32,6 +31,8 @@ import com.terraformation.backend.tracking.ObservationResultsRecalculator
 import com.terraformation.backend.tracking.model.ObservationResultsModel
 import com.terraformation.backend.tracking.model.ObservationSiteStatsModel
 import com.terraformation.backend.tracking.model.ObservationSpeciesResultsModel
+import com.terraformation.backend.tracking.model.RecordedPlantModel
+import com.terraformation.backend.tracking.model.newRecordedPlant
 import com.terraformation.backend.tracking.scenario.ObservationScenario
 import com.terraformation.backend.util.calculateAreaHectares
 import com.terraformation.backend.util.toPlantsPerHectare
@@ -654,7 +655,7 @@ abstract class ObservationScenarioTest : DatabaseTest(), RunsAsUser {
 
       val observedPlotNames = mutableSetOf<String>()
 
-      val plantsRows =
+      val plantsByPlot =
           mapCsv("$prefix/Plants-${observationNum+1}.csv") { cols ->
             val plotName = cols[0]
             val certainty = RecordedSpeciesCertainty.forJsonValue(cols[1])
@@ -697,15 +698,15 @@ abstract class ObservationScenarioTest : DatabaseTest(), RunsAsUser {
               observedPlotNames.add(plotName)
             }
 
-            RecordedPlantsRow(
-                certaintyId = certainty,
-                gpsCoordinates = point(x, y),
-                observationId = observationId,
-                monitoringPlotId = plotId,
-                speciesId = speciesId,
-                speciesName = speciesNameIfOther,
-                statusId = status,
-            )
+            plotId to
+                RecordedPlantModel(
+                    certainty = certainty,
+                    gpsCoordinates = point(x, y),
+                    id = null,
+                    speciesId = speciesId,
+                    speciesName = speciesNameIfOther,
+                    status = status,
+                )
           }
 
       with(OBSERVATION_REQUESTED_SUBSTRATA) {
@@ -722,35 +723,33 @@ abstract class ObservationScenarioTest : DatabaseTest(), RunsAsUser {
             .execute()
       }
 
-      plantsRows
-          .groupBy { it.monitoringPlotId!! }
-          .forEach { (plotId, plants) ->
-            if (observationNum == 0 && plotId in permanentPlotIds && includeT0Data) {
-              insertPlotT0Observation(monitoringPlotId = plotId)
-              plants
-                  .filter {
-                    it.certaintyId == RecordedSpeciesCertainty.Known && it.speciesId != null
-                  }
-                  .groupBy { it.speciesId!! }
-                  .forEach { (speciesId, speciesPlants) ->
-                    val count = speciesPlants.count { it.statusId != RecordedPlantStatus.Existing }
-                    insertPlotT0Density(
-                        speciesId = speciesId,
-                        monitoringPlotId = plotId,
-                        plotDensity = count.toBigDecimal().toPlantsPerHectare(),
-                    )
-                  }
-            }
+      plantsByPlot.groupBy({ it.first }, { it.second }).forEach { (plotId, plants) ->
+        if (observationNum == 0 && plotId in permanentPlotIds && includeT0Data) {
+          insertPlotT0Observation(monitoringPlotId = plotId)
+          plants
+              .filter { plant ->
+                plant.certainty == RecordedSpeciesCertainty.Known && plant.speciesId != null
+              }
+              .groupBy { it.speciesId!! }
+              .forEach { (speciesId, speciesPlants) ->
+                val count = speciesPlants.count { it.status != RecordedPlantStatus.Existing }
+                insertPlotT0Density(
+                    monitoringPlotId = plotId,
+                    plotDensity = count.toBigDecimal().toPlantsPerHectare(),
+                    speciesId = speciesId,
+                )
+              }
+        }
 
-            observationStore.completePlot(
-                observationId,
-                plotId,
-                emptySet(),
-                "Notes",
-                Instant.EPOCH,
-                plants,
-            )
-          }
+        observationStore.completePlot(
+            observationId,
+            plotId,
+            emptySet(),
+            "Notes",
+            Instant.EPOCH,
+            plants.toTrees(),
+        )
+      }
 
       observationResultsRecalculator.recalculateAllSites()
     }
@@ -770,70 +769,51 @@ abstract class ObservationScenarioTest : DatabaseTest(), RunsAsUser {
     val observedPlotNames = mutableSetOf<String>()
 
     val speciesIds =
-        List(numSpecies) {
-          speciesIds.computeIfAbsent("Species $it") { _ ->
-            insertSpecies(scientificName = "Species $it")
+        List(numSpecies) { index ->
+          speciesIds.computeIfAbsent("Species $index") { _ ->
+            insertSpecies(scientificName = "Species $index")
           }
         }
 
-    val plantsRows =
+    val plantsByPlot =
         mapCsv("$prefix/Observation-${observationNum+1}.csv", 2) { cols ->
               val plotName = cols[0]
               val plotId = plotIds[plotName]!!
 
-              val knownPlantsRows =
-                  List(numSpecies) { speciesNum ->
-                        val existingNum = cols[1 + 3 * speciesNum].toIntOrNull()
-                        val liveNum = cols[2 + 3 * speciesNum].toIntOrNull()
-                        val deadNum = cols[3 + 3 * speciesNum].toIntOrNull()
+              fun plants(
+                  count: Int,
+                  certainty: RecordedSpeciesCertainty,
+                  status: RecordedPlantStatus,
+                  speciesId: SpeciesId? = null,
+              ) =
+                  List(count) { _ ->
+                    plotId to
+                        RecordedPlantModel(
+                            certainty = certainty,
+                            gpsCoordinates = point(1),
+                            id = null,
+                            speciesId = speciesId,
+                            speciesName =
+                                if (certainty == RecordedSpeciesCertainty.Other) "Other" else null,
+                            status = status,
+                        )
+                  }
 
-                        if (existingNum == null || liveNum == null || deadNum == null) {
-                          // No observation made for this plot if any grid is empty
-                          return@mapCsv emptyList<RecordedPlantsRow>()
-                        }
+              val knownPlants = speciesIds.flatMapIndexed { index, speciesId ->
+                val existing = cols[1 + 3 * index].toIntOrNull()
+                val live = cols[2 + 3 * index].toIntOrNull()
+                val dead = cols[3 + 3 * index].toIntOrNull()
 
-                        val existingRows =
-                            List(existingNum) { _ ->
-                              RecordedPlantsRow(
-                                  certaintyId = RecordedSpeciesCertainty.Known,
-                                  gpsCoordinates = point(1),
-                                  observationId = observationId,
-                                  monitoringPlotId = plotId,
-                                  speciesId = speciesIds[speciesNum],
-                                  speciesName = null,
-                                  statusId = RecordedPlantStatus.Existing,
-                              )
-                            }
+                if (existing == null || live == null || dead == null) {
+                  // No observation made for this plot if any grid is empty
+                  return@mapCsv emptyList<Pair<MonitoringPlotId, RecordedPlantModel>>()
+                }
 
-                        val liveRows =
-                            List(liveNum) { _ ->
-                              RecordedPlantsRow(
-                                  certaintyId = RecordedSpeciesCertainty.Known,
-                                  gpsCoordinates = point(1),
-                                  observationId = observationId,
-                                  monitoringPlotId = plotId,
-                                  speciesId = speciesIds[speciesNum],
-                                  speciesName = null,
-                                  statusId = RecordedPlantStatus.Live,
-                              )
-                            }
-
-                        val deadRows =
-                            List(deadNum) {
-                              RecordedPlantsRow(
-                                  certaintyId = RecordedSpeciesCertainty.Known,
-                                  gpsCoordinates = point(1),
-                                  observationId = observationId,
-                                  monitoringPlotId = plotId,
-                                  speciesId = speciesIds[speciesNum],
-                                  speciesName = null,
-                                  statusId = RecordedPlantStatus.Dead,
-                              )
-                            }
-
-                        listOf(existingRows, liveRows, deadRows).flatten()
-                      }
-                      .flatten()
+                val known = RecordedSpeciesCertainty.Known
+                plants(existing, known, RecordedPlantStatus.Existing, speciesId) +
+                    plants(live, known, RecordedPlantStatus.Live, speciesId) +
+                    plants(dead, known, RecordedPlantStatus.Dead, speciesId)
+              }
 
               val unknownLiveNum = cols[1 + 3 * numSpecies].toIntOrNull() ?: 0
               val unknownDeadNum = cols[2 + 3 * numSpecies].toIntOrNull() ?: 0
@@ -844,56 +824,6 @@ abstract class ObservationScenarioTest : DatabaseTest(), RunsAsUser {
               if (otherLiveNum + otherDeadNum > 0 && !allSpeciesNames.contains("Other")) {
                 allSpeciesNames.add("Other")
               }
-
-              val unknownLivePlantsRows =
-                  List(unknownLiveNum) {
-                    RecordedPlantsRow(
-                        certaintyId = RecordedSpeciesCertainty.Unknown,
-                        gpsCoordinates = point(1),
-                        observationId = observationId,
-                        monitoringPlotId = plotId,
-                        speciesId = null,
-                        speciesName = null,
-                        statusId = RecordedPlantStatus.Live,
-                    )
-                  }
-              val unknownDeadPlantsRows =
-                  List(unknownDeadNum) {
-                    RecordedPlantsRow(
-                        certaintyId = RecordedSpeciesCertainty.Unknown,
-                        gpsCoordinates = point(1),
-                        observationId = observationId,
-                        monitoringPlotId = plotId,
-                        speciesId = null,
-                        speciesName = null,
-                        statusId = RecordedPlantStatus.Dead,
-                    )
-                  }
-
-              val otherLivePlantsRows =
-                  List(otherLiveNum) {
-                    RecordedPlantsRow(
-                        certaintyId = RecordedSpeciesCertainty.Other,
-                        gpsCoordinates = point(1),
-                        observationId = observationId,
-                        monitoringPlotId = plotId,
-                        speciesId = null,
-                        speciesName = "Other",
-                        statusId = RecordedPlantStatus.Live,
-                    )
-                  }
-              val otherDeadPlantsRows =
-                  List(otherDeadNum) {
-                    RecordedPlantsRow(
-                        certaintyId = RecordedSpeciesCertainty.Other,
-                        gpsCoordinates = point(1),
-                        observationId = observationId,
-                        monitoringPlotId = plotId,
-                        speciesId = null,
-                        speciesName = "Other",
-                        statusId = RecordedPlantStatus.Dead,
-                    )
-                  }
 
               if (plotName !in observedPlotNames) {
                 insertObservationPlot(
@@ -908,14 +838,13 @@ abstract class ObservationScenarioTest : DatabaseTest(), RunsAsUser {
                 observedPlotNames.add(plotName)
               }
 
-              listOf(
-                      knownPlantsRows,
-                      unknownLivePlantsRows,
-                      unknownDeadPlantsRows,
-                      otherLivePlantsRows,
-                      otherDeadPlantsRows,
-                  )
-                  .flatten()
+              val unknown = RecordedSpeciesCertainty.Unknown
+              val other = RecordedSpeciesCertainty.Other
+              knownPlants +
+                  plants(unknownLiveNum, unknown, RecordedPlantStatus.Live) +
+                  plants(unknownDeadNum, unknown, RecordedPlantStatus.Dead) +
+                  plants(otherLiveNum, other, RecordedPlantStatus.Live) +
+                  plants(otherDeadNum, other, RecordedPlantStatus.Dead)
             }
             .flatten()
 
@@ -933,33 +862,31 @@ abstract class ObservationScenarioTest : DatabaseTest(), RunsAsUser {
           .execute()
     }
 
-    plantsRows
-        .groupBy { it.monitoringPlotId!! }
-        .forEach { (plotId, plants) ->
-          if (observationNum == 0 && plotId in permanentPlotIds && includeT0Data) {
-            insertPlotT0Observation(monitoringPlotId = plotId)
-            plants
-                .filter { it.certaintyId == RecordedSpeciesCertainty.Known && it.speciesId != null }
-                .groupBy { it.speciesId!! }
-                .forEach { (speciesId, speciesPlants) ->
-                  val count = speciesPlants.count { it.statusId != RecordedPlantStatus.Existing }
-                  insertPlotT0Density(
-                      speciesId = speciesId,
-                      monitoringPlotId = plotId,
-                      plotDensity = count.toBigDecimal().toPlantsPerHectare(),
-                  )
-                }
-          }
+    plantsByPlot.groupBy({ it.first }, { it.second }).forEach { (plotId, plants) ->
+      if (observationNum == 0 && plotId in permanentPlotIds && includeT0Data) {
+        insertPlotT0Observation(monitoringPlotId = plotId)
+        plants
+            .filter { it.certainty == RecordedSpeciesCertainty.Known && it.speciesId != null }
+            .groupBy { it.speciesId!! }
+            .forEach { (speciesId, speciesPlants) ->
+              val count = speciesPlants.count { it.status != RecordedPlantStatus.Existing }
+              insertPlotT0Density(
+                  monitoringPlotId = plotId,
+                  plotDensity = count.toBigDecimal().toPlantsPerHectare(),
+                  speciesId = speciesId,
+              )
+            }
+      }
 
-          observationStore.completePlot(
-              observationId,
-              plotId,
-              emptySet(),
-              "Notes",
-              observationTime,
-              plants,
-          )
-        }
+      observationStore.completePlot(
+          observationId,
+          plotId,
+          emptySet(),
+          "Notes",
+          observationTime,
+          plants.toTrees(),
+      )
+    }
 
     observationResultsRecalculator.recalculateAllSites()
 
@@ -1084,5 +1011,16 @@ abstract class ObservationScenarioTest : DatabaseTest(), RunsAsUser {
             observationStore = observationStore,
         )
         .init()
+  }
+
+  private fun List<RecordedPlantModel>.toTrees() = mapIndexed { index, plant ->
+    newRecordedPlant(
+        certainty = plant.certainty,
+        gpsCoordinates = plant.gpsCoordinates,
+        speciesId = plant.speciesId,
+        speciesName = plant.speciesName,
+        status = plant.status,
+        treeNumber = index + 1,
+    )
   }
 }
