@@ -16,7 +16,7 @@ COMMENT ON TABLE seedbank.accession_quantity_history IS 'Historical record of ch
 
 COMMENT ON TABLE seedbank.accession_quantity_history_types IS '(Enum) Types of operations that can result in changes to remaining quantities of accessions.';
 
-COMMENT ON TABLE seedbank.accession_stalled_limits IS 'Organization-specific day limits for pre-storage accession stages. Null values use the application defaults.';
+COMMENT ON TABLE seedbank.accession_stalled_limits IS 'Organization-specific day limits for pre-storage accession stages. Stages without an override use the application defaults.';
 
 COMMENT ON TABLE seedbank.accession_state_details IS 'A visit is a period longer than 15 minutes that an accession spends in a state. Stays in the same state separated only by stays of 15 minutes or less in other states are merged into one visit, and the time between them counts toward that visit. Stays of 15 minutes or less that are not part of a longer visit are not counted.
 

@@ -6,12 +6,14 @@ import com.terraformation.backend.db.DatabaseTest
 import com.terraformation.backend.db.default_schema.Role
 import com.terraformation.backend.db.seedbank.AccessionState
 import com.terraformation.backend.db.seedbank.tables.records.AccessionStalledLimitsRecord
+import com.terraformation.backend.db.seedbank.tables.references.ACCESSION_STALLED_LIMITS
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
+import org.springframework.dao.DataIntegrityViolationException
 
 class AccessionStalledLimitStoreTest : DatabaseTest(), RunsAsDatabaseUser {
   override lateinit var user: TerrawareUser
@@ -36,10 +38,11 @@ class AccessionStalledLimitStoreTest : DatabaseTest(), RunsAsDatabaseUser {
 
     assertEquals(defaults, store.fetch(organizationId), "Initial limits")
 
-    store.replace(organizationId, mapOf(AccessionState.Processing to 1))
+    val overrides = mapOf(AccessionState.Processing to 1, AccessionState.AwaitingCheckIn to 14)
+    store.replace(organizationId, overrides)
 
     assertEquals(
-        defaults + (AccessionState.Processing to 1),
+        defaults + overrides,
         store.fetch(organizationId),
         "After setting Processing",
     )
@@ -51,22 +54,33 @@ class AccessionStalledLimitStoreTest : DatabaseTest(), RunsAsDatabaseUser {
         store.fetch(organizationId),
         "After replacing Processing with Drying",
     )
-    assertTableEquals(
-        AccessionStalledLimitsRecord(dryingDays = 365, organizationId = organizationId)
-    )
+    assertTableEquals(AccessionStalledLimitsRecord(organizationId, AccessionState.Drying, 365))
+
+    store.replace(organizationId, emptyMap())
+
+    assertEquals(defaults, store.fetch(organizationId), "After clearing overrides")
+    assertTableEmpty(ACCESSION_STALLED_LIMITS)
   }
 
   @ParameterizedTest
   @ValueSource(ints = [0, 366])
-  fun `rejects limits outside the allowed range`(days: Int) {
-    assertThrows<IllegalArgumentException> {
-      store.replace(inserted.organizationId, mapOf(AccessionState.Processing to days))
+  fun `retains previous overrides after an invalid replacement`(days: Int) {
+    val organizationId = inserted.organizationId
+    store.replace(organizationId, mapOf(AccessionState.AwaitingProcessing to 4))
+    assertThrows<DataIntegrityViolationException> {
+      store.replace(
+          organizationId,
+          mapOf(AccessionState.Drying to 30, AccessionState.Processing to days),
+      )
     }
+    assertTableEquals(
+        AccessionStalledLimitsRecord(organizationId, AccessionState.AwaitingProcessing, 4)
+    )
   }
 
   @Test
   fun `rejects stages after processing and drying`() {
-    assertThrows<IllegalArgumentException> {
+    assertThrows<DataIntegrityViolationException> {
       store.replace(inserted.organizationId, mapOf(AccessionState.InStorage to 7))
     }
   }
