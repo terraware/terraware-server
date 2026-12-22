@@ -9,7 +9,6 @@ import com.terraformation.backend.db.tracking.RecordedPlantStatus
 import com.terraformation.backend.db.tracking.RecordedSpeciesCertainty
 import com.terraformation.backend.db.tracking.StratumId
 import com.terraformation.backend.db.tracking.SubstratumId
-import com.terraformation.backend.db.tracking.tables.pojos.RecordedPlantsRow
 import com.terraformation.backend.db.tracking.tables.records.ObservedStratumSpeciesTotalsRecord
 import com.terraformation.backend.db.tracking.tables.references.MONITORING_PLOTS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_PLOT_RESULTS
@@ -21,10 +20,11 @@ import com.terraformation.backend.db.tracking.tables.references.STRATUM_T0_TEMP_
 import com.terraformation.backend.mockUser
 import com.terraformation.backend.point
 import com.terraformation.backend.tracking.db.ObservationScenarioTest
-import com.terraformation.backend.tracking.db.completePlot
 import com.terraformation.backend.tracking.event.T0PlotDataAssignedEvent
 import com.terraformation.backend.tracking.event.T0StratumDataAssignedEvent
+import com.terraformation.backend.tracking.model.NewRecordedTreeModel
 import com.terraformation.backend.tracking.model.ObservationResultsModel
+import com.terraformation.backend.tracking.model.newRecordedPlant
 import com.terraformation.backend.util.nullSafeMapOf
 import com.terraformation.backend.util.toPlantsPerHectare
 import io.mockk.every
@@ -104,22 +104,25 @@ class ObservationStoreSurvivalRateCalculationTest : ObservationScenarioTest() {
     val speciesId = insertSpecies()
     val recordedPlants =
         listOf(
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Known,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Known,
                 gpsCoordinates = point(1),
                 speciesId = speciesId,
-                statusId = RecordedPlantStatus.Live,
+                status = RecordedPlantStatus.Live,
+                treeNumber = 1,
             ),
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Unknown,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Unknown,
                 gpsCoordinates = point(2),
-                statusId = RecordedPlantStatus.Dead,
+                status = RecordedPlantStatus.Dead,
+                treeNumber = 2,
             ),
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Other,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Other,
                 gpsCoordinates = point(3),
                 speciesName = "Who knows",
-                statusId = RecordedPlantStatus.Existing,
+                status = RecordedPlantStatus.Existing,
+                treeNumber = 3,
             ),
         )
     observationStore.completePlot(
@@ -169,11 +172,12 @@ class ObservationStoreSurvivalRateCalculationTest : ObservationScenarioTest() {
 
     val recordedPlants =
         listOf(
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Known,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Known,
                 gpsCoordinates = point(1),
                 speciesId = speciesId,
-                statusId = RecordedPlantStatus.Live,
+                status = RecordedPlantStatus.Live,
+                treeNumber = 1,
             ),
         )
 
@@ -211,22 +215,25 @@ class ObservationStoreSurvivalRateCalculationTest : ObservationScenarioTest() {
     insertPlotT0Density(plotDensity = BigDecimal.ZERO)
     val recordedPlants =
         listOf(
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Known,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Known,
                 gpsCoordinates = point(1),
                 speciesId = speciesId,
-                statusId = RecordedPlantStatus.Live,
+                status = RecordedPlantStatus.Live,
+                treeNumber = 1,
             ),
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Unknown,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Unknown,
                 gpsCoordinates = point(2),
-                statusId = RecordedPlantStatus.Dead,
+                status = RecordedPlantStatus.Dead,
+                treeNumber = 2,
             ),
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Other,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Other,
                 gpsCoordinates = point(3),
                 speciesName = "Who knows",
-                statusId = RecordedPlantStatus.Existing,
+                status = RecordedPlantStatus.Existing,
+                treeNumber = 3,
             ),
         )
     observationStore.completePlot(
@@ -285,11 +292,12 @@ class ObservationStoreSurvivalRateCalculationTest : ObservationScenarioTest() {
     insertPlotT0Density(plotDensity = BigDecimal.TEN.toPlantsPerHectare())
     val recordedPlants =
         listOf(
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Known,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Known,
                 gpsCoordinates = point(1),
                 speciesId = speciesId,
-                statusId = RecordedPlantStatus.Live,
+                status = RecordedPlantStatus.Live,
+                treeNumber = 1,
             ),
         )
     observationStore.completePlot(
@@ -329,16 +337,18 @@ class ObservationStoreSurvivalRateCalculationTest : ObservationScenarioTest() {
 
     val recordedPlants =
         listOf(
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Known,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Known,
                 gpsCoordinates = point(1),
                 speciesId = speciesId1,
-                statusId = RecordedPlantStatus.Live,
+                status = RecordedPlantStatus.Live,
+                treeNumber = 1,
             ),
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Unknown,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Unknown,
                 gpsCoordinates = point(2),
-                statusId = RecordedPlantStatus.Dead,
+                status = RecordedPlantStatus.Dead,
+                treeNumber = 2,
             ),
         )
     observationStore.completePlot(
@@ -394,25 +404,27 @@ class ObservationStoreSurvivalRateCalculationTest : ObservationScenarioTest() {
     )
 
     val plot1Plants =
-        createPlantsRows(
+        createPlants(
             mapOf(speciesId1 to 9, speciesId2 to 18, speciesId3 to 27),
             RecordedPlantStatus.Live,
         ) +
-            createPlantsRows(
+            createPlants(
                 mapOf(speciesId1 to 1, speciesId2 to 1, speciesId3 to 2),
                 RecordedPlantStatus.Dead,
             ) +
             listOf(
-                RecordedPlantsRow(
-                    certaintyId = RecordedSpeciesCertainty.Unknown,
+                newRecordedPlant(
+                    certainty = RecordedSpeciesCertainty.Unknown,
                     gpsCoordinates = point(100),
-                    statusId = RecordedPlantStatus.Dead,
+                    status = RecordedPlantStatus.Dead,
+                    treeNumber = 1,
                 ),
-                RecordedPlantsRow(
-                    certaintyId = RecordedSpeciesCertainty.Other,
+                newRecordedPlant(
+                    certainty = RecordedSpeciesCertainty.Other,
                     gpsCoordinates = point(101),
                     speciesName = "Who knows",
-                    statusId = RecordedPlantStatus.Existing,
+                    status = RecordedPlantStatus.Existing,
+                    treeNumber = 2,
                 ),
             )
     observationStore.completePlot(
@@ -421,7 +433,7 @@ class ObservationStoreSurvivalRateCalculationTest : ObservationScenarioTest() {
         emptySet(),
         "Notes1",
         observedTime,
-        plot1Plants,
+        plot1Plants.mapIndexed { index, plant -> plant.copy(treeNumber = index + 1) },
     )
     observationResultsRecalculator.recalculateAllSites()
 
@@ -453,20 +465,21 @@ class ObservationStoreSurvivalRateCalculationTest : ObservationScenarioTest() {
     )
 
     val plot2Plants =
-        createPlantsRows(
+        createPlants(
             mapOf(speciesId1 to 10, speciesId2 to 17, speciesId3 to 25),
             RecordedPlantStatus.Live,
         ) +
-            createPlantsRows(
+            createPlants(
                 mapOf(speciesId1 to 0, speciesId2 to 1, speciesId3 to 1),
                 RecordedPlantStatus.Dead,
             ) +
             listOf(
-                RecordedPlantsRow(
-                    certaintyId = RecordedSpeciesCertainty.Other,
+                newRecordedPlant(
+                    certainty = RecordedSpeciesCertainty.Other,
                     gpsCoordinates = point(102),
                     speciesName = "Who knows",
-                    statusId = RecordedPlantStatus.Existing,
+                    status = RecordedPlantStatus.Existing,
+                    treeNumber = 1,
                 )
             )
     observationStore.completePlot(
@@ -475,7 +488,7 @@ class ObservationStoreSurvivalRateCalculationTest : ObservationScenarioTest() {
         emptySet(),
         "Notes2",
         observedTime,
-        plot2Plants,
+        plot2Plants.mapIndexed { index, plant -> plant.copy(treeNumber = index + 1) },
     )
     observationResultsRecalculator.recalculateAllSites()
 
@@ -526,7 +539,7 @@ class ObservationStoreSurvivalRateCalculationTest : ObservationScenarioTest() {
         emptySet(),
         "Notes1",
         observedTime,
-        createPlantsRows(mapOf(speciesId to 40), RecordedPlantStatus.Live),
+        createPlants(mapOf(speciesId to 40), RecordedPlantStatus.Live),
     )
     observationResultsRecalculator.recalculateAllSites()
     observationStore.completePlot(
@@ -535,7 +548,7 @@ class ObservationStoreSurvivalRateCalculationTest : ObservationScenarioTest() {
         emptySet(),
         "Notes2",
         observedTime,
-        createPlantsRows(mapOf(speciesId to 30), RecordedPlantStatus.Live),
+        createPlants(mapOf(speciesId to 30), RecordedPlantStatus.Live),
     )
     observationResultsRecalculator.recalculateAllSites()
 
@@ -576,7 +589,7 @@ class ObservationStoreSurvivalRateCalculationTest : ObservationScenarioTest() {
         emptySet(),
         "Notes",
         observedTime,
-        createPlantsRows(
+        createPlants(
             mapOf(speciesWithT0 to 40, speciesWithoutT0 to 30),
             RecordedPlantStatus.Live,
         ),
@@ -638,7 +651,7 @@ class ObservationStoreSurvivalRateCalculationTest : ObservationScenarioTest() {
           emptySet(),
           "Notes",
           observedTime,
-          createPlantsRows(mapOf(speciesId to live), RecordedPlantStatus.Live),
+          createPlants(mapOf(speciesId to live), RecordedPlantStatus.Live),
       )
       observationResultsRecalculator.recalculateAllSites()
     }
@@ -700,7 +713,7 @@ class ObservationStoreSurvivalRateCalculationTest : ObservationScenarioTest() {
     every { user.canReadPlantingSite(plantingSiteId) } returns true
 
     val plot1Plants =
-        createPlantsRows(
+        createPlants(
             mapOf(speciesId1 to 10, speciesId2 to 15),
             RecordedPlantStatus.Live,
         )
@@ -731,7 +744,7 @@ class ObservationStoreSurvivalRateCalculationTest : ObservationScenarioTest() {
     )
 
     val plot2Plants =
-        createPlantsRows(mapOf(speciesId1 to 4, speciesId2 to 9), RecordedPlantStatus.Live)
+        createPlants(mapOf(speciesId1 to 4, speciesId2 to 9), RecordedPlantStatus.Live)
     observationStore.completePlot(
         observationId2,
         tempPlot2,
@@ -799,22 +812,25 @@ class ObservationStoreSurvivalRateCalculationTest : ObservationScenarioTest() {
 
     val plantsList =
         listOf(
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Known,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Known,
                 gpsCoordinates = point(1),
                 speciesId = speciesId,
-                statusId = RecordedPlantStatus.Live,
+                status = RecordedPlantStatus.Live,
+                treeNumber = 1,
             ),
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Unknown,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Unknown,
                 gpsCoordinates = point(2),
-                statusId = RecordedPlantStatus.Dead,
+                status = RecordedPlantStatus.Dead,
+                treeNumber = 2,
             ),
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Other,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Other,
                 gpsCoordinates = point(3),
                 speciesName = "Who knows",
-                statusId = RecordedPlantStatus.Existing,
+                status = RecordedPlantStatus.Existing,
+                treeNumber = 3,
             ),
         )
 
@@ -983,17 +999,19 @@ class ObservationStoreSurvivalRateCalculationTest : ObservationScenarioTest() {
         "Notes",
         observedTime,
         listOf(
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Known,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Known,
                 gpsCoordinates = point(1),
                 speciesId = species1,
-                statusId = RecordedPlantStatus.Dead,
+                status = RecordedPlantStatus.Dead,
+                treeNumber = 1,
             ),
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Known,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Known,
                 gpsCoordinates = point(1),
                 speciesId = species2,
-                statusId = RecordedPlantStatus.Dead,
+                status = RecordedPlantStatus.Dead,
+                treeNumber = 2,
             ),
         ),
     )
@@ -1018,11 +1036,12 @@ class ObservationStoreSurvivalRateCalculationTest : ObservationScenarioTest() {
         "Notes",
         observedTime.plusSeconds(10),
         listOf(
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Known,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Known,
                 gpsCoordinates = point(1),
                 speciesId = species1,
-                statusId = RecordedPlantStatus.Live,
+                status = RecordedPlantStatus.Live,
+                treeNumber = 1,
             )
         ),
     )
@@ -1054,11 +1073,12 @@ class ObservationStoreSurvivalRateCalculationTest : ObservationScenarioTest() {
         "Notes",
         observedTime,
         listOf(
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Known,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Known,
                 gpsCoordinates = point(1),
                 speciesId = species1,
-                statusId = RecordedPlantStatus.Live,
+                status = RecordedPlantStatus.Live,
+                treeNumber = 1,
             )
         ),
     )
@@ -1079,11 +1099,12 @@ class ObservationStoreSurvivalRateCalculationTest : ObservationScenarioTest() {
         "Notes",
         observedTime.plusSeconds(10),
         listOf(
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Known,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Known,
                 gpsCoordinates = point(1),
                 speciesId = species1,
-                statusId = RecordedPlantStatus.Live,
+                status = RecordedPlantStatus.Live,
+                treeNumber = 1,
             )
         ),
     )
@@ -2081,7 +2102,7 @@ class ObservationStoreSurvivalRateCalculationTest : ObservationScenarioTest() {
         emptySet(),
         "Notes",
         observedTime,
-        createPlantsRows(mapOf(speciesId to 8), RecordedPlantStatus.Live),
+        createPlants(mapOf(speciesId to 8), RecordedPlantStatus.Live),
     )
     observationResultsRecalculator.recalculateAllSites()
     observationStore.completePlot(
@@ -2090,7 +2111,7 @@ class ObservationStoreSurvivalRateCalculationTest : ObservationScenarioTest() {
         emptySet(),
         "Notes",
         observedTime,
-        createPlantsRows(mapOf(speciesId to 16), RecordedPlantStatus.Live),
+        createPlants(mapOf(speciesId to 16), RecordedPlantStatus.Live),
     )
     observationResultsRecalculator.recalculateAllSites()
 
@@ -2117,7 +2138,7 @@ class ObservationStoreSurvivalRateCalculationTest : ObservationScenarioTest() {
         emptySet(),
         "Notes",
         observedTime.plusSeconds(10),
-        createPlantsRows(mapOf(speciesId to 9), RecordedPlantStatus.Live),
+        createPlants(mapOf(speciesId to 9), RecordedPlantStatus.Live),
     )
     observationResultsRecalculator.recalculateAllSites()
 
@@ -2189,7 +2210,7 @@ class ObservationStoreSurvivalRateCalculationTest : ObservationScenarioTest() {
         emptySet(),
         "Notes",
         observedTime,
-        createPlantsRows(mapOf(speciesId to 8), RecordedPlantStatus.Live),
+        createPlants(mapOf(speciesId to 8), RecordedPlantStatus.Live),
     )
     observationResultsRecalculator.recalculateAllSites()
     observationStore.completePlot(
@@ -2198,7 +2219,7 @@ class ObservationStoreSurvivalRateCalculationTest : ObservationScenarioTest() {
         emptySet(),
         "Notes",
         observedTime,
-        createPlantsRows(mapOf(speciesId to 16), RecordedPlantStatus.Live),
+        createPlants(mapOf(speciesId to 16), RecordedPlantStatus.Live),
     )
     observationResultsRecalculator.recalculateAllSites()
 
@@ -2226,7 +2247,7 @@ class ObservationStoreSurvivalRateCalculationTest : ObservationScenarioTest() {
         emptySet(),
         "Notes",
         observedTime.plusSeconds(10),
-        createPlantsRows(mapOf(speciesId to 9), RecordedPlantStatus.Live),
+        createPlants(mapOf(speciesId to 9), RecordedPlantStatus.Live),
     )
     observationResultsRecalculator.recalculateAllSites()
 
@@ -2314,7 +2335,7 @@ class ObservationStoreSurvivalRateCalculationTest : ObservationScenarioTest() {
         emptySet(),
         "Notes",
         observedTime,
-        createPlantsRows(mapOf(speciesId to 10), RecordedPlantStatus.Live),
+        createPlants(mapOf(speciesId to 10), RecordedPlantStatus.Live),
     )
     observationResultsRecalculator.recalculateAllSites()
     observationStore.completePlot(
@@ -2323,7 +2344,7 @@ class ObservationStoreSurvivalRateCalculationTest : ObservationScenarioTest() {
         emptySet(),
         "Notes",
         observedTime,
-        createPlantsRows(mapOf(speciesId to 10), RecordedPlantStatus.Live),
+        createPlants(mapOf(speciesId to 10), RecordedPlantStatus.Live),
     )
     observationResultsRecalculator.recalculateAllSites()
 
@@ -2343,7 +2364,7 @@ class ObservationStoreSurvivalRateCalculationTest : ObservationScenarioTest() {
         emptySet(),
         "Notes",
         observedTime.plusSeconds(10),
-        createPlantsRows(mapOf(speciesId to 8), RecordedPlantStatus.Live),
+        createPlants(mapOf(speciesId to 8), RecordedPlantStatus.Live),
     )
     observationResultsRecalculator.recalculateAllSites()
 
@@ -2590,17 +2611,19 @@ class ObservationStoreSurvivalRateCalculationTest : ObservationScenarioTest() {
     }
   }
 
-  private fun createPlantsRows(
+  private fun createPlants(
       counts: Map<SpeciesId, Int>,
       status: RecordedPlantStatus,
-  ): List<RecordedPlantsRow> {
+  ): List<NewRecordedTreeModel> {
+    var treeNumber = 1
     return counts.flatMap { (speciesId, count) ->
       (1..count).map {
-        RecordedPlantsRow(
-            certaintyId = RecordedSpeciesCertainty.Known,
+        newRecordedPlant(
+            certainty = RecordedSpeciesCertainty.Known,
             gpsCoordinates = point(lastCoord++),
             speciesId = speciesId,
-            statusId = status,
+            status = status,
+            treeNumber = treeNumber++,
         )
       }
     }

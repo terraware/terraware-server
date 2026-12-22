@@ -3,12 +3,12 @@ package com.terraformation.backend.tracking.db.observationStore
 import com.terraformation.backend.db.tracking.ObservationType
 import com.terraformation.backend.db.tracking.RecordedPlantStatus
 import com.terraformation.backend.db.tracking.RecordedSpeciesCertainty
-import com.terraformation.backend.db.tracking.tables.pojos.RecordedPlantsRow
 import com.terraformation.backend.db.tracking.tables.records.ObservationDependentSubstrataRecord
 import com.terraformation.backend.mockUser
 import com.terraformation.backend.point
 import com.terraformation.backend.tracking.db.ObservationScenarioTest
-import com.terraformation.backend.tracking.db.completePlot
+import com.terraformation.backend.tracking.model.NewRecordedTreeModel
+import com.terraformation.backend.tracking.model.newRecordedPlant
 import java.time.Instant
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -16,18 +16,19 @@ import org.junit.jupiter.api.Test
 class ObservationStoreSubstratumDependenciesTest : ObservationScenarioTest() {
   override val user = mockUser()
 
-  private lateinit var recordedPlants: List<RecordedPlantsRow>
+  private lateinit var recordedPlants: List<NewRecordedTreeModel>
 
   @BeforeEach
   fun insertRecordedSpecies() {
     val speciesId = insertSpecies()
     recordedPlants =
         listOf(
-            RecordedPlantsRow(
-                certaintyId = RecordedSpeciesCertainty.Known,
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Known,
                 gpsCoordinates = point(1),
                 speciesId = speciesId,
-                statusId = RecordedPlantStatus.Live,
+                status = RecordedPlantStatus.Live,
+                treeNumber = 1,
             )
         )
   }
