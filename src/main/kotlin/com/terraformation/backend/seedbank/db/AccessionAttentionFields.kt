@@ -86,7 +86,9 @@ class AccessionAttentionFields(private val clock: Clock) {
         active(this)
             .and(
                 REMAINING_QUANTITY.isNull.or(
-                    REMAINING_UNITS_ID.ne(SeedQuantityUnits.Seeds).and(canEstimate.not())
+                    REMAINING_UNITS_ID.ne(SeedQuantityUnits.Seeds)
+                        .and(REMAINING_QUANTITY.ne(BigDecimal.ZERO))
+                        .and(canEstimate.not())
                 )
             )
       }

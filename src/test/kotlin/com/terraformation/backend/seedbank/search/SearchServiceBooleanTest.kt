@@ -119,6 +119,9 @@ internal class SearchServiceBooleanTest : SearchServiceTest() {
         )
     val unknownWeight = insertAccession(weight)
     val noQuantity = insertAccession()
+    insertAccession(
+        weight.copy(remainingGrams = BigDecimal.ZERO, remainingQuantity = BigDecimal.ZERO)
+    )
     insertAccession(weight.copy(subsetCount = 5, subsetWeightGrams = BigDecimal.ONE))
     insertAccession(
         AccessionsRow(
