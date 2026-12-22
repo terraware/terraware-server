@@ -38,7 +38,11 @@ class BiomassStoreUpdateRecordedTreeTest : BaseBiomassStoreTest() {
 
     val before = dslContext.fetchSingle(RECORDED_TREES)
 
-    store.updateRecordedTree(inserted.observationId, inserted.recordedTreeId) {
+    store.updateRecordedTree(
+        inserted.observationId,
+        inserted.monitoringPlotId,
+        inserted.recordedTreeId,
+    ) {
       it.copy(
           description = "New description",
           isDead = true,
@@ -93,7 +97,11 @@ class BiomassStoreUpdateRecordedTreeTest : BaseBiomassStoreTest() {
 
     val before = dslContext.fetchSingle(RECORDED_TREES)
 
-    store.updateRecordedTree(inserted.observationId, inserted.recordedTreeId) {
+    store.updateRecordedTree(
+        inserted.observationId,
+        inserted.monitoringPlotId,
+        inserted.recordedTreeId,
+    ) {
       it.copy(
           boleHeightM = BigDecimal(18),
           description = "New description",
@@ -156,7 +164,13 @@ class BiomassStoreUpdateRecordedTreeTest : BaseBiomassStoreTest() {
 
     val unmodifiedTable = dslContext.fetch(RECORDED_TREES)
 
-    store.updateRecordedTree(inserted.observationId, inserted.recordedTreeId) { it }
+    store.updateRecordedTree(
+        inserted.observationId,
+        inserted.monitoringPlotId,
+        inserted.recordedTreeId,
+    ) {
+      it
+    }
 
     assertTableEquals(unmodifiedTable)
 
@@ -170,7 +184,11 @@ class BiomassStoreUpdateRecordedTreeTest : BaseBiomassStoreTest() {
     insertRecordedTree(shrubDiameterCm = 1, treeGrowthForm = TreeGrowthForm.Shrub)
 
     assertThrows<IllegalArgumentException> {
-      store.updateRecordedTree(inserted.observationId, inserted.recordedTreeId) {
+      store.updateRecordedTree(
+          inserted.observationId,
+          inserted.monitoringPlotId,
+          inserted.recordedTreeId,
+      ) {
         it.copy(heightM = BigDecimal.ONE)
       }
     }
@@ -183,7 +201,11 @@ class BiomassStoreUpdateRecordedTreeTest : BaseBiomassStoreTest() {
     every { user.canUpdateObservation(inserted.observationId) } returns false
 
     assertThrows<AccessDeniedException> {
-      store.updateRecordedTree(inserted.observationId, inserted.recordedTreeId) {
+      store.updateRecordedTree(
+          inserted.observationId,
+          inserted.monitoringPlotId,
+          inserted.recordedTreeId,
+      ) {
         it.copy(description = "New description")
       }
     }

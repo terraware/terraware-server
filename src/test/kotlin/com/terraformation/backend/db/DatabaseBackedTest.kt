@@ -4060,8 +4060,8 @@ abstract class DatabaseBackedTest {
       observationId: ObservationId = inserted.observationId,
       speciesId: SpeciesId? = null,
       scientificName: String? = null,
-      isInvasive: Boolean = false,
-      isThreatened: Boolean = false,
+      isInvasive: Boolean? = false,
+      isThreatened: Boolean? = false,
   ): BiomassSpeciesId {
     val row =
         ObservationBiomassSpeciesRow(
@@ -4865,7 +4865,7 @@ abstract class DatabaseBackedTest {
       biomassSpeciesId: BiomassSpeciesId? = inserted.biomassSpeciesId,
       treeNumber: Int? = null,
       stemNumber: Int? = null,
-      treeGrowthForm: TreeGrowthForm = TreeGrowthForm.Tree,
+      treeGrowthForm: TreeGrowthForm? = TreeGrowthForm.Tree,
       isDead: Boolean = false,
       boleHeightM: BigDecimal? = null,
       diameterAtBreastHeightCm: BigDecimal? = null,
@@ -4875,6 +4875,7 @@ abstract class DatabaseBackedTest {
       treeCrownDiameterCm: Int? = null,
       plantOrigin: PlantOrigin? = null,
       description: String? = null,
+      gpsCoordinates: Point? = null,
   ): RecordedTreeId {
     val effectiveTreeNumber = treeNumber ?: nextTreeNumber.getOrDefault(observationId, 1)
     val effectiveStemNumber =
@@ -4885,6 +4886,7 @@ abstract class DatabaseBackedTest {
             boleHeightM = boleHeightM,
             description = description,
             diameterAtBreastHeightCm = diameterAtBreastHeightCm,
+            gpsCoordinates = gpsCoordinates,
             heightM = heightM,
             isDead = isDead,
             monitoringPlotId = monitoringPlotId,

@@ -15,6 +15,9 @@ import org.jooq.impl.DSL
 internal fun Observations.hasModule(module: ObservationModule): Condition =
     OBSERVATION_TYPE_ID.`in`(module.types)
 
+internal fun Field<ObservationId?>.hasModule(module: ObservationModule): Condition =
+    `in`(DSL.select(OBSERVATIONS.ID).from(OBSERVATIONS).where(OBSERVATIONS.hasModule(module)))
+
 internal fun Observations.isEligibleFor(calculation: ObservationCalculation): Condition =
     OBSERVATION_TYPE_ID.`in`(calculation.types)
 

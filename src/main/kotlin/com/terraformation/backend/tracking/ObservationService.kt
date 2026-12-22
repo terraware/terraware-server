@@ -1280,7 +1280,7 @@ class ObservationService(
       observationId: ObservationId,
       monitoringPlotId: MonitoringPlotId,
       includesQuantityUpdates: Boolean = false,
-      func: () -> T,
+      func: (ObservationType) -> T,
   ): T {
     requirePermissions {
       if (includesQuantityUpdates) {
@@ -1300,7 +1300,7 @@ class ObservationService(
       throw PlotNotCompletedException(monitoringPlotId)
     }
 
-    return entityLocker.withLockedObservation(observationId) { _ -> func() }
+    return entityLocker.withLockedObservation(observationId) { func(it.observationType) }
   }
 
   fun deleteObservation(observationId: ObservationId) {

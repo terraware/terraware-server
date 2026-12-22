@@ -10,7 +10,11 @@ import com.terraformation.backend.search.SearchTable
 import com.terraformation.backend.search.SublistField
 import com.terraformation.backend.search.field.SearchField
 import com.terraformation.backend.search.field.column
+import com.terraformation.backend.tracking.db.hasModule
+import com.terraformation.backend.tracking.model.ObservationModule
+import org.jooq.Condition
 import org.jooq.Record
+import org.jooq.Table
 import org.jooq.TableField
 import org.jooq.impl.DSL
 import org.jooq.impl.SQLDataType
@@ -77,4 +81,9 @@ class ObservationBiomassSpeciesTable(private val tables: SearchTables) : SearchT
 
   override val visibilitySublistName: String
     get() = "observation"
+
+  override fun conditionForVisibility(table: Table<*>): Condition =
+      table
+          .column(OBSERVATION_BIOMASS_SPECIES.OBSERVATION_ID)
+          .hasModule(ObservationModule.TreeMeasurements)
 }
