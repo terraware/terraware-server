@@ -23,7 +23,6 @@ import com.terraformation.backend.db.tracking.StratumId
 import com.terraformation.backend.db.tracking.tables.daos.MonitoringPlotsDao
 import com.terraformation.backend.db.tracking.tables.daos.ObservationMediaFilesDao
 import com.terraformation.backend.db.tracking.tables.pojos.ObservationMediaFilesRow
-import com.terraformation.backend.db.tracking.tables.pojos.RecordedPlantsRow
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATIONS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_MEDIA_FILES
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_PLOTS
@@ -84,6 +83,7 @@ import com.terraformation.backend.tracking.model.ExistingObservationModel
 import com.terraformation.backend.tracking.model.MONITORING_PLOT_SIZE_INT
 import com.terraformation.backend.tracking.model.NewBiomassDetailsModel
 import com.terraformation.backend.tracking.model.NewObservationModel
+import com.terraformation.backend.tracking.model.NewRecordedTreeModel
 import com.terraformation.backend.tracking.model.NotificationCriteria
 import com.terraformation.backend.tracking.model.ObservationModule
 import com.terraformation.backend.tracking.model.PlantingSiteDepth
@@ -1139,7 +1139,7 @@ class ObservationService(
       conditions: Set<ObservableCondition>,
       notes: String?,
       observedTime: Instant,
-      plants: Collection<RecordedPlantsRow>? = null,
+      plants: Collection<NewRecordedTreeModel>? = null,
   ) {
     requirePermissions { updateObservation(observationId) }
 
@@ -1191,7 +1191,7 @@ class ObservationService(
       observedTime: Instant,
       observationType: ObservationType,
       plantingSiteId: PlantingSiteId,
-      plants: Collection<RecordedPlantsRow> = emptySet(),
+      plants: Collection<NewRecordedTreeModel> = emptySet(),
       swCorner: Point,
   ): Pair<ObservationId, MonitoringPlotId> {
     requirePermissions { scheduleAdHocObservation(plantingSiteId) }
@@ -1253,7 +1253,7 @@ class ObservationService(
   private fun validateObservationData(
       modules: Set<ObservationModule>,
       biomassDetails: NewBiomassDetailsModel?,
-      plants: Collection<RecordedPlantsRow>?,
+      plants: Collection<NewRecordedTreeModel>?,
   ) {
     if (!plants.isNullOrEmpty() && !modules.usesRecordedPlants) {
       throw IllegalArgumentException("Only Monitoring observations may contain recorded plants")

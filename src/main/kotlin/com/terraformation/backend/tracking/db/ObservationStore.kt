@@ -31,7 +31,6 @@ import com.terraformation.backend.db.tracking.tables.pojos.ObservationPlotsRow
 import com.terraformation.backend.db.tracking.tables.pojos.ObservationRequestedSubstrataRow
 import com.terraformation.backend.db.tracking.tables.pojos.ObservationsRow
 import com.terraformation.backend.db.tracking.tables.pojos.PlantingSitesRow
-import com.terraformation.backend.db.tracking.tables.pojos.RecordedPlantsRow
 import com.terraformation.backend.db.tracking.tables.records.ObservationPlotConditionsRecord
 import com.terraformation.backend.db.tracking.tables.records.ObservedPlotSpeciesTotalsRecord
 import com.terraformation.backend.db.tracking.tables.records.RecordedPlantsRecord
@@ -67,6 +66,7 @@ import com.terraformation.backend.tracking.model.EditableObservationPlotDetailsM
 import com.terraformation.backend.tracking.model.ExistingObservationModel
 import com.terraformation.backend.tracking.model.NewObservationModel
 import com.terraformation.backend.tracking.model.NewObservedPlotCoordinatesModel
+import com.terraformation.backend.tracking.model.NewRecordedTreeModel
 import com.terraformation.backend.tracking.model.ObservationCalculation
 import com.terraformation.backend.tracking.model.ObservationModel
 import com.terraformation.backend.tracking.model.ObservationModule
@@ -622,7 +622,7 @@ class ObservationStore(
       conditions: Set<ObservableCondition>,
       notes: String?,
       observedTime: Instant,
-      plants: Collection<RecordedPlantsRow>,
+      plants: Collection<NewRecordedTreeModel>,
   ) {
     requirePermissions { updateObservation(observationId) }
 
@@ -692,28 +692,20 @@ class ObservationStore(
           conditions.map { ObservationPlotConditionsRow(observationId, monitoringPlotId, it) }
       )
 
-      val plantsRecords = plants.map { plantsRow ->
+      val plantRecords = plants.map { plant ->
+        val species = RecordedSpeciesKey.forPlant(plant.speciesId, plant.speciesName)
         RecordedPlantsRecord(
-            certaintyId = plantsRow.certaintyId,
-            gpsCoordinates = plantsRow.gpsCoordinates,
+            certaintyId = species.certainty,
+            gpsCoordinates = plant.gpsCoordinates,
             monitoringPlotId = monitoringPlotId,
             observationId = observationId,
-            speciesId = plantsRow.speciesId,
-            speciesName = plantsRow.speciesName,
-            statusId = plantsRow.statusId,
+            speciesId = species.id,
+            speciesName = species.name,
+            statusId = plant.validatedPlantStatus(),
         )
       }
 
-      dslContext.batchInsert(plantsRecords).execute()
-
-      val plantCountsBySpecies: Map<RecordedSpeciesKey, Map<RecordedPlantStatus, Int>> =
-          plants
-              .groupBy { RecordedSpeciesKey(it.certaintyId!!, it.speciesId, it.speciesName) }
-              .mapValues { (_, rowsForSpecies) ->
-                rowsForSpecies
-                    .groupBy { it.statusId!! }
-                    .mapValues { (_, rowsForStatus) -> rowsForStatus.size }
-              }
+      dslContext.batchInsert(plantRecords).execute()
 
       observationPlotsDao.update(
           observationPlotsRow.copy(
@@ -730,6 +722,13 @@ class ObservationStore(
       }
 
       if (usesRecordedPlants) {
+        val plantCountsBySpecies =
+            plantRecords
+                .groupBy { plant ->
+                  RecordedSpeciesKey(plant.certaintyId!!, plant.speciesId, plant.speciesName)
+                }
+                .mapValues { (_, records) -> records.groupingBy { it.statusId!! }.eachCount() }
+
         updateSpeciesTotals(
             observationId,
             plantingSite,

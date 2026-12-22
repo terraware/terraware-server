@@ -21,6 +21,7 @@ import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_BIOM
 import com.terraformation.backend.db.tracking.tables.references.PLANTING_SITE_HISTORIES
 import com.terraformation.backend.db.tracking.tables.references.RECORDED_TREES
 import com.terraformation.backend.point
+import com.terraformation.backend.tracking.db.completePlot
 import java.math.BigDecimal
 import org.jooq.impl.DSL
 

@@ -52,7 +52,6 @@ import com.terraformation.backend.db.tracking.tables.pojos.MonitoringPlotsRow
 import com.terraformation.backend.db.tracking.tables.pojos.ObservationPlotsRow
 import com.terraformation.backend.db.tracking.tables.pojos.ObservationsRow
 import com.terraformation.backend.db.tracking.tables.pojos.ObservedPlotSpeciesTotalsRow
-import com.terraformation.backend.db.tracking.tables.pojos.RecordedPlantsRow
 import com.terraformation.backend.db.tracking.tables.records.MonitoringPlotsRecord
 import com.terraformation.backend.db.tracking.tables.records.ObservationBiomassDetailsRecord
 import com.terraformation.backend.db.tracking.tables.records.ObservationMediaFilesRecord
@@ -62,6 +61,7 @@ import com.terraformation.backend.db.tracking.tables.records.ObservationSiteResu
 import com.terraformation.backend.db.tracking.tables.records.ObservationStratumResultsRecord
 import com.terraformation.backend.db.tracking.tables.records.ObservationsRecord
 import com.terraformation.backend.db.tracking.tables.records.ObservedSiteSpeciesTotalsRecord
+import com.terraformation.backend.db.tracking.tables.records.RecordedPlantsRecord
 import com.terraformation.backend.db.tracking.tables.references.MONITORING_PLOTS
 import com.terraformation.backend.db.tracking.tables.references.MONITORING_PLOT_HISTORIES
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATIONS
@@ -157,6 +157,7 @@ import com.terraformation.backend.tracking.model.PlantingSiteDepth
 import com.terraformation.backend.tracking.model.ReplacementDuration
 import com.terraformation.backend.tracking.model.ReplacementPreview
 import com.terraformation.backend.tracking.model.ReplacementResult
+import com.terraformation.backend.tracking.model.newRecordedPlant
 import com.terraformation.backend.util.GeometrySimplifier
 import com.terraformation.backend.util.Turtle
 import io.mockk.confirmVerified
@@ -3919,10 +3920,12 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
             observedTime = clock.instant,
             plants =
                 listOf(
-                    RecordedPlantsRow(
-                        certaintyId = Other,
+                    newRecordedPlant(
+                        certainty = Other,
+                        gpsCoordinates = point(1),
                         speciesName = "Other",
-                        statusId = RecordedPlantStatus.Live,
+                        status = RecordedPlantStatus.Live,
+                        treeNumber = 1,
                     )
                 ),
         )
@@ -4027,11 +4030,12 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
       val speciesId = insertSpecies()
       val plants =
           listOf(
-              RecordedPlantsRow(
-                  certaintyId = Known,
+              newRecordedPlant(
+                  certainty = Known,
                   gpsCoordinates = point(1),
                   speciesId = speciesId,
-                  statusId = RecordedPlantStatus.Live,
+                  status = RecordedPlantStatus.Live,
+                  treeNumber = 1,
               )
           )
 
@@ -4044,16 +4048,15 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
           plants = plants,
       )
 
-      assertEquals(
-          plants
-              .single()
-              .copy(
-                  id = null,
-                  monitoringPlotId = plotIds.single(),
-                  observationId = observationId,
-              ),
-          recordedPlantsDao.findAll().single().copy(id = null),
-          "Recorded plants",
+      assertTableEquals(
+          RecordedPlantsRecord(
+              certaintyId = Known,
+              gpsCoordinates = point(1),
+              monitoringPlotId = plotIds.single(),
+              observationId = observationId,
+              speciesId = speciesId,
+              statusId = RecordedPlantStatus.Live,
+          ),
       )
       assertTableEmpty(OBSERVATION_BIOMASS_DETAILS)
     }
@@ -4068,11 +4071,12 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
       val monitoringPlotId = monitoringPlotIds.single()
       val plants =
           listOf(
-              RecordedPlantsRow(
-                  certaintyId = Other,
+              newRecordedPlant(
+                  certainty = Other,
                   gpsCoordinates = point(1),
                   speciesName = "Other",
-                  statusId = RecordedPlantStatus.Live,
+                  status = RecordedPlantStatus.Live,
+                  treeNumber = 1,
               )
           )
 
@@ -4163,11 +4167,12 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
             observedTime = clock.instant(),
             plants =
                 listOf(
-                    RecordedPlantsRow(
-                        certaintyId = Other,
+                    newRecordedPlant(
+                        certainty = Other,
                         gpsCoordinates = point(1),
                         speciesName = "Other",
-                        statusId = RecordedPlantStatus.Live,
+                        status = RecordedPlantStatus.Live,
+                        treeNumber = 1,
                     )
                 ),
         )
@@ -4195,11 +4200,12 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
             observedTime = clock.instant(),
             plants =
                 listOf(
-                    RecordedPlantsRow(
-                        certaintyId = Other,
+                    newRecordedPlant(
+                        certainty = Other,
                         gpsCoordinates = point(1),
                         speciesName = "Other",
-                        statusId = RecordedPlantStatus.Live,
+                        status = RecordedPlantStatus.Live,
+                        treeNumber = 1,
                     )
                 ),
         )
@@ -4353,52 +4359,60 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
       val date = LocalDate.ofInstant(observedTime, TimeZones.UTC)
       val recordedPlants =
           listOf(
-              RecordedPlantsRow(
-                  certaintyId = Known,
+              newRecordedPlant(
+                  certainty = Known,
                   gpsCoordinates = point(1),
                   speciesId = speciesId1,
-                  statusId = RecordedPlantStatus.Live,
+                  status = RecordedPlantStatus.Live,
+                  treeNumber = 1,
               ),
-              RecordedPlantsRow(
-                  certaintyId = Known,
+              newRecordedPlant(
+                  certainty = Known,
                   gpsCoordinates = point(1),
                   speciesId = speciesId1,
-                  statusId = RecordedPlantStatus.Live,
+                  status = RecordedPlantStatus.Live,
+                  treeNumber = 2,
               ),
-              RecordedPlantsRow(
-                  certaintyId = Known,
+              newRecordedPlant(
+                  certainty = Known,
                   gpsCoordinates = point(1),
                   speciesId = speciesId1,
-                  statusId = RecordedPlantStatus.Dead,
+                  status = RecordedPlantStatus.Dead,
+                  treeNumber = 3,
               ),
-              RecordedPlantsRow(
-                  certaintyId = Known,
+              newRecordedPlant(
+                  certainty = Known,
                   gpsCoordinates = point(1),
                   speciesId = speciesId1,
-                  statusId = RecordedPlantStatus.Existing,
+                  status = RecordedPlantStatus.Existing,
+                  treeNumber = 4,
               ),
-              RecordedPlantsRow(
-                  certaintyId = Known,
+              newRecordedPlant(
+                  certainty = Known,
                   gpsCoordinates = point(1),
                   speciesId = speciesId2,
-                  statusId = RecordedPlantStatus.Existing,
+                  status = RecordedPlantStatus.Existing,
+                  treeNumber = 5,
               ),
-              RecordedPlantsRow(
-                  certaintyId = Other,
+              newRecordedPlant(
+                  certainty = Other,
                   gpsCoordinates = point(1),
                   speciesName = "Other 1",
-                  statusId = RecordedPlantStatus.Existing,
+                  status = RecordedPlantStatus.Existing,
+                  treeNumber = 6,
               ),
-              RecordedPlantsRow(
-                  certaintyId = Other,
+              newRecordedPlant(
+                  certainty = Other,
                   gpsCoordinates = point(1),
                   speciesName = "Other 2",
-                  statusId = RecordedPlantStatus.Dead,
+                  status = RecordedPlantStatus.Dead,
+                  treeNumber = 7,
               ),
-              RecordedPlantsRow(
-                  certaintyId = Unknown,
+              newRecordedPlant(
+                  certainty = Unknown,
                   gpsCoordinates = point(1),
-                  statusId = RecordedPlantStatus.Live,
+                  status = RecordedPlantStatus.Live,
+                  treeNumber = 8,
               ),
           )
 
@@ -4749,11 +4763,12 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
             plantingSiteId = plantingSiteId,
             plants =
                 setOf(
-                    RecordedPlantsRow(
-                        certaintyId = Other,
+                    newRecordedPlant(
+                        certainty = Other,
                         gpsCoordinates = point(1),
                         speciesName = "Other 1",
-                        statusId = RecordedPlantStatus.Existing,
+                        status = RecordedPlantStatus.Existing,
+                        treeNumber = 1,
                     ),
                 ),
             swCorner = point(1),
