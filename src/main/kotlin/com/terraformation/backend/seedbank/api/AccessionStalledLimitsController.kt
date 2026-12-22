@@ -18,10 +18,6 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
-import tools.jackson.core.JsonParser
-import tools.jackson.databind.DeserializationContext
-import tools.jackson.databind.ValueDeserializer
-import tools.jackson.databind.annotation.JsonDeserialize
 
 @SeedBankAppEndpoint
 @RequestMapping("/api/v1/seedbank/stalledLimits")
@@ -69,17 +65,13 @@ data class GetAccessionStalledLimitsResponsePayload(
 
 @Schema(description = "Stage limits in days. Omitted or null limits reset to their defaults.")
 data class UpdateAccessionStalledLimitsRequestPayload(
-    @Schema(minimum = "1", maximum = "365")
-    @JsonDeserialize(using = StalledLimitDaysDeserializer::class)
+    @Schema(minimum = "1", maximum = "365") //
     val awaitingCheckInDays: Int? = null,
-    @Schema(minimum = "1", maximum = "365")
-    @JsonDeserialize(using = StalledLimitDaysDeserializer::class)
+    @Schema(minimum = "1", maximum = "365") //
     val awaitingProcessingDays: Int? = null,
-    @Schema(minimum = "1", maximum = "365")
-    @JsonDeserialize(using = StalledLimitDaysDeserializer::class)
+    @Schema(minimum = "1", maximum = "365") //
     val dryingDays: Int? = null,
-    @Schema(minimum = "1", maximum = "365")
-    @JsonDeserialize(using = StalledLimitDaysDeserializer::class)
+    @Schema(minimum = "1", maximum = "365") //
     val processingDays: Int? = null,
 ) {
   fun toOverrides(): Map<AccessionState, Int> =
@@ -90,13 +82,4 @@ data class UpdateAccessionStalledLimitsRequestPayload(
               processingDays?.let { AccessionState.Processing to it },
           )
           .toMap()
-}
-
-class StalledLimitDaysDeserializer : ValueDeserializer<Int>() {
-  override fun deserialize(parser: JsonParser, ctxt: DeserializationContext): Int {
-    if (!parser.isExpectedNumberIntToken) {
-      return ctxt.reportInputMismatch(this, "A stalled limit must be a whole number of days")
-    }
-    return parser.intValue
-  }
 }
