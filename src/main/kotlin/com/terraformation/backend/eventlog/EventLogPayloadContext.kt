@@ -8,8 +8,8 @@ import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_BIOM
 import com.terraformation.backend.eventlog.api.EventSubjectPayload
 import com.terraformation.backend.eventlog.model.EventLogEntry
 import com.terraformation.backend.i18n.Messages
-import com.terraformation.backend.tracking.db.ObservationStore
 import com.terraformation.backend.tracking.event.BiomassSpeciesCreatedEvent
+import com.terraformation.backend.tracking.model.RecordedSpeciesKey
 import kotlin.reflect.KClass
 import org.jooq.DSLContext
 import org.jooq.impl.DSL
@@ -29,7 +29,7 @@ class EventLogPayloadContext(
   private val eventsByClass = entries.map { it.event }.groupBy { it::class }
 
   private val biomassSpeciesNames = mutableMapOf<BiomassSpeciesId, BiomassSpecies>()
-  private val speciesNames = mutableMapOf<ObservationStore.RecordedSpeciesKey, String>()
+  private val speciesNames = mutableMapOf<RecordedSpeciesKey, String>()
   private val speciesScientificNames = mutableMapOf<SpeciesId, String>()
 
   /**
@@ -73,7 +73,7 @@ class EventLogPayloadContext(
       speciesId: SpeciesId?,
       speciesName: String?,
   ): String {
-    val speciesKey = ObservationStore.RecordedSpeciesKey(certainty, speciesId, speciesName)
+    val speciesKey = RecordedSpeciesKey(certainty, speciesId, speciesName)
     return speciesNames.getOrPut(speciesKey) {
       when (certainty) {
         RecordedSpeciesCertainty.Known ->
