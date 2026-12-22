@@ -45,6 +45,7 @@ import com.terraformation.backend.file.api.GetMuxStreamResponsePayload
 import com.terraformation.backend.file.model.FileMetadata
 import com.terraformation.backend.i18n.Messages
 import com.terraformation.backend.tracking.ObservationService
+import com.terraformation.backend.tracking.api.RecordedPlantPayload.Companion.createPoint
 import com.terraformation.backend.tracking.db.BiomassStore
 import com.terraformation.backend.tracking.db.ObservationPlotStore
 import com.terraformation.backend.tracking.db.ObservationResultsStoreV2
@@ -57,6 +58,7 @@ import com.terraformation.backend.tracking.model.ExistingObservationModel
 import com.terraformation.backend.tracking.model.ExistingPlantingSiteModel
 import com.terraformation.backend.tracking.model.NewObservationModel
 import com.terraformation.backend.tracking.model.NewObservedPlotCoordinatesModel
+import com.terraformation.backend.tracking.model.NewRecordedTreeModel
 import com.terraformation.backend.tracking.model.ObservationPlotCounts
 import com.terraformation.backend.tracking.model.ObservationResultsDepth
 import com.terraformation.backend.tracking.model.ObservedPlotCoordinatesModel
@@ -65,6 +67,7 @@ import com.terraformation.backend.tracking.model.RecordedPlantModel
 import com.terraformation.backend.tracking.model.ReplacementDuration
 import com.terraformation.backend.tracking.model.ReplacementPreview
 import com.terraformation.backend.tracking.model.ReplacementResult
+import com.terraformation.backend.tracking.model.newRecordedPlant
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.media.ArraySchema
@@ -111,8 +114,6 @@ class ObservationsController(
     private val observationResultsStoreV2: ObservationResultsStoreV2,
     private val plantingSiteStore: PlantingSiteStore,
 ) {
-  private val geometryFactory = GeometryFactory(PrecisionModel(), SRID.LONG_LAT)
-
   @GetMapping
   @Operation(summary = "Gets a list of observations of planting sites.")
   fun listObservations(
@@ -839,21 +840,6 @@ class ObservationsController(
     return SimpleSuccessResponsePayload()
   }
 
-  private fun createPoint(point: Point, lngFirst: Boolean): Point {
-    val (lng, lat) =
-        if (lngFirst) {
-          point.x to point.y
-        } else {
-          point.y to point.x
-        }
-
-    if (lat < -90 || lat > 90 || lng < -180 || lng > 180) {
-      throw IllegalArgumentException("Invalid coordinate ($lng, $lat)")
-    }
-
-    return geometryFactory.createPoint(Coordinate(lng, lat))
-  }
-
   private fun plantPayloadToRow(
       payload: RecordedPlantPayload,
       lngFirst: Boolean,
@@ -1038,6 +1024,38 @@ data class RecordedPlantPayload(
       speciesName = model.speciesName,
       status = model.status,
   )
+
+  companion object {
+    private val geometryFactory = GeometryFactory(PrecisionModel(), SRID.LONG_LAT)
+
+    internal fun createPoint(point: Point, lngFirst: Boolean): Point {
+      val (lng, lat) =
+          if (lngFirst) {
+            point.x to point.y
+          } else {
+            point.y to point.x
+          }
+
+      if (lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+        throw IllegalArgumentException("Invalid coordinate ($lng, $lat)")
+      }
+
+      return geometryFactory.createPoint(Coordinate(lng, lat))
+    }
+
+    internal fun List<RecordedPlantPayload>.toTreeModels(
+        lngFirst: Boolean
+    ): List<NewRecordedTreeModel> = mapIndexed { index, plant ->
+      newRecordedPlant(
+          certainty = plant.certainty,
+          gpsCoordinates = createPoint(plant.gpsCoordinates, lngFirst),
+          speciesId = plant.speciesId,
+          speciesName = plant.speciesName,
+          status = plant.status,
+          treeNumber = index + 1,
+      )
+    }
+  }
 }
 
 data class ObservationMonitoringPlotCoordinatesPayload(

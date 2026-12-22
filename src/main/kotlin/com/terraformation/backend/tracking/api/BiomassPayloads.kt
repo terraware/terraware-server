@@ -176,7 +176,7 @@ data class ExistingTreePayload(
       speciesName = model.speciesName,
       stemNumber = model.stemNumber,
       treeCrownDiameter = model.treeCrownDiameterCm,
-      treeGrowthForm = model.treeGrowthForm,
+      treeGrowthForm = model.treeGrowthForm!!,
       treeNumber = model.treeNumber,
   )
 
