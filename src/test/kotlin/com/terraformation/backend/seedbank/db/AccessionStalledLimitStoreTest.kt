@@ -12,8 +12,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.params.ParameterizedTest
-import org.junit.jupiter.params.provider.ValueSource
-import org.springframework.dao.DataIntegrityViolationException
+import org.junit.jupiter.params.provider.CsvSource
 
 class AccessionStalledLimitStoreTest : DatabaseTest(), RunsAsDatabaseUser {
   override lateinit var user: TerrawareUser
@@ -63,25 +62,18 @@ class AccessionStalledLimitStoreTest : DatabaseTest(), RunsAsDatabaseUser {
   }
 
   @ParameterizedTest
-  @ValueSource(ints = [0, 366])
-  fun `retains previous overrides after an invalid replacement`(days: Int) {
+  @CsvSource("Processing,0", "Processing,366", "InStorage,7")
+  fun `rejects invalid limits without changing existing overrides`(
+      stage: AccessionState,
+      days: Int,
+  ) {
     val organizationId = inserted.organizationId
     store.replace(organizationId, mapOf(AccessionState.AwaitingProcessing to 4))
-    assertThrows<DataIntegrityViolationException> {
-      store.replace(
-          organizationId,
-          mapOf(AccessionState.Drying to 30, AccessionState.Processing to days),
-      )
+    assertThrows<IllegalArgumentException> {
+      store.replace(organizationId, mapOf(AccessionState.Drying to 30, stage to days))
     }
     assertTableEquals(
         AccessionStalledLimitsRecord(organizationId, AccessionState.AwaitingProcessing, 4)
     )
-  }
-
-  @Test
-  fun `rejects stages after processing and drying`() {
-    assertThrows<DataIntegrityViolationException> {
-      store.replace(inserted.organizationId, mapOf(AccessionState.InStorage to 7))
-    }
   }
 }
