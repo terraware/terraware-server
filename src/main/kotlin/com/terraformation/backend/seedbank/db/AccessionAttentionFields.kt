@@ -114,10 +114,5 @@ class AccessionAttentionFields(private val clock: Clock) {
       )
 
   private fun localDate(instant: Field<Instant?>, timeZone: Field<String?>): Field<LocalDate?> =
-      DSL.field(
-          "cast((cast({0} as timestamptz) at time zone {1}) as date)",
-          SQLDataType.LOCALDATE,
-          instant,
-          timeZone,
-      )
+      DSL.field("({0} AT TIME ZONE {1})::date", SQLDataType.LOCALDATE, instant, timeZone)
 }

@@ -12,6 +12,9 @@ import com.terraformation.backend.db.seedbank.AccessionState
 import com.terraformation.backend.seedbank.db.AccessionStalledLimitStore
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.media.Schema
+import jakarta.validation.Valid
+import jakarta.validation.constraints.Max
+import jakarta.validation.constraints.Min
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
@@ -40,7 +43,7 @@ class AccessionStalledLimitsController(private val store: AccessionStalledLimitS
   @ApiResponse404(description = "The organization doesn't exist or isn't accessible.")
   fun updateAccessionStalledLimits(
       @RequestParam organizationId: OrganizationId,
-      @RequestBody payload: UpdateAccessionStalledLimitsRequestPayload,
+      @Valid @RequestBody payload: UpdateAccessionStalledLimitsRequestPayload,
   ): SimpleSuccessResponsePayload {
     store.replace(organizationId, payload.toOverrides())
     return SimpleSuccessResponsePayload()
@@ -65,13 +68,17 @@ data class GetAccessionStalledLimitsResponsePayload(
 
 @Schema(description = "Stage limits in days. Omitted or null limits reset to their defaults.")
 data class UpdateAccessionStalledLimitsRequestPayload(
-    @Schema(minimum = "1", maximum = "365") //
+    @field:Min(1)
+    @field:Max(365) //
     val awaitingCheckInDays: Int? = null,
-    @Schema(minimum = "1", maximum = "365") //
+    @field:Min(1)
+    @field:Max(365) //
     val awaitingProcessingDays: Int? = null,
-    @Schema(minimum = "1", maximum = "365") //
+    @field:Min(1)
+    @field:Max(365) //
     val dryingDays: Int? = null,
-    @Schema(minimum = "1", maximum = "365") //
+    @field:Min(1)
+    @field:Max(365) //
     val processingDays: Int? = null,
 ) {
   fun toOverrides(): Map<AccessionState, Int> =

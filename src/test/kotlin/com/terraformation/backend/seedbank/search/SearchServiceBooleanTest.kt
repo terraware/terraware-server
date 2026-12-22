@@ -67,8 +67,9 @@ internal class SearchServiceBooleanTest : SearchServiceTest() {
     with(ACCESSION_STALLED_LIMITS) {
       dslContext
           .insertInto(this)
+          .set(ACCESSION_STATE_ID, AccessionState.Processing)
+          .set(DAYS, 4)
           .set(ORGANIZATION_ID, organizationId)
-          .set(PROCESSING_DAYS, 4)
           .execute()
     }
 
