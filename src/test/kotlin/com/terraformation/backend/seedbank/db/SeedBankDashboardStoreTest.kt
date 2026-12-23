@@ -26,7 +26,7 @@ class SeedBankDashboardStoreTest : DatabaseTest(), RunsAsDatabaseUser {
   fun setUp() {
     insertOrganization()
     insertOrganizationUser(role = Role.Admin)
-    insertFacility()
+    insertFacility(timeZone = ZoneId.of("America/Los_Angeles"))
     clock.instant = Instant.parse("2026-12-22T12:00:00Z")
   }
 
@@ -135,6 +135,12 @@ class SeedBankDashboardStoreTest : DatabaseTest(), RunsAsDatabaseUser {
         )
 
     assertEquals(expected, store.fetchSummary(scope))
+    clock.instant = Instant.parse("2027-01-01T00:00:00Z")
+    assertEquals(
+        35L,
+        store.fetchSummary(scope).seedsSentToNursery,
+        "Still December at the seed bank",
+    )
     mapOf(
             scope.copy(facilityId = null) to 3,
             scope.copy(projectId = null, noProject = true) to 1,
