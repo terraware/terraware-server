@@ -8,7 +8,9 @@ import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_BIOM
 import com.terraformation.backend.db.tracking.tables.references.RECORDED_PLANTS
 import com.terraformation.backend.db.tracking.tables.references.RECORDED_TREES
 import com.terraformation.backend.point
+import com.terraformation.backend.tracking.db.ObservationResultsStoreV2
 import com.terraformation.backend.tracking.db.RecordedTreeBackfillResult
+import com.terraformation.backend.tracking.model.ObservationResultsDepth
 import com.terraformation.backend.tracking.model.newRecordedPlant
 import java.time.Instant
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -18,16 +20,24 @@ class RecordedTreeBackfillerTest : BaseObservationStoreTest() {
   @Test
   fun `copies existing plants the same way as newly-completed plots`() {
     val speciesId = insertSpecies()
+    insertStratum()
+    insertSubstratum()
     val plotIds = List(2) { insertMonitoringPlot() }
     val observationId = insertObservation()
     plotIds.forEach { insertObservationPlot(claimedBy = user.userId, monitoringPlotId = it) }
+    val adHocPlotId = insertMonitoringPlot(isAdHoc = true)
+    val adHocObservationId = insertObservation(isAdHoc = true)
+    insertObservationPlot(claimedBy = user.userId)
 
     val plants =
-        RecordedPlantStatus.entries.mapIndexed { index, status ->
+        RecordedPlantStatus.entries.zip(RecordedSpeciesCertainty.entries).mapIndexed {
+            index,
+            (status, certainty) ->
           newRecordedPlant(
-              certainty = RecordedSpeciesCertainty.Known,
-              gpsCoordinates = point(10 - index),
+              certainty = certainty,
+              gpsCoordinates = point(10 - index, index),
               speciesId = speciesId,
+              speciesName = "Other",
               status = status,
               treeNumber = index + 1,
           )
@@ -35,8 +45,20 @@ class RecordedTreeBackfillerTest : BaseObservationStoreTest() {
     plotIds.forEach {
       store.completePlot(observationId, it, emptySet(), null, Instant.EPOCH, plants)
     }
+    store.completePlot(adHocObservationId, adHocPlotId, emptySet(), null, Instant.EPOCH, plants)
+
+    val resultsStore = ObservationResultsStoreV2(dslContext)
+    fun fetchPlantResults() =
+        listOf(observationId, adHocObservationId)
+            .map { resultsStore.fetchOneById(it, ObservationResultsDepth.Plant) }
+            .flatMap { results ->
+              results.strata.flatMap { it.substrata }.flatMap { it.monitoringPlots } +
+                  listOfNotNull(results.adHocPlot)
+            }
+            .associate { plot -> plot.monitoringPlotId to plot.plants?.map { it.copy(id = null) } }
 
     val expected = dslContext.fetch(RECORDED_TREES).onEach { it.id = null }
+    val expectedResults = fetchPlantResults()
     dslContext.deleteFrom(RECORDED_TREES).execute()
     eventPublisher.clear()
 
@@ -47,6 +69,9 @@ class RecordedTreeBackfillerTest : BaseObservationStoreTest() {
 
     assertTableEquals(expected)
     eventPublisher.assertNoEventsPublished()
+
+    dslContext.deleteFrom(RECORDED_PLANTS).execute()
+    assertEquals(expectedResults, fetchPlantResults(), "Results without recorded_plants")
   }
 
   @Test

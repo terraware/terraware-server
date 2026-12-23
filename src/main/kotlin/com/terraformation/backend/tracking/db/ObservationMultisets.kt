@@ -8,7 +8,9 @@ import com.terraformation.backend.db.forMultiset
 import com.terraformation.backend.db.tracking.MonitoringPlotId
 import com.terraformation.backend.db.tracking.ObservationId
 import com.terraformation.backend.db.tracking.ObservationPlotStatus
+import com.terraformation.backend.db.tracking.PlantOrigin
 import com.terraformation.backend.db.tracking.PlantingSiteIdConverter
+import com.terraformation.backend.db.tracking.RecordedPlantStatus
 import com.terraformation.backend.db.tracking.RecordedSpeciesCertainty
 import com.terraformation.backend.db.tracking.StratumIdConverter
 import com.terraformation.backend.db.tracking.SubstratumIdConverter
@@ -16,6 +18,7 @@ import com.terraformation.backend.db.tracking.tables.references.MONITORING_PLOTS
 import com.terraformation.backend.db.tracking.tables.references.MONITORING_PLOT_HISTORIES
 import com.terraformation.backend.db.tracking.tables.references.MONITORING_PLOT_OVERLAPS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATIONS
+import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_BIOMASS_SPECIES
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_MEDIA_FILES
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_PLOTS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_PLOT_CONDITIONS
@@ -26,7 +29,7 @@ import com.terraformation.backend.db.tracking.tables.references.OBSERVED_STRATUM
 import com.terraformation.backend.db.tracking.tables.references.OBSERVED_SUBSTRATUM_SPECIES_TOTALS
 import com.terraformation.backend.db.tracking.tables.references.PLANTING_SITE_HISTORIES
 import com.terraformation.backend.db.tracking.tables.references.PLOT_T0_DENSITIES
-import com.terraformation.backend.db.tracking.tables.references.RECORDED_PLANTS
+import com.terraformation.backend.db.tracking.tables.references.RECORDED_TREES
 import com.terraformation.backend.db.tracking.tables.references.STRATUM_HISTORIES
 import com.terraformation.backend.db.tracking.tables.references.STRATUM_T0_TEMP_DENSITIES
 import com.terraformation.backend.db.tracking.tables.references.SUBSTRATA
@@ -36,6 +39,7 @@ import com.terraformation.backend.tracking.model.ObservationMonitoringPlotMediaM
 import com.terraformation.backend.tracking.model.ObservationSpeciesResultsModel
 import com.terraformation.backend.tracking.model.ObservedPlotCoordinatesModel
 import com.terraformation.backend.tracking.model.RecordedPlantModel
+import com.terraformation.backend.tracking.model.RecordedSpeciesKey
 import java.math.BigDecimal
 import org.jooq.Condition
 import org.jooq.Field
@@ -372,35 +376,56 @@ internal val monitoringPlotSpeciesMultiset = run {
   }
 }
 
-internal val recordedPlantsGpsField = RECORDED_PLANTS.GPS_COORDINATES.forMultiset()
-
+/**
+ * The individual plants recorded in a monitoring plot, in the order they were submitted. Always
+ * empty for observations that don't use recorded plants, even if they have recorded trees.
+ */
 internal val recordedPlantsMultiset =
-    DSL.multiset(
-            DSL.select(
-                    RECORDED_PLANTS.ID,
-                    RECORDED_PLANTS.CERTAINTY_ID,
-                    RECORDED_PLANTS.SPECIES_ID,
-                    RECORDED_PLANTS.SPECIES_NAME,
-                    RECORDED_PLANTS.STATUS_ID,
-                    recordedPlantsGpsField,
-                )
-                .from(RECORDED_PLANTS)
-                .where(RECORDED_PLANTS.OBSERVATION_ID.eq(OBSERVATIONS.ID))
-                .and(RECORDED_PLANTS.MONITORING_PLOT_ID.eq(MONITORING_PLOTS.ID))
-                .orderBy(RECORDED_PLANTS.ID)
-        )
-        .convertFrom { results ->
-          results.map { record ->
-            RecordedPlantModel(
-                certainty = record[RECORDED_PLANTS.CERTAINTY_ID.asNonNullable()],
-                gpsCoordinates = record[recordedPlantsGpsField.asNonNullable()] as Point,
-                id = record[RECORDED_PLANTS.ID.asNonNullable()],
-                speciesId = record[RECORDED_PLANTS.SPECIES_ID],
-                speciesName = record[RECORDED_PLANTS.SPECIES_NAME],
-                status = record[RECORDED_PLANTS.STATUS_ID.asNonNullable()],
-            )
+    with(RECORDED_TREES) {
+      DSL.multiset(
+              DSL.select(
+                      ID,
+                      IS_DEAD,
+                      PLANT_ORIGIN_ID,
+                      OBSERVATION_BIOMASS_SPECIES.SCIENTIFIC_NAME,
+                      OBSERVATION_BIOMASS_SPECIES.SPECIES_ID,
+                      recordedTreesGpsCoordinatesField,
+                  )
+                  .from(this)
+                  .join(OBSERVATION_BIOMASS_SPECIES)
+                  .on(BIOMASS_SPECIES_ID.eq(OBSERVATION_BIOMASS_SPECIES.ID))
+                  .and(OBSERVATION_ID.eq(OBSERVATION_BIOMASS_SPECIES.OBSERVATION_ID))
+                  .where(OBSERVATION_ID.eq(OBSERVATIONS.ID))
+                  .and(MONITORING_PLOT_ID.eq(MONITORING_PLOTS.ID))
+                  .and(OBSERVATIONS.usesRecordedPlants)
+                  .orderBy(TREE_NUMBER)
+          )
+          .convertFrom { results ->
+            results.map { record ->
+              val species =
+                  RecordedSpeciesKey.forPlant(
+                      record[OBSERVATION_BIOMASS_SPECIES.SPECIES_ID],
+                      record[OBSERVATION_BIOMASS_SPECIES.SCIENTIFIC_NAME],
+                  )
+
+              RecordedPlantModel(
+                  certainty = species.certainty,
+                  gpsCoordinates =
+                      record[recordedTreesGpsCoordinatesField.asNonNullable()] as Point,
+                  id = record[ID.asNonNullable()],
+                  speciesId = species.id,
+                  speciesName = species.name,
+                  status =
+                      when {
+                        record[PLANT_ORIGIN_ID] == PlantOrigin.PreExisting ->
+                            RecordedPlantStatus.Existing
+                        record[IS_DEAD.asNonNullable()] -> RecordedPlantStatus.Dead
+                        else -> RecordedPlantStatus.Live
+                      },
+              )
+            }
           }
-        }
+    }
 
 internal val monitoringPlotsBoundaryField = MONITORING_PLOTS.BOUNDARY.forMultiset()
 
