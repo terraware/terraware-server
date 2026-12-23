@@ -80,6 +80,7 @@ class ObservationActivityServiceTest : DatabaseTest(), RunsAsDatabaseUser {
         observationPlotConditionsDao,
         observationPlotsDao,
         observationRequestedSubstrataDao,
+        ObservationSpeciesResolver(dslContext),
         parentFetcher,
     )
   }

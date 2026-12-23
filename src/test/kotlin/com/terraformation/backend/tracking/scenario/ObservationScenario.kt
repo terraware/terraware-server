@@ -33,6 +33,7 @@ import com.terraformation.backend.tracking.ObservationResultsRecalculator
 import com.terraformation.backend.tracking.db.ObservationRecalculationStore
 import com.terraformation.backend.tracking.db.ObservationResultsInvalidator
 import com.terraformation.backend.tracking.db.ObservationResultsStoreV2
+import com.terraformation.backend.tracking.db.ObservationSpeciesResolver
 import com.terraformation.backend.tracking.db.ObservationStore
 import com.terraformation.backend.tracking.db.PlantingSiteStore
 import com.terraformation.backend.tracking.db.T0Store
@@ -106,6 +107,7 @@ class ObservationScenario(
                 ObservationPlotConditionsDao(configuration),
                 ObservationPlotsDao(configuration),
                 ObservationRequestedSubstrataDao(configuration),
+                ObservationSpeciesResolver(test.dslContext),
                 parentFetcher,
             ),
         plantingSiteStore: PlantingSiteStore =

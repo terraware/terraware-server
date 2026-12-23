@@ -242,6 +242,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
             observationPlotConditionsDao,
             observationPlotsDao,
             observationRequestedSubstrataDao,
+            ObservationSpeciesResolver(dslContext),
             parentFetcher,
         )
     )

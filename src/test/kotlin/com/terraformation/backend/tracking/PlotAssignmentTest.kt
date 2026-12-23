@@ -14,6 +14,7 @@ import com.terraformation.backend.db.tracking.ObservationType
 import com.terraformation.backend.mockUser
 import com.terraformation.backend.tracking.db.ObservationPlotStore
 import com.terraformation.backend.tracking.db.ObservationResultsInvalidator
+import com.terraformation.backend.tracking.db.ObservationSpeciesResolver
 import com.terraformation.backend.tracking.db.ObservationStore
 import com.terraformation.backend.tracking.db.PlantingSiteImporter
 import com.terraformation.backend.tracking.db.PlantingSiteNotificationStore
@@ -58,6 +59,7 @@ class PlotAssignmentTest : DatabaseTest(), RunsAsUser {
         observationPlotConditionsDao,
         observationPlotsDao,
         observationRequestedSubstrataDao,
+        ObservationSpeciesResolver(dslContext),
         parentFetcher,
     )
   }

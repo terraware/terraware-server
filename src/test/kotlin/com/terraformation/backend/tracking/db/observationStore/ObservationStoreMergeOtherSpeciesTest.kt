@@ -1,20 +1,24 @@
 package com.terraformation.backend.tracking.db.observationStore
 
 import com.terraformation.backend.db.tracking.MonitoringPlotId
+import com.terraformation.backend.db.tracking.PlantOrigin
 import com.terraformation.backend.db.tracking.PlantingSiteId
 import com.terraformation.backend.db.tracking.RecordedPlantStatus
 import com.terraformation.backend.db.tracking.RecordedSpeciesCertainty
 import com.terraformation.backend.db.tracking.StratumId
 import com.terraformation.backend.db.tracking.SubstratumId
+import com.terraformation.backend.db.tracking.tables.records.ObservationBiomassSpeciesRecord
 import com.terraformation.backend.db.tracking.tables.records.ObservedPlotSpeciesTotalsRecord
 import com.terraformation.backend.db.tracking.tables.records.ObservedSiteSpeciesTotalsRecord
 import com.terraformation.backend.db.tracking.tables.records.ObservedStratumSpeciesTotalsRecord
 import com.terraformation.backend.db.tracking.tables.records.ObservedSubstratumSpeciesTotalsRecord
 import com.terraformation.backend.db.tracking.tables.records.RecordedPlantsRecord
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_SITE_RESULTS
+import com.terraformation.backend.db.tracking.tables.references.OBSERVED_PLOT_SPECIES_TOTALS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVED_SITE_SPECIES_TOTALS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVED_STRATUM_SPECIES_TOTALS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVED_SUBSTRATUM_SPECIES_TOTALS
+import com.terraformation.backend.db.tracking.tables.references.RECORDED_TREES
 import com.terraformation.backend.point
 import com.terraformation.backend.tracking.model.newRecordedPlant
 import com.terraformation.backend.util.toPlantsPerHectare
@@ -271,6 +275,78 @@ class ObservationStoreMergeOtherSpeciesTest : BaseObservationStoreTest() {
     assertTableEquals(expectedPlotsAfterMerge.map { it.toSubstratum() }, "After merge")
     assertTableEquals(expectedPlotsAfterMerge.map { it.toStratum() }, "After merge")
     assertTableEquals(expectedPlotsAfterMerge.map { it.toSite() }, "After merge")
+  }
+
+  @Test
+  fun `updates recorded trees in all plots without changing corrected totals`() {
+    val speciesId = insertSpecies()
+    val otherMonitoringPlotId = insertMonitoringPlot()
+    val observationId = insertObservation()
+    insertObservationPlot(monitoringPlotId = monitoringPlotId)
+    insertObservationPlot(monitoringPlotId = otherMonitoringPlotId)
+    val biomassSpeciesId1 =
+        insertObservationBiomassSpecies(
+            isInvasive = null,
+            isThreatened = null,
+            scientificName = "Merge 1",
+        )
+    val biomassSpeciesId2 = insertObservationBiomassSpecies(scientificName = "Merge 2")
+    val treeIds =
+        listOf(
+                monitoringPlotId to biomassSpeciesId1,
+                monitoringPlotId to biomassSpeciesId1,
+                otherMonitoringPlotId to biomassSpeciesId1,
+                otherMonitoringPlotId to biomassSpeciesId2,
+            )
+            .map { (plotId, biomassSpeciesId) ->
+              insertRecordedTree(
+                  biomassSpeciesId = biomassSpeciesId,
+                  gpsCoordinates = point(1),
+                  monitoringPlotId = plotId,
+                  plantOrigin = PlantOrigin.Planted,
+                  treeGrowthForm = null,
+              )
+            }
+
+    // The first plot's total was corrected from 2 to 1. "Totals only" has no recorded plants.
+    listOf(
+            Triple(monitoringPlotId, "Merge 1", 1),
+            Triple(otherMonitoringPlotId, "Merge 1", 1),
+            Triple(otherMonitoringPlotId, "Merge 2", 1),
+            Triple(otherMonitoringPlotId, "Totals only", 5),
+        )
+        .forEach { (plotId, speciesName, totalLive) ->
+          insertObservedPlotSpeciesTotals(
+              certainty = RecordedSpeciesCertainty.Other,
+              monitoringPlotId = plotId,
+              speciesName = speciesName,
+              totalLive = totalLive,
+          )
+        }
+
+    // The known species isn't in the observation until after the first merge.
+    listOf("Merge 1", "Merge 2", "Totals only").forEach { speciesName ->
+      store.mergeOtherSpeciesForMonitoring(observationId, plantingSiteId, speciesName, speciesId)
+    }
+
+    assertTableEquals(
+        ObservationBiomassSpeciesRecord(observationId = observationId, speciesId = speciesId)
+    )
+    assertEquals(
+        treeIds.associateWith { biomassSpeciesId1 },
+        dslContext.fetch(RECORDED_TREES).associate { it.id to it.biomassSpeciesId },
+        "Species of each recorded tree",
+    )
+    assertEquals(
+        mapOf(
+            (monitoringPlotId to speciesId) to 1,
+            (otherMonitoringPlotId to speciesId) to 7,
+        ),
+        dslContext.fetch(OBSERVED_PLOT_SPECIES_TOTALS).associate {
+          (it.monitoringPlotId to it.speciesId) to it.totalLive
+        },
+        "Live plants by plot and species",
+    )
   }
 
   @Test

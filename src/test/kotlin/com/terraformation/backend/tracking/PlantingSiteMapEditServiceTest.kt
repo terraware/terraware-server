@@ -21,6 +21,7 @@ import com.terraformation.backend.db.tracking.tables.references.SUBSTRATA
 import com.terraformation.backend.db.tracking.tables.references.SUBSTRATUM_HISTORIES
 import com.terraformation.backend.rectangle
 import com.terraformation.backend.tracking.db.ObservationResultsInvalidator
+import com.terraformation.backend.tracking.db.ObservationSpeciesResolver
 import com.terraformation.backend.tracking.db.ObservationStore
 import com.terraformation.backend.tracking.db.PlantingSiteMapInvalidException
 import com.terraformation.backend.tracking.db.plantingSiteStore.BasePlantingSiteStoreTest
@@ -69,6 +70,7 @@ internal class PlantingSiteMapEditServiceTest : BasePlantingSiteStoreTest() {
         observationPlotConditionsDao,
         observationPlotsDao,
         observationRequestedSubstrataDao,
+        ObservationSpeciesResolver(dslContext),
         ParentFetcher(dslContext),
     )
   }

@@ -79,6 +79,7 @@ abstract class ObservationScenarioTest : DatabaseTest(), RunsAsUser {
         observationPlotConditionsDao,
         observationPlotsDao,
         observationRequestedSubstrataDao,
+        ObservationSpeciesResolver(dslContext),
         ParentFetcher(dslContext),
     )
   }
