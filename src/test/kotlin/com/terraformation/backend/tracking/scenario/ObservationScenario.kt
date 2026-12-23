@@ -36,6 +36,7 @@ import com.terraformation.backend.tracking.db.ObservationResultsStoreV2
 import com.terraformation.backend.tracking.db.ObservationSpeciesResolver
 import com.terraformation.backend.tracking.db.ObservationStore
 import com.terraformation.backend.tracking.db.PlantingSiteStore
+import com.terraformation.backend.tracking.db.RecordedTreeBackfiller
 import com.terraformation.backend.tracking.db.T0Store
 import com.terraformation.backend.tracking.event.MonitoringSpeciesTotalsEditedEvent
 import com.terraformation.backend.tracking.event.T0PlotDataAssignedEvent
@@ -109,6 +110,10 @@ class ObservationScenario(
                 ObservationRequestedSubstrataDao(configuration),
                 ObservationSpeciesResolver(test.dslContext),
                 parentFetcher,
+                RecordedTreeBackfiller(
+                    test.dslContext,
+                    ObservationSpeciesResolver(test.dslContext),
+                ),
             ),
         plantingSiteStore: PlantingSiteStore =
             PlantingSiteStore(

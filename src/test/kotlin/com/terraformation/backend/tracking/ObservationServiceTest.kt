@@ -120,6 +120,7 @@ import com.terraformation.backend.tracking.db.PlotNotCompletedException
 import com.terraformation.backend.tracking.db.PlotNotFoundException
 import com.terraformation.backend.tracking.db.PlotNotInObservationException
 import com.terraformation.backend.tracking.db.PlotSizeNotReplaceableException
+import com.terraformation.backend.tracking.db.RecordedTreeBackfiller
 import com.terraformation.backend.tracking.db.RecordedTreeNotFoundException
 import com.terraformation.backend.tracking.db.ScheduleObservationWithoutPlantsException
 import com.terraformation.backend.tracking.db.SpeciesInWrongOrganizationException
@@ -230,6 +231,12 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
   private val observationPlotStore: ObservationPlotStore by lazy {
     ObservationPlotStore(clock, dslContext, entityLocker, eventPublisher, parentFetcher)
   }
+  private val recordedTreeBackfiller: RecordedTreeBackfiller by lazy {
+    RecordedTreeBackfiller(
+        dslContext,
+        ObservationSpeciesResolver(dslContext),
+    )
+  }
   private val observationStore: ObservationStore by lazy {
     spyk(
         ObservationStore(
@@ -244,6 +251,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
             observationRequestedSubstrataDao,
             ObservationSpeciesResolver(dslContext),
             parentFetcher,
+            recordedTreeBackfiller,
         )
     )
   }
@@ -4574,6 +4582,12 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               plotUnknownTotal,
           ),
           "Totals after observation",
+      )
+
+      assertEquals(
+          recordedPlants.size,
+          dslContext.fetchCount(RECORDED_TREES),
+          "Number of recorded trees",
       )
 
       eventPublisher.assertEventPublished(ObservationCompletedEvent(observationId))

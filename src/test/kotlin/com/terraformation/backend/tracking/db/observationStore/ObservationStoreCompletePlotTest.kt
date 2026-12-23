@@ -16,6 +16,7 @@ import com.terraformation.backend.db.tracking.tables.pojos.ObservedPlotSpeciesTo
 import com.terraformation.backend.db.tracking.tables.pojos.ObservedSiteSpeciesTotalsRow
 import com.terraformation.backend.db.tracking.tables.pojos.ObservedStratumSpeciesTotalsRow
 import com.terraformation.backend.db.tracking.tables.pojos.ObservedSubstratumSpeciesTotalsRow
+import com.terraformation.backend.db.tracking.tables.records.ObservationBiomassSpeciesRecord
 import com.terraformation.backend.db.tracking.tables.records.ObservationPlotConditionsRecord
 import com.terraformation.backend.db.tracking.tables.records.ObservationPlotResultsRecord
 import com.terraformation.backend.db.tracking.tables.records.ObservationPlotsRecord
@@ -25,8 +26,10 @@ import com.terraformation.backend.db.tracking.tables.records.ObservationStratumV
 import com.terraformation.backend.db.tracking.tables.records.ObservationSubstratumResultsRecord
 import com.terraformation.backend.db.tracking.tables.records.PlantingSitePopulationsRecord
 import com.terraformation.backend.db.tracking.tables.records.RecordedPlantsRecord
+import com.terraformation.backend.db.tracking.tables.records.RecordedTreesRecord
 import com.terraformation.backend.db.tracking.tables.records.StratumPopulationsRecord
 import com.terraformation.backend.db.tracking.tables.records.SubstratumPopulationsRecord
+import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_BIOMASS_SPECIES
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_DEPENDENT_SUBSTRATA
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_SITE_RESULTS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_STRATUM_RESULTS
@@ -40,7 +43,9 @@ import com.terraformation.backend.db.tracking.tables.references.RECORDED_PLANTS
 import com.terraformation.backend.point
 import com.terraformation.backend.tracking.db.PlotAlreadyCompletedException
 import com.terraformation.backend.tracking.db.PlotNotInObservationException
+import com.terraformation.backend.tracking.event.BiomassSpeciesCreatedEvent
 import com.terraformation.backend.tracking.event.ObservationCompletedEvent
+import com.terraformation.backend.tracking.event.RecordedTreeCreatedEvent
 import com.terraformation.backend.tracking.model.ConfidenceLevel
 import com.terraformation.backend.tracking.model.MeasuredVariability
 import com.terraformation.backend.tracking.model.VariabilityCalculator
@@ -161,6 +166,13 @@ class ObservationStoreCompletePlotTest : BaseObservationStoreTest() {
                 status = RecordedPlantStatus.Existing,
                 treeNumber = 3,
             ),
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Known,
+                gpsCoordinates = point(1),
+                speciesId = speciesId,
+                status = RecordedPlantStatus.Live,
+                treeNumber = 4,
+            ),
         )
 
     store.completePlot(
@@ -204,6 +216,14 @@ class ObservationStoreCompletePlotTest : BaseObservationStoreTest() {
                 speciesName = "Who knows",
                 statusId = RecordedPlantStatus.Existing,
             ),
+            RecordedPlantsRecord(
+                certaintyId = RecordedSpeciesCertainty.Known,
+                gpsCoordinates = point(1),
+                monitoringPlotId = plotId,
+                observationId = observationId,
+                speciesId = speciesId,
+                statusId = RecordedPlantStatus.Live,
+            ),
         )
     // Verify that only the row for this plot in this observation was updated.
     val expectedRows =
@@ -225,6 +245,37 @@ class ObservationStoreCompletePlotTest : BaseObservationStoreTest() {
 
     assertEquals(expectedConditions, observationPlotConditionsDao.findAll().toSet())
     assertTableEquals(expectedPlants)
+    assertTableEquals(
+        listOf(
+            ObservationBiomassSpeciesRecord(observationId = observationId, speciesId = speciesId),
+            ObservationBiomassSpeciesRecord(observationId = observationId),
+            ObservationBiomassSpeciesRecord(
+                observationId = observationId,
+                scientificName = "Who knows",
+            ),
+        )
+    )
+
+    val biomassSpeciesIds =
+        dslContext.fetch(OBSERVATION_BIOMASS_SPECIES).associate {
+          (it.speciesId to it.scientificName) to it.id
+        }
+    assertTableEquals(
+        recordedPlants.map { plant ->
+          RecordedTreesRecord(
+              biomassSpeciesId = biomassSpeciesIds[plant.speciesId to plant.speciesName],
+              gpsCoordinates = plant.gpsCoordinates,
+              isDead = plant.isDead,
+              monitoringPlotId = plotId,
+              observationId = observationId,
+              plantOriginId = plant.plantOrigin,
+              stemNumber = 1,
+              treeNumber = plant.treeNumber,
+          )
+        }
+    )
+    eventPublisher.assertEventNotPublished<BiomassSpeciesCreatedEvent>()
+    eventPublisher.assertEventNotPublished<RecordedTreeCreatedEvent>()
     assertEquals(expectedRows, observationPlotsDao.findAll().toSet())
 
     assertEquals(

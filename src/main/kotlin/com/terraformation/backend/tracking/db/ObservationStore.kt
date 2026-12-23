@@ -108,6 +108,7 @@ class ObservationStore(
     private val observationRequestedSubstrataDao: ObservationRequestedSubstrataDao,
     private val observationSpeciesResolver: ObservationSpeciesResolver,
     private val parentFetcher: ParentFetcher,
+    private val recordedTreeBackfiller: RecordedTreeBackfiller,
 ) {
   companion object {
     val requestedSubstratumIdsField: Field<Set<SubstratumId>> =
@@ -707,6 +708,10 @@ class ObservationStore(
       }
 
       dslContext.batchInsert(plantRecords).execute()
+
+      if (plantRecords.isNotEmpty()) {
+        recordedTreeBackfiller.mirrorPlot(observationId, monitoringPlotId)
+      }
 
       observationPlotsDao.update(
           observationPlotsRow.copy(

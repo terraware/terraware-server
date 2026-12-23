@@ -24,6 +24,7 @@ import com.terraformation.backend.tracking.db.ObservationResultsInvalidator
 import com.terraformation.backend.tracking.db.ObservationSpeciesResolver
 import com.terraformation.backend.tracking.db.ObservationStore
 import com.terraformation.backend.tracking.db.PlantingSiteMapInvalidException
+import com.terraformation.backend.tracking.db.RecordedTreeBackfiller
 import com.terraformation.backend.tracking.db.plantingSiteStore.BasePlantingSiteStoreTest
 import com.terraformation.backend.tracking.edit.MonitoringPlotEdit
 import com.terraformation.backend.tracking.edit.PlantingSiteEdit
@@ -72,6 +73,10 @@ internal class PlantingSiteMapEditServiceTest : BasePlantingSiteStoreTest() {
         observationRequestedSubstrataDao,
         ObservationSpeciesResolver(dslContext),
         ParentFetcher(dslContext),
+        RecordedTreeBackfiller(
+            dslContext,
+            ObservationSpeciesResolver(dslContext),
+        ),
     )
   }
 

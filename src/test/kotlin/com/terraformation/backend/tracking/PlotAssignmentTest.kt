@@ -19,6 +19,7 @@ import com.terraformation.backend.tracking.db.ObservationStore
 import com.terraformation.backend.tracking.db.PlantingSiteImporter
 import com.terraformation.backend.tracking.db.PlantingSiteNotificationStore
 import com.terraformation.backend.tracking.db.PlantingSiteStore
+import com.terraformation.backend.tracking.db.RecordedTreeBackfiller
 import com.terraformation.backend.tracking.event.ObservationNotStartedEvent
 import com.terraformation.backend.tracking.event.ObservationPlotsUnderallocatedEvent
 import com.terraformation.backend.tracking.model.ExistingPlantingSiteModel
@@ -61,6 +62,10 @@ class PlotAssignmentTest : DatabaseTest(), RunsAsUser {
         observationRequestedSubstrataDao,
         ObservationSpeciesResolver(dslContext),
         parentFetcher,
+        RecordedTreeBackfiller(
+            dslContext,
+            ObservationSpeciesResolver(dslContext),
+        ),
     )
   }
   private val plantingSiteStore: PlantingSiteStore by lazy {
