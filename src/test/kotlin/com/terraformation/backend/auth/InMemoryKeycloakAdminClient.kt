@@ -22,6 +22,7 @@ class InMemoryKeycloakAdminClient : KeycloakAdminClient {
 
   private val actionsRequired = mutableMapOf<String, List<String>>()
   val credentials = mutableMapOf<String, List<CredentialRepresentation>>()
+  val identityProviders = mutableMapOf<String, IdentityProvider>()
   private val users = mutableListOf<UserRepresentation>()
 
   override fun create(representation: UserRepresentation): Response {
@@ -80,7 +81,7 @@ class InMemoryKeycloakAdminClient : KeycloakAdminClient {
     actionsRequired[user.email] = actions
   }
 
-  override fun isSignInProviderEnabled(alias: String) = alias in setOf("google", "apple")
+  override fun getIdentityProvider(alias: String) = identityProviders[alias]
 
   override fun removeCredential(keycloakId: String, credentialId: String) {
     if (simulateRequestFailures) {

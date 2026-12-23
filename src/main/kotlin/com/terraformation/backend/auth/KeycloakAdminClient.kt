@@ -19,7 +19,7 @@ interface KeycloakAdminClient {
 
   fun getCredentials(keycloakId: String): List<CredentialRepresentation>
 
-  fun isSignInProviderEnabled(alias: String): Boolean
+  fun getIdentityProvider(alias: String): IdentityProvider?
 
   fun executeActionsEmail(
       keycloakId: String,
@@ -40,3 +40,9 @@ interface KeycloakAdminClient {
 
   fun updateRequiredActions(keycloakId: String, actions: List<String>)
 }
+
+data class IdentityProvider(
+    val enabled: Boolean,
+    val hideOnLogin: Boolean? = null,
+    val linkOnly: Boolean? = null,
+)

@@ -15,7 +15,7 @@ data class UserRepresentation(
     val email: String,
     val emailVerified: Boolean? = null,
     val enabled: Boolean? = null,
-    val federatedIdentities: List<Map<String, String>>? = null,
+    val federatedIdentities: List<FederatedIdentity>? = null,
     val firstName: String?,
     val groups: List<String>? = null,
     var id: String? = null,
@@ -23,4 +23,10 @@ data class UserRepresentation(
     val requiredActions: List<String>? = null,
     val username: String,
     @get:JsonAnyGetter @JsonAnySetter val otherValues: Map<String, Any?> = mutableMapOf(),
+)
+
+data class FederatedIdentity(
+    val identityProvider: String,
+    val userId: String? = null,
+    val userName: String? = null,
 )

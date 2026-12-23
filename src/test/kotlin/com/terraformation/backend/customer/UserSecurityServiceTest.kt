@@ -3,6 +3,8 @@ package com.terraformation.backend.customer
 import com.terraformation.backend.RunsAsUser
 import com.terraformation.backend.auth.CONFIGURE_RECOVERY_AUTHN_CODES
 import com.terraformation.backend.auth.CredentialRepresentation
+import com.terraformation.backend.auth.FederatedIdentity
+import com.terraformation.backend.auth.IdentityProvider
 import com.terraformation.backend.auth.InMemoryKeycloakAdminClient
 import com.terraformation.backend.auth.UserRepresentation
 import com.terraformation.backend.customer.model.TerrawareUser
@@ -103,6 +105,14 @@ class UserSecurityServiceTest : DatabaseTest(), RunsAsUser {
     assertThrows<IllegalArgumentException> { service.removePasskey("key", clock.instant) }
     assertThrows<RecentLoginRequiredException> { service.removePasskey("key", null) }
 
+    adminClient.credentials[authId] = listOf(otp, recovery, passkey, passkey.copy(id = "old"))
+    service.removePasskey("old", clock.instant)
+    assertEquals(
+        listOf(otp, recovery, passkey),
+        adminClient.getCredentials(authId),
+        "Remaining passkey",
+    )
+
     val password = CredentialRepresentation(id = "password", type = "password", value = null)
     adminClient.credentials[authId] = listOf(otp, recovery, passkey, password)
     service.removePasskey("key", clock.instant)
@@ -114,12 +124,18 @@ class UserSecurityServiceTest : DatabaseTest(), RunsAsUser {
   fun `a linked provider can replace the last passkey only when enabled for sign-in`() {
     val user = adminClient.get(authId)!!
     adminClient.update(
-        user.copy(federatedIdentities = listOf(mapOf("identityProvider" to "google")))
+        user.copy(federatedIdentities = listOf(FederatedIdentity(identityProvider = "google")))
     )
     adminClient.credentials[authId] = listOf(passkey)
-    every { adminClient.isSignInProviderEnabled("google") } returns false andThen true
+    val provider = IdentityProvider(enabled = true)
+    adminClient.identityProviders["google"] = provider.copy(enabled = false)
+    assertThrows<IllegalArgumentException> { service.removePasskey("key", clock.instant) }
+    adminClient.identityProviders["google"] = provider.copy(hideOnLogin = true)
+    assertThrows<IllegalArgumentException> { service.removePasskey("key", clock.instant) }
+    adminClient.identityProviders["google"] = provider.copy(linkOnly = true)
 
     assertThrows<IllegalArgumentException> { service.removePasskey("key", clock.instant) }
+    adminClient.identityProviders["google"] = provider
     service.removePasskey("key", clock.instant)
     assertEquals(emptyList<CredentialRepresentation>(), adminClient.getCredentials(authId))
   }

@@ -125,22 +125,7 @@ class UserSecurityService(
     require(devices.any { it.id == credentialId }) { "Unknown authenticator" }
 
     if (type == PASSKEY && devices.size == 1 && credentials.none { it.type == "password" }) {
-      val hasLinkedProvider =
-          try {
-            keycloakAdminClient
-                .get(authId)
-                ?.federatedIdentities
-                .orEmpty()
-                .mapNotNull { it["identityProvider"] }
-                .any {
-                  it in setOf("google", "apple") && keycloakAdminClient.isSignInProviderEnabled(it)
-                }
-          } catch (e: Exception) {
-            throw KeycloakRequestFailedException("Unable to load linked accounts", e)
-          }
-      require(hasLinkedProvider) {
-        "Cannot remove the only sign-in method"
-      }
+      require(hasLinkedSignInProvider(authId)) { "Cannot remove the only sign-in method" }
     }
 
     try {
@@ -159,6 +144,22 @@ class UserSecurityService(
       if (getCredentials(authId).any { it.id == credentialId }) {
         throw KeycloakRequestFailedException("Unable to remove the authenticator", e)
       }
+    }
+  }
+
+  private fun hasLinkedSignInProvider(authId: String): Boolean {
+    try {
+      val identities = keycloakAdminClient.get(authId)?.federatedIdentities.orEmpty()
+      return identities.any { identity ->
+        val alias = identity.identityProvider
+        if (alias != "google" && alias != "apple") {
+          return@any false
+        }
+        val provider = keycloakAdminClient.getIdentityProvider(alias) ?: return@any false
+        provider.enabled && provider.hideOnLogin != true && provider.linkOnly != true
+      }
+    } catch (e: Exception) {
+      throw KeycloakRequestFailedException("Unable to load linked accounts", e)
     }
   }
 

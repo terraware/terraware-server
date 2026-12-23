@@ -108,18 +108,14 @@ class KeycloakAdminClientImpl(
         .block()!!
   }
 
-  private data class IdentityProvider(val enabled: Boolean, val linkOnly: Boolean = false)
-
-  override fun isSignInProviderEnabled(alias: String): Boolean {
-    val provider =
-        webClient
-            .get()
-            .uri("/identity-provider/instances/{alias}", alias)
-            .retrieve()
-            .bodyToMono<IdentityProvider>()
-            .onErrorResume(WebClientResponseException.NotFound::class.java) { Mono.empty() }
-            .block()
-    return provider != null && provider.enabled && !provider.linkOnly
+  override fun getIdentityProvider(alias: String): IdentityProvider? {
+    return webClient
+        .get()
+        .uri("/identity-provider/instances/{alias}", alias)
+        .retrieve()
+        .bodyToMono<IdentityProvider>()
+        .onErrorResume(WebClientResponseException.NotFound::class.java) { Mono.empty() }
+        .block()
   }
 
   override fun removeCredential(keycloakId: String, credentialId: String) {
