@@ -165,8 +165,8 @@ These steps apply to a local instance of Keycloak, and also to an existing one t
 
 ### Passkeys
 
-Deploy the Terraware theme before enabling passkeys. Use the stable public Keycloak hostname as
-the relying party ID (localhost for development). Changing it requires users to enroll again.
+Use the stable public Keycloak hostname as the relying party ID (localhost for development).
+Changing it requires users to enroll again.
 
 1. Under Authentication → Required actions enable Webauthn Register Passwordless and leave the default action off.
 2. In Policies → WebAuthn Passwordless Policy set relying party name to Terraware, resident key and user verification to Required. Leave the realm Login → Enable Passkeys switch off. The theme uses explicit authentication executions to select the account.

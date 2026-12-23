@@ -40,7 +40,15 @@ class CustomOAuth2AuthorizationRequestResolver(
     return customizeAuthorizationRequest(authorizationRequest, request)
   }
 
-  /** Called only after Spring verifies the first callback and checks both subjects. */
+  /**
+   * Builds a fresh authorization request to start credential setup in Keycloak, or returns null if
+   * the completed request has no pending setup action.
+   *
+   * Setup starts with an ordinary OpenID Connect request so we can verify that Keycloak signed in
+   * the same user who requested setup in Terraware. Once that check succeeds, the authentication
+   * success handler calls this method to send the saved setup action to Keycloak with a new state
+   * and nonce.
+   */
   internal fun resolveSetup(request: HttpServletRequest): OAuth2AuthorizationRequest? {
     val saved =
         request.getAttribute(ReauthenticationRequestRepository.SETUP_ATTRIBUTE)

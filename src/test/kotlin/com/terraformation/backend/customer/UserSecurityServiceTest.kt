@@ -117,7 +117,11 @@ class UserSecurityServiceTest : DatabaseTest(), RunsAsUser {
     adminClient.credentials[authId] = listOf(otp, recovery, passkey, password)
     service.removePasskey("key", clock.instant)
 
-    assertEquals(listOf(otp, recovery, password), adminClient.getCredentials(authId))
+    assertEquals(
+        listOf(otp, recovery, password),
+        adminClient.getCredentials(authId),
+        "Credentials after removing the last passkey with a password available",
+    )
   }
 
   @Test
@@ -137,7 +141,11 @@ class UserSecurityServiceTest : DatabaseTest(), RunsAsUser {
     assertThrows<IllegalArgumentException> { service.removePasskey("key", clock.instant) }
     adminClient.identityProviders["google"] = provider
     service.removePasskey("key", clock.instant)
-    assertEquals(emptyList<CredentialRepresentation>(), adminClient.getCredentials(authId))
+    assertEquals(
+        emptyList<CredentialRepresentation>(),
+        adminClient.getCredentials(authId),
+        "Credentials after removing the last passkey with a linked provider",
+    )
   }
 
   @Test

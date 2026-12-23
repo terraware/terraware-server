@@ -121,21 +121,34 @@ class CustomOAuth2AuthorizationRequestResolverTest {
         registration.additionalParameters["nonce"],
         "Fresh nonce",
     )
-    assertEquals("popup", registration.additionalParameters["display"])
+    assertEquals(
+        "popup",
+        registration.additionalParameters["display"],
+        "Passkey registration display mode",
+    )
     assertEquals(
         "webauthn-register-passwordless",
         UriComponentsBuilder.fromUriString(registration.authorizationRequestUri)
             .build()
             .queryParams
             .getFirst("kc_action"),
+        "Passkey registration action in redirect URL",
     )
     repository.saveAuthorizationRequest(registration, callback, response)
     val done = MockHttpServletRequest("GET", "/api/oauth2/code/keycloak")
     done.setSession(callback.session)
     done.setParameter("state", registration.state!!)
     val finalRequest = repository.removeAuthorizationRequest(done, response)!!
-    assertEquals(channel, ReauthenticationRequestRepository.getPopup(done))
-    assertEquals("/settings?tab=security", ReauthenticationRequestRepository.getReturnTo(done))
+    assertEquals(
+        channel,
+        ReauthenticationRequestRepository.getPopup(done),
+        "Popup channel after registration",
+    )
+    assertEquals(
+        "/settings?tab=security",
+        ReauthenticationRequestRepository.getReturnTo(done),
+        "Destination after registration",
+    )
     assertNull(resolver.resolveSetup(done), "Setup runs once")
     assertThrows<OAuth2AuthenticationException> {
       ReauthenticationRequestRepository.checkAccount(finalRequest, "user", "other")
@@ -144,7 +157,11 @@ class CustomOAuth2AuthorizationRequestResolverTest {
         assertThrows<OAuth2AuthenticationException> {
           ReauthenticationRequestRepository.checkAccount(saved, "user", "other")
         }
-    assertEquals("account_mismatch", mismatch.error.errorCode)
+    assertEquals(
+        "account_mismatch",
+        mismatch.error.errorCode,
+        "Error code for a different Keycloak account",
+    )
     assertThrows<OAuth2AuthenticationException> {
       ReauthenticationRequestRepository.checkAccount(saved, "other", "user")
     }
@@ -162,7 +179,7 @@ class CustomOAuth2AuthorizationRequestResolverTest {
             reauthenticationRequired = true,
         )
     val setup = resolveAsUser(request)!!
-    assertNull(setup.additionalParameters["kc_action"])
+    assertNull(setup.additionalParameters["kc_action"], "Recovery code action before account check")
     assertEquals(
         "CONFIGURE_RECOVERY_AUTHN_CODES",
         setup.getAttribute<String>(ReauthenticationRequestRepository.SETUP_ATTRIBUTE),
@@ -176,7 +193,7 @@ class CustomOAuth2AuthorizationRequestResolverTest {
     val request = MockHttpServletRequest("GET", "/api/oauth2/authorization/keycloak")
     request.setParameter("operation", "configureTotp")
     val check = resolveAsUser(request)!!
-    assertNull(check.additionalParameters["kc_action"])
+    assertNull(check.additionalParameters["kc_action"], "TOTP action before account check")
     val response = MockHttpServletResponse()
     repository.saveAuthorizationRequest(check, request, response)
     val callback = MockHttpServletRequest("GET", "/api/oauth2/code/keycloak")
@@ -186,11 +203,16 @@ class CustomOAuth2AuthorizationRequestResolverTest {
     val saved = repository.removeAuthorizationRequest(callback, response)!!
     ReauthenticationRequestRepository.checkAccount(saved, "user", "user")
     val setup = resolver.resolveSetup(callback)!!
-    assertEquals("CONFIGURE_TOTP", setup.additionalParameters["kc_action"])
-    assertNull(setup.additionalParameters["display"])
+    assertEquals(
+        "CONFIGURE_TOTP",
+        setup.additionalParameters["kc_action"],
+        "Saved TOTP action after account check",
+    )
+    assertNull(setup.additionalParameters["display"], "Same-tab setup display mode")
     assertEquals(
         ReauthenticationRequestRepository.DEFAULT_RETURN_TO,
         ReauthenticationRequestRepository.getReturnTo(callback),
+        "Default destination for same-tab setup",
     )
   }
 
