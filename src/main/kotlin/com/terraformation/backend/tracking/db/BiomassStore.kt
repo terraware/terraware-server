@@ -71,6 +71,7 @@ class BiomassStore(
     private val entityLocker: EntityLocker,
     private val eventPublisher: ApplicationEventPublisher,
     private val observationResultsInvalidator: ObservationResultsInvalidator,
+    private val observationSpeciesResolver: ObservationSpeciesResolver,
     private val parentFetcher: ParentFetcher,
 ) {
   private val log = perClassLogger()
@@ -199,60 +200,37 @@ class BiomassStore(
           )
       )
 
-      model.species.forEach { speciesModel ->
-        val existing =
-            with(OBSERVATION_BIOMASS_SPECIES) {
-              dslContext
-                  .selectFrom(this)
-                  .where(OBSERVATION_ID.eq(observationId))
-                  .and(
-                      speciesModel.speciesId?.let { SPECIES_ID.eq(it) }
-                          ?: SCIENTIFIC_NAME.eq(speciesModel.scientificName)
-                  )
-                  .fetchOne()
-            }
-
-        if (existing == null) {
-          val record =
-              ObservationBiomassSpeciesRecord(
-                      observationId = observationId,
-                      isInvasive = speciesModel.isInvasive,
-                      isThreatened = speciesModel.isThreatened,
-                      scientificName = speciesModel.scientificName,
-                      speciesId = speciesModel.speciesId,
-                  )
-                  .attach(dslContext)
-
-          record.insert()
-
-          eventPublisher.publishEvent(
-              BiomassSpeciesCreatedEvent(
-                  biomassSpeciesId = record.id!!,
-                  isInvasive = speciesModel.isInvasive,
-                  isThreatened = speciesModel.isThreatened,
-                  monitoringPlotId = plotId,
-                  observationId = observationId,
-                  organizationId = organizationId,
-                  plantingSiteId = plantingSiteId,
-                  scientificName = speciesModel.scientificName,
-                  speciesId = speciesModel.speciesId,
-                  speciesName = getBiomassSpeciesName(record.speciesId, record.scientificName),
-              )
+      val insertedSpecies =
+          observationSpeciesResolver.insertMissing(
+              model.species.map { speciesModel ->
+                ObservationBiomassSpeciesRecord(
+                    observationId = observationId,
+                    isInvasive = speciesModel.isInvasive,
+                    isThreatened = speciesModel.isThreatened,
+                    scientificName = speciesModel.scientificName,
+                    speciesId = speciesModel.speciesId,
+                )
+              }
           )
-        }
+
+      insertedSpecies.forEach { record ->
+        eventPublisher.publishEvent(
+            BiomassSpeciesCreatedEvent(
+                biomassSpeciesId = record.id!!,
+                isInvasive = record.isInvasive!!,
+                isThreatened = record.isThreatened!!,
+                monitoringPlotId = plotId,
+                observationId = observationId,
+                organizationId = organizationId,
+                plantingSiteId = plantingSiteId,
+                scientificName = record.scientificName,
+                speciesId = record.speciesId,
+                speciesName = getBiomassSpeciesName(record.speciesId, record.scientificName),
+            )
+        )
       }
 
-      val biomassSpeciesIdsBySpeciesIdentifiers =
-          with(OBSERVATION_BIOMASS_SPECIES) {
-            dslContext
-                .select(ID.asNonNullable(), SCIENTIFIC_NAME, SPECIES_ID)
-                .from(this)
-                .where(OBSERVATION_ID.eq(observationId))
-                .fetch()
-                .associate {
-                  BiomassSpeciesKey(it[SPECIES_ID], it[SCIENTIFIC_NAME]) to it[ID.asNonNullable()]
-                }
-          }
+      val biomassSpeciesIdsBySpeciesIdentifiers = observationSpeciesResolver.fetchIds(observationId)
 
       val measuredSpeciesKeys =
           model.trees.map { BiomassSpeciesKey(it.speciesId, it.speciesName) }.toSet() +
