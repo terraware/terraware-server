@@ -36,7 +36,7 @@ class SeedBankDashboardStoreTest : DatabaseTest(), RunsAsDatabaseUser {
 
   @Test
   fun `species inventory ranks scoped active species and assigns boundary dates to older bands`() {
-    clock.instant = Instant.parse("2026-12-02T12:00:00Z")
+    clock.instant = Instant.parse("2026-12-03T00:00:00Z")
     val projectId = insertProject()
     val speciesId = insertSpecies(scientificName = "Acacia dealbata", commonName = "Silver wattle")
     val speciesWithUnknownQuantity = insertSpecies()
