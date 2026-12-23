@@ -76,11 +76,11 @@ class SeedBankDashboardStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     val dryingId =
         insertAccession(
             AccessionsRow(
-                remainingGrams = BigDecimal(50),
-                remainingQuantity = BigDecimal(50),
+                remainingGrams = BigDecimal.ONE,
+                remainingQuantity = BigDecimal.ONE,
                 remainingUnitsId = SeedQuantityUnits.Grams,
-                subsetCount = 10,
-                subsetWeightGrams = BigDecimal(5),
+                subsetCount = 300,
+                subsetWeightGrams = BigDecimal(3),
             ),
             createdTime = Instant.parse("2026-10-01T00:00:00Z"),
             projectId = projectId,
