@@ -1,3 +1,8 @@
+906abbe4 SW-9550 Add admin action to copy existing plants (#5686)
+e5287f7b SW-9550 Copy existing plants to recorded_trees (#5685)
+77cf8a00 SW-9550 Store completed plots' plants in recorded_trees (#5684)
+85bf1549 SW-9550 Merge Other species of plants in recorded_trees (#5682)
+1a2299a6 SW-9550 Extract observation species resolution (#5681)
 1b729252 SW-9550 Keep recorded plants out of biomass searches and edits (#5677)
 2501985e SW-9550 Extend biomass storage to support plant monitoring (#5676)
 9511d74d SW-9550 Finish converting monitoring fixtures to tree models (#5673)
