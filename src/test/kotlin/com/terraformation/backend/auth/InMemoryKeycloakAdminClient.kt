@@ -80,6 +80,8 @@ class InMemoryKeycloakAdminClient : KeycloakAdminClient {
     actionsRequired[user.email] = actions
   }
 
+  override fun isSignInProviderEnabled(alias: String) = alias in setOf("google", "apple")
+
   override fun removeCredential(keycloakId: String, credentialId: String) {
     if (simulateRequestFailures) {
       throw IOException("Simulated request failure")

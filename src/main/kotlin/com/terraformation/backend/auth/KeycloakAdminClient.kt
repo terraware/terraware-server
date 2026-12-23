@@ -19,6 +19,8 @@ interface KeycloakAdminClient {
 
   fun getCredentials(keycloakId: String): List<CredentialRepresentation>
 
+  fun isSignInProviderEnabled(alias: String): Boolean
+
   fun executeActionsEmail(
       keycloakId: String,
       clientId: String,

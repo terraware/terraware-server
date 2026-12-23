@@ -31,6 +31,13 @@ class UserSecurityServiceTest : DatabaseTest(), RunsAsUser {
   }
   private val otp =
       CredentialRepresentation(id = "device", type = "otp", userLabel = "Phone", value = null)
+  private val passkey =
+      CredentialRepresentation(
+          id = "key",
+          type = "webauthn-passwordless",
+          userLabel = "Laptop",
+          value = null,
+      )
   private val recovery =
       CredentialRepresentation(id = "codes", type = "recovery-authn-codes", value = null)
   override val user: TerrawareUser = mockUser()
@@ -55,7 +62,7 @@ class UserSecurityServiceTest : DatabaseTest(), RunsAsUser {
   @Test
   fun `funders without passwords can manage two-factor authentication but cannot set passwords`() {
     every { user.userType } returns UserType.Funder
-    adminClient.credentials[authId] = listOf(otp, recovery)
+    adminClient.credentials[authId] = listOf(otp, recovery, passkey)
 
     assertEquals(
         UserSecurity(
@@ -63,6 +70,7 @@ class UserSecurityServiceTest : DatabaseTest(), RunsAsUser {
             canChangePassword = false,
             canManageTwoFactor = true,
             hasRecoveryCodes = true,
+            passkeys = listOf(Authenticator("key", "Laptop")),
             reauthenticationRequired = false,
         ),
         service.getSecurity(clock.instant),
@@ -85,6 +93,35 @@ class UserSecurityServiceTest : DatabaseTest(), RunsAsUser {
     assertThrows<RecentLoginRequiredException> {
       service.removeAuthenticator("device", authenticatedAt)
     }
+  }
+
+  @Test
+  fun `removing a passkey preserves authenticators and recovery codes and requires another login method`() {
+    adminClient.credentials[authId] = listOf(otp, recovery, passkey)
+    assertThrows<IllegalArgumentException> { service.removePasskey("device", clock.instant) }
+    assertThrows<IllegalArgumentException> { service.removeAuthenticator("key", clock.instant) }
+    assertThrows<IllegalArgumentException> { service.removePasskey("key", clock.instant) }
+    assertThrows<RecentLoginRequiredException> { service.removePasskey("key", null) }
+
+    val password = CredentialRepresentation(id = "password", type = "password", value = null)
+    adminClient.credentials[authId] = listOf(otp, recovery, passkey, password)
+    service.removePasskey("key", clock.instant)
+
+    assertEquals(listOf(otp, recovery, password), adminClient.getCredentials(authId))
+  }
+
+  @Test
+  fun `a linked provider can replace the last passkey only when enabled for sign-in`() {
+    val user = adminClient.get(authId)!!
+    adminClient.update(
+        user.copy(federatedIdentities = listOf(mapOf("identityProvider" to "google")))
+    )
+    adminClient.credentials[authId] = listOf(passkey)
+    every { adminClient.isSignInProviderEnabled("google") } returns false andThen true
+
+    assertThrows<IllegalArgumentException> { service.removePasskey("key", clock.instant) }
+    service.removePasskey("key", clock.instant)
+    assertEquals(emptyList<CredentialRepresentation>(), adminClient.getCredentials(authId))
   }
 
   @Test

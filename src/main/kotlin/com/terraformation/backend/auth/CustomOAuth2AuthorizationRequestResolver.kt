@@ -72,6 +72,7 @@ class CustomOAuth2AuthorizationRequestResolver(
         // kc_action lets Keycloak handle setup so Terraware never sees the TOTP secret or codes.
         modifiedParams["kc_action"] =
             when (operation) {
+              "configurePasskey" -> "webauthn-register-passwordless"
               "configureTotp" -> "CONFIGURE_TOTP"
               "configureRecoveryCodes" -> {
                 if (security.authenticators.isEmpty()) {

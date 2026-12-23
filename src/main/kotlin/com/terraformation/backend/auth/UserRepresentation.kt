@@ -15,6 +15,7 @@ data class UserRepresentation(
     val email: String,
     val emailVerified: Boolean? = null,
     val enabled: Boolean? = null,
+    val federatedIdentities: List<Map<String, String>>? = null,
     val firstName: String?,
     val groups: List<String>? = null,
     var id: String? = null,

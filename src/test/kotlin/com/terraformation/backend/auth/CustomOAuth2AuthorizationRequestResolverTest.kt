@@ -50,6 +50,7 @@ class CustomOAuth2AuthorizationRequestResolverTest {
           canChangePassword = false,
           canManageTwoFactor = true,
           hasRecoveryCodes = false,
+          passkeys = emptyList(),
           reauthenticationRequired = false,
       )
   private val resolver =
@@ -87,6 +88,12 @@ class CustomOAuth2AuthorizationRequestResolverTest {
   @Test
   fun `recent login skips forced authentication but still binds setup to the initiating account`() {
     val request = MockHttpServletRequest("GET", "/api/oauth2/authorization/keycloak")
+    request.setParameter("operation", "configurePasskey")
+    assertEquals(
+        "webauthn-register-passwordless",
+        resolveAsUser(request)!!.additionalParameters["kc_action"],
+        "Passkey setup",
+    )
     request.setParameter("operation", "configureTotp")
     val channel = UUID.randomUUID()
     request.setParameter("popup", channel.toString())
