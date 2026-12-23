@@ -2,12 +2,9 @@ package com.terraformation.backend.seedbank.search
 
 import com.terraformation.backend.db.default_schema.FacilityId
 import com.terraformation.backend.db.default_schema.Role
-import com.terraformation.backend.db.default_schema.tables.references.FACILITIES
-import com.terraformation.backend.db.default_schema.tables.references.ORGANIZATIONS
 import com.terraformation.backend.db.seedbank.AccessionState
 import com.terraformation.backend.db.seedbank.SeedQuantityUnits
 import com.terraformation.backend.db.seedbank.tables.pojos.AccessionsRow
-import com.terraformation.backend.db.seedbank.tables.references.ACCESSION_STALLED_LIMITS
 import com.terraformation.backend.i18n.Locales
 import com.terraformation.backend.i18n.toGibberish
 import com.terraformation.backend.i18n.use
@@ -67,14 +64,11 @@ internal class SearchServiceBooleanTest : SearchServiceTest() {
     val overLimit = insertAccession(createdTime = elapsedFiveDays)
     insertAccession(stateId = AccessionState.InStorage, createdTime = elapsedFiveDays)
     insertAccession(createdTime = Instant.parse("2020-06-11T00:00:00Z"))
-    with(ACCESSION_STALLED_LIMITS) {
-      dslContext
-          .insertInto(this)
-          .set(ACCESSION_STATE_ID, AccessionState.Processing)
-          .set(DAYS, 4)
-          .set(ORGANIZATION_ID, organizationId)
-          .execute()
-    }
+    insertAccessionStalledLimit(
+        days = 4,
+        organizationId = organizationId,
+        state = AccessionState.Processing,
+    )
 
     val otherOrg = insertOrganization()
     val otherFacility = insertFacility(organizationId = otherOrg)
@@ -87,8 +81,16 @@ internal class SearchServiceBooleanTest : SearchServiceTest() {
             createdTime = Instant.parse("2020-06-07T00:00:00Z"),
         )
 
-    assertEquals(setOf("$overLimit"), matchingAccessionIds("stalled"))
-    assertEquals(setOf("$overDefault"), matchingAccessionIds("stalled", otherFacility))
+    assertEquals(
+        setOf("$overLimit"),
+        matchingAccessionIds("stalled"),
+        "Accessions past the override",
+    )
+    assertEquals(
+        setOf("$overDefault"),
+        matchingAccessionIds("stalled", otherFacility),
+        "Accessions past the other organization's default",
+    )
   }
 
   @Test
@@ -110,33 +112,30 @@ internal class SearchServiceBooleanTest : SearchServiceTest() {
     insertAccession(oldStoredRow.copy(collectedDate = null))
     insertAccession(oldStoredRow.copy(stateId = AccessionState.Processing))
 
-    assertEquals(setOf("$aging"), matchingAccessionIds("aging"))
+    assertEquals(setOf("$aging"), matchingAccessionIds("aging"), "Aging accessions in UTC")
 
-    dslContext
-        .update(ORGANIZATIONS)
-        .set(ORGANIZATIONS.TIME_ZONE, ZoneId.of("Asia/Tokyo"))
-        .where(ORGANIZATIONS.ID.eq(organizationId))
-        .execute()
-    dslContext
-        .update(FACILITIES)
-        .set(FACILITIES.TIME_ZONE, ZoneId.of("America/Los_Angeles"))
-        .where(FACILITIES.ID.eq(facilityId))
-        .execute()
+    organizationsDao.update(
+        organizationsDao.fetchOneById(organizationId)!!.copy(timeZone = ZoneId.of("Asia/Tokyo"))
+    )
+    facilitiesDao.update(
+        facilitiesDao.fetchOneById(facilityId)!!.copy(timeZone = ZoneId.of("America/Los_Angeles"))
+    )
     val justOverThreeYears =
         insertAccession(oldStoredRow.copy(collectedDate = oldDate.minusDays(1)))
 
-    assertEquals(setOf("$justOverThreeYears"), matchingAccessionIds("aging"))
+    assertEquals(
+        setOf("$justOverThreeYears"),
+        matchingAccessionIds("aging"),
+        "Aging accessions using the facility time zone",
+    )
 
-    dslContext
-        .update(FACILITIES)
-        .setNull(FACILITIES.TIME_ZONE)
-        .where(FACILITIES.ID.eq(facilityId))
-        .execute()
+    facilitiesDao.update(facilitiesDao.fetchOneById(facilityId)!!.copy(timeZone = null))
     clock.instant = Instant.parse("2020-06-15T16:00:00Z")
 
     assertEquals(
         setOf("$aging", "$exactlyThreeYears", "$justOverThreeYears", "$recentEndDate"),
         matchingAccessionIds("aging"),
+        "Aging accessions using the organization time zone",
     )
   }
 
@@ -165,6 +164,7 @@ internal class SearchServiceBooleanTest : SearchServiceTest() {
     assertEquals(
         setOf("$accessionId1", "$accessionId2", "$unknownWeight", "$noQuantity"),
         matchingAccessionIds("uncounted"),
+        "Active accessions without a known or estimable seed count",
     )
   }
 
@@ -173,7 +173,11 @@ internal class SearchServiceBooleanTest : SearchServiceTest() {
     val noSpecies = insertAccession()
     insertAccession(stateId = AccessionState.UsedUp)
 
-    assertEquals(setOf("$noSpecies"), matchingAccessionIds("missingSpecies"))
+    assertEquals(
+        setOf("$noSpecies"),
+        matchingAccessionIds("missingSpecies"),
+        "Active accessions with no assigned species",
+    )
   }
 
   private fun matchingAccessionIds(
@@ -182,7 +186,11 @@ internal class SearchServiceBooleanTest : SearchServiceTest() {
   ): Set<Any> {
     val field = rootPrefix.resolve(fieldName)
     val result = searchAccessions(facility, listOf(field), FieldNode(field, listOf("true")))
-    assertEquals(setOf("true"), result.results.map { it[fieldName] }.toSet())
+    assertEquals(
+        setOf("true"),
+        result.results.map { it[fieldName] }.toSet(),
+        "Returned $fieldName values",
+    )
     return result.results.map { it.getValue("id") }.toSet()
   }
 }

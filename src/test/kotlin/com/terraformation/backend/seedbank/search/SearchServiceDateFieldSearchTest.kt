@@ -53,6 +53,7 @@ internal class SearchServiceDateFieldSearchTest : SearchServiceTest() {
     assertEquals(
         mapOf("$accessionId2" to "2020-06-12", "$noHistory" to "2020-06-12"),
         results.results.associate { it.getValue("id") to it.getValue("stageStartDate") },
+        "Stage start dates from matching history or accession creation",
     )
   }
 
@@ -89,13 +90,18 @@ internal class SearchServiceDateFieldSearchTest : SearchServiceTest() {
         results.results.associate {
           it.getValue("id") to listOf(it["stageStartDate"], it["stalled"])
         },
+        "Stage start and stalled status using the facility time zone",
     )
 
     facilitiesDao.update(facilitiesDao.fetchOneById(facilityId)!!.copy(timeZone = null))
     val fallback = insertAccession(createdTime = Instant.parse("2020-06-06T18:00:00Z"))
     val id = FieldNode(accessionIdField, listOf("$fallback"))
     val fallbackResult = searchAccessions(facilityId, listOf(start), id)
-    assertEquals("2020-06-07", fallbackResult.results.single()["stageStartDate"])
+    assertEquals(
+        "2020-06-07",
+        fallbackResult.results.single()["stageStartDate"],
+        "Stage start date using the organization time zone",
+    )
   }
 
   @Test
