@@ -31,6 +31,44 @@ class SeedBankDashboardStoreTest : DatabaseTest(), RunsAsDatabaseUser {
   }
 
   @Test
+  fun `stalled preview groups local calendar days up to the maximum useful bucket`() {
+    val facilityId = insertFacility(timeZone = ZoneId.of("Asia/Tokyo"))
+    val projectId = insertProject()
+    val processingId = insertAccession(createdTime = Instant.EPOCH, projectId = projectId)
+    val enteredAt = Instant.parse("2026-12-14T16:00:00Z")
+    insertAccessionStateHistory(
+        accessionId = processingId,
+        newStateId = AccessionState.Processing,
+        updatedTime = enteredAt,
+    )
+    insertAccession(createdTime = enteredAt, projectId = projectId)
+    insertAccession(
+        createdTime = Instant.EPOCH,
+        projectId = projectId,
+        stateId = AccessionState.Drying,
+    )
+    insertAccession(projectId = projectId)
+    insertAccession(
+        createdTime = Instant.EPOCH,
+        projectId = projectId,
+        stateId = AccessionState.InStorage,
+    )
+    insertAccession(createdTime = Instant.EPOCH)
+
+    val scope = SeedBankDashboardScope(inserted.organizationId, facilityId, projectId)
+    val expected =
+        mapOf(
+            AccessionState.AwaitingCheckIn to emptyMap(),
+            AccessionState.AwaitingProcessing to emptyMap(),
+            AccessionState.Processing to mapOf(7 to 2),
+            AccessionState.Drying to mapOf(366 to 1),
+        )
+
+    assertEquals(expected, store.fetchStalledPreview(scope))
+    assertEquals(1, store.fetchSummary(scope).stalled, "Only Drying exceeds its current limit")
+  }
+
+  @Test
   fun `summary scopes totals pipeline attention and withdrawals to the selected seed bank and project`() {
     val facilityId = inserted.facilityId
     val projectId = insertProject()

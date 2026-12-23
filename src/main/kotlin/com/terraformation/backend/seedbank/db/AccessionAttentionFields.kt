@@ -50,9 +50,12 @@ class AccessionAttentionFields(private val clock: Clock) {
             .where(FACILITIES.ID.eq(accessions.FACILITY_ID))
             .asField<OrganizationId?>()
     val limit = AccessionStalledLimitStore.effectiveDaysField(organizationId, accessions.STATE_ID)
+    return DSL.coalesce(daysInStage(accessions).gt(limit), false).isTrue
+  }
+
+  fun daysInStage(accessions: Accessions): Field<Int?> {
     val timeZone = effectiveTimeZone(accessions)
-    val days = DSL.localDateDiff(localDate(now, timeZone), stageStartDate(accessions, timeZone))
-    return DSL.coalesce(days.gt(limit), false).isTrue
+    return DSL.localDateDiff(localDate(now, timeZone), stageStartDate(accessions, timeZone))
   }
 
   fun aging(accessions: Accessions): Condition {
