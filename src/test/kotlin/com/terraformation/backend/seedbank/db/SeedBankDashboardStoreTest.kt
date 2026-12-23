@@ -39,6 +39,24 @@ class SeedBankDashboardStoreTest : DatabaseTest(), RunsAsDatabaseUser {
   }
 
   @Test
+  fun `viability ranks species before rounding their averages`() {
+    val highest = insertSpecies()
+    val lowest = insertSpecies()
+    mapOf(highest to listOf(72, 72, 73), lowest to listOf(72)).forEach { (speciesId, percents) ->
+      percents.forEach { percent ->
+        val accession = insertAccession(speciesId = speciesId, stateId = AccessionState.InStorage)
+        insertViabilityTest(accessionId = accession, totalPercentGerminated = percent)
+      }
+    }
+
+    val viability = store.fetchViability(SeedBankDashboardScope(inserted.organizationId))
+
+    assertEquals(listOf(lowest, highest), viability.lowestSpecies.map { it.speciesId })
+    assertEquals(listOf(highest, lowest), viability.highestSpecies.map { it.speciesId })
+    assertEquals(listOf(72, 72), viability.highestSpecies.map { it.averageRecentViability })
+  }
+
+  @Test
   fun `viability ranks stored accessions by their latest completed result`() {
     clock.instant = Instant.parse("2026-12-23T00:00:00Z")
     val project = insertProject()
