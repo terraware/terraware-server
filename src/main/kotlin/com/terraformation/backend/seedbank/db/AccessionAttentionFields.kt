@@ -21,10 +21,6 @@ import org.jooq.impl.DSL
 import org.jooq.impl.SQLDataType
 
 class AccessionAttentionFields(private val clock: Clock) {
-  private val today =
-      CustomField.of("today", SQLDataType.LOCALDATE) { ctx ->
-        ctx.visit(DSL.value(LocalDate.now(clock)))
-      }
   private val now =
       CustomField.of("now", SQLDataType.INSTANT) { ctx ->
         ctx.visit(DSL.value(clock.instant()))
@@ -60,6 +56,7 @@ class AccessionAttentionFields(private val clock: Clock) {
   }
 
   fun aging(accessions: Accessions): Condition {
+    val today = today(accessions)
     val recentTest =
         with(VIABILITY_TESTS) {
           DSL.selectOne()
@@ -95,6 +92,9 @@ class AccessionAttentionFields(private val clock: Clock) {
 
   fun missingSpecies(accessions: Accessions): Condition =
       active(accessions).and(accessions.SPECIES_ID.isNull)
+
+  fun today(accessions: Accessions): Field<LocalDate?> =
+      localDate(now, effectiveTimeZone(accessions))
 
   private fun active(accessions: Accessions): Condition =
       accessions.STATE_ID.`in`(AccessionState.activeValues)

@@ -2,6 +2,8 @@ package com.terraformation.backend.seedbank.search
 
 import com.terraformation.backend.db.default_schema.FacilityId
 import com.terraformation.backend.db.default_schema.Role
+import com.terraformation.backend.db.default_schema.tables.references.FACILITIES
+import com.terraformation.backend.db.default_schema.tables.references.ORGANIZATIONS
 import com.terraformation.backend.db.seedbank.AccessionState
 import com.terraformation.backend.db.seedbank.SeedQuantityUnits
 import com.terraformation.backend.db.seedbank.tables.pojos.AccessionsRow
@@ -18,6 +20,7 @@ import io.mockk.every
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
@@ -103,11 +106,38 @@ internal class SearchServiceBooleanTest : SearchServiceTest() {
     )
     val recentStartDate = insertAccession(oldStoredRow.copy())
     insertViabilityTest(accessionId = recentStartDate, startDate = LocalDate.of(2020, 5, 1))
-    insertAccession(oldStoredRow.copy(collectedDate = oldDate.plusDays(1)))
+    val exactlyThreeYears = insertAccession(oldStoredRow.copy(collectedDate = oldDate.plusDays(1)))
     insertAccession(oldStoredRow.copy(collectedDate = null))
     insertAccession(oldStoredRow.copy(stateId = AccessionState.Processing))
 
     assertEquals(setOf("$aging"), matchingAccessionIds("aging"))
+
+    dslContext
+        .update(ORGANIZATIONS)
+        .set(ORGANIZATIONS.TIME_ZONE, ZoneId.of("Asia/Tokyo"))
+        .where(ORGANIZATIONS.ID.eq(organizationId))
+        .execute()
+    dslContext
+        .update(FACILITIES)
+        .set(FACILITIES.TIME_ZONE, ZoneId.of("America/Los_Angeles"))
+        .where(FACILITIES.ID.eq(facilityId))
+        .execute()
+    val justOverThreeYears =
+        insertAccession(oldStoredRow.copy(collectedDate = oldDate.minusDays(1)))
+
+    assertEquals(setOf("$justOverThreeYears"), matchingAccessionIds("aging"))
+
+    dslContext
+        .update(FACILITIES)
+        .setNull(FACILITIES.TIME_ZONE)
+        .where(FACILITIES.ID.eq(facilityId))
+        .execute()
+    clock.instant = Instant.parse("2020-06-15T16:00:00Z")
+
+    assertEquals(
+        setOf("$aging", "$exactlyThreeYears", "$justOverThreeYears", "$recentEndDate"),
+        matchingAccessionIds("aging"),
+    )
   }
 
   @Test
