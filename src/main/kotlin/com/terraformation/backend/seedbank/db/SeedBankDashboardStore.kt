@@ -15,9 +15,9 @@ import com.terraformation.backend.seedbank.model.activeValues
 import jakarta.inject.Named
 import java.math.BigDecimal
 import java.time.Clock
-import java.time.YearMonth
 import org.jooq.Condition
 import org.jooq.DSLContext
+import org.jooq.DatePart
 import org.jooq.impl.DSL
 
 @Named
@@ -93,7 +93,7 @@ class SeedBankDashboardStore(private val clock: Clock, private val dslContext: D
 
   private fun countSeedsSentToNursery(condition: Condition): Long =
       with(WITHDRAWALS) {
-        val currentMonth = YearMonth.now(clock)
+        val currentMonth = DSL.trunc(attentionFields.today(ACCESSIONS), DatePart.MONTH)
         val seeds =
             DSL.case_()
                 .`when`(WITHDRAWN_UNITS_ID.eq(SeedQuantityUnits.Seeds), WITHDRAWN_QUANTITY)
@@ -105,8 +105,8 @@ class SeedBankDashboardStore(private val clock: Clock, private val dslContext: D
             .on(ACCESSIONS.ID.eq(ACCESSION_ID))
             .where(condition)
             .and(PURPOSE_ID.eq(WithdrawalPurpose.Nursery))
-            .and(DATE.ge(currentMonth.minusMonths(11).atDay(1)))
-            .and(DATE.lt(currentMonth.plusMonths(1).atDay(1)))
+            .and(DATE.ge(DSL.localDateAdd(currentMonth, -11, DatePart.MONTH)))
+            .and(DATE.lt(DSL.localDateAdd(currentMonth, 1, DatePart.MONTH)))
             .fetchSingle()
             .value1()
             ?.toLong() ?: 0L
