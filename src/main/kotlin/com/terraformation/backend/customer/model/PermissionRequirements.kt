@@ -1968,6 +1968,17 @@ class PermissionRequirements(private val user: TerrawareUser) {
     }
   }
 
+  fun updateSeedBankStalledLimits(organizationId: OrganizationId) {
+    user.recordPermissionChecks {
+      if (!user.canUpdateSeedBankStalledLimits(organizationId)) {
+        readOrganization(organizationId)
+        throw AccessDeniedException(
+            "No permission to update seed bank stalled limits for organization $organizationId"
+        )
+      }
+    }
+  }
+
   fun updateSeedFundReport(reportId: SeedFundReportId) {
     user.recordPermissionChecks {
       if (!user.canUpdateSeedFundReport(reportId)) {

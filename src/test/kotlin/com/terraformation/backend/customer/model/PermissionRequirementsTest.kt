@@ -1245,6 +1245,13 @@ internal class PermissionRequirementsTest : RunsAsUser {
       allow { markReportComplete(reportId) } ifUser { canMarkReportComplete(reportId) }
 
   @Test
+  fun updateSeedBankStalledLimits() =
+      allow { updateSeedBankStalledLimits(organizationId) } ifUser
+          {
+            canUpdateSeedBankStalledLimits(organizationId)
+          }
+
+  @Test
   fun updateSeedFundReport() =
       allow { updateSeedFundReport(seedFundReportId) } ifUser
           {

@@ -754,6 +754,9 @@ data class IndividualUser(
     return isProjectOrganizationAdmin(projectId) && !parentFetcher.isReportingPartner(projectId)
   }
 
+  override fun canUpdateSeedBankStalledLimits(organizationId: OrganizationId) =
+      isManagerOrHigher(organizationId)
+
   override fun canUpdateSeedFundReport(reportId: SeedFundReportId) =
       isAdminOrHigher(parentFetcher.getOrganizationId(reportId))
 
