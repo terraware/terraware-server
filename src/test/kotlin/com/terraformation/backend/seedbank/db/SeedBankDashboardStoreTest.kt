@@ -9,7 +9,10 @@ import com.terraformation.backend.db.seedbank.SeedQuantityUnits
 import com.terraformation.backend.db.seedbank.WithdrawalPurpose
 import com.terraformation.backend.db.seedbank.tables.pojos.AccessionsRow
 import com.terraformation.backend.seedbank.model.CollectionAgeBand
+import com.terraformation.backend.seedbank.model.Geolocation
+import com.terraformation.backend.seedbank.model.SeedBankCollectionPoint
 import com.terraformation.backend.seedbank.model.SeedBankDashboardActivityMonth
+import com.terraformation.backend.seedbank.model.SeedBankDashboardCollectionSites
 import com.terraformation.backend.seedbank.model.SeedBankDashboardScope
 import com.terraformation.backend.seedbank.model.SeedBankDashboardSummary
 import com.terraformation.backend.seedbank.model.SeedBankDashboardViability
@@ -28,6 +31,7 @@ import org.junit.jupiter.api.Test
 
 class SeedBankDashboardStoreTest : DatabaseTest(), RunsAsDatabaseUser {
   override lateinit var user: TerrawareUser
+  private val geolocationStore by lazy { GeolocationStore(dslContext, clock) }
   private val store by lazy { SeedBankDashboardStore(clock, dslContext) }
 
   @BeforeEach
@@ -36,6 +40,40 @@ class SeedBankDashboardStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     insertOrganizationUser(role = Role.Admin)
     insertFacility(timeZone = ZoneId.of("America/Los_Angeles"))
     clock.instant = Instant.parse("2026-12-22T12:00:00Z")
+  }
+
+  @Test
+  fun `collection site coverage counts accessions rather than points`() {
+    val facility = inserted.facilityId
+    val project = insertProject()
+    val withCoordinates = insertAccession(projectId = project, stateId = AccessionState.UsedUp)
+    insertAccession()
+    insertAccession(projectId = project)
+    val otherFacility = insertFacility()
+    val outsideFacility = insertAccession(facilityId = otherFacility, projectId = project)
+    val first = Geolocation(BigDecimal("1.0000000"), BigDecimal("2.0000000"))
+    val second = Geolocation(BigDecimal("3.0000000"), BigDecimal("4.0000000"))
+    geolocationStore.updateGeolocations(withCoordinates, null, setOf(first, second))
+    geolocationStore.updateGeolocations(outsideFacility, null, setOf(first))
+    val scope =
+        SeedBankDashboardScope(inserted.organizationId, facilityId = facility, projectId = project)
+
+    val sites = store.fetchCollectionSites(scope)
+    val noProjectSites = store.fetchCollectionSites(scope.copy(projectId = null, noProject = true))
+
+    assertEquals(
+        SeedBankDashboardCollectionSites(
+            accessionsWithCoordinates = 1,
+            points =
+                listOf(
+                    SeedBankCollectionPoint(withCoordinates, first.latitude, first.longitude),
+                    SeedBankCollectionPoint(withCoordinates, second.latitude, second.longitude),
+                ),
+            totalAccessions = 2,
+        ),
+        sites,
+    )
+    assertEquals(SeedBankDashboardCollectionSites(0, emptyList(), 1), noProjectSites)
   }
 
   @Test

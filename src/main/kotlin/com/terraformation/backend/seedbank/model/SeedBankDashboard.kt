@@ -4,8 +4,10 @@ import com.terraformation.backend.db.default_schema.FacilityId
 import com.terraformation.backend.db.default_schema.OrganizationId
 import com.terraformation.backend.db.default_schema.ProjectId
 import com.terraformation.backend.db.default_schema.SpeciesId
+import com.terraformation.backend.db.seedbank.AccessionId
 import com.terraformation.backend.db.seedbank.AccessionState
 import com.terraformation.backend.db.seedbank.WithdrawalPurpose
+import java.math.BigDecimal
 import java.time.YearMonth
 
 data class SeedBankDashboardScope(
@@ -37,6 +39,18 @@ data class SeedBankDashboardActivityMonth(
     val accessionsCollected: Int,
     val month: YearMonth,
     val seedsWithdrawnByPurpose: Map<WithdrawalPurpose, Long>,
+)
+
+data class SeedBankDashboardCollectionSites(
+    val accessionsWithCoordinates: Int,
+    val points: List<SeedBankCollectionPoint>,
+    val totalAccessions: Int,
+)
+
+data class SeedBankCollectionPoint(
+    val accessionId: AccessionId,
+    val latitude: BigDecimal,
+    val longitude: BigDecimal,
 )
 
 data class SeedBankDashboardViability(

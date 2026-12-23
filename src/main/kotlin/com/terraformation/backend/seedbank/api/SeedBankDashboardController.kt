@@ -9,7 +9,9 @@ import com.terraformation.backend.db.default_schema.SpeciesId
 import com.terraformation.backend.db.seedbank.AccessionState
 import com.terraformation.backend.seedbank.db.SeedBankDashboardStore
 import com.terraformation.backend.seedbank.model.CollectionAgeBand
+import com.terraformation.backend.seedbank.model.SeedBankCollectionPoint
 import com.terraformation.backend.seedbank.model.SeedBankDashboardActivityMonth
+import com.terraformation.backend.seedbank.model.SeedBankDashboardCollectionSites
 import com.terraformation.backend.seedbank.model.SeedBankDashboardScope
 import com.terraformation.backend.seedbank.model.SeedBankDashboardSummary
 import com.terraformation.backend.seedbank.model.SeedBankDashboardViability
@@ -41,6 +43,20 @@ class SeedBankDashboardController(private val store: SeedBankDashboardStore) {
     return SeedBankDashboardActivityResponsePayload(
         months = store.fetchActivity(scope).map(::SeedBankDashboardActivityMonthPayload)
     )
+  }
+
+  @GetMapping("/collectionSites")
+  @Operation(summary = "Get collection points and accession coordinate coverage.")
+  fun getSeedBankDashboardCollectionSites(
+      @RequestParam organizationId: OrganizationId,
+      @RequestParam facilityId: FacilityId?,
+      @RequestParam projectId: ProjectId?,
+      @RequestParam(defaultValue = "false")
+      @Schema(description = "Only include accessions with no project. Omit projectId when true.")
+      noProject: Boolean,
+  ): SeedBankDashboardCollectionSitesResponsePayload {
+    val scope = SeedBankDashboardScope(organizationId, facilityId, projectId, noProject)
+    return SeedBankDashboardCollectionSitesResponsePayload(store.fetchCollectionSites(scope))
   }
 
   @GetMapping("/speciesInventory")
@@ -112,6 +128,22 @@ class SeedBankDashboardController(private val store: SeedBankDashboardStore) {
     val scope = SeedBankDashboardScope(organizationId, facilityId, projectId, noProject)
     return SeedBankDashboardViabilityResponsePayload(store.fetchViability(scope))
   }
+}
+
+data class SeedBankDashboardCollectionSitesResponsePayload(
+    val accessionsWithCoordinates: Int,
+    val hasData: Boolean,
+    val points: List<SeedBankCollectionPoint>,
+    val totalAccessions: Int,
+) : SuccessResponsePayload {
+  constructor(
+      sites: SeedBankDashboardCollectionSites
+  ) : this(
+      accessionsWithCoordinates = sites.accessionsWithCoordinates,
+      hasData = sites.accessionsWithCoordinates > 0,
+      points = sites.points,
+      totalAccessions = sites.totalAccessions,
+  )
 }
 
 data class SeedBankDashboardViabilityResponsePayload(
