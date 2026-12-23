@@ -5,6 +5,8 @@ import com.terraformation.backend.db.default_schema.OrganizationId
 import com.terraformation.backend.db.default_schema.ProjectId
 import com.terraformation.backend.db.default_schema.SpeciesId
 import com.terraformation.backend.db.seedbank.AccessionState
+import com.terraformation.backend.db.seedbank.WithdrawalPurpose
+import java.time.YearMonth
 
 data class SeedBankDashboardScope(
     val organizationId: OrganizationId,
@@ -29,6 +31,12 @@ data class SeedBankDashboardSummary(
     val species: Int,
     val stalled: Int,
     val uncounted: Int,
+)
+
+data class SeedBankDashboardActivityMonth(
+    val accessionsCollected: Int,
+    val month: YearMonth,
+    val seedsWithdrawnByPurpose: Map<WithdrawalPurpose, Long>,
 )
 
 enum class CollectionAgeBand {
