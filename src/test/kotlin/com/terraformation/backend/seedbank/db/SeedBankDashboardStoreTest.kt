@@ -42,10 +42,10 @@ class SeedBankDashboardStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     val speciesWithUnknownQuantity = insertSpecies()
     val seedCounts =
         mapOf(
-            "2025-12-03" to 1,
-            "2025-12-02" to 2,
-            "2023-12-02" to 4,
-            "2021-12-02" to 8,
+            "2025-12-03" to "1.6",
+            "2025-12-02" to "2.6",
+            "2023-12-02" to "4",
+            "2021-12-02" to "8",
         )
     seedCounts.forEach { (date, count) ->
       insertAccession(
@@ -84,6 +84,9 @@ class SeedBankDashboardStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     val most = store.fetchSpeciesInventory(scope, SpeciesInventoryOrder.Most, 1)
     val fewest = store.fetchSpeciesInventory(scope, SpeciesInventoryOrder.Fewest, 1)
 
+    with(most.species.single()) {
+      assertEquals(seedsRemaining, seedsRemainingByAge.values.sum(), "Age bands add up to total")
+    }
     assertEquals(
         SeedBankSpeciesInventory(
             species =
@@ -92,11 +95,11 @@ class SeedBankDashboardStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                         activeAccessions = 6,
                         commonName = "Silver wattle",
                         scientificName = "Acacia dealbata",
-                        seedsRemaining = 17,
+                        seedsRemaining = 19,
                         seedsRemainingByAge =
                             mapOf(
-                                CollectionAgeBand.Under1Year to 1L,
-                                CollectionAgeBand.Years1To3 to 2L,
+                                CollectionAgeBand.Under1Year to 2L,
+                                CollectionAgeBand.Years1To3 to 3L,
                                 CollectionAgeBand.Years3To5 to 4L,
                                 CollectionAgeBand.Over5Years to 8L,
                                 CollectionAgeBand.Unknown to 2L,
@@ -111,7 +114,7 @@ class SeedBankDashboardStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     assertEquals(speciesWithUnknownQuantity, fewest.species.single().speciesId)
     assertEquals(1, fewest.species.single().activeAccessions, "Uncounted accession remains active")
     assertEquals(0L, fewest.species.single().seedsRemaining, "Uncounted accession adds no seeds")
-    assertEquals(17L, store.fetchSummary(scope).seedsRemaining, "Summary seeds remaining")
+    assertEquals(19L, store.fetchSummary(scope).seedsRemaining, "Summary seeds remaining")
   }
 
   @Test

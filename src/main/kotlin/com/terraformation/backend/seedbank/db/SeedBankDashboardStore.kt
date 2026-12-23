@@ -37,7 +37,10 @@ class SeedBankDashboardStore(private val clock: Clock, private val dslContext: D
                 0,
             )
         DSL.case_()
-            .`when`(REMAINING_UNITS_ID.eq(SeedQuantityUnits.Seeds), REMAINING_QUANTITY)
+            .`when`(
+                REMAINING_UNITS_ID.eq(SeedQuantityUnits.Seeds),
+                DSL.round(REMAINING_QUANTITY, 0),
+            )
             .`when`(REMAINING_QUANTITY.eq(BigDecimal.ZERO), BigDecimal.ZERO)
             .`when`(
                 REMAINING_UNITS_ID.ne(SeedQuantityUnits.Seeds)
