@@ -75,6 +75,7 @@ internal class PlantingSiteMapEditServiceTest : BasePlantingSiteStoreTest() {
         ParentFetcher(dslContext),
         RecordedTreeBackfiller(
             dslContext,
+            EntityLocker(dslContext),
             ObservationSpeciesResolver(dslContext),
         ),
     )

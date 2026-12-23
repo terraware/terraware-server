@@ -85,6 +85,7 @@ class ObservationActivityServiceTest : DatabaseTest(), RunsAsDatabaseUser {
         parentFetcher,
         RecordedTreeBackfiller(
             dslContext,
+            entityLocker,
             ObservationSpeciesResolver(dslContext),
         ),
     )

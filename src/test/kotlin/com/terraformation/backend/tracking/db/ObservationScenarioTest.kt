@@ -83,6 +83,7 @@ abstract class ObservationScenarioTest : DatabaseTest(), RunsAsUser {
         ParentFetcher(dslContext),
         RecordedTreeBackfiller(
             dslContext,
+            EntityLocker(dslContext),
             ObservationSpeciesResolver(dslContext),
         ),
     )
