@@ -59,6 +59,9 @@ class AccessionStalledLimitStore(private val dslContext: DSLContext) {
   }
 
   companion object {
+    val preStorageStages: Set<AccessionState>
+      get() = defaults.keys
+
     fun effectiveDaysField(
         organizationId: Field<OrganizationId?>,
         state: Field<AccessionState?>,
