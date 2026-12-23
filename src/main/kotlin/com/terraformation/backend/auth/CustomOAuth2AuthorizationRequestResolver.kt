@@ -14,6 +14,7 @@ import org.springframework.security.oauth2.client.registration.ClientRegistratio
 import org.springframework.security.oauth2.client.web.DefaultOAuth2AuthorizationRequestResolver
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestResolver
 import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest
+import org.springframework.security.oauth2.core.endpoint.OAuth2ParameterNames
 import org.springframework.security.oauth2.core.oidc.user.OidcUser
 import org.springframework.web.util.UriUtils
 
@@ -37,6 +38,35 @@ class CustomOAuth2AuthorizationRequestResolver(
   ): OAuth2AuthorizationRequest? {
     val authorizationRequest = delegate.resolve(request, clientRegistrationId) ?: return null
     return customizeAuthorizationRequest(authorizationRequest, request)
+  }
+
+  /** Called only after Spring verifies the first callback and checks both subjects. */
+  internal fun resolveSetup(request: HttpServletRequest): OAuth2AuthorizationRequest? {
+    val saved =
+        request.getAttribute(ReauthenticationRequestRepository.SETUP_ATTRIBUTE)
+            as? OAuth2AuthorizationRequest ?: return null
+    val registrationId = saved.getAttribute<String>(OAuth2ParameterNames.REGISTRATION_ID)!!
+    // Generate new state, nonce and PKCE parameters. Carry over only the verified account,
+    // setup action and navigation details from the first request.
+    val setup = delegate.resolve(request, registrationId) ?: return null
+    return OAuth2AuthorizationRequest.from(setup)
+        .additionalParameters { parameters ->
+          parameters["kc_action"] =
+              saved.getAttribute<String>(ReauthenticationRequestRepository.SETUP_ATTRIBUTE)!!
+          for (key in listOf("display", "funderLogin")) {
+            saved.additionalParameters[key]?.let { parameters[key] = it }
+          }
+        }
+        .attributes { attributes ->
+          attributes[ReauthenticationRequestRepository.SUBJECT_ATTRIBUTE] =
+              saved.getAttribute<String>(ReauthenticationRequestRepository.SUBJECT_ATTRIBUTE)!!
+          attributes[ReauthenticationRequestRepository.RETURN_TO_ATTRIBUTE] =
+              ReauthenticationRequestRepository.getReturnTo(request)!!
+          ReauthenticationRequestRepository.getPopup(request)?.let { popup ->
+            attributes[ReauthenticationRequestRepository.POPUP_ATTRIBUTE] = popup
+          }
+        }
+        .build()
   }
 
   private fun customizeAuthorizationRequest(
@@ -69,8 +99,9 @@ class CustomOAuth2AuthorizationRequestResolver(
         if (!security.canManageTwoFactor) {
           return null
         }
-        // kc_action lets Keycloak handle setup so Terraware never sees the TOTP secret or codes.
-        modifiedParams["kc_action"] =
+        // Keycloak performs kc_action before returning to Terraware. Verify the SSO account
+        // on a separate round trip first, since login_hint only prefills the login form.
+        val action =
             when (operation) {
               "configurePasskey" -> "webauthn-register-passwordless"
               "configureTotp" -> "CONFIGURE_TOTP"
@@ -82,6 +113,7 @@ class CustomOAuth2AuthorizationRequestResolver(
               }
               else -> return null
             }
+        builder.attributes { it[ReauthenticationRequestRepository.SETUP_ATTRIBUTE] = action }
         // max_age=0 forces a fresh sign-in. Setup can reuse SSO if the user signed in recently.
         if (security.reauthenticationRequired) {
           modifiedParams["max_age"] = 0

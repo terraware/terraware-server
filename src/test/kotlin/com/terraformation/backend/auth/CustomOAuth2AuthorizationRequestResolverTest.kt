@@ -14,6 +14,7 @@ import java.util.stream.Stream
 import org.apache.http.HttpHeaders
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -89,16 +90,11 @@ class CustomOAuth2AuthorizationRequestResolverTest {
   fun `recent login skips forced authentication but still binds setup to the initiating account`() {
     val request = MockHttpServletRequest("GET", "/api/oauth2/authorization/keycloak")
     request.setParameter("operation", "configurePasskey")
-    assertEquals(
-        "webauthn-register-passwordless",
-        resolveAsUser(request)!!.additionalParameters["kc_action"],
-        "Passkey setup",
-    )
-    request.setParameter("operation", "configureTotp")
+    request.setParameter("returnTo", "/settings?tab=security")
     val channel = UUID.randomUUID()
     request.setParameter("popup", channel.toString())
     val setup = resolveAsUser(request)!!
-    assertEquals("CONFIGURE_TOTP", setup.additionalParameters["kc_action"], "Authenticator setup")
+    assertFalse(setup.authorizationRequestUri.contains("kc_action"), "Setup before account check")
     assertNull(setup.additionalParameters["max_age"], "Recent login max_age")
 
     val response = MockHttpServletResponse()
@@ -113,14 +109,42 @@ class CustomOAuth2AuthorizationRequestResolverTest {
     val saved = repository.removeAuthorizationRequest(callback, response)!!
     assertEquals(channel, ReauthenticationRequestRepository.getPopup(callback), "Setup channel")
     assertEquals(
-        ReauthenticationRequestRepository.DEFAULT_RETURN_TO,
+        "/settings?tab=security",
         ReauthenticationRequestRepository.getReturnTo(callback),
-        "Default destination after setup",
+        "Destination after account check",
     )
     ReauthenticationRequestRepository.checkAccount(saved, "user", "user")
+    val registration = resolver.resolveSetup(callback)!!
+    assertNotEquals(saved.state, registration.state, "Fresh state")
+    assertNotEquals(
+        saved.additionalParameters["nonce"],
+        registration.additionalParameters["nonce"],
+        "Fresh nonce",
+    )
+    assertEquals("popup", registration.additionalParameters["display"])
+    assertEquals(
+        "webauthn-register-passwordless",
+        UriComponentsBuilder.fromUriString(registration.authorizationRequestUri)
+            .build()
+            .queryParams
+            .getFirst("kc_action"),
+    )
+    repository.saveAuthorizationRequest(registration, callback, response)
+    val done = MockHttpServletRequest("GET", "/api/oauth2/code/keycloak")
+    done.setSession(callback.session)
+    done.setParameter("state", registration.state!!)
+    val finalRequest = repository.removeAuthorizationRequest(done, response)!!
+    assertEquals(channel, ReauthenticationRequestRepository.getPopup(done))
+    assertEquals("/settings?tab=security", ReauthenticationRequestRepository.getReturnTo(done))
+    assertNull(resolver.resolveSetup(done), "Setup runs once")
     assertThrows<OAuth2AuthenticationException> {
-      ReauthenticationRequestRepository.checkAccount(saved, "user", "other")
+      ReauthenticationRequestRepository.checkAccount(finalRequest, "user", "other")
     }
+    val mismatch =
+        assertThrows<OAuth2AuthenticationException> {
+          ReauthenticationRequestRepository.checkAccount(saved, "user", "other")
+        }
+    assertEquals("account_mismatch", mismatch.error.errorCode)
     assertThrows<OAuth2AuthenticationException> {
       ReauthenticationRequestRepository.checkAccount(saved, "other", "user")
     }
@@ -138,12 +162,36 @@ class CustomOAuth2AuthorizationRequestResolverTest {
             reauthenticationRequired = true,
         )
     val setup = resolveAsUser(request)!!
+    assertNull(setup.additionalParameters["kc_action"])
     assertEquals(
         "CONFIGURE_RECOVERY_AUTHN_CODES",
-        setup.additionalParameters["kc_action"],
+        setup.getAttribute<String>(ReauthenticationRequestRepository.SETUP_ATTRIBUTE),
         "Recovery setup",
     )
     assertEquals(0, setup.additionalParameters["max_age"], "Stale login max_age")
+  }
+
+  @Test
+  fun `same-tab authenticator setup uses the saved operation after the account check`() {
+    val request = MockHttpServletRequest("GET", "/api/oauth2/authorization/keycloak")
+    request.setParameter("operation", "configureTotp")
+    val check = resolveAsUser(request)!!
+    assertNull(check.additionalParameters["kc_action"])
+    val response = MockHttpServletResponse()
+    repository.saveAuthorizationRequest(check, request, response)
+    val callback = MockHttpServletRequest("GET", "/api/oauth2/code/keycloak")
+    callback.setSession(request.session)
+    callback.setParameter("state", check.state!!)
+    callback.setParameter("operation", "configurePasskey")
+    val saved = repository.removeAuthorizationRequest(callback, response)!!
+    ReauthenticationRequestRepository.checkAccount(saved, "user", "user")
+    val setup = resolver.resolveSetup(callback)!!
+    assertEquals("CONFIGURE_TOTP", setup.additionalParameters["kc_action"])
+    assertNull(setup.additionalParameters["display"])
+    assertEquals(
+        ReauthenticationRequestRepository.DEFAULT_RETURN_TO,
+        ReauthenticationRequestRepository.getReturnTo(callback),
+    )
   }
 
   private fun resolveAsUser(
