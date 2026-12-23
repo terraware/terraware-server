@@ -42,6 +42,7 @@ class UserSecurityController(
         canChangePassword = security.canChangePassword,
         canManageTwoFactor = security.canManageTwoFactor,
         hasRecoveryCodes = security.hasRecoveryCodes,
+        passkeys = security.passkeys.map { AuthenticatorPayload(it.id, it.label) },
         reauthenticationRequired = security.reauthenticationRequired,
     )
   }
@@ -59,6 +60,20 @@ class UserSecurityController(
       authentication: Authentication,
   ): SimpleSuccessResponsePayload {
     userSecurityService.removeAuthenticator(credentialId, authenticatedAt(authentication))
+    return SimpleSuccessResponsePayload()
+  }
+
+  @DeleteMapping("/api/v1/users/me/security/passkeys/{credentialId}")
+  @Operation(summary = "Removes a passkey from the current user's account.")
+  @ApiResponseSimpleSuccess
+  @ApiResponse400
+  @ApiResponse409("The user must sign in again before removing a passkey.")
+  @ApiResponse423("Another removal is in progress.")
+  fun removeMyPasskey(
+      @PathVariable credentialId: String,
+      authentication: Authentication,
+  ): SimpleSuccessResponsePayload {
+    userSecurityService.removePasskey(credentialId, authenticatedAt(authentication))
     return SimpleSuccessResponsePayload()
   }
 
@@ -101,6 +116,8 @@ data class GetUserSecurityResponsePayload(
     )
     val canManageTwoFactor: Boolean,
     val hasRecoveryCodes: Boolean,
+    @Schema(description = "Passkeys registered for passwordless sign-in.") //
+    val passkeys: List<AuthenticatorPayload>,
     @Schema(description = "True if security changes require a fresh sign-in.") //
     val reauthenticationRequired: Boolean,
 ) : SuccessResponsePayload

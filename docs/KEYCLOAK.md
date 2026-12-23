@@ -68,6 +68,7 @@ These steps apply to a local instance of Keycloak, and also to an existing one t
    11. Click "Assign Roles" then "Client Roles."
    12. Select each of the following roles and click the "Add selected" button (note that the list of roles in the dialog is paginated, so search for them or navigate to the appropriate pages):
    - manage-users
+   - view-identity-providers (checks the fallback for accounts removing their last passkey without a password)
    - view-realm
    - view-users
    13. Click the "Assign" button.
@@ -161,6 +162,23 @@ These steps apply to a local instance of Keycloak, and also to an existing one t
    30. Verify password, Google and Apple sign-in with and without two-factor authentication, including first-time account linking. Check that resetting a password preserves enrolled authenticators.
 
    Android zero-tap restore uses its own direct grant flow and works with TOTP enrolled. If a user closes the window after verifying their first authenticator or using their last recovery code, Keycloak keeps recovery setup pending on the account. Keycloak 26.8.1 rejects direct grants with “Account is not fully set up” until the user finishes recovery setup at an interactive sign-in.
+
+### Passkeys
+
+Use the stable public Keycloak hostname as the relying party ID (localhost for development).
+Changing it requires users to enroll again.
+
+1. Under Authentication → Required actions enable Webauthn Register Passwordless and leave the default action off.
+2. In Policies → WebAuthn Passwordless Policy set relying party name to Terraware, resident key and user verification to Required. Leave the realm Login → Enable Passkeys switch off. The theme uses explicit authentication executions to select the account.
+3. Duplicate the browser flow configured above. Keep the combined username/password form and Conditional 2FA together in the existing Alternative forms subflow, including OTP and recovery codes.
+4. After forms, add an Alternative subflow named `email-passkey`. Inside it add Username Form and WebAuthn Passwordless Authenticator in that order, both Required.
+5. After that subflow add a second WebAuthn Passwordless Authenticator at the top level as Alternative for explicit account selection. Bind the copy as Browser flow. Preserve client-specific overrides.
+6. Verify password with OTP and recovery codes, email-specific passkey login and selecting another account on a fresh login. In Security cancel passkey reauthentication and switch to password. Confirm the email stays read-only and the callback returns the original user.
+
+For a lost passkey, verify identity under the support account recovery procedure. Under Users →
+the verified account → Credentials, confirm another sign-in method is available, then delete only
+the affected WebAuthn Passwordless credential. Have the user sign in and add a replacement in Security.
+Removing a passkey leaves authenticator apps and recovery codes active.
 
 ### Terraware-server configuration
 

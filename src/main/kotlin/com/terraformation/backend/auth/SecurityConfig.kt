@@ -26,6 +26,7 @@ import org.springframework.security.oauth2.client.authentication.OAuth2Authentic
 import org.springframework.security.oauth2.client.oidc.web.logout.OidcClientInitiatedLogoutSuccessHandler
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository
 import org.springframework.security.oauth2.client.web.OAuth2LoginAuthenticationFilter
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException
 import org.springframework.security.oauth2.core.oidc.user.OidcUser
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter
 import org.springframework.security.web.SecurityFilterChain
@@ -94,6 +95,15 @@ class SecurityConfig(
             )
         )
     )
+
+    val requests = ReauthenticationRequestRepository(clock)
+    val resolver =
+        CustomOAuth2AuthorizationRequestResolver(
+            clientRegistrationRepository,
+            "/api/oauth2/authorization",
+        ) { authId, authenticatedAt ->
+          userSecurityService.getSecurity(authenticatedAt, userStore.fetchByAuthId(authId))
+        }
 
     val loginSuccess = SavedRequestAwareAuthenticationSuccessHandler()
     loginSuccess.setRequestCache(savedRequestCache)
@@ -205,20 +215,18 @@ class SecurityConfig(
       oauth2Login {
         authorizationEndpoint {
           baseUri = "/api/oauth2/authorization"
-          authorizationRequestResolver =
-              CustomOAuth2AuthorizationRequestResolver(
-                  clientRegistrationRepository,
-                  "/api/oauth2/authorization",
-              ) { authId, authenticatedAt ->
-                userSecurityService.getSecurity(authenticatedAt, userStore.fetchByAuthId(authId))
-              }
-          authorizationRequestRepository = ReauthenticationRequestRepository(clock)
+          authorizationRequestResolver = resolver
+          authorizationRequestRepository = requests
         }
         redirectionEndpoint { baseUri = "/api/oauth2/code/*" }
 
         authenticationSuccessHandler = { request, response, authentication ->
           val popup = ReauthenticationRequestRepository.getPopup(request)
-          if (popup != null) {
+          val setup = resolver.resolveSetup(request)
+          if (setup != null) {
+            requests.saveAuthorizationRequest(setup, request, response)
+            response.sendRedirect(setup.authorizationRequestUri)
+          } else if (popup != null) {
             finishPopup(response, popup)
           } else if (ReauthenticationRequestRepository.getReturnTo(request) != null) {
             // If this login was a reauthentication, go to whichever URL the client requested.
@@ -232,6 +240,13 @@ class SecurityConfig(
           val popup = ReauthenticationRequestRepository.getPopup(request)
           val returnTo = ReauthenticationRequestRepository.getReturnTo(request)
           when {
+            exception is OAuth2AuthenticationException &&
+                exception.error.errorCode == ReauthenticationRequestRepository.ACCOUNT_MISMATCH &&
+                request.getAttribute(ReauthenticationRequestRepository.SETUP_ATTRIBUTE) != null -> {
+              response.status = HttpServletResponse.SC_FORBIDDEN
+              response.contentType = "text/plain;charset=UTF-8"
+              response.writer.write(messages.authenticationAccountMismatch())
+            }
             popup != null -> finishPopup(response, popup)
             returnTo != null -> response.sendRedirect(returnTo)
             else -> loginFailure.onAuthenticationFailure(request, response, exception)

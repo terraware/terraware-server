@@ -70,8 +70,11 @@ internal class ReauthenticationRequestRepository(
       (findPopup(request, remove = true) ?: delegate.removeAuthorizationRequest(request, response))
           ?.also { saved ->
             val parameters = saved.additionalParameters
-            // Setup may reuse an existing login, so max_age alone doesn't identify these requests.
-            if (parameters["max_age"] == 0 || "kc_action" in parameters) {
+            val action = saved.getAttribute<String>(SETUP_ATTRIBUTE)
+            if (action != null) {
+              request.setAttribute(SETUP_ATTRIBUTE, saved)
+            }
+            if (action != null || parameters["max_age"] == 0 || "kc_action" in parameters) {
               val returnTo = saved.getAttribute<String>(RETURN_TO_ATTRIBUTE) ?: DEFAULT_RETURN_TO
               request.setAttribute(RETURN_TO_ATTRIBUTE, returnTo)
             }
@@ -81,10 +84,12 @@ internal class ReauthenticationRequestRepository(
           }
 
   companion object {
+    const val ACCOUNT_MISMATCH = "account_mismatch"
     private const val MAX_POPUPS = 8
     val DEFAULT_RETURN_TO = "/myaccount/security"
     val POPUP_ATTRIBUTE = "${ReauthenticationRequestRepository::class.java.name}.popup"
     val RETURN_TO_ATTRIBUTE = "${ReauthenticationRequestRepository::class.java.name}.returnTo"
+    val SETUP_ATTRIBUTE = "${ReauthenticationRequestRepository::class.java.name}.setup"
     val SUBJECT_ATTRIBUTE = "${ReauthenticationRequestRepository::class.java.name}.subject"
 
     fun checkAccount(
@@ -96,7 +101,7 @@ internal class ReauthenticationRequestRepository(
       // Reauthentication must keep the same account. Another tab may have switched accounts
       // in Terraware, or the user may have signed in to Keycloak as someone else.
       if (currentSubject != expected || newSubject != expected) {
-        throw OAuth2AuthenticationException("account_mismatch")
+        throw OAuth2AuthenticationException(ACCOUNT_MISMATCH)
       }
     }
 

@@ -19,6 +19,7 @@ import org.jooq.DSLContext
 import org.jooq.exception.DataAccessException
 
 private const val OTP = "otp"
+private const val PASSKEY = "webauthn-passwordless"
 private const val RECOVERY_CODES = "recovery-authn-codes"
 
 data class Authenticator(val id: String, val label: String?)
@@ -28,6 +29,7 @@ data class UserSecurity(
     val canChangePassword: Boolean,
     val canManageTwoFactor: Boolean,
     val hasRecoveryCodes: Boolean,
+    val passkeys: List<Authenticator>,
     val reauthenticationRequired: Boolean,
 )
 
@@ -50,6 +52,8 @@ class UserSecurityService(
         canChangePassword = credentials.any { it.type == "password" },
         canManageTwoFactor = authId != null,
         hasRecoveryCodes = credentials.any { it.type == RECOVERY_CODES },
+        passkeys =
+            credentials.filter { it.type == PASSKEY }.map { Authenticator(it.id!!, it.userLabel) },
         reauthenticationRequired = reauthenticationRequired(authenticatedAt),
     )
   }
@@ -81,6 +85,14 @@ class UserSecurityService(
   }
 
   fun removeAuthenticator(credentialId: String, authenticatedAt: Instant?) {
+    removeCredential(credentialId, authenticatedAt, OTP)
+  }
+
+  fun removePasskey(credentialId: String, authenticatedAt: Instant?) {
+    removeCredential(credentialId, authenticatedAt, PASSKEY)
+  }
+
+  private fun removeCredential(credentialId: String, authenticatedAt: Instant?, type: String) {
     val user = currentUser()
     val authId =
         requireNotNull(securityAuthId(user)) { "This account cannot manage authenticators" }
@@ -99,7 +111,7 @@ class UserSecurityService(
         ) {
           throw OperationInProgressException("An authenticator is being removed")
         }
-        removeAuthenticator(authId, credentialId)
+        removeCredential(authId, credentialId, type)
       }
     } catch (e: DataAccessException) {
       // jOOQ wraps checked exceptions thrown inside the transaction.
@@ -107,13 +119,17 @@ class UserSecurityService(
     }
   }
 
-  private fun removeAuthenticator(authId: String, credentialId: String) {
+  private fun removeCredential(authId: String, credentialId: String, type: String) {
     val credentials = getCredentials(authId)
-    val devices = credentials.filter { it.type == OTP }
+    val devices = credentials.filter { it.type == type }
     require(devices.any { it.id == credentialId }) { "Unknown authenticator" }
 
+    if (type == PASSKEY && devices.size == 1 && credentials.none { it.type == "password" }) {
+      require(hasLinkedSignInProvider(authId)) { "Cannot remove the only sign-in method" }
+    }
+
     try {
-      if (devices.size == 1) {
+      if (type == OTP && devices.size == 1) {
         // Leave a working authenticator if recovery cleanup fails.
         cancelPendingRecoverySetup(authId)
         credentials
@@ -128,6 +144,20 @@ class UserSecurityService(
       if (getCredentials(authId).any { it.id == credentialId }) {
         throw KeycloakRequestFailedException("Unable to remove the authenticator", e)
       }
+    }
+  }
+
+  private fun hasLinkedSignInProvider(authId: String): Boolean {
+    try {
+      val identities = keycloakAdminClient.get(authId)?.federatedIdentities.orEmpty()
+      return identities.any { identity ->
+        val provider =
+            keycloakAdminClient.getRealmIdentityProvider(identity.identityProvider)
+                ?: return@any false
+        provider.enabled && provider.hideOnLogin != true && provider.linkOnly != true
+      }
+    } catch (e: Exception) {
+      throw KeycloakRequestFailedException("Unable to load linked accounts", e)
     }
   }
 
