@@ -36,6 +36,7 @@ import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.DatePart
 import org.jooq.Field
+import org.jooq.Record
 import org.jooq.impl.DSL
 
 @Named
@@ -384,36 +385,30 @@ class SeedBankDashboardStore(private val clock: Clock, private val dslContext: D
             .groupBy(SPECIES.ID, SPECIES.COMMON_NAME, SPECIES.SCIENTIFIC_NAME)
             .fetch()
     val testedAccessions = rows.sumOf { it[count]!! }
-    val species = rows.mapNotNull { row ->
-      row[SPECIES.ID]?.let { id ->
-        SpeciesViability(
-            averageRecentViability = (row[sum]!!.toDouble() / row[count]!!).roundToInt(),
-            commonName = row[SPECIES.COMMON_NAME],
-            scientificName = row[SPECIES.SCIENTIFIC_NAME]!!,
-            speciesId = id,
-            testedAccessions = row[count]!!,
-        )
-      }
-    }
+    val species = rows.filter { it[SPECIES.ID] != null }
+    val byAverage =
+        Comparator<Record> { left, right ->
+          val leftProduct = left[sum]!! * right[count]!!.toBigDecimal()
+          val rightProduct = right[sum]!! * left[count]!!.toBigDecimal()
+          leftProduct.compareTo(rightProduct)
+        }
+    fun rankedSpecies(order: Comparator<Record>): List<SpeciesViability> =
+        species.sortedWith(order.thenBy { it[SPECIES.ID] }).take(3).map { row ->
+          SpeciesViability(
+              averageRecentViability = (row[sum]!!.toDouble() / row[count]!!).roundToInt(),
+              commonName = row[SPECIES.COMMON_NAME],
+              scientificName = row[SPECIES.SCIENTIFIC_NAME]!!,
+              speciesId = row[SPECIES.ID]!!,
+              testedAccessions = row[count]!!,
+          )
+        }
 
     return SeedBankDashboardViability(
         averageRecentViability =
             if (testedAccessions == 0) null
             else (rows.sumOf { it[sum]!!.toLong() }.toDouble() / testedAccessions).roundToInt(),
-        highestSpecies =
-            species
-                .sortedWith(
-                    compareByDescending(SpeciesViability::averageRecentViability)
-                        .thenBy(SpeciesViability::speciesId)
-                )
-                .take(3),
-        lowestSpecies =
-            species
-                .sortedWith(
-                    compareBy(SpeciesViability::averageRecentViability)
-                        .thenBy(SpeciesViability::speciesId)
-                )
-                .take(3),
+        highestSpecies = rankedSpecies(byAverage.reversed()),
+        lowestSpecies = rankedSpecies(byAverage),
         testedAccessions = testedAccessions,
     )
   }
