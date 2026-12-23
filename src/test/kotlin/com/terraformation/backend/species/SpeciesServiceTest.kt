@@ -462,7 +462,7 @@ internal class SpeciesServiceTest : DatabaseTest(), RunsAsUser {
       insertMonitoringPlot()
       insertObservation()
       insertObservationPlot()
-      insertRecordedPlant(speciesId = speciesId)
+      insertObservationBiomassSpecies(speciesId = speciesId)
 
       assertThrows<SpeciesInUseException> { service.deleteSpecies(speciesId) }
     }

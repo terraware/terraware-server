@@ -820,10 +820,6 @@ COMMENT ON TABLE tracking.plot_t0_observations IS 'Which observation to use to d
 
 COMMENT ON TABLE tracking.recorded_plant_statuses IS '(Enum) Possible statuses of a plant recorded during observation of a monitoring plot.';
 
-COMMENT ON TABLE tracking.recorded_plants IS 'Information about individual plants observed in monitoring plots.';
-COMMENT ON COLUMN tracking.recorded_plants.species_id IS 'If certainty is "Known," the ID of the plant''s species. Null for other certainty values.';
-COMMENT ON COLUMN tracking.recorded_plants.species_name IS 'If certainty is "Other," the user-supplied name of the plant''s species. Null for other certainty values.';
-
 COMMENT ON TABLE tracking.recorded_trees IS 'Recorded plants and biomass measurements. Multi-stem trees have one row per stem.';
 COMMENT ON COLUMN tracking.recorded_trees.gps_coordinates IS 'Location of the plant. Required for plant monitoring.';
 COMMENT ON COLUMN tracking.recorded_trees.plant_origin_id IS 'Plant monitoring records Live and Dead as Planted and Existing as live PreExisting. Biomass origin is null if not recorded.';

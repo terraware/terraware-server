@@ -3,6 +3,7 @@ package com.terraformation.backend.tracking.db.observationStore
 import com.terraformation.backend.db.tracking.ObservationPlotPosition
 import com.terraformation.backend.db.tracking.ObservationPlotStatus
 import com.terraformation.backend.db.tracking.ObservationType
+import com.terraformation.backend.db.tracking.PlantOrigin
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATIONS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_BIOMASS_DETAILS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_BIOMASS_QUADRAT_DETAILS
@@ -10,8 +11,8 @@ import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_BIOM
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_BIOMASS_SPECIES
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_PLOTS
 import com.terraformation.backend.db.tracking.tables.references.PLOT_T0_DENSITIES
-import com.terraformation.backend.db.tracking.tables.references.RECORDED_PLANTS
 import com.terraformation.backend.db.tracking.tables.references.RECORDED_TREES
+import com.terraformation.backend.point
 import java.math.BigDecimal
 import org.junit.jupiter.api.Test
 
@@ -80,17 +81,19 @@ class ObservationStoreDeleteObservationTest : BaseObservationStoreTest() {
         monitoringPlotId = plotId,
         statusId = ObservationPlotStatus.Completed,
     )
-    insertRecordedPlant(
-        observationId = observationId,
-        monitoringPlotId = plotId,
-        speciesId = speciesId,
+    insertObservationBiomassSpecies(speciesId = speciesId)
+    insertRecordedTree(
+        gpsCoordinates = point(1),
+        plantOrigin = PlantOrigin.Planted,
+        treeGrowthForm = null,
     )
 
     store.deleteObservation(observationId)
 
     assertTableEmpty(OBSERVATIONS)
     assertTableEmpty(OBSERVATION_PLOTS)
-    assertTableEmpty(RECORDED_PLANTS)
+    assertTableEmpty(OBSERVATION_BIOMASS_SPECIES)
+    assertTableEmpty(RECORDED_TREES)
   }
 
   @Test

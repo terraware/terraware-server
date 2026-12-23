@@ -395,7 +395,7 @@ val ENUM_TABLES =
                 EnumTable("plot_selection_modes"),
                 EnumTable(
                     "recorded_plant_statuses",
-                    listOf("recorded_plants\\.status_id"),
+                    generateForcedType = false,
                     isLocalizable = false,
                 ),
                 EnumTable(
@@ -670,7 +670,6 @@ val ID_WRAPPERS =
                     ),
                 ),
                 IdWrapper("PlantingSiteNotificationId", listOf("planting_site_notifications\\.id")),
-                IdWrapper("RecordedPlantId", listOf("recorded_plants\\.id")),
                 IdWrapper("RecordedTreeId", listOf("recorded_trees\\.id")),
                 IdWrapper(
                     "ScheduledPlantingDateId",

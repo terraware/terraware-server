@@ -498,8 +498,6 @@ import com.terraformation.backend.db.tracking.PlantingSiteNotificationId
 import com.terraformation.backend.db.tracking.PlantingType
 import com.terraformation.backend.db.tracking.PlotPrecisionLevel
 import com.terraformation.backend.db.tracking.PlotSelectionMode
-import com.terraformation.backend.db.tracking.RecordedPlantId
-import com.terraformation.backend.db.tracking.RecordedPlantStatus
 import com.terraformation.backend.db.tracking.RecordedSpeciesCertainty
 import com.terraformation.backend.db.tracking.RecordedTreeId
 import com.terraformation.backend.db.tracking.ScheduledPlantingDateId
@@ -544,7 +542,6 @@ import com.terraformation.backend.db.tracking.tables.daos.PlantingSitePopulation
 import com.terraformation.backend.db.tracking.tables.daos.PlantingSiteSpeciesTargetsDao
 import com.terraformation.backend.db.tracking.tables.daos.PlantingSitesDao
 import com.terraformation.backend.db.tracking.tables.daos.PlantingsDao
-import com.terraformation.backend.db.tracking.tables.daos.RecordedPlantsDao
 import com.terraformation.backend.db.tracking.tables.daos.RecordedTreesDao
 import com.terraformation.backend.db.tracking.tables.daos.ScheduledPlantingDateSpeciesDao
 import com.terraformation.backend.db.tracking.tables.daos.ScheduledPlantingDatesDao
@@ -595,7 +592,6 @@ import com.terraformation.backend.db.tracking.tables.pojos.PlantingSitePopulatio
 import com.terraformation.backend.db.tracking.tables.pojos.PlantingSiteSpeciesTargetsRow
 import com.terraformation.backend.db.tracking.tables.pojos.PlantingSitesRow
 import com.terraformation.backend.db.tracking.tables.pojos.PlantingsRow
-import com.terraformation.backend.db.tracking.tables.pojos.RecordedPlantsRow
 import com.terraformation.backend.db.tracking.tables.pojos.RecordedTreesRow
 import com.terraformation.backend.db.tracking.tables.pojos.ScheduledPlantingDateSpeciesRow
 import com.terraformation.backend.db.tracking.tables.pojos.ScheduledPlantingDatesRow
@@ -890,7 +886,6 @@ abstract class DatabaseBackedTest {
       lazyDao()
   protected val publishedProjectIndicatorTargetsDao: PublishedProjectIndicatorTargetsDao by
       lazyDao()
-  protected val recordedPlantsDao: RecordedPlantsDao by lazyDao()
   protected val recordedTreesDao: RecordedTreesDao by lazyDao()
   protected val reportAchievementsDao: ReportAchievementsDao by lazyDao()
   protected val reportAutoCalculatedIndicatorsDao: ReportAutoCalculatedIndicatorsDao by lazyDao()
@@ -4963,36 +4958,6 @@ abstract class DatabaseBackedTest {
     nextStemNumber[observationId to effectiveTreeNumber] = effectiveStemNumber + 1
 
     return row.id!!.also { inserted.recordedTreeIds.add(it) }
-  }
-
-  fun insertRecordedPlant(
-      gpsCoordinates: Point = point(1),
-      monitoringPlotId: MonitoringPlotId = inserted.monitoringPlotId,
-      observationId: ObservationId = inserted.observationId,
-      speciesId: SpeciesId? = null,
-      speciesName: String? = null,
-      certainty: RecordedSpeciesCertainty =
-          when {
-            speciesId != null -> RecordedSpeciesCertainty.Known
-            speciesName != null -> RecordedSpeciesCertainty.Other
-            else -> RecordedSpeciesCertainty.Unknown
-          },
-      status: RecordedPlantStatus = RecordedPlantStatus.Live,
-  ): RecordedPlantId {
-    val row =
-        RecordedPlantsRow(
-            certaintyId = certainty,
-            gpsCoordinates = gpsCoordinates,
-            monitoringPlotId = monitoringPlotId,
-            observationId = observationId,
-            speciesId = speciesId,
-            speciesName = speciesName,
-            statusId = status,
-        )
-
-    recordedPlantsDao.insert(row)
-
-    return row.id!!.also { inserted.recordedPlantIds.add(it) }
   }
 
   protected fun insertReport(

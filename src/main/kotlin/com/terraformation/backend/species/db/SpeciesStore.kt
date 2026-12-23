@@ -37,7 +37,6 @@ import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_BIOM
 import com.terraformation.backend.db.tracking.tables.references.OBSERVED_PLOT_SPECIES_TOTALS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVED_SITE_SPECIES_TOTALS
 import com.terraformation.backend.db.tracking.tables.references.PLANTINGS
-import com.terraformation.backend.db.tracking.tables.references.RECORDED_PLANTS
 import com.terraformation.backend.db.tracking.tables.references.SUBSTRATA
 import com.terraformation.backend.log.perClassLogger
 import com.terraformation.backend.species.SpeciesService
@@ -150,9 +149,6 @@ class SpeciesStore(
 
   private val usedInObservations: Condition =
       DSL.or(
-          DSL.exists(
-              DSL.selectOne().from(RECORDED_PLANTS).where(RECORDED_PLANTS.SPECIES_ID.eq(SPECIES.ID))
-          ),
           DSL.exists(
               DSL.selectOne()
                   .from(OBSERVATION_BIOMASS_SPECIES)

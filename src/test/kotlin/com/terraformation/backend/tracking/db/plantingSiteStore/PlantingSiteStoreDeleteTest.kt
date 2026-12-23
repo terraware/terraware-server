@@ -1,17 +1,20 @@
 package com.terraformation.backend.tracking.db.plantingSiteStore
 
 import com.terraformation.backend.db.default_schema.FacilityType
+import com.terraformation.backend.db.tracking.PlantOrigin
 import com.terraformation.backend.db.tracking.PlantingType
 import com.terraformation.backend.db.tracking.tables.references.DELIVERIES
 import com.terraformation.backend.db.tracking.tables.references.MONITORING_PLOTS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATIONS
+import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_BIOMASS_SPECIES
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_PLOTS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVED_PLOT_COORDINATES
 import com.terraformation.backend.db.tracking.tables.references.PLANTINGS
 import com.terraformation.backend.db.tracking.tables.references.PLANTING_SITES
-import com.terraformation.backend.db.tracking.tables.references.RECORDED_PLANTS
+import com.terraformation.backend.db.tracking.tables.references.RECORDED_TREES
 import com.terraformation.backend.db.tracking.tables.references.STRATA
 import com.terraformation.backend.db.tracking.tables.references.SUBSTRATA
+import com.terraformation.backend.point
 import com.terraformation.backend.tracking.event.PlantingSiteDeletionStartedEvent
 import io.mockk.every
 import java.time.Instant
@@ -39,7 +42,12 @@ internal class PlantingSiteStoreDeleteTest : BasePlantingSiteStoreTest() {
       insertObservation(completedTime = Instant.EPOCH)
       insertObservationPlot()
       insertObservedCoordinates()
-      insertRecordedPlant()
+      insertObservationBiomassSpecies(speciesId = inserted.speciesId)
+      insertRecordedTree(
+          gpsCoordinates = point(1),
+          plantOrigin = PlantOrigin.Planted,
+          treeGrowthForm = null,
+      )
 
       store.deletePlantingSite(plantingSiteId)
 
@@ -52,7 +60,8 @@ internal class PlantingSiteStoreDeleteTest : BasePlantingSiteStoreTest() {
       assertTableEmpty(OBSERVATIONS)
       assertTableEmpty(OBSERVATION_PLOTS)
       assertTableEmpty(OBSERVED_PLOT_COORDINATES)
-      assertTableEmpty(RECORDED_PLANTS)
+      assertTableEmpty(OBSERVATION_BIOMASS_SPECIES)
+      assertTableEmpty(RECORDED_TREES)
 
       eventPublisher.assertEventPublished(PlantingSiteDeletionStartedEvent(plantingSiteId))
     }
