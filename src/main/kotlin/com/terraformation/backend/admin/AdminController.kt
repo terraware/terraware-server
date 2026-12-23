@@ -101,6 +101,10 @@ class AdminController(
         GlobalRole.SuperAdmin in currentUser().globalRoles,
     )
     model.addAttribute(
+        "canBackfillRecordedTrees",
+        GlobalRole.SuperAdmin in currentUser().globalRoles,
+    )
+    model.addAttribute(
         "canRecalculateSurvivalRates",
         GlobalRole.SuperAdmin in currentUser().globalRoles,
     )

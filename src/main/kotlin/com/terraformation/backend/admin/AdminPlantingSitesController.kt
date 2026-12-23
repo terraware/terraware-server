@@ -29,6 +29,7 @@ import com.terraformation.backend.tracking.db.ObservationStore
 import com.terraformation.backend.tracking.db.PlantingSiteImporter
 import com.terraformation.backend.tracking.db.PlantingSiteMapInvalidException
 import com.terraformation.backend.tracking.db.PlantingSiteStore
+import com.terraformation.backend.tracking.db.RecordedTreeBackfiller
 import com.terraformation.backend.tracking.db.ShapefilesInvalidException
 import com.terraformation.backend.tracking.edit.PlantingSiteEdit
 import com.terraformation.backend.tracking.edit.PlantingSiteEditSummaryItem
@@ -90,6 +91,7 @@ class AdminPlantingSitesController(
     private val plantingSiteStore: PlantingSiteStore,
     private val plantingSiteImporter: PlantingSiteImporter,
     private val plantingSiteMapEditService: PlantingSiteMapEditService,
+    private val recordedTreeBackfiller: RecordedTreeBackfiller,
     private val systemUser: SystemUser,
 ) {
   private val log = perClassLogger()
@@ -734,6 +736,30 @@ class AdminPlantingSitesController(
     } catch (e: Exception) {
       log.error("Observation results backfill failed", e)
       redirectAttributes.failureMessage = "Failed to backfill observation results: ${e.message}"
+    }
+
+    return redirectToAdminHome()
+  }
+
+  @PostMapping("/backfillRecordedTrees")
+  @RequireGlobalRole([GlobalRole.SuperAdmin])
+  fun backfillRecordedTrees(redirectAttributes: RedirectAttributes): String {
+    try {
+      val result = systemUser.run { recordedTreeBackfiller.backfill() }
+
+      if (result.failures.isEmpty()) {
+        redirectAttributes.successMessage = "Copied ${result.plantsCopied} plants."
+      } else {
+        redirectAttributes.failureMessage =
+            "Copied ${result.plantsCopied} plants. Some observations could not be copied."
+        redirectAttributes.failureDetails =
+            result.failures.map { (observationId, message) ->
+              "Observation $observationId: $message"
+            }
+      }
+    } catch (e: Exception) {
+      log.error("Backfill of recorded_trees failed", e)
+      redirectAttributes.failureMessage = "Failed to copy plants: ${e.message}"
     }
 
     return redirectToAdminHome()

@@ -313,6 +313,22 @@
         </form>
     </th:block>
 
+    <th:block th:if="${canBackfillRecordedTrees}">
+        <h3>Backfill Recorded Trees</h3>
+
+        <p>
+            Copies plants from existing monitoring observations from recorded_plants to
+            recorded_trees and observation_biomass_species, updates the species of existing copies
+            if they were changed, and checks that the copies match.
+            Only run this after all server instances have been updated to a version that includes
+            this action. Re-running is safe.
+        </p>
+
+        <form method="POST" action="/admin/backfillRecordedTrees">
+            <input type="submit" value="Backfill"/>
+        </form>
+    </th:block>
+
     <th:block th:if="${canRecalculatePopulations}">
         <h3>Recalculate Planting Site Populations</h3>
 
