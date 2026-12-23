@@ -19,10 +19,9 @@ import com.terraformation.backend.seedbank.model.activeValues
 import jakarta.inject.Named
 import java.math.BigDecimal
 import java.time.Clock
-import java.time.LocalDate
-import java.time.YearMonth
 import org.jooq.Condition
 import org.jooq.DSLContext
+import org.jooq.DatePart
 import org.jooq.impl.DSL
 
 @Named
@@ -111,13 +110,14 @@ class SeedBankDashboardStore(private val clock: Clock, private val dslContext: D
     }
 
     return with(ACCESSIONS) {
-      val today = LocalDate.now(clock)
+      val today = attentionFields.today(this)
+      fun yearsAgo(years: Int) = DSL.localDateAdd(today, -years, DatePart.YEAR)
       val ageBand =
           DSL.case_()
               .`when`(COLLECTED_DATE.isNull, CollectionAgeBand.Unknown.name)
-              .`when`(COLLECTED_DATE.le(today.minusYears(5)), CollectionAgeBand.Over5Years.name)
-              .`when`(COLLECTED_DATE.le(today.minusYears(3)), CollectionAgeBand.Years3To5.name)
-              .`when`(COLLECTED_DATE.le(today.minusYears(1)), CollectionAgeBand.Years1To3.name)
+              .`when`(COLLECTED_DATE.le(yearsAgo(5)), CollectionAgeBand.Over5Years.name)
+              .`when`(COLLECTED_DATE.le(yearsAgo(3)), CollectionAgeBand.Years3To5.name)
+              .`when`(COLLECTED_DATE.le(yearsAgo(1)), CollectionAgeBand.Years1To3.name)
               .else_(CollectionAgeBand.Under1Year.name)
       val seedsByAge =
           CollectionAgeBand.entries.associateWith { band ->
@@ -173,7 +173,7 @@ class SeedBankDashboardStore(private val clock: Clock, private val dslContext: D
 
   private fun countSeedsSentToNursery(condition: Condition): Long =
       with(WITHDRAWALS) {
-        val currentMonth = YearMonth.now(clock)
+        val currentMonth = DSL.trunc(attentionFields.today(ACCESSIONS), DatePart.MONTH)
         val seeds =
             DSL.case_()
                 .`when`(WITHDRAWN_UNITS_ID.eq(SeedQuantityUnits.Seeds), WITHDRAWN_QUANTITY)
@@ -185,8 +185,8 @@ class SeedBankDashboardStore(private val clock: Clock, private val dslContext: D
             .on(ACCESSIONS.ID.eq(ACCESSION_ID))
             .where(condition)
             .and(PURPOSE_ID.eq(WithdrawalPurpose.Nursery))
-            .and(DATE.ge(currentMonth.minusMonths(11).atDay(1)))
-            .and(DATE.lt(currentMonth.plusMonths(1).atDay(1)))
+            .and(DATE.ge(DSL.localDateAdd(currentMonth, -11, DatePart.MONTH)))
+            .and(DATE.lt(DSL.localDateAdd(currentMonth, 1, DatePart.MONTH)))
             .fetchSingle()
             .value1()
             ?.toLong() ?: 0L
