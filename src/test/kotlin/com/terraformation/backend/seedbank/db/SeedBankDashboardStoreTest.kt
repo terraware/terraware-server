@@ -12,9 +12,11 @@ import com.terraformation.backend.seedbank.model.CollectionAgeBand
 import com.terraformation.backend.seedbank.model.SeedBankDashboardActivityMonth
 import com.terraformation.backend.seedbank.model.SeedBankDashboardScope
 import com.terraformation.backend.seedbank.model.SeedBankDashboardSummary
+import com.terraformation.backend.seedbank.model.SeedBankDashboardViability
 import com.terraformation.backend.seedbank.model.SeedBankSpeciesInventory
 import com.terraformation.backend.seedbank.model.SpeciesInventoryEntry
 import com.terraformation.backend.seedbank.model.SpeciesInventoryOrder
+import com.terraformation.backend.seedbank.model.SpeciesViability
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
@@ -34,6 +36,80 @@ class SeedBankDashboardStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     insertOrganizationUser(role = Role.Admin)
     insertFacility(timeZone = ZoneId.of("America/Los_Angeles"))
     clock.instant = Instant.parse("2026-12-22T12:00:00Z")
+  }
+
+  @Test
+  fun `viability ranks species before rounding their averages`() {
+    val highest = insertSpecies()
+    val lowest = insertSpecies()
+    mapOf(highest to listOf(72, 72, 73), lowest to listOf(72)).forEach { (speciesId, percents) ->
+      percents.forEach { percent ->
+        val accession = insertAccession(speciesId = speciesId, stateId = AccessionState.InStorage)
+        insertViabilityTest(accessionId = accession, totalPercentGerminated = percent)
+      }
+    }
+
+    val viability = store.fetchViability(SeedBankDashboardScope(inserted.organizationId))
+
+    assertEquals(listOf(lowest, highest), viability.lowestSpecies.map { it.speciesId })
+    assertEquals(listOf(highest, lowest), viability.highestSpecies.map { it.speciesId })
+    assertEquals(listOf(72, 72), viability.highestSpecies.map { it.averageRecentViability })
+  }
+
+  @Test
+  fun `viability ranks stored accessions by their latest completed result`() {
+    clock.instant = Instant.parse("2026-12-23T00:00:00Z")
+    val project = insertProject()
+    val low = insertSpecies(scientificName = "Acacia dealbata")
+    val high = insertSpecies(scientificName = "Acacia confusa", commonName = "Taiwan acacia")
+    val lowAccession =
+        insertAccession(projectId = project, speciesId = low, stateId = AccessionState.InStorage)
+    val highAccession =
+        insertAccession(projectId = project, speciesId = high, stateId = AccessionState.InStorage)
+    val unassigned = insertAccession(projectId = project, stateId = AccessionState.InStorage)
+    val usedUp =
+        insertAccession(projectId = project, speciesId = low, stateId = AccessionState.UsedUp)
+    val anotherProject = insertAccession(speciesId = high, stateId = AccessionState.InStorage)
+    val earlier = LocalDate.of(2024, 12, 22)
+    val today = LocalDate.of(2026, 12, 22)
+    insertViabilityTest(accessionId = lowAccession, startDate = earlier, totalPercentGerminated = 0)
+    insertViabilityTest(accessionId = lowAccession, startDate = today)
+    insertViabilityTest(
+        accessionId = lowAccession,
+        endDate = today.plusDays(1),
+        totalPercentGerminated = 99,
+    )
+    insertViabilityTest(
+        accessionId = highAccession,
+        startDate = earlier,
+        endDate = today,
+        totalPercentGerminated = 81,
+    )
+    insertViabilityTest(
+        accessionId = highAccession,
+        startDate = today.minusDays(1),
+        totalPercentGerminated = 21,
+    )
+    insertViabilityTest(accessionId = unassigned, totalPercentGerminated = 80)
+    insertViabilityTest(accessionId = usedUp, endDate = today, totalPercentGerminated = 100)
+    insertViabilityTest(accessionId = anotherProject, endDate = today, totalPercentGerminated = 100)
+    val scope = SeedBankDashboardScope(inserted.organizationId, projectId = project)
+
+    val viability = store.fetchViability(scope)
+    val empty = store.fetchViability(scope.copy(projectId = insertProject()))
+
+    val lowSpecies = SpeciesViability(0, null, "Acacia dealbata", low, 1)
+    val highSpecies = SpeciesViability(81, "Taiwan acacia", "Acacia confusa", high, 1)
+    assertEquals(
+        SeedBankDashboardViability(
+            averageRecentViability = 54,
+            highestSpecies = listOf(highSpecies, lowSpecies),
+            lowestSpecies = listOf(lowSpecies, highSpecies),
+            testedAccessions = 3,
+        ),
+        viability,
+    )
+    assertEquals(SeedBankDashboardViability(null, emptyList(), emptyList(), 0), empty)
   }
 
   @Test

@@ -12,8 +12,10 @@ import com.terraformation.backend.seedbank.model.CollectionAgeBand
 import com.terraformation.backend.seedbank.model.SeedBankDashboardActivityMonth
 import com.terraformation.backend.seedbank.model.SeedBankDashboardScope
 import com.terraformation.backend.seedbank.model.SeedBankDashboardSummary
+import com.terraformation.backend.seedbank.model.SeedBankDashboardViability
 import com.terraformation.backend.seedbank.model.SpeciesInventoryEntry
 import com.terraformation.backend.seedbank.model.SpeciesInventoryOrder
+import com.terraformation.backend.seedbank.model.SpeciesViability
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.media.Schema
 import org.springframework.web.bind.annotation.GetMapping
@@ -96,6 +98,38 @@ class SeedBankDashboardController(private val store: SeedBankDashboardStore) {
     val scope = SeedBankDashboardScope(organizationId, facilityId, projectId, noProject)
     return SeedBankStalledPreviewResponsePayload(store.fetchStalledPreview(scope))
   }
+
+  @GetMapping("/viability")
+  @Operation(summary = "Get recent viability for tested accessions in storage.")
+  fun getSeedBankDashboardViability(
+      @RequestParam organizationId: OrganizationId,
+      @RequestParam facilityId: FacilityId?,
+      @RequestParam projectId: ProjectId?,
+      @RequestParam(defaultValue = "false")
+      @Schema(description = "Only include accessions with no project. Omit projectId when true.")
+      noProject: Boolean,
+  ): SeedBankDashboardViabilityResponsePayload {
+    val scope = SeedBankDashboardScope(organizationId, facilityId, projectId, noProject)
+    return SeedBankDashboardViabilityResponsePayload(store.fetchViability(scope))
+  }
+}
+
+data class SeedBankDashboardViabilityResponsePayload(
+    val averageRecentViability: Int?,
+    val hasData: Boolean,
+    val highestSpecies: List<SpeciesViability>,
+    val lowestSpecies: List<SpeciesViability>,
+    val testedAccessions: Int,
+) : SuccessResponsePayload {
+  constructor(
+      viability: SeedBankDashboardViability
+  ) : this(
+      averageRecentViability = viability.averageRecentViability,
+      hasData = viability.testedAccessions > 0,
+      highestSpecies = viability.highestSpecies,
+      lowestSpecies = viability.lowestSpecies,
+      testedAccessions = viability.testedAccessions,
+  )
 }
 
 data class SeedBankDashboardActivityResponsePayload(

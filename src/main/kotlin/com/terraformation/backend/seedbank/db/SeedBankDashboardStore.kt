@@ -11,24 +11,29 @@ import com.terraformation.backend.db.seedbank.AccessionState
 import com.terraformation.backend.db.seedbank.SeedQuantityUnits
 import com.terraformation.backend.db.seedbank.WithdrawalPurpose
 import com.terraformation.backend.db.seedbank.tables.references.ACCESSIONS
+import com.terraformation.backend.db.seedbank.tables.references.VIABILITY_TESTS
 import com.terraformation.backend.db.seedbank.tables.references.WITHDRAWALS
 import com.terraformation.backend.seedbank.model.CollectionAgeBand
 import com.terraformation.backend.seedbank.model.SeedBankDashboardActivityMonth
 import com.terraformation.backend.seedbank.model.SeedBankDashboardScope
 import com.terraformation.backend.seedbank.model.SeedBankDashboardSummary
+import com.terraformation.backend.seedbank.model.SeedBankDashboardViability
 import com.terraformation.backend.seedbank.model.SeedBankSpeciesInventory
 import com.terraformation.backend.seedbank.model.SpeciesInventoryEntry
 import com.terraformation.backend.seedbank.model.SpeciesInventoryOrder
+import com.terraformation.backend.seedbank.model.SpeciesViability
 import com.terraformation.backend.seedbank.model.activeValues
 import jakarta.inject.Named
 import java.math.BigDecimal
 import java.time.Clock
 import java.time.LocalDate
 import java.time.YearMonth
+import kotlin.math.roundToInt
 import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.DatePart
 import org.jooq.Field
+import org.jooq.Record
 import org.jooq.impl.DSL
 
 @Named
@@ -315,6 +320,70 @@ class SeedBankDashboardStore(private val clock: Clock, private val dslContext: D
           .and(facilityCondition(scope, FACILITY_ID, facilities.TYPE_ID))
           .and(project)
     }
+  }
+
+  fun fetchViability(scope: SeedBankDashboardScope): SeedBankDashboardViability {
+    val condition = scopeCondition(scope)
+    val latestResult =
+        with(VIABILITY_TESTS) {
+          val testDate = DSL.coalesce(END_DATE, START_DATE)
+          DSL.select(TOTAL_PERCENT_GERMINATED)
+              .from(this)
+              .where(ACCESSION_ID.eq(ACCESSIONS.ID))
+              .and(TOTAL_PERCENT_GERMINATED.isNotNull)
+              .and(testDate.isNull.or(testDate.le(attentionFields.today(ACCESSIONS))))
+              .orderBy(testDate.desc().nullsLast(), ID.desc())
+              .limit(1)
+              .asField<Int?>()
+              .`as`("latest_result")
+        }
+    val results =
+        dslContext
+            .select(ACCESSIONS.SPECIES_ID, latestResult)
+            .from(ACCESSIONS)
+            .where(condition)
+            .and(ACCESSIONS.STATE_ID.eq(AccessionState.InStorage))
+            .asTable("accession_viability")
+    val speciesId = results.field(ACCESSIONS.SPECIES_ID)!!
+    val percent = results.field(latestResult)!!
+    val count = DSL.count()
+    val sum = DSL.sum(percent)
+    val rows =
+        dslContext
+            .select(SPECIES.ID, SPECIES.COMMON_NAME, SPECIES.SCIENTIFIC_NAME, count, sum)
+            .from(results)
+            .leftJoin(SPECIES)
+            .on(SPECIES.ID.eq(speciesId).and(SPECIES.DELETED_TIME.isNull))
+            .where(percent.isNotNull)
+            .groupBy(SPECIES.ID, SPECIES.COMMON_NAME, SPECIES.SCIENTIFIC_NAME)
+            .fetch()
+    val testedAccessions = rows.sumOf { it[count]!! }
+    val species = rows.filter { it[SPECIES.ID] != null }
+    val byAverage =
+        Comparator<Record> { left, right ->
+          val leftProduct = left[sum]!! * right[count]!!.toBigDecimal()
+          val rightProduct = right[sum]!! * left[count]!!.toBigDecimal()
+          leftProduct.compareTo(rightProduct)
+        }
+    fun rankedSpecies(order: Comparator<Record>): List<SpeciesViability> =
+        species.sortedWith(order.thenBy { it[SPECIES.ID] }).take(3).map { row ->
+          SpeciesViability(
+              averageRecentViability = (row[sum]!!.toDouble() / row[count]!!).roundToInt(),
+              commonName = row[SPECIES.COMMON_NAME],
+              scientificName = row[SPECIES.SCIENTIFIC_NAME]!!,
+              speciesId = row[SPECIES.ID]!!,
+              testedAccessions = row[count]!!,
+          )
+        }
+
+    return SeedBankDashboardViability(
+        averageRecentViability =
+            if (testedAccessions == 0) null
+            else (rows.sumOf { it[sum]!!.toLong() }.toDouble() / testedAccessions).roundToInt(),
+        highestSpecies = rankedSpecies(byAverage.reversed()),
+        lowestSpecies = rankedSpecies(byAverage),
+        testedAccessions = testedAccessions,
+    )
   }
 
   private fun facilityCondition(
