@@ -1,0 +1,135 @@
+package com.terraformation.backend.seedbank.db
+
+import com.terraformation.backend.auth.currentUser
+import com.terraformation.backend.customer.model.requirePermissions
+import com.terraformation.backend.db.default_schema.FacilityType
+import com.terraformation.backend.db.default_schema.tables.references.SPECIES
+import com.terraformation.backend.db.seedbank.AccessionState
+import com.terraformation.backend.db.seedbank.SeedQuantityUnits
+import com.terraformation.backend.db.seedbank.WithdrawalPurpose
+import com.terraformation.backend.db.seedbank.tables.references.ACCESSIONS
+import com.terraformation.backend.db.seedbank.tables.references.WITHDRAWALS
+import com.terraformation.backend.seedbank.model.SeedBankDashboardScope
+import com.terraformation.backend.seedbank.model.SeedBankDashboardSummary
+import com.terraformation.backend.seedbank.model.activeValues
+import jakarta.inject.Named
+import java.math.BigDecimal
+import java.time.Clock
+import java.time.YearMonth
+import org.jooq.Condition
+import org.jooq.DSLContext
+import org.jooq.impl.DSL
+
+@Named
+class SeedBankDashboardStore(private val clock: Clock, private val dslContext: DSLContext) {
+  private val attentionFields = AccessionAttentionFields(clock)
+
+  fun fetchSummary(scope: SeedBankDashboardScope): SeedBankDashboardSummary {
+    val condition = scopeCondition(scope)
+
+    return with(ACCESSIONS) {
+      val active = STATE_ID.`in`(AccessionState.activeValues)
+      val uncounted = attentionFields.uncounted(this)
+      val weightEstimate =
+          REMAINING_GRAMS.div(DSL.nullif(SUBSET_WEIGHT_GRAMS, BigDecimal.ZERO)).mul(SUBSET_COUNT)
+      val stateCounts =
+          AccessionState.entries.associateWith { state ->
+            DSL.count().filterWhere(STATE_ID.eq(state))
+          }
+      val activeCount = DSL.count().filterWhere(active)
+      val agingCount = DSL.count().filterWhere(attentionFields.aging(this))
+      val missingSpeciesCount = DSL.count().filterWhere(attentionFields.missingSpecies(this))
+      val countedSeeds =
+          DSL.sum(REMAINING_QUANTITY)
+              .filterWhere(active.and(REMAINING_UNITS_ID.eq(SeedQuantityUnits.Seeds)))
+      val estimatedSeeds =
+          DSL.sum(weightEstimate)
+              .filterWhere(
+                  active.and(uncounted.not()).and(REMAINING_UNITS_ID.ne(SeedQuantityUnits.Seeds))
+              )
+      val speciesCount =
+          DSL.countDistinct(SPECIES.ID).filterWhere(active.and(SPECIES.DELETED_TIME.isNull))
+      val stalledCount = DSL.count().filterWhere(attentionFields.stalled(this))
+      val uncountedCount = DSL.count().filterWhere(uncounted)
+      val row =
+          dslContext
+              .select(
+                  stateCounts.values +
+                      listOf(
+                          activeCount,
+                          agingCount,
+                          missingSpeciesCount,
+                          countedSeeds,
+                          estimatedSeeds,
+                          speciesCount,
+                          stalledCount,
+                          uncountedCount,
+                      )
+              )
+              .from(this)
+              .leftJoin(SPECIES)
+              .on(SPECIES.ID.eq(SPECIES_ID))
+              .where(condition)
+              .fetchSingle()
+
+      SeedBankDashboardSummary(
+          accessionsByState = stateCounts.mapValues { (_, field) -> row[field]!! },
+          activeAccessions = row[activeCount]!!,
+          aging = row[agingCount]!!,
+          missingSpecies = row[missingSpeciesCount]!!,
+          seedsRemaining =
+              (row[countedSeeds]?.toLong() ?: 0) + (row[estimatedSeeds]?.toLong() ?: 0),
+          seedsSentToNursery = countSeedsSentToNursery(condition),
+          species = row[speciesCount]!!,
+          stalled = row[stalledCount]!!,
+          uncounted = row[uncountedCount]!!,
+      )
+    }
+  }
+
+  private fun countSeedsSentToNursery(condition: Condition): Long =
+      with(WITHDRAWALS) {
+        val currentMonth = YearMonth.now(clock)
+        val seeds =
+            DSL.case_()
+                .`when`(WITHDRAWN_UNITS_ID.eq(SeedQuantityUnits.Seeds), WITHDRAWN_QUANTITY)
+                .else_(ESTIMATED_COUNT.cast(BigDecimal::class.java))
+        dslContext
+            .select(DSL.sum(seeds))
+            .from(this)
+            .join(ACCESSIONS)
+            .on(ACCESSIONS.ID.eq(ACCESSION_ID))
+            .where(condition)
+            .and(PURPOSE_ID.eq(WithdrawalPurpose.Nursery))
+            .and(DATE.ge(currentMonth.minusMonths(11).atDay(1)))
+            .and(DATE.lt(currentMonth.plusMonths(1).atDay(1)))
+            .fetchSingle()
+            .value1()
+            ?.toLong() ?: 0L
+      }
+
+  private fun scopeCondition(scope: SeedBankDashboardScope): Condition {
+    requirePermissions {
+      readOrganization(scope.organizationId)
+      scope.facilityId?.let { readFacility(it) }
+      scope.projectId?.let { readProject(it) }
+    }
+
+    return with(ACCESSIONS) {
+      val facility = scope.facilityId?.let { FACILITY_ID.eq(it) } ?: DSL.noCondition()
+      val project =
+          when {
+            scope.projectId != null ->
+                PROJECT_ID.eq(scope.projectId)
+                    .and(projects.ORGANIZATION_ID.eq(scope.organizationId))
+            scope.noProject -> PROJECT_ID.isNull
+            else -> DSL.noCondition()
+          }
+      facilities.ORGANIZATION_ID.eq(scope.organizationId)
+          .and(facilities.TYPE_ID.eq(FacilityType.SeedBank))
+          .and(FACILITY_ID.`in`(currentUser().facilityRoles.keys))
+          .and(facility)
+          .and(project)
+    }
+  }
+}
