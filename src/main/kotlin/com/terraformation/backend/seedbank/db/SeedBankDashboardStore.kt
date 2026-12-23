@@ -11,10 +11,13 @@ import com.terraformation.backend.db.seedbank.AccessionState
 import com.terraformation.backend.db.seedbank.SeedQuantityUnits
 import com.terraformation.backend.db.seedbank.WithdrawalPurpose
 import com.terraformation.backend.db.seedbank.tables.references.ACCESSIONS
+import com.terraformation.backend.db.seedbank.tables.references.GEOLOCATIONS
 import com.terraformation.backend.db.seedbank.tables.references.VIABILITY_TESTS
 import com.terraformation.backend.db.seedbank.tables.references.WITHDRAWALS
 import com.terraformation.backend.seedbank.model.CollectionAgeBand
+import com.terraformation.backend.seedbank.model.SeedBankCollectionPoint
 import com.terraformation.backend.seedbank.model.SeedBankDashboardActivityMonth
+import com.terraformation.backend.seedbank.model.SeedBankDashboardCollectionSites
 import com.terraformation.backend.seedbank.model.SeedBankDashboardScope
 import com.terraformation.backend.seedbank.model.SeedBankDashboardSummary
 import com.terraformation.backend.seedbank.model.SeedBankDashboardViability
@@ -126,6 +129,30 @@ class SeedBankDashboardStore(private val clock: Clock, private val dslContext: D
         .flatMap { month -> (11L downTo 0L).map(month::minusMonths) }
         .distinct()
         .sorted()
+  }
+
+  fun fetchCollectionSites(scope: SeedBankDashboardScope): SeedBankDashboardCollectionSites {
+    val condition = scopeCondition(scope)
+    val totalAccessions = dslContext.fetchCount(ACCESSIONS, condition)
+    val points =
+        with(GEOLOCATIONS) {
+          dslContext
+              .select(ACCESSION_ID, LATITUDE, LONGITUDE)
+              .from(this)
+              .join(ACCESSIONS)
+              .on(ACCESSIONS.ID.eq(ACCESSION_ID))
+              .where(condition)
+              .orderBy(ACCESSION_ID, LATITUDE, LONGITUDE)
+              .fetch { row ->
+                SeedBankCollectionPoint(row[ACCESSION_ID]!!, row[LATITUDE]!!, row[LONGITUDE]!!)
+              }
+        }
+
+    return SeedBankDashboardCollectionSites(
+        accessionsWithCoordinates = points.distinctBy { it.accessionId }.size,
+        points = points,
+        totalAccessions = totalAccessions,
+    )
   }
 
   fun fetchSummary(scope: SeedBankDashboardScope): SeedBankDashboardSummary {
