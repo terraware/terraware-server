@@ -81,10 +81,6 @@ abstract class ObservationScenarioTest : DatabaseTest(), RunsAsUser {
         observationRequestedSubstrataDao,
         ObservationSpeciesResolver(dslContext),
         ParentFetcher(dslContext),
-        RecordedTreeBackfiller(
-            dslContext,
-            ObservationSpeciesResolver(dslContext),
-        ),
     )
   }
   protected val observationResultsInvalidator by lazy { ObservationResultsInvalidator(dslContext) }

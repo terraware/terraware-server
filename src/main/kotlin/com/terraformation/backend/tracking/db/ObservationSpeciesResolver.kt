@@ -74,7 +74,7 @@ class ObservationSpeciesResolver(private val dslContext: DSLContext) {
   /**
    * Changes an Other species to a known one for all the recorded plants of a plant monitoring
    * observation. Does nothing if the Other species isn't in `observation_biomass_species`, e.g.,
-   * because the observation's plants haven't been copied to `recorded_trees` yet.
+   * because it was only added by editing a plot's species totals.
    */
   fun mergeOtherPlantSpecies(
       observationId: ObservationId,

@@ -137,10 +137,10 @@ Instead, the code that changes an input sets `needs_recalculation` on the affect
 or t0 data, call `ObservationResultsInvalidator` from inside the transaction that makes the
 change.
 
-The only values written synchronously are raw data: `recorded_plants`, `observation_plots`, the
+The only values written synchronously are raw data: `recorded_trees`, `observation_plots`, the
 t0 tables, and the counts in `observed_plot_species_totals`. Plot-level species totals counts are
 source data, because species count edits are applied to them directly rather than to
-`recorded_plants`. Everything derived from them is written only by the recalculation job: plot
+`recorded_trees`. Everything derived from them is written only by the recalculation job: plot
 species survival rates, the substratum, stratum, and site species totals, and all the results
 tables.
 
