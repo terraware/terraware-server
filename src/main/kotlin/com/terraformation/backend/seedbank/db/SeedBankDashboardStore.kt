@@ -9,8 +9,12 @@ import com.terraformation.backend.db.seedbank.SeedQuantityUnits
 import com.terraformation.backend.db.seedbank.WithdrawalPurpose
 import com.terraformation.backend.db.seedbank.tables.references.ACCESSIONS
 import com.terraformation.backend.db.seedbank.tables.references.WITHDRAWALS
+import com.terraformation.backend.seedbank.model.CollectionAgeBand
 import com.terraformation.backend.seedbank.model.SeedBankDashboardScope
 import com.terraformation.backend.seedbank.model.SeedBankDashboardSummary
+import com.terraformation.backend.seedbank.model.SeedBankSpeciesInventory
+import com.terraformation.backend.seedbank.model.SpeciesInventoryEntry
+import com.terraformation.backend.seedbank.model.SpeciesInventoryOrder
 import com.terraformation.backend.seedbank.model.activeValues
 import jakarta.inject.Named
 import java.math.BigDecimal
@@ -23,6 +27,26 @@ import org.jooq.impl.DSL
 @Named
 class SeedBankDashboardStore(private val clock: Clock, private val dslContext: DSLContext) {
   private val attentionFields = AccessionAttentionFields(clock)
+  private val remainingSeeds =
+      with(ACCESSIONS) {
+        val weightEstimate =
+            DSL.round(
+                REMAINING_GRAMS.mul(SUBSET_COUNT)
+                    .div(DSL.nullif(SUBSET_WEIGHT_GRAMS, BigDecimal.ZERO)),
+                0,
+            )
+        DSL.case_()
+            .`when`(
+                REMAINING_UNITS_ID.eq(SeedQuantityUnits.Seeds),
+                DSL.round(REMAINING_QUANTITY, 0),
+            )
+            .`when`(REMAINING_QUANTITY.eq(BigDecimal.ZERO), BigDecimal.ZERO)
+            .`when`(
+                REMAINING_UNITS_ID.ne(SeedQuantityUnits.Seeds)
+                    .and(attentionFields.uncounted(this).not()),
+                weightEstimate,
+            )
+      }
 
   fun fetchSummary(scope: SeedBankDashboardScope): SeedBankDashboardSummary {
     val condition = scopeCondition(scope)
@@ -30,12 +54,6 @@ class SeedBankDashboardStore(private val clock: Clock, private val dslContext: D
     return with(ACCESSIONS) {
       val active = STATE_ID.`in`(AccessionState.activeValues)
       val uncounted = attentionFields.uncounted(this)
-      val weightEstimate =
-          DSL.round(
-              REMAINING_GRAMS.mul(SUBSET_COUNT)
-                  .div(DSL.nullif(SUBSET_WEIGHT_GRAMS, BigDecimal.ZERO)),
-              0,
-          )
       val stateCounts =
           AccessionState.entries.associateWith { state ->
             DSL.count().filterWhere(STATE_ID.eq(state))
@@ -43,14 +61,7 @@ class SeedBankDashboardStore(private val clock: Clock, private val dslContext: D
       val activeCount = DSL.count().filterWhere(active)
       val agingCount = DSL.count().filterWhere(attentionFields.aging(this))
       val missingSpeciesCount = DSL.count().filterWhere(attentionFields.missingSpecies(this))
-      val countedSeeds =
-          DSL.sum(REMAINING_QUANTITY)
-              .filterWhere(active.and(REMAINING_UNITS_ID.eq(SeedQuantityUnits.Seeds)))
-      val estimatedSeeds =
-          DSL.sum(weightEstimate)
-              .filterWhere(
-                  active.and(uncounted.not()).and(REMAINING_UNITS_ID.ne(SeedQuantityUnits.Seeds))
-              )
+      val seedsRemaining = DSL.sum(remainingSeeds).filterWhere(active)
       val speciesCount =
           DSL.countDistinct(SPECIES.ID).filterWhere(active.and(SPECIES.DELETED_TIME.isNull))
       val stalledCount = DSL.count().filterWhere(attentionFields.stalled(this))
@@ -63,8 +74,7 @@ class SeedBankDashboardStore(private val clock: Clock, private val dslContext: D
                           activeCount,
                           agingCount,
                           missingSpeciesCount,
-                          countedSeeds,
-                          estimatedSeeds,
+                          seedsRemaining,
                           speciesCount,
                           stalledCount,
                           uncountedCount,
@@ -81,12 +91,82 @@ class SeedBankDashboardStore(private val clock: Clock, private val dslContext: D
           activeAccessions = row[activeCount]!!,
           aging = row[agingCount]!!,
           missingSpecies = row[missingSpeciesCount]!!,
-          seedsRemaining =
-              (row[countedSeeds]?.toLong() ?: 0) + (row[estimatedSeeds]?.toLong() ?: 0),
+          seedsRemaining = row[seedsRemaining]?.toLong() ?: 0,
           seedsSentToNursery = countSeedsSentToNursery(condition),
           species = row[speciesCount]!!,
           stalled = row[stalledCount]!!,
           uncounted = row[uncountedCount]!!,
+      )
+    }
+  }
+
+  fun fetchSpeciesInventory(
+      scope: SeedBankDashboardScope,
+      order: SpeciesInventoryOrder,
+      limit: Int,
+  ): SeedBankSpeciesInventory {
+    if (limit !in 1..5) {
+      throw IllegalArgumentException("Inventory limit must be between 1 and 5")
+    }
+
+    return with(ACCESSIONS) {
+      val today = attentionFields.today(this)
+      fun yearsAgo(years: Int) = DSL.localDateAdd(today, -years, DatePart.YEAR)
+      val ageBand =
+          DSL.case_()
+              .`when`(COLLECTED_DATE.isNull, CollectionAgeBand.Unknown.name)
+              .`when`(COLLECTED_DATE.le(yearsAgo(5)), CollectionAgeBand.Over5Years.name)
+              .`when`(COLLECTED_DATE.le(yearsAgo(3)), CollectionAgeBand.Years3To5.name)
+              .`when`(COLLECTED_DATE.le(yearsAgo(1)), CollectionAgeBand.Years1To3.name)
+              .else_(CollectionAgeBand.Under1Year.name)
+      val seedsByAge =
+          CollectionAgeBand.entries.associateWith { band ->
+            DSL.sum(remainingSeeds).filterWhere(ageBand.eq(band.name)).`as`(band.name)
+          }
+      val activeAccessions = DSL.count()
+      val seedsRemaining = DSL.coalesce(DSL.sum(remainingSeeds), BigDecimal.ZERO)
+      val totalSpecies = DSL.count().over()
+      val sort =
+          if (order == SpeciesInventoryOrder.Most) seedsRemaining.desc() else seedsRemaining.asc()
+      val rows =
+          dslContext
+              .select(
+                  listOf(
+                      SPECIES.ID,
+                      SPECIES.COMMON_NAME,
+                      SPECIES.SCIENTIFIC_NAME,
+                      activeAccessions,
+                      seedsRemaining,
+                      totalSpecies,
+                  ) + seedsByAge.values
+              )
+              .from(this)
+              .join(SPECIES)
+              .on(SPECIES.ID.eq(SPECIES_ID))
+              .where(scopeCondition(scope))
+              .and(STATE_ID.`in`(AccessionState.activeValues))
+              .and(SPECIES.DELETED_TIME.isNull)
+              .groupBy(SPECIES.ID, SPECIES.COMMON_NAME, SPECIES.SCIENTIFIC_NAME)
+              .orderBy(sort, SPECIES.ID)
+              .limit(limit)
+              .fetch()
+
+      SeedBankSpeciesInventory(
+          species =
+              rows.map { row ->
+                SpeciesInventoryEntry(
+                    activeAccessions = row[activeAccessions]!!,
+                    commonName = row[SPECIES.COMMON_NAME],
+                    scientificName = row[SPECIES.SCIENTIFIC_NAME]!!,
+                    seedsRemaining = row[seedsRemaining]!!.toLong(),
+                    seedsRemainingByAge =
+                        seedsByAge.mapValues { (_, field) ->
+                          row[field]?.toLong() ?: 0
+                        },
+                    speciesId = row[SPECIES.ID]!!,
+                )
+              },
+          totalSpecies = rows.firstOrNull()?.get(totalSpecies) ?: 0,
       )
     }
   }

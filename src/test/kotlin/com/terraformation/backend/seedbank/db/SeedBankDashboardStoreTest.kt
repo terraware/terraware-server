@@ -8,8 +8,12 @@ import com.terraformation.backend.db.seedbank.AccessionState
 import com.terraformation.backend.db.seedbank.SeedQuantityUnits
 import com.terraformation.backend.db.seedbank.WithdrawalPurpose
 import com.terraformation.backend.db.seedbank.tables.pojos.AccessionsRow
+import com.terraformation.backend.seedbank.model.CollectionAgeBand
 import com.terraformation.backend.seedbank.model.SeedBankDashboardScope
 import com.terraformation.backend.seedbank.model.SeedBankDashboardSummary
+import com.terraformation.backend.seedbank.model.SeedBankSpeciesInventory
+import com.terraformation.backend.seedbank.model.SpeciesInventoryEntry
+import com.terraformation.backend.seedbank.model.SpeciesInventoryOrder
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
@@ -28,6 +32,89 @@ class SeedBankDashboardStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     insertOrganizationUser(role = Role.Admin)
     insertFacility(timeZone = ZoneId.of("America/Los_Angeles"))
     clock.instant = Instant.parse("2026-12-22T12:00:00Z")
+  }
+
+  @Test
+  fun `species inventory ranks scoped active species and assigns boundary dates to older bands`() {
+    clock.instant = Instant.parse("2026-12-03T00:00:00Z")
+    val projectId = insertProject()
+    val speciesId = insertSpecies(scientificName = "Acacia dealbata", commonName = "Silver wattle")
+    val speciesWithUnknownQuantity = insertSpecies()
+    val seedCounts =
+        mapOf(
+            "2025-12-03" to "1.6",
+            "2025-12-02" to "2.6",
+            "2023-12-02" to "4",
+            "2021-12-02" to "8",
+        )
+    seedCounts.forEach { (date, count) ->
+      insertAccession(
+          AccessionsRow(
+              collectedDate = LocalDate.parse(date),
+              remainingQuantity = count.toBigDecimal(),
+              remainingUnitsId = SeedQuantityUnits.Seeds,
+          ),
+          projectId = projectId,
+          speciesId = speciesId,
+      )
+    }
+    repeat(2) {
+      insertAccession(
+          AccessionsRow(
+              remainingGrams = BigDecimal.ONE,
+              remainingQuantity = BigDecimal.ONE,
+              remainingUnitsId = SeedQuantityUnits.Grams,
+              subsetCount = 2,
+              subsetWeightGrams = BigDecimal(3),
+          ),
+          projectId = projectId,
+          speciesId = speciesId,
+      )
+    }
+    insertAccession(projectId = projectId, speciesId = speciesWithUnknownQuantity)
+    insertAccession(projectId = projectId)
+    insertAccession(
+        projectId = projectId,
+        speciesId = insertSpecies(),
+        stateId = AccessionState.UsedUp,
+    )
+    insertAccession(speciesId = insertSpecies())
+    val scope = SeedBankDashboardScope(inserted.organizationId, inserted.facilityId, projectId)
+
+    val most = store.fetchSpeciesInventory(scope, SpeciesInventoryOrder.Most, 1)
+    val fewest = store.fetchSpeciesInventory(scope, SpeciesInventoryOrder.Fewest, 1)
+
+    with(most.species.single()) {
+      assertEquals(seedsRemaining, seedsRemainingByAge.values.sum(), "Age bands add up to total")
+    }
+    assertEquals(
+        SeedBankSpeciesInventory(
+            species =
+                listOf(
+                    SpeciesInventoryEntry(
+                        activeAccessions = 6,
+                        commonName = "Silver wattle",
+                        scientificName = "Acacia dealbata",
+                        seedsRemaining = 19,
+                        seedsRemainingByAge =
+                            mapOf(
+                                CollectionAgeBand.Under1Year to 2L,
+                                CollectionAgeBand.Years1To3 to 3L,
+                                CollectionAgeBand.Years3To5 to 4L,
+                                CollectionAgeBand.Over5Years to 8L,
+                                CollectionAgeBand.Unknown to 2L,
+                            ),
+                        speciesId = speciesId,
+                    ),
+                ),
+            totalSpecies = 2,
+        ),
+        most,
+    )
+    assertEquals(speciesWithUnknownQuantity, fewest.species.single().speciesId)
+    assertEquals(1, fewest.species.single().activeAccessions, "Uncounted accession remains active")
+    assertEquals(0L, fewest.species.single().seedsRemaining, "Uncounted accession adds no seeds")
+    assertEquals(19L, store.fetchSummary(scope).seedsRemaining, "Summary seeds remaining")
   }
 
   @Test

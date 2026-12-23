@@ -3,6 +3,7 @@ package com.terraformation.backend.seedbank.model
 import com.terraformation.backend.db.default_schema.FacilityId
 import com.terraformation.backend.db.default_schema.OrganizationId
 import com.terraformation.backend.db.default_schema.ProjectId
+import com.terraformation.backend.db.default_schema.SpeciesId
 import com.terraformation.backend.db.seedbank.AccessionState
 
 data class SeedBankDashboardScope(
@@ -28,4 +29,31 @@ data class SeedBankDashboardSummary(
     val species: Int,
     val stalled: Int,
     val uncounted: Int,
+)
+
+enum class CollectionAgeBand {
+  Under1Year,
+  Years1To3,
+  Years3To5,
+  Over5Years,
+  Unknown,
+}
+
+enum class SpeciesInventoryOrder {
+  Most,
+  Fewest,
+}
+
+data class SeedBankSpeciesInventory(
+    val species: List<SpeciesInventoryEntry>,
+    val totalSpecies: Int,
+)
+
+data class SpeciesInventoryEntry(
+    val activeAccessions: Int,
+    val commonName: String?,
+    val scientificName: String,
+    val seedsRemaining: Long,
+    val seedsRemainingByAge: Map<CollectionAgeBand, Long>,
+    val speciesId: SpeciesId,
 )
