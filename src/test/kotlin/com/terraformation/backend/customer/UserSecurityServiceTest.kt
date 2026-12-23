@@ -125,21 +125,29 @@ class UserSecurityServiceTest : DatabaseTest(), RunsAsUser {
   }
 
   @Test
-  fun `a linked provider can replace the last passkey only when enabled for sign-in`() {
+  fun `a linked provider can replace the last passkey only when available for realm login`() {
+    val alias = "custom-oidc"
     val user = adminClient.get(authId)!!
     adminClient.update(
-        user.copy(federatedIdentities = listOf(FederatedIdentity(identityProvider = "google")))
+        user.copy(federatedIdentities = listOf(FederatedIdentity(identityProvider = alias)))
     )
     adminClient.credentials[authId] = listOf(passkey)
     val provider = IdentityProvider(enabled = true)
-    adminClient.identityProviders["google"] = provider.copy(enabled = false)
-    assertThrows<IllegalArgumentException> { service.removePasskey("key", clock.instant) }
-    adminClient.identityProviders["google"] = provider.copy(hideOnLogin = true)
-    assertThrows<IllegalArgumentException> { service.removePasskey("key", clock.instant) }
-    adminClient.identityProviders["google"] = provider.copy(linkOnly = true)
 
-    assertThrows<IllegalArgumentException> { service.removePasskey("key", clock.instant) }
-    adminClient.identityProviders["google"] = provider
+    for (unavailable in
+        listOf(
+            provider.copy(enabled = false),
+            provider.copy(hideOnLogin = true),
+            provider.copy(linkOnly = true),
+            provider.copy(organizationLinks = listOf(IdentityProvider.OrganizationLink("org"))),
+        )) {
+      adminClient.identityProviders[alias] = unavailable
+      assertThrows<IllegalArgumentException>("Unavailable provider: $unavailable") {
+        service.removePasskey("key", clock.instant)
+      }
+    }
+
+    adminClient.identityProviders[alias] = provider
     service.removePasskey("key", clock.instant)
     assertEquals(
         emptyList<CredentialRepresentation>(),

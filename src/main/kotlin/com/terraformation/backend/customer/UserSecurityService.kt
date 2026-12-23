@@ -151,12 +151,13 @@ class UserSecurityService(
     try {
       val identities = keycloakAdminClient.get(authId)?.federatedIdentities.orEmpty()
       return identities.any { identity ->
-        val alias = identity.identityProvider
-        if (alias != "google" && alias != "apple") {
-          return@any false
-        }
-        val provider = keycloakAdminClient.getIdentityProvider(alias) ?: return@any false
-        provider.enabled && provider.hideOnLogin != true && provider.linkOnly != true
+        val provider =
+            keycloakAdminClient.getIdentityProvider(identity.identityProvider) ?: return@any false
+        // Keycloak's realm login page excludes providers linked to an organization.
+        provider.enabled &&
+            provider.hideOnLogin != true &&
+            provider.linkOnly != true &&
+            provider.organizationLinks.isNullOrEmpty()
       }
     } catch (e: Exception) {
       throw KeycloakRequestFailedException("Unable to load linked accounts", e)

@@ -45,4 +45,7 @@ data class IdentityProvider(
     val enabled: Boolean,
     val hideOnLogin: Boolean? = null,
     val linkOnly: Boolean? = null,
-)
+    val organizationLinks: List<OrganizationLink>? = null,
+) {
+  data class OrganizationLink(val organizationId: String)
+}
