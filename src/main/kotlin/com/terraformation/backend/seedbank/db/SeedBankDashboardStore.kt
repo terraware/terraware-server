@@ -31,7 +31,11 @@ class SeedBankDashboardStore(private val clock: Clock, private val dslContext: D
       val active = STATE_ID.`in`(AccessionState.activeValues)
       val uncounted = attentionFields.uncounted(this)
       val weightEstimate =
-          REMAINING_GRAMS.div(DSL.nullif(SUBSET_WEIGHT_GRAMS, BigDecimal.ZERO)).mul(SUBSET_COUNT)
+          DSL.round(
+              REMAINING_GRAMS.mul(SUBSET_COUNT)
+                  .div(DSL.nullif(SUBSET_WEIGHT_GRAMS, BigDecimal.ZERO)),
+              0,
+          )
       val stateCounts =
           AccessionState.entries.associateWith { state ->
             DSL.count().filterWhere(STATE_ID.eq(state))
