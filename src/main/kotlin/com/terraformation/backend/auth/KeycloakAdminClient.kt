@@ -19,7 +19,7 @@ interface KeycloakAdminClient {
 
   fun getCredentials(keycloakId: String): List<CredentialRepresentation>
 
-  fun getIdentityProvider(alias: String): IdentityProvider?
+  fun getRealmIdentityProvider(alias: String): IdentityProvider?
 
   fun executeActionsEmail(
       keycloakId: String,
@@ -42,10 +42,8 @@ interface KeycloakAdminClient {
 }
 
 data class IdentityProvider(
+    val alias: String,
     val enabled: Boolean,
     val hideOnLogin: Boolean? = null,
     val linkOnly: Boolean? = null,
-    val organizationLinks: List<OrganizationLink>? = null,
-) {
-  data class OrganizationLink(val organizationId: String)
-}
+)

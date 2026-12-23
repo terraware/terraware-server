@@ -108,14 +108,16 @@ class KeycloakAdminClientImpl(
         .block()!!
   }
 
-  override fun getIdentityProvider(alias: String): IdentityProvider? {
+  override fun getRealmIdentityProvider(alias: String): IdentityProvider? {
+    // Keycloak can hide organization links from service accounts. Filter on the server
+    // before permissions are applied to the response.
     return webClient
         .get()
-        .uri("/identity-provider/instances/{alias}", alias)
+        .uri("/identity-provider/instances?realmOnly=true&search={search}", "\"$alias\"")
         .retrieve()
-        .bodyToMono<IdentityProvider>()
-        .onErrorResume(WebClientResponseException.NotFound::class.java) { Mono.empty() }
-        .block()
+        .bodyToMono<List<IdentityProvider>>()
+        .block()!!
+        .firstOrNull { it.alias == alias }
   }
 
   override fun removeCredential(keycloakId: String, credentialId: String) {

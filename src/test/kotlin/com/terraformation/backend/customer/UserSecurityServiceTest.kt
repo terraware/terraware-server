@@ -132,22 +132,24 @@ class UserSecurityServiceTest : DatabaseTest(), RunsAsUser {
         user.copy(federatedIdentities = listOf(FederatedIdentity(identityProvider = alias)))
     )
     adminClient.credentials[authId] = listOf(passkey)
-    val provider = IdentityProvider(enabled = true)
+    // An organization-only or missing provider is absent from the realm lookup.
+    assertThrows<IllegalArgumentException> { service.removePasskey("key", clock.instant) }
+
+    val provider = IdentityProvider(alias = alias, enabled = true)
 
     for (unavailable in
         listOf(
             provider.copy(enabled = false),
             provider.copy(hideOnLogin = true),
             provider.copy(linkOnly = true),
-            provider.copy(organizationLinks = listOf(IdentityProvider.OrganizationLink("org"))),
         )) {
-      adminClient.identityProviders[alias] = unavailable
+      adminClient.realmIdentityProviders[alias] = unavailable
       assertThrows<IllegalArgumentException>("Unavailable provider: $unavailable") {
         service.removePasskey("key", clock.instant)
       }
     }
 
-    adminClient.identityProviders[alias] = provider
+    adminClient.realmIdentityProviders[alias] = provider
     service.removePasskey("key", clock.instant)
     assertEquals(
         emptyList<CredentialRepresentation>(),
