@@ -9,6 +9,7 @@ import com.terraformation.backend.db.default_schema.SpeciesId
 import com.terraformation.backend.db.seedbank.AccessionState
 import com.terraformation.backend.seedbank.db.SeedBankDashboardStore
 import com.terraformation.backend.seedbank.model.CollectionAgeBand
+import com.terraformation.backend.seedbank.model.SeedBankDashboardActivityMonth
 import com.terraformation.backend.seedbank.model.SeedBankDashboardScope
 import com.terraformation.backend.seedbank.model.SeedBankDashboardSummary
 import com.terraformation.backend.seedbank.model.SpeciesInventoryEntry
@@ -24,6 +25,22 @@ import org.springframework.web.bind.annotation.RestController
 @RequestMapping("/api/v1/seedbank/dashboard")
 @SeedBankAppEndpoint
 class SeedBankDashboardController(private val store: SeedBankDashboardStore) {
+  @GetMapping("/activity")
+  @Operation(summary = "Get monthly seed bank collections and withdrawals.")
+  fun getSeedBankDashboardActivity(
+      @RequestParam organizationId: OrganizationId,
+      @RequestParam facilityId: FacilityId?,
+      @RequestParam projectId: ProjectId?,
+      @RequestParam(defaultValue = "false")
+      @Schema(description = "Only include accessions with no project. Omit projectId when true.")
+      noProject: Boolean,
+  ): SeedBankDashboardActivityResponsePayload {
+    val scope = SeedBankDashboardScope(organizationId, facilityId, projectId, noProject)
+    return SeedBankDashboardActivityResponsePayload(
+        months = store.fetchActivity(scope).map(::SeedBankDashboardActivityMonthPayload)
+    )
+  }
+
   @GetMapping("/speciesInventory")
   @Operation(summary = "Rank seed bank species by seeds remaining, split by collection age.")
   fun getSeedBankSpeciesInventory(
@@ -79,6 +96,25 @@ class SeedBankDashboardController(private val store: SeedBankDashboardStore) {
     val scope = SeedBankDashboardScope(organizationId, facilityId, projectId, noProject)
     return SeedBankStalledPreviewResponsePayload(store.fetchStalledPreview(scope))
   }
+}
+
+data class SeedBankDashboardActivityResponsePayload(
+    val months: List<SeedBankDashboardActivityMonthPayload>,
+) : SuccessResponsePayload
+
+data class SeedBankDashboardActivityMonthPayload(
+    val accessionsCollected: Int,
+    @Schema(example = "2026-12") val month: String,
+    @Schema(description = "Counts for Nursery, Out-planting, Viability Testing, and Other.")
+    val seedsWithdrawnByPurpose: Map<String, Long>,
+) {
+  constructor(
+      activity: SeedBankDashboardActivityMonth
+  ) : this(
+      accessionsCollected = activity.accessionsCollected,
+      month = activity.month.toString(),
+      seedsWithdrawnByPurpose = activity.seedsWithdrawnByPurpose.mapKeys { it.key.jsonValue },
+  )
 }
 
 data class SeedBankSpeciesInventoryResponsePayload(

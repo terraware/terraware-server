@@ -9,6 +9,7 @@ import com.terraformation.backend.db.seedbank.SeedQuantityUnits
 import com.terraformation.backend.db.seedbank.WithdrawalPurpose
 import com.terraformation.backend.db.seedbank.tables.pojos.AccessionsRow
 import com.terraformation.backend.seedbank.model.CollectionAgeBand
+import com.terraformation.backend.seedbank.model.SeedBankDashboardActivityMonth
 import com.terraformation.backend.seedbank.model.SeedBankDashboardScope
 import com.terraformation.backend.seedbank.model.SeedBankDashboardSummary
 import com.terraformation.backend.seedbank.model.SeedBankSpeciesInventory
@@ -17,6 +18,7 @@ import com.terraformation.backend.seedbank.model.SpeciesInventoryOrder
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneId
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
@@ -32,6 +34,83 @@ class SeedBankDashboardStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     insertOrganizationUser(role = Role.Admin)
     insertFacility(timeZone = ZoneId.of("America/Los_Angeles"))
     clock.instant = Instant.parse("2026-12-22T12:00:00Z")
+  }
+
+  @Test
+  fun `activity combines each seed bank's local months and matches the summary nursery count`() {
+    clock.instant = Instant.parse("2027-01-01T00:00:00Z")
+    val west = inserted.facilityId
+    val east = insertFacility(timeZone = ZoneId.of("Asia/Tokyo"))
+    val project = insertProject()
+    val usedUp =
+        insertAccession(
+            AccessionsRow(collectedDate = LocalDate.of(2026, 1, 31)),
+            facilityId = west,
+            projectId = project,
+            stateId = AccessionState.UsedUp,
+        )
+    val current =
+        insertAccession(
+            AccessionsRow(collectedDate = LocalDate.of(2027, 1, 1)),
+            projectId = project,
+        )
+    insertAccession(AccessionsRow(collectedDate = LocalDate.of(2026, 1, 31)), projectId = project)
+    insertAccession(
+        AccessionsRow(collectedDate = LocalDate.of(2027, 1, 1)),
+        facilityId = west,
+        projectId = project,
+    )
+    insertAccession(projectId = project)
+    insertAccession(AccessionsRow(collectedDate = LocalDate.of(2027, 1, 1)))
+    repeat(2) {
+      insertSeedbankWithdrawal(
+          accessionId = usedUp,
+          batchId = null,
+          date = LocalDate.of(2026, 1, 31),
+          purpose = WithdrawalPurpose.Nursery,
+          withdrawnQuantity = BigDecimal("1.6"),
+          withdrawnUnitsId = SeedQuantityUnits.Seeds,
+      )
+    }
+    insertSeedbankWithdrawal(
+        accessionId = current,
+        batchId = null,
+        date = LocalDate.of(2027, 1, 1),
+        estimatedCount = 7,
+        withdrawnQuantity = BigDecimal.TEN,
+    )
+    insertSeedbankWithdrawal(
+        accessionId = current,
+        batchId = null,
+        date = LocalDate.of(2027, 1, 1),
+        purpose = WithdrawalPurpose.OutPlanting,
+        withdrawnQuantity = BigDecimal.TEN,
+    )
+    val scope = SeedBankDashboardScope(inserted.organizationId, projectId = project)
+
+    val activity = store.fetchActivity(scope)
+    val westActivity = store.fetchActivity(scope.copy(facilityId = west))
+    val eastActivity = store.fetchActivity(scope.copy(facilityId = east))
+
+    fun month(month: YearMonth, count: Int = 0, nursery: Long = 0, other: Long = 0) =
+        SeedBankDashboardActivityMonth(
+            accessionsCollected = count,
+            month = month,
+            seedsWithdrawnByPurpose =
+                mapOf(
+                    WithdrawalPurpose.Nursery to nursery,
+                    WithdrawalPurpose.OutPlanting to 0L,
+                    WithdrawalPurpose.ViabilityTesting to 0L,
+                    WithdrawalPurpose.Other to other,
+                ),
+        )
+    val january2026 = month(YearMonth.of(2026, 1), count = 1, nursery = 4)
+    val january2027 = month(YearMonth.of(2027, 1), count = 1, other = 7)
+    val emptyMonths = (2..12).map { month(YearMonth.of(2026, it)) }
+    assertEquals(listOf(january2026) + emptyMonths + january2027, activity)
+    assertEquals(listOf(january2026) + emptyMonths, westActivity)
+    assertEquals(emptyMonths + january2027, eastActivity)
+    assertEquals(4L, store.fetchSummary(scope).seedsSentToNursery, "Summary seeds sent to nursery")
   }
 
   @Test

@@ -2,7 +2,10 @@ package com.terraformation.backend.seedbank.db
 
 import com.terraformation.backend.auth.currentUser
 import com.terraformation.backend.customer.model.requirePermissions
+import com.terraformation.backend.db.default_schema.FacilityId
 import com.terraformation.backend.db.default_schema.FacilityType
+import com.terraformation.backend.db.default_schema.tables.references.FACILITIES
+import com.terraformation.backend.db.default_schema.tables.references.ORGANIZATIONS
 import com.terraformation.backend.db.default_schema.tables.references.SPECIES
 import com.terraformation.backend.db.seedbank.AccessionState
 import com.terraformation.backend.db.seedbank.SeedQuantityUnits
@@ -10,6 +13,7 @@ import com.terraformation.backend.db.seedbank.WithdrawalPurpose
 import com.terraformation.backend.db.seedbank.tables.references.ACCESSIONS
 import com.terraformation.backend.db.seedbank.tables.references.WITHDRAWALS
 import com.terraformation.backend.seedbank.model.CollectionAgeBand
+import com.terraformation.backend.seedbank.model.SeedBankDashboardActivityMonth
 import com.terraformation.backend.seedbank.model.SeedBankDashboardScope
 import com.terraformation.backend.seedbank.model.SeedBankDashboardSummary
 import com.terraformation.backend.seedbank.model.SeedBankSpeciesInventory
@@ -19,14 +23,18 @@ import com.terraformation.backend.seedbank.model.activeValues
 import jakarta.inject.Named
 import java.math.BigDecimal
 import java.time.Clock
+import java.time.LocalDate
+import java.time.YearMonth
 import org.jooq.Condition
 import org.jooq.DSLContext
 import org.jooq.DatePart
+import org.jooq.Field
 import org.jooq.impl.DSL
 
 @Named
 class SeedBankDashboardStore(private val clock: Clock, private val dslContext: DSLContext) {
   private val attentionFields = AccessionAttentionFields(clock)
+  private val currentMonth = DSL.trunc(attentionFields.today(ACCESSIONS), DatePart.MONTH)
   private val remainingSeeds =
       with(ACCESSIONS) {
         val weightEstimate =
@@ -47,6 +55,74 @@ class SeedBankDashboardStore(private val clock: Clock, private val dslContext: D
                 weightEstimate,
             )
       }
+  private val withdrawnSeeds =
+      with(WITHDRAWALS) {
+        DSL.case_()
+            .`when`(
+                WITHDRAWN_UNITS_ID.eq(SeedQuantityUnits.Seeds),
+                DSL.round(WITHDRAWN_QUANTITY, 0),
+            )
+            .else_(ESTIMATED_COUNT.cast(BigDecimal::class.java))
+      }
+
+  fun fetchActivity(scope: SeedBankDashboardScope): List<SeedBankDashboardActivityMonth> {
+    val condition = scopeCondition(scope)
+    val collectedMonth = DSL.trunc(ACCESSIONS.COLLECTED_DATE, DatePart.MONTH)
+    val collected =
+        dslContext
+            .select(collectedMonth, DSL.count())
+            .from(ACCESSIONS)
+            .where(condition)
+            .and(inActivityWindow(ACCESSIONS.COLLECTED_DATE))
+            .groupBy(collectedMonth)
+            .fetchMap({ YearMonth.from(it.value1()) }, { it.value2()!! })
+    val withdrawnMonth = DSL.trunc(WITHDRAWALS.DATE, DatePart.MONTH)
+    val purpose = DSL.coalesce(WITHDRAWALS.PURPOSE_ID, DSL.inline(WithdrawalPurpose.Other))
+    val withdrawn =
+        dslContext
+            .select(withdrawnMonth, purpose, DSL.sum(withdrawnSeeds))
+            .from(WITHDRAWALS)
+            .join(ACCESSIONS)
+            .on(ACCESSIONS.ID.eq(WITHDRAWALS.ACCESSION_ID))
+            .where(condition)
+            .and(inActivityWindow(WITHDRAWALS.DATE))
+            .groupBy(withdrawnMonth, purpose)
+            .fetchMap(
+                { YearMonth.from(it.value1()) to it.value2()!! },
+                { it.value3()?.toLong() ?: 0 },
+            )
+
+    return activityMonths(scope).map { month ->
+      SeedBankDashboardActivityMonth(
+          accessionsCollected = collected[month] ?: 0,
+          month = month,
+          seedsWithdrawnByPurpose =
+              WithdrawalPurpose.entries.associateWith { withdrawn[month to it] ?: 0 },
+      )
+    }
+  }
+
+  private fun activityMonths(scope: SeedBankDashboardScope): List<YearMonth> {
+    val timeZone =
+        DSL.coalesce(
+            FACILITIES.TIME_ZONE.cast(String::class.java),
+            ORGANIZATIONS.TIME_ZONE.cast(String::class.java),
+            DSL.inline("UTC"),
+        )
+    val currentMonths =
+        dslContext
+            .selectDistinct(DSL.trunc(attentionFields.today(timeZone), DatePart.MONTH))
+            .from(ORGANIZATIONS)
+            .leftJoin(FACILITIES)
+            .on(FACILITIES.ORGANIZATION_ID.eq(ORGANIZATIONS.ID))
+            .and(facilityCondition(scope, FACILITIES.ID, FACILITIES.TYPE_ID))
+            .where(ORGANIZATIONS.ID.eq(scope.organizationId))
+            .fetch { YearMonth.from(it.value1()) }
+    return currentMonths
+        .flatMap { month -> (11L downTo 0L).map(month::minusMonths) }
+        .distinct()
+        .sorted()
+  }
 
   fun fetchSummary(scope: SeedBankDashboardScope): SeedBankDashboardSummary {
     val condition = scopeCondition(scope)
@@ -173,24 +249,23 @@ class SeedBankDashboardStore(private val clock: Clock, private val dslContext: D
 
   private fun countSeedsSentToNursery(condition: Condition): Long =
       with(WITHDRAWALS) {
-        val currentMonth = DSL.trunc(attentionFields.today(ACCESSIONS), DatePart.MONTH)
-        val seeds =
-            DSL.case_()
-                .`when`(WITHDRAWN_UNITS_ID.eq(SeedQuantityUnits.Seeds), WITHDRAWN_QUANTITY)
-                .else_(ESTIMATED_COUNT.cast(BigDecimal::class.java))
         dslContext
-            .select(DSL.sum(seeds))
+            .select(DSL.sum(withdrawnSeeds))
             .from(this)
             .join(ACCESSIONS)
             .on(ACCESSIONS.ID.eq(ACCESSION_ID))
             .where(condition)
             .and(PURPOSE_ID.eq(WithdrawalPurpose.Nursery))
-            .and(DATE.ge(DSL.localDateAdd(currentMonth, -11, DatePart.MONTH)))
-            .and(DATE.lt(DSL.localDateAdd(currentMonth, 1, DatePart.MONTH)))
+            .and(inActivityWindow(DATE))
             .fetchSingle()
             .value1()
             ?.toLong() ?: 0L
       }
+
+  private fun inActivityWindow(date: Field<LocalDate?>): Condition =
+      date
+          .ge(DSL.localDateAdd(currentMonth, -11, DatePart.MONTH))
+          .and(date.lt(DSL.localDateAdd(currentMonth, 1, DatePart.MONTH)))
 
   fun fetchStalledPreview(scope: SeedBankDashboardScope): Map<AccessionState, Map<Int, Int>> =
       with(ACCESSIONS) {
@@ -228,7 +303,6 @@ class SeedBankDashboardStore(private val clock: Clock, private val dslContext: D
     }
 
     return with(ACCESSIONS) {
-      val facility = scope.facilityId?.let { FACILITY_ID.eq(it) } ?: DSL.noCondition()
       val project =
           when {
             scope.projectId != null ->
@@ -238,10 +312,18 @@ class SeedBankDashboardStore(private val clock: Clock, private val dslContext: D
             else -> DSL.noCondition()
           }
       facilities.ORGANIZATION_ID.eq(scope.organizationId)
-          .and(facilities.TYPE_ID.eq(FacilityType.SeedBank))
-          .and(FACILITY_ID.`in`(currentUser().facilityRoles.keys))
-          .and(facility)
+          .and(facilityCondition(scope, FACILITY_ID, facilities.TYPE_ID))
           .and(project)
     }
   }
+
+  private fun facilityCondition(
+      scope: SeedBankDashboardScope,
+      facilityId: Field<FacilityId?>,
+      facilityType: Field<FacilityType?>,
+  ): Condition =
+      facilityType
+          .eq(FacilityType.SeedBank)
+          .and(facilityId.`in`(currentUser().facilityRoles.keys))
+          .and(scope.facilityId?.let { facilityId.eq(it) } ?: DSL.noCondition())
 }

@@ -96,8 +96,9 @@ class AccessionAttentionFields(private val clock: Clock) {
   fun missingSpecies(accessions: Accessions): Condition =
       active(accessions).and(accessions.SPECIES_ID.isNull)
 
-  fun today(accessions: Accessions): Field<LocalDate?> =
-      localDate(now, effectiveTimeZone(accessions))
+  fun today(accessions: Accessions): Field<LocalDate?> = today(effectiveTimeZone(accessions))
+
+  fun today(timeZone: Field<String?>): Field<LocalDate?> = localDate(now, timeZone)
 
   private fun active(accessions: Accessions): Condition =
       accessions.STATE_ID.`in`(AccessionState.activeValues)
