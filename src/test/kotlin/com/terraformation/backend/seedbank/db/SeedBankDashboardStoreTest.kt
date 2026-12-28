@@ -150,7 +150,7 @@ class SeedBankDashboardStoreTest : DatabaseTest(), RunsAsDatabaseUser {
           assertEquals(
               activeAccessions,
               store.fetchSummary(selection).activeAccessions,
-              "$selection",
+              "Active accessions for $selection",
           )
         }
   }
