@@ -1,5 +1,6 @@
 package com.terraformation.backend.seedbank.api
 
+import com.fasterxml.jackson.annotation.JsonProperty
 import com.terraformation.backend.api.SeedBankAppEndpoint
 import com.terraformation.backend.api.SuccessResponsePayload
 import com.terraformation.backend.db.default_schema.FacilityId
@@ -8,6 +9,7 @@ import com.terraformation.backend.db.default_schema.ProjectId
 import com.terraformation.backend.db.default_schema.SpeciesId
 import com.terraformation.backend.db.seedbank.AccessionId
 import com.terraformation.backend.db.seedbank.AccessionState
+import com.terraformation.backend.db.seedbank.WithdrawalPurpose
 import com.terraformation.backend.seedbank.db.SeedBankDashboardStore
 import com.terraformation.backend.seedbank.model.CollectionAgeBand
 import com.terraformation.backend.seedbank.model.SeedBankCollectionPoint
@@ -200,17 +202,27 @@ data class SeedBankDashboardActivityResponsePayload(
 data class SeedBankDashboardActivityMonthPayload(
     val accessionsCollected: Int,
     @Schema(example = "2026-12") val month: String,
-    @Schema(description = "Counts for Nursery, Out-planting, Viability Testing, and Other.")
-    val seedsWithdrawnByPurpose: Map<String, Long>,
+    @Schema(
+        description = "Counts for Nursery, Out-planting, Viability Testing, and Other.",
+        implementation = SeedBankWithdrawalPurposeCountsSchema::class,
+    )
+    val seedsWithdrawnByPurpose: Map<WithdrawalPurpose, Long>,
 ) {
   constructor(
       activity: SeedBankDashboardActivityMonth
   ) : this(
       accessionsCollected = activity.accessionsCollected,
       month = activity.month.toString(),
-      seedsWithdrawnByPurpose = activity.seedsWithdrawnByPurpose.mapKeys { it.key.jsonValue },
+      seedsWithdrawnByPurpose = activity.seedsWithdrawnByPurpose,
   )
 }
+
+private data class SeedBankWithdrawalPurposeCountsSchema(
+    @JsonProperty("Nursery") val nursery: Long,
+    @JsonProperty("Out-planting") val outPlanting: Long,
+    @JsonProperty("Viability Testing") val viabilityTesting: Long,
+    @JsonProperty("Other") val other: Long,
+)
 
 data class SeedBankSpeciesInventoryResponsePayload(
     val species: List<SpeciesInventoryEntryPayload>,

@@ -89,9 +89,21 @@ class SeedBankDashboardStoreTest : DatabaseTest(), RunsAsDatabaseUser {
 
     val viability = store.fetchViability(SeedBankDashboardScope(inserted.organizationId))
 
-    assertEquals(listOf(lowest, highest), viability.lowestSpecies.map { it.speciesId })
-    assertEquals(listOf(highest, lowest), viability.highestSpecies.map { it.speciesId })
-    assertEquals(listOf(72, 72), viability.highestSpecies.map { it.averageRecentViability })
+    assertEquals(
+        listOf(lowest, highest),
+        viability.lowestSpecies.map { it.speciesId },
+        "Lowest first",
+    )
+    assertEquals(
+        listOf(highest, lowest),
+        viability.highestSpecies.map { it.speciesId },
+        "Highest first",
+    )
+    assertEquals(
+        listOf(72, 72),
+        viability.highestSpecies.map { it.averageRecentViability },
+        "Rounded averages",
+    )
   }
 
   @Test
@@ -146,8 +158,13 @@ class SeedBankDashboardStoreTest : DatabaseTest(), RunsAsDatabaseUser {
             testedAccessions = 3,
         ),
         viability,
+        "Viability for the selected seed bank and project",
     )
-    assertEquals(SeedBankDashboardViability(null, emptyList(), emptyList(), 0), empty)
+    assertEquals(
+        SeedBankDashboardViability(null, emptyList(), emptyList(), 0),
+        empty,
+        "Empty project",
+    )
   }
 
   @Test
@@ -221,9 +238,9 @@ class SeedBankDashboardStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     val january2026 = month(YearMonth.of(2026, 1), count = 1, nursery = 4)
     val january2027 = month(YearMonth.of(2027, 1), count = 1, other = 7)
     val emptyMonths = (2..12).map { month(YearMonth.of(2026, it)) }
-    assertEquals(listOf(january2026) + emptyMonths + january2027, activity)
-    assertEquals(listOf(january2026) + emptyMonths, westActivity)
-    assertEquals(emptyMonths + january2027, eastActivity)
+    assertEquals(listOf(january2026) + emptyMonths + january2027, activity, "Both seed banks")
+    assertEquals(listOf(january2026) + emptyMonths, westActivity, "West seed bank only")
+    assertEquals(emptyMonths + january2027, eastActivity, "East seed bank only")
     assertEquals(4L, store.fetchSummary(scope).seedsSentToNursery, "Summary seeds sent to nursery")
   }
 
