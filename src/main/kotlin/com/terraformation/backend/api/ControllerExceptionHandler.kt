@@ -29,6 +29,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.context.request.WebRequest
+import org.springframework.web.method.annotation.HandlerMethodValidationException
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 import org.springframework.web.reactive.function.UnsupportedMediaTypeException
 import org.springframework.web.server.ResponseStatusException
@@ -239,6 +240,30 @@ class ControllerExceptionHandler : ResponseEntityExceptionHandler() {
     val message = ex.fieldError?.defaultMessage ?: "invalid"
     return simpleErrorResponse(
         "Field value invalid: $fieldName $message",
+        HttpStatus.BAD_REQUEST,
+        request,
+    )
+  }
+
+  override fun handleHandlerMethodValidationException(
+      ex: HandlerMethodValidationException,
+      headers: HttpHeaders,
+      status: HttpStatusCode,
+      request: WebRequest,
+  ): ResponseEntity<Any>? {
+    if (ex.isForReturnValue) {
+      return super.handleHandlerMethodValidationException(ex, headers, status, request)
+    }
+
+    val violation = ex.parameterValidationResults.firstOrNull()
+    val parameter = violation?.methodParameter
+    val name =
+        parameter?.getParameterAnnotation(RequestParam::class.java)?.name?.ifEmpty { null }
+            ?: parameter?.parameterName
+            ?: "field"
+    val message = violation?.resolvableErrors?.firstOrNull()?.defaultMessage ?: "invalid"
+    return simpleErrorResponse(
+        "Field value invalid: $name $message",
         HttpStatus.BAD_REQUEST,
         request,
     )
