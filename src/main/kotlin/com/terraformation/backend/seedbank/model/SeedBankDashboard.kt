@@ -77,8 +77,8 @@ enum class CollectionAgeBand {
 }
 
 enum class SpeciesInventoryOrder {
-  Most,
-  Fewest,
+  most,
+  fewest,
 }
 
 data class SeedBankSpeciesInventory(
