@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertInstanceOf
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 import org.springframework.web.method.annotation.HandlerMethodValidationException
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
@@ -41,7 +42,16 @@ class SeedBankDashboardControllerTest : ControllerIntegrationTest() {
         mockMvc.perform(get("$url&order=invalid")).andExpect(status().isBadRequest).andReturn()
     assertInstanceOf<MethodArgumentTypeMismatchException>(badOrder.resolvedException)
 
-    val badLimit = mockMvc.perform(get("$url&limit=6")).andExpect(status().isBadRequest).andReturn()
+    val badLimit =
+        mockMvc
+            .perform(get("$url&limit=9"))
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.status").value("error"))
+            .andExpect(
+                jsonPath("$.error.message")
+                    .value("Field value invalid: limit must be less than or equal to 5")
+            )
+            .andReturn()
     assertInstanceOf<HandlerMethodValidationException>(badLimit.resolvedException)
   }
 }
