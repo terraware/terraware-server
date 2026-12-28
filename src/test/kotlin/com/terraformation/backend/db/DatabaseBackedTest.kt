@@ -464,6 +464,7 @@ import com.terraformation.backend.db.seedbank.tables.pojos.ViabilityTestResultsR
 import com.terraformation.backend.db.seedbank.tables.pojos.ViabilityTestsRow
 import com.terraformation.backend.db.seedbank.tables.pojos.WithdrawalsRow as SeedbankWithdrawalsRow
 import com.terraformation.backend.db.seedbank.tables.records.AccessionCollectorsRecord
+import com.terraformation.backend.db.seedbank.tables.references.ACCESSION_STALLED_LIMITS
 import com.terraformation.backend.db.seedbank.tables.references.ACCESSION_STATE_DETAILS
 import com.terraformation.backend.db.seedbank.tables.references.ACCESSION_STATE_HISTORY
 import com.terraformation.backend.db.tracking.BiomassForestType
@@ -2374,6 +2375,21 @@ abstract class DatabaseBackedTest {
         )
         .attach(dslContext)
         .insert()
+  }
+
+  fun insertAccessionStalledLimit(
+      days: Int,
+      organizationId: OrganizationId = inserted.organizationId,
+      state: AccessionState,
+  ) {
+    with(ACCESSION_STALLED_LIMITS) {
+      dslContext
+          .insertInto(this)
+          .set(ACCESSION_STATE_ID, state)
+          .set(DAYS, days)
+          .set(ORGANIZATION_ID, organizationId)
+          .execute()
+    }
   }
 
   fun insertAccessionStateHistory(
