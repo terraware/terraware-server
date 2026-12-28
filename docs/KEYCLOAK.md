@@ -231,3 +231,4 @@ spring:
         jwt:
           issuer-uri: http://your-server/realms/your-realm
 ```
+
