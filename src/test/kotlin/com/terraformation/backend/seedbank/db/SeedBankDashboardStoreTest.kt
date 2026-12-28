@@ -51,9 +51,21 @@ class SeedBankDashboardStoreTest : DatabaseTest(), RunsAsDatabaseUser {
 
     val viability = store.fetchViability(SeedBankDashboardScope(inserted.organizationId))
 
-    assertEquals(listOf(lowest, highest), viability.lowestSpecies.map { it.speciesId })
-    assertEquals(listOf(highest, lowest), viability.highestSpecies.map { it.speciesId })
-    assertEquals(listOf(72, 72), viability.highestSpecies.map { it.averageRecentViability })
+    assertEquals(
+        listOf(lowest, highest),
+        viability.lowestSpecies.map { it.speciesId },
+        "Lowest first",
+    )
+    assertEquals(
+        listOf(highest, lowest),
+        viability.highestSpecies.map { it.speciesId },
+        "Highest first",
+    )
+    assertEquals(
+        listOf(72, 72),
+        viability.highestSpecies.map { it.averageRecentViability },
+        "Rounded averages",
+    )
   }
 
   @Test
@@ -108,8 +120,13 @@ class SeedBankDashboardStoreTest : DatabaseTest(), RunsAsDatabaseUser {
             testedAccessions = 3,
         ),
         viability,
+        "Viability for the selected seed bank and project",
     )
-    assertEquals(SeedBankDashboardViability(null, emptyList(), emptyList(), 0), empty)
+    assertEquals(
+        SeedBankDashboardViability(null, emptyList(), emptyList(), 0),
+        empty,
+        "Empty project",
+    )
   }
 
   @Test

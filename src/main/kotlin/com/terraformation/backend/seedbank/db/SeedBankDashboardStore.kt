@@ -376,8 +376,11 @@ class SeedBankDashboardStore(private val clock: Clock, private val dslContext: D
 
     return SeedBankDashboardViability(
         averageRecentViability =
-            if (testedAccessions == 0) null
-            else (rows.sumOf { it[sum]!!.toLong() }.toDouble() / testedAccessions).roundToInt(),
+            if (testedAccessions == 0) {
+              null
+            } else {
+              (rows.sumOf { it[sum]!!.toLong() }.toDouble() / testedAccessions).roundToInt()
+            },
         highestSpecies = rankedSpecies(byAverage.reversed()),
         lowestSpecies = rankedSpecies(byAverage),
         testedAccessions = testedAccessions,
