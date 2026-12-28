@@ -61,8 +61,8 @@ for (const mjmlFile of mjmlFiles) {
 
   const minifiedHtml = await minify(html, {
       collapseWhitespace: true,
-      // Treat Freemarker tags like <#if> as text, not as HTML
-      ignoreCustomFragments: [ /<#[^>]+>/, /<\/#[^>]+>/ ],
+      // Treat FreeMarker directives as text, but leave HTML-wrapped comments to the HTML parser.
+      ignoreCustomFragments: [ /<#(?!--)[^>]+>/, /<\/#[^>]+>/ ],
       minifyCSS: false,
       removeEmptyAttributes: true,
   });
