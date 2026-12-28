@@ -7,11 +7,14 @@ import com.terraformation.backend.db.default_schema.FacilityId
 import com.terraformation.backend.db.default_schema.OrganizationId
 import com.terraformation.backend.db.default_schema.ProjectId
 import com.terraformation.backend.db.default_schema.SpeciesId
+import com.terraformation.backend.db.seedbank.AccessionId
 import com.terraformation.backend.db.seedbank.AccessionState
 import com.terraformation.backend.db.seedbank.WithdrawalPurpose
 import com.terraformation.backend.seedbank.db.SeedBankDashboardStore
 import com.terraformation.backend.seedbank.model.CollectionAgeBand
+import com.terraformation.backend.seedbank.model.SeedBankCollectionPoint
 import com.terraformation.backend.seedbank.model.SeedBankDashboardActivityMonth
+import com.terraformation.backend.seedbank.model.SeedBankDashboardCollectionSites
 import com.terraformation.backend.seedbank.model.SeedBankDashboardScope
 import com.terraformation.backend.seedbank.model.SeedBankDashboardSummary
 import com.terraformation.backend.seedbank.model.SeedBankDashboardViability
@@ -23,6 +26,7 @@ import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.Valid
 import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.Min
+import java.math.BigDecimal
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
@@ -46,6 +50,20 @@ class SeedBankDashboardController(private val store: SeedBankDashboardStore) {
     return SeedBankDashboardActivityResponsePayload(
         months = store.fetchActivity(scope).map(::SeedBankDashboardActivityMonthPayload)
     )
+  }
+
+  @GetMapping("/collectionSites")
+  @Operation(summary = "Get collection points and accession coordinate coverage.")
+  fun getSeedBankDashboardCollectionSites(
+      @RequestParam organizationId: OrganizationId,
+      @RequestParam facilityId: FacilityId?,
+      @RequestParam projectId: ProjectId?,
+      @RequestParam(defaultValue = "false")
+      @Schema(description = "Only include accessions with no project. Omit projectId when true.")
+      noProject: Boolean,
+  ): SeedBankDashboardCollectionSitesResponsePayload {
+    val scope = SeedBankDashboardScope(organizationId, facilityId, projectId, noProject)
+    return SeedBankDashboardCollectionSitesResponsePayload(store.fetchCollectionSites(scope))
   }
 
   @GetMapping("/speciesInventory")
@@ -109,6 +127,36 @@ class SeedBankDashboardController(private val store: SeedBankDashboardStore) {
     val scope = SeedBankDashboardScope(organizationId, facilityId, projectId, noProject)
     return SeedBankDashboardViabilityResponsePayload(store.fetchViability(scope))
   }
+}
+
+data class SeedBankDashboardCollectionSitesResponsePayload(
+    val accessionsWithCoordinates: Int,
+    val hasData: Boolean,
+    val points: List<SeedBankCollectionPointPayload>,
+    val totalAccessions: Int,
+) : SuccessResponsePayload {
+  constructor(
+      sites: SeedBankDashboardCollectionSites
+  ) : this(
+      accessionsWithCoordinates = sites.accessionsWithCoordinates,
+      hasData = sites.accessionsWithCoordinates > 0,
+      points = sites.points.map(::SeedBankCollectionPointPayload),
+      totalAccessions = sites.totalAccessions,
+  )
+}
+
+data class SeedBankCollectionPointPayload(
+    val accessionId: AccessionId,
+    val latitude: BigDecimal,
+    val longitude: BigDecimal,
+) {
+  constructor(
+      point: SeedBankCollectionPoint
+  ) : this(
+      accessionId = point.accessionId,
+      latitude = point.latitude,
+      longitude = point.longitude,
+  )
 }
 
 data class SeedBankDashboardViabilityResponsePayload(
