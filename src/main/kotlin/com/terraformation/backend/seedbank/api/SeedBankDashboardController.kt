@@ -149,8 +149,8 @@ data class SeedBankDashboardCollectionSitesResponsePayload(
 data class SeedBankDashboardViabilityResponsePayload(
     val averageRecentViability: Int?,
     val hasData: Boolean,
-    val highestSpecies: List<SpeciesViability>,
-    val lowestSpecies: List<SpeciesViability>,
+    val highestSpecies: List<SpeciesViabilityPayload>,
+    val lowestSpecies: List<SpeciesViabilityPayload>,
     val testedAccessions: Int,
 ) : SuccessResponsePayload {
   constructor(
@@ -158,9 +158,27 @@ data class SeedBankDashboardViabilityResponsePayload(
   ) : this(
       averageRecentViability = viability.averageRecentViability,
       hasData = viability.testedAccessions > 0,
-      highestSpecies = viability.highestSpecies,
-      lowestSpecies = viability.lowestSpecies,
+      highestSpecies = viability.highestSpecies.map(::SpeciesViabilityPayload),
+      lowestSpecies = viability.lowestSpecies.map(::SpeciesViabilityPayload),
       testedAccessions = viability.testedAccessions,
+  )
+}
+
+data class SpeciesViabilityPayload(
+    val averageRecentViability: Int,
+    val commonName: String?,
+    val scientificName: String,
+    val speciesId: SpeciesId,
+    val testedAccessions: Int,
+) {
+  constructor(
+      species: SpeciesViability
+  ) : this(
+      averageRecentViability = species.averageRecentViability,
+      commonName = species.commonName,
+      scientificName = species.scientificName,
+      speciesId = species.speciesId,
+      testedAccessions = species.testedAccessions,
   )
 }
 
