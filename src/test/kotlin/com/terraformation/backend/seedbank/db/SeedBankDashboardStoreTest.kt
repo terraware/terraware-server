@@ -72,8 +72,13 @@ class SeedBankDashboardStoreTest : DatabaseTest(), RunsAsDatabaseUser {
             totalAccessions = 2,
         ),
         sites,
+        "Collection sites for the selected seed bank and project",
     )
-    assertEquals(SeedBankDashboardCollectionSites(0, emptyList(), 1), noProjectSites)
+    assertEquals(
+        SeedBankDashboardCollectionSites(0, emptyList(), 1),
+        noProjectSites,
+        "Collection sites for accessions without a project",
+    )
   }
 
   @Test
