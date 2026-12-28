@@ -1,3 +1,5 @@
+7de7806b SW-9473 Support passkey enrollment and removal in the security API (#5693)
+4d2ec9b7 Update server dependencies (#5694)
 906abbe4 SW-9550 Add admin action to copy existing plants (#5686)
 e5287f7b SW-9550 Copy existing plants to recorded_trees (#5685)
 77cf8a00 SW-9550 Store completed plots' plants in recorded_trees (#5684)
