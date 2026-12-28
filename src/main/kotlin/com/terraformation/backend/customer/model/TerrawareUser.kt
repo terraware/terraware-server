@@ -653,6 +653,8 @@ interface TerrawareUser : Principal, UserDetails {
 
   fun canMarkReportComplete(reportId: ReportId): Boolean = false
 
+  fun canUpdateSeedBankStalledLimits(organizationId: OrganizationId): Boolean = defaultPermission
+
   fun canUpdateSeedFundReport(reportId: SeedFundReportId): Boolean = defaultPermission
 
   fun canUpdateSpecies(speciesId: SpeciesId): Boolean = defaultPermission

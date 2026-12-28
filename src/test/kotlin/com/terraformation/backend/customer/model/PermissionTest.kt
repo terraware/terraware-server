@@ -547,6 +547,7 @@ internal class PermissionTest : DatabaseTest() {
         updateOrganization = true,
         updateOrganizationLocation = true,
         updateOrganizationMedia = true,
+        updateSeedBankStalledLimits = true,
     )
 
     permissions.expect(
@@ -813,6 +814,7 @@ internal class PermissionTest : DatabaseTest() {
         updateOrganization = true,
         updateOrganizationLocation = true,
         updateOrganizationMedia = true,
+        updateSeedBankStalledLimits = true,
     )
 
     permissions.expect(
@@ -874,6 +876,7 @@ internal class PermissionTest : DatabaseTest() {
         updateOrganization = true,
         updateOrganizationLocation = true,
         updateOrganizationMedia = true,
+        updateSeedBankStalledLimits = true,
     )
 
     permissions.expect(
@@ -1120,6 +1123,7 @@ internal class PermissionTest : DatabaseTest() {
         removeOrganizationSelf = true,
         updateOrganizationLocation = true,
         updateOrganizationMedia = true,
+        updateSeedBankStalledLimits = true,
     )
 
     permissions.expect(
@@ -1555,6 +1559,7 @@ internal class PermissionTest : DatabaseTest() {
         updateOrganization = true,
         updateOrganizationLocation = true,
         updateOrganizationMedia = true,
+        updateSeedBankStalledLimits = true,
     )
 
     permissions.expect(
@@ -1919,6 +1924,7 @@ internal class PermissionTest : DatabaseTest() {
         updateOrganization = true,
         updateOrganizationLocation = true,
         updateOrganizationMedia = true,
+        updateSeedBankStalledLimits = true,
     )
 
     permissions.expect(
@@ -2228,6 +2234,7 @@ internal class PermissionTest : DatabaseTest() {
         updateOrganization = true,
         updateOrganizationLocation = true,
         updateOrganizationMedia = true,
+        updateSeedBankStalledLimits = true,
     )
 
     permissions.expect(
@@ -2530,6 +2537,7 @@ internal class PermissionTest : DatabaseTest() {
         updateOrganization = true,
         updateOrganizationLocation = true,
         updateOrganizationMedia = true,
+        updateSeedBankStalledLimits = true,
     )
 
     permissions.expect(
@@ -3430,6 +3438,7 @@ internal class PermissionTest : DatabaseTest() {
         updateOrganization: Boolean = false,
         updateOrganizationLocation: Boolean = false,
         updateOrganizationMedia: Boolean = false,
+        updateSeedBankStalledLimits: Boolean = false,
     ) {
       organizations.forEach { organizationId ->
         val idInDatabase = getDatabaseId(organizationId)
@@ -3572,6 +3581,11 @@ internal class PermissionTest : DatabaseTest() {
             updateOrganizationMedia,
             user.canUpdateOrganizationMedia(idInDatabase),
             "Can update media in organization $organizationId",
+        )
+        assertEquals(
+            updateSeedBankStalledLimits,
+            user.canUpdateSeedBankStalledLimits(idInDatabase),
+            "Can update seed bank stalled limits for organization $organizationId",
         )
 
         uncheckedOrgs.remove(organizationId)
