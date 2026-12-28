@@ -1,0 +1,31 @@
+package com.terraformation.backend.seedbank.model
+
+import com.terraformation.backend.db.default_schema.FacilityId
+import com.terraformation.backend.db.default_schema.OrganizationId
+import com.terraformation.backend.db.default_schema.ProjectId
+import com.terraformation.backend.db.seedbank.AccessionState
+
+data class SeedBankDashboardScope(
+    val organizationId: OrganizationId,
+    val facilityId: FacilityId? = null,
+    val projectId: ProjectId? = null,
+    val noProject: Boolean = false,
+) {
+  init {
+    if (noProject && projectId != null) {
+      throw IllegalArgumentException("Cannot specify both projectId and noProject")
+    }
+  }
+}
+
+data class SeedBankDashboardSummary(
+    val accessionsByState: Map<AccessionState, Int>,
+    val activeAccessions: Int,
+    val aging: Int,
+    val missingSpecies: Int,
+    val seedsRemaining: Long,
+    val seedsSentToNursery: Long,
+    val species: Int,
+    val stalled: Int,
+    val uncounted: Int,
+)
