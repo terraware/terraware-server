@@ -6,6 +6,7 @@ import com.terraformation.backend.db.default_schema.FacilityId
 import com.terraformation.backend.db.default_schema.OrganizationId
 import com.terraformation.backend.db.default_schema.ProjectId
 import com.terraformation.backend.db.default_schema.SpeciesId
+import com.terraformation.backend.db.seedbank.AccessionId
 import com.terraformation.backend.db.seedbank.AccessionState
 import com.terraformation.backend.seedbank.db.SeedBankDashboardStore
 import com.terraformation.backend.seedbank.model.CollectionAgeBand
@@ -20,6 +21,7 @@ import com.terraformation.backend.seedbank.model.SpeciesInventoryOrder
 import com.terraformation.backend.seedbank.model.SpeciesViability
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.media.Schema
+import java.math.BigDecimal
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
@@ -133,7 +135,7 @@ class SeedBankDashboardController(private val store: SeedBankDashboardStore) {
 data class SeedBankDashboardCollectionSitesResponsePayload(
     val accessionsWithCoordinates: Int,
     val hasData: Boolean,
-    val points: List<SeedBankCollectionPoint>,
+    val points: List<SeedBankCollectionPointPayload>,
     val totalAccessions: Int,
 ) : SuccessResponsePayload {
   constructor(
@@ -141,8 +143,22 @@ data class SeedBankDashboardCollectionSitesResponsePayload(
   ) : this(
       accessionsWithCoordinates = sites.accessionsWithCoordinates,
       hasData = sites.accessionsWithCoordinates > 0,
-      points = sites.points,
+      points = sites.points.map(::SeedBankCollectionPointPayload),
       totalAccessions = sites.totalAccessions,
+  )
+}
+
+data class SeedBankCollectionPointPayload(
+    val accessionId: AccessionId,
+    val latitude: BigDecimal,
+    val longitude: BigDecimal,
+) {
+  constructor(
+      point: SeedBankCollectionPoint
+  ) : this(
+      accessionId = point.accessionId,
+      latitude = point.latitude,
+      longitude = point.longitude,
   )
 }
 
