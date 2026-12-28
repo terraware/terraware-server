@@ -146,7 +146,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"acorn@npm:^8.19.0":
+"acorn@npm:^8.19.2":
   version: 8.19.2
   resolution: "acorn@npm:8.19.2"
   bin:
@@ -1104,11 +1104,11 @@ __metadata:
   languageName: node
   linkType: hard
 
-"html-minifier@npm:^5.5.3":
-  version: 5.5.3
-  resolution: "html-minifier@npm:5.5.3"
+"html-minifier@npm:^5.6.2":
+  version: 5.6.2
+  resolution: "html-minifier@npm:5.6.2"
   dependencies:
-    acorn: "npm:^8.19.0"
+    acorn: "npm:^8.19.2"
     commander: "npm:^15.1.0"
     entities: "npm:^9.0.0"
     lightningcss: "npm:^1.33.0"
@@ -1122,7 +1122,7 @@ __metadata:
   bin:
     hm: cli.js
     html-minifier: cli.js
-  checksum: 10c0/ee4058bdfe96e8464b9b504c4a327ff32914b9bb4bf8fb38aaf74f322b3bab1e9e516257cf8d66b961a19791f29a972235ecb1827f3ed3e3ac01f513c30b28d9
+  checksum: 10c0/312091ca0bc09f08f2d3280c7549d1ec4eec1ce61f66fd26f3763531619e79378124b90b54d29ca2a92e4b3e5bf9000f3c434f47af28f51434f37d7f9a9ab117
   languageName: node
   linkType: hard
 
@@ -3299,7 +3299,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "terraware-server-email@workspace:."
   dependencies:
-    html-minifier: "npm:^5.5.3"
+    html-minifier: "npm:^5.6.2"
     llm-autotranslate: "npm:^1.2.0"
     mjml: "npm:5.4.1"
     mjml-bullet-list: "npm:^1.2.2"
