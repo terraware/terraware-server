@@ -15,6 +15,9 @@ import com.terraformation.backend.seedbank.model.SpeciesInventoryEntry
 import com.terraformation.backend.seedbank.model.SpeciesInventoryOrder
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.media.Schema
+import jakarta.validation.Valid
+import jakarta.validation.constraints.Max
+import jakarta.validation.constraints.Min
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
@@ -33,19 +36,11 @@ class SeedBankDashboardController(private val store: SeedBankDashboardStore) {
       @RequestParam(defaultValue = "false")
       @Schema(description = "Only include accessions with no project. Omit projectId when true.")
       noProject: Boolean,
-      @RequestParam(defaultValue = "most")
-      @Schema(allowableValues = ["most", "fewest"])
-      order: String,
-      @RequestParam(defaultValue = "5") @Schema(minimum = "1", maximum = "5") limit: Int,
+      @RequestParam(defaultValue = "most") order: SpeciesInventoryOrder,
+      @RequestParam(defaultValue = "5") @Valid @Min(1) @Max(5) limit: Int,
   ): SeedBankSpeciesInventoryResponsePayload {
     val scope = SeedBankDashboardScope(organizationId, facilityId, projectId, noProject)
-    val inventoryOrder =
-        when (order) {
-          "most" -> SpeciesInventoryOrder.Most
-          "fewest" -> SpeciesInventoryOrder.Fewest
-          else -> throw IllegalArgumentException("Order must be most or fewest")
-        }
-    val inventory = store.fetchSpeciesInventory(scope, inventoryOrder, limit)
+    val inventory = store.fetchSpeciesInventory(scope, order, limit)
     return SeedBankSpeciesInventoryResponsePayload(
         species = inventory.species.map(::SpeciesInventoryEntryPayload),
         totalSpecies = inventory.totalSpecies,

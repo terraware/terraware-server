@@ -127,7 +127,7 @@ class SeedBankDashboardStore(private val clock: Clock, private val dslContext: D
       val seedsRemaining = DSL.coalesce(DSL.sum(remainingSeeds), BigDecimal.ZERO)
       val totalSpecies = DSL.count().over()
       val sort =
-          if (order == SpeciesInventoryOrder.Most) seedsRemaining.desc() else seedsRemaining.asc()
+          if (order == SpeciesInventoryOrder.most) seedsRemaining.desc() else seedsRemaining.asc()
       val rows =
           dslContext
               .select(

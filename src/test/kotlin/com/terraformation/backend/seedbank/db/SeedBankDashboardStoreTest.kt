@@ -81,8 +81,8 @@ class SeedBankDashboardStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     insertAccession(speciesId = insertSpecies())
     val scope = SeedBankDashboardScope(inserted.organizationId, inserted.facilityId, projectId)
 
-    val most = store.fetchSpeciesInventory(scope, SpeciesInventoryOrder.Most, 1)
-    val fewest = store.fetchSpeciesInventory(scope, SpeciesInventoryOrder.Fewest, 1)
+    val most = store.fetchSpeciesInventory(scope, SpeciesInventoryOrder.most, 1)
+    val fewest = store.fetchSpeciesInventory(scope, SpeciesInventoryOrder.fewest, 1)
 
     with(most.species.single()) {
       assertEquals(seedsRemaining, seedsRemainingByAge.values.sum(), "Age bands add up to total")
@@ -111,7 +111,11 @@ class SeedBankDashboardStoreTest : DatabaseTest(), RunsAsDatabaseUser {
         ),
         most,
     )
-    assertEquals(speciesWithUnknownQuantity, fewest.species.single().speciesId)
+    assertEquals(
+        speciesWithUnknownQuantity,
+        fewest.species.single().speciesId,
+        "Species with unknown quantity sorts first for fewest",
+    )
     assertEquals(1, fewest.species.single().activeAccessions, "Uncounted accession remains active")
     assertEquals(0L, fewest.species.single().seedsRemaining, "Uncounted accession adds no seeds")
     assertEquals(19L, store.fetchSummary(scope).seedsRemaining, "Summary seeds remaining")
