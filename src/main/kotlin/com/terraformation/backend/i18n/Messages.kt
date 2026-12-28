@@ -105,6 +105,8 @@ class Messages {
           getMessage("notification.application.submitted.app.body", organizationName),
       )
 
+  fun authenticationAccountMismatch() = getMessage("authentication.accountMismatch")
+
   fun authenticationCloseWindow() = getMessage("authentication.closeWindow")
 
   fun booleanOrNull(value: Boolean?): String? = value?.let { getMessage("boolean.$it") }

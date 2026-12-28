@@ -3,6 +3,8 @@ package com.terraformation.backend.customer
 import com.terraformation.backend.RunsAsUser
 import com.terraformation.backend.auth.CONFIGURE_RECOVERY_AUTHN_CODES
 import com.terraformation.backend.auth.CredentialRepresentation
+import com.terraformation.backend.auth.FederatedIdentity
+import com.terraformation.backend.auth.IdentityProvider
 import com.terraformation.backend.auth.InMemoryKeycloakAdminClient
 import com.terraformation.backend.auth.UserRepresentation
 import com.terraformation.backend.customer.model.TerrawareUser
@@ -31,6 +33,13 @@ class UserSecurityServiceTest : DatabaseTest(), RunsAsUser {
   }
   private val otp =
       CredentialRepresentation(id = "device", type = "otp", userLabel = "Phone", value = null)
+  private val passkey =
+      CredentialRepresentation(
+          id = "key",
+          type = "webauthn-passwordless",
+          userLabel = "Laptop",
+          value = null,
+      )
   private val recovery =
       CredentialRepresentation(id = "codes", type = "recovery-authn-codes", value = null)
   override val user: TerrawareUser = mockUser()
@@ -55,7 +64,7 @@ class UserSecurityServiceTest : DatabaseTest(), RunsAsUser {
   @Test
   fun `funders without passwords can manage two-factor authentication but cannot set passwords`() {
     every { user.userType } returns UserType.Funder
-    adminClient.credentials[authId] = listOf(otp, recovery)
+    adminClient.credentials[authId] = listOf(otp, recovery, passkey)
 
     assertEquals(
         UserSecurity(
@@ -63,6 +72,7 @@ class UserSecurityServiceTest : DatabaseTest(), RunsAsUser {
             canChangePassword = false,
             canManageTwoFactor = true,
             hasRecoveryCodes = true,
+            passkeys = listOf(Authenticator("key", "Laptop")),
             reauthenticationRequired = false,
         ),
         service.getSecurity(clock.instant),
@@ -85,6 +95,67 @@ class UserSecurityServiceTest : DatabaseTest(), RunsAsUser {
     assertThrows<RecentLoginRequiredException> {
       service.removeAuthenticator("device", authenticatedAt)
     }
+  }
+
+  @Test
+  fun `removing a passkey preserves authenticators and recovery codes and requires another login method`() {
+    adminClient.credentials[authId] = listOf(otp, recovery, passkey)
+    assertThrows<IllegalArgumentException> { service.removePasskey("device", clock.instant) }
+    assertThrows<IllegalArgumentException> { service.removeAuthenticator("key", clock.instant) }
+    assertThrows<IllegalArgumentException> { service.removePasskey("key", clock.instant) }
+    assertThrows<RecentLoginRequiredException> { service.removePasskey("key", null) }
+
+    adminClient.credentials[authId] = listOf(otp, recovery, passkey, passkey.copy(id = "old"))
+    service.removePasskey("old", clock.instant)
+    assertEquals(
+        listOf(otp, recovery, passkey),
+        adminClient.getCredentials(authId),
+        "Remaining passkey",
+    )
+
+    val password = CredentialRepresentation(id = "password", type = "password", value = null)
+    adminClient.credentials[authId] = listOf(otp, recovery, passkey, password)
+    service.removePasskey("key", clock.instant)
+
+    assertEquals(
+        listOf(otp, recovery, password),
+        adminClient.getCredentials(authId),
+        "Credentials after removing the last passkey with a password available",
+    )
+  }
+
+  @Test
+  fun `a linked provider can replace the last passkey only when available for realm login`() {
+    val alias = "custom-oidc"
+    val user = adminClient.get(authId)!!
+    adminClient.update(
+        user.copy(federatedIdentities = listOf(FederatedIdentity(identityProvider = alias)))
+    )
+    adminClient.credentials[authId] = listOf(passkey)
+    // An organization-only or missing provider is absent from the realm lookup.
+    assertThrows<IllegalArgumentException> { service.removePasskey("key", clock.instant) }
+
+    val provider = IdentityProvider(alias = alias, enabled = true)
+
+    for (unavailable in
+        listOf(
+            provider.copy(enabled = false),
+            provider.copy(hideOnLogin = true),
+            provider.copy(linkOnly = true),
+        )) {
+      adminClient.realmIdentityProviders[alias] = unavailable
+      assertThrows<IllegalArgumentException>("Unavailable provider: $unavailable") {
+        service.removePasskey("key", clock.instant)
+      }
+    }
+
+    adminClient.realmIdentityProviders[alias] = provider
+    service.removePasskey("key", clock.instant)
+    assertEquals(
+        emptyList<CredentialRepresentation>(),
+        adminClient.getCredentials(authId),
+        "Credentials after removing the last passkey with a linked provider",
+    )
   }
 
   @Test
