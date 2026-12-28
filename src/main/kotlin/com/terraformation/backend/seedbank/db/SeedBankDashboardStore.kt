@@ -305,9 +305,7 @@ class SeedBankDashboardStore(private val clock: Clock, private val dslContext: D
     return with(ACCESSIONS) {
       val project =
           when {
-            scope.projectId != null ->
-                PROJECT_ID.eq(scope.projectId)
-                    .and(projects.ORGANIZATION_ID.eq(scope.organizationId))
+            scope.projectId != null -> PROJECT_ID.eq(scope.projectId)
             scope.noProject -> PROJECT_ID.isNull
             else -> DSL.noCondition()
           }
