@@ -123,9 +123,7 @@ class SeedBankDashboardStore(private val clock: Clock, private val dslContext: D
       val facility = scope.facilityId?.let { FACILITY_ID.eq(it) } ?: DSL.noCondition()
       val project =
           when {
-            scope.projectId != null ->
-                PROJECT_ID.eq(scope.projectId)
-                    .and(projects.ORGANIZATION_ID.eq(scope.organizationId))
+            scope.projectId != null -> PROJECT_ID.eq(scope.projectId)
             scope.noProject -> PROJECT_ID.isNull
             else -> DSL.noCondition()
           }
