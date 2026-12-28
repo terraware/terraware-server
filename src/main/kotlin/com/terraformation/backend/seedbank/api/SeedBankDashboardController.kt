@@ -33,7 +33,28 @@ class SeedBankDashboardController(private val store: SeedBankDashboardStore) {
     val scope = SeedBankDashboardScope(organizationId, facilityId, projectId, noProject)
     return SeedBankDashboardSummaryResponsePayload(store.fetchSummary(scope))
   }
+
+  @GetMapping("/stalledPreview")
+  @Operation(summary = "Get scoped days-in-stage counts for previewing stalled limits.")
+  fun getSeedBankStalledPreview(
+      @RequestParam organizationId: OrganizationId,
+      @RequestParam facilityId: FacilityId?,
+      @RequestParam projectId: ProjectId?,
+      @RequestParam(defaultValue = "false")
+      @Schema(description = "Only include accessions with no project. Omit projectId when true.")
+      noProject: Boolean,
+  ): SeedBankStalledPreviewResponsePayload {
+    val scope = SeedBankDashboardScope(organizationId, facilityId, projectId, noProject)
+    return SeedBankStalledPreviewResponsePayload(store.fetchStalledPreview(scope))
+  }
 }
+
+data class SeedBankStalledPreviewResponsePayload(
+    @Schema(
+        description = "Counts by stage and days in stage. Omits days 0–1; 366 means 366 or more."
+    )
+    val countsByStageAndDays: Map<AccessionState, Map<Int, Int>>,
+) : SuccessResponsePayload
 
 data class SeedBankDashboardSummaryResponsePayload(
     val accessionsByState: Map<AccessionState, Int>,

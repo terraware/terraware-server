@@ -112,6 +112,34 @@ class SeedBankDashboardStore(private val clock: Clock, private val dslContext: D
             ?.toLong() ?: 0L
       }
 
+  fun fetchStalledPreview(scope: SeedBankDashboardScope): Map<AccessionState, Map<Int, Int>> =
+      with(ACCESSIONS) {
+        val condition = scopeCondition(scope)
+        val stages = AccessionStalledLimitStore.preStorageStages
+        val days = attentionFields.daysInStage(this)
+        val bucket = DSL.least(days, DSL.inline(366)).`as`("day_bucket")
+        val scopedAccessions =
+            dslContext
+                .select(STATE_ID, bucket)
+                .from(this)
+                .where(condition)
+                .and(STATE_ID.`in`(stages))
+                .and(days.gt(1))
+                .asTable("scoped_accessions")
+        val state = scopedAccessions.field(STATE_ID)!!
+        val day = scopedAccessions.field(bucket)!!
+        val counts =
+            dslContext
+                .select(state, day, DSL.count())
+                .from(scopedAccessions)
+                .groupBy(state, day)
+                .fetchGroups(state)
+
+        stages.associateWith { stage ->
+          counts[stage].orEmpty().associate { row -> row.value2()!! to row.value3()!! }
+        }
+      }
+
   private fun scopeCondition(scope: SeedBankDashboardScope): Condition {
     requirePermissions {
       readOrganization(scope.organizationId)
