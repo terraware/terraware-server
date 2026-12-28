@@ -169,11 +169,11 @@ Use the stable public Keycloak hostname as the relying party ID (localhost for d
 Changing it requires users to enroll again.
 
 1. Under Authentication → Required actions enable Webauthn Register Passwordless and leave the default action off.
-2. In Policies → WebAuthn Passwordless Policy set relying party name to Terraware, resident key and user verification to Required. Leave the realm Login → Enable Passkeys switch off. The theme uses explicit authentication executions to select the account.
+2. In Policies → WebAuthn Passwordless Policy, set the relying party name to Terraware. Set both discoverable credential and user verification to Required. Leave the realm Login → Enable Passkeys switch off. The theme uses explicit authentication executions to select the account.
 3. Duplicate the browser flow configured above. Keep the combined username/password form and Conditional 2FA together in the existing Alternative forms subflow, including OTP and recovery codes.
 4. After forms, add an Alternative subflow named `email-passkey`. Inside it add Username Form and WebAuthn Passwordless Authenticator in that order, both Required.
-5. After that subflow add a second WebAuthn Passwordless Authenticator at the top level as Alternative for explicit account selection. Bind the copy as Browser flow. Preserve client-specific overrides.
-6. Verify password with OTP and recovery codes, email-specific passkey login and selecting another account on a fresh login. In Security cancel passkey reauthentication and switch to password. Confirm the email stays read-only and the callback returns the original user.
+5. After `email-passkey`, add a second WebAuthn Passwordless Authenticator at the top level as Alternative. This lets users reauthenticate with a passkey when Keycloak already knows the account. Bind the copy as the Browser flow and preserve client-specific overrides.
+6. Verify password sign-in with OTP and recovery codes. On fresh sign-in, verify that "Use a passkey" offers only credentials for the entered email. Change the email and repeat for another account. In Security, verify passkey reauthentication, then repeat and cancel the prompt. Switch to password and confirm the email stays read-only and the callback returns the original user.
 
 For a lost passkey, verify identity under the support account recovery procedure. Under Users →
 the verified account → Credentials, confirm another sign-in method is available, then delete only
@@ -230,4 +230,3 @@ spring:
         jwt:
           issuer-uri: http://your-server/realms/your-realm
 ```
-
