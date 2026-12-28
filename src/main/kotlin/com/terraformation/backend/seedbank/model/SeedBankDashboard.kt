@@ -39,6 +39,21 @@ data class SeedBankDashboardActivityMonth(
     val seedsWithdrawnByPurpose: Map<WithdrawalPurpose, Long>,
 )
 
+data class SeedBankDashboardViability(
+    val averageRecentViability: Int?,
+    val highestSpecies: List<SpeciesViability>,
+    val lowestSpecies: List<SpeciesViability>,
+    val testedAccessions: Int,
+)
+
+data class SpeciesViability(
+    val averageRecentViability: Int,
+    val commonName: String?,
+    val scientificName: String,
+    val speciesId: SpeciesId,
+    val testedAccessions: Int,
+)
+
 enum class CollectionAgeBand {
   Under1Year,
   Years1To3,
