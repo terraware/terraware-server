@@ -271,6 +271,7 @@ val renderMjmlTask =
 
 tasks {
   processResources {
+    from(generateVersionFile)
     dependsOn(renderGibberishTask)
     dependsOn(renderMjmlTask)
     exclude("**/*.mjml")
@@ -339,8 +340,6 @@ jooq {
   }
 }
 
-sourceSets.main { java.srcDir("build/generated/kotlin") }
-
 sourceSets.test { java.srcDir("build/generated-test/kotlin") }
 
 java {
@@ -367,8 +366,6 @@ tasks.withType<KotlinCompile> {
     freeCompilerArgs.add("-Xwarning-level=REDUNDANT_MODALITY_MODIFIER:disabled")
     freeCompilerArgs.add("-Xwarning-level=REDUNDANT_VISIBILITY_MODIFIER:disabled")
   }
-
-  dependsOn(generateVersionFile)
 
   if (name == "compileTestKotlin") {
     dependsOn(generatePostgresDockerConfig)

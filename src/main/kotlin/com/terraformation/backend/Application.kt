@@ -23,7 +23,6 @@ import org.springframework.scheduling.annotation.EnableScheduling
     info =
         Info(
             title = "Terraware Server",
-            version = VERSION,
             description = "Back end for Terraware applications",
             license =
                 License(
