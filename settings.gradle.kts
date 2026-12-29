@@ -18,6 +18,25 @@ pluginManagement {
 plugins {
   // Automatically downloads the correct JDK version if it's not installed locally.
   id("org.gradle.toolchains.foojay-resolver-convention") version ("1.0.0")
+  id("com.github.burrunan.s3-build-cache") version "1.9.12"
 }
 
 rootProject.name = "terraware-server"
+
+buildCache {
+  local {
+    isEnabled = true
+  }
+
+  remote<com.github.burrunan.s3cache.AwsS3BuildCache> {
+    val isBuildkite = System.getenv("BUILDKITE") == "true"
+
+    region = "us-west-2"
+    bucket = "terraformation-buildkite-cache"
+    prefix = "repo/terraware-server/build-cache/"
+    lookupDefaultAwsCredentials = true
+
+    isEnabled = isBuildkite
+    isPush = isBuildkite
+  }
+}
