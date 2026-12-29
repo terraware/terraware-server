@@ -7,7 +7,6 @@ import com.terraformation.backend.customer.model.TerrawareUser
 import com.terraformation.backend.db.DatabaseTest
 import com.terraformation.backend.db.default_schema.Role
 import com.terraformation.backend.db.seedbank.SeedQuantityUnits
-import com.terraformation.backend.db.seedbank.tables.pojos.AccessionsRow
 import com.terraformation.backend.mockUser
 import com.terraformation.backend.search.FieldNode
 import com.terraformation.backend.search.SearchFieldPrefix
@@ -74,20 +73,16 @@ internal class AccessionServiceSearchSummaryTest : DatabaseTest(), RunsAsUser {
     val speciesId1 = insertSpecies()
     val speciesId2 = insertSpecies()
     insertAccession(
-        AccessionsRow(
-            number = "22-1-001",
-            remainingQuantity = BigDecimal.TEN,
-            remainingUnitsId = SeedQuantityUnits.Seeds,
-            speciesId = speciesId1,
-        )
+        number = "22-1-001",
+        remainingQuantity = BigDecimal.TEN,
+        remainingUnitsId = SeedQuantityUnits.Seeds,
+        speciesId = speciesId1,
     )
     insertAccession(
-        AccessionsRow(
-            number = "22-1-002",
-            remainingQuantity = BigDecimal.ONE,
-            remainingUnitsId = SeedQuantityUnits.Kilograms,
-            speciesId = speciesId2,
-        )
+        number = "22-1-002",
+        remainingQuantity = BigDecimal.ONE,
+        remainingUnitsId = SeedQuantityUnits.Kilograms,
+        speciesId = speciesId2,
     )
 
     val accessionNumberField =

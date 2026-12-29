@@ -4,7 +4,6 @@ import com.terraformation.backend.db.default_schema.tables.references.FACILITIES
 import com.terraformation.backend.db.seedbank.AccessionId
 import com.terraformation.backend.db.seedbank.AccessionState
 import com.terraformation.backend.db.seedbank.WithdrawalPurpose
-import com.terraformation.backend.db.seedbank.tables.pojos.AccessionsRow
 import com.terraformation.backend.db.seedbank.tables.records.AccessionStateDetailsRecord
 import com.terraformation.backend.seedbank.model.FinishedVisits
 import com.terraformation.backend.seedbank.model.StateTimeStats
@@ -127,7 +126,7 @@ internal class AccessionStoreStateTimeTest : AccessionStoreTest() {
 
   @Test
   fun `recalculateStateTimes stores Not Available values for unreplayable history`() {
-    val gapAccessionId = insertAccession(AccessionsRow(stateId = AccessionState.InStorage))
+    val gapAccessionId = insertAccession(stateId = AccessionState.InStorage)
     insertAccessionStateHistory(newStateId = AccessionState.Processing)
     insertAccessionStateHistory(
         newStateId = AccessionState.InStorage,
@@ -142,10 +141,10 @@ internal class AccessionStoreStateTimeTest : AccessionStoreTest() {
 
   @Test
   fun `fetchAccessionIdsWithoutStateDetails skips accessions with stored details`() {
-    val uncalculatedId = insertAccession(AccessionsRow(stateId = AccessionState.AwaitingCheckIn))
-    val calculatedId = insertAccession(AccessionsRow(stateId = AccessionState.AwaitingCheckIn))
+    val uncalculatedId = insertAccession(stateId = AccessionState.AwaitingCheckIn)
+    val calculatedId = insertAccession(stateId = AccessionState.AwaitingCheckIn)
     insertAccessionStateDetails(calculatedId)
-    val notAvailableId = insertAccession(AccessionsRow(stateId = AccessionState.InStorage))
+    val notAvailableId = insertAccession(stateId = AccessionState.InStorage)
     store.recalculateStateTimes(notAvailableId)
 
     assertEquals(

@@ -158,7 +158,7 @@ internal class AccessionStoreCreateTest : AccessionStoreTest() {
   @Test
   fun `create writes all API payload fields to database`() {
     // Should pick up capitalization from existing collector and site names.
-    insertAccession(AccessionsRow(collectionSiteName = "Site Name"))
+    insertAccession(collectionSiteName = "Site Name")
     insertAccessionCollector(name = "Primary Collector")
 
     val speciesId = insertSpecies()

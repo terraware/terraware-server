@@ -35,7 +35,6 @@ import com.terraformation.backend.db.default_schema.SpeciesId
 import com.terraformation.backend.db.default_schema.tables.references.SEED_FUND_REPORTS
 import com.terraformation.backend.db.nursery.WithdrawalPurpose
 import com.terraformation.backend.db.seedbank.SeedQuantityUnits
-import com.terraformation.backend.db.seedbank.tables.pojos.AccessionsRow
 import com.terraformation.backend.db.tracking.PlantingSiteId
 import com.terraformation.backend.file.GoogleDriveWriter
 import com.terraformation.backend.i18n.Messages
@@ -218,11 +217,9 @@ class SeedFundReportServiceTest : DatabaseTest(), RunsAsUser {
               type = FacilityType.SeedBank,
           )
       insertAccession(
-          AccessionsRow(
-              facilityId = seedBankId,
-              remainingQuantity = BigDecimal.TEN,
-              remainingUnitsId = SeedQuantityUnits.Seeds,
-          ),
+          facilityId = seedBankId,
+          remainingQuantity = BigDecimal.TEN,
+          remainingUnitsId = SeedQuantityUnits.Seeds,
       )
 
       val plantingSiteId = insertPlantingSite()
@@ -325,43 +322,33 @@ class SeedFundReportServiceTest : DatabaseTest(), RunsAsUser {
       val otherProjectPlantingSiteId = insertPlantingSite(projectId = otherProjectId)
 
       insertAccession(
-          AccessionsRow(
-              facilityId = projectSeedBankId,
-              projectId = projectId,
-              remainingQuantity = BigDecimal(1),
-              remainingUnitsId = SeedQuantityUnits.Seeds,
-          ),
+          facilityId = projectSeedBankId,
+          projectId = projectId,
+          remainingQuantity = BigDecimal(1),
+          remainingUnitsId = SeedQuantityUnits.Seeds,
       )
       insertAccession(
-          AccessionsRow(
-              facilityId = projectSeedBankId,
-              remainingQuantity = BigDecimal(2),
-              remainingUnitsId = SeedQuantityUnits.Seeds,
-          ),
+          facilityId = projectSeedBankId,
+          remainingQuantity = BigDecimal(2),
+          remainingUnitsId = SeedQuantityUnits.Seeds,
       )
       insertAccession(
-          AccessionsRow(
-              facilityId = projectSeedBankId,
-              projectId = otherProjectId,
-              remainingQuantity = BigDecimal(4),
-              remainingUnitsId = SeedQuantityUnits.Seeds,
-          ),
+          facilityId = projectSeedBankId,
+          projectId = otherProjectId,
+          remainingQuantity = BigDecimal(4),
+          remainingUnitsId = SeedQuantityUnits.Seeds,
       )
       insertAccession(
-          AccessionsRow(
-              facilityId = nonProjectSeedBankId,
-              projectId = otherProjectId,
-              remainingQuantity = BigDecimal(8),
-              remainingUnitsId = SeedQuantityUnits.Seeds,
-          ),
+          facilityId = nonProjectSeedBankId,
+          projectId = otherProjectId,
+          remainingQuantity = BigDecimal(8),
+          remainingUnitsId = SeedQuantityUnits.Seeds,
       )
       insertAccession(
-          AccessionsRow(
-              facilityId = nonProjectSeedBankId,
-              projectId = projectId,
-              remainingQuantity = BigDecimal(16),
-              remainingUnitsId = SeedQuantityUnits.Seeds,
-          ),
+          facilityId = nonProjectSeedBankId,
+          projectId = projectId,
+          remainingQuantity = BigDecimal(16),
+          remainingUnitsId = SeedQuantityUnits.Seeds,
       )
 
       val projectPlantingSiteId = insertPlantingSite(projectId = projectId)
@@ -705,11 +692,9 @@ class SeedFundReportServiceTest : DatabaseTest(), RunsAsUser {
       val firstPlantingSite = insertPlantingSite()
 
       insertAccession(
-          AccessionsRow(
-              facilityId = firstSeedBank,
-              remainingQuantity = BigDecimal.TEN,
-              remainingUnitsId = SeedQuantityUnits.Seeds,
-          ),
+          facilityId = firstSeedBank,
+          remainingQuantity = BigDecimal.TEN,
+          remainingUnitsId = SeedQuantityUnits.Seeds,
       )
 
       val speciesId =

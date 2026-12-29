@@ -439,6 +439,7 @@ import com.terraformation.backend.db.nursery.tables.references.BATCH_STAGE_DETAI
 import com.terraformation.backend.db.seedbank.AccessionId
 import com.terraformation.backend.db.seedbank.AccessionState
 import com.terraformation.backend.db.seedbank.BagId
+import com.terraformation.backend.db.seedbank.CollectionSource
 import com.terraformation.backend.db.seedbank.DataSource
 import com.terraformation.backend.db.seedbank.SeedQuantityUnits
 import com.terraformation.backend.db.seedbank.ViabilityTestId
@@ -2324,39 +2325,80 @@ abstract class DatabaseBackedTest {
    * used in more than one or two places in the test suite.
    */
   fun insertAccession(
-      row: AccessionsRow = AccessionsRow(),
-      createdBy: UserId = row.createdBy ?: inserted.userId,
-      createdTime: Instant = row.createdTime ?: clock.instant(),
-      dataSourceId: DataSource = row.dataSourceId ?: DataSource.Web,
-      facilityId: FacilityId = row.facilityId ?: inserted.facilityId,
-      modifiedBy: UserId = row.modifiedBy ?: createdBy,
-      modifiedTime: Instant = row.modifiedTime ?: createdTime,
-      number: String? = row.number ?: "${nextAccessionNumber++}",
-      projectId: ProjectId? = row.projectId,
-      receivedDate: LocalDate? = row.receivedDate,
-      speciesId: SpeciesId? = row.speciesId,
-      stateId: AccessionState = row.stateId ?: AccessionState.Processing,
-      treesCollectedFrom: Int? = row.treesCollectedFrom,
+      collectedDate: LocalDate? = null,
+      collectedTime: Instant? = null,
+      collectionSiteCity: String? = null,
+      collectionSiteCountryCode: String? = null,
+      collectionSiteCountrySubdivision: String? = null,
+      collectionSiteLandowner: String? = null,
+      collectionSiteName: String? = null,
+      collectionSiteNotes: String? = null,
+      collectionSourceId: CollectionSource? = null,
+      createdBy: UserId = inserted.userId,
+      createdTime: Instant = clock.instant(),
+      dataSourceId: DataSource = DataSource.Web,
+      estSeedCount: Long? = null,
+      facilityId: FacilityId = inserted.facilityId,
+      founderId: String? = null,
+      modifiedBy: UserId = createdBy,
+      modifiedTime: Instant = createdTime,
+      number: String? = "${nextAccessionNumber++}",
+      projectId: ProjectId? = null,
+      receivedDate: LocalDate? = null,
+      remainingGrams: BigDecimal? = null,
+      remainingQuantity: BigDecimal? = null,
+      remainingUnitsId: SeedQuantityUnits? = null,
+      speciesId: SpeciesId? = null,
+      stateId: AccessionState = AccessionState.Processing,
+      subLocationId: SubLocationId? = null,
+      subsetCount: Int? = null,
+      subsetWeightGrams: BigDecimal? = null,
+      totalWithdrawnCount: Long? = null,
+      totalWithdrawnWeightGrams: BigDecimal? = null,
+      totalWithdrawnWeightQuantity: BigDecimal? = null,
+      totalWithdrawnWeightUnitsId: SeedQuantityUnits? = null,
+      treesCollectedFrom: Int? = null,
   ): AccessionId {
-    val rowWithDefaults =
-        row.copy(
+    val row =
+        AccessionsRow(
+            collectedDate = collectedDate,
+            collectedTime = collectedTime,
+            collectionSiteCity = collectionSiteCity,
+            collectionSiteCountryCode = collectionSiteCountryCode,
+            collectionSiteCountrySubdivision = collectionSiteCountrySubdivision,
+            collectionSiteLandowner = collectionSiteLandowner,
+            collectionSiteName = collectionSiteName,
+            collectionSiteNotes = collectionSiteNotes,
+            collectionSourceId = collectionSourceId,
             createdBy = createdBy,
             createdTime = createdTime,
             dataSourceId = dataSourceId,
+            estSeedCount = estSeedCount,
             facilityId = facilityId,
+            founderId = founderId,
             modifiedBy = modifiedBy,
             modifiedTime = modifiedTime,
             number = number,
+            projectId = projectId,
             receivedDate = receivedDate,
+            remainingGrams = remainingGrams,
+            remainingQuantity = remainingQuantity,
+            remainingUnitsId = remainingUnitsId,
             speciesId = speciesId,
             stateId = stateId,
+            subLocationId = subLocationId,
+            subsetCount = subsetCount,
+            subsetWeightGrams = subsetWeightGrams,
+            totalWithdrawnCount = totalWithdrawnCount,
+            totalWithdrawnWeightGrams = totalWithdrawnWeightGrams,
+            totalWithdrawnWeightQuantity = totalWithdrawnWeightQuantity,
+            totalWithdrawnWeightUnitsId = totalWithdrawnWeightUnitsId,
             treesCollectedFrom = treesCollectedFrom,
-            projectId = projectId,
         )
 
-    accessionsDao.insert(rowWithDefaults)
+    accessionsDao.insert(row)
 
-    return rowWithDefaults.id!!.also { inserted.accessionIds.add(it) }
+    return row.id!!.also { inserted.accessionIds.add(it) }
   }
 
   private var nextAccessionCollectorPosition = 0

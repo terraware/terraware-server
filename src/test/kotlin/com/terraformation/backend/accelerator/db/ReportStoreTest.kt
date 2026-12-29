@@ -91,7 +91,6 @@ import com.terraformation.backend.db.funder.tables.records.PublishedReportsRecor
 import com.terraformation.backend.db.nursery.WithdrawalPurpose
 import com.terraformation.backend.db.seedbank.AccessionState
 import com.terraformation.backend.db.seedbank.SeedQuantityUnits
-import com.terraformation.backend.db.seedbank.tables.pojos.AccessionsRow
 import com.terraformation.backend.db.tracking.ObservationState
 import com.terraformation.backend.db.tracking.ObservationType
 import com.terraformation.backend.db.tracking.PlantingType
@@ -6776,71 +6775,68 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     val date4 = getRandomDate(reportStartDate, reportEndDate)
 
     // Seeds Collected
-    listOf(
-            AccessionsRow(
-                facilityId = facilityId1,
-                projectId = projectId,
-                collectedDate = date1,
-                collectedTime = date1.atStartOfDay(ZoneOffset.UTC).toInstant(),
-                estSeedCount = 25,
-                remainingQuantity = BigDecimal(25),
-                remainingUnitsId = SeedQuantityUnits.Seeds,
-                stateId = AccessionState.Processing,
-            ),
-            // Used-up accession
-            AccessionsRow(
-                facilityId = facilityId1,
-                projectId = projectId,
-                collectedDate = date2,
-                collectedTime = date2.atStartOfDay(ZoneOffset.UTC).toInstant(),
-                estSeedCount = 0,
-                remainingQuantity = BigDecimal(0),
-                remainingUnitsId = SeedQuantityUnits.Seeds,
-                stateId = AccessionState.UsedUp,
-                totalWithdrawnCount = 35,
-            ),
-            // Weight-based accession
-            AccessionsRow(
-                facilityId = facilityId2,
-                projectId = projectId,
-                collectedDate = date3,
-                collectedTime = date3.atStartOfDay(ZoneOffset.UTC).toInstant(),
-                estSeedCount = 32,
-                remainingGrams = BigDecimal(32),
-                remainingQuantity = BigDecimal(32),
-                remainingUnitsId = SeedQuantityUnits.Grams,
-                stateId = AccessionState.Processing,
-                subsetCount = 10,
-                subsetWeightGrams = BigDecimal(10),
-                totalWithdrawnCount = 6,
-                totalWithdrawnWeightGrams = BigDecimal(6),
-                totalWithdrawnWeightUnitsId = SeedQuantityUnits.Grams,
-                totalWithdrawnWeightQuantity = BigDecimal(6),
-            ),
-            // Outside of report date range
-            AccessionsRow(
-                facilityId = facilityId1,
-                projectId = projectId,
-                collectedDate = reportEndDate.plusDays(1),
-                collectedTime = reportEndDate.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant(),
-                estSeedCount = 2500,
-                remainingQuantity = BigDecimal(2500),
-                remainingUnitsId = SeedQuantityUnits.Seeds,
-                stateId = AccessionState.Processing,
-            ),
-            // Different project
-            AccessionsRow(
-                facilityId = facilityId2,
-                projectId = otherProjectId,
-                collectedDate = date4,
-                collectedTime = date4.atStartOfDay(ZoneOffset.UTC).toInstant(),
-                estSeedCount = 1500,
-                remainingQuantity = BigDecimal(1500),
-                remainingUnitsId = SeedQuantityUnits.Seeds,
-                stateId = AccessionState.Processing,
-            ),
-        )
-        .forEach { insertAccession(it) }
+    insertAccession(
+        collectedDate = date1,
+        collectedTime = date1.atStartOfDay(ZoneOffset.UTC).toInstant(),
+        estSeedCount = 25,
+        facilityId = facilityId1,
+        projectId = projectId,
+        remainingQuantity = BigDecimal(25),
+        remainingUnitsId = SeedQuantityUnits.Seeds,
+        stateId = AccessionState.Processing,
+    )
+    // Used-up accession
+    insertAccession(
+        collectedDate = date2,
+        collectedTime = date2.atStartOfDay(ZoneOffset.UTC).toInstant(),
+        estSeedCount = 0,
+        facilityId = facilityId1,
+        projectId = projectId,
+        remainingQuantity = BigDecimal(0),
+        remainingUnitsId = SeedQuantityUnits.Seeds,
+        stateId = AccessionState.UsedUp,
+        totalWithdrawnCount = 35,
+    )
+    // Weight-based accession
+    insertAccession(
+        collectedDate = date3,
+        collectedTime = date3.atStartOfDay(ZoneOffset.UTC).toInstant(),
+        estSeedCount = 32,
+        facilityId = facilityId2,
+        projectId = projectId,
+        remainingGrams = BigDecimal(32),
+        remainingQuantity = BigDecimal(32),
+        remainingUnitsId = SeedQuantityUnits.Grams,
+        stateId = AccessionState.Processing,
+        subsetCount = 10,
+        subsetWeightGrams = BigDecimal(10),
+        totalWithdrawnCount = 6,
+        totalWithdrawnWeightGrams = BigDecimal(6),
+        totalWithdrawnWeightQuantity = BigDecimal(6),
+        totalWithdrawnWeightUnitsId = SeedQuantityUnits.Grams,
+    )
+    // Outside of report date range
+    insertAccession(
+        collectedDate = reportEndDate.plusDays(1),
+        collectedTime = reportEndDate.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant(),
+        estSeedCount = 2500,
+        facilityId = facilityId1,
+        projectId = projectId,
+        remainingQuantity = BigDecimal(2500),
+        remainingUnitsId = SeedQuantityUnits.Seeds,
+        stateId = AccessionState.Processing,
+    )
+    // Different project
+    insertAccession(
+        collectedDate = date4,
+        collectedTime = date4.atStartOfDay(ZoneOffset.UTC).toInstant(),
+        estSeedCount = 1500,
+        facilityId = facilityId2,
+        projectId = otherProjectId,
+        remainingQuantity = BigDecimal(1500),
+        remainingUnitsId = SeedQuantityUnits.Seeds,
+        stateId = AccessionState.Processing,
+    )
 
     val speciesId = insertSpecies()
     val otherSpeciesId = insertSpecies()

@@ -28,7 +28,6 @@ import com.terraformation.backend.db.default_schema.tables.pojos.SpeciesPlantMat
 import com.terraformation.backend.db.default_schema.tables.pojos.SpeciesProblemsRow
 import com.terraformation.backend.db.default_schema.tables.pojos.SpeciesRow
 import com.terraformation.backend.db.default_schema.tables.pojos.SpeciesSuccessionalGroupsRow
-import com.terraformation.backend.db.seedbank.tables.pojos.AccessionsRow
 import com.terraformation.backend.db.tracking.RecordedSpeciesCertainty
 import com.terraformation.backend.db.tracking.tables.records.ObservedSiteSpeciesTotalsRecord
 import com.terraformation.backend.mockUser
@@ -878,7 +877,7 @@ internal class SpeciesStoreTest : DatabaseTest(), RunsAsUser {
               NewSpeciesModel(organizationId = otherOrgId, scientificName = "other")
           )
       insertFacility()
-      insertAccession(row = AccessionsRow(speciesId = other))
+      insertAccession(speciesId = other)
 
       val expected = listOf(store.fetchSpeciesById(created))
       val actual = store.findAllSpecies(organizationId, true)

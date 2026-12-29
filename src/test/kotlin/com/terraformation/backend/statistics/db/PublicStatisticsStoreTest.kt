@@ -8,7 +8,6 @@ import com.terraformation.backend.db.default_schema.FacilityType
 import com.terraformation.backend.db.default_schema.OrganizationId
 import com.terraformation.backend.db.default_schema.Role
 import com.terraformation.backend.db.seedbank.AccessionState
-import com.terraformation.backend.db.seedbank.tables.pojos.AccessionsRow
 import com.terraformation.backend.statistics.PublicStatisticsModel
 import java.math.BigDecimal
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -181,12 +180,12 @@ internal class PublicStatisticsStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     val organizationId = insertOrganization()
     val facilityId = insertFacility(organizationId = organizationId, type = FacilityType.SeedBank)
     insertAccession(
-        row = AccessionsRow(estSeedCount = 100),
+        estSeedCount = 100,
         facilityId = facilityId,
         stateId = AccessionState.InStorage,
     )
     insertAccession(
-        row = AccessionsRow(estSeedCount = 50),
+        estSeedCount = 50,
         facilityId = facilityId,
         stateId = AccessionState.Drying,
     )
@@ -199,7 +198,7 @@ internal class PublicStatisticsStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     val organizationId = insertOrganization()
     val facilityId = insertFacility(organizationId = organizationId, type = FacilityType.SeedBank)
     insertAccession(
-        row = AccessionsRow(estSeedCount = 100),
+        estSeedCount = 100,
         facilityId = facilityId,
         stateId = AccessionState.UsedUp,
     )
@@ -213,12 +212,12 @@ internal class PublicStatisticsStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     addTerraformationOwner(excludedOrgId)
     val facilityId = insertFacility(organizationId = excludedOrgId, type = FacilityType.SeedBank)
     insertAccession(
-        row = AccessionsRow(estSeedCount = 100),
+        estSeedCount = 100,
         facilityId = facilityId,
         stateId = AccessionState.InStorage,
     )
     insertAccession(
-        row = AccessionsRow(estSeedCount = 1_000_001),
+        estSeedCount = 1_000_001,
         facilityId = facilityId,
         stateId = AccessionState.InStorage,
     )

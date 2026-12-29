@@ -2,7 +2,6 @@ package com.terraformation.backend.seedbank.db.accessionStore
 
 import com.terraformation.backend.db.seedbank.AccessionState
 import com.terraformation.backend.db.seedbank.SeedQuantityUnits
-import com.terraformation.backend.db.seedbank.tables.pojos.AccessionsRow
 import com.terraformation.backend.db.seedbank.tables.references.ACCESSIONS
 import com.terraformation.backend.seedbank.model.AccessionSummaryStatistics
 import java.math.BigDecimal
@@ -79,53 +78,50 @@ internal class AccessionStoreSummaryTest : AccessionStoreTest() {
     insertOrganization()
     val otherOrgFacilityId = insertFacility()
 
-    listOf(
-            AccessionsRow(
-                facilityId = facilityId,
-                remainingQuantity = BigDecimal(1),
-                remainingUnitsId = SeedQuantityUnits.Seeds,
-                stateId = AccessionState.Processing,
-            ),
-            // Second accession at same facility
-            AccessionsRow(
-                facilityId = facilityId,
-                remainingQuantity = BigDecimal(2),
-                remainingUnitsId = SeedQuantityUnits.Seeds,
-                stateId = AccessionState.Drying,
-            ),
-            // Wrong facility
-            AccessionsRow(
-                facilityId = sameOrgFacilityId,
-                remainingQuantity = BigDecimal(4),
-                remainingUnitsId = SeedQuantityUnits.Seeds,
-                stateId = AccessionState.Processing,
-            ),
-            // Wrong organization
-            AccessionsRow(
-                facilityId = otherOrgFacilityId,
-                remainingQuantity = BigDecimal(8),
-                remainingUnitsId = SeedQuantityUnits.Seeds,
-                stateId = AccessionState.Processing,
-            ),
-            // Accession not active
-            AccessionsRow(
-                facilityId = facilityId,
-                remainingQuantity = BigDecimal(16),
-                remainingUnitsId = SeedQuantityUnits.Seeds,
-                stateId = AccessionState.UsedUp,
-            ),
-            // Weight-based accession
-            AccessionsRow(
-                facilityId = facilityId,
-                remainingGrams = BigDecimal(32),
-                remainingQuantity = BigDecimal(32),
-                remainingUnitsId = SeedQuantityUnits.Grams,
-                stateId = AccessionState.Processing,
-                subsetCount = 10,
-                subsetWeightGrams = BigDecimal(10),
-            ),
-        )
-        .forEach { insertAccession(it) }
+    insertAccession(
+        facilityId = facilityId,
+        remainingQuantity = BigDecimal(1),
+        remainingUnitsId = SeedQuantityUnits.Seeds,
+        stateId = AccessionState.Processing,
+    )
+    // Second accession at same facility
+    insertAccession(
+        facilityId = facilityId,
+        remainingQuantity = BigDecimal(2),
+        remainingUnitsId = SeedQuantityUnits.Seeds,
+        stateId = AccessionState.Drying,
+    )
+    // Wrong facility
+    insertAccession(
+        facilityId = sameOrgFacilityId,
+        remainingQuantity = BigDecimal(4),
+        remainingUnitsId = SeedQuantityUnits.Seeds,
+        stateId = AccessionState.Processing,
+    )
+    // Wrong organization
+    insertAccession(
+        facilityId = otherOrgFacilityId,
+        remainingQuantity = BigDecimal(8),
+        remainingUnitsId = SeedQuantityUnits.Seeds,
+        stateId = AccessionState.Processing,
+    )
+    // Accession not active
+    insertAccession(
+        facilityId = facilityId,
+        remainingQuantity = BigDecimal(16),
+        remainingUnitsId = SeedQuantityUnits.Seeds,
+        stateId = AccessionState.UsedUp,
+    )
+    // Weight-based accession
+    insertAccession(
+        facilityId = facilityId,
+        remainingGrams = BigDecimal(32),
+        remainingQuantity = BigDecimal(32),
+        remainingUnitsId = SeedQuantityUnits.Grams,
+        stateId = AccessionState.Processing,
+        subsetCount = 10,
+        subsetWeightGrams = BigDecimal(10),
+    )
 
     assertEquals(
         3,
@@ -158,83 +154,80 @@ internal class AccessionStoreSummaryTest : AccessionStoreTest() {
     insertOrganization()
     val otherOrgFacilityId = insertFacility()
 
-    listOf(
-            AccessionsRow(
-                facilityId = facilityId,
-                remainingGrams = BigDecimal(1),
-                remainingQuantity = BigDecimal(1),
-                remainingUnitsId = SeedQuantityUnits.Grams,
-                stateId = AccessionState.Processing,
-                subsetCount = 10,
-                subsetWeightGrams = BigDecimal(10),
-            ),
-            // Second accession at same facility
-            AccessionsRow(
-                facilityId = facilityId,
-                remainingGrams = BigDecimal(2000),
-                remainingQuantity = BigDecimal(2),
-                remainingUnitsId = SeedQuantityUnits.Kilograms,
-                stateId = AccessionState.Drying,
-                subsetCount = 1,
-                subsetWeightGrams = BigDecimal(1000),
-            ),
-            // Wrong facility
-            AccessionsRow(
-                facilityId = sameOrgFacilityId,
-                remainingGrams = BigDecimal(4),
-                remainingQuantity = BigDecimal(4),
-                remainingUnitsId = SeedQuantityUnits.Grams,
-                stateId = AccessionState.Processing,
-                subsetCount = 10,
-                subsetWeightGrams = BigDecimal(10),
-            ),
-            // Wrong organization
-            AccessionsRow(
-                facilityId = otherOrgFacilityId,
-                remainingGrams = BigDecimal(8),
-                remainingQuantity = BigDecimal(8),
-                remainingUnitsId = SeedQuantityUnits.Grams,
-                stateId = AccessionState.Processing,
-                subsetCount = 10,
-                subsetWeightGrams = BigDecimal(10),
-            ),
-            // Accession not active
-            AccessionsRow(
-                facilityId = facilityId,
-                remainingGrams = BigDecimal.ZERO,
-                remainingQuantity = BigDecimal.ZERO,
-                remainingUnitsId = SeedQuantityUnits.Grams,
-                stateId = AccessionState.UsedUp,
-                subsetCount = 10,
-                subsetWeightGrams = BigDecimal(10),
-            ),
-            // No subset count
-            AccessionsRow(
-                facilityId = facilityId,
-                remainingGrams = BigDecimal(32),
-                remainingQuantity = BigDecimal(32),
-                remainingUnitsId = SeedQuantityUnits.Grams,
-                stateId = AccessionState.Processing,
-                subsetWeightGrams = BigDecimal(10),
-            ),
-            // No subset weight
-            AccessionsRow(
-                facilityId = facilityId,
-                remainingGrams = BigDecimal(64),
-                remainingQuantity = BigDecimal(64),
-                remainingUnitsId = SeedQuantityUnits.Grams,
-                stateId = AccessionState.Processing,
-                subsetCount = 10,
-            ),
-            // Seed count, not weight
-            AccessionsRow(
-                facilityId = facilityId,
-                remainingQuantity = BigDecimal(64),
-                remainingUnitsId = SeedQuantityUnits.Seeds,
-                stateId = AccessionState.Processing,
-            ),
-        )
-        .forEach { insertAccession(it) }
+    insertAccession(
+        facilityId = facilityId,
+        remainingGrams = BigDecimal(1),
+        remainingQuantity = BigDecimal(1),
+        remainingUnitsId = SeedQuantityUnits.Grams,
+        stateId = AccessionState.Processing,
+        subsetCount = 10,
+        subsetWeightGrams = BigDecimal(10),
+    )
+    // Second accession at same facility
+    insertAccession(
+        facilityId = facilityId,
+        remainingGrams = BigDecimal(2000),
+        remainingQuantity = BigDecimal(2),
+        remainingUnitsId = SeedQuantityUnits.Kilograms,
+        stateId = AccessionState.Drying,
+        subsetCount = 1,
+        subsetWeightGrams = BigDecimal(1000),
+    )
+    // Wrong facility
+    insertAccession(
+        facilityId = sameOrgFacilityId,
+        remainingGrams = BigDecimal(4),
+        remainingQuantity = BigDecimal(4),
+        remainingUnitsId = SeedQuantityUnits.Grams,
+        stateId = AccessionState.Processing,
+        subsetCount = 10,
+        subsetWeightGrams = BigDecimal(10),
+    )
+    // Wrong organization
+    insertAccession(
+        facilityId = otherOrgFacilityId,
+        remainingGrams = BigDecimal(8),
+        remainingQuantity = BigDecimal(8),
+        remainingUnitsId = SeedQuantityUnits.Grams,
+        stateId = AccessionState.Processing,
+        subsetCount = 10,
+        subsetWeightGrams = BigDecimal(10),
+    )
+    // Accession not active
+    insertAccession(
+        facilityId = facilityId,
+        remainingGrams = BigDecimal.ZERO,
+        remainingQuantity = BigDecimal.ZERO,
+        remainingUnitsId = SeedQuantityUnits.Grams,
+        stateId = AccessionState.UsedUp,
+        subsetCount = 10,
+        subsetWeightGrams = BigDecimal(10),
+    )
+    // No subset count
+    insertAccession(
+        facilityId = facilityId,
+        remainingGrams = BigDecimal(32),
+        remainingQuantity = BigDecimal(32),
+        remainingUnitsId = SeedQuantityUnits.Grams,
+        stateId = AccessionState.Processing,
+        subsetWeightGrams = BigDecimal(10),
+    )
+    // No subset weight
+    insertAccession(
+        facilityId = facilityId,
+        remainingGrams = BigDecimal(64),
+        remainingQuantity = BigDecimal(64),
+        remainingUnitsId = SeedQuantityUnits.Grams,
+        stateId = AccessionState.Processing,
+        subsetCount = 10,
+    )
+    // Seed count, not weight
+    insertAccession(
+        facilityId = facilityId,
+        remainingQuantity = BigDecimal(64),
+        remainingUnitsId = SeedQuantityUnits.Seeds,
+        stateId = AccessionState.Processing,
+    )
 
     assertEquals(
         3,
@@ -267,63 +260,60 @@ internal class AccessionStoreSummaryTest : AccessionStoreTest() {
     insertOrganization()
     val otherOrgFacilityId = insertFacility()
 
-    listOf(
-            AccessionsRow(
-                facilityId = facilityId,
-                remainingGrams = BigDecimal(1),
-                remainingQuantity = BigDecimal(1),
-                remainingUnitsId = SeedQuantityUnits.Grams,
-                stateId = AccessionState.Processing,
-                subsetCount = 10,
-                subsetWeightGrams = BigDecimal(10),
-                totalWithdrawnCount = 10,
-            ),
-            // Second accession at same facility
-            AccessionsRow(
-                facilityId = facilityId,
-                remainingGrams = BigDecimal(2000),
-                remainingQuantity = BigDecimal(2),
-                remainingUnitsId = SeedQuantityUnits.Kilograms,
-                stateId = AccessionState.Drying,
-                subsetCount = 1,
-                subsetWeightGrams = BigDecimal(1000),
-                totalWithdrawnCount = 10,
-            ),
-            // Wrong facility
-            AccessionsRow(
-                facilityId = sameOrgFacilityId,
-                remainingGrams = BigDecimal(4),
-                remainingQuantity = BigDecimal(4),
-                remainingUnitsId = SeedQuantityUnits.Grams,
-                stateId = AccessionState.Processing,
-                subsetCount = 10,
-                subsetWeightGrams = BigDecimal(10),
-                totalWithdrawnCount = 5,
-            ),
-            // Wrong organization
-            AccessionsRow(
-                facilityId = otherOrgFacilityId,
-                remainingGrams = BigDecimal(8),
-                remainingQuantity = BigDecimal(8),
-                remainingUnitsId = SeedQuantityUnits.Grams,
-                stateId = AccessionState.Processing,
-                subsetCount = 10,
-                subsetWeightGrams = BigDecimal(10),
-                totalWithdrawnCount = 10,
-            ),
-            // Accession not active
-            AccessionsRow(
-                facilityId = facilityId,
-                remainingGrams = BigDecimal.ZERO,
-                remainingQuantity = BigDecimal.ZERO,
-                remainingUnitsId = SeedQuantityUnits.Grams,
-                stateId = AccessionState.UsedUp,
-                subsetCount = 10,
-                subsetWeightGrams = BigDecimal(10),
-                totalWithdrawnCount = 10,
-            ),
-        )
-        .forEach { insertAccession(it) }
+    insertAccession(
+        facilityId = facilityId,
+        remainingGrams = BigDecimal(1),
+        remainingQuantity = BigDecimal(1),
+        remainingUnitsId = SeedQuantityUnits.Grams,
+        stateId = AccessionState.Processing,
+        subsetCount = 10,
+        subsetWeightGrams = BigDecimal(10),
+        totalWithdrawnCount = 10,
+    )
+    // Second accession at same facility
+    insertAccession(
+        facilityId = facilityId,
+        remainingGrams = BigDecimal(2000),
+        remainingQuantity = BigDecimal(2),
+        remainingUnitsId = SeedQuantityUnits.Kilograms,
+        stateId = AccessionState.Drying,
+        subsetCount = 1,
+        subsetWeightGrams = BigDecimal(1000),
+        totalWithdrawnCount = 10,
+    )
+    // Wrong facility
+    insertAccession(
+        facilityId = sameOrgFacilityId,
+        remainingGrams = BigDecimal(4),
+        remainingQuantity = BigDecimal(4),
+        remainingUnitsId = SeedQuantityUnits.Grams,
+        stateId = AccessionState.Processing,
+        subsetCount = 10,
+        subsetWeightGrams = BigDecimal(10),
+        totalWithdrawnCount = 5,
+    )
+    // Wrong organization
+    insertAccession(
+        facilityId = otherOrgFacilityId,
+        remainingGrams = BigDecimal(8),
+        remainingQuantity = BigDecimal(8),
+        remainingUnitsId = SeedQuantityUnits.Grams,
+        stateId = AccessionState.Processing,
+        subsetCount = 10,
+        subsetWeightGrams = BigDecimal(10),
+        totalWithdrawnCount = 10,
+    )
+    // Accession not active
+    insertAccession(
+        facilityId = facilityId,
+        remainingGrams = BigDecimal.ZERO,
+        remainingQuantity = BigDecimal.ZERO,
+        remainingUnitsId = SeedQuantityUnits.Grams,
+        stateId = AccessionState.UsedUp,
+        subsetCount = 10,
+        subsetWeightGrams = BigDecimal(10),
+        totalWithdrawnCount = 10,
+    )
 
     assertEquals(
         20,
@@ -356,68 +346,65 @@ internal class AccessionStoreSummaryTest : AccessionStoreTest() {
     insertOrganization()
     val otherOrgFacilityId = insertFacility()
 
-    listOf(
-            // No subset weight, no subset count
-            AccessionsRow(
-                facilityId = facilityId,
-                remainingGrams = BigDecimal(1),
-                remainingQuantity = BigDecimal(1),
-                remainingUnitsId = SeedQuantityUnits.Grams,
-                stateId = AccessionState.Processing,
-            ),
-            // Weight but no count
-            AccessionsRow(
-                facilityId = facilityId,
-                remainingGrams = BigDecimal(1),
-                remainingQuantity = BigDecimal(1),
-                remainingUnitsId = SeedQuantityUnits.Grams,
-                stateId = AccessionState.Processing,
-                subsetWeightGrams = BigDecimal.ONE,
-            ),
-            // Count but no weight
-            AccessionsRow(
-                facilityId = facilityId,
-                remainingGrams = BigDecimal(1),
-                remainingQuantity = BigDecimal(1),
-                remainingUnitsId = SeedQuantityUnits.Grams,
-                stateId = AccessionState.Drying,
-                subsetCount = 10,
-            ),
-            // Subset weight/count present
-            AccessionsRow(
-                facilityId = facilityId,
-                remainingGrams = BigDecimal(1),
-                remainingQuantity = BigDecimal(1),
-                remainingUnitsId = SeedQuantityUnits.Grams,
-                stateId = AccessionState.Processing,
-                subsetCount = 10,
-                subsetWeightGrams = BigDecimal(10),
-            ),
-            // Wrong facility
-            AccessionsRow(
-                facilityId = sameOrgFacilityId,
-                remainingGrams = BigDecimal(1),
-                remainingQuantity = BigDecimal(1),
-                remainingUnitsId = SeedQuantityUnits.Grams,
-                stateId = AccessionState.Processing,
-            ),
-            // Wrong organization
-            AccessionsRow(
-                facilityId = otherOrgFacilityId,
-                remainingGrams = BigDecimal(1),
-                remainingQuantity = BigDecimal(1),
-                remainingUnitsId = SeedQuantityUnits.Grams,
-                stateId = AccessionState.Processing,
-            ),
-            // Count-based accession
-            AccessionsRow(
-                facilityId = facilityId,
-                remainingQuantity = BigDecimal(32),
-                remainingUnitsId = SeedQuantityUnits.Seeds,
-                stateId = AccessionState.Processing,
-            ),
-        )
-        .forEach { insertAccession(it) }
+    // No subset weight, no subset count
+    insertAccession(
+        facilityId = facilityId,
+        remainingGrams = BigDecimal(1),
+        remainingQuantity = BigDecimal(1),
+        remainingUnitsId = SeedQuantityUnits.Grams,
+        stateId = AccessionState.Processing,
+    )
+    // Weight but no count
+    insertAccession(
+        facilityId = facilityId,
+        remainingGrams = BigDecimal(1),
+        remainingQuantity = BigDecimal(1),
+        remainingUnitsId = SeedQuantityUnits.Grams,
+        stateId = AccessionState.Processing,
+        subsetWeightGrams = BigDecimal.ONE,
+    )
+    // Count but no weight
+    insertAccession(
+        facilityId = facilityId,
+        remainingGrams = BigDecimal(1),
+        remainingQuantity = BigDecimal(1),
+        remainingUnitsId = SeedQuantityUnits.Grams,
+        stateId = AccessionState.Drying,
+        subsetCount = 10,
+    )
+    // Subset weight/count present
+    insertAccession(
+        facilityId = facilityId,
+        remainingGrams = BigDecimal(1),
+        remainingQuantity = BigDecimal(1),
+        remainingUnitsId = SeedQuantityUnits.Grams,
+        stateId = AccessionState.Processing,
+        subsetCount = 10,
+        subsetWeightGrams = BigDecimal(10),
+    )
+    // Wrong facility
+    insertAccession(
+        facilityId = sameOrgFacilityId,
+        remainingGrams = BigDecimal(1),
+        remainingQuantity = BigDecimal(1),
+        remainingUnitsId = SeedQuantityUnits.Grams,
+        stateId = AccessionState.Processing,
+    )
+    // Wrong organization
+    insertAccession(
+        facilityId = otherOrgFacilityId,
+        remainingGrams = BigDecimal(1),
+        remainingQuantity = BigDecimal(1),
+        remainingUnitsId = SeedQuantityUnits.Grams,
+        stateId = AccessionState.Processing,
+    )
+    // Count-based accession
+    insertAccession(
+        facilityId = facilityId,
+        remainingQuantity = BigDecimal(32),
+        remainingUnitsId = SeedQuantityUnits.Seeds,
+        stateId = AccessionState.Processing,
+    )
 
     assertEquals(
         3,
@@ -456,38 +443,32 @@ internal class AccessionStoreSummaryTest : AccessionStoreTest() {
     val otherOrgSpeciesId = insertSpecies(organizationId = otherOrganizationId)
     insertSpecies()
 
-    listOf(
-            // No species ID
-            AccessionsRow(
-                facilityId = facilityId,
-                stateId = AccessionState.AwaitingProcessing,
-            ),
-            // Species in org
-            AccessionsRow(
-                facilityId = facilityId,
-                speciesId = speciesId,
-                stateId = AccessionState.AwaitingProcessing,
-            ),
-            // Second accession with same species at different facility
-            AccessionsRow(
-                facilityId = sameOrgFacilityId,
-                speciesId = speciesId,
-                stateId = AccessionState.AwaitingProcessing,
-            ),
-            // Second species at different facility
-            AccessionsRow(
-                facilityId = sameOrgFacilityId,
-                speciesId = sameOrgSpeciesId,
-                stateId = AccessionState.AwaitingProcessing,
-            ),
-            // Third species, but it is in a different organization
-            AccessionsRow(
-                facilityId = otherOrgFacilityId,
-                speciesId = otherOrgSpeciesId,
-                stateId = AccessionState.AwaitingProcessing,
-            ),
-        )
-        .forEach { insertAccession(it) }
+    // No species ID
+    insertAccession(facilityId = facilityId, stateId = AccessionState.AwaitingProcessing)
+    // Species in org
+    insertAccession(
+        facilityId = facilityId,
+        speciesId = speciesId,
+        stateId = AccessionState.AwaitingProcessing,
+    )
+    // Second accession with same species at different facility
+    insertAccession(
+        facilityId = sameOrgFacilityId,
+        speciesId = speciesId,
+        stateId = AccessionState.AwaitingProcessing,
+    )
+    // Second species at different facility
+    insertAccession(
+        facilityId = sameOrgFacilityId,
+        speciesId = sameOrgSpeciesId,
+        stateId = AccessionState.AwaitingProcessing,
+    )
+    // Third species, but it is in a different organization
+    insertAccession(
+        facilityId = otherOrgFacilityId,
+        speciesId = otherOrgSpeciesId,
+        stateId = AccessionState.AwaitingProcessing,
+    )
 
     assertEquals(1, store.getSummaryStatistics(facilityId).species, "Species for single facility")
     assertEquals(2, store.getSummaryStatistics(organizationId).species, "Species for organization")
@@ -517,38 +498,32 @@ internal class AccessionStoreSummaryTest : AccessionStoreTest() {
     val otherOrgFacilityId = insertFacility()
     val otherOrgSpeciesId = insertSpecies(organizationId = otherOrganizationId)
 
-    listOf(
-            // No species ID
-            AccessionsRow(
-                facilityId = facilityId,
-                stateId = AccessionState.AwaitingProcessing,
-            ),
-            // Species in org
-            AccessionsRow(
-                facilityId = facilityId,
-                speciesId = speciesId,
-                stateId = AccessionState.AwaitingProcessing,
-            ),
-            // Second accession with same species at different facility
-            AccessionsRow(
-                facilityId = sameOrgFacilityId,
-                speciesId = speciesId,
-                stateId = AccessionState.AwaitingProcessing,
-            ),
-            // Second species at different facility
-            AccessionsRow(
-                facilityId = sameOrgFacilityId,
-                speciesId = sameOrgSpeciesId,
-                stateId = AccessionState.AwaitingProcessing,
-            ),
-            // Third species, but it is in a different organization
-            AccessionsRow(
-                facilityId = otherOrgFacilityId,
-                speciesId = otherOrgSpeciesId,
-                stateId = AccessionState.AwaitingProcessing,
-            ),
-        )
-        .forEach { insertAccession(it) }
+    // No species ID
+    insertAccession(facilityId = facilityId, stateId = AccessionState.AwaitingProcessing)
+    // Species in org
+    insertAccession(
+        facilityId = facilityId,
+        speciesId = speciesId,
+        stateId = AccessionState.AwaitingProcessing,
+    )
+    // Second accession with same species at different facility
+    insertAccession(
+        facilityId = sameOrgFacilityId,
+        speciesId = speciesId,
+        stateId = AccessionState.AwaitingProcessing,
+    )
+    // Second species at different facility
+    insertAccession(
+        facilityId = sameOrgFacilityId,
+        speciesId = sameOrgSpeciesId,
+        stateId = AccessionState.AwaitingProcessing,
+    )
+    // Third species, but it is in a different organization
+    insertAccession(
+        facilityId = otherOrgFacilityId,
+        speciesId = otherOrgSpeciesId,
+        stateId = AccessionState.AwaitingProcessing,
+    )
 
     speciesStore.deleteSpecies(speciesId)
 
@@ -591,16 +566,10 @@ internal class AccessionStoreSummaryTest : AccessionStoreTest() {
     val subLocationId = insertSubLocation()
     val otherSubLocationId = insertSubLocation()
 
-    insertAccession(
-        AccessionsRow(stateId = AccessionState.InStorage, subLocationId = subLocationId)
-    )
-    insertAccession(
-        AccessionsRow(stateId = AccessionState.InStorage, subLocationId = subLocationId)
-    )
-    insertAccession(AccessionsRow(stateId = AccessionState.UsedUp, subLocationId = subLocationId))
-    insertAccession(
-        AccessionsRow(stateId = AccessionState.InStorage, subLocationId = otherSubLocationId)
-    )
+    insertAccession(stateId = AccessionState.InStorage, subLocationId = subLocationId)
+    insertAccession(stateId = AccessionState.InStorage, subLocationId = subLocationId)
+    insertAccession(stateId = AccessionState.UsedUp, subLocationId = subLocationId)
+    insertAccession(stateId = AccessionState.InStorage, subLocationId = otherSubLocationId)
 
     assertEquals(2, store.countActiveInSubLocation(subLocationId))
   }
@@ -612,26 +581,18 @@ internal class AccessionStoreSummaryTest : AccessionStoreTest() {
     val otherSubLocationId = insertSubLocation(facilityId = facilityId)
     insertSubLocation(facilityId = facilityId)
 
-    insertAccession(
-        AccessionsRow(stateId = AccessionState.InStorage, subLocationId = subLocationId)
-    )
-    insertAccession(
-        AccessionsRow(stateId = AccessionState.InStorage, subLocationId = subLocationId)
-    )
-    insertAccession(AccessionsRow(stateId = AccessionState.UsedUp, subLocationId = subLocationId))
-    insertAccession(
-        AccessionsRow(stateId = AccessionState.InStorage, subLocationId = otherSubLocationId)
-    )
+    insertAccession(stateId = AccessionState.InStorage, subLocationId = subLocationId)
+    insertAccession(stateId = AccessionState.InStorage, subLocationId = subLocationId)
+    insertAccession(stateId = AccessionState.UsedUp, subLocationId = subLocationId)
+    insertAccession(stateId = AccessionState.InStorage, subLocationId = otherSubLocationId)
 
     val otherFacilityId = insertFacility()
     val otherFacilitySubLocationId = insertSubLocation(facilityId = otherFacilityId)
 
     insertAccession(
-        AccessionsRow(
-            facilityId = otherFacilityId,
-            stateId = AccessionState.InStorage,
-            subLocationId = otherFacilitySubLocationId,
-        )
+        facilityId = otherFacilityId,
+        stateId = AccessionState.InStorage,
+        subLocationId = otherFacilitySubLocationId,
     )
 
     assertEquals(

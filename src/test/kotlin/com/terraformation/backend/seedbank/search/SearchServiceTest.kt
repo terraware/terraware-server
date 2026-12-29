@@ -14,7 +14,6 @@ import com.terraformation.backend.db.seedbank.AccessionState
 import com.terraformation.backend.db.seedbank.CollectionSource
 import com.terraformation.backend.db.seedbank.DataSource
 import com.terraformation.backend.db.seedbank.SeedQuantityUnits
-import com.terraformation.backend.db.seedbank.tables.pojos.AccessionsRow
 import com.terraformation.backend.mockUser
 import com.terraformation.backend.search.AndNode
 import com.terraformation.backend.search.FieldNode
@@ -130,27 +129,25 @@ internal abstract class SearchServiceTest : DatabaseTest(), RunsAsUser {
 
     accessionId1 =
         insertAccession(
-            AccessionsRow(
-                number = "XYZ",
-                stateId = AccessionState.InStorage,
-                collectedDate = LocalDate.of(2019, 3, 2),
-                collectedTime = LocalDate.of(2019, 3, 2).atStartOfDay(ZoneOffset.UTC).toInstant(),
-                collectionSiteCity = "city",
-                collectionSiteCountryCode = "UG",
-                collectionSiteCountrySubdivision = "subdivision",
-                collectionSiteLandowner = "landowner",
-                collectionSiteName = "siteName",
-                collectionSiteNotes = "siteNotes",
-                collectionSourceId = CollectionSource.Reintroduced,
-                dataSourceId = DataSource.SeedCollectorApp,
-                founderId = "plantId",
-                speciesId = speciesId1,
-                totalWithdrawnCount = 6,
-                totalWithdrawnWeightGrams = BigDecimal(5000),
-                totalWithdrawnWeightQuantity = BigDecimal(5),
-                totalWithdrawnWeightUnitsId = SeedQuantityUnits.Kilograms,
-                treesCollectedFrom = 1,
-            )
+            collectedDate = LocalDate.of(2019, 3, 2),
+            collectedTime = LocalDate.of(2019, 3, 2).atStartOfDay(ZoneOffset.UTC).toInstant(),
+            collectionSiteCity = "city",
+            collectionSiteCountryCode = "UG",
+            collectionSiteCountrySubdivision = "subdivision",
+            collectionSiteLandowner = "landowner",
+            collectionSiteName = "siteName",
+            collectionSiteNotes = "siteNotes",
+            collectionSourceId = CollectionSource.Reintroduced,
+            dataSourceId = DataSource.SeedCollectorApp,
+            founderId = "plantId",
+            number = "XYZ",
+            speciesId = speciesId1,
+            stateId = AccessionState.InStorage,
+            totalWithdrawnCount = 6,
+            totalWithdrawnWeightGrams = BigDecimal(5000),
+            totalWithdrawnWeightQuantity = BigDecimal(5),
+            totalWithdrawnWeightUnitsId = SeedQuantityUnits.Kilograms,
+            treesCollectedFrom = 1,
         )
 
     insertAccessionCollector(name = "collector 1")
@@ -159,12 +156,10 @@ internal abstract class SearchServiceTest : DatabaseTest(), RunsAsUser {
 
     accessionId2 =
         insertAccession(
-            AccessionsRow(
-                number = "ABCDEFG",
-                stateId = AccessionState.Processing,
-                speciesId = speciesId2,
-                treesCollectedFrom = 2,
-            )
+            number = "ABCDEFG",
+            speciesId = speciesId2,
+            stateId = AccessionState.Processing,
+            treesCollectedFrom = 2,
         )
   }
 

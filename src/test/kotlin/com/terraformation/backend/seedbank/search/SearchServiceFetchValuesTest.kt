@@ -2,7 +2,6 @@ package com.terraformation.backend.seedbank.search
 
 import com.terraformation.backend.db.default_schema.Role
 import com.terraformation.backend.db.seedbank.AccessionState
-import com.terraformation.backend.db.seedbank.tables.pojos.AccessionsRow
 import com.terraformation.backend.i18n.Locales
 import com.terraformation.backend.i18n.use
 import com.terraformation.backend.search.FieldNode
@@ -180,12 +179,10 @@ internal class SearchServiceFetchValuesTest : SearchServiceTest() {
     accessionsDao.update(accessionsDao.fetchOneById(accessionId1)!!.copy(number = "ABCD"))
     accessionsDao.update(accessionsDao.fetchOneById(accessionId2)!!.copy(number = "ABCEF"))
     insertAccession(
-        AccessionsRow(
-            number = "ZABCDY",
-            stateId = AccessionState.Processing,
-            speciesId = speciesId2,
-            treesCollectedFrom = 2,
-        )
+        number = "ZABCDY",
+        speciesId = speciesId2,
+        stateId = AccessionState.Processing,
+        treesCollectedFrom = 2,
     )
     val values =
         searchService.fetchValues(
@@ -208,13 +205,11 @@ internal class SearchServiceFetchValuesTest : SearchServiceTest() {
         accessionsDao.fetchOneById(accessionId2)!!.copy(collectionSiteName = "Location 11")
     )
     insertAccession(
-        AccessionsRow(
-            number = "IJK",
-            stateId = AccessionState.Processing,
-            speciesId = speciesId2,
-            treesCollectedFrom = 2,
-            collectionSiteName = "Location 2",
-        )
+        collectionSiteName = "Location 2",
+        number = "IJK",
+        speciesId = speciesId2,
+        stateId = AccessionState.Processing,
+        treesCollectedFrom = 2,
     )
     val values =
         searchService.fetchValues(
