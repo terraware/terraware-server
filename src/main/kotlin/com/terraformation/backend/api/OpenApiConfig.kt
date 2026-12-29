@@ -3,6 +3,7 @@ package com.terraformation.backend.api
 import com.fasterxml.jackson.annotation.JsonSubTypes
 import com.fasterxml.jackson.annotation.JsonTypeInfo
 import com.fasterxml.jackson.annotation.JsonTypeName
+import com.terraformation.backend.VERSION
 import com.terraformation.backend.auth.KeycloakInfo
 import com.terraformation.backend.search.SearchTable
 import com.terraformation.backend.search.table.SearchTables
@@ -63,6 +64,7 @@ class OpenApiConfig(private val keycloakInfo: KeycloakInfo) : OpenApiCustomizer 
   }
 
   override fun customise(openApi: OpenAPI) {
+    openApi.info.version = VERSION
     useRefForGeometry(openApi)
     fixFieldSchemas(openApi)
     addSecurityScheme(openApi)
