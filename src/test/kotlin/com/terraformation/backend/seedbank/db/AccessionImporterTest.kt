@@ -984,26 +984,24 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
       val speciesId = insertSpecies(scientificName = "Species name", commonName = "Old common name")
       val accessionId =
           insertAccession(
-              AccessionsRow(
-                  collectedDate = LocalDate.EPOCH,
-                  collectedTime = LocalDate.EPOCH.atStartOfDay(ZoneOffset.UTC).toInstant(),
-                  collectionSiteCity = "Old City",
-                  collectionSiteCountryCode = "US",
-                  collectionSiteCountrySubdivision = "Old State",
-                  collectionSiteLandowner = "Old Landowner",
-                  collectionSiteName = "Old Site",
-                  collectionSiteNotes = "Old Notes",
-                  collectionSourceId = CollectionSource.Wild,
-                  facilityId = facilityId,
-                  founderId = "Old ID",
-                  number = "123",
-                  remainingGrams = BigDecimal.ONE,
-                  remainingQuantity = BigDecimal.ONE,
-                  remainingUnitsId = SeedQuantityUnits.Grams,
-                  speciesId = speciesId,
-                  stateId = AccessionState.InStorage,
-                  treesCollectedFrom = 1,
-              )
+              collectedDate = LocalDate.EPOCH,
+              collectedTime = LocalDate.EPOCH.atStartOfDay(ZoneOffset.UTC).toInstant(),
+              collectionSiteCity = "Old City",
+              collectionSiteCountryCode = "US",
+              collectionSiteCountrySubdivision = "Old State",
+              collectionSiteLandowner = "Old Landowner",
+              collectionSiteName = "Old Site",
+              collectionSiteNotes = "Old Notes",
+              collectionSourceId = CollectionSource.Wild,
+              facilityId = facilityId,
+              founderId = "Old ID",
+              number = "123",
+              remainingGrams = BigDecimal.ONE,
+              remainingQuantity = BigDecimal.ONE,
+              remainingUnitsId = SeedQuantityUnits.Grams,
+              speciesId = speciesId,
+              stateId = AccessionState.InStorage,
+              treesCollectedFrom = 1,
           )
       insertAccessionCollector(name = "Old Collector")
       geolocationsDao.insert(

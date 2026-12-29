@@ -21,7 +21,6 @@ import com.terraformation.backend.db.default_schema.tables.pojos.FacilitiesRow
 import com.terraformation.backend.db.default_schema.tables.pojos.SubLocationsRow
 import com.terraformation.backend.db.seedbank.AccessionState
 import com.terraformation.backend.db.seedbank.DataSource
-import com.terraformation.backend.db.seedbank.tables.pojos.AccessionsRow
 import com.terraformation.backend.db.seedbank.tables.references.ACCESSIONS
 import com.terraformation.backend.i18n.Messages
 import com.terraformation.backend.mockUser
@@ -136,9 +135,7 @@ internal class FacilityStoreTest : DatabaseTest(), RunsAsUser {
   fun `deleteSubLocation deletes sub-location with inactive accessions`() {
     val subLocationId = insertSubLocation()
     val accessionId =
-        insertAccession(
-            AccessionsRow(stateId = AccessionState.UsedUp, subLocationId = subLocationId)
-        )
+        insertAccession(stateId = AccessionState.UsedUp, subLocationId = subLocationId)
 
     store.deleteSubLocation(subLocationId)
 

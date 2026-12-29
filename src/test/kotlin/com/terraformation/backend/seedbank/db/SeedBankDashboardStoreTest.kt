@@ -7,7 +7,6 @@ import com.terraformation.backend.db.default_schema.Role
 import com.terraformation.backend.db.seedbank.AccessionState
 import com.terraformation.backend.db.seedbank.SeedQuantityUnits
 import com.terraformation.backend.db.seedbank.WithdrawalPurpose
-import com.terraformation.backend.db.seedbank.tables.pojos.AccessionsRow
 import com.terraformation.backend.seedbank.model.CollectionAgeBand
 import com.terraformation.backend.seedbank.model.Geolocation
 import com.terraformation.backend.seedbank.model.SeedBankCollectionPoint
@@ -180,24 +179,20 @@ class SeedBankDashboardStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     val project = insertProject()
     val usedUp =
         insertAccession(
-            AccessionsRow(collectedDate = LocalDate.of(2026, 1, 31)),
+            collectedDate = LocalDate.of(2026, 1, 31),
             facilityId = west,
             projectId = project,
             stateId = AccessionState.UsedUp,
         )
-    val current =
-        insertAccession(
-            AccessionsRow(collectedDate = LocalDate.of(2027, 1, 1)),
-            projectId = project,
-        )
-    insertAccession(AccessionsRow(collectedDate = LocalDate.of(2026, 1, 31)), projectId = project)
+    val current = insertAccession(collectedDate = LocalDate.of(2027, 1, 1), projectId = project)
+    insertAccession(collectedDate = LocalDate.of(2026, 1, 31), projectId = project)
     insertAccession(
-        AccessionsRow(collectedDate = LocalDate.of(2027, 1, 1)),
+        collectedDate = LocalDate.of(2027, 1, 1),
         facilityId = west,
         projectId = project,
     )
     insertAccession(projectId = project)
-    insertAccession(AccessionsRow(collectedDate = LocalDate.of(2027, 1, 1)))
+    insertAccession(collectedDate = LocalDate.of(2027, 1, 1))
     repeat(2) {
       insertSeedbankWithdrawal(
           accessionId = usedUp,
@@ -264,26 +259,22 @@ class SeedBankDashboardStoreTest : DatabaseTest(), RunsAsDatabaseUser {
         )
     seedCounts.forEach { (date, count) ->
       insertAccession(
-          AccessionsRow(
-              collectedDate = LocalDate.parse(date),
-              remainingQuantity = count.toBigDecimal(),
-              remainingUnitsId = SeedQuantityUnits.Seeds,
-          ),
+          collectedDate = LocalDate.parse(date),
           projectId = projectId,
+          remainingQuantity = count.toBigDecimal(),
+          remainingUnitsId = SeedQuantityUnits.Seeds,
           speciesId = speciesId,
       )
     }
     repeat(2) {
       insertAccession(
-          AccessionsRow(
-              remainingGrams = BigDecimal.ONE,
-              remainingQuantity = BigDecimal.ONE,
-              remainingUnitsId = SeedQuantityUnits.Grams,
-              subsetCount = 2,
-              subsetWeightGrams = BigDecimal(3),
-          ),
           projectId = projectId,
+          remainingGrams = BigDecimal.ONE,
+          remainingQuantity = BigDecimal.ONE,
+          remainingUnitsId = SeedQuantityUnits.Grams,
           speciesId = speciesId,
+          subsetCount = 2,
+          subsetWeightGrams = BigDecimal(3),
       )
     }
     insertAccession(projectId = projectId, speciesId = speciesWithUnknownQuantity)
@@ -381,21 +372,19 @@ class SeedBankDashboardStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     insertSpecies()
     val dryingId =
         insertAccession(
-            AccessionsRow(
-                remainingGrams = BigDecimal.ONE,
-                remainingQuantity = BigDecimal.ONE,
-                remainingUnitsId = SeedQuantityUnits.Grams,
-                subsetCount = 300,
-                subsetWeightGrams = BigDecimal(3),
-            ),
             createdTime = Instant.parse("2026-10-01T00:00:00Z"),
             projectId = projectId,
+            remainingGrams = BigDecimal.ONE,
+            remainingQuantity = BigDecimal.ONE,
+            remainingUnitsId = SeedQuantityUnits.Grams,
             speciesId = inserted.speciesId,
             stateId = AccessionState.Drying,
+            subsetCount = 300,
+            subsetWeightGrams = BigDecimal(3),
         )
     val usedUpId = insertAccession(projectId = projectId, stateId = AccessionState.UsedUp)
     insertAccession(
-        AccessionsRow(collectedDate = LocalDate.of(2020, 1, 1)),
+        collectedDate = LocalDate.of(2020, 1, 1),
         projectId = projectId,
         stateId = AccessionState.InStorage,
     )

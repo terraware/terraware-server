@@ -4,7 +4,6 @@ import com.terraformation.backend.db.default_schema.FacilityId
 import com.terraformation.backend.db.default_schema.Role
 import com.terraformation.backend.db.seedbank.AccessionState
 import com.terraformation.backend.db.seedbank.SeedQuantityUnits
-import com.terraformation.backend.db.seedbank.tables.pojos.AccessionsRow
 import com.terraformation.backend.i18n.Locales
 import com.terraformation.backend.i18n.toGibberish
 import com.terraformation.backend.i18n.use
@@ -96,21 +95,22 @@ internal class SearchServiceBooleanTest : SearchServiceTest() {
   @Test
   fun `aging search requires old stored seeds without a recent viability test`() {
     val oldDate = LocalDate.of(2017, 6, 14)
-    val oldStoredRow = AccessionsRow(stateId = AccessionState.InStorage, collectedDate = oldDate)
-    val aging = insertAccession(oldStoredRow)
+    val aging = insertAccession(collectedDate = oldDate, stateId = AccessionState.InStorage)
     insertViabilityTest(accessionId = aging, endDate = LocalDate.of(2019, 6, 14))
     insertViabilityTest(accessionId = aging)
-    val recentEndDate = insertAccession(oldStoredRow.copy())
+    val recentEndDate = insertAccession(collectedDate = oldDate, stateId = AccessionState.InStorage)
     insertViabilityTest(
         accessionId = recentEndDate,
         startDate = LocalDate.of(2019, 6, 14),
         endDate = LocalDate.of(2019, 6, 15),
     )
-    val recentStartDate = insertAccession(oldStoredRow.copy())
+    val recentStartDate =
+        insertAccession(collectedDate = oldDate, stateId = AccessionState.InStorage)
     insertViabilityTest(accessionId = recentStartDate, startDate = LocalDate.of(2020, 5, 1))
-    val exactlyThreeYears = insertAccession(oldStoredRow.copy(collectedDate = oldDate.plusDays(1)))
-    insertAccession(oldStoredRow.copy(collectedDate = null))
-    insertAccession(oldStoredRow.copy(stateId = AccessionState.Processing))
+    val exactlyThreeYears =
+        insertAccession(collectedDate = oldDate.plusDays(1), stateId = AccessionState.InStorage)
+    insertAccession(stateId = AccessionState.InStorage)
+    insertAccession(collectedDate = oldDate, stateId = AccessionState.Processing)
 
     assertEquals(setOf("$aging"), matchingAccessionIds("aging"), "Aging accessions in UTC")
 
@@ -121,7 +121,7 @@ internal class SearchServiceBooleanTest : SearchServiceTest() {
         facilitiesDao.fetchOneById(facilityId)!!.copy(timeZone = ZoneId.of("America/Los_Angeles"))
     )
     val justOverThreeYears =
-        insertAccession(oldStoredRow.copy(collectedDate = oldDate.minusDays(1)))
+        insertAccession(collectedDate = oldDate.minusDays(1), stateId = AccessionState.InStorage)
 
     assertEquals(
         setOf("$justOverThreeYears"),
@@ -141,24 +141,26 @@ internal class SearchServiceBooleanTest : SearchServiceTest() {
 
   @Test
   fun `uncounted search distinguishes unknown quantities from known zero and estimates`() {
-    val weight =
-        AccessionsRow(
+    val unknownWeight =
+        insertAccession(
             remainingGrams = BigDecimal.TEN,
             remainingQuantity = BigDecimal.TEN,
             remainingUnitsId = SeedQuantityUnits.Grams,
         )
-    val unknownWeight = insertAccession(weight)
     val noQuantity = insertAccession()
     insertAccession(
-        weight.copy(remainingGrams = BigDecimal.ZERO, remainingQuantity = BigDecimal.ZERO)
+        remainingGrams = BigDecimal.ZERO,
+        remainingQuantity = BigDecimal.ZERO,
+        remainingUnitsId = SeedQuantityUnits.Grams,
     )
-    insertAccession(weight.copy(subsetCount = 5, subsetWeightGrams = BigDecimal.ONE))
     insertAccession(
-        AccessionsRow(
-            remainingQuantity = BigDecimal.ZERO,
-            remainingUnitsId = SeedQuantityUnits.Seeds,
-        )
+        remainingGrams = BigDecimal.TEN,
+        remainingQuantity = BigDecimal.TEN,
+        remainingUnitsId = SeedQuantityUnits.Grams,
+        subsetCount = 5,
+        subsetWeightGrams = BigDecimal.ONE,
     )
+    insertAccession(remainingQuantity = BigDecimal.ZERO, remainingUnitsId = SeedQuantityUnits.Seeds)
     insertAccession(stateId = AccessionState.UsedUp)
 
     assertEquals(
