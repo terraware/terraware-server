@@ -23,6 +23,8 @@ plugins {
 
 rootProject.name = "terraware-server"
 
+include("schema")
+
 buildCache {
   local {
     isEnabled = true

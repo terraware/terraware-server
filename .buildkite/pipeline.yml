@@ -13,6 +13,7 @@ common:
 
   - _: &cache-gradle-home-manifest
       - "build.gradle.kts"
+      - "schema/build.gradle.kts"
       - "gradle.properties"
       - "settings.gradle.kts"
 
@@ -49,6 +50,7 @@ common:
       - "docker/Makefile"
       - "docker/start.sh"
       - "build.gradle.kts"
+      - "schema/build.gradle.kts"
       - "gradle.properties"
       - "settings.gradle.kts"
 
