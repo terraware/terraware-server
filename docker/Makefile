@@ -6,6 +6,9 @@ DEFAULT: image
 
 prepare:
 	cd .. && ./gradlew assemble
+	$(MAKE) extract
+
+extract:
 	rm -rf $(BUILD_DIR)
 	mkdir -p $(BUILD_DIR)
 	cp Dockerfile start.sh $(BUILD_DIR)
