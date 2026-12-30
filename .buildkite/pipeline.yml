@@ -321,6 +321,8 @@ steps:
 
   - label: ":amazon-ecs: Deploy to ECS"
     key: "deploy"
+    checkout:
+      depth: 1
     concurrency: 1
     concurrency_group: "terraware-server/deploy"
     depends_on:
