@@ -22,4 +22,6 @@ echo "--- :gradle: Compile main"
 ./gradlew classes
 
 echo "--- :gradle: Compile tests"
-./gradlew testClasses
+./gradlew \
+    testClasses \
+    writeApiDocsClasspath
