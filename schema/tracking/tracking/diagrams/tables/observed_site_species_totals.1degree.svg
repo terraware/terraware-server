@@ -91,9 +91,10 @@
 <!-- observation_biomass_species&#45;&gt;observations -->
 <g id="edge1" class="edge">
 <title>observation_biomass_species:w&#45;&gt;observations:e</title>
-<path fill="none" stroke="black" d="M883.18,-170.19C863.25,-188.05 887.84,-251.57 850.5,-251.57"/>
-<polygon fill="black" stroke="black" points="889.41,-168.1 898.14,-168.98 893.21,-166.83 897,-165.57 897,-165.57 897,-165.57 893.21,-166.83 895.86,-162.15 889.41,-168.1 889.41,-168.1"/>
-<ellipse fill="none" stroke="black" cx="886.38" cy="-169.12" rx="3.2" ry="3.2"/>
+<path fill="none" stroke="black" d="M886.51,-167.87C860.64,-181.54 889.71,-251.57 850.5,-251.57"/>
+<polygon fill="black" stroke="black" points="895.36,-161.83 897.08,-169.64 895.51,-169.99 893.8,-162.17 895.36,-161.83"/>
+<polyline fill="none" stroke="black" points="897,-165.57 893.09,-166.42 "/>
+<ellipse fill="none" stroke="black" cx="889.97" cy="-167.11" rx="3.2" ry="3.2"/>
 </g>
 <!-- planting_site_histories -->
 <g id="node3" class="node">

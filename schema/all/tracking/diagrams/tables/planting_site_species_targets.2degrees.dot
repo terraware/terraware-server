@@ -14,7 +14,7 @@ digraph "twoDegreesRelationshipsDiagram" {
   "monitoring_plots":"elipses":w -> "public.organizations":"elipses":e [arrowhead=none dir=back arrowtail=crowodot];
   "monitoring_plots":"elipses":w -> "planting_sites":"id":e [arrowhead=none dir=back arrowtail=crowodot];
   "monitoring_plots":"elipses":w -> "substrata":"elipses":e [arrowhead=none dir=back arrowtail=crowodot];
-  "observation_biomass_species":"elipses":w -> "observations":"elipses":e [arrowhead=none dir=back arrowtail=crowodot];
+  "observation_biomass_species":"elipses":w -> "observations":"elipses":e [arrowhead=none dir=back arrowtail=teeodot];
   "observation_biomass_species":"elipses":w -> "public.species":"id":e [arrowhead=none dir=back arrowtail=crowodot];
   "observation_site_results":"elipses":w -> "observations":"elipses":e [arrowhead=none dir=back arrowtail=teeodot];
   "observation_site_results":"elipses":w -> "planting_site_histories":"elipses":e [arrowhead=none dir=back arrowtail=crowodot];

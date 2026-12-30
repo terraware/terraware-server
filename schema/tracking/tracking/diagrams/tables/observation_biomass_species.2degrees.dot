@@ -32,7 +32,7 @@ digraph "twoDegreesRelationshipsDiagram" {
   "observation_biomass_quadrat_species":"observation_id":w -> "observations":"id":e [arrowhead=none dir=back arrowtail=crowodot];
   "observation_biomass_quadrat_species":"position_id":w -> "observation_biomass_quadrat_details":"elipses":e [arrowhead=none dir=back arrowtail=crowodot];
   "observation_biomass_quadrat_species":"position_id":w -> "observation_plot_positions":"elipses":e [arrowhead=none dir=back arrowtail=crowodot];
-  "observation_biomass_species":"observation_id":w -> "observations":"id":e [arrowhead=none dir=back arrowtail=crowodot];
+  "observation_biomass_species":"observation_id":w -> "observations":"id":e [arrowhead=none dir=back arrowtail=teeodot];
   "observation_dependent_substrata":"elipses":w -> "observations":"id":e [arrowhead=none dir=back arrowtail=crowodot];
   "observation_dependent_substrata":"elipses":w -> "substratum_histories":"elipses":e [arrowhead=none dir=back arrowtail=crowodot];
   "observation_dependent_substrata":"elipses":w -> "observations":"id":e [arrowhead=none dir=back arrowtail=crowodot];
@@ -112,10 +112,12 @@ digraph "twoDegreesRelationshipsDiagram" {
   "recorded_plants":"elipses":w -> "observations":"id":e [arrowhead=none dir=back arrowtail=crowodot];
   "recorded_trees":"biomass_species_id":w -> "observation_biomass_species":"id.type":e [arrowhead=none dir=back arrowtail=crowodot];
   "recorded_trees":"monitoring_plot_id":w -> "monitoring_plots":"elipses":e [arrowhead=none dir=back arrowtail=crowodot];
+  "recorded_trees":"monitoring_plot_id":w -> "observation_plots":"elipses":e [arrowhead=none dir=back arrowtail=crowodot];
   "recorded_trees":"observation_id":w -> "observation_biomass_species":"observation_id.type":e [arrowhead=none dir=back arrowtail=crowodot];
+  "recorded_trees":"observation_id":w -> "observation_plots":"elipses":e [arrowhead=none dir=back arrowtail=crowodot];
   "recorded_trees":"observation_id":w -> "observations":"id":e [arrowhead=none dir=back arrowtail=crowodot];
+  "recorded_trees":"plant_origin_id":w -> "plant_origins":"elipses":e [arrowhead=none dir=back arrowtail=crowodot];
   "recorded_trees":"tree_growth_form_id":w -> "tree_growth_forms":"elipses":e [arrowhead=none dir=back arrowtail=crowodot];
-  "recorded_trees":"tree_origin_id":w -> "tree_origins":"elipses":e [arrowhead=none dir=back arrowtail=crowodot];
   "strata":"elipses":w -> "planting_sites":"elipses":e [arrowhead=none dir=back arrowtail=crowodot];
   "stratum_histories":"elipses":w -> "planting_site_histories":"elipses":e [arrowhead=none dir=back arrowtail=crowodot];
   "stratum_histories":"elipses":w -> "strata":"elipses":e [arrowhead=none dir=back arrowtail=crowodot];
@@ -288,7 +290,7 @@ digraph "twoDegreesRelationshipsDiagram" {
     <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" BGCOLOR="#ffffff">
       <TR><TD COLSPAN="3"  BGCOLOR="#f5f5f5"><TABLE BORDER="0" CELLSPACING="0"><TR><TD ALIGN="LEFT" FIXEDSIZE="TRUE" WIDTH="130" HEIGHT="16"><B>observation_plots</B></TD><TD ALIGN="RIGHT">[table]</TD></TR></TABLE></TD></TR>
       <TR><TD PORT="elipses" COLSPAN="3" ALIGN="LEFT">...</TD></TR>
-      <TR><TD ALIGN="LEFT" CELLPADDING="0" BGCOLOR="#ffffff" COLSPAN="3" ><TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0"><TR><TD ALIGN="LEFT" BGCOLOR="#ffffff">&lt; 4</TD><VR/><TD ALIGN="CENTER" BGCOLOR="#ffffff">  </TD><VR/><TD ALIGN="RIGHT" BGCOLOR="#ffffff">14 &gt;</TD></TR></TABLE></TD></TR>
+      <TR><TD ALIGN="LEFT" CELLPADDING="0" BGCOLOR="#ffffff" COLSPAN="3" ><TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0"><TR><TD ALIGN="LEFT" BGCOLOR="#ffffff">&lt; 4</TD><VR/><TD ALIGN="CENTER" BGCOLOR="#ffffff">  </TD><VR/><TD ALIGN="RIGHT" BGCOLOR="#ffffff">16 &gt;</TD></TR></TABLE></TD></TR>
     </TABLE>>
     URL="../../tables/observation_plots.html"
     target="_top"
@@ -437,6 +439,17 @@ digraph "twoDegreesRelationshipsDiagram" {
     target="_top"
     tooltip="observed_substratum_species_totals"
   ];
+  "plant_origins" [
+   label=<
+    <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" BGCOLOR="#ffffff">
+      <TR><TD COLSPAN="3"  BGCOLOR="#f5f5f5"><TABLE BORDER="0" CELLSPACING="0"><TR><TD ALIGN="LEFT" FIXEDSIZE="TRUE" WIDTH="95" HEIGHT="16"><B>plant_origins</B></TD><TD ALIGN="RIGHT">[table]</TD></TR></TABLE></TD></TR>
+      <TR><TD PORT="elipses" COLSPAN="3" ALIGN="LEFT">...</TD></TR>
+      <TR><TD ALIGN="LEFT" CELLPADDING="0" BGCOLOR="#ffffff" COLSPAN="3" ><TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0"><TR><TD ALIGN="LEFT" BGCOLOR="#ffffff">  </TD><VR/><TD ALIGN="CENTER" BGCOLOR="#ffffff">  </TD><VR/><TD ALIGN="RIGHT" BGCOLOR="#ffffff">1 &gt;</TD></TR></TABLE></TD></TR>
+    </TABLE>>
+    URL="../../tables/plant_origins.html"
+    target="_top"
+    tooltip="plant_origins"
+  ];
   "planting_site_histories" [
    label=<
     <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" BGCOLOR="#ffffff">
@@ -497,7 +510,7 @@ digraph "twoDegreesRelationshipsDiagram" {
     <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" BGCOLOR="#ffffff">
       <TR><TD COLSPAN="3"  BGCOLOR="#f5f5f5"><TABLE BORDER="0" CELLSPACING="0"><TR><TD ALIGN="LEFT" FIXEDSIZE="TRUE" WIDTH="110" HEIGHT="16"><B>recorded_trees</B></TD><TD ALIGN="RIGHT">[table]</TD></TR></TABLE></TD></TR>
       <TR><TD PORT="elipses" COLSPAN="3" ALIGN="LEFT">...</TD></TR>
-      <TR><TD ALIGN="LEFT" CELLPADDING="0" BGCOLOR="#ffffff" COLSPAN="3" ><TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0"><TR><TD ALIGN="LEFT" BGCOLOR="#ffffff">&lt; 6</TD><VR/><TD ALIGN="CENTER" BGCOLOR="#ffffff">  </TD><VR/><TD ALIGN="RIGHT" BGCOLOR="#ffffff">  </TD></TR></TABLE></TD></TR>
+      <TR><TD ALIGN="LEFT" CELLPADDING="0" BGCOLOR="#ffffff" COLSPAN="3" ><TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0"><TR><TD ALIGN="LEFT" BGCOLOR="#ffffff">&lt; 8</TD><VR/><TD ALIGN="CENTER" BGCOLOR="#ffffff">  </TD><VR/><TD ALIGN="RIGHT" BGCOLOR="#ffffff">  </TD></TR></TABLE></TD></TR>
     </TABLE>>
     URL="../../tables/recorded_trees.html"
     target="_top"
@@ -557,16 +570,5 @@ digraph "twoDegreesRelationshipsDiagram" {
     URL="../../tables/tree_growth_forms.html"
     target="_top"
     tooltip="tree_growth_forms"
-  ];
-  "tree_origins" [
-   label=<
-    <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" BGCOLOR="#ffffff">
-      <TR><TD COLSPAN="3"  BGCOLOR="#f5f5f5"><TABLE BORDER="0" CELLSPACING="0"><TR><TD ALIGN="LEFT" FIXEDSIZE="TRUE" WIDTH="87" HEIGHT="16"><B>tree_origins</B></TD><TD ALIGN="RIGHT">[table]</TD></TR></TABLE></TD></TR>
-      <TR><TD PORT="elipses" COLSPAN="3" ALIGN="LEFT">...</TD></TR>
-      <TR><TD ALIGN="LEFT" CELLPADDING="0" BGCOLOR="#ffffff" COLSPAN="3" ><TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0"><TR><TD ALIGN="LEFT" BGCOLOR="#ffffff">  </TD><VR/><TD ALIGN="CENTER" BGCOLOR="#ffffff">  </TD><VR/><TD ALIGN="RIGHT" BGCOLOR="#ffffff">1 &gt;</TD></TR></TABLE></TD></TR>
-    </TABLE>>
-    URL="../../tables/tree_origins.html"
-    target="_top"
-    tooltip="tree_origins"
   ];
 }

@@ -1,4 +1,6 @@
 land_use_model_types
+app_message_action_types
+app_platforms
 disclaimers
 email_notification_categories
 facility_connection_states
@@ -25,13 +27,17 @@ files
 projects
 facilities
 withdrawal_custom_purposes
+app_messages
 seed_fund_reports
 internal_tags
 uploads
+app_message_translations
 organization_report_settings
 project_report_settings
 restore_credential_challenges
 restore_credentials
+app_message_organizations
+app_message_platforms
 device_managers
 organization_managed_location_types
 organization_media_files

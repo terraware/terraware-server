@@ -3,7 +3,7 @@
     <head>
         <meta charset="utf-8">
         <meta http-equiv="X-UA-Compatible" content="IE=edge">
-        <title>accession_state_details - terraware_ec1b9b37_d0f8aaf56ad8.seedbank</title>
+        <title>accession_state_details - terraware_feef0120_af41bfa30915.seedbank</title>
         <!-- Tell the browser to be responsive to screen width -->
         <meta content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" name="viewport">
         <link rel="icon" type="image/png" sizes="16x16" href="../favicon.png">
@@ -46,7 +46,7 @@
                 <nav class="navbar navbar-static-top">
                     <div class="container">
                         <div class="navbar-header">
-                            <a href="../../index.html" class="navbar-brand"><b>terraware_ec1b9b37_d0f8aaf56ad8</b></a><span class="navbar-brand" style="padding-left: 0">.seedbank</span>
+                            <a href="../../index.html" class="navbar-brand"><b>terraware_feef0120_af41bfa30915</b></a><span class="navbar-brand" style="padding-left: 0">.seedbank</span>
                             <button type="button" class="navbar-toggle collapsed" data-toggle="collapse" data-target="#navbar-collapse"><i class="fa fa-bars"></i></button>
                         </div>
 
@@ -333,20 +333,20 @@
                                 </thead>
                                 <tbody>
                                 <tr>
-                                    <td>accession_state_details_displayed_state</td>
-                                    <td>(accession_state_id &#61; ANY (ARRAY[5, 15, 20, 40, 60]))</td>
-                                </tr>
-                                <tr>
                                     <td>accession_state_details_seconds</td>
                                     <td>((lower_bound_seconds &gt;&#61; 0) AND (lower_bound_seconds &lt;&#61; total_seconds))</td>
+                                </tr>
+                                <tr>
+                                    <td>accession_state_details_available</td>
+                                    <td>(num_nonnulls(total_seconds, visits, lower_bound_seconds, lower_bound_visits, time_in_state_as_of, current_visit_lower_bound) &#61; ANY (ARRAY[0, 6]))</td>
                                 </tr>
                                 <tr>
                                     <td>accession_state_details_visits</td>
                                     <td>((lower_bound_visits &gt;&#61; 0) AND (lower_bound_visits &lt;&#61; visits))</td>
                                 </tr>
                                 <tr>
-                                    <td>accession_state_details_available</td>
-                                    <td>(num_nonnulls(total_seconds, visits, lower_bound_seconds, lower_bound_visits, time_in_state_as_of, current_visit_lower_bound) &#61; ANY (ARRAY[0, 6]))</td>
+                                    <td>accession_state_details_displayed_state</td>
+                                    <td>(accession_state_id &#61; ANY (ARRAY[5, 15, 20, 40, 60]))</td>
                                 </tr>
                                 </tbody>
                             </table>

@@ -8,7 +8,7 @@ digraph "oneDegreeRelationshipsDiagram" {
   "observation_biomass_additional_species":"observation_id":w -> "observations":"id":e [arrowhead=none dir=back arrowtail=crowodot];
   "observation_biomass_details":"monitoring_plot_id":w -> "monitoring_plots":"id":e [arrowhead=none dir=back arrowtail=crowodot];
   "observation_biomass_details":"observation_id":w -> "observations":"id":e [arrowhead=none dir=back arrowtail=crowodot];
-  "observation_biomass_species":"observation_id":w -> "observations":"id":e [arrowhead=none dir=back arrowtail=crowodot];
+  "observation_biomass_species":"observation_id":w -> "observations":"id":e [arrowhead=none dir=back arrowtail=teeodot];
   "monitoring_plots" [
    label=<
     <TABLE BORDER="0" CELLBORDER="1" CELLSPACING="0" BGCOLOR="#ffffff">

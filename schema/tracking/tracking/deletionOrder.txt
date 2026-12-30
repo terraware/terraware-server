@@ -1,6 +1,6 @@
+recorded_trees
 observation_biomass_quadrat_species
 plantings
-recorded_trees
 observation_biomass_additional_species
 stratum_species_targets
 recorded_plants
@@ -59,7 +59,6 @@ planting_site_histories
 strata
 draft_planting_sites
 planting_sites
-tree_origins
 tree_growth_forms
 soil_types
 recorded_plant_statuses
@@ -69,6 +68,7 @@ planting_types
 planting_season_statuses
 planting_season_notification_pages
 planting_date_request_statuses
+plant_origins
 observation_states
 observation_plot_statuses
 observable_conditions

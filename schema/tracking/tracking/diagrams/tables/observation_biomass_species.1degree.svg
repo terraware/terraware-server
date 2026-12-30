@@ -158,9 +158,10 @@
 <!-- observation_biomass_species&#45;&gt;observations -->
 <g id="edge7" class="edge">
 <title>observation_biomass_species:w&#45;&gt;observations:e</title>
-<path fill="none" stroke="black" d="M305,-860.9C292.6,-871.59 292.33,-896 270.5,-896"/>
-<polygon fill="black" stroke="black" points="311.45,-858.64 320.19,-859.4 315.22,-857.32 319,-856 319,-856 319,-856 315.22,-857.32 317.81,-852.6 311.45,-858.64 311.45,-858.64"/>
-<ellipse fill="none" stroke="black" cx="308.43" cy="-859.7" rx="3.2" ry="3.2"/>
+<path fill="none" stroke="black" d="M308.66,-858.38C292.47,-866.99 294.29,-896 270.5,-896"/>
+<polygon fill="black" stroke="black" points="317.32,-852.28 319.12,-860.08 317.56,-860.44 315.76,-852.64 317.32,-852.28"/>
+<polyline fill="none" stroke="black" points="319,-856 315.1,-856.9 "/>
+<ellipse fill="none" stroke="black" cx="311.98" cy="-857.62" rx="3.2" ry="3.2"/>
 </g>
 <!-- observation_biomass_quadrat_species -->
 <g id="node4" class="node">
@@ -533,13 +534,13 @@
 <text text-anchor="start" x="782" y="-336.2" font-family="Helvetica,sans-Serif" font-size="11.00">tree_growth_form_id</text>
 <polygon fill="none" stroke="black" points="762,-306 762,-328 1006,-328 1006,-306 762,-306"/>
 <image xlink:href="../../images/foreignKeys.png" width="11px" height="12px" preserveAspectRatio="xMinYMin meet" x="767" y="-323"/>
-<text text-anchor="start" x="782" y="-314.2" font-family="Helvetica,sans-Serif" font-size="11.00">tree_origin_id</text>
+<text text-anchor="start" x="782" y="-314.2" font-family="Helvetica,sans-Serif" font-size="11.00">plant_origin_id</text>
 <polygon fill="none" stroke="black" points="762,-288 762,-306 1006,-306 1006,-288 762,-288"/>
 <text text-anchor="start" x="765" y="-294.2" font-family="Helvetica,sans-Serif" font-size="11.00">...</text>
 <polygon fill="#ffffff" stroke="transparent" points="762,-270 762,-288 1006,-288 1006,-270 762,-270"/>
 <polygon fill="none" stroke="black" points="762,-270 762,-288 1006,-288 1006,-270 762,-270"/>
 <polygon fill="#ffffff" stroke="transparent" points="763,-271 763,-287 852,-287 852,-271 763,-271"/>
-<text text-anchor="start" x="765" y="-276.2" font-family="Helvetica,sans-Serif" font-size="11.00">&lt; 6</text>
+<text text-anchor="start" x="765" y="-276.2" font-family="Helvetica,sans-Serif" font-size="11.00">&lt; 8</text>
 <polygon fill="#ffffff" stroke="transparent" points="852,-271 852,-287 929,-287 929,-271 852,-271"/>
 <text text-anchor="start" x="886.5" y="-276.2" font-family="Helvetica,sans-Serif" font-size="11.00"> &#160;</text>
 <polygon fill="#ffffff" stroke="transparent" points="929,-271 929,-287 1005,-287 1005,-271 929,-271"/>

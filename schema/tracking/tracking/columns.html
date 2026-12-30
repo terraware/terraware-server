@@ -3,7 +3,7 @@
     <head>
         <meta charset="utf-8">
         <meta http-equiv="X-UA-Compatible" content="IE=edge">
-        <title>terraware_ec1b9b37_d0f8aaf56ad8.tracking</title>
+        <title>terraware_feef0120_af41bfa30915.tracking</title>
         <!-- Tell the browser to be responsive to screen width -->
         <meta content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" name="viewport">
         <link rel="icon" type="image/png" sizes="16x16" href="favicon.png">
@@ -46,7 +46,7 @@
                 <nav class="navbar navbar-static-top">
                     <div class="container">
                         <div class="navbar-header">
-                            <a href="../index.html" class="navbar-brand"><b>terraware_ec1b9b37_d0f8aaf56ad8</b></a><span class="navbar-brand" style="padding-left: 0">.tracking</span>
+                            <a href="../index.html" class="navbar-brand"><b>terraware_feef0120_af41bfa30915</b></a><span class="navbar-brand" style="padding-left: 0">.tracking</span>
                             <button type="button" class="navbar-toggle collapsed" data-toggle="collapse" data-target="#navbar-collapse"><i class="fa fa-bars"></i></button>
                         </div>
 
@@ -1480,7 +1480,7 @@
         "nullable": "√",
         "autoUpdated": "",
         "defaultValue": "null",
-        "comments": "<p>The user-supplied scientific name of the plant&rsquo;s species. Must be provided if ID is null. Null if ID is known.</p>"
+        "comments": "<p>The user-supplied scientific name for a species without a known ID.</p>"
     },
     {
         "tableName": "observation_biomass_species",
@@ -1491,10 +1491,10 @@
         "name": "is_invasive",
         "type": "bool",
         "length": 1,
-        "nullable": "",
+        "nullable": "√",
         "autoUpdated": "",
         "defaultValue": "null",
-        "comments": ""
+        "comments": "<p>Whether the species is invasive. Null if not collected.</p>"
     },
     {
         "tableName": "observation_biomass_species",
@@ -1505,10 +1505,10 @@
         "name": "is_threatened",
         "type": "bool",
         "length": 1,
-        "nullable": "",
+        "nullable": "√",
         "autoUpdated": "",
         "defaultValue": "null",
-        "comments": ""
+        "comments": "<p>Whether the species is threatened. Null if not collected.</p>"
     },
     {
         "tableName": "observation_dependent_substrata",
@@ -4283,6 +4283,34 @@
         "comments": "<p>Species identity for biomass totals. Null for plant monitoring totals.</p>"
     },
     {
+        "tableName": "plant_origins",
+        "tableFileName": "plant_origins",
+        "tableType": "Table",
+        "keyClass": "primaryKey",
+        "keyTitle": "Primary Key",
+        "name": "<i class='icon ion-key iconkey' style='padding-left: 5px;'></i>id",
+        "type": "int4",
+        "length": 10,
+        "nullable": "",
+        "autoUpdated": "",
+        "defaultValue": "null",
+        "comments": ""
+    },
+    {
+        "tableName": "plant_origins",
+        "tableFileName": "plant_origins",
+        "tableType": "Table",
+        "keyClass": "",
+        "keyTitle": "",
+        "name": "name",
+        "type": "text",
+        "length": 2147483647,
+        "nullable": "",
+        "autoUpdated": "",
+        "defaultValue": "null",
+        "comments": ""
+    },
+    {
         "tableName": "planting_date_request_species",
         "tableFileName": "planting_date_request_species",
         "tableType": "Table",
@@ -6128,7 +6156,7 @@
         "nullable": "",
         "autoUpdated": "",
         "defaultValue": "null",
-        "comments": "<p>A unique incremental number per observation plot starting at 1 for accounting trees at a biomass observation.</p>"
+        "comments": "<p>Plant number within an observation plot, starting at 1. All stems of a tree share the same number.</p>"
     },
     {
         "tableName": "recorded_trees",
@@ -6142,7 +6170,7 @@
         "nullable": "",
         "autoUpdated": "",
         "defaultValue": "null",
-        "comments": "<p>A unique incremental number starting at 1 for accounting stems at a biomass observation. Defaults to 1 for Trees/Shrubs.</p>"
+        "comments": "<p>Stem number within a tree, starting at 1. Always 1 for single-stem trees, shrubs and plant monitoring.</p>"
     },
     {
         "tableName": "recorded_trees",
@@ -6153,10 +6181,10 @@
         "name": "<i class='icon ion-key iconkey' style='padding-left: 5px;'></i>tree_growth_form_id",
         "type": "int4",
         "length": 10,
-        "nullable": "",
+        "nullable": "√",
         "autoUpdated": "",
         "defaultValue": "null",
-        "comments": ""
+        "comments": "<p>Growth form for biomass measurements. Null for plant monitoring, which collects no measurements.</p>"
     },
     {
         "tableName": "recorded_trees",
@@ -6254,7 +6282,7 @@
         "nullable": "√",
         "autoUpdated": "",
         "defaultValue": "null",
-        "comments": ""
+        "comments": "<p>Location of the plant. Required for plant monitoring.</p>"
     },
     {
         "tableName": "recorded_trees",
@@ -6290,13 +6318,13 @@
         "tableType": "Table",
         "keyClass": "foreignKey",
         "keyTitle": "Foreign Key",
-        "name": "<i class='icon ion-key iconkey' style='padding-left: 5px;'></i>tree_origin_id",
+        "name": "<i class='icon ion-key iconkey' style='padding-left: 5px;'></i>plant_origin_id",
         "type": "int4",
         "length": 10,
         "nullable": "√",
         "autoUpdated": "",
         "defaultValue": "null",
-        "comments": "<p>Origin of the tree, e.g., whether it was planted. Null for shrubs and for trees recorded before tree origin was tracked.</p>"
+        "comments": "<p>Plant monitoring records Live and Dead as Planted and Existing as live PreExisting. Biomass origin is null if not recorded.</p>"
     },
     {
         "tableName": "scheduled_planting_date_species",
@@ -7649,34 +7677,6 @@
         "keyClass": "indexedColumn",
         "keyTitle": "Indexed",
         "name": "<i class='fa fa-sitemap fa-rotate-120' style='padding-right: 5px;'></i>name",
-        "type": "text",
-        "length": 2147483647,
-        "nullable": "",
-        "autoUpdated": "",
-        "defaultValue": "null",
-        "comments": ""
-    },
-    {
-        "tableName": "tree_origins",
-        "tableFileName": "tree_origins",
-        "tableType": "Table",
-        "keyClass": "primaryKey",
-        "keyTitle": "Primary Key",
-        "name": "<i class='icon ion-key iconkey' style='padding-left: 5px;'></i>id",
-        "type": "int4",
-        "length": 10,
-        "nullable": "",
-        "autoUpdated": "",
-        "defaultValue": "null",
-        "comments": ""
-    },
-    {
-        "tableName": "tree_origins",
-        "tableFileName": "tree_origins",
-        "tableType": "Table",
-        "keyClass": "",
-        "keyTitle": "",
-        "name": "name",
         "type": "text",
         "length": 2147483647,
         "nullable": "",

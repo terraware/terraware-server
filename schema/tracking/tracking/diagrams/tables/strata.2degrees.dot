@@ -8,7 +8,7 @@ digraph "twoDegreesRelationshipsDiagram" {
   "monitoring_plot_histories":"elipses":w -> "substrata":"id":e [arrowhead=none dir=back arrowtail=crowodot];
   "monitoring_plots":"elipses":w -> "planting_sites":"id":e [arrowhead=none dir=back arrowtail=crowodot];
   "monitoring_plots":"elipses":w -> "substrata":"id":e [arrowhead=none dir=back arrowtail=crowodot];
-  "observation_biomass_species":"elipses":w -> "observations":"elipses":e [arrowhead=none dir=back arrowtail=crowodot];
+  "observation_biomass_species":"elipses":w -> "observations":"elipses":e [arrowhead=none dir=back arrowtail=teeodot];
   "observation_requested_substrata":"elipses":w -> "observations":"elipses":e [arrowhead=none dir=back arrowtail=crowodot];
   "observation_requested_substrata":"elipses":w -> "substrata":"id":e [arrowhead=none dir=back arrowtail=crowodot];
   "observation_site_results":"elipses":w -> "observations":"elipses":e [arrowhead=none dir=back arrowtail=teeodot];

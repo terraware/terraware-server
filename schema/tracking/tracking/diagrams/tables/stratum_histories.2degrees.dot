@@ -4,7 +4,7 @@ digraph "twoDegreesRelationshipsDiagram" {
   "monitoring_plot_histories":"elipses":w -> "planting_sites":"elipses":e [arrowhead=none dir=back arrowtail=crowodot];
   "monitoring_plot_histories":"elipses":w -> "substratum_histories":"id":e [arrowhead=none dir=back arrowtail=crowodot];
   "monitoring_plot_histories":"elipses":w -> "substrata":"elipses":e [arrowhead=none dir=back arrowtail=crowodot];
-  "observation_biomass_species":"elipses":w -> "observations":"elipses":e [arrowhead=none dir=back arrowtail=crowodot];
+  "observation_biomass_species":"elipses":w -> "observations":"elipses":e [arrowhead=none dir=back arrowtail=teeodot];
   "observation_dependent_substrata":"elipses":w -> "observations":"elipses":e [arrowhead=none dir=back arrowtail=crowodot];
   "observation_dependent_substrata":"elipses":w -> "substratum_histories":"id":e [arrowhead=none dir=back arrowtail=crowodot];
   "observation_dependent_substrata":"elipses":w -> "observations":"elipses":e [arrowhead=none dir=back arrowtail=crowodot];

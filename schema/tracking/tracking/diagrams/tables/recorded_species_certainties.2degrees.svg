@@ -344,9 +344,10 @@
 <!-- observation_biomass_species&#45;&gt;observations -->
 <g id="edge8" class="edge">
 <title>observation_biomass_species:w&#45;&gt;observations:e</title>
-<path fill="none" stroke="black" d="M716.05,-798.02C668.46,-812.68 687.09,-902 626.5,-902"/>
-<polygon fill="black" stroke="black" points="722.58,-797.11 731,-799.57 726.54,-796.55 730.5,-796 730.5,-796 730.5,-796 726.54,-796.55 730,-792.43 722.58,-797.11 722.58,-797.11"/>
-<ellipse fill="none" stroke="black" cx="719.41" cy="-797.55" rx="3.2" ry="3.2"/>
+<path fill="none" stroke="black" d="M719.83,-797.05C667.46,-808.06 688.63,-902 626.5,-902"/>
+<polygon fill="black" stroke="black" points="729.31,-792.1 730.1,-800.06 728.5,-800.22 727.72,-792.25 729.31,-792.1"/>
+<polyline fill="none" stroke="black" points="730.5,-796 726.52,-796.39 "/>
+<ellipse fill="none" stroke="black" cx="723.33" cy="-796.7" rx="3.2" ry="3.2"/>
 </g>
 <!-- observations&#45;&gt;planting_site_histories -->
 <g id="edge12" class="edge">
@@ -380,7 +381,7 @@
 <polygon fill="#ffffff" stroke="transparent" points="1550,-304 1550,-320 1598,-320 1598,-304 1550,-304"/>
 <text text-anchor="start" x="1570" y="-309.2" font-family="Helvetica,sans-Serif" font-size="11.00"> &#160;</text>
 <polygon fill="#ffffff" stroke="transparent" points="1598,-304 1598,-320 1665,-320 1665,-304 1598,-304"/>
-<text text-anchor="start" x="1636" y="-309.2" font-family="Helvetica,sans-Serif" font-size="11.00">14 &gt;</text>
+<text text-anchor="start" x="1636" y="-309.2" font-family="Helvetica,sans-Serif" font-size="11.00">16 &gt;</text>
 <polygon fill="black" stroke="black" points="1550,-304 1550,-320 1550,-320 1550,-304 1550,-304"/>
 <polygon fill="black" stroke="black" points="1598,-304 1598,-320 1598,-320 1598,-304 1598,-304"/>
 </a>

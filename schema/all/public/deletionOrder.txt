@@ -32,6 +32,8 @@ griis_taxa
 file_access_tokens
 device_managers
 country_botanical_countries
+app_message_platforms
+app_message_organizations
 timeseries_values
 thumbnails
 restore_credentials
@@ -41,6 +43,7 @@ organization_report_settings
 identifier_sequences
 external_dataset_imports
 device_templates
+app_message_translations
 uploads
 timeseries
 splats
@@ -48,6 +51,7 @@ splat_annotations
 internal_tags
 griis_resources
 seed_fund_reports
+app_messages
 devices
 projects
 sub_locations
@@ -94,6 +98,8 @@ ecosystem_types
 disclaimers
 device_template_categories
 conservation_categories
+app_platforms
+app_message_action_types
 land_use_model_types
 seed_treatments
 asset_statuses

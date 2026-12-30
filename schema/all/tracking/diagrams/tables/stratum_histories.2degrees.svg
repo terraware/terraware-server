@@ -418,9 +418,10 @@
 <!-- observation_biomass_species&#45;&gt;observations -->
 <g id="edge6" class="edge">
 <title>observation_biomass_species:w&#45;&gt;observations:e</title>
-<path fill="none" stroke="black" d="M1042.59,-1102.54C1024.23,-1095.15 1022.8,-1072.58 1002,-1055 955.82,-1015.97 955.46,-971 895,-971"/>
-<polygon fill="black" stroke="black" points="1049.11,-1103.65 1056.39,-1108.55 1053.06,-1104.33 1057,-1105 1057,-1105 1057,-1105 1053.06,-1104.33 1057.61,-1101.45 1049.11,-1103.65 1049.11,-1103.65"/>
-<ellipse fill="none" stroke="black" cx="1045.96" cy="-1103.11" rx="3.2" ry="3.2"/>
+<path fill="none" stroke="black" d="M1046.48,-1103.8C1024.34,-1098.16 1024.18,-1073.74 1002,-1055 955.82,-1015.97 955.46,-971 895,-971"/>
+<polygon fill="black" stroke="black" points="1056.66,-1100.94 1055.75,-1108.88 1054.16,-1108.7 1055.07,-1100.75 1056.66,-1100.94"/>
+<polyline fill="none" stroke="black" points="1057,-1105 1053.03,-1104.55 "/>
+<ellipse fill="none" stroke="black" cx="1049.85" cy="-1104.19" rx="3.2" ry="3.2"/>
 </g>
 <!-- public.species -->
 <g id="node9" class="node">

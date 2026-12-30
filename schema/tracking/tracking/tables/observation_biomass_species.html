@@ -3,7 +3,7 @@
     <head>
         <meta charset="utf-8">
         <meta http-equiv="X-UA-Compatible" content="IE=edge">
-        <title>observation_biomass_species - terraware_ec1b9b37_d0f8aaf56ad8.tracking</title>
+        <title>observation_biomass_species - terraware_feef0120_af41bfa30915.tracking</title>
         <!-- Tell the browser to be responsive to screen width -->
         <meta content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" name="viewport">
         <link rel="icon" type="image/png" sizes="16x16" href="../favicon.png">
@@ -46,7 +46,7 @@
                 <nav class="navbar navbar-static-top">
                     <div class="container">
                         <div class="navbar-header">
-                            <a href="../../index.html" class="navbar-brand"><b>terraware_ec1b9b37_d0f8aaf56ad8</b></a><span class="navbar-brand" style="padding-left: 0">.tracking</span>
+                            <a href="../../index.html" class="navbar-brand"><b>terraware_feef0120_af41bfa30915</b></a><span class="navbar-brand" style="padding-left: 0">.tracking</span>
                             <button type="button" class="navbar-toggle collapsed" data-toggle="collapse" data-target="#navbar-collapse"><i class="fa fa-bars"></i></button>
                         </div>
 
@@ -84,7 +84,7 @@
                             </div>
                         </div><!-- /.box-header -->
                         <div class="box-body clearfix">
-                            <p>Herbaceous and tree species data for a biomass observation. Shared by all the monitoring plots in the observation.</p>
+                            <p>Plant species shared by all plots in an observation. A species ID indicates Known, a scientific name indicates Other, and both null indicate the single Unknown species.</p>
                         </div><!-- /.box-body -->
                     </div>
                 </section>
@@ -262,13 +262,13 @@
                                         <table border='0' cellspacing='0' cellpadding='0'>
                                         </table>
                                     </td>
-                                    <td><p>The user-supplied scientific name of the plant&rsquo;s species. Must be provided if ID is null. Null if ID is known.</p></td>
+                                    <td><p>The user-supplied scientific name for a species without a known ID.</p></td>
                                 </tr>
                                 <tr>
                                     <td><span id="is_invasive">is_invasive</span></td>
                                     <td>bool</td>
                                     <td>1</td>
-                                    <td title=''></td>
+                                    <td title='nullable'>√</td>
                                     <td title=''></td>
                                     <td>null</td>
                                     <td>
@@ -279,13 +279,13 @@
                                         <table border='0' cellspacing='0' cellpadding='0'>
                                         </table>
                                     </td>
-                                    <td></td>
+                                    <td><p>Whether the species is invasive. Null if not collected.</p></td>
                                 </tr>
                                 <tr>
                                     <td><span id="is_threatened">is_threatened</span></td>
                                     <td>bool</td>
                                     <td>1</td>
-                                    <td title=''></td>
+                                    <td title='nullable'>√</td>
                                     <td title=''></td>
                                     <td>null</td>
                                     <td>
@@ -296,7 +296,7 @@
                                         <table border='0' cellspacing='0' cellpadding='0'>
                                         </table>
                                     </td>
-                                    <td></td>
+                                    <td><p>Whether the species is threatened. Null if not collected.</p></td>
                                 </tr>
                                 </tbody>
                             </table>
@@ -358,6 +358,12 @@
                                     <td><span title='Ascending'>Asc</span>/<span title='Ascending'>Asc</span></td>
                                     <td>observation_id + species_id</td>
                                 </tr>
+                                <tr>
+                                    <td class='uniqueKey' title='Unique Key'><i class='icon ion-key iconkey'></i> observation_biomass_species_unknown_idx</td>
+                                    <td>Must be unique</td>
+                                    <td><span title='Ascending'>Asc</span></td>
+                                    <td>observation_id</td>
+                                </tr>
                                 </tbody>
                             </table>
                         </div><!-- /.box-body -->
@@ -388,7 +394,7 @@
                                 <tbody>
                                 <tr>
                                     <td>species_identifier</td>
-                                    <td>(((species_id IS NOT NULL) AND (scientific_name IS NULL)) OR ((species_id IS NULL) AND (scientific_name IS NOT NULL)))</td>
+                                    <td>((species_id IS NULL) OR (scientific_name IS NULL))</td>
                                 </tr>
                                 </tbody>
                             </table>
