@@ -71,6 +71,11 @@ to the file level. Then, after a successful build, if we're building on the "mai
 the pipeline-level cache serves as a starting point and we only have to download the dependencies
 that actually changed.
 
+The Gradle home manifest includes the wrapper properties, so a wrapper upgrade gets a new
+file-level cache without invalidating older branches' entries. After Compile, we remove other
+Gradle releases' version-specific caches and wrapper distributions from the build checkout before
+saving. The shared dependency cache stays available across upgrades.
+
 Each promotion step is guarded by an `if_changed` directive so it only runs when the relevant
 manifest files changed. Note that `if_changed` needs the `BUILDKITE_GIT_DIFF_BASE` override set
 in the upload step (see above) to work correctly on main; without it, the diff on a main build

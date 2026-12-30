@@ -15,6 +15,7 @@ common:
       - "build.gradle.kts"
       - "gradle.properties"
       - "settings.gradle.kts"
+      - "gradle/wrapper/gradle-wrapper.properties"
 
   - &cache-gradle-home-args
     <<: *cache-common-args
@@ -104,7 +105,9 @@ steps:
           <<: *cache-corepack-args
           save:
             - file
-    command: ".buildkite/scripts/build.sh"
+    command:
+      - ".buildkite/scripts/build.sh"
+      - ".buildkite/scripts/trim-gradle-home.sh"
 
   - <<: *use-existing-checkout
     label: ":gradle: Run tests"
