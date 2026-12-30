@@ -9,11 +9,13 @@ import com.terraformation.backend.db.tracking.ObservationPlotPosition
 import com.terraformation.backend.db.tracking.ObservationPlotStatus
 import com.terraformation.backend.db.tracking.ObservationState
 import com.terraformation.backend.db.tracking.ObservationType
+import com.terraformation.backend.db.tracking.PlantOrigin
 import com.terraformation.backend.db.tracking.RecordedPlantStatus
 import com.terraformation.backend.db.tracking.RecordedSpeciesCertainty
 import com.terraformation.backend.db.tracking.SoilType
 import com.terraformation.backend.db.tracking.TreeGrowthForm
 import com.terraformation.backend.db.tracking.tables.references.MONITORING_PLOTS
+import com.terraformation.backend.db.tracking.tables.references.RECORDED_TREES
 import com.terraformation.backend.mockUser
 import com.terraformation.backend.point
 import com.terraformation.backend.rectanglePolygon
@@ -32,6 +34,7 @@ import com.terraformation.backend.tracking.model.ObservationStratumStatsModel
 import com.terraformation.backend.tracking.model.ObservationSubstratumStatsModel
 import com.terraformation.backend.tracking.model.ObservedPlotCoordinatesModel
 import com.terraformation.backend.tracking.model.RecordedPlantModel
+import com.terraformation.backend.tracking.model.RecordedSpeciesKey
 import com.terraformation.backend.tracking.model.newRecordedPlant
 import com.terraformation.backend.util.toPlantsPerHectare
 import io.mockk.every
@@ -148,7 +151,16 @@ class ObservationScenarioV2Test : ObservationScenarioTest() {
       insertObservedSubstratumSpeciesTotals(totalLive = 1)
       insertObservedStratumSpeciesTotals(totalLive = 1)
       insertObservedSiteSpeciesTotals(totalLive = 1)
-      insertRecordedPlant(speciesId = inserted.speciesId)
+      insertObservationBiomassSpecies(
+          isInvasive = null,
+          isThreatened = null,
+          speciesId = inserted.speciesId,
+      )
+      insertRecordedTree(
+          gpsCoordinates = point(1),
+          plantOrigin = PlantOrigin.Planted,
+          treeGrowthForm = null,
+      )
 
       val plantResults =
           resultsStoreV2.fetchByOrganizationId(
@@ -175,7 +187,7 @@ class ObservationScenarioV2Test : ObservationScenarioTest() {
               RecordedPlantModel(
                   certainty = RecordedSpeciesCertainty.Known,
                   gpsCoordinates = point(1),
-                  id = inserted.recordedPlantId,
+                  id = inserted.recordedTreeId,
                   speciesId = inserted.speciesId,
                   speciesName = null,
                   status = RecordedPlantStatus.Live,
@@ -661,7 +673,7 @@ class ObservationScenarioV2Test : ObservationScenarioTest() {
       val substratumResults = stratumResults.substrata[0]
       val plotResults = substratumResults.monitoringPlots[0]
 
-      val ids = recordedPlantsDao.findAll().map { it.id!! }.sorted()
+      val ids = dslContext.fetch(RECORDED_TREES).sortedBy { it.treeNumber }.map { it.id!! }
       assertEquals(
           listOf(
               RecordedPlantModel(
@@ -912,6 +924,116 @@ class ObservationScenarioV2Test : ObservationScenarioTest() {
       assertEquals(newSubstratumId, plot.currentSubstratumId, "Current substratum ID")
     }
 
+    @Suppress("DEPRECATION")
+    @Test
+    fun `lists individual plants separately from corrected and merged totals`() {
+      val speciesId = insertSpecies()
+      val totalsOnlySpeciesId = insertSpecies()
+      insertStratum()
+      insertSubstratum()
+      val plotId = insertMonitoringPlot()
+      val observationId = insertObservation()
+      insertObservationRequestedSubstratum()
+      insertObservationPlot(claimedBy = user.userId)
+      val emptyPlotId = insertMonitoringPlot()
+      insertObservationPlot(claimedBy = user.userId)
+
+      val plants =
+          List(10) { index ->
+            newRecordedPlant(
+                certainty = RecordedSpeciesCertainty.Other,
+                gpsCoordinates = point(1),
+                speciesName = "Wild",
+                status = RecordedPlantStatus.Live,
+                treeNumber = index + 1,
+            )
+          }
+      mapOf(plotId to plants, emptyPlotId to emptyList()).forEach { (id, plotPlants) ->
+        observationStore.completePlot(
+            observationId,
+            id,
+            emptySet(),
+            null,
+            Instant.EPOCH,
+            plotPlants,
+        )
+      }
+      observationStore.updateMonitoringSpecies(
+          observationId,
+          plotId,
+          RecordedSpeciesCertainty.Other,
+          null,
+          "Wild",
+      ) {
+        it.copy(totalLive = 8)
+      }
+      observationStore.updateMonitoringSpecies(
+          observationId,
+          plotId,
+          RecordedSpeciesCertainty.Known,
+          totalsOnlySpeciesId,
+          null,
+      ) {
+        it.copy(totalLive = 3)
+      }
+
+      val treeIds = dslContext.fetch(RECORDED_TREES).sortedBy { it.treeNumber }.map { it.id!! }
+
+      fun assertPlantsAndTotals(species: RecordedSpeciesKey, message: String) {
+        observationResultsRecalculator.recalculateAllSites()
+
+        val results = resultsStoreV2.fetchOneById(observationId, ObservationResultsDepth.Plant)
+        val plots = results.strata.single().substrata.single().monitoringPlots
+        val expectedPlants = treeIds.map { treeId ->
+          RecordedPlantModel(
+              certainty = species.certainty,
+              gpsCoordinates = point(1),
+              id = treeId,
+              speciesId = species.id,
+              speciesName = species.name,
+              status = RecordedPlantStatus.Live,
+          )
+        }
+        val expectedTotals = mapOf(species.id to 8, totalsOnlySpeciesId to 3)
+
+        assertEquals(
+            mapOf(plotId to expectedPlants, emptyPlotId to emptyList()),
+            plots.associate { it.monitoringPlotId to it.plants },
+            "Plants $message",
+        )
+        assertEquals(
+            expectedTotals,
+            plots
+                .single { it.monitoringPlotId == plotId }
+                .species
+                .associate { it.speciesId to it.totalLive },
+            "Plot totals $message",
+        )
+        assertEquals(
+            expectedTotals,
+            results.species.associate { it.speciesId to it.totalLive },
+            "Site totals $message",
+        )
+      }
+
+      assertPlantsAndTotals(
+          RecordedSpeciesKey(RecordedSpeciesCertainty.Other, null, "Wild"),
+          "after correction",
+      )
+
+      observationStore.mergeOtherSpeciesForMonitoring(
+          observationId,
+          plantingSiteId,
+          "Wild",
+          speciesId,
+      )
+
+      assertPlantsAndTotals(
+          RecordedSpeciesKey(RecordedSpeciesCertainty.Known, speciesId, null),
+          "after merge",
+      )
+    }
+
     @Test
     fun `returns one entry for an unobserved species with both permanent and temporary t0 densities`() {
       every { user.canReadPlantingSite(any()) } returns true
@@ -1140,7 +1262,22 @@ class ObservationScenarioV2Test : ObservationScenarioTest() {
       insertObservationPlotCondition(condition = ObservableCondition.AnimalDamage)
       val speciesId = insertSpecies()
       insertObservedPlotSpeciesTotals(totalLive = 1)
-      val plantId = insertRecordedPlant(speciesId = speciesId)
+      insertObservationBiomassSpecies(
+          isInvasive = null,
+          isThreatened = null,
+          speciesId = speciesId,
+      )
+      val treeIdsInSubmissionOrder =
+          listOf(2, 1)
+              .map { treeNumber ->
+                insertRecordedTree(
+                    gpsCoordinates = point(1),
+                    plantOrigin = PlantOrigin.Planted,
+                    treeGrowthForm = null,
+                    treeNumber = treeNumber,
+                )
+              }
+              .reversed()
 
       val expected = expectedAdHocResults()
       val expectedPlot =
@@ -1165,17 +1302,16 @@ class ObservationScenarioV2Test : ObservationScenarioTest() {
               totalPlants = 1,
               totalSpecies = 1,
           )
-      val expectedPlants =
-          listOf(
-              RecordedPlantModel(
-                  certainty = RecordedSpeciesCertainty.Known,
-                  gpsCoordinates = point(1),
-                  id = plantId,
-                  speciesId = speciesId,
-                  speciesName = null,
-                  status = RecordedPlantStatus.Live,
-              )
-          )
+      val expectedPlants = treeIdsInSubmissionOrder.map { treeId ->
+        RecordedPlantModel(
+            certainty = RecordedSpeciesCertainty.Known,
+            gpsCoordinates = point(1),
+            id = treeId,
+            speciesId = speciesId,
+            speciesName = null,
+            status = RecordedPlantStatus.Live,
+        )
+      }
 
       ObservationResultsDepth.entries.forEach { depth ->
         assertEquals(
@@ -1406,27 +1542,37 @@ class ObservationScenarioV2Test : ObservationScenarioTest() {
                           treesPerHectare = BigDecimal("4.4"),
                       ),
               )
-              .copy(
-                  observationType = observationType,
-              )
+              .let { results ->
+                results.copy(
+                    adHocPlot = results.adHocPlot!!.copy(plants = emptyList()),
+                    observationType = observationType,
+                )
+              }
+      val depth = ObservationResultsDepth.Plant
 
       mapOf(
-              "Observation by ID" to resultsStoreV2.fetchOneById(observationId),
+              "Observation by ID" to resultsStoreV2.fetchOneById(observationId, depth),
               "Site observations" to
-                  resultsStoreV2.fetchByPlantingSiteId(plantingSiteId, isAdHoc = isAdHoc).single(),
+                  resultsStoreV2
+                      .fetchByPlantingSiteId(plantingSiteId, depth, isAdHoc = isAdHoc)
+                      .single(),
               "Organization observations" to
-                  resultsStoreV2.fetchByOrganizationId(organizationId, isAdHoc = isAdHoc).single(),
+                  resultsStoreV2
+                      .fetchByOrganizationId(organizationId, depth, isAdHoc = isAdHoc)
+                      .single(),
           )
           .forEach { (description, actual) ->
             assertEquals(observationType, actual.observationType, "$description type")
             if (isAdHoc) {
               assertEquals(expected, actual, description)
             } else {
+              val plot = actual.strata.single().substrata.single().monitoringPlots.single()
               assertEquals(
                   expected.adHocPlot!!.biomassDetails,
-                  actual.strata.single().substrata.single().monitoringPlots.single().biomassDetails,
+                  plot.biomassDetails,
                   "$description biomass details",
               )
+              assertEquals(emptyList<RecordedPlantModel>(), plot.plants, "$description plants")
             }
           }
     }

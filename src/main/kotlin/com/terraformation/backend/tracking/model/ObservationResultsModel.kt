@@ -14,9 +14,9 @@ import com.terraformation.backend.db.tracking.ObservationType
 import com.terraformation.backend.db.tracking.ObservedPlotCoordinatesId
 import com.terraformation.backend.db.tracking.PlantingSiteHistoryId
 import com.terraformation.backend.db.tracking.PlantingSiteId
-import com.terraformation.backend.db.tracking.RecordedPlantId
 import com.terraformation.backend.db.tracking.RecordedPlantStatus
 import com.terraformation.backend.db.tracking.RecordedSpeciesCertainty
+import com.terraformation.backend.db.tracking.RecordedTreeId
 import com.terraformation.backend.db.tracking.StratumId
 import com.terraformation.backend.db.tracking.SubstratumId
 import java.math.BigDecimal
@@ -323,7 +323,7 @@ data class ObservationResultsModel(
 data class RecordedPlantModel(
     val certainty: RecordedSpeciesCertainty,
     val gpsCoordinates: Point,
-    val id: RecordedPlantId?,
+    val id: RecordedTreeId?,
     val speciesId: SpeciesId?,
     val speciesName: String?,
     val status: RecordedPlantStatus,
