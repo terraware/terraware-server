@@ -142,9 +142,8 @@ steps:
       TEST_S3_BUCKET_NAME: "terraformation-buildkite-test"
 
   - <<: *use-existing-checkout
-    label: ":gradle: Compare OpenAPI schema to staging"
+    label: ":openapi: Compare OpenAPI schema to staging"
     key: "compare-openapi"
-    if: "build.branch == 'main' || build.tag != null"
     depends_on:
       - step: "run-tests"
       - step: "external-tests"
@@ -202,6 +201,7 @@ steps:
     key: "record-passed-tree"
     depends_on:
       - "run-tests"
+      - "compare-openapi"
       - "check-scripts"
       - step: "external-tests"
         allow_failure: true
