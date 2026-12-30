@@ -32,4 +32,9 @@ rm -rf "$PER_BUILD_CHECKOUT_PATH"
 cp -a "$BUILDKITE_BUILD_CHECKOUT_PATH" "$PER_BUILD_CHECKOUT_PATH"
 touch "$PER_BUILD_CHECKOUT_PATH"
 
+# Cache restore runs before install-deps.sh, on the same instance as this upload.
+if command -v zstd >/dev/null; then
+    export CACHE_COMPRESSION=zstd
+fi
+
 buildkite-agent pipeline upload "$pipeline_file"

@@ -3,7 +3,7 @@
 common:
   - &cache-common-args
     backend: s3
-    compression: tgz
+    compression: "${CACHE_COMPRESSION:-tgz}"
     restore: pipeline
 
   - _: &cache-gradle-home-manifest
