@@ -277,7 +277,110 @@ tasks {
   }
 }
 
-sourceSets.test { java.srcDir("build/generated-test/kotlin") }
+// Keep the API layer off the core compiler classpath. Both outputs ship in the same jar.
+val backend = "com/terraformation/backend"
+val endpoints =
+    org.gradle.api.tasks.util.PatternSet().apply {
+      include("$backend/admin/**/*.kt", "$backend/*/api/**/*.kt")
+      exclude(
+          "$backend/eventlog/api/**",
+          "$backend/file/api/MediaKind.kt",
+          "$backend/customer/api/UserSecurityController.kt",
+      )
+    }
+val coreClasses =
+    files(tasks.named<KotlinCompile>("compileKotlin").flatMap { it.destinationDirectory })
+val web =
+    sourceSets.create("web") {
+      compileClasspath = configurations.compileClasspath.get() + coreClasses
+    }
+
+kotlin.sourceSets.getByName("web").kotlin.apply {
+  srcDir("src/main/kotlin")
+  include(endpoints.asSpec)
+}
+
+kotlin.sourceSets.getByName("main").kotlin.apply {
+  val spec = endpoints.asSpec
+  exclude { !it.isDirectory && spec.isSatisfiedBy(it) }
+}
+
+val webClasses =
+    tasks
+        .named<KotlinCompile>("compileWebKotlin") {
+          friendPaths.from(coreClasses)
+        }
+        .flatMap { it.destinationDirectory }
+
+sourceSets.main.get().output.dir(webClasses)
+
+tasks.classes { dependsOn(web.classesTaskName) }
+
+// Compile fixtures alongside the controllers, then compile domain tests concurrently.
+// Keep one JUnit task, classpath and test selection policy for all groups.
+val fixtures =
+    listOf(
+        "$backend/*.kt",
+        "$backend/db/*.kt",
+        "$backend/api/ControllerIntegrationTest.kt",
+        "$backend/util/*.kt",
+        "$backend/auth/InMemoryKeycloakAdminClient.kt",
+        "$backend/file/InMemoryFileStore.kt",
+        "$backend/tracking/model/PlantingSiteBuilder.kt",
+        "$backend/seedbank/db/AccessionImporterTest.kt",
+        "$backend/species/db/GbifImporterTest.kt",
+        "org/**/*.kt",
+    )
+
+fun testGroup(name: String, patterns: List<String>, friends: FileCollection): FileCollection {
+  val group =
+      sourceSets.create(name) {
+        compileClasspath = configurations.testCompileClasspath.get() + friends
+      }
+  kotlin.sourceSets.getByName(name).kotlin.apply {
+    srcDir("src/test/kotlin")
+    include(patterns)
+    if (name != "fixtures") exclude(fixtures)
+  }
+  kotlin.sourceSets.getByName("test").kotlin.exclude(patterns)
+  val classes =
+      tasks
+          .named<KotlinCompile>(group.getCompileTaskName("kotlin")) {
+            friendPaths.from(friends)
+          }
+          .flatMap { it.destinationDirectory }
+  sourceSets.test.get().output.dir(classes)
+  tasks.testClasses { dependsOn(group.classesTaskName) }
+  tasks.test { testClassesDirs += files(classes) }
+  return files(classes)
+}
+
+val fixtureClasses = testGroup("fixtures", fixtures, coreClasses)
+
+sourceSets.getByName("fixtures").java.srcDir("build/generated-test/kotlin")
+
+tasks.named("compileFixturesKotlin") { dependsOn(generatePostgresDockerConfig) }
+
+val testFriends = coreClasses + files(webClasses) + fixtureClasses
+
+testGroup("fieldTests", listOf("$backend/tracking/**", "$backend/nursery/**"), testFriends)
+
+testGroup(
+    "projectTests",
+    listOf(
+        "$backend/customer/**",
+        "$backend/accelerator/**",
+        "$backend/seedbank/**",
+        "$backend/eventlog/db/EventUpgradeUtilsTest.kt",
+    ),
+    testFriends,
+)
+
+sourceSets.test.get().compileClasspath += fixtureClasses
+
+tasks.named<KotlinCompile>("compileTestKotlin") {
+  friendPaths.from(fixtureClasses, webClasses)
+}
 
 java {
   toolchain { languageVersion = JavaLanguageVersion.of(27) }
@@ -298,10 +401,6 @@ tasks.withType<KotlinCompile> {
 
     // No need to generate code that's binary-compatible with earlier Kotlin versions
     jvmDefault = JvmDefaultMode.NO_COMPATIBILITY
-  }
-
-  if (name == "compileTestKotlin") {
-    dependsOn(generatePostgresDockerConfig)
   }
 }
 
