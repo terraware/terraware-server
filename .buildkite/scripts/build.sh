@@ -21,7 +21,8 @@ echo "--- :gradle: Check code style"
 echo "--- :gradle: Compile main"
 ./gradlew classes
 
-echo "--- :gradle: Compile tests"
+echo "--- :gradle: Compile tests and assemble"
 ./gradlew \
     testClasses \
+    assemble \
     writeApiDocsClasspath

@@ -20,7 +20,11 @@ cleanup_builder() {
 
 echo "--- :gradle: Extract Docker image layers"
 
-make -C docker prepare
+if [[ "$IS_CD" == false && -z "${BUILDKITE_TAG:-}" ]]; then
+    make -C docker extract
+else
+    make -C docker prepare
+fi
 
 echo "~~~ :docker: Install QEMU"
 
@@ -41,12 +45,13 @@ if [[ "$IS_CD" == true ]]; then
 
     docker_image="${TERRAWARE_SERVER_DOCKER_IMAGE:-terraware/terraware-server}"
     docker_tags="-t ${docker_image}:$COMMIT_SHA -t ${docker_image}:${TIER}"
-    push_option="--push"
+    options=(--push --cache-from "type=local,src=${BUILDKITE_BUILD_CHECKOUT_PATH}/.buildx-cache"
+             --cache-to "type=local,mode=max,dest=${BUILDKITE_BUILD_CHECKOUT_PATH}/.buildx-cache-new")
 else
     echo "--- :docker: Build Docker image"
 
     docker_tags="-t test"
-    push_option=
+    options=()
 fi
 
 cd build/docker
@@ -54,13 +59,15 @@ cd build/docker
 # shellcheck disable=SC2086
 docker buildx build \
         --builder="$builder_name" \
-        --cache-from type=local,src="${BUILDKITE_BUILD_CHECKOUT_PATH}/.buildx-cache" \
-        --cache-to type=local,mode=max,dest="${BUILDKITE_BUILD_CHECKOUT_PATH}/.buildx-cache-new" \
         --platform linux/amd64,linux/arm64 \
         --progress quiet \
-        $push_option \
+        "${options[@]}" \
         $docker_tags \
         .
+
+if [[ "$IS_CD" == false ]]; then
+    exit 0
+fi
 
 echo "~~~ :docker: Use build cache from this build for subsequent builds"
 
