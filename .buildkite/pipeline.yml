@@ -112,7 +112,7 @@ steps:
       - ".buildkite/scripts/trim-gradle-home.sh"
 
   - <<: *use-existing-checkout
-    label: ":gradle: Run tests"
+    label: ":gradle: Run tests and verify build"
     key: "run-tests"
     depends_on: "build"
     plugins:
@@ -121,7 +121,7 @@ steps:
           # junit-annotate plugin.
           upload: "build/test-results/**/*.xml"
           s3-upload-acl: "private"
-    command: ".buildkite/scripts/test.sh"
+    command: ".buildkite/scripts/verify.sh"
 
   - <<: *use-existing-checkout
     label: ":junit: Run external service integration tests"
@@ -144,6 +144,7 @@ steps:
   - <<: *use-existing-checkout
     label: ":gradle: Compare OpenAPI schema to staging"
     key: "compare-openapi"
+    if: "build.branch == 'main' || build.tag != null"
     depends_on:
       - step: "run-tests"
       - step: "external-tests"
@@ -153,7 +154,9 @@ steps:
   - <<: *use-existing-checkout
     label: ":python: Check scripts"
     key: "check-scripts"
-    depends_on: "compare-openapi"
+    depends_on:
+      - "run-tests"
+      - "compare-openapi"
     if_changed: "scripts/**"
     plugins:
       - cache#v1.12.0:
@@ -180,6 +183,9 @@ steps:
     label: ":docker: Build and push Docker image"
     key: "docker"
     depends_on:
+      - step: "run-tests"
+      - step: "external-tests"
+        allow_failure: true
       - step: "junit-annotate"
       - step: "compare-openapi"
       - step: "check-scripts"

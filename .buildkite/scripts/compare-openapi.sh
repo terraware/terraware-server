@@ -4,7 +4,7 @@ set -euo pipefail
 .buildkite/scripts/install-deps.sh --java --yq --libatomic
 
 echo "--- :openapi: Generate OpenAPI docs to test that server can start up"
-./gradlew generateOpenApiDocs
+.buildkite/scripts/generate-openapi.sh
 
 echo "--- :openapi: Diff OpenAPI docs against staging"
 if curl -f -s https://staging.terraware.io/v3/api-docs.yaml > staging.yaml; then

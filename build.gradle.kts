@@ -335,6 +335,17 @@ spotless {
   }
 }
 
+val apiDocsClasspath =
+    sourceSets.main.get().runtimeClasspath.filter { "spring-boot-devtools" !in it.name }
+
+// Let CI start the docs server alongside tests without concurrent Gradle invocations.
+tasks.register("writeApiDocsClasspath") {
+  val classpath = apiDocsClasspath
+  val destination = layout.buildDirectory.file("apidoc-classpath")
+  inputs.files(classpath)
+  doLast { destination.get().asFile.writeText(classpath.asPath) }
+}
+
 openApi {
   // Run the server on a port that's unlikely to already be in use.
   val listenPort = 32109
@@ -347,9 +358,7 @@ openApi {
     jvmArgs.add("-Dserver.port=$listenPort")
 
     // Spring Boot Devtools aren't useful for a one-shot server run, and they add log output.
-    classpath.setFrom(
-        sourceSets.main.get().runtimeClasspath.filter { "spring-boot-devtools" !in it.name }
-    )
+    classpath.setFrom(apiDocsClasspath)
   }
 
   apiDocsUrl = "http://localhost:$listenPort/v3/api-docs.yaml"
