@@ -9,9 +9,7 @@ import org.apache.tools.ant.filters.FixCrLfFilter
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmDefaultMode
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-import org.jetbrains.kotlin.gradle.internal.KaptGenerateStubsTask
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
-import org.jooq.meta.jaxb.Strategy
 import org.springframework.boot.gradle.tasks.bundling.BootJar
 
 plugins {
@@ -24,7 +22,6 @@ plugins {
   // Uncomment the kapt line in the dependencies block if you enable this.
   // kotlin("kapt")
 
-  id("dev.monosoul.jooq-docker") version "9.0.14"
   id("com.diffplug.spotless") version "8.12.0"
   id("org.springframework.boot") version "4.2.1"
   id("io.spring.dependency-management") version "1.1.7"
@@ -34,21 +31,9 @@ plugins {
   id("org.springdoc.openapi-gradle-plugin") version "2.1.0"
 
   id("com.github.jk1.dependency-license-report") version "3.1.6"
-
-  id("terraware-jooq")
 }
 
 buildscript {
-  // Force the jOOQ codegen plugin to use the same jOOQ version we use in the application code.
-  val jooqVersion = providers.gradleProperty("jooqVersion").get()
-  configurations.classpath {
-    resolutionStrategy {
-      setForcedModules(
-          "org.jooq:jooq-codegen:$jooqVersion",
-      )
-    }
-  }
-
   // The MJML -> HTML translator for email messages is a Node.js utility. This plugin is a
   // dependency of buildSrc, but we need it here as well so we can configure it.
   apply(plugin = "com.github.node-gradle.node")
@@ -83,7 +68,7 @@ dependencies {
   val postgresJdbcVersion = providers.gradleProperty("postgresJdbcVersion").get()
   val springDocVersion = providers.gradleProperty("springDocVersion").get()
 
-  jooqCodegen("org.postgresql:postgresql:$postgresJdbcVersion")
+  implementation(project(":schema"))
 
   implementation("org.springframework.boot:spring-boot-starter-actuator")
   implementation("org.springframework.boot:spring-boot-starter-flyway")
@@ -177,7 +162,9 @@ tasks.register("downloadDependencies") {
   fun ConfigurationContainer.resolvableFiles() = filter {
     it.isCanBeResolved && !it.name.contains("Metadata")
   }
-      .map { it.incoming.files }
+      .map { config ->
+        config.incoming.artifactView { componentFilter { it !is ProjectComponentIdentifier } }.files
+      }
 
   val dependencyFiles =
       files(configurations.resolvableFiles(), buildscript.configurations.resolvableFiles())
@@ -288,56 +275,6 @@ tasks {
         }
     )
   }
-
-  generateJooqClasses {
-    basePackageName = "com.terraformation.backend.db"
-    schemas =
-        listOf("public", "docprod", "accelerator", "nursery", "seedbank", "tracking", "funder")
-    outputSchemaToDefault.add("public")
-
-    usingJavaConfig {
-      val generator = com.terraformation.backend.jooq.TerrawareGenerator()
-      val pluralStrategy = com.terraformation.backend.jooq.PluralPojoStrategy()
-
-      name = generator.javaClass.name
-      strategy = Strategy().withName(pluralStrategy.javaClass.name)
-      database.apply {
-        withName("org.jooq.meta.postgres.PostgresDatabase")
-        withIncludes(".*")
-        withExcludes(generator.excludes())
-        withForcedTypes(generator.forcedTypes(basePackageName.get()))
-        withEmbeddables(generator.embeddables())
-        // Fix compiler warnings for PostGIS functions; see https://github.com/jOOQ/jOOQ/issues/8587
-        withTableValuedFunctionsAsTables(false)
-      }
-
-      generate.apply {
-        isDaos = true
-        isEmbeddables = true
-        isJavaTimeTypes = true
-        isKotlinSetterJvmNameAnnotationsOnIsPrefix = false
-        isPojos = true
-        isPojosAsKotlinDataClasses = true
-        isRecords = true
-        isRoutines = false
-        isSpringAnnotations = true
-      }
-    }
-
-    flywayProperties.put("flyway.placeholders.jsonColumnType", "JSONB")
-    flywayProperties.put("flyway.placeholders.uuidColumnType", "UUID")
-  }
-}
-
-jooq {
-  withContainer {
-    image {
-      val postgresDockerRepository = providers.gradleProperty("postgresDockerRepository").get()
-      val postgresDockerTag = providers.gradleProperty("postgresDockerTag").get()
-
-      name = "$postgresDockerRepository:$postgresDockerTag"
-    }
-  }
 }
 
 sourceSets.test { java.srcDir("build/generated-test/kotlin") }
@@ -361,18 +298,12 @@ tasks.withType<KotlinCompile> {
 
     // No need to generate code that's binary-compatible with earlier Kotlin versions
     jvmDefault = JvmDefaultMode.NO_COMPATIBILITY
-
-    // jOOQ generated code has redundant modifiers
-    freeCompilerArgs.add("-Xwarning-level=REDUNDANT_MODALITY_MODIFIER:disabled")
-    freeCompilerArgs.add("-Xwarning-level=REDUNDANT_VISIBILITY_MODIFIER:disabled")
   }
 
   if (name == "compileTestKotlin") {
     dependsOn(generatePostgresDockerConfig)
   }
 }
-
-tasks.withType<KaptGenerateStubsTask> { dependsOn(tasks.generateJooqClasses) }
 
 tasks.getByName<BootJar>("bootJar") {
   // Don't package local development settings in the distribution.
@@ -383,11 +314,11 @@ spotless {
   val ktfmtVersion = providers.gradleProperty("ktfmtVersion").get()
   kotlin {
     ktfmt(ktfmtVersion)
-    target("src/**/*.kt", "buildSrc/**/*.kt", "jooq/**/*.kt")
+    target("src/**/*.kt", "buildSrc/**/*.kt", "jooq/**/*.kt", "schema/src/**/*.kt")
   }
   kotlinGradle {
     ktfmt(ktfmtVersion)
-    target("*.gradle.kts", "buildSrc/*.gradle.kts", "jooq/*.gradle.kts")
+    target("*.gradle.kts", "buildSrc/*.gradle.kts", "jooq/*.gradle.kts", "schema/*.gradle.kts")
   }
   flexmark {
     target("*.md", "buildSrc/*.md", "docs/*.md", "src/**/*.md")

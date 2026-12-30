@@ -13,12 +13,6 @@ object Locales {
   val SPANISH: Locale = Locale.forLanguageTag("es")
 }
 
-/**
- * Returns the currently-active locale. This currently uses Spring's locale context, which gets
- * populated with the current locale based on the Accept-Language header of the incoming request.
- */
-fun currentLocale(): Locale = LocaleContextHolder.getLocale()
-
 /** Runs some code with the current locale set to a particular value. */
 fun <T> Locale.use(func: () -> T): T {
   val oldLocale = LocaleContextHolder.getLocale()

@@ -727,7 +727,7 @@ abstract class DatabaseBackedTest {
   val inserted = InsertedDatabaseIds()
 
   /** Clock that's used to generate timestamps in the various insert methods. */
-  open val clock = TestClock()
+  val clock = TestClock()
 
   @Autowired
   fun registerApplicationContext(context: ApplicationContext) {
