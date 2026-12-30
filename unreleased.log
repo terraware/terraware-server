@@ -1,3 +1,6 @@
+890a2ceaf8b Run compile prerequisites in one Gradle invocation (#5709)
+f2d4017b7f4 Build PR Docker images alongside tests and OpenAPI checks (#5707)
+2d162dec600 Generate OpenAPI docs alongside PR tests in Buildkite (#5706)
 1e7a57e69f6 Use zstd for Buildkite cache archives when available (#5705)
 c5c4bec02fc Compile generated jOOQ code in a separate Gradle library (#5700)
 2c6fdd4dd35 Use S3 cache bucket for build artifacts in CI (#5699)
