@@ -1,0 +1,43 @@
+common:
+  - &checkout
+    checkout:
+      skip: true
+    env:
+      BUILDKITE_BUILD_CHECKOUT_PATH: "${PER_BUILD_CHECKOUT_PATH?}"
+      YARN_ENABLE_GLOBAL_CACHE: "false"
+    agents:
+      "aws:instance-id": "$BUILDKITE_AGENT_META_DATA_AWS_INSTANCE_ID"
+  - &restore
+    backend: s3
+    compression: tgz
+    restore: pipeline
+
+steps:
+  - <<: *checkout
+    key: build
+    label: "Compile and measure Gradle restore (no cache saves)"
+    plugins:
+      - cache#v1.12.0:
+          <<: *restore
+          path: ".gradle-home"
+          manifest: ["build.gradle.kts", "gradle.properties", "settings.gradle.kts"]
+      - cache#v1.12.0:
+          <<: *restore
+          path: ".yarn/cache"
+          manifest: ["yarn.lock"]
+      - cache#v1.12.0:
+          <<: *restore
+          path: ".yarn/corepack"
+          manifest: ["package.json"]
+    command: |
+      mkdir restored
+      mv .gradle-home restored/
+      .buildkite/scripts/build.sh
+      ./gradlew --stop
+      python3 -u .buildkite/scripts/restore-probe.py
+
+  - <<: *checkout
+    label: "Clean up build checkout"
+    depends_on: build
+    allow_dependency_failure: true
+    command: ".buildkite/scripts/remove-checkout.sh"

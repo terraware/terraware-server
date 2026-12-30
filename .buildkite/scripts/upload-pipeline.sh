@@ -18,6 +18,9 @@ else
 fi
 
 pipeline_file="${UPLOAD_PIPELINE_FILE:-.buildkite/pipeline.yml}"
+if [[ "$BUILDKITE_BRANCH" == "devin/1798590335-gradle-restore-probe" ]]; then
+    pipeline_file=".buildkite/restore-probe.yml"
+fi
 
 echo "--- :buildkite: Using pipeline file $pipeline_file"
 
