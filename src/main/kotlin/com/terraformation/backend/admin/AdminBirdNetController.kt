@@ -21,6 +21,8 @@ import org.jooq.Record
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.core.io.InputStreamResource
 import org.springframework.http.ContentDisposition
+import org.springframework.http.HttpHeaders
+import org.springframework.http.HttpRange
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
@@ -29,6 +31,7 @@ import org.springframework.ui.Model
 import org.springframework.validation.annotation.Validated
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.ResponseBody
 import org.springframework.web.server.ResponseStatusException
@@ -96,6 +99,55 @@ class AdminBirdNetController(
     }
   }
 
+  @GetMapping("/birdnet/{fileId}/audio")
+  @ResponseBody
+  fun readBirdNetAudio(
+      @PathVariable fileId: FileId,
+      @RequestHeader(HttpHeaders.RANGE, required = false) range: String?,
+  ): ResponseEntity<InputStreamResource> {
+    val url =
+        fetchResult(fileId).takeIf { it.hasAudio }?.audioStorageUrl
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+
+    try {
+      if (range != null) {
+        val total = fileStore.size(url)
+        val ranges =
+            try {
+              HttpRange.parseRanges(range)
+            } catch (_: IllegalArgumentException) {
+              emptyList()
+            }
+        val satisfiable = ranges.firstOrNull {
+          val start = it.getRangeStart(total)
+          start < total && start <= it.getRangeEnd(total)
+        }
+        if (satisfiable == null) {
+          return ResponseEntity.status(HttpStatus.REQUESTED_RANGE_NOT_SATISFIABLE)
+              .header(HttpHeaders.ACCEPT_RANGES, "bytes")
+              .header(HttpHeaders.CONTENT_RANGE, "bytes */$total")
+              .build()
+        }
+        val start = satisfiable.getRangeStart(total)
+        val end = satisfiable.getRangeEnd(total)
+        val stream = fileStore.readRange(url, start, end)
+        return ResponseEntity.status(HttpStatus.PARTIAL_CONTENT)
+            .header(HttpHeaders.ACCEPT_RANGES, "bytes")
+            .header(HttpHeaders.CONTENT_RANGE, "bytes $start-$end/$total")
+            .contentType(birdNetAudioType)
+            .contentLength(stream.size)
+            .body(InputStreamResource(stream))
+      }
+
+      return fileStore.read(url).toResponseEntity {
+        set(HttpHeaders.ACCEPT_RANGES, "bytes")
+        contentType = birdNetAudioType
+      }
+    } catch (_: NoSuchFileException) {
+      throw ResponseStatusException(HttpStatus.NOT_FOUND)
+    }
+  }
+
   private fun fetchResult(fileId: FileId): AdminBirdNetResultRow =
       selectResults().where(BIRDNET_RESULTS.FILE_ID.eq(fileId)).fetchOne(::toResultRow)
           ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
@@ -104,6 +156,7 @@ class AdminBirdNetController(
       dslContext
           .select(
               BIRDNET_RESULTS.ASSET_STATUS_ID,
+              BIRDNET_RESULTS.AUDIO_STORAGE_URL,
               BIRDNET_RESULTS.COMPLETED_TIME,
               BIRDNET_RESULTS.CREATED_TIME,
               BIRDNET_RESULTS.ERROR_MESSAGE,
@@ -124,6 +177,7 @@ class AdminBirdNetController(
   private fun toResultRow(record: Record): AdminBirdNetResultRow {
     val status = record[BIRDNET_RESULTS.ASSET_STATUS_ID]!!
     return AdminBirdNetResultRow(
+        audioStorageUrl = record[BIRDNET_RESULTS.AUDIO_STORAGE_URL],
         completedTime = record[BIRDNET_RESULTS.COMPLETED_TIME],
         createdTime = record[BIRDNET_RESULTS.CREATED_TIME]!!,
         errorMessage =
@@ -136,9 +190,14 @@ class AdminBirdNetController(
         status = status,
     )
   }
+
+  companion object {
+    private val birdNetAudioType = MediaType.parseMediaType("audio/wav")
+  }
 }
 
 private data class AdminBirdNetResultRow(
+    val audioStorageUrl: URI?,
     val completedTime: Instant?,
     val createdTime: Instant,
     val errorMessage: String?,
@@ -151,6 +210,9 @@ private data class AdminBirdNetResultRow(
 ) {
   val canDownload: Boolean
     get() = status == AssetStatus.Ready && resultsStorageUrl != null
+
+  val hasAudio: Boolean
+    get() = status == AssetStatus.Ready && audioStorageUrl != null
 }
 
 internal data class BirdNetDetections(

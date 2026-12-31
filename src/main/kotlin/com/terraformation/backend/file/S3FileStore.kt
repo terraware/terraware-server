@@ -62,7 +62,16 @@ class S3FileStore(config: TerrawareServerConfig, private val pathGenerator: Path
   }
 
   override fun read(url: URI): SizedInputStream {
-    val request = GetObjectRequest.builder().bucket(bucketName).key(toS3Key(url)).build()
+    return read(url, null)
+  }
+
+  override fun readRange(url: URI, start: Long, endInclusive: Long): SizedInputStream {
+    return read(url, "bytes=$start-$endInclusive")
+  }
+
+  private fun read(url: URI, range: String?): SizedInputStream {
+    val request =
+        GetObjectRequest.builder().bucket(bucketName).key(toS3Key(url)).range(range).build()
 
     return mapExceptions(url) {
       val responseInputStream = s3Client.getObject(request)
