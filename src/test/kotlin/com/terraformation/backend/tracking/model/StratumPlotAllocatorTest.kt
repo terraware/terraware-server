@@ -540,7 +540,12 @@ class StratumPlotAllocatorTest : BaseStratumModelTest() {
   fun `site placeable plot helpers compute per-stratum counts and return empty without a map`() {
     val smallSite =
         existingSite(width = 60, height = 60) {
-          stratum(plantNumPermanent = 2, plantNumTemporary = 1) {
+          stratum(
+              baselineNumTemporary = 2,
+              biomassNumTemporary = 0,
+              plantNumPermanent = 2,
+              plantNumTemporary = 1,
+          ) {
             substratum {
               plot(x = 0, y = 0, permanentIndex = 1)
               plot(x = 30, y = 0, permanentIndex = 2)
@@ -575,11 +580,11 @@ class StratumPlotAllocatorTest : BaseStratumModelTest() {
                 mapOf(
                     ObservationType.Monitoring to PlaceablePlotCounts(2, 1),
                     ObservationType.BiomassMeasurements to PlaceablePlotCounts(2, 1),
-                    ObservationType.BaselineSurvey to PlaceablePlotCounts(0, 2),
+                    ObservationType.BaselineSurvey to PlaceablePlotCounts(0, 3),
                 )
         ),
         StratumPlotAllocator.countPlaceablePlots(smallSite),
-        "Site placeable counts cover every observation type",
+        "Site placeable counts derive every observation type from Monitoring",
     )
     assertEquals(
         mapOf(
@@ -593,17 +598,17 @@ class StratumPlotAllocatorTest : BaseStratumModelTest() {
                     ObservationType.BiomassMeasurements to
                         PreviewPlaceablePlotCounts(
                             current = PlaceablePlotCounts(2, 1),
-                            proposed = PlaceablePlotCounts(2, 0),
+                            proposed = PlaceablePlotCounts(3, 1),
                         ),
                     ObservationType.BaselineSurvey to
                         PreviewPlaceablePlotCounts(
-                            current = PlaceablePlotCounts(0, 2),
-                            proposed = PlaceablePlotCounts(0, 0),
+                            current = PlaceablePlotCounts(0, 3),
+                            proposed = PlaceablePlotCounts(0, 4),
                         ),
                 )
         ),
         StratumPlotAllocator.countPlaceablePlotsForPreview(smallSite, proposed),
-        "Preview uses custom variance for Custom placement and recomputes other types",
+        "Preview uses custom variance for Custom Monitoring placement and derives other types",
     )
     assertEquals(
         PreviewPlaceablePlotCounts(
