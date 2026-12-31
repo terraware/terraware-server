@@ -2071,7 +2071,8 @@ class NotificationService(
   ) {
     if (!parentFetcher.hasAcceleratorOrApplicationProjects(organization.id)) {
       log.info(
-          "Organization ${organization.id} has no accelerator or application projects, so not sending TF contact notification"
+          "Organization ${organization.id} has no accelerator or application projects, so " +
+              "not sending TF contact notification"
       )
       return
     }

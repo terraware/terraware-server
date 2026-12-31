@@ -21,7 +21,7 @@ class SpeciesCsvValidator(
     messages: Messages,
 ) : CsvValidator(uploadId, messages) {
   companion object {
-    val MULTIPLE_VALUE_DELIMITER = Regex("\\s*[\\r\\n]+\\s*")
+    val MULTIPLE_VALUE_DELIMITER = Regex("""\s*[\r\n]+\s*""")
   }
 
   private val validBooleans = messages.csvBooleanValues(true) + messages.csvBooleanValues(false)

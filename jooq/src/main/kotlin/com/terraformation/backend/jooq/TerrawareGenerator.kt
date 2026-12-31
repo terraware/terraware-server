@@ -236,7 +236,7 @@ class TerrawareGenerator : KotlinGenerator() {
         mutableListOf(
             ForcedType()
                 .withName("INSTANT")
-                .withIncludeTypes("(?i:TIMESTAMP\\ WITH\\ TIME\\ ZONE)"),
+                .withIncludeTypes("""(?i:TIMESTAMP\ WITH\ TIME\ ZONE)"""),
             ForcedType()
                 .withBinding("com.terraformation.backend.db.GeometryBinding")
                 .withIncludeTypes("GEOMETRY")

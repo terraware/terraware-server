@@ -478,7 +478,8 @@ class ManifestImporterTest : DatabaseTest(), RunsAsUser {
 
       assertEquals(
           listOf(
-              "Message: No two children of the same parent can have the same name, Field: Name, Value: Introduction, Position: 5"
+              "Message: No two children of the same parent can have the same name, Field: " +
+                  "Name, Value: Introduction, Position: 5"
           ),
           importResult.errors,
           "Import section variables - validate sibling names",
@@ -518,7 +519,8 @@ class ManifestImporterTest : DatabaseTest(), RunsAsUser {
       assertEquals(
           listOf(
               "Message: Parent for variable does not exist, Field: Parent, Value: Project Details, Position: 2",
-              "Message: Parent for variable does not exist, Field: Parent, Value: Summary Description of the Project, Position: 3",
+              "Message: Parent for variable does not exist, Field: Parent, Value: Summary " +
+                  "Description of the Project, Position: 3",
           ),
           importResult.errors,
           "parents do not exist",
@@ -533,7 +535,8 @@ class ManifestImporterTest : DatabaseTest(), RunsAsUser {
 
       assertEquals(
           listOf(
-              "Message: The same variable is recommended more than once, Field: Recommended Variables, Value: Duplicate, Position: 2"
+              "Message: The same variable is recommended more than once, Field: Recommended " +
+                  "Variables, Value: Duplicate, Position: 2"
           ),
           importResult.errors,
       )

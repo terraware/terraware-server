@@ -202,8 +202,8 @@ class FileServiceTest : DatabaseTest(), RunsAsUser {
               category = "category",
               data = data.inputStream(),
               newFileMetadata = metadata.copy(size = size),
-              populateMetadata = { it: NewFileMetadata ->
-                it.copy(capturedLocalTime = capturedTime, geolocation = geolocation)
+              populateMetadata = { fileMetadata: NewFileMetadata ->
+                fileMetadata.copy(capturedLocalTime = capturedTime, geolocation = geolocation)
               },
               insertChildRows = {},
           )

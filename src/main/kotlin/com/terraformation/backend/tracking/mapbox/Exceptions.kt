@@ -4,7 +4,7 @@ import io.ktor.http.HttpStatusCode
 
 abstract class MapboxException(message: String) : RuntimeException(message)
 
-class MapboxNotConfiguredException() :
+class MapboxNotConfiguredException :
     MapboxException("Server is not configured to make requests to Mapbox")
 
 class MapboxRequestFailedException(message: String) : MapboxException(message) {

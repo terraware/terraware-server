@@ -36,7 +36,7 @@ class WeightField(
     override val localize: Boolean = true,
     override val exportable: Boolean = true,
 ) : SearchField {
-  private val formatRegex = Regex("(\\d|\\d.*\\d)\\s*(\\D*)")
+  private val formatRegex = Regex("""(\d|\d.*\d)\s*(\D*)""")
   private val numberFormats = ConcurrentHashMap<Locale, NumberFormat>()
 
   private val quantityField: Field<BigDecimal?> by lazy { getQuantityField(table.fromTable) }

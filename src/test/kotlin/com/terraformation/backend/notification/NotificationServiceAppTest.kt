@@ -449,7 +449,8 @@ internal class NotificationServiceAppTest : DatabaseTest(), RunsAsUser {
         organizationId = organizationId,
         title = "$batchNumber has reached its scheduled ready by date.",
         body =
-            "$batchNumber (located in $nurseryName) has reached its scheduled ready by date. Check on your plants and update their status if needed.",
+            "$batchNumber (located in $nurseryName) has reached its scheduled ready by date. " +
+                "Check on your plants and update their status if needed.",
         localUrl = webAppUrls.batch(batchId, speciesId),
     )
   }
@@ -915,7 +916,9 @@ internal class NotificationServiceAppTest : DatabaseTest(), RunsAsUser {
         type = NotificationType.PlantingSeasonStarted,
         title = "It's planting season!",
         body =
-            "Planting season has begun at planting site $plantingSiteName. To begin planting in the field, make sure that your nursery inventory is up-to-date and that you log your nursery withdrawals as you begin planting.",
+            "Planting season has begun at planting site $plantingSiteName. To begin planting " +
+                "in the field, make sure that your nursery inventory is up-to-date and that you " +
+                "log your nursery withdrawals as you begin planting.",
         localUrl = webAppUrls.nurseryInventory(),
         role = Role.Manager,
     )

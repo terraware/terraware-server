@@ -52,7 +52,8 @@ class SupportService(
     val senderAddress = config.email.senderAddress
     if (senderAddress == null) {
       log.error(
-          "Unable to file missing-contact support request for organization ${event.organizationId}: email sender address is not configured"
+          "Unable to file missing-contact support request for organization " +
+              "${event.organizationId}: email sender address is not configured"
       )
       return null
     }

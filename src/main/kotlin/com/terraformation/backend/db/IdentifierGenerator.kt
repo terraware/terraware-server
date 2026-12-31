@@ -100,7 +100,7 @@ class IdentifierGenerator(
    * existing identifier isn't in the correct format (e.g., because it was supplied by a user).
    */
   fun replaceFacilityNumber(identifier: String, newFacilityNumber: Int): String? {
-    val matches = Regex("(\\d\\d-\\d-)\\d+(-\\d+)").matchEntire(identifier) ?: return null
+    val matches = Regex("""(\d\d-\d-)\d+(-\d+)""").matchEntire(identifier) ?: return null
 
     return "${matches.groupValues[1]}$newFacilityNumber${matches.groupValues[2]}"
   }

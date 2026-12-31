@@ -742,7 +742,8 @@ class ObservationPlotStore(
     if (nonMatchingPlot != null) {
       if (nonMatchingPlot[plantingSiteField] != plantingSiteId) {
         throw IllegalStateException(
-            "BUG! Plot ${nonMatchingPlot[MONITORING_PLOTS.ID]} is in site ${nonMatchingPlot[plantingSiteField]}, not $plantingSiteId"
+            "BUG! Plot ${nonMatchingPlot[MONITORING_PLOTS.ID]} is in site " +
+                "${nonMatchingPlot[plantingSiteField]}, not $plantingSiteId"
         )
       } else {
         throw IllegalStateException(
