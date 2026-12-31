@@ -284,18 +284,18 @@ class BiomassStore(
 
       val quadratSpeciesRecords =
           model.quadrats.flatMap { (position, details) ->
-            details.species.map {
+            details.species.map { species ->
               ObservationBiomassQuadratSpeciesRecord(
                   observationId = observationId,
                   monitoringPlotId = plotId,
                   positionId = position,
                   biomassSpeciesId =
                       biomassSpeciesIdsBySpeciesIdentifiers[
-                          BiomassSpeciesKey(it.speciesId, it.speciesName)]
+                          BiomassSpeciesKey(species.speciesId, species.speciesName)]
                           ?: throw IllegalArgumentException(
-                              "Biomass species ${it.speciesName ?: "#${it.speciesId}"} not found."
+                              "Biomass species ${species.speciesName ?: "#${species.speciesId}"} not found."
                           ),
-                  abundanceCount = it.abundanceCount,
+                  abundanceCount = species.abundanceCount,
               )
             }
           }

@@ -5,6 +5,7 @@ import com.terraformation.backend.db.tracking.ObservationType
 import com.terraformation.backend.tracking.model.PlantingSiteBuilder.Companion.existingSite
 import com.terraformation.backend.util.Turtle
 import com.terraformation.backend.util.toMultiPolygon
+import java.math.BigDecimal
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -42,10 +43,10 @@ class StratumPlotAllocatorTest : BaseStratumModelTest() {
         allocator.countPlaceable(),
         "Placeable baseline counts exclude existing permanent plot",
     )
-    allocation.temporaryPlotBoundaries.forEach {
+    allocation.temporaryPlotBoundaries.forEach { plotBoundary ->
       assertEquals(
           0.0,
-          it.intersection(monitoringPlotBoundary(10)).area,
+          plotBoundary.intersection(monitoringPlotBoundary(10)).area,
           1e-12,
           "Permanent overlap",
       )
@@ -539,7 +540,12 @@ class StratumPlotAllocatorTest : BaseStratumModelTest() {
   fun `site placeable plot helpers compute per-stratum counts and return empty without a map`() {
     val smallSite =
         existingSite(width = 60, height = 60) {
-          stratum(plantNumPermanent = 2, plantNumTemporary = 1) {
+          stratum(
+              baselineNumTemporary = 2,
+              biomassNumTemporary = 0,
+              plantNumPermanent = 2,
+              plantNumTemporary = 1,
+          ) {
             substratum {
               plot(x = 0, y = 0, permanentIndex = 1)
               plot(x = 30, y = 0, permanentIndex = 2)
@@ -555,7 +561,16 @@ class StratumPlotAllocatorTest : BaseStratumModelTest() {
             stratum.id to
                 mapOf(
                     ObservationType.Monitoring to
-                        stratum.plantPlotCounts.copy(numPermanentPlots = 6, numTemporaryPlots = 2)
+                        stratum.plantPlotCounts
+                            .copy(variance = BigDecimal("25"))
+                            .applySetting(
+                                ObservationType.Monitoring,
+                                PlotSelectionSetting.Custom(
+                                    confidenceLevel = ConfidenceLevel.Ninety,
+                                    targetMarginOfError = BigDecimal("15"),
+                                    variability = BigDecimal("25"),
+                                ),
+                            )
                 )
         )
 
@@ -565,11 +580,11 @@ class StratumPlotAllocatorTest : BaseStratumModelTest() {
                 mapOf(
                     ObservationType.Monitoring to PlaceablePlotCounts(2, 1),
                     ObservationType.BiomassMeasurements to PlaceablePlotCounts(2, 1),
-                    ObservationType.BaselineSurvey to PlaceablePlotCounts(0, 2),
+                    ObservationType.BaselineSurvey to PlaceablePlotCounts(0, 3),
                 )
         ),
         StratumPlotAllocator.countPlaceablePlots(smallSite),
-        "Site placeable counts cover every observation type",
+        "Site placeable counts derive every observation type from Monitoring",
     )
     assertEquals(
         mapOf(
@@ -583,17 +598,17 @@ class StratumPlotAllocatorTest : BaseStratumModelTest() {
                     ObservationType.BiomassMeasurements to
                         PreviewPlaceablePlotCounts(
                             current = PlaceablePlotCounts(2, 1),
-                            proposed = PlaceablePlotCounts(2, 0),
+                            proposed = PlaceablePlotCounts(3, 1),
                         ),
                     ObservationType.BaselineSurvey to
                         PreviewPlaceablePlotCounts(
-                            current = PlaceablePlotCounts(0, 2),
-                            proposed = PlaceablePlotCounts(0, 0),
+                            current = PlaceablePlotCounts(0, 3),
+                            proposed = PlaceablePlotCounts(0, 4),
                         ),
                 )
         ),
         StratumPlotAllocator.countPlaceablePlotsForPreview(smallSite, proposed),
-        "Preview helper recomputes other types when maxPermanentPlots increases",
+        "Preview uses custom variance for Custom Monitoring placement and derives other types",
     )
     assertEquals(
         PreviewPlaceablePlotCounts(

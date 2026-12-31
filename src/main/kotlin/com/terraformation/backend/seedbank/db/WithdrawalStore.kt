@@ -208,10 +208,10 @@ class WithdrawalStore(
     // permission to read the user in question in the organization.
     desiredWithdrawals
         .orEmpty()
-        .filter {
-          it.id == null ||
-              it.id !in existingById ||
-              it.withdrawnByUserId != existingById[it.id]?.withdrawnByUserId
+        .filter { withdrawal ->
+          withdrawal.id == null ||
+              withdrawal.id !in existingById ||
+              withdrawal.withdrawnByUserId != existingById[withdrawal.id]?.withdrawnByUserId
         }
         .mapNotNull { it.withdrawnByUserId }
         .distinct()

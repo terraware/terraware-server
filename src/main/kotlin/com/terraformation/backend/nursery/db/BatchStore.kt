@@ -198,10 +198,10 @@ class BatchStore(
         .leftJoin(WITHDRAWAL_CUSTOM_PURPOSES)
         .on(WITHDRAWAL_CUSTOM_PURPOSES.ID.eq(WITHDRAWALS.CUSTOM_PURPOSE_ID))
         .where(WITHDRAWALS.ID.`in`(withdrawalIds))
-        .fetch {
+        .fetch { record ->
           OutgoingWithdrawal(
-              customPurpose = it[WITHDRAWAL_CUSTOM_PURPOSES.NAME],
-              withdrawal = it.into(WITHDRAWALS).into(WithdrawalsRow::class.java),
+              customPurpose = record[WITHDRAWAL_CUSTOM_PURPOSES.NAME],
+              withdrawal = record.into(WITHDRAWALS).into(WithdrawalsRow::class.java),
           )
         }
   }
@@ -897,11 +897,11 @@ class BatchStore(
               createdBy = currentUser().userId,
               createdTime = clock.instant(),
               customPurposeId =
-                  withdrawal.customPurpose?.let {
+                  withdrawal.customPurpose?.let { customPurpose ->
                     withdrawalCustomPurposeHelper.findOrCreate(
                         parentFetcher.getOrganizationId(withdrawal.facilityId)!!,
                         WithdrawalCustomPurposeType.Nursery,
-                        it,
+                        customPurpose,
                     )
                   },
               destinationFacilityId = withdrawal.destinationFacilityId,
@@ -1362,12 +1362,12 @@ class BatchStore(
           .where(READY_BY_DATE.le(until))
           .and(READY_BY_DATE.gt(after))
           .and(FACILITY_ID.eq(facilityId))
-          .fetch {
+          .fetch { record ->
             NurserySeedlingBatchReadyEvent(
-                it[ID]!!,
-                it[BATCH_NUMBER]!!,
-                it[SPECIES_ID]!!,
-                it[FACILITIES.NAME]!!,
+                record[ID]!!,
+                record[BATCH_NUMBER]!!,
+                record[SPECIES_ID]!!,
+                record[FACILITIES.NAME]!!,
             )
           }
     }
@@ -1813,9 +1813,9 @@ class BatchStore(
                       batchDateRow[BATCHES.GERMINATION_STARTED_DATE],
                   )
                   .minOrNull()
-          earliestDate?.let {
+          earliestDate?.let { date ->
             minOf(
-                it.atStartOfDay(parentFetcher.getEffectiveTimeZone(batchId)).toInstant(),
+                date.atStartOfDay(parentFetcher.getEffectiveTimeZone(batchId)).toInstant(),
                 createdTime,
             )
           }

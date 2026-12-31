@@ -194,8 +194,8 @@ data class StratumPlotSelectionSettingsChangedEventV1(
             plotPrecisionLevel =
                 counts.plotPrecisionLevel.takeUnless { it == other?.plotPrecisionLevel },
             variance =
-                counts.variance.takeUnless {
-                  other != null && it.equalsIgnoreScale(other.variance)
+                counts.effectiveVariance.takeUnless {
+                  other != null && it.equalsIgnoreScale(other.effectiveVariance)
                 },
             studentsT =
                 counts.studentsT.takeUnless {
@@ -212,7 +212,7 @@ data class StratumPlotSelectionSettingsChangedEventV1(
         )
 
     private fun StratumPlotCounts.validExpectedPrecision() = takeIf {
-      variance.signum() >= 0
+      effectiveVariance.signum() >= 0
     }
         ?.expectedPrecision
 

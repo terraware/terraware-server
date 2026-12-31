@@ -301,19 +301,19 @@ class RestoreCredentialService(
   }
 
   private fun describe(clientData: CollectedClientData?): String {
-    return clientData?.let {
-      "type=${it.type.value} origin=${it.origin} challenge=${it.challenge.value.toBase64Url()} " +
-          "crossOrigin=${it.crossOrigin}"
+    return clientData?.let { client ->
+      "type=${client.type.value} origin=${client.origin} challenge=${client.challenge.value.toBase64Url()} " +
+          "crossOrigin=${client.crossOrigin}"
     } ?: "missing"
   }
 
   private fun describe(authenticatorData: AuthenticatorData<*>?): String {
     val expectedRpIdHash = MessageDigest.getInstance("SHA-256").digest(rpId().toByteArray())
 
-    return authenticatorData?.let {
-      "rpIdHash=${it.rpIdHash.toBase64Url()} (expected ${expectedRpIdHash.toBase64Url()} " +
-          "for ${rpId()}) UP=${it.isFlagUP} UV=${it.isFlagUV} BE=${it.isFlagBE} " +
-          "BS=${it.isFlagBS} signCount=${it.signCount}"
+    return authenticatorData?.let { authenticator ->
+      "rpIdHash=${authenticator.rpIdHash.toBase64Url()} (expected ${expectedRpIdHash.toBase64Url()} " +
+          "for ${rpId()}) UP=${authenticator.isFlagUP} UV=${authenticator.isFlagUV} BE=${authenticator.isFlagBE} " +
+          "BS=${authenticator.isFlagBS} signCount=${authenticator.signCount}"
     } ?: "missing"
   }
 

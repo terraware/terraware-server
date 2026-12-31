@@ -15,11 +15,11 @@ internal class BatchStoreFetchEstimatedReadyTest : BatchStoreTest() {
     insertBatch(speciesId = speciesId, readyByDate = LocalDate.of(2022, 11, 10))
 
     val expected =
-        batchesDao.fetchById(batchId1, batchId2).map {
+        batchesDao.fetchById(batchId1, batchId2).map { batch ->
           NurserySeedlingBatchReadyEvent(
-              it.id!!,
-              it.batchNumber!!,
-              it.speciesId!!,
+              batch.id!!,
+              batch.batchNumber!!,
+              batch.speciesId!!,
               "baby plant nursery",
           )
         }

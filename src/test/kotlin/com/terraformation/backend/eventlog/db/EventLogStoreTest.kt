@@ -360,11 +360,11 @@ class EventLogStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       // Simulate an earlier upgrade to V2
       dslContext
           .fetchSingle(EVENT_LOG)
-          .also {
-            it.originalEventClass = it.eventClass
-            it.originalPayload = it.payload
-            it.eventClass = eventV2.javaClass.name
-            it.payload = JSONB.valueOf(objectMapper.writeValueAsString(eventV2))
+          .also { record ->
+            record.originalEventClass = record.eventClass
+            record.originalPayload = record.payload
+            record.eventClass = eventV2.javaClass.name
+            record.payload = JSONB.valueOf(objectMapper.writeValueAsString(eventV2))
           }
           .update()
 

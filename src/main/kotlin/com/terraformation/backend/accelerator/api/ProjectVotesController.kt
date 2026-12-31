@@ -164,14 +164,14 @@ data class ProjectVotesPayload(
       phases =
           votes
               .groupBy { it.phase }
-              .mapValues {
+              .mapValues { entry ->
                 PhaseVotes(
-                    phase = it.key,
+                    phase = entry.key,
                     decision =
                         decisions
-                            .firstOrNull { decisionModel -> decisionModel.phase == it.key }
+                            .firstOrNull { decisionModel -> decisionModel.phase == entry.key }
                             ?.decision,
-                    votes = it.value.map { model -> VoteSelection(model) },
+                    votes = entry.value.map { model -> VoteSelection(model) },
                 )
               }
               .values

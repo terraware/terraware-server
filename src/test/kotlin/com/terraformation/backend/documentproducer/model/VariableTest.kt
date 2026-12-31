@@ -625,6 +625,30 @@ class VariableTest {
     @Nested
     inner class ConvertSection {
       @Test
+      fun `does not convert a reference missing from the new manifest`() {
+        val reference =
+            SectionValueVariable(nonexistentVariableId, VariableUsageType.Reference, null)
+        assertConversionResult(
+            expectedValue = null,
+            oldVariable = SectionVariable(baseVariable(1), true),
+            oldValue = NewSectionValue(baseValue(1), reference),
+            newVariable = SectionVariable(baseVariable(2), true),
+        )
+      }
+
+      @Test
+      fun `propagates unexpected failures looking up a referenced variable`() {
+        val reference = SectionValueVariable(VariableId(3), VariableUsageType.Reference, null)
+        val newVariable = SectionVariable(baseVariable(2), true)
+        val oldVariable = SectionVariable(baseVariable(1), true)
+        val oldValue = NewSectionValue(baseValue(1), reference)
+
+        assertThrows<IllegalStateException> {
+          newVariable.convertValue(oldVariable, oldValue, null) { error("Lookup failed") }
+        }
+      }
+
+      @Test
       fun `preserves existing section value`() {
         val fragment = SectionValueText("text")
         assertConversionResult(

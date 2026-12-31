@@ -204,9 +204,9 @@ internal class PlantingSiteStoreSimplifySiteTest : BasePlantingSiteStoreTest() {
             SimplifiedPlantingSitesRecord(plantingSiteId = otherSiteId),
         ),
         message = "Simplified Sites Table",
-    ) {
+    ) { record ->
       SimplifiedPlantingSitesRecord(
-          plantingSiteId = it.plantingSiteId,
+          plantingSiteId = record.plantingSiteId,
           boundary = null,
           exclusion = null,
       )
@@ -301,9 +301,9 @@ internal class PlantingSiteStoreSimplifySiteTest : BasePlantingSiteStoreTest() {
             SimplifiedPlantingSiteHistoriesRecord(plantingSiteHistoryId = otherSiteHistoryId),
         ),
         message = "Simplified Site Histories Table",
-    ) {
+    ) { record ->
       SimplifiedPlantingSiteHistoriesRecord(
-          plantingSiteHistoryId = it.plantingSiteHistoryId,
+          plantingSiteHistoryId = record.plantingSiteHistoryId,
           boundary = null,
           exclusion = null,
       )
@@ -328,9 +328,9 @@ internal class PlantingSiteStoreSimplifySiteTest : BasePlantingSiteStoreTest() {
             SimplifiedSubstratumHistoriesRecord(substratumHistoryId = otherSubstratumHistoryId),
         ),
         message = "Simplified Substratum Histories Table",
-    ) {
+    ) { record ->
       SimplifiedSubstratumHistoriesRecord(
-          substratumHistoryId = it.substratumHistoryId,
+          substratumHistoryId = record.substratumHistoryId,
           boundary = null,
       )
     }

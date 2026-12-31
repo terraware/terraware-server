@@ -51,9 +51,9 @@ interface HasSearchCriteria : HasSearchNode {
 
   fun toSearchCriteria(prefix: SearchFieldPrefix): Map<SearchFieldPrefix, SearchNode> {
     val criteria = mutableMapOf(prefix to toSearchNode(prefix))
-    filters?.forEach {
-      prefix.relativeSublistPrefix(it.prefix)?.let { prefix ->
-        criteria[prefix] = it.search.toSearchNode(prefix)
+    filters?.forEach { filter ->
+      prefix.relativeSublistPrefix(filter.prefix)?.let { prefix ->
+        criteria[prefix] = filter.search.toSearchNode(prefix)
       }
     }
     return criteria

@@ -80,11 +80,11 @@ class ParticipantProjectSpeciesStore(
   ): List<ExistingParticipantProjectSpeciesModel> {
     // Participant project species can only be associated with projects that are in a phase
     val projects = projectsDao.fetchById(*projectIds.toTypedArray())
-    projects.forEach {
-      requirePermissions { createParticipantProjectSpecies(it.id!!) }
+    projects.forEach { project ->
+      requirePermissions { createParticipantProjectSpecies(project.id!!) }
 
-      if (it.phaseId == null) {
-        throw ProjectNotInAcceleratorPhaseException(it.id!!)
+      if (project.phaseId == null) {
+        throw ProjectNotInAcceleratorPhaseException(project.id!!)
       }
     }
 

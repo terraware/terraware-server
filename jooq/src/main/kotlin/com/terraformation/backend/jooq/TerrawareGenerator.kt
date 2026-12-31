@@ -124,9 +124,9 @@ class TerrawareGenerator : KotlinGenerator() {
     val dollarSign = '$'
 
     val additionalProperties =
-        table.additionalColumns.map {
-          val propertyName = it.columnName.toCamelCase()
-          val propertyType = it.columnDataType
+        table.additionalColumns.map { column ->
+          val propertyName = column.columnName.toCamelCase()
+          val propertyType = column.columnDataType
           "val $propertyName: $propertyType"
         }
     val idType =

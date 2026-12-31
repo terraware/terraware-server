@@ -34,7 +34,7 @@ Prefer throwing exceptions over returning explicit error results that the caller
 
 Prefer immutable objects in your public methods. That is, a class with val fields is usually preferable to var. Use mutability when it’s truly the best solution, but it shouldn’t be your default choice.
 
-When a lambda spans more than one line, name its parameter instead of using `it`. Single-line lambdas can keep `it`.
+Use `it` only on the line with the lambda’s opening brace or the line immediately below it. If you refer to the parameter anywhere later in the lambda, give it an explicit name.
 
 An `if` statement (one whose value is unused) always uses curly braces on every branch, even if it fits on one line.
 An `if` expression (one whose value is used) may omit braces only if the entire expression, including its `else` branch, fits on one line. Otherwise, use braces on every branch.

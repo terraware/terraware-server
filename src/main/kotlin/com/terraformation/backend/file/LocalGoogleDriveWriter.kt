@@ -169,10 +169,10 @@ class LocalGoogleDriveWriter(
   }
 
   private fun removeFile(id: String) {
-    entries.remove(id)?.let {
+    entries.remove(id)?.let { entry ->
       persist()
       try {
-        fileStore.delete(storageUrlFor(it.path, it.fileId))
+        fileStore.delete(storageUrlFor(entry.path, entry.fileId))
       } catch (_: NoSuchFileException) {
         // Already gone; nothing to delete.
       }

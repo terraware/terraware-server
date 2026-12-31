@@ -437,9 +437,9 @@ class PlantingDateRequestsStore(
               .on(WITHDRAWALS.ID.eq(BATCH_WITHDRAWALS.WITHDRAWAL_ID))
               .where(WITHDRAWALS.SCHEDULED_PLANTING_DATE_REQUEST_ID.eq(scheduledPlantingDateId))
               .groupBy(BATCHES.SPECIES_ID)
-              .associate {
-                it[BATCHES.SPECIES_ID]!! to
-                    it[DSL.sum(BATCH_WITHDRAWALS.READY_QUANTITY_WITHDRAWN)]!!
+              .associate { record ->
+                record[BATCHES.SPECIES_ID]!! to
+                    record[DSL.sum(BATCH_WITHDRAWALS.READY_QUANTITY_WITHDRAWN)]!!
               }
 
       val newStatus =

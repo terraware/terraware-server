@@ -270,17 +270,13 @@ class StratumPlotAllocator(
     ): Map<StratumId, Map<ObservationType, PlaceablePlotCounts>> {
       val gridOrigin = site.gridOrigin ?: return emptyMap()
       return site.strata.associate { stratum ->
-        stratum.id to
-            ObservationType.entries.associateWith { type ->
-              StratumPlotAllocator(
-                      stratum,
-                      type,
-                      gridOrigin,
-                      site.exclusion,
-                      assignedPermanentPlotIds,
-                  )
-                  .countPlaceable()
-            }
+        val monitoring =
+            stratum.countPlaceableMonitoringPlots(
+                gridOrigin,
+                site.exclusion,
+                assignedPermanentPlotIds,
+            )
+        stratum.id to placeableByType(monitoring, monitoring.asBaseline())
       }
     }
 
@@ -294,41 +290,68 @@ class StratumPlotAllocator(
         val proposedByType = proposed[stratum.id].orEmpty()
         val proposedStratum =
             if (proposedByType.isEmpty()) stratum else stratum.withPlotCounts(proposedByType)
-        val maxPermanentChanged = proposedStratum.maxPermanentPlots != stratum.maxPermanentPlots
-        stratum.id to
-            ObservationType.entries.associateWith { type ->
-              val currentCounts = stratum.plotCounts(type)
-              val proposedCounts = proposedByType[type] ?: currentCounts
-              val currentPlaceable =
-                  StratumPlotAllocator(
-                          stratum,
-                          type,
-                          gridOrigin,
-                          site.exclusion,
-                          assignedPermanentPlotIds,
-                      )
-                      .countPlaceable()
-              val proposedPlaceable =
-                  if (
-                      proposedCounts.numPermanentPlots == currentCounts.numPermanentPlots &&
-                          proposedCounts.numTemporaryPlots == currentCounts.numTemporaryPlots &&
-                          !maxPermanentChanged
-                  ) {
-                    currentPlaceable
-                  } else {
-                    StratumPlotAllocator(
-                            proposedStratum,
-                            type,
-                            gridOrigin,
-                            site.exclusion,
-                            assignedPermanentPlotIds,
-                        )
-                        .countPlaceable()
-                  }
-              PreviewPlaceablePlotCounts(current = currentPlaceable, proposed = proposedPlaceable)
+        val currentCounts = stratum.plantPlotCounts
+        val proposedCounts = proposedStratum.plantPlotCounts
+        val currentPlaceable =
+            stratum.countPlaceableMonitoringPlots(
+                gridOrigin,
+                site.exclusion,
+                assignedPermanentPlotIds,
+            )
+        val proposedPlaceable =
+            if (
+                proposedCounts.numPermanentPlots == currentCounts.numPermanentPlots &&
+                    proposedCounts.numTemporaryPlots == currentCounts.numTemporaryPlots &&
+                    proposedStratum.maxPermanentPlots == stratum.maxPermanentPlots
+            ) {
+              currentPlaceable
+            } else {
+              proposedStratum.countPlaceableMonitoringPlots(
+                  gridOrigin,
+                  site.exclusion,
+                  assignedPermanentPlotIds,
+              )
             }
+        stratum.id to
+            placeableByType(
+                monitoring = PreviewPlaceablePlotCounts(currentPlaceable, proposedPlaceable),
+                baseline =
+                    PreviewPlaceablePlotCounts(
+                        currentPlaceable.asBaseline(),
+                        proposedPlaceable.asBaseline(),
+                    ),
+            )
       }
     }
+
+    // Monitoring and biomass currently share a plot layout, so one placement check serves both.
+    // Baseline uses the same total capacity, with every plot counted as temporary.
+    private fun ExistingStratumModel.countPlaceableMonitoringPlots(
+        gridOrigin: Point,
+        exclusion: MultiPolygon?,
+        assignedPermanentPlotIds: Set<MonitoringPlotId>,
+    ): PlaceablePlotCounts =
+        StratumPlotAllocator(
+                this,
+                ObservationType.Monitoring,
+                gridOrigin,
+                exclusion,
+                assignedPermanentPlotIds,
+            )
+            .countPlaceable()
+
+    private fun <T> placeableByType(monitoring: T, baseline: T): Map<ObservationType, T> =
+        mapOf(
+            ObservationType.Monitoring to monitoring,
+            ObservationType.BiomassMeasurements to monitoring,
+            ObservationType.BaselineSurvey to baseline,
+        )
+
+    private fun PlaceablePlotCounts.asBaseline(): PlaceablePlotCounts =
+        PlaceablePlotCounts(
+            numPermanentPlots = 0,
+            numTemporaryPlots = numPermanentPlots + numTemporaryPlots,
+        )
   }
 }
 

@@ -17,6 +17,7 @@ import com.terraformation.backend.db.FileNotFoundException
 import com.terraformation.backend.db.IdentifierGenerator
 import com.terraformation.backend.db.LockService
 import com.terraformation.backend.db.SpeciesNotFoundException
+import com.terraformation.backend.db.accelerator.AcceleratorPhase
 import com.terraformation.backend.db.asNonNullable
 import com.terraformation.backend.db.default_schema.FacilityType
 import com.terraformation.backend.db.default_schema.FileId
@@ -325,6 +326,114 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
   }
 
   @Nested
+  inner class ReassignPlotsForUpcomingNonAcceleratorObservations {
+    @Test
+    fun `returns zero counts when there are no eligible observations`() {
+      assertEquals(
+          ObservationService.BackfillResult(assigned = 0, skipped = 0, failed = emptyList()),
+          service.reassignPlotsForUpcomingNonAcceleratorObservations(),
+      )
+    }
+
+    @Test
+    fun `reassigns eligible observations and leaves other observations untouched`() {
+      val linkedSiteId = insertPlantingSite(gridOrigin = point(1), projectId = insertProject())
+      val unlinkedId = insertUpcomingObservationWithPlots(plantingSiteId)
+      val linkedId = insertUpcomingObservationWithPlots(linkedSiteId)
+      val phaseProjectId = insertProject(phase = AcceleratorPhase.Phase0DueDiligence)
+      val phaseSiteId = insertPlantingSite(gridOrigin = point(1), projectId = phaseProjectId)
+      val detailsProjectId = insertProject()
+      insertProjectAcceleratorDetails(projectId = detailsProjectId)
+      val detailsSiteId = insertPlantingSite(gridOrigin = point(1), projectId = detailsProjectId)
+      val excludedIds =
+          listOf(
+              insertUpcomingObservationWithPlots(phaseSiteId),
+              insertUpcomingObservationWithPlots(detailsSiteId),
+              insertObservation(
+                  plantingSiteId = plantingSiteId,
+                  state = ObservationState.InProgress,
+              ),
+              insertObservation(
+                  isAdHoc = true,
+                  plantingSiteId = plantingSiteId,
+                  state = ObservationState.Upcoming,
+              ),
+          )
+      val excludedAssignments = excludedIds.associateWith(observationPlotsDao::fetchByObservationId)
+      eventPublisher.clear()
+
+      val result = service.reassignPlotsForUpcomingNonAcceleratorObservations()
+
+      assertEquals(
+          ObservationService.BackfillResult(assigned = 2, skipped = 0, failed = emptyList()),
+          result,
+      )
+      assertEquals(
+          2,
+          observationPlotsDao.fetchByObservationId(unlinkedId).size,
+          "Unlinked site plots",
+      )
+      assertEquals(2, observationPlotsDao.fetchByObservationId(linkedId).size, "Linked site plots")
+      assertEquals(
+          excludedAssignments,
+          excludedIds.associateWith(observationPlotsDao::fetchByObservationId),
+      )
+      eventPublisher.assertEventPublished(
+          ObservationPlotsReassignedEvent(
+              unlinkedId,
+              ObservationType.BaselineSurvey,
+              plantingSiteId,
+          )
+      )
+      eventPublisher.assertEventPublished(
+          ObservationPlotsReassignedEvent(linkedId, ObservationType.BaselineSurvey, linkedSiteId)
+      )
+    }
+
+    @Test
+    fun `continues after a reassignment failure and skips completed plots`() {
+      val invalidSiteId = insertPlantingSite()
+      val failedId = insertUpcomingObservationWithPlots(invalidSiteId)
+      val failedAssignments = observationPlotsDao.fetchByObservationId(failedId)
+      val successfulId = insertUpcomingObservationWithPlots(plantingSiteId)
+      val skippedId = insertUpcomingObservationWithPlots(plantingSiteId, completed = true)
+      val skippedAssignments = observationPlotsDao.fetchByObservationId(skippedId)
+
+      val result = service.reassignPlotsForUpcomingNonAcceleratorObservations()
+
+      assertEquals(
+          ObservationService.BackfillResult(assigned = 1, skipped = 1, failed = listOf(failedId)),
+          result,
+      )
+      assertEquals(failedAssignments, observationPlotsDao.fetchByObservationId(failedId))
+      assertEquals(skippedAssignments, observationPlotsDao.fetchByObservationId(skippedId))
+      assertEquals(
+          2,
+          observationPlotsDao.fetchByObservationId(successfulId).size,
+          "Reassigned plots",
+      )
+    }
+
+    private fun insertUpcomingObservationWithPlots(
+        siteId: PlantingSiteId,
+        completed: Boolean = false,
+    ): ObservationId {
+      insertStratum(plantingSiteId = siteId, baselineNumTemporaryPlots = 2)
+      insertSubstratum(plantingSiteId = siteId)
+      insertMonitoringPlot(plantingSiteId = siteId)
+      val observationId =
+          insertObservation(
+              observationType = ObservationType.BaselineSurvey,
+              plantingSiteId = siteId,
+              state = ObservationState.Upcoming,
+          )
+      insertObservationRequestedSubstratum()
+      insertObservationPlot(completedBy = if (completed) user.userId else null)
+      return observationId
+    }
+  }
+
+  @Nested
   inner class StartObservation {
     @BeforeEach
     fun setUp() {
@@ -562,9 +671,9 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
           monitoringPlotsDao.findAll().filter { it.permanentIndex != null }.map { it.id },
           "Existing permanent plots unchanged",
       )
-      plots.forEach {
-        assertEquals(observationId, it.observationId, "Assigned observation")
-        val plot = monitoringPlotsDao.fetchOneById(it.monitoringPlotId!!)!!
+      plots.forEach { assignment ->
+        assertEquals(observationId, assignment.observationId, "Assigned observation")
+        val plot = monitoringPlotsDao.fetchOneById(assignment.monitoringPlotId!!)!!
         assertEquals(northSubstratumId, plot.substratumId, "Non-zero stratum's substratum")
         assertNull(plot.permanentIndex, "Temporary plot index")
         val boundary = plot.boundary!!

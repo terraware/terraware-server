@@ -103,9 +103,9 @@ class DeliverableFilesRenamer(
             val documentRow = submissionDocumentsDao.fetchOneById(existing.id)!!
             val fileId = documentRow.location!!
 
-            folderId?.let {
+            folderId?.let { targetFolderId ->
               try {
-                googleDriveWriter.moveFile(fileId, it)
+                googleDriveWriter.moveFile(fileId, targetFolderId)
               } catch (e: Exception) {
                 log.warn("Failed to move file $fileId into drive $folderUrl")
               }

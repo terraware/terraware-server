@@ -741,9 +741,9 @@ abstract class DatabaseBackedTest {
   private inline fun <reified T : DAOImpl<*, *, *>> lazyDao(): Lazy<T> {
     return lazy {
       val singleArgConstructor =
-          T::class.constructors.first {
-            it.parameters.size == 1 &&
-                it.parameters[0].type.isSupertypeOf(Configuration::class.createType())
+          T::class.constructors.first { constructor ->
+            constructor.parameters.size == 1 &&
+                constructor.parameters[0].type.isSupertypeOf(Configuration::class.createType())
           }
 
       singleArgConstructor.call(dslContext.configuration())
@@ -3170,11 +3170,11 @@ abstract class DatabaseBackedTest {
 
     plantingSiteHistoriesDao.insert(row)
 
-    return row.id!!.also {
-      inserted.plantingSiteHistoryIds.add(it)
+    return row.id!!.also { historyId ->
+      inserted.plantingSiteHistoryIds.add(historyId)
       inserted.plantingSiteHistoryIdsByPlantingSiteId
           .getOrPut(plantingSiteId) { mutableListOf() }
-          .add(it)
+          .add(historyId)
     }
   }
 
@@ -3369,6 +3369,8 @@ abstract class DatabaseBackedTest {
     dslContext
         .batchInsert(
             StratumPlotSelectionParametersRecord(
+                customVariance =
+                    plantVariance.takeIf { plantPlotSelectionMode == PlotSelectionMode.Custom },
                 stratumId = stratumId,
                 observationTypeId = ObservationType.Monitoring,
                 plotSelectionModeId = plantPlotSelectionMode,
@@ -3380,6 +3382,8 @@ abstract class DatabaseBackedTest {
                 variance = plantVariance,
             ),
             StratumPlotSelectionParametersRecord(
+                customVariance =
+                    biomassVariance.takeIf { biomassPlotSelectionMode == PlotSelectionMode.Custom },
                 stratumId = stratumId,
                 observationTypeId = ObservationType.BiomassMeasurements,
                 plotSelectionModeId = biomassPlotSelectionMode,
@@ -3391,6 +3395,10 @@ abstract class DatabaseBackedTest {
                 variance = biomassVariance,
             ),
             StratumPlotSelectionParametersRecord(
+                customVariance =
+                    baselineVariance.takeIf {
+                      baselinePlotSelectionMode == PlotSelectionMode.Custom
+                    },
                 stratumId = stratumId,
                 observationTypeId = ObservationType.BaselineSurvey,
                 plotSelectionModeId = baselinePlotSelectionMode,
@@ -3432,9 +3440,9 @@ abstract class DatabaseBackedTest {
 
     stratumHistoriesDao.insert(row)
 
-    return row.id!!.also {
-      inserted.stratumHistoryIds.add(it)
-      inserted.stratumHistoryIdsByStratumId.getOrPut(stratumId) { mutableListOf() }.add(it)
+    return row.id!!.also { historyId ->
+      inserted.stratumHistoryIds.add(historyId)
+      inserted.stratumHistoryIdsByStratumId.getOrPut(stratumId) { mutableListOf() }.add(historyId)
     }
   }
 
@@ -3519,12 +3527,12 @@ abstract class DatabaseBackedTest {
 
     substratumHistoriesDao.insert(row)
 
-    return row.id!!.also {
-      inserted.substratumHistoryIds.add(it)
+    return row.id!!.also { historyId ->
+      inserted.substratumHistoryIds.add(historyId)
       if (substratumId != null) {
         inserted.substratumHistoryIdsBySubstratumId
             .getOrPut(substratumId) { mutableListOf() }
-            .add(it)
+            .add(historyId)
       }
     }
   }
@@ -3653,11 +3661,11 @@ abstract class DatabaseBackedTest {
 
     monitoringPlotHistoriesDao.insert(row)
 
-    return row.id!!.also {
-      inserted.monitoringPlotHistoryIds.add(it)
+    return row.id!!.also { historyId ->
+      inserted.monitoringPlotHistoryIds.add(historyId)
       inserted.monitoringPlotHistoryIdsByMonitoringPlotId
           .getOrPut(monitoringPlotId) { mutableListOf() }
-          .add(it)
+          .add(historyId)
     }
   }
 

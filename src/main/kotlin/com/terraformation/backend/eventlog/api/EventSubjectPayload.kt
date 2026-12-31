@@ -209,10 +209,10 @@ data class BiomassAdditionalSpeciesSubjectPayload(
         context: EventLogPayloadContext,
     ): BiomassAdditionalSpeciesSubjectPayload {
       val latestEvent =
-          context.lastEvent<BiomassAdditionalSpeciesPersistentEvent> {
-            it.biomassSpeciesId == event.biomassSpeciesId &&
-                it.monitoringPlotId == event.monitoringPlotId &&
-                it.observationId == event.observationId
+          context.lastEvent<BiomassAdditionalSpeciesPersistentEvent> { candidate ->
+            candidate.biomassSpeciesId == event.biomassSpeciesId &&
+                candidate.monitoringPlotId == event.monitoringPlotId &&
+                candidate.observationId == event.observationId
           }
 
       return BiomassAdditionalSpeciesSubjectPayload(
@@ -303,12 +303,13 @@ data class BiomassQuadratSpeciesSubjectPayload(
       val speciesName = event.speciesName
       val localizedPosition = event.position.getDisplayName(currentUser().locale)
       val latestEvent =
-          context.lastEvent<BiomassQuadratSpeciesPersistentEvent> {
-            (it is BiomassQuadratSpeciesCreatedEvent || it is BiomassQuadratSpeciesDeletedEvent) &&
-                it.biomassSpeciesId == event.biomassSpeciesId &&
-                it.monitoringPlotId == event.monitoringPlotId &&
-                it.observationId == event.observationId &&
-                it.position == event.position
+          context.lastEvent<BiomassQuadratSpeciesPersistentEvent> { candidate ->
+            (candidate is BiomassQuadratSpeciesCreatedEvent ||
+                candidate is BiomassQuadratSpeciesDeletedEvent) &&
+                candidate.biomassSpeciesId == event.biomassSpeciesId &&
+                candidate.monitoringPlotId == event.monitoringPlotId &&
+                candidate.observationId == event.observationId &&
+                candidate.position == event.position
           }
 
       return BiomassQuadratSpeciesSubjectPayload(
@@ -574,9 +575,9 @@ data class PlantingDateRequestSubjectPayload(
             else -> {
               val activeDate =
                   context
-                      .lastEventBefore<PlantingDateRequestUpdatedEvent>(event) {
-                        it.scheduledPlantingDateId == event.scheduledPlantingDateId &&
-                            it.changedTo.date != null
+                      .lastEventBefore<PlantingDateRequestUpdatedEvent>(event) { previousEvent ->
+                        previousEvent.scheduledPlantingDateId == event.scheduledPlantingDateId &&
+                            previousEvent.changedTo.date != null
                       }
                       ?.changedTo
                       ?.date
@@ -623,9 +624,9 @@ data class PlantingDateRequestSpeciesSubjectPayload(
       val scientificName = context.getSpeciesScientificName(event.speciesId)
       val activeDate =
           context
-              .lastEventBefore<PlantingDateRequestUpdatedEvent>(event) {
-                it.scheduledPlantingDateId == event.scheduledPlantingDateId &&
-                    it.changedTo.date != null
+              .lastEventBefore<PlantingDateRequestUpdatedEvent>(event) { previousEvent ->
+                previousEvent.scheduledPlantingDateId == event.scheduledPlantingDateId &&
+                    previousEvent.changedTo.date != null
               }
               ?.changedTo
               ?.date
@@ -754,8 +755,9 @@ data class PlantingSeasonScheduledDateSubjectPayload(
               val activeDate =
                   context
                       .lastEventBefore<PlantingSeasonScheduledDateUpdatedEvent>(event) {
-                        it.scheduledPlantingDateId == event.scheduledPlantingDateId &&
-                            it.changedTo.date != null
+                          previousEvent ->
+                        previousEvent.scheduledPlantingDateId == event.scheduledPlantingDateId &&
+                            previousEvent.changedTo.date != null
                       }
                       ?.changedTo
                       ?.date
@@ -804,9 +806,9 @@ data class PlantingSeasonScheduledDateSpeciesSubjectPayload(
       val scientificName = context.getSpeciesScientificName(event.speciesId)
       val activeDate =
           context
-              .lastEventBefore<PlantingSeasonScheduledDateUpdatedEvent>(event) {
-                it.scheduledPlantingDateId == event.scheduledPlantingDateId &&
-                    it.changedTo.date != null
+              .lastEventBefore<PlantingSeasonScheduledDateUpdatedEvent>(event) { previousEvent ->
+                previousEvent.scheduledPlantingDateId == event.scheduledPlantingDateId &&
+                    previousEvent.changedTo.date != null
               }
               ?.changedTo
               ?.date

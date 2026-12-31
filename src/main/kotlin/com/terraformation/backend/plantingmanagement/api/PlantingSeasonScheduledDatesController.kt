@@ -188,12 +188,12 @@ data class ScheduledDatePayload(
       date = model.date,
       scheduledPlantingDateId = model.scheduledPlantingDateId,
       species =
-          model.species.map {
+          model.species.map { allocation ->
             ScheduledPlantingDateSpeciesResponsePayload(
-                allocatedQuantity = it.allocatedQuantity,
-                quantity = it.quantity,
-                speciesId = it.speciesId,
-                substratumId = it.substratumId,
+                allocatedQuantity = allocation.allocatedQuantity,
+                quantity = allocation.quantity,
+                speciesId = allocation.speciesId,
+                substratumId = allocation.substratumId,
             )
           },
   )

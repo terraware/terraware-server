@@ -452,11 +452,11 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
           geolocationsDao
               .findAll()
               .sortedBy { it.id }
-              .map {
-                it.copy(
+              .map { location ->
+                location.copy(
                     id = null,
-                    latitude = it.latitude?.stripTrailingZeros(),
-                    longitude = it.longitude?.stripTrailingZeros(),
+                    latitude = location.latitude?.stripTrailingZeros(),
+                    longitude = location.longitude?.stripTrailingZeros(),
                 )
               },
           "Imported geolocations",
@@ -503,7 +503,7 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
       val wild = "Wild".toGibberish()
 
       testValidation(
-          ",Species name,Common name,1 234,$grams,$drying,2023-01-01,Site,Landowner,City," +
+          ",Species name,Common name,\"1 234,5\",$grams,$drying,2023-01-01,Site,Landowner,City," +
               "$california,$us,Description,Collector,$wild,1,ID,\"Notes\",\"-13,45\",\"18,5578\"",
           UploadStatus.AwaitingProcessing,
           Locales.GIBBERISH,
@@ -694,6 +694,47 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
               field = "Plant Source Type",
               message = messages.accessionCsvCollectionSourceInvalid(),
               value = "Unknown",
+          ),
+      )
+    }
+
+    @Test
+    fun `reports malformed quantities and partially parsed coordinates as row errors`() {
+      testValidation(
+          ",Scientific name,,abc,,,2022-03-04,,,,,,,,,,,,12abc,1\n" +
+              ",Scientific name,,12abc,,,2022-03-04,,,,,,,,,,,,1,12abc\n",
+          UploadStatus.Invalid,
+          UploadProblemsRow(
+              typeId = UploadProblemType.MalformedValue,
+              isError = true,
+              position = 2,
+              field = "QTY",
+              message = messages.accessionCsvQuantityInvalid(),
+              value = "abc",
+          ),
+          UploadProblemsRow(
+              typeId = UploadProblemType.MalformedValue,
+              isError = true,
+              position = 2,
+              field = "Latitude",
+              message = messages.accessionCsvLatitudeInvalid(),
+              value = "12abc",
+          ),
+          UploadProblemsRow(
+              typeId = UploadProblemType.MalformedValue,
+              isError = true,
+              position = 3,
+              field = "QTY",
+              message = messages.accessionCsvQuantityInvalid(),
+              value = "12abc",
+          ),
+          UploadProblemsRow(
+              typeId = UploadProblemType.MalformedValue,
+              isError = true,
+              position = 3,
+              field = "Longitude",
+              message = messages.accessionCsvLongitudeInvalid(),
+              value = "12abc",
           ),
       )
     }
@@ -1065,11 +1106,11 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
                   longitude = BigDecimal(4),
               )
           ),
-          geolocationsDao.findAll().map {
-            it.copy(
+          geolocationsDao.findAll().map { location ->
+            location.copy(
                 id = null,
-                latitude = it.latitude?.stripTrailingZeros(),
-                longitude = it.longitude?.stripTrailingZeros(),
+                latitude = location.latitude?.stripTrailingZeros(),
+                longitude = location.longitude?.stripTrailingZeros(),
             )
           },
           "Geolocations",
@@ -1186,7 +1227,7 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
 
       val uploadId =
           insertAccessionUpload(
-              ",Species name,Common name,1 234,$grams,$drying,2023-01-01,Site,Landowner,City," +
+              ",Species name,Common name,\"1 234,5\",$grams,$drying,2023-01-01,Site,Landowner,City," +
                   "$california,$us,Description,Collector,$wild,1,ID,Notes,\"-13,45\",\"18,5578\"",
               UploadStatus.AwaitingProcessing,
               Locales.GIBBERISH,
@@ -1195,7 +1236,7 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
       importer.importCsv(uploadId, false)
 
       val accession = accessionsDao.findAll().single()
-      assertEquals(BigDecimal(1234), accession.remainingQuantity, "Quantity")
+      assertEquals(BigDecimal("1234.5"), accession.remainingQuantity, "Quantity")
       assertEquals(SeedQuantityUnits.Grams, accession.remainingUnitsId, "Quantity units")
       assertEquals(AccessionState.Drying, accession.stateId, "State")
       assertEquals("US", accession.collectionSiteCountryCode, "Country code")

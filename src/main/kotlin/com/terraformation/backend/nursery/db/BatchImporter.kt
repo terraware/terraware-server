@@ -19,8 +19,6 @@ import com.terraformation.backend.file.FileStore
 import com.terraformation.backend.file.UploadService
 import com.terraformation.backend.file.UploadStore
 import com.terraformation.backend.i18n.Messages
-import com.terraformation.backend.i18n.currentLocale
-import com.terraformation.backend.i18n.toBigDecimal
 import com.terraformation.backend.importer.CsvImporter
 import com.terraformation.backend.importer.CsvValidator
 import com.terraformation.backend.nursery.model.NewBatchModel
@@ -118,20 +116,23 @@ class BatchImporter(
     }
   }
 
+  private fun parseQuantity(value: String?): Int {
+    return if (value == null) 0 else requireNotNull(value.toBatchQuantityOrNull())
+  }
+
   private fun importRow(
       rawValues: Array<String?>,
       organizationId: OrganizationId,
       facilityId: FacilityId,
       subLocationIds: Map<String, SubLocationId>,
   ) {
-    val locale = currentLocale()
     val values = rawValues.map { it?.trim()?.ifEmpty { null } }
 
     val scientificName = values[0]!!
     val commonName = values[1]
-    val germinatingQuantity = values[2]?.toBigDecimal(locale)?.toInt() ?: 0
-    val seedlingQuantity = values[3]?.toBigDecimal(locale)?.toInt() ?: 0
-    val readyQuantity = values[4]?.toBigDecimal(locale)?.toInt() ?: 0
+    val germinatingQuantity = parseQuantity(values[2])
+    val seedlingQuantity = parseQuantity(values[3])
+    val readyQuantity = parseQuantity(values[4])
     val storedDate = LocalDate.parse(values[5])
     val subLocationNames = values[6]?.lines()?.map { it.trim() } ?: emptyList()
 

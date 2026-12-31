@@ -142,10 +142,10 @@ class PublishedReportStore(
                   .orderBy(PUBLISHED_REPORT_CHALLENGES.POSITION)
           )
           .convertFrom { result ->
-            result.map {
+            result.map { record ->
               ReportChallengeModel(
-                  challenge = it[PUBLISHED_REPORT_CHALLENGES.CHALLENGE]!!,
-                  mitigationPlan = it[PUBLISHED_REPORT_CHALLENGES.MITIGATION_PLAN]!!,
+                  challenge = record[PUBLISHED_REPORT_CHALLENGES.CHALLENGE]!!,
+                  mitigationPlan = record[PUBLISHED_REPORT_CHALLENGES.MITIGATION_PLAN]!!,
               )
             }
           }

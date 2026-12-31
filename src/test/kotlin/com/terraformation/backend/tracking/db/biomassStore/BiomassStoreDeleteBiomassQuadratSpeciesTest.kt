@@ -100,10 +100,10 @@ class BiomassStoreDeleteBiomassQuadratSpeciesTest : BaseBiomassStoreTest() {
         "Quadrat species entries after all deletions",
     )
     assertTableEquals(expectedQuadratDetails, "After deleting quadrat species")
-    eventPublisher.assertEventPublished {
-      it is BiomassSpeciesDeletedEvent &&
-          it.biomassSpeciesId == orphanBiomassSpeciesId &&
-          it.isImplicit
+    eventPublisher.assertEventPublished { event ->
+      event is BiomassSpeciesDeletedEvent &&
+          event.biomassSpeciesId == orphanBiomassSpeciesId &&
+          event.isImplicit
     }
   }
 

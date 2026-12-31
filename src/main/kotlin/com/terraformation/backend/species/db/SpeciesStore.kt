@@ -185,9 +185,9 @@ class SpeciesStore(
         .from(SPECIES)
         .where(SPECIES.ID.eq(speciesId))
         .and(SPECIES.DELETED_TIME.isNull)
-        .fetchOne {
+        .fetchOne { record ->
           ExistingSpeciesModel.of(
-              it,
+              record,
               speciesEcosystemTypesMultiset,
               speciesGrowthFormsMultiset,
               speciesPlantMaterialSourcingMethodsMultiset,
@@ -241,9 +241,9 @@ class SpeciesStore(
             )
         )
         .and(SPECIES.DELETED_TIME.isNull)
-        .fetch {
+        .fetch { record ->
           ExistingSpeciesModel.of(
-              it,
+              record,
               speciesEcosystemTypesMultiset,
               speciesGrowthFormsMultiset,
               speciesPlantMaterialSourcingMethodsMultiset,
@@ -297,9 +297,9 @@ class SpeciesStore(
         )
         .and(SPECIES.DELETED_TIME.isNull)
         .orderBy(SPECIES.ID)
-        .fetch {
+        .fetch { record ->
           ExistingSpeciesModel.of(
-              it,
+              record,
               speciesEcosystemTypesMultiset,
               speciesGrowthFormsMultiset,
               speciesPlantMaterialSourcingMethodsMultiset,
@@ -348,9 +348,9 @@ class SpeciesStore(
         .and(SPECIES.DELETED_TIME.isNull)
         .and(condition)
         .orderBy(SPECIES.ID)
-        .fetch {
+        .fetch { record ->
           ExistingSpeciesModel.of(
-              it,
+              record,
               speciesEcosystemTypesMultiset,
               speciesGrowthFormsMultiset,
               speciesPlantMaterialSourcingMethodsMultiset,

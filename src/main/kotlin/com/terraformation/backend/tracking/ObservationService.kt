@@ -1445,6 +1445,40 @@ class ObservationService(
     }
   }
 
+  internal fun reassignPlotsForUpcomingNonAcceleratorObservations(): BackfillResult {
+    return systemUser.run {
+      var reassigned = 0
+      var skipped = 0
+      val failed = mutableListOf<ObservationId>()
+      observationStore.fetchUpcomingNonAcceleratorObservationIds().forEach { observationId ->
+        try {
+          when (
+              reassignPlotsWithLocks(
+                  observationId,
+                  strata = null,
+                  keepPlotsIfUnstartable = true,
+                  upcomingOnly = true,
+              )
+          ) {
+            ReassignmentOutcome.Reassigned -> reassigned++
+            ReassignmentOutcome.Unchanged -> skipped++
+            ReassignmentOutcome.Abandoned -> failed.add(observationId)
+          }
+        } catch (e: ReassignmentRolledBackException) {
+          log.warn(
+              "Unable to reassign plots for observation $observationId; keeping existing plots"
+          )
+          failed.add(observationId)
+        } catch (e: Exception) {
+          log.error("Unable to reassign plots for observation $observationId", e)
+          failed.add(observationId)
+        }
+      }
+
+      BackfillResult(assigned = reassigned, skipped = skipped, failed = failed)
+    }
+  }
+
   /**
    * Replaces an observation's incomplete plots in specific strata with newly-allocated ones. If the
    * observation has already started, its site and plot history IDs are refreshed so the new plots
@@ -1491,7 +1525,7 @@ class ObservationService(
 
   private fun reassignPlotsWithLocks(
       observationId: ObservationId,
-      strata: AffectedStrata,
+      strata: AffectedStrata?,
       keepPlotsIfUnstartable: Boolean,
       upcomingOnly: Boolean,
   ): ReassignmentOutcome {
@@ -1499,6 +1533,16 @@ class ObservationService(
     // observation's changes.
     return entityLocker.withLockedPlantingSiteAndObservation(observationId) { observation ->
       if (upcomingOnly && observation.state != ObservationState.Upcoming) {
+        return@withLockedPlantingSiteAndObservation ReassignmentOutcome.Unchanged
+      }
+
+      if (
+          strata == null &&
+              (observation.isAdHoc ||
+                  parentFetcher.isProjectInAccelerator(
+                      parentFetcher.getProjectId(observation.plantingSiteId)
+                  ))
+      ) {
         return@withLockedPlantingSiteAndObservation ReassignmentOutcome.Unchanged
       }
 
@@ -1521,7 +1565,17 @@ class ObservationService(
         }
       }
 
-      val strataToReassign = if (upcomingOnly) reassignableStrata(observation, strata) else strata
+      val affectedStrata =
+          strata
+              ?: AffectedStrata(
+                  plantingSiteStore
+                      .fetchSiteById(observation.plantingSiteId, PlantingSiteDepth.Stratum)
+                      .strata
+                      .map { it.id }
+                      .toSet()
+              )
+      val strataToReassign =
+          if (upcomingOnly) reassignableStrata(observation, affectedStrata) else affectedStrata
       if (strataToReassign.isEmpty()) {
         return@withLockedPlantingSiteAndObservation ReassignmentOutcome.Unchanged
       }

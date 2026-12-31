@@ -50,13 +50,13 @@ class ProjectModuleStore(
             PROJECT_MODULES.END_DATE,
             MODULES.POSITION,
         )
-        .fetch {
-          ModuleModel.of(it)
+        .fetch { record ->
+          ModuleModel.of(record)
               .copy(
-                  projectId = it[PROJECT_MODULES.PROJECT_ID],
-                  title = it[PROJECT_MODULES.TITLE],
-                  startDate = it[PROJECT_MODULES.START_DATE],
-                  endDate = it[PROJECT_MODULES.END_DATE],
+                  projectId = record[PROJECT_MODULES.PROJECT_ID],
+                  title = record[PROJECT_MODULES.TITLE],
+                  startDate = record[PROJECT_MODULES.START_DATE],
+                  endDate = record[PROJECT_MODULES.END_DATE],
               )
         }
         .groupBy { it.projectId!! }

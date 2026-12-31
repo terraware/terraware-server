@@ -3,9 +3,12 @@ package com.terraformation.backend.tracking.api
 import com.terraformation.backend.db.tracking.ObservationType
 import com.terraformation.backend.db.tracking.PlotPrecisionLevel
 import com.terraformation.backend.db.tracking.PlotSelectionMode
+import com.terraformation.backend.tracking.model.ConfidenceLevel
 import com.terraformation.backend.tracking.model.PlaceablePlotCounts
 import com.terraformation.backend.tracking.model.PlantingSiteBuilder.Companion.existingSite
+import com.terraformation.backend.tracking.model.PlotSelectionSetting
 import com.terraformation.backend.tracking.model.PreviewPlaceablePlotCounts
+import com.terraformation.backend.tracking.model.StratumPlotAllocator
 import com.terraformation.backend.tracking.model.StratumPlotCounts
 import java.math.BigDecimal
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -17,45 +20,55 @@ class PlotSettingsPreviewPayloadTest {
   private val current =
       StratumPlotCounts(
           studentsT = BigDecimal("1.645"),
-          variance = BigDecimal("100"),
+          variance = BigDecimal("900"),
           errorMargin = BigDecimal("15"),
           numPermanentPlots = 8,
           numTemporaryPlots = 3,
       )
 
   @Test
-  fun `preview maps current and proposed settings with proposed-variance alternatives`() {
+  fun `preview uses preset variance for precision levels and custom variance for custom counts`() {
     val proposed =
-        current.copy(
-            mode = PlotSelectionMode.Direct,
-            plotPrecisionLevel = null,
-            variance = BigDecimal("900"),
-            numPermanentPlots = 7,
+        current.applySetting(
+            ObservationType.Monitoring,
+            PlotSelectionSetting.Custom(
+                confidenceLevel = ConfidenceLevel.Ninety,
+                targetMarginOfError = BigDecimal("15"),
+                variability = BigDecimal("20"),
+            ),
         )
     val stratum = site.strata.single().copy(plantPlotCounts = current)
+    val model = site.copy(strata = listOf(stratum))
+    val proposals = mapOf(stratum.id to mapOf(ObservationType.Monitoring to proposed))
+
+    val placeable = StratumPlotAllocator.countPlaceablePlotsForPreview(model, proposals)
     val actual =
         PlotSettingsPreviewResponsePayload(
-                site.copy(strata = listOf(stratum)),
-                mapOf(stratum.id to mapOf(ObservationType.Monitoring to proposed)),
+                model,
+                proposals,
+                placeable.mapValues { (_, byType) ->
+                  mapOf(ObservationType.Monitoring to byType.getValue(ObservationType.Monitoring))
+                },
             )
             .strata
             .single()
             .settings
     val monitoring = actual.first()
+
     assertEquals(
         ObservationType.entries,
         actual.map { it.observationType },
         "Observation type order",
     )
     assertEquals(
-        PlaceablePlotCountsPreviewPayload(8, 3, null, null, current.expectedPrecision),
+        PlaceablePlotCountsPreviewPayload(8, 3, 8, 3, current.expectedPrecision),
         monitoring.current,
         "Current settings retain stored counts and precision",
     )
     assertEquals(
-        PlaceablePlotCountsPreviewPayload(7, 3, null, null, proposed.expectedPrecision),
+        PlaceablePlotCountsPreviewPayload(4, 1, 4, 1, proposed.expectedPrecision),
         monitoring.proposed,
-        "Proposed settings use edited counts and variance",
+        "Proposed settings and placeable counts use custom variance",
     )
     val biomass = actual.single { it.observationType == ObservationType.BiomassMeasurements }
     assertEquals(biomass.current, biomass.proposed, "Omitted edits preserve current settings")
@@ -64,16 +77,19 @@ class PlotSettingsPreviewPayloadTest {
         monitoring.precisionLevels.map { it.plotPrecisionLevel },
         "Every precision-level alternative is present in order",
     )
-    val medium =
-        PlotCountsPreviewPayload(8, 3, proposed.copy(numPermanentPlots = 8).expectedPrecision)
+    val medium = PlotCountsPreviewPayload(8, 3, current.expectedPrecision)
     assertEquals(
         medium,
         monitoring.precisionLevels
             .single { it.plotPrecisionLevel == PlotPrecisionLevel.Medium }
             .counts,
-        "Precision-level alternatives use proposed variance",
+        "Precision-level alternatives use preset variance",
     )
-    assertEquals(medium, monitoring.custom, "Custom alternative uses proposed parameters")
+    assertEquals(
+        PlotCountsPreviewPayload(4, 1, proposed.expectedPrecision),
+        monitoring.custom,
+        "Custom alternative uses custom variance",
+    )
   }
 
   @Test

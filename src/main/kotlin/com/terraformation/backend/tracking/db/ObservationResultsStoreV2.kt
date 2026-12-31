@@ -1166,12 +1166,12 @@ class ObservationResultsStoreV2(private val dslContext: DSLContext) {
       anyCompleted: Boolean,
   ): Int? =
       if (species.isNotEmpty() || (isBiomass && anyCompleted)) {
-        species.count {
-          it.certainty != RecordedSpeciesCertainty.Unknown &&
+        species.count { observationSpecies ->
+          observationSpecies.certainty != RecordedSpeciesCertainty.Unknown &&
               if (isBiomass) {
-                it.totalLive + it.totalDead > 0
+                observationSpecies.totalLive + observationSpecies.totalDead > 0
               } else {
-                it.totalLive + it.totalExisting > 0
+                observationSpecies.totalLive + observationSpecies.totalExisting > 0
               }
         }
       } else {

@@ -21,11 +21,11 @@ data class PlotSettingsPreviewResponsePayload(val strata: List<StratumPlotSettin
       placeableByStratum: Map<StratumId, Map<ObservationType, PreviewPlaceablePlotCounts>> =
           emptyMap(),
   ) : this(
-      site.strata.map {
+      site.strata.map { stratum ->
         StratumPlotSettingsPreviewPayload(
-            it,
-            settings[it.id].orEmpty(),
-            placeableByStratum[it.id].orEmpty(),
+            stratum,
+            settings[stratum.id].orEmpty(),
+            placeableByStratum[stratum.id].orEmpty(),
         )
       }
   )
@@ -66,8 +66,9 @@ data class PlotSettingPreviewPayload(
         arraySchema =
             Schema(
                 description =
-                    "Alternatives for every precision level. Counts and expected precision are null " +
-                        "when an alternative exceeds the supported plot count limit."
+                    "Alternatives for every precision level, using the default or accepted " +
+                        "recommendation variance. Counts and expected precision are null when an " +
+                        "alternative exceeds the supported plot count limit."
             )
     )
     val precisionLevels: List<PrecisionLevelPlotCountsPreviewPayload>,
@@ -92,11 +93,11 @@ data class PlotSettingPreviewPayload(
       precisionLevels =
           PlotPrecisionLevel.entries
               .sortedBy { it.id }
-              .map {
+              .map { level ->
                 PrecisionLevelPlotCountsPreviewPayload(
-                    it,
+                    level,
                     previewAlternative {
-                      proposed.applySetting(type, PlotSelectionSetting.PrecisionLevel(it))
+                      proposed.applySetting(type, PlotSelectionSetting.PrecisionLevel(level))
                     },
                 )
               },

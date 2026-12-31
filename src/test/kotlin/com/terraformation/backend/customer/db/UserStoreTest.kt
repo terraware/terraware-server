@@ -300,7 +300,8 @@ internal class UserStoreTest : DatabaseTest(), RunsAsUser {
 
     val actual = userStore.fetchOrCreateByEmail(userRepresentation.email)
 
-    assertEquals(userRepresentation.email, actual.email)
+    assertEquals(false, actual.isNewUser)
+    assertEquals(userRepresentation.email, actual.user.email)
   }
 
   @Test
@@ -308,8 +309,9 @@ internal class UserStoreTest : DatabaseTest(), RunsAsUser {
     val email = "Nonexistent@example.org"
     val actual = userStore.fetchOrCreateByEmail(email)
 
-    assertEquals(email.lowercase(), actual.email)
-    assertNull(actual.authId)
+    assertEquals(true, actual.isNewUser)
+    assertEquals(email.lowercase(), actual.user.email)
+    assertNull(actual.user.authId)
   }
 
   @Test
