@@ -1,3 +1,5 @@
+c595f454 Derive placeable plot counts from Monitoring (#5738)
+19287025 Store custom plot variability separately (#5737)
 89de0099 Reject partially parsed and overflowing nursery CSV quantities (#5735)
 7067fc13 Choose invitation events from a single user lookup (#5736)
 8cbc75e1 Reset non-accelerator custom plot precision to Medium (#5734)
