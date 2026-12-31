@@ -327,7 +327,9 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       )
       store.publishReport(reportId)
       eventPublisher.assertEventPublished(AcceleratorReportPublishedEvent(reportId))
-      if (id == projectId) publishedReportId = reportId
+      if (id == projectId) {
+        publishedReportId = reportId
+      }
     }
     assertTableEquals(
         PublishedReportCommonIndicatorsRecord(
@@ -4949,8 +4951,11 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                     if (indicator == AutoCalculatedIndicator.SeedsCollected) "Source" else null,
                 projectId = projectId,
                 refId =
-                    if (indicator == AutoCalculatedIndicator.SeedsCollected) null
-                    else indicator.refId,
+                    if (indicator == AutoCalculatedIndicator.SeedsCollected) {
+                      null
+                    } else {
+                      indicator.refId
+                    },
             )
           }
       )

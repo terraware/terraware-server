@@ -200,20 +200,28 @@ class ExpectedStoredResultsStep(val scenario: ObservationScenario, val observati
           if (
               observationRow.observationTypeId == ObservationType.BiomassMeasurements ||
                   observationRow.observationTypeId == ObservationType.BaselineSurvey
-          )
-              scenario.biomassSpecies.getValue(observationId to number)
-          else null
+          ) {
+            scenario.biomassSpecies.getValue(observationId to number)
+          } else {
+            null
+          }
       val speciesId =
-          if (biomassSpecies == null) scenario.speciesIds.getValue(number)
-          else biomassSpecies.speciesId
+          if (biomassSpecies == null) {
+            scenario.speciesIds.getValue(number)
+          } else {
+            biomassSpecies.speciesId
+          }
       val expected = identity.into(speciesTables.getValue(identity.table))
       expected.fromMap(
           identity.intoMap() +
               mapOf(
                   "biomass_species_id" to biomassSpecies?.id,
                   "certainty_id" to
-                      if (speciesId == null) RecordedSpeciesCertainty.Other
-                      else RecordedSpeciesCertainty.Known,
+                      if (speciesId == null) {
+                        RecordedSpeciesCertainty.Other
+                      } else {
+                        RecordedSpeciesCertainty.Known
+                      },
                   "species_id" to speciesId,
                   "species_name" to if (speciesId == null) biomassSpecies?.scientificName else null,
                   "total_live" to totalLive,

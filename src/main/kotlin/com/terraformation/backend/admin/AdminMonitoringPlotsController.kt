@@ -63,12 +63,17 @@ class AdminMonitoringPlotsController(
         gridOrigin = plantingSite.gridOrigin!!.centroid
       } else if (coordinatesStr != null && gridOriginStr != null) {
         gridOrigin =
-            if (gridOriginStr.startsWith("{")) objectMapper.readValue<Point>(gridOriginStr)
-            else WKTReader(geometryFactory).read(gridOriginStr).centroid
+            if (gridOriginStr.startsWith("{")) {
+              objectMapper.readValue<Point>(gridOriginStr)
+            } else {
+              WKTReader(geometryFactory).read(gridOriginStr).centroid
+            }
         targetCoordinates =
-            if (coordinatesStr.startsWith("{"))
-                objectMapper.readValue<Geometry>(coordinatesStr).coordinates[0]
-            else WKTReader(geometryFactory).read(coordinatesStr).coordinates[0]
+            if (coordinatesStr.startsWith("{")) {
+              objectMapper.readValue<Geometry>(coordinatesStr).coordinates[0]
+            } else {
+              WKTReader(geometryFactory).read(coordinatesStr).coordinates[0]
+            }
       } else {
         throw IllegalArgumentException(
             "Monitoring plot ID or grid origin + target coordinates must be specified"

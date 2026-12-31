@@ -330,7 +330,9 @@ class PlantingDateRequestsStore(
       organizationId: OrganizationId,
   ) {
     val affectedSubstrata = (oldSpecies.keys + newSpecies.keys).map { it.first }.toSet()
-    if (affectedSubstrata.isEmpty()) return
+    if (affectedSubstrata.isEmpty()) {
+      return
+    }
 
     val substrataInfo = seasonHelper.fetchSubstrataInfo(affectedSubstrata)
 

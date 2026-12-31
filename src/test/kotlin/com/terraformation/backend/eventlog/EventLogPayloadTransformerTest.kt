@@ -1557,14 +1557,20 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
                             listOf(
                                 CalculatedValuePayload(
                                     "numPermanentPlots",
-                                    if (locale == "es") "parcelas permanentes"
-                                    else "permanent plots",
+                                    if (locale == "es") {
+                                      "parcelas permanentes"
+                                    } else {
+                                      "permanent plots"
+                                    },
                                     listOf(numPermanentPlots.toString()),
                                 ),
                                 CalculatedValuePayload(
                                     "numTemporaryPlots",
-                                    if (locale == "es") "parcelas temporales"
-                                    else "temporary plots",
+                                    if (locale == "es") {
+                                      "parcelas temporales"
+                                    } else {
+                                      "temporary plots"
+                                    },
                                     listOf(numTemporaryPlots.toString()),
                                 ),
                             ),
@@ -1572,12 +1578,17 @@ class EventLogPayloadTransformerTest : DatabaseTest(), RunsAsDatabaseUser {
                 subject =
                     StratumPlotSelectionSettingsSubjectPayload(
                         fullText =
-                            if (locale == "es")
-                                "Configuración de selección de parcelas del estrato S1 ($observationTypeName)"
-                            else "Stratum S1 plot selection settings ($observationTypeName)",
+                            if (locale == "es") {
+                              "Configuración de selección de parcelas del estrato S1 ($observationTypeName)"
+                            } else {
+                              "Stratum S1 plot selection settings ($observationTypeName)"
+                            },
                         shortText =
-                            if (locale == "es") "Configuración de selección de parcelas"
-                            else "Plot selection settings",
+                            if (locale == "es") {
+                              "Configuración de selección de parcelas"
+                            } else {
+                              "Plot selection settings"
+                            },
                         plantingSiteId = plantingSiteId,
                         stratumId = event.stratumId,
                         stratumName = "S1",

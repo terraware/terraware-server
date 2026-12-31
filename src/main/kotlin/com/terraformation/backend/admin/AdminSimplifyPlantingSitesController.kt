@@ -432,8 +432,11 @@ class AdminSimplifyPlantingSitesController(
   }
 
   private fun reductionRatio(originalPts: BigDecimal, simplifiedPts: BigDecimal): Double? =
-      if (originalPts.signum() > 0) 1.0 - simplifiedPts.toDouble() / originalPts.toDouble()
-      else null
+      if (originalPts.signum() > 0) {
+        1.0 - simplifiedPts.toDouble() / originalPts.toDouble()
+      } else {
+        null
+      }
 
   private fun unsimplifiedSiteCondition(unsimplifiedOnly: Boolean): Condition =
       if (unsimplifiedOnly) {

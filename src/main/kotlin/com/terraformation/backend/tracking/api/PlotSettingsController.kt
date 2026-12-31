@@ -176,7 +176,9 @@ data class UpdatePlotSettingsRequestPayload(
     return expanded
         .groupBy { it.stratumId }
         .mapValues { (id, entries) ->
-          if (site.strata.none { it.id == id }) throw StratumNotFoundException(id)
+          if (site.strata.none { it.id == id }) {
+            throw StratumNotFoundException(id)
+          }
           entries.associate { entry ->
             val setting = entry.toSetting()
             val type = entry.observationType!!

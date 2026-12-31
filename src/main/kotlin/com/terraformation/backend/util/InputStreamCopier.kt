@@ -177,7 +177,9 @@ class InputStreamCopier(
     while (!sourceExhausted.get() && anyCopiesActive()) {
       lock.withLock {
         waitForBufferSpace(minReadSize)
-        if (sourceExhausted.get() || !anyCopiesActive()) return
+        if (sourceExhausted.get() || !anyCopiesActive()) {
+          return
+        }
 
         // Calculate where to read in the circular buffer
         val bufferOffset = ((bufferStartPosition + validBytes) % bufferSize).toInt()
@@ -235,7 +237,9 @@ class InputStreamCopier(
   }
 
   private fun reclaimBufferSpace() {
-    if (copies.isEmpty()) return
+    if (copies.isEmpty()) {
+      return
+    }
 
     val minPosition =
         copies.filter { copy -> copy.isOpen() }.minOfOrNull { copy -> copy.position.get() }
@@ -243,7 +247,9 @@ class InputStreamCopier(
 
     // How much can we advance the buffer start?
     val bytesToReclaim = minPosition - bufferStartPosition
-    if (bytesToReclaim <= 0) return
+    if (bytesToReclaim <= 0) {
+      return
+    }
 
     // Advance buffer start and reduce used space
     bufferStartPosition += bytesToReclaim
@@ -319,10 +325,15 @@ class InputStreamCopier(
     }
 
     override fun read(b: ByteArray, off: Int, len: Int): Int {
-      if (closed) throw IOException("Stream closed")
-      if (copierClosed)
-          throw IOException("InputStreamCopier was closed before transfer() completed")
-      if (b.isEmpty() || len == 0) return 0
+      if (closed) {
+        throw IOException("Stream closed")
+      }
+      if (copierClosed) {
+        throw IOException("InputStreamCopier was closed before transfer() completed")
+      }
+      if (b.isEmpty() || len == 0) {
+        return 0
+      }
       if (off < 0) {
         throw IndexOutOfBoundsException("Offset cannot be negative: $off")
       }
@@ -336,8 +347,12 @@ class InputStreamCopier(
       }
 
       val currentPosition = position.get()
-      if (!waitForData(currentPosition)) return -1
-      if (checkEndOfStream(currentPosition)) return -1
+      if (!waitForData(currentPosition)) {
+        return -1
+      }
+      if (checkEndOfStream(currentPosition)) {
+        return -1
+      }
 
       val available = (totalBytesRead.get() - currentPosition).toInt()
       val bytesToRead = minOf(len, available)
@@ -351,20 +366,31 @@ class InputStreamCopier(
     }
 
     override fun available(): Int {
-      if (closed) return 0
+      if (closed) {
+        return 0
+      }
       val currentPosition = position.get()
       return (totalBytesRead.get() - currentPosition).coerceAtLeast(0).toInt()
     }
 
     override fun skip(n: Long): Long {
-      if (closed) throw IOException("Stream closed")
-      if (copierClosed)
-          throw IOException("InputStreamCopier was closed before transfer() completed")
-      if (n <= 0) return 0
+      if (closed) {
+        throw IOException("Stream closed")
+      }
+      if (copierClosed) {
+        throw IOException("InputStreamCopier was closed before transfer() completed")
+      }
+      if (n <= 0) {
+        return 0
+      }
 
       val currentPosition = position.get()
-      if (!waitForData(currentPosition)) return 0
-      if (checkEndOfStream(currentPosition)) return 0
+      if (!waitForData(currentPosition)) {
+        return 0
+      }
+      if (checkEndOfStream(currentPosition)) {
+        return 0
+      }
 
       val available = (totalBytesRead.get() - currentPosition)
       val bytesToSkip = minOf(n, available)

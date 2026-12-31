@@ -247,8 +247,11 @@ class PlantingSiteStore(
           createdTime = record[PLANTING_SITE_HISTORIES.CREATED_TIME]!!,
           historyId = record[PLANTING_SITE_HISTORIES.ID]!!,
           type =
-              if (index == records.lastIndex) PlantingSiteHistoryEventType.Created
-              else PlantingSiteHistoryEventType.Edited,
+              if (index == records.lastIndex) {
+                PlantingSiteHistoryEventType.Created
+              } else {
+                PlantingSiteHistoryEventType.Edited
+              },
       )
     }
   }
@@ -1267,7 +1270,11 @@ class PlantingSiteStore(
 
       val site = fetchSiteById(plantingSiteId, PlantingSiteDepth.Stratum)
       val strata = site.strata.associateBy { it.id }
-      settings.keys.forEach { if (it !in strata) throw StratumNotFoundException(it) }
+      settings.keys.forEach {
+        if (it !in strata) {
+          throw StratumNotFoundException(it)
+        }
+      }
       val updated = settings.mapValues { (id, edits) ->
         edits.mapValues { (type, edit) -> edit(strata.getValue(id).plotCounts(type)) }
       }
@@ -2208,9 +2215,11 @@ class PlantingSiteStore(
         .where(MONITORING_PLOTS.ELEVATION_METERS.isNull)
         // For non-system users, check organization memberships
         .and(
-            if (currentUser().userType != UserType.System)
-                MONITORING_PLOTS.ORGANIZATION_ID.`in`(currentUser().organizationRoles.keys)
-            else DSL.noCondition()
+            if (currentUser().userType != UserType.System) {
+              MONITORING_PLOTS.ORGANIZATION_ID.`in`(currentUser().organizationRoles.keys)
+            } else {
+              DSL.noCondition()
+            }
         )
         .orderBy(MONITORING_PLOTS.ID.desc())
         .limit(limit)
@@ -2483,14 +2492,16 @@ class PlantingSiteStore(
         }
 
     val monitoringPlotsField =
-        if (depth == PlantingSiteDepth.Plot)
-            monitoringPlotsMultiset(
-                DSL.and(
-                    SUBSTRATA.ID.eq(MONITORING_PLOTS.SUBSTRATUM_ID),
-                    MONITORING_PLOTS.IS_AD_HOC.isFalse(),
-                )
-            )
-        else null
+        if (depth == PlantingSiteDepth.Plot) {
+          monitoringPlotsMultiset(
+              DSL.and(
+                  SUBSTRATA.ID.eq(MONITORING_PLOTS.SUBSTRATUM_ID),
+                  MONITORING_PLOTS.IS_AD_HOC.isFalse(),
+              )
+          )
+        } else {
+          null
+        }
 
     val observationPlotCondition =
         OBSERVATION_PLOTS.MONITORING_PLOT_ID.`in`(

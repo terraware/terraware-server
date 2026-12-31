@@ -2587,15 +2587,23 @@ abstract class DatabaseBackedTest {
       totalGerminated: Int? = null,
       totalGerminationCandidates: Int? = null,
       lossRate: Int? =
-          if (activeGrowthQuantity > 0 || hardeningOffQuantity > 0 || readyQuantity > 0) 0
-          else null,
+          if (activeGrowthQuantity > 0 || hardeningOffQuantity > 0 || readyQuantity > 0) {
+            0
+          } else {
+            null
+          },
       totalLost: Int? =
-          if (activeGrowthQuantity > 0 || hardeningOffQuantity > 0 || readyQuantity > 0) 0
-          else null,
+          if (activeGrowthQuantity > 0 || hardeningOffQuantity > 0 || readyQuantity > 0) {
+            0
+          } else {
+            null
+          },
       totalLossCandidates: Int? =
-          if (activeGrowthQuantity > 0 || hardeningOffQuantity > 0 || readyQuantity > 0)
-              activeGrowthQuantity + hardeningOffQuantity + readyQuantity
-          else null,
+          if (activeGrowthQuantity > 0 || hardeningOffQuantity > 0 || readyQuantity > 0) {
+            activeGrowthQuantity + hardeningOffQuantity + readyQuantity
+          } else {
+            null
+          },
   ): BatchId {
     val effectiveGerminationRate =
         germinationRate
@@ -3319,16 +3327,23 @@ abstract class DatabaseBackedTest {
       biomassPlotSelectionMode: PlotSelectionMode = plantPlotSelectionMode,
       baselinePlotSelectionMode: PlotSelectionMode = plantPlotSelectionMode,
       plantPlotPrecisionLevel: PlotPrecisionLevel? =
-          if (plantPlotSelectionMode == PlotSelectionMode.PrecisionLevel) PlotPrecisionLevel.Medium
-          else null,
+          if (plantPlotSelectionMode == PlotSelectionMode.PrecisionLevel) {
+            PlotPrecisionLevel.Medium
+          } else {
+            null
+          },
       biomassPlotPrecisionLevel: PlotPrecisionLevel? =
-          if (biomassPlotSelectionMode == PlotSelectionMode.PrecisionLevel)
-              plantPlotPrecisionLevel ?: PlotPrecisionLevel.Medium
-          else null,
+          if (biomassPlotSelectionMode == PlotSelectionMode.PrecisionLevel) {
+            plantPlotPrecisionLevel ?: PlotPrecisionLevel.Medium
+          } else {
+            null
+          },
       baselinePlotPrecisionLevel: PlotPrecisionLevel? =
-          if (baselinePlotSelectionMode == PlotSelectionMode.PrecisionLevel)
-              plantPlotPrecisionLevel ?: PlotPrecisionLevel.Medium
-          else null,
+          if (baselinePlotSelectionMode == PlotSelectionMode.PrecisionLevel) {
+            plantPlotPrecisionLevel ?: PlotPrecisionLevel.Medium
+          } else {
+            null
+          },
   ): StratumId {
     val row =
         StrataRow(
@@ -5586,8 +5601,11 @@ abstract class DatabaseBackedTest {
       isCoverPhoto: Boolean = false,
       isHiddenOnMap: Boolean = false,
       listPosition: Int =
-          if (activityId == lastActivityMediaFileActivityId) nextActivityMediaFileListPosition
-          else 1,
+          if (activityId == lastActivityMediaFileActivityId) {
+            nextActivityMediaFileListPosition
+          } else {
+            1
+          },
       type: ActivityMediaType = ActivityMediaType.Photo,
   ) {
     val row =
@@ -5674,9 +5692,11 @@ abstract class DatabaseBackedTest {
       isCoverPhoto: Boolean = false,
       isHiddenOnMap: Boolean = false,
       listPosition: Int =
-          if (activityId == lastPublishedActivityMediaFileActivityId)
-              nextPublishedActivityMediaFileListPosition
-          else 1,
+          if (activityId == lastPublishedActivityMediaFileActivityId) {
+            nextPublishedActivityMediaFileListPosition
+          } else {
+            1
+          },
       type: ActivityMediaType = ActivityMediaType.Photo,
   ) {
     val row =
@@ -5742,8 +5762,11 @@ abstract class DatabaseBackedTest {
   protected fun insertOrganizationInternalTag(
       organizationId: OrganizationId = inserted.organizationId,
       tagId: InternalTagId =
-          if (inserted.internalTagIds.isEmpty()) InternalTagIds.Reporter
-          else inserted.internalTagId,
+          if (inserted.internalTagIds.isEmpty()) {
+            InternalTagIds.Reporter
+          } else {
+            inserted.internalTagId
+          },
       createdBy: UserId = inserted.userId,
       createdTime: Instant = clock.instant(),
   ) {

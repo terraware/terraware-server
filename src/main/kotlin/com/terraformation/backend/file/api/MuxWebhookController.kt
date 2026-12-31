@@ -99,7 +99,11 @@ class MuxWebhookController(
         muxSignature
             .split(',')
             .map { it.split('=', limit = 2) }
-            .onEach { if (it.size != 2) throw BadRequestException("Signature parts invalid") }
+            .onEach {
+              if (it.size != 2) {
+                throw BadRequestException("Signature parts invalid")
+              }
+            }
             .associate { it[0] to it[1] }
     val timestamp =
         signatureParts["t"] ?: throw BadRequestException("No timestamp found in signature")

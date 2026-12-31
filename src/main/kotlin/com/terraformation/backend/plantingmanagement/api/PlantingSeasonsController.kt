@@ -111,9 +111,11 @@ class PlantingSeasonsController(
       @RequestParam organizationId: OrganizationId?,
   ): ListPlantingSeasonsResponsePayload {
     val seasons =
-        if (plantingSiteId != null) plantingSeasonStore.fetchList(plantingSiteId)
-        else if (organizationId != null) plantingSeasonStore.fetchList(organizationId)
-        else {
+        if (plantingSiteId != null) {
+          plantingSeasonStore.fetchList(plantingSiteId)
+        } else if (organizationId != null) {
+          plantingSeasonStore.fetchList(organizationId)
+        } else {
           throw IllegalArgumentException(
               "Either plantingSiteId or organizationId must be specified"
           )

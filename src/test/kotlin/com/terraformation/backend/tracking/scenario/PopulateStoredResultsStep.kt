@@ -122,8 +122,11 @@ class PopulateStoredResultsStep(
             null
           }
       val speciesId =
-          if (biomassSpecies != null) biomassSpecies.speciesId
-          else scenario.getOrInsertSpecies(number)
+          if (biomassSpecies != null) {
+            biomassSpecies.speciesId
+          } else {
+            scenario.getOrInsertSpecies(number)
+          }
       val certainty =
           if (speciesId == null) RecordedSpeciesCertainty.Other else RecordedSpeciesCertainty.Known
       val speciesName = if (speciesId == null) biomassSpecies?.scientificName else null

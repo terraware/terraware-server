@@ -246,7 +246,9 @@ class PlantingSeasonNotificationsService(
 
     events.forEach { event ->
       val type = event.notificationType ?: return@forEach
-      if (type !in requestedTypes) return@forEach
+      if (type !in requestedTypes) {
+        return@forEach
+      }
       val speciesNames = speciesNamesByType.getOrPut(type) { mutableSetOf() }
       if (event is PlantingSeasonSpeciesTargetPersistentEvent) {
         scientificNamesBySpeciesId[event.speciesId]?.let { speciesNames.add(it) }

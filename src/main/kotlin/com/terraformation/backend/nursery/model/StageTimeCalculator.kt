@@ -141,8 +141,11 @@ object StageTimeCalculator {
             if (state.startingInStage > 0) state.startingOpenDays / state.startingInStage else 0.0
         state.startingInStage -= startingDecrease
         state.startingOpenDays =
-            if (state.startingInStage == 0.0) 0.0
-            else state.startingOpenDays - startingDecrease * startingShare
+            if (state.startingInStage == 0.0) {
+              0.0
+            } else {
+              state.startingOpenDays - startingDecrease * startingShare
+            }
         state.openDays += state.inStage * elapsedDays - decrease * share
         state.countedDays += state.inStage * elapsedDays - if (completes) 0.0 else decrease * share
         state.countedQuantity += increase - if (completes) 0 else decrease

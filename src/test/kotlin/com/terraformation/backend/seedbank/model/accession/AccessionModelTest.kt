@@ -133,15 +133,20 @@ internal abstract class AccessionModelTest {
       date: LocalDate = january(3),
       viabilityTestId: ViabilityTestId? = null,
       purpose: WithdrawalPurpose =
-          if (viabilityTestId != null) WithdrawalPurpose.ViabilityTesting
-          else WithdrawalPurpose.Other,
+          if (viabilityTestId != null) {
+            WithdrawalPurpose.ViabilityTesting
+          } else {
+            WithdrawalPurpose.Other
+          },
       createdTime: Instant? = clock.instant(),
       id: WithdrawalId? = nextWithdrawalId(),
       withdrawnByUserId: UserId? = null,
       estimatedCount: Long? =
-          if (withdrawn.units == SeedQuantityUnits.Seeds)
-              withdrawn.quantity.setScale(0, RoundingMode.HALF_UP).toLong()
-          else null,
+          if (withdrawn.units == SeedQuantityUnits.Seeds) {
+            withdrawn.quantity.setScale(0, RoundingMode.HALF_UP).toLong()
+          } else {
+            null
+          },
   ): WithdrawalModel {
     return WithdrawalModel(
         createdTime = createdTime,
