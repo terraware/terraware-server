@@ -518,6 +518,7 @@ class SchemaDocsGenerator : DatabaseTest() {
    */
   private val excludeTables: List<Regex> =
       listOf(
+          Regex("public\\.flyway_code_migration_history"),
           Regex("public\\.flyway_schema_history"),
           Regex("public\\.jobrunr_.*"),
           Regex("public\\.spatial_ref_sys"),
