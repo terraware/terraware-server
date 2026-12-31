@@ -57,14 +57,7 @@ class OrganizationService(
     }
 
     return dslContext.transactionResult { _ ->
-      val isNewUser =
-          try {
-            userStore.fetchByEmail(email) == null
-          } catch (e: Exception) {
-            false
-          }
-
-      val user = userStore.fetchOrCreateByEmail(email)
+      val (user, isNewUser) = userStore.fetchOrCreateByEmail(email)
 
       organizationStore.addUser(organizationId, user.userId, role)
 

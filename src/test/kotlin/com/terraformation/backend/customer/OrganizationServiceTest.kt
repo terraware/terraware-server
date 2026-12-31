@@ -20,6 +20,7 @@ import com.terraformation.backend.customer.model.SystemUser
 import com.terraformation.backend.customer.model.TerrawareUser
 import com.terraformation.backend.db.DatabaseTest
 import com.terraformation.backend.db.InvalidTerraformationContactEmail
+import com.terraformation.backend.db.KeycloakRequestFailedException
 import com.terraformation.backend.db.OrganizationHasOtherUsersException
 import com.terraformation.backend.db.UserNotFoundForEmailException
 import com.terraformation.backend.db.default_schema.ProjectInternalRole
@@ -35,15 +36,20 @@ import com.terraformation.backend.mockUser
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
+import io.mockk.spyk
 import io.mockk.verify
+import java.io.IOException
 import java.time.Instant
 import java.util.UUID
 import org.jobrunr.jobs.JobId
 import org.jobrunr.jobs.lambdas.IocJobLambda
 import org.jobrunr.scheduling.JobScheduler
+import org.jooq.exception.DataAccessException
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -57,6 +63,7 @@ internal class OrganizationServiceTest : DatabaseTest(), RunsAsUser {
 
   private lateinit var organizationStore: OrganizationStore
   private lateinit var parentFetcher: ParentFetcher
+  private val keycloakAdminClient = spyk(InMemoryKeycloakAdminClient())
   private val publisher = TestEventPublisher()
   private val scheduler: JobScheduler = mockk()
   private lateinit var userStore: UserStore
@@ -73,7 +80,7 @@ internal class OrganizationServiceTest : DatabaseTest(), RunsAsUser {
             config,
             dslContext,
             mockk(),
-            InMemoryKeycloakAdminClient(),
+            keycloakAdminClient,
             dummyKeycloakInfo(),
             organizationStore,
             parentFetcher,
@@ -316,6 +323,26 @@ internal class OrganizationServiceTest : DatabaseTest(), RunsAsUser {
             )
         )
     )
+  }
+
+  @Test
+  fun `transient Keycloak failure does not turn a new invitation into an existing user event`() {
+    val email = "newuser@email.com"
+    val organizationId = insertOrganization()
+    every { user.canAddOrganizationUser(organizationId) } returns true
+    every { user.canSetOrganizationUserRole(organizationId, Role.Contributor) } returns true
+    every { keycloakAdminClient.searchByEmail(email, true) } throws
+        IOException() andThen
+        emptyList()
+
+    val exception =
+        assertThrows<DataAccessException> {
+          service.addUser(email, organizationId, Role.Contributor)
+        }
+
+    assertInstanceOf(KeycloakRequestFailedException::class.java, exception.cause)
+    assertTrue(usersDao.fetchByEmail(email).isEmpty())
+    publisher.assertNoEventsPublished()
   }
 
   @Test

@@ -35,8 +35,7 @@ class UserService(
     }
 
     return dslContext.transactionResult { _ ->
-      val isNewUser = userStore.fetchByEmail(email) == null
-      val user = userStore.fetchOrCreateByEmail(email)
+      val (user, isNewUser) = userStore.fetchOrCreateByEmail(email)
 
       userStore.updateGlobalRoles(setOf(user.userId), globalRoles)
 
