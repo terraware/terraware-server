@@ -1,3 +1,4 @@
+b07905a6 Reject partially parsed seed bank CSV quantities and coordinates (#5746)
 f66ddd6b Match Kotlin filenames to their single class or object (#5747)
 c595f454 Derive placeable plot counts from Monitoring (#5738)
 19287025 Store custom plot variability separately (#5737)
