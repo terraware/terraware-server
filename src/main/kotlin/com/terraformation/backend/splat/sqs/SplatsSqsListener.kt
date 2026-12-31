@@ -34,7 +34,7 @@ class SplatsSqsListener(private val splatService: SplatService) {
 
     if (payload.birdnetSuccess != null) {
       if (payload.birdnetSuccess) {
-        splatService.recordBirdnetSuccess(payload.jobId)
+        splatService.recordBirdnetSuccess(payload.jobId, payload.birdnetAudioOutput)
       } else {
         splatService.recordBirdnetError(
             payload.jobId,
@@ -51,6 +51,7 @@ data class SplatterResponseOutputPayload(
 )
 
 data class SplatterResponsePayload(
+    val birdnetAudioOutput: SplatterResponseOutputPayload? = null,
     val birdnetErrorMessage: String? = null,
     val birdnetOutput: SplatterResponseOutputPayload? = null,
     val birdnetSuccess: Boolean? = null,

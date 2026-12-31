@@ -4298,9 +4298,11 @@ abstract class DatabaseBackedTest {
       resultsStorageUrl: URI? = null,
       errorMessage: String? = null,
       completedTime: Instant? = null,
+      audioStorageUrl: URI? = null,
   ) {
     val row =
         BirdnetResultsRow(
+            audioStorageUrl = audioStorageUrl,
             fileId = fileId,
             assetStatusId = assetStatus,
             createdBy = createdBy,

@@ -56,6 +56,7 @@ COMMENT ON TABLE automations IS 'Configuration of automatic processes run by the
 COMMENT ON TABLE seedbank.bags IS 'Individual bags of seeds that are part of an accession. An accession can consist of multiple bags.';
 
 COMMENT ON TABLE birdnet_results IS 'Results of BirdNET detection pipeline from video files.';
+COMMENT ON COLUMN birdnet_results.audio_storage_url IS 'Storage URL of the WAV file confirmed by a successful BirdNET response.';
 
 COMMENT ON TABLE botanical_countries IS 'Geographic areas of each of the TDWG Level 3 regions.';
 

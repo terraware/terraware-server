@@ -17,6 +17,7 @@ import com.terraformation.backend.db.default_schema.FileBatchType
 import com.terraformation.backend.db.default_schema.FileId
 import com.terraformation.backend.db.default_schema.tables.daos.FilesDao
 import com.terraformation.backend.db.default_schema.tables.pojos.FilesRow
+import com.terraformation.backend.db.default_schema.tables.references.BIRDNET_RESULTS
 import com.terraformation.backend.db.default_schema.tables.references.FILES
 import com.terraformation.backend.db.default_schema.tables.references.FILE_ACCESS_TOKENS
 import com.terraformation.backend.db.default_schema.tables.references.FILE_BATCHES
@@ -65,6 +66,7 @@ class FileService(
    */
   private val inactiveReferringFields =
       setOf(
+          BIRDNET_RESULTS.FILE_ID,
           FILE_ACCESS_TOKENS.FILE_ID,
           MUX_ASSETS.FILE_ID,
           SPLATS.FILE_ID,
