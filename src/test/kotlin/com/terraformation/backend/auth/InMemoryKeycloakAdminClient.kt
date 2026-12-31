@@ -31,10 +31,10 @@ class InMemoryKeycloakAdminClient : KeycloakAdminClient {
     }
 
     if (
-        users.any {
-          it.email == representation.email ||
-              it.username == representation.username ||
-              it.id == representation.id
+        users.any { user ->
+          user.email == representation.email ||
+              user.username == representation.username ||
+              user.id == representation.id
         }
     ) {
       return Response.status(Response.Status.CONFLICT).entity("Dupe!").build()

@@ -153,11 +153,11 @@ class AdminAppMessagesController(
         platforms =
             AppPlatform.entries
                 .filter { value("${it.name}-enabled") == "true" }
-                .map {
+                .map { platform ->
                   AppMessagePlatformTarget(
-                      it,
-                      minimumAppVersion = value("${it.name}-minimumAppVersion"),
-                      maximumAppVersion = value("${it.name}-maximumAppVersion"),
+                      platform,
+                      minimumAppVersion = value("${platform.name}-minimumAppVersion"),
+                      maximumAppVersion = value("${platform.name}-maximumAppVersion"),
                   )
                 },
         startTime = value("startTime")?.let(Instant::parse),

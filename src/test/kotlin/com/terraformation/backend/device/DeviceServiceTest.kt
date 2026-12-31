@@ -254,12 +254,12 @@ internal class DeviceServiceTest : DatabaseTest(), RunsAsUser {
                 "PV 10% charge" to 10.1,
                 "PV 0% charge" to 0.1,
             )
-            .map {
+            .map { threshold ->
               AutomationsRow(
                   deviceId = deviceId,
                   facilityId = facilityId,
-                  name = it.first,
-                  lowerThreshold = it.second,
+                  name = threshold.first,
+                  lowerThreshold = threshold.second,
                   timeseriesName = "relative_state_of_charge",
                   type = SENSOR_BOUNDS_TYPE,
                   verbosity = 0,

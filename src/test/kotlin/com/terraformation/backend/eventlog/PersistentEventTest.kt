@@ -186,9 +186,9 @@ class PersistentEventTest {
           .findCandidateComponents("com.terraformation.backend")
           .asSequence()
           .mapNotNull { it.beanClassName }
-          .map {
+          .map { className ->
             @Suppress("UNCHECKED_CAST")
-            Class.forName(it) as Class<out PersistentEvent>
+            Class.forName(className) as Class<out PersistentEvent>
           }
           .map { it.kotlin }
           .filterNot { it.hasAnnotation<SkipPersistentEventTest>() }

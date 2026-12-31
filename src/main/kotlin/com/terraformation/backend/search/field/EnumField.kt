@@ -48,9 +48,9 @@ class EnumField<E : Enum<E>, T : LocalizableEnum<E>>(
     }
 
     val enumInstances =
-        fieldNode.values.filterNotNull().map {
-          byDisplayName[it]
-              ?: throw IllegalArgumentException("Value $it not recognized for $fieldName")
+        fieldNode.values.filterNotNull().map { displayName ->
+          byDisplayName[displayName]
+              ?: throw IllegalArgumentException("Value $displayName not recognized for $fieldName")
         }
 
     return DSL.or(

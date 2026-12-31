@@ -530,9 +530,9 @@ class VariableStore(
               .and(VARIABLE_MANIFEST_ENTRIES.VARIABLE_MANIFEST_ID.eq(manifestId))
               .orderBy(VARIABLE_MANIFEST_ENTRIES.POSITION)
               .fetch(VARIABLE_SECTIONS.VARIABLE_ID.asNonNullable())
-              .mapNotNull {
+              .mapNotNull { variableId ->
                 try {
-                  fetchVariable(it) as SectionVariable
+                  fetchVariable(variableId) as SectionVariable
                 } catch (_: VariableNotFoundException) {
                   null
                 }

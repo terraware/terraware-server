@@ -61,8 +61,8 @@ class CsvVariableNormalizer {
           dependencyVariableStableId =
               values[VARIABLE_CSV_COLUMN_INDEX_DEPENDENCY_VARIABLE_STABLE_ID]?.let { StableId(it) },
           dependencyCondition =
-              values[VARIABLE_CSV_COLUMN_INDEX_DEPENDENCY_CONDITION]?.let {
-                when (it.lowercase()) {
+              values[VARIABLE_CSV_COLUMN_INDEX_DEPENDENCY_CONDITION]?.let { condition ->
+                when (condition.lowercase()) {
                   "=" -> DependencyCondition.Eq
                   "eq" -> DependencyCondition.Eq
                   "<" -> DependencyCondition.Lt
@@ -76,7 +76,9 @@ class CsvVariableNormalizer {
                   "!=" -> DependencyCondition.Neq
                   "neq" -> DependencyCondition.Neq
                   else ->
-                      throw IllegalArgumentException("Invalid Dependency Condition supplied - $it")
+                      throw IllegalArgumentException(
+                          "Invalid Dependency Condition supplied - $condition"
+                      )
                 }
               },
           dependencyValue = values[VARIABLE_CSV_COLUMN_INDEX_DEPENDENCY_VALUE],
