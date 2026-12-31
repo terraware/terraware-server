@@ -313,15 +313,15 @@ tasks.getByName<BootJar>("bootJar") {
   exclude("application-dev*.yaml")
 }
 
+// buildSrc is an implicit build, not a subproject or an explicit included build.
+val projectDirs =
+    allprojects.map { it.projectDir } +
+        gradle.includedBuilds.map { it.projectDir }.filter { it.startsWith(rootDir) } +
+        file("buildSrc")
+val kotlinSources = projectDirs.map { fileTree(it.resolve("src")) { include("**/*.kt") } }
+
 detekt {
-  source.setFrom(
-      "src/main/kotlin",
-      "src/test/kotlin",
-      "buildSrc/src",
-      "jooq/src",
-      "schema/src",
-      "detekt-rules/src",
-  )
+  source.setFrom(kotlinSources)
   config.setFrom("detekt.yml")
   buildUponDefaultConfig = true
   ignoreFailures = true
@@ -334,7 +334,7 @@ val detektConventions =
       group = "verification"
       // Type resolution needs the server classpath. The independent build plugins run
       // only the advisory checks.
-      source("src/main/kotlin", "src/test/kotlin", generatePostgresDockerConfig)
+      source("src", generatePostgresDockerConfig)
       include("**/*.kt")
       libraries.from(configurations.testCompileClasspath)
       disableDefaultRuleSets.set(true)
@@ -348,23 +348,11 @@ spotless {
   val ktfmtVersion = providers.gradleProperty("ktfmtVersion").get()
   kotlin {
     ktfmt(ktfmtVersion)
-    target(
-        "src/**/*.kt",
-        "buildSrc/**/*.kt",
-        "jooq/**/*.kt",
-        "schema/src/**/*.kt",
-        "detekt-rules/src/**/*.kt",
-    )
+    target(kotlinSources)
   }
   kotlinGradle {
     ktfmt(ktfmtVersion)
-    target(
-        "*.gradle.kts",
-        "buildSrc/*.gradle.kts",
-        "jooq/*.gradle.kts",
-        "schema/*.gradle.kts",
-        "detekt-rules/*.gradle.kts",
-    )
+    target(projectDirs.map { fileTree(it) { include("*.gradle.kts") } })
   }
   flexmark {
     target("*.md", "buildSrc/*.md", "docs/*.md", "src/**/*.md")
