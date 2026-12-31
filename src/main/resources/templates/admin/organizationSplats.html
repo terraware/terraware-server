@@ -74,6 +74,7 @@
         <th>AWS Filename</th>
         <th>Model</th>
         <th>Job</th>
+        <th>BirdNET</th>
         <th>Error</th>
     </tr>
     </thead>
@@ -103,6 +104,9 @@
         <td>
             <a th:if="${splat.hasJobArchive}"
                th:href="|/admin/splats/${splat.fileId}/job|">Download job</a>
+        </td>
+        <td>
+            <a th:if="${splat.hasBirdNet}" th:href="|/admin/birdnet/${splat.fileId}|">View Results</a>
         </td>
         <td class="error"
             th:if="${splat.errorMessage}"
