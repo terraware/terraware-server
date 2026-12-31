@@ -134,10 +134,51 @@ class SplatService(
         .fetch { ObservationBirdnetResultModel.of(it) }
   }
 
+  fun readSplat(fileId: FileId): SizedInputStream {
+    requireReadPermission(resolveSplatFile(fileId))
+    return readSplatContent(fileId)
+  }
+
+  fun generateSplat(
+      fileId: FileId,
+      force: Boolean = false,
+      params: SplatGenerationParams = SplatGenerationParams(),
+      runBirdnet: Boolean = true,
+  ) {
+    val context = resolveSplatFile(fileId)
+    requireReadPermission(context)
+    generateSplat(context.organizationId, fileId, force, params, runBirdnet)
+  }
+
+  fun getSplatInfo(fileId: FileId): SplatInfoModel {
+    requireReadPermission(resolveSplatFile(fileId))
+    return getSplatInfoForFile(fileId)
+  }
+
+  fun setSplatAnnotations(fileId: FileId, annotations: List<SplatAnnotationModel<*>>) {
+    requireReadPermission(resolveSplatFile(fileId))
+    ensureSplat(fileId)
+    setSplatAnnotationsForFile(fileId, annotations)
+  }
+
+  fun setSplatNeedsAttention(fileId: FileId, needsAttention: Boolean) {
+    val context = resolveSplatFile(fileId)
+    requireUpdatePermission(context)
+    ensureSplat(fileId)
+    setSplatNeedsAttention(context.organizationId, fileId, needsAttention)
+  }
+
+  fun deleteSplat(fileId: FileId) {
+    val context = resolveSplatFile(fileId)
+    requireUpdatePermission(context)
+    ensureSplat(fileId)
+    deleteSplatRows(fileId, context.organizationId)
+  }
+
   fun readObservationSplat(observationId: ObservationId, fileId: FileId): SizedInputStream {
     ensureObservationFile(observationId, fileId)
 
-    return readSplat(fileId)
+    return readSplatContent(fileId)
   }
 
   fun generateObservationSplat(
@@ -172,7 +213,7 @@ class SplatService(
   fun readOrganizationSplat(organizationId: OrganizationId, fileId: FileId): SizedInputStream {
     ensureOrganizationMediaFile(organizationId, fileId)
 
-    return readSplat(fileId)
+    return readSplatContent(fileId)
   }
 
   fun getOrganizationSplatInfo(
@@ -181,7 +222,7 @@ class SplatService(
   ): SplatInfoModel {
     ensureOrganizationMediaFile(organizationId, fileId)
 
-    return getSplatInfo(fileId)
+    return getSplatInfoForFile(fileId)
   }
 
   fun setOrganizationSplatAnnotations(
@@ -192,7 +233,7 @@ class SplatService(
     ensureOrganizationMediaFile(organizationId, fileId)
     ensureSplat(fileId)
 
-    setSplatAnnotations(fileId, annotations)
+    setSplatAnnotationsForFile(fileId, annotations)
   }
 
   fun setObservationSplatNeedsAttention(
@@ -369,7 +410,7 @@ class SplatService(
   ): SplatInfoModel {
     ensureObservationFile(observationId, fileId)
 
-    return getSplatInfo(fileId)
+    return getSplatInfoForFile(fileId)
   }
 
   fun recordBirdnetError(fileId: FileId, errorMessage: String) {
@@ -407,7 +448,7 @@ class SplatService(
     ensureObservationFile(observationId, fileId)
     ensureSplat(fileId)
 
-    setSplatAnnotations(fileId, annotations)
+    setSplatAnnotationsForFile(fileId, annotations)
   }
 
   private fun generateSplat(
@@ -768,7 +809,7 @@ class SplatService(
     }
   }
 
-  private fun readSplat(fileId: FileId): SizedInputStream {
+  private fun readSplatContent(fileId: FileId): SizedInputStream {
     val splatsRecord =
         dslContext.fetchOne(SPLATS, SPLATS.FILE_ID.eq(fileId))
             ?: throw FileNotFoundException(fileId)
@@ -781,7 +822,7 @@ class SplatService(
     }
   }
 
-  private fun getSplatInfo(fileId: FileId): SplatInfoModel {
+  private fun getSplatInfoForFile(fileId: FileId): SplatInfoModel {
     ensureSplat(fileId)
 
     val annotations = listSplatAnnotations(fileId)
@@ -865,7 +906,10 @@ class SplatService(
     }
   }
 
-  private fun setSplatAnnotations(fileId: FileId, annotations: List<SplatAnnotationModel<*>>) {
+  private fun setSplatAnnotationsForFile(
+      fileId: FileId,
+      annotations: List<SplatAnnotationModel<*>>,
+  ) {
     dslContext.transaction { _ ->
       val now = clock.instant()
       val userId = currentUser().userId
@@ -947,6 +991,57 @@ class SplatService(
           )
       )
     }
+  }
+
+  private sealed interface SplatFileContext {
+    val organizationId: OrganizationId
+
+    data class Observation(
+        val observationId: ObservationId,
+        override val organizationId: OrganizationId,
+    ) : SplatFileContext
+
+    data class Organization(override val organizationId: OrganizationId) : SplatFileContext
+  }
+
+  private fun resolveSplatFile(fileId: FileId): SplatFileContext {
+    val observationId =
+        dslContext.fetchValue(
+            OBSERVATION_MEDIA_FILES.OBSERVATION_ID,
+            OBSERVATION_MEDIA_FILES.FILE_ID.eq(fileId),
+        )
+    if (observationId != null) {
+      val organizationId =
+          parentFetcher.getOrganizationId(observationId)
+              ?: throw ObservationNotFoundException(observationId)
+      return SplatFileContext.Observation(observationId, organizationId)
+    }
+
+    val organizationId =
+        dslContext.fetchValue(
+            ORGANIZATION_MEDIA_FILES.ORGANIZATION_ID,
+            ORGANIZATION_MEDIA_FILES.FILE_ID.eq(fileId),
+        ) ?: throw FileNotFoundException(fileId)
+    return SplatFileContext.Organization(organizationId)
+  }
+
+  private fun requireReadPermission(context: SplatFileContext) {
+    requirePermissions {
+      when (context) {
+        is SplatFileContext.Observation -> readObservation(context.observationId)
+        is SplatFileContext.Organization -> readOrganizationMedia(context.organizationId)
+      }
+    }
+  }
+
+  private fun requireUpdatePermission(context: SplatFileContext) {
+    requirePermissions {
+      when (context) {
+        is SplatFileContext.Observation -> updateObservation(context.observationId)
+        is SplatFileContext.Organization -> updateOrganizationMedia(context.organizationId)
+      }
+    }
+    requireReadPermission(context)
   }
 
   private fun ensureSplat(fileId: FileId) {
