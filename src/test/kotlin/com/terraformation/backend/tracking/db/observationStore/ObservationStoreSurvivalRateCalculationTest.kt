@@ -834,10 +834,10 @@ class ObservationStoreSurvivalRateCalculationTest : ObservationScenarioTest() {
             ),
         )
 
-    obs1Plots.forEach {
+    obs1Plots.forEach { plotId ->
       observationStore.completePlot(
           observationId,
-          it,
+          plotId,
           emptySet(),
           "Notes1",
           observedTime,
@@ -880,9 +880,9 @@ class ObservationStoreSurvivalRateCalculationTest : ObservationScenarioTest() {
         .execute()
     val newPlotHistory = insertMonitoringPlotHistory(monitoringPlotId = plotId)
     val newTempPlotHistory = insertMonitoringPlotHistory(monitoringPlotId = tempPlot)
-    removedPlots.forEach {
+    removedPlots.forEach { plotId ->
       insertMonitoringPlotHistory(
-          monitoringPlotId = it,
+          monitoringPlotId = plotId,
           substratumId = null,
           substratumHistoryId = null,
       )
@@ -907,10 +907,10 @@ class ObservationStoreSurvivalRateCalculationTest : ObservationScenarioTest() {
         monitoringPlotHistoryId = newTempPlotHistory,
     )
 
-    obs2Plots.forEach {
+    obs2Plots.forEach { plotId ->
       observationStore.completePlot(
           observationId2,
-          it,
+          plotId,
           emptySet(),
           "Notes2",
           observedTime.plusSeconds(10),

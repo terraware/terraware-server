@@ -33,12 +33,12 @@ private fun biomassSpeciesMultisetWhere(condition: Condition) =
           )
           .convertFrom { result ->
             result
-                .map {
+                .map { record ->
                   BiomassSpeciesModel(
-                      scientificName = it[SCIENTIFIC_NAME],
-                      speciesId = it[SPECIES_ID],
-                      isInvasive = it[IS_INVASIVE]!!,
-                      isThreatened = it[IS_THREATENED]!!,
+                      scientificName = record[SCIENTIFIC_NAME],
+                      speciesId = record[SPECIES_ID],
+                      isInvasive = record[IS_INVASIVE]!!,
+                      isThreatened = record[IS_THREATENED]!!,
                   )
                 }
                 .toSet()
@@ -94,11 +94,11 @@ internal val biomassQuadratSpeciesMultiset =
                 .groupBy { it[POSITION_ID]!! }
                 .mapValues { (_, records) ->
                   records
-                      .map {
+                      .map { record ->
                         BiomassQuadratSpeciesModel(
-                            abundanceCount = it[ABUNDANCE_COUNT]!!,
-                            speciesId = it[OBSERVATION_BIOMASS_SPECIES.SPECIES_ID],
-                            speciesName = it[OBSERVATION_BIOMASS_SPECIES.SCIENTIFIC_NAME],
+                            abundanceCount = record[ABUNDANCE_COUNT]!!,
+                            speciesId = record[OBSERVATION_BIOMASS_SPECIES.SPECIES_ID],
+                            speciesName = record[OBSERVATION_BIOMASS_SPECIES.SCIENTIFIC_NAME],
                         )
                       }
                       .toSet()
@@ -172,10 +172,10 @@ internal val biomassDetailsMultiset =
               val quadratDescriptions = record[biomassQuadratDetailsMultiset]
               val quadratSpecies = record[biomassQuadratSpeciesMultiset]
               val quadrats =
-                  ObservationPlotPosition.entries.associateWith {
+                  ObservationPlotPosition.entries.associateWith { position ->
                     BiomassQuadratModel(
-                        description = quadratDescriptions[it],
-                        species = quadratSpecies[it] ?: emptySet(),
+                        description = quadratDescriptions[position],
+                        species = quadratSpecies[position] ?: emptySet(),
                     )
                   }
 

@@ -397,16 +397,16 @@ class ObservationsController(
       @RequestBody payload: UpdateObservationRequestPayload,
   ): SimpleSuccessResponsePayload {
     val includesQuantityUpdates =
-        payload.updates.any {
-          it is CreateRecordedTreeOperationPayload ||
-              it is CreateQuadratSpeciesOperationPayload ||
-              it is CreateBiomassSpeciesOperationPayload ||
-              it is DeleteBiomassSpeciesOperationPayload ||
-              it is DeleteQuadratSpeciesOperationPayload ||
-              it is DeleteRecordedTreeOperationPayload ||
-              (it is RecordedTreeUpdateOperationPayload &&
-                  (it.speciesId != null || it.scientificName != null)) ||
-              it is MonitoringSpeciesUpdateOperationPayload
+        payload.updates.any { update ->
+          update is CreateRecordedTreeOperationPayload ||
+              update is CreateQuadratSpeciesOperationPayload ||
+              update is CreateBiomassSpeciesOperationPayload ||
+              update is DeleteBiomassSpeciesOperationPayload ||
+              update is DeleteQuadratSpeciesOperationPayload ||
+              update is DeleteRecordedTreeOperationPayload ||
+              (update is RecordedTreeUpdateOperationPayload &&
+                  (update.speciesId != null || update.scientificName != null)) ||
+              update is MonitoringSpeciesUpdateOperationPayload
         }
 
     observationService.updateCompletedPlot(observationId, plotId, includesQuantityUpdates) { type ->

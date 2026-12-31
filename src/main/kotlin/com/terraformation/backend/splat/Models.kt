@@ -100,9 +100,9 @@ data class CoordinateModel(
 
   companion object {
     fun of(record: Record, pointField: Field<Geometry?>): CoordinateModel? =
-        (record.get(pointField) as Point?)?.let {
-          val m = it.coordinate.m.takeUnless { v -> v.isNaN() }
-          CoordinateModel(x = it.x, y = it.y, z = it.coordinate.z, m = m)
+        (record.get(pointField) as Point?)?.let { point ->
+          val m = point.coordinate.m.takeUnless { v -> v.isNaN() }
+          CoordinateModel(x = point.x, y = point.y, z = point.coordinate.z, m = m)
         }
 
     fun ofList(record: Record, multiPointField: Field<Geometry?>): List<CoordinateModel>? =

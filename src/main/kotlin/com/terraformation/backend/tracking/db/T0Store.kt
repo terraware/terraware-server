@@ -572,15 +572,15 @@ class T0Store(
                 MODIFIED_TIME,
             )
 
-        densities.forEach {
-          if (it.density < BigDecimal.ZERO) {
+        densities.forEach { speciesDensity ->
+          if (speciesDensity.density < BigDecimal.ZERO) {
             throw IllegalArgumentException("Plot density must not be negative")
           }
           insertQuery =
               insertQuery.values(
                   monitoringPlotId,
-                  it.speciesId,
-                  it.density,
+                  speciesDensity.speciesId,
+                  speciesDensity.density,
                   currentUserId,
                   now,
                   currentUserId,

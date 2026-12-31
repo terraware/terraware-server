@@ -99,18 +99,21 @@ internal class PlantingSiteStoreUpdatePlotSelectionSettingsTest : BasePlantingSi
     val previous = initial.strata.first { it.id == changedId }.baselinePlotCounts
     val counts = previous.copy(numTemporaryPlots = previous.numTemporaryPlots + 3)
     val expectedParameters =
-        dslContext.fetch(STRATUM_PLOT_SELECTION_PARAMETERS).onEach {
-          if (it.stratumId == changedId && it.observationTypeId == ObservationType.BaselineSurvey) {
-            it.numTemporaryPlots = counts.numTemporaryPlots
+        dslContext.fetch(STRATUM_PLOT_SELECTION_PARAMETERS).onEach { record ->
+          if (
+              record.stratumId == changedId &&
+                  record.observationTypeId == ObservationType.BaselineSurvey
+          ) {
+            record.numTemporaryPlots = counts.numTemporaryPlots
           }
         }
     val expectedStrata = dslContext.fetch(STRATA)
     clock.instant = Instant.ofEpochSecond(100)
     val expectedSite =
-        dslContext.fetch(PLANTING_SITES).onEach {
-          it.defaultPlotPrecisionLevelId = PlotPrecisionLevel.High
-          it.modifiedTime = clock.instant()
-          it.modifiedBy = user.userId
+        dslContext.fetch(PLANTING_SITES).onEach { site ->
+          site.defaultPlotPrecisionLevelId = PlotPrecisionLevel.High
+          site.modifiedTime = clock.instant()
+          site.modifiedBy = user.userId
         }
     val defaultChanges = mutableListOf<DefaultPlotPrecisionLevelChangedEvent>()
     eventPublisher.register<DefaultPlotPrecisionLevelChangedEvent> { defaultChanges.add(it) }
@@ -200,9 +203,9 @@ internal class PlantingSiteStoreUpdatePlotSelectionSettingsTest : BasePlantingSi
         UpdatePlotSettingsRequestPayload(
             defaultPlotPrecisionLevel = level,
             strata =
-                initial.strata.map {
+                initial.strata.map { stratum ->
                   UpdateStratumPlotSettingPayload(
-                      stratumId = it.id,
+                      stratumId = stratum.id,
                       mode = PlotSelectionMode.PrecisionLevel,
                       plotPrecisionLevel = level,
                   )

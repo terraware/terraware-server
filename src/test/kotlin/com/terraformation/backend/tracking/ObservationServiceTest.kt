@@ -562,9 +562,9 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
           monitoringPlotsDao.findAll().filter { it.permanentIndex != null }.map { it.id },
           "Existing permanent plots unchanged",
       )
-      plots.forEach {
-        assertEquals(observationId, it.observationId, "Assigned observation")
-        val plot = monitoringPlotsDao.fetchOneById(it.monitoringPlotId!!)!!
+      plots.forEach { assignment ->
+        assertEquals(observationId, assignment.observationId, "Assigned observation")
+        val plot = monitoringPlotsDao.fetchOneById(assignment.monitoringPlotId!!)!!
         assertEquals(northSubstratumId, plot.substratumId, "Non-zero stratum's substratum")
         assertNull(plot.permanentIndex, "Temporary plot index")
         val boundary = plot.boundary!!

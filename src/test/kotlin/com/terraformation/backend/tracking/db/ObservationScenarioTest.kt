@@ -254,26 +254,26 @@ abstract class ObservationScenarioTest : DatabaseTest(), RunsAsUser {
                 "Stratum" ->
                     siteStats.strata
                         .first { it.stratumId == stratumIds[name] }
-                        .let {
+                        .let { stratum ->
                           columns(
-                              it.observationId,
-                              it.plantingDensity,
-                              it.survivalRate,
-                              it.totalPlants,
-                              it.totalSpecies,
+                              stratum.observationId,
+                              stratum.plantingDensity,
+                              stratum.survivalRate,
+                              stratum.totalPlants,
+                              stratum.totalSpecies,
                           )
                         }
                 else ->
                     siteStats.strata
                         .flatMap { it.substrata }
                         .first { it.substratumId == substratumIds[name] }
-                        .let {
+                        .let { substratum ->
                           columns(
-                              it.observationId,
-                              it.plantingDensity,
-                              it.survivalRate,
-                              it.totalPlants,
-                              it.totalSpecies,
+                              substratum.observationId,
+                              substratum.plantingDensity,
+                              substratum.survivalRate,
+                              substratum.totalPlants,
+                              substratum.totalSpecies,
                           )
                         }
               }
@@ -473,10 +473,10 @@ abstract class ObservationScenarioTest : DatabaseTest(), RunsAsUser {
                   ?.species
                   ?.filter { it.certainty != RecordedSpeciesCertainty.Unknown }
                   ?.firstOrNull { getSpeciesNameValue(it) == speciesName }
-                  ?.let {
+                  ?.let { species ->
                     listOf(
-                        it.totalPlants.toStringOrBlank(),
-                        it.survivalRate.toStringOrBlank("%"),
+                        species.totalPlants.toStringOrBlank(),
+                        species.survivalRate.toStringOrBlank("%"),
                     )
                   } ?: listOf("", "")
             },

@@ -80,10 +80,10 @@ class T0Service(
                               plotMap[changedModel.monitoringPlotId]!!.plotNumber,
                           speciesDensityChanges =
                               changedModel.speciesDensityChanges
-                                  .map {
+                                  .map { change ->
                                     SpeciesDensityChangedEventModel.of(
-                                        it,
-                                        speciesNames[it.speciesId]!!,
+                                        change,
+                                        speciesNames[change.speciesId]!!,
                                     )
                                   }
                                   .sortedBy { it.speciesScientificName },
@@ -129,10 +129,10 @@ class T0Service(
                           stratumName = stratumMap[changedModel.stratumId]!!.stratumName,
                           speciesDensityChanges =
                               changedModel.speciesDensityChanges
-                                  .map {
+                                  .map { change ->
                                     SpeciesDensityChangedEventModel.of(
-                                        it,
-                                        speciesNames[it.speciesId]!!,
+                                        change,
+                                        speciesNames[change.speciesId]!!,
                                     )
                                   }
                                   .sortedBy { it.speciesScientificName },
