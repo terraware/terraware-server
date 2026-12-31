@@ -28,6 +28,7 @@ import java.time.Instant
 import java.time.InstantSource
 import kotlinx.coroutines.runBlocking
 import org.jooq.DSLContext
+import org.jooq.impl.DSL
 import org.springframework.security.access.AccessDeniedException
 
 @Named
@@ -259,17 +260,14 @@ class HubSpotService(
       if (response.status == HttpStatusCode.OK) {
         val payload: TokenResponse = response.body()
 
-        val rowsUpdated =
-            dslContext
-                .update(HUBSPOT_TOKEN)
-                .set(HUBSPOT_TOKEN.REFRESH_TOKEN, payload.refreshToken)
-                .execute()
-        if (rowsUpdated == 0) {
-          dslContext
-              .insertInto(HUBSPOT_TOKEN)
-              .set(HUBSPOT_TOKEN.REFRESH_TOKEN, payload.refreshToken)
-              .execute()
-        }
+        dslContext
+            .insertInto(HUBSPOT_TOKEN)
+            .set(HUBSPOT_TOKEN.REFRESH_TOKEN, payload.refreshToken)
+            // The unique index on the constant expression (0) limits the table to one row.
+            .onConflict(DSL.field("(0)", Int::class.java))
+            .doUpdate()
+            .set(HUBSPOT_TOKEN.REFRESH_TOKEN, payload.refreshToken)
+            .execute()
 
         accessToken = payload.accessToken
         accessTokenExpiration = clock.instant().plusSeconds(payload.expiresIn)

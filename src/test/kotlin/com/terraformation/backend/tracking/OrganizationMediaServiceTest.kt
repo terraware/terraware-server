@@ -25,6 +25,7 @@ import io.mockk.mockk
 import jakarta.ws.rs.NotSupportedException
 import java.io.ByteArrayInputStream
 import java.net.URI
+import org.jooq.exception.DataAccessException
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
@@ -339,6 +340,24 @@ internal class OrganizationMediaServiceTest : DatabaseTest(), RunsAsUser {
       service.update(organizationId, fileId, caption = null, gpsCoordinates = geolocation)
 
       assertGeometryEquals(geolocation, filesDao.fetchOneById(fileId)?.geolocation)
+    }
+
+    @Test
+    fun `rolls back the caption if the GPS coordinates cannot be transformed`() {
+      val fileId =
+          insertOrganizationMediaFile(
+              caption = "Original caption",
+              fileId = insertFile(),
+              organizationId = organizationId,
+          )
+      val original = dslContext.fetch(ORGANIZATION_MEDIA_FILES)
+      val unknownProjection = point(15, 20, srid = 0)
+
+      assertThrows<DataAccessException> {
+        service.update(organizationId, fileId, "Updated caption", unknownProjection)
+      }
+
+      assertTableEquals(original)
     }
 
     @Test

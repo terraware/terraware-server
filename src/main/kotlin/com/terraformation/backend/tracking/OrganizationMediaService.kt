@@ -104,18 +104,20 @@ class OrganizationMediaService(
     requirePermissions { updateOrganizationMedia(organizationId) }
     ensureOrganizationFile(organizationId, fileId)
 
-    dslContext
-        .update(ORGANIZATION_MEDIA_FILES)
-        .set(ORGANIZATION_MEDIA_FILES.CAPTION, caption)
-        .where(ORGANIZATION_MEDIA_FILES.FILE_ID.eq(fileId))
-        .execute()
-
-    if (gpsCoordinates != null) {
+    dslContext.transaction { _ ->
       dslContext
-          .update(FILES)
-          .set(FILES.GEOLOCATION, gpsCoordinates)
-          .where(FILES.ID.eq(fileId))
+          .update(ORGANIZATION_MEDIA_FILES)
+          .set(ORGANIZATION_MEDIA_FILES.CAPTION, caption)
+          .where(ORGANIZATION_MEDIA_FILES.FILE_ID.eq(fileId))
           .execute()
+
+      if (gpsCoordinates != null) {
+        dslContext
+            .update(FILES)
+            .set(FILES.GEOLOCATION, gpsCoordinates)
+            .where(FILES.ID.eq(fileId))
+            .execute()
+      }
     }
   }
 

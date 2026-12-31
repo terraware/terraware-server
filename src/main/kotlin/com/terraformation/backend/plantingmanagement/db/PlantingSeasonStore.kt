@@ -9,11 +9,11 @@ import com.terraformation.backend.db.default_schema.OrganizationId
 import com.terraformation.backend.db.tracking.PlantingSeasonId
 import com.terraformation.backend.db.tracking.PlantingSeasonStatus
 import com.terraformation.backend.db.tracking.PlantingSiteId
-import com.terraformation.backend.db.tracking.tables.references.PLANTING_DATE_REQUESTS
 import com.terraformation.backend.db.tracking.tables.references.PLANTING_SEASONS
 import com.terraformation.backend.db.tracking.tables.references.PLANTING_SEASON_SPECIES_TARGETS
 import com.terraformation.backend.db.tracking.tables.references.PLANTING_SITES
 import com.terraformation.backend.db.tracking.tables.references.PLANTING_SITE_NOTIFICATIONS
+import com.terraformation.backend.db.tracking.tables.references.SCHEDULED_PLANTING_DATES
 import com.terraformation.backend.db.tracking.tables.references.SUBSTRATA
 import com.terraformation.backend.log.perClassLogger
 import com.terraformation.backend.plantingmanagement.ExistingPlantingSeasonModel
@@ -260,26 +260,29 @@ class PlantingSeasonStore(
     val organizationId =
         parentFetcher.getOrganizationId(id) ?: throw PlantingSeasonNotFoundException(id)
 
-    // Delete requests related to the season before the season to meet check constraint requirements
-    dslContext
-        .deleteFrom(PLANTING_DATE_REQUESTS)
-        .where(PLANTING_DATE_REQUESTS.scheduledPlantingDates.PLANTING_SEASON_ID.eq(id))
-        .execute()
+    dslContext.transaction { _ ->
+      // Lock dates before requests, as in fulfillment. Cascading the request deletions clears
+      // withdrawal request IDs before deleting the season clears the corresponding season IDs.
+      dslContext
+          .deleteFrom(SCHEDULED_PLANTING_DATES)
+          .where(SCHEDULED_PLANTING_DATES.PLANTING_SEASON_ID.eq(id))
+          .execute()
 
-    val rowsDeleted =
-        dslContext.deleteFrom(PLANTING_SEASONS).where(PLANTING_SEASONS.ID.eq(id)).execute()
+      val rowsDeleted =
+          dslContext.deleteFrom(PLANTING_SEASONS).where(PLANTING_SEASONS.ID.eq(id)).execute()
 
-    if (rowsDeleted == 0) {
-      throw PlantingSeasonNotFoundException(id)
+      if (rowsDeleted == 0) {
+        throw PlantingSeasonNotFoundException(id)
+      }
+
+      eventPublisher.publishEvent(
+          PlantingSeasonDeletedEvent(
+              organizationId = organizationId,
+              plantingSeasonId = id,
+              plantingSiteId = plantingSiteId,
+          )
+      )
     }
-
-    eventPublisher.publishEvent(
-        PlantingSeasonDeletedEvent(
-            organizationId = organizationId,
-            plantingSeasonId = id,
-            plantingSiteId = plantingSiteId,
-        )
-    )
   }
 
   private fun calculateStatus(
