@@ -10,7 +10,14 @@ import com.terraformation.backend.db.default_schema.UserId
 import com.terraformation.backend.db.default_schema.tables.references.RATE_LIMITED_EVENTS
 import com.terraformation.backend.mockUser
 import java.time.Duration
+import org.jooq.JSONB
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.api.parallel.ResourceLock
+import org.junit.jupiter.api.parallel.Resources
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
+import org.springframework.dao.DataIntegrityViolationException
 import tools.jackson.module.kotlin.jacksonObjectMapper
 
 class RateLimitedEventPublisherTest : DatabaseTest(), RunsAsUser {
@@ -116,6 +123,43 @@ class RateLimitedEventPublisherTest : DatabaseTest(), RunsAsUser {
     rateLimitedEventPublisher.scanPendingEvents()
 
     eventPublisher.assertEventPublished(event, "Published event after second interval")
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = ["[]", "null"])
+  fun `skips a malformed pending event without blocking other events`(json: String) {
+    rateLimitedEventPublisher.publishEvent(DelayedTestEvent())
+    dslContext
+        .update(RATE_LIMITED_EVENTS)
+        .set(RATE_LIMITED_EVENTS.PENDING_EVENT, JSONB.valueOf(json))
+        .execute()
+    val valid = DelayedTestEvent(userId = UserId(2))
+    rateLimitedEventPublisher.publishEvent(valid)
+    clock.instant += valid.getInitialDelay()
+
+    rateLimitedEventPublisher.scanPendingEvents()
+
+    eventPublisher.assertEventPublished(valid)
+  }
+
+  @Test
+  @ResourceLock(Resources.GLOBAL) // ALTER TABLE needs exclusive access.
+  fun `propagates a failed timer update and leaves the event pending for retry`() {
+    val event = DelayedTestEvent()
+    rateLimitedEventPublisher.publishEvent(event)
+    val original = dslContext.fetch(RATE_LIMITED_EVENTS)
+    clock.instant += event.getInitialDelay()
+    dslContext.execute(
+        "ALTER TABLE rate_limited_events ADD CONSTRAINT keep_pending CHECK (pending_event IS NOT NULL)"
+    )
+
+    assertThrows<DataIntegrityViolationException> { rateLimitedEventPublisher.scanPendingEvents() }
+
+    eventPublisher.assertNoEventsPublished()
+    assertTableEquals(original)
+    dslContext.execute("ALTER TABLE rate_limited_events DROP CONSTRAINT keep_pending")
+    rateLimitedEventPublisher.scanPendingEvents()
+    eventPublisher.assertEventPublished(event)
   }
 
   @Test

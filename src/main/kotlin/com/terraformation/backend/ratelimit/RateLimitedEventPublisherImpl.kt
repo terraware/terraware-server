@@ -12,7 +12,7 @@ import org.jooq.DSLContext
 import org.jooq.JSONB
 import org.jooq.impl.DSL
 import org.springframework.context.ApplicationEventPublisher
-import tools.jackson.databind.DatabindException
+import tools.jackson.core.JacksonException
 import tools.jackson.databind.ObjectMapper
 
 /**
@@ -144,36 +144,39 @@ class RateLimitedEventPublisherImpl(
 
         recordsPastInterval.mapNotNull { record ->
           if (record.pendingEvent != null) {
-            try {
-              val event =
+            val event =
+                try {
                   objectMapper.readValue(
                       record.pendingEvent!!.data(),
-                      Class.forName(record.eventClass),
-                  ) as RateLimitedEvent<*>
+                      Class.forName(record.eventClass).asSubclass(RateLimitedEvent::class.java),
+                  )
+                } catch (e: ClassNotFoundException) {
+                  log.error("Pending event class ${record.eventClass} no longer exists", e)
+                  return@mapNotNull null
+                } catch (e: ClassCastException) {
+                  log.error("Pending event class ${record.eventClass} is not rate limited", e)
+                  return@mapNotNull null
+                } catch (e: JacksonException) {
+                  log.error("Cannot deserialize pending event of type ${record.eventClass}", e)
+                  return@mapNotNull null
+                }
 
-              // Reset the timer so that any subsequent events within the interval will get
-              // deferred.
-              dslContext
-                  .update(RATE_LIMITED_EVENTS)
-                  .set(NEXT_TIME, now + event.getMinimumInterval())
-                  .set(PENDING_EVENT, DSL.castNull(PENDING_EVENT))
-                  .where(EVENT_CLASS.eq(record.eventClass))
-                  .and(RATE_LIMIT_KEY.eq(record.rateLimitKey))
-                  .execute()
-
-              event
-            } catch (e: ClassNotFoundException) {
-              log.error("Pending event class ${record.eventClass} no longer exists")
-              null
-            } catch (e: DatabindException) {
-              log.error("Cannot deserialize pending event of type ${record.eventClass}")
-              log.info("JSON that failed to deserialize: ${record.pendingEvent?.data()}")
-              null
-            } catch (e: Exception) {
-              log.error("Error processing pending event of type ${record.eventClass}")
-              log.info("JSON of event that failed to process: ${record.pendingEvent?.data()}")
-              null
+            if (event == null) {
+              log.error("Pending event of type ${record.eventClass} contains JSON null")
+              return@mapNotNull null
             }
+
+            // Reset the timer so that any subsequent events within the interval will get
+            // deferred.
+            dslContext
+                .update(RATE_LIMITED_EVENTS)
+                .set(NEXT_TIME, now + event.getMinimumInterval())
+                .set(PENDING_EVENT, DSL.castNull(PENDING_EVENT))
+                .where(EVENT_CLASS.eq(record.eventClass))
+                .and(RATE_LIMIT_KEY.eq(record.rateLimitKey))
+                .execute()
+
+            event
           } else {
             // We're past the minimum interval since the last event of this class/key and no
             // event has been deferred in the meantime; delete the rate limiting record since it
@@ -197,7 +200,7 @@ class RateLimitedEventPublisherImpl(
       try {
         systemUser.run { eventPublisher.publishEvent(event) }
       } catch (e: Exception) {
-        log.error("Error publishing pending event $event", e)
+        log.error("Error publishing pending event of type ${event.javaClass.name}", e)
       }
     }
   }
