@@ -9,9 +9,11 @@ import com.terraformation.backend.customer.model.TerrawareUser
 import com.terraformation.backend.db.DatabaseTest
 import com.terraformation.backend.db.FileNotFoundException
 import com.terraformation.backend.db.OrganizationNotFoundException
+import com.terraformation.backend.db.accelerator.AcceleratorPhase
 import com.terraformation.backend.db.default_schema.AssetStatus
 import com.terraformation.backend.db.default_schema.FileBatchType
 import com.terraformation.backend.db.default_schema.FileId
+import com.terraformation.backend.db.default_schema.GlobalRole
 import com.terraformation.backend.db.default_schema.OrganizationId
 import com.terraformation.backend.db.default_schema.Role
 import com.terraformation.backend.db.default_schema.tables.records.BirdnetResultsRecord
@@ -60,6 +62,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
+import org.springframework.security.access.AccessDeniedException
 
 class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
   override lateinit var user: TerrawareUser
@@ -694,6 +697,7 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
           )
 
       assertEquals(expected, service.getObservationSplatInfo(observationId, fileId))
+      assertEquals(expected, service.getSplatInfo(fileId))
     }
 
     @Test
@@ -1674,7 +1678,7 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
 
     @BeforeEach
     fun setUp() {
-      orgFileId = insertOrganizationMediaFile()
+      orgFileId = insertOrganizationMediaFile(fileId = insertFile())
     }
 
     @Test
@@ -1698,6 +1702,7 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
       assertThrows<FileNotFoundException> {
         service.readOrganizationSplat(organizationId, unassociatedFileId)
       }
+      assertThrows<FileNotFoundException> { service.readSplat(unassociatedFileId) }
     }
 
     @Test
@@ -1723,6 +1728,7 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
       assertThrows<FileNotFoundException> {
         service.readOrganizationSplat(organizationId, orgFileId)
       }
+      assertThrows<FileNotFoundException> { service.readSplat(orgFileId) }
     }
 
     @Test
@@ -1733,6 +1739,7 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
       assertThrows<OrganizationNotFoundException> {
         service.readOrganizationSplat(organizationId, orgFileId)
       }
+      assertThrows<FileNotFoundException> { service.readSplat(orgFileId) }
     }
   }
 
@@ -1742,7 +1749,7 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
 
     @BeforeEach
     fun setUp() {
-      orgFileId = insertOrganizationMediaFile()
+      orgFileId = insertOrganizationMediaFile(fileId = insertFile())
     }
 
     @Test
@@ -1805,6 +1812,7 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
           ),
           result,
       )
+      assertEquals(result, service.getSplatInfo(orgFileId))
     }
 
     @Test
@@ -1972,6 +1980,25 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
 
       assertThrows<ObservationNotFoundException> {
         service.setObservationSplatNeedsAttention(otherObservationId, otherFileId, true)
+      }
+      assertThrows<FileNotFoundException> { service.setSplatNeedsAttention(otherFileId, true) }
+    }
+
+    @Test
+    fun `rejects updates from a user who can only read the observation`() {
+      insertProject(phase = AcceleratorPhase.Phase1FeasibilityStudy)
+      insertPlantingSite(projectId = inserted.projectId)
+      insertMonitoringPlot()
+      insertObservation()
+      insertObservationPlot()
+      insertFile()
+      insertObservationMediaFile()
+      insertSplat()
+      deleteOrganizationUser()
+      insertUserGlobalRole(role = GlobalRole.ReadOnly)
+
+      assertThrows<AccessDeniedException> {
+        service.setSplatNeedsAttention(inserted.fileId, true)
       }
     }
 
