@@ -452,11 +452,11 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
           geolocationsDao
               .findAll()
               .sortedBy { it.id }
-              .map {
-                it.copy(
+              .map { location ->
+                location.copy(
                     id = null,
-                    latitude = it.latitude?.stripTrailingZeros(),
-                    longitude = it.longitude?.stripTrailingZeros(),
+                    latitude = location.latitude?.stripTrailingZeros(),
+                    longitude = location.longitude?.stripTrailingZeros(),
                 )
               },
           "Imported geolocations",
@@ -1065,11 +1065,11 @@ internal class AccessionImporterTest : DatabaseTest(), RunsAsUser {
                   longitude = BigDecimal(4),
               )
           ),
-          geolocationsDao.findAll().map {
-            it.copy(
+          geolocationsDao.findAll().map { location ->
+            location.copy(
                 id = null,
-                latitude = it.latitude?.stripTrailingZeros(),
-                longitude = it.longitude?.stripTrailingZeros(),
+                latitude = location.latitude?.stripTrailingZeros(),
+                longitude = location.longitude?.stripTrailingZeros(),
             )
           },
           "Geolocations",

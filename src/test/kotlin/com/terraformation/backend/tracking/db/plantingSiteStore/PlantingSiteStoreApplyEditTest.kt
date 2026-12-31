@@ -1028,11 +1028,11 @@ internal class PlantingSiteStoreApplyEditTest : BasePlantingSiteStoreTest() {
                 .where(PLANTING_SITE_HISTORIES.PLANTING_SITE_ID.eq(plantingSiteId))
                 .fetchSingle()
                 .value1()
-        val expectedSubstratumHistoryId = expectedSubstratumId?.let {
+        val expectedSubstratumHistoryId = expectedSubstratumId?.let { substratumId ->
           dslContext
               .select(DSL.max(SUBSTRATUM_HISTORIES.ID))
               .from(SUBSTRATUM_HISTORIES)
-              .where(SUBSTRATUM_HISTORIES.SUBSTRATUM_ID.eq(it))
+              .where(SUBSTRATUM_HISTORIES.SUBSTRATUM_ID.eq(substratumId))
               .fetchSingle()
               .value1()
         }

@@ -229,9 +229,9 @@ class PlantingSiteEditCalculator(
             .filterValues { it == null }
             .keys
             .map { newSubstratum ->
-              val adoptEdits = monitoringPlotEdits.filter {
-                it is MonitoringPlotEdit.Adopt &&
-                    desiredSubstrataByMonitoringPlotId[it.monitoringPlotId] == newSubstratum
+              val adoptEdits = monitoringPlotEdits.filter { edit ->
+                edit is MonitoringPlotEdit.Adopt &&
+                    desiredSubstrataByMonitoringPlotId[edit.monitoringPlotId] == newSubstratum
               }
               SubstratumEdit.Create(newSubstratum, adoptEdits)
             }

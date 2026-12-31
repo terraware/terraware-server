@@ -531,11 +531,12 @@ internal class BatchImporterTest : DatabaseTest(), RunsAsUser {
 
     assertTableEquals(
         expectedBatches.flatMap { (batch, quantities) ->
-          quantities.map {
+          quantities.map { quantity ->
             BatchStageDetailsRecord(
-                it.copy(
-                    batchId = mappedBatchIds[it.batchId],
-                    countedQuantity = if (it.stageId == BatchStage.ActiveGrowth) 0 else it.quantity,
+                quantity.copy(
+                    batchId = mappedBatchIds[quantity.batchId],
+                    countedQuantity =
+                        if (quantity.stageId == BatchStage.ActiveGrowth) 0 else quantity.quantity,
                     countedSeedlingDays = 0.0,
                     finishedQuantity = 0.0,
                     finishedSeedlingDays = 0.0,

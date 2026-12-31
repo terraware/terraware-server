@@ -183,17 +183,17 @@ internal class BatchStoreCreateBatchTest : BatchStoreTest() {
         )
 
     assertTableEquals(
-        expectedQuantities.map {
+        expectedQuantities.map { quantities ->
           BatchStageDetailsRecord(
-              batchId = it.batchId,
-              countedQuantity = it.timeInStage?.countedQuantity ?: it.quantity,
-              countedSeedlingDays = it.timeInStage?.countedDays ?: 0.0,
+              batchId = quantities.batchId,
+              countedQuantity = quantities.timeInStage?.countedQuantity ?: quantities.quantity,
+              countedSeedlingDays = quantities.timeInStage?.countedDays ?: 0.0,
               finishedQuantity = 0.0,
               finishedSeedlingDays = 0.0,
-              latestObservedQuantity = it.latestObservedQuantity,
-              openSeedlingDays = it.timeInStage?.openDays ?: 0.0,
-              quantity = it.quantity,
-              stageId = it.stage,
+              latestObservedQuantity = quantities.latestObservedQuantity,
+              openSeedlingDays = quantities.timeInStage?.openDays ?: 0.0,
+              quantity = quantities.quantity,
+              stageId = quantities.stage,
               timeInStageAsOf = startOfAddedDate,
               timeInStageCleared = false,
           )
