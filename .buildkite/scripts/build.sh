@@ -14,6 +14,7 @@ echo "--- :gradle: Check style, compile tests and assemble"
     installYarnDependencies \
     generateJooqClasses \
     spotlessCheck \
+    detekt \
     testClasses \
     assemble \
     writeApiDocsClasspath

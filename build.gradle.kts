@@ -23,6 +23,7 @@ plugins {
   // kotlin("kapt")
 
   id("com.diffplug.spotless") version "8.12.0"
+  id("dev.detekt") version "2.0.0-alpha.8"
   id("org.springframework.boot") version "4.2.1"
   id("io.spring.dependency-management") version "1.1.7"
 
@@ -308,6 +309,11 @@ tasks.withType<KotlinCompile> {
 tasks.getByName<BootJar>("bootJar") {
   // Don't package local development settings in the distribution.
   exclude("application-dev*.yaml")
+}
+
+detekt {
+  source.setFrom("src/main/kotlin", "src/test/kotlin", "buildSrc/src", "jooq/src", "schema/src")
+  ignoreFailures = true
 }
 
 spotless {
