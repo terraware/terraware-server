@@ -43,11 +43,15 @@
     </section>
 
     <h3>Audio Detections</h3>
+    <audio th:if="${result.hasAudio}" id="birdnet-audio" preload="metadata"
+           th:src="|/admin/birdnet/${result.fileId}/audio|" hidden></audio>
+    <p th:if="${result.hasAudio}" id="audio-unavailable" role="alert" hidden>Audio playback is unavailable.</p>
     <p id="no-matches" hidden>No audio detections match the confidence threshold.</p>
     <table id="audio-table" hidden>
         <thead><tr>
             <th>Start (s)</th><th>End (s)</th><th>Common Name</th><th>Scientific Name</th><th>Confidence</th>
             <th th:if="${!#lists.isEmpty(detections.geoDetections)}">In Geo List</th>
+            <th th:if="${result.hasAudio}">Listen</th>
         </tr></thead>
         <tbody id="audio-rows"></tbody>
     </table>
@@ -72,14 +76,69 @@
             const colors = new Map([...new Set(audioDetections.map(speciesKey))]
                 .map((species, index) => [species, `hsl(${index * 137.508 % 360}, 65%, 42%)`]));
             const threshold = byId('threshold');
+            const audio = byId('birdnet-audio');
+            let playback;
 
-            function tableRows(id, detections, values) {
+            function stopAudio() {
+                if (playback) {
+                    playback.button.textContent = 'Play';
+                    playback = undefined;
+                }
+                audio.pause();
+            }
+
+            function audioUnavailable() {
+                stopAudio();
+                byId('audio-unavailable').hidden = false;
+            }
+
+            if (audio) {
+                audio.addEventListener('ended', stopAudio);
+                audio.addEventListener('error', audioUnavailable);
+                audio.addEventListener('timeupdate', () => {
+                    if (playback && audio.currentTime >= playback.detection.endTime) {
+                        stopAudio();
+                    }
+                });
+            }
+
+            function addPlayButton(row, detection) {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.textContent = 'Play';
+                button.disabled = !Number.isFinite(detection.startTime) || detection.startTime < 0
+                    || !Number.isFinite(detection.endTime) || detection.endTime <= detection.startTime;
+                if (playback?.detection === detection) {
+                    playback.button = button;
+                    button.textContent = 'Stop';
+                }
+                row.insertCell().append(button);
+                button.addEventListener('click', async () => {
+                    const wasPlaying = playback?.detection === detection;
+                    stopAudio();
+                    if (wasPlaying) return;
+
+                    const clip = {button, detection};
+                    playback = clip;
+                    button.textContent = 'Stop';
+                    byId('audio-unavailable').hidden = true;
+                    try {
+                        audio.currentTime = detection.startTime;
+                        await audio.play();
+                    } catch (_) {
+                        if (playback === clip) audioUnavailable();
+                    }
+                });
+            }
+
+            function tableRows(id, detections, values, addControls) {
                 const fragment = document.createDocumentFragment();
                 for (const detection of detections) {
                     const row = document.createElement('tr');
                     for (const value of values(detection)) {
                         row.insertCell().textContent = value ?? '—';
                     }
+                    addControls?.(row, detection);
                     fragment.append(row);
                 }
                 byId(id).replaceChildren(fragment);
@@ -147,10 +206,11 @@
                     + `Max confidence: ${confidence(count ? max : null)} · Average confidence: ${confidence(count ? sum / count : null)}`;
                 byId('audio-table').hidden = !count;
                 byId('no-matches').hidden = !!count;
+                if (playback && !filtered.includes(playback.detection)) stopAudio();
                 tableRows('audio-rows', filtered, d => [
                     d.startTime, d.endTime, d.commonName, d.scientificName, confidence(d.confidence),
                     ...(geoDetections?.length ? [geoSpecies.has(speciesKey(d)) ? 'Yes' : 'No'] : [])
-                ]);
+                ], audio ? addPlayButton : undefined);
 
                 if (chartsAvailable) {
                     const top = [...species.values()].sort((a, b) => b.count - a.count).slice(0, 10);

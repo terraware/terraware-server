@@ -43,6 +43,14 @@ interface FileStore {
   fun read(url: URI): SizedInputStream
 
   /**
+   * Reads a byte range without reading the rest of the file. Both offsets are inclusive and must be
+   * within the file. The caller is responsible for closing the stream.
+   *
+   * @throws NoSuchFileException The file does not exist.
+   */
+  fun readRange(url: URI, start: Long, endInclusive: Long): SizedInputStream
+
+  /**
    * Returns the size of a file. Note that [read] returns the size alongside the file contents, so
    * if you are reading the file anyway, you don't need to call this method.
    *

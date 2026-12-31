@@ -6,6 +6,8 @@ import jakarta.inject.Named
 import java.io.IOException
 import java.io.InputStream
 import java.net.URI
+import java.nio.channels.Channels
+import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardOpenOption
@@ -19,6 +21,7 @@ import kotlin.io.path.invariantSeparatorsPathString
 import kotlin.io.path.outputStream
 import kotlin.io.path.relativeTo
 import org.apache.commons.io.IOUtils
+import org.apache.commons.io.input.BoundedInputStream
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 
 /**
@@ -44,6 +47,23 @@ class LocalFileStore(
     val stream = getFullPath(url).inputStream()
 
     return SizedInputStream(stream, size(url))
+  }
+
+  override fun readRange(url: URI, start: Long, endInclusive: Long): SizedInputStream {
+    val length = endInclusive - start + 1
+    val channel = FileChannel.open(getFullPath(url), StandardOpenOption.READ)
+    try {
+      val stream =
+          BoundedInputStream.builder()
+              .setInputStream(Channels.newInputStream(channel.position(start)))
+              .setMaxCount(length)
+              .setPropagateClose(true)
+              .get()
+      return SizedInputStream(stream, length)
+    } catch (e: Exception) {
+      channel.close()
+      throw e
+    }
   }
 
   override fun size(url: URI): Long {

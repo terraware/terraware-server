@@ -12,6 +12,8 @@ import kotlin.io.path.exists
 import kotlin.io.path.inputStream
 import kotlin.io.path.outputStream
 import kotlin.random.Random
+import org.junit.jupiter.api.Assertions.assertArrayEquals
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -29,6 +31,17 @@ class LocalFileStoreTest : FileStoreTest() {
     every { config.photoDir } returns tempDir
 
     store = LocalFileStore(config, PathGenerator())
+  }
+
+  @Test
+  fun `reads only the requested inclusive byte range`() {
+    val url = makeUrl()
+    createFile(url, byteArrayOf(1, 2, 3, 4, 5))
+
+    store.readRange(url, 1, 3).use { stream ->
+      assertEquals(3L, stream.size, "Range length")
+      assertArrayEquals(byteArrayOf(2, 3, 4), stream.readAllBytes())
+    }
   }
 
   @Test

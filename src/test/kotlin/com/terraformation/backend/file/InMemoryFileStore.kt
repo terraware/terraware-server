@@ -79,6 +79,15 @@ class InMemoryFileStore(private val pathGenerator: PathGenerator? = null) :
     )
   }
 
+  override fun readRange(url: URI, start: Long, endInclusive: Long): SizedInputStream {
+    throwIfRequested(url)
+    val length = (endInclusive - start + 1).toInt()
+    return SizedInputStream(
+        ByteArrayInputStream(getFile(url), start.toInt(), length),
+        length.toLong(),
+    )
+  }
+
   override fun size(url: URI): Long {
     throwIfRequested(url)
     return getFile(url).size.toLong()
