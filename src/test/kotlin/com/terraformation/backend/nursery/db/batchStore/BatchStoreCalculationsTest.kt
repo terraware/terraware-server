@@ -710,12 +710,12 @@ internal class BatchStoreCalculationsTest : BatchStoreTest() {
 
     val batchId = createBatch(initial)
 
-    addedFromAccession?.let {
+    addedFromAccession?.let { quantities ->
       store.addToExistingBatch(
           accessionId = insertAccession(),
           addedDate = LocalDate.EPOCH,
           batchId = batchId,
-          germinatingQuantity = it.germinating,
+          germinatingQuantity = quantities.germinating,
       )
     }
     manualEdits?.let { addManualEdits(batchId, it) }

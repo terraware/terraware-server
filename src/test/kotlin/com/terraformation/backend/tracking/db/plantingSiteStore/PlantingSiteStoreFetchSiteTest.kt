@@ -193,21 +193,21 @@ internal class PlantingSiteStoreFetchSiteTest : BasePlantingSiteStoreTest() {
         assertEquals(
             expected.strata
                 .flatMap { it.substrata }
-                .map {
+                .map { substratum ->
                   Triple(
-                      it.latestBaselineSurveyDate,
-                      it.latestBaselineSurveyId,
-                      it.latestBaselineSurveyStatus,
+                      substratum.latestBaselineSurveyDate,
+                      substratum.latestBaselineSurveyId,
+                      substratum.latestBaselineSurveyStatus,
                   )
                 },
             allActual[depth]!!
                 .strata
                 .flatMap { it.substrata }
-                .map {
+                .map { substratum ->
                   Triple(
-                      it.latestBaselineSurveyDate,
-                      it.latestBaselineSurveyId,
-                      it.latestBaselineSurveyStatus,
+                      substratum.latestBaselineSurveyDate,
+                      substratum.latestBaselineSurveyId,
+                      substratum.latestBaselineSurveyStatus,
                   )
                 },
             "Latest Baseline Survey fields at depth $depth",

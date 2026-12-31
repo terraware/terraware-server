@@ -189,17 +189,17 @@ internal class PlantingSeasonServiceTest : DatabaseTest(), RunsAsDatabaseUser {
           )
       )
 
-      eventPublisher.assertEventPublished("Created event for first species") {
-        it is PlantingSeasonSpeciesTargetCreatedEvent &&
-            it.plantingSeasonId == newSeasonId &&
-            it.speciesId == speciesId &&
-            it.quantity == 10
+      eventPublisher.assertEventPublished("Created event for first species") { event ->
+        event is PlantingSeasonSpeciesTargetCreatedEvent &&
+            event.plantingSeasonId == newSeasonId &&
+            event.speciesId == speciesId &&
+            event.quantity == 10
       }
-      eventPublisher.assertEventPublished("Created event for second species") {
-        it is PlantingSeasonSpeciesTargetCreatedEvent &&
-            it.plantingSeasonId == newSeasonId &&
-            it.speciesId == otherSpeciesId &&
-            it.quantity == 0
+      eventPublisher.assertEventPublished("Created event for second species") { event ->
+        event is PlantingSeasonSpeciesTargetCreatedEvent &&
+            event.plantingSeasonId == newSeasonId &&
+            event.speciesId == otherSpeciesId &&
+            event.quantity == 0
       }
     }
 

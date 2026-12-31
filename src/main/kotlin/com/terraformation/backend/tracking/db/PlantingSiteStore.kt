@@ -356,9 +356,9 @@ class PlantingSiteStore(
         }
         .where(condition)
         .orderBy(PLANTING_SITES.ID)
-        .fetch {
+        .fetch { record ->
           PlantingSiteModel.of(
-              it,
+              record,
               adHocPlotsField,
               boundaryField,
               exclusionField,
@@ -734,10 +734,10 @@ class PlantingSiteStore(
       useTemporaryNames(plantingSiteEdit)
 
       val operationId = nextOperationId()
-      plantingSiteEdit.stratumEdits.forEach {
+      plantingSiteEdit.stratumEdits.forEach { stratumEdit ->
         replacementResults.add(
             applyStratumEdit(
-                it,
+                stratumEdit,
                 plantingSiteId,
                 plantingSiteHistoryId,
                 substrataToMarkIncomplete,
@@ -946,9 +946,9 @@ class PlantingSiteStore(
         val stratumId = createStratum(edit.desiredModel.toNew(), plantingSiteId, now, operationId)
         val stratumHistoryId =
             insertStratumHistory(edit.desiredModel, plantingSiteHistoryId, stratumId)
-        edit.substratumEdits.forEach {
+        edit.substratumEdits.forEach { substratumEdit ->
           applySubstratumEdit(
-              it,
+              substratumEdit,
               plantingSiteId,
               stratumId,
               stratumHistoryId,
@@ -963,9 +963,9 @@ class PlantingSiteStore(
       }
       is StratumEdit.Delete -> {
         replacementResults.addAll(
-            edit.substratumEdits.map {
+            edit.substratumEdits.map { substratumEdit ->
               applySubstratumEdit(
-                  edit = it,
+                  edit = substratumEdit,
                   plantingSiteId = plantingSiteId,
                   stratumId = edit.existingModel.id,
                   stratumHistoryId = null,
@@ -1270,9 +1270,9 @@ class PlantingSiteStore(
 
       val site = fetchSiteById(plantingSiteId, PlantingSiteDepth.Stratum)
       val strata = site.strata.associateBy { it.id }
-      settings.keys.forEach {
-        if (it !in strata) {
-          throw StratumNotFoundException(it)
+      settings.keys.forEach { stratumId ->
+        if (stratumId !in strata) {
+          throw StratumNotFoundException(stratumId)
         }
       }
       val updated = settings.mapValues { (id, edits) ->
@@ -3288,9 +3288,9 @@ class PlantingSiteStore(
       val candidates = substratumHistoriesBySiteHistory[plantingSiteHistoryId].orEmpty()
       val substratumHistoryId =
           boundary.findLargestOverlap(
-              candidates.associate {
-                it[SUBSTRATUM_HISTORIES.ID.asNonNullable()] to
-                    it[SUBSTRATUM_HISTORIES.BOUNDARY.asNonNullable()]
+              candidates.associate { record ->
+                record[SUBSTRATUM_HISTORIES.ID.asNonNullable()] to
+                    record[SUBSTRATUM_HISTORIES.BOUNDARY.asNonNullable()]
               }
           )
 
