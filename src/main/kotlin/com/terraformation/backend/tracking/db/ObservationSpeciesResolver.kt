@@ -42,13 +42,13 @@ class ObservationSpeciesResolver(private val dslContext: DSLContext) {
               IS_THREATENED,
           )
           .valuesOfRows(
-              species.map {
+              species.map { observationSpecies ->
                 DSL.row(
-                    it.observationId,
-                    it.speciesId,
-                    it.scientificName,
-                    it.isInvasive,
-                    it.isThreatened,
+                    observationSpecies.observationId,
+                    observationSpecies.speciesId,
+                    observationSpecies.scientificName,
+                    observationSpecies.isInvasive,
+                    observationSpecies.isThreatened,
                 )
               }
           )

@@ -43,12 +43,12 @@ class BiomassStoreCreateBiomassSpeciesTest : BaseBiomassStoreTest() {
             listOf(null, "Other species", false, true),
         ),
         records
-            .map {
+            .map { record ->
               listOf(
-                  it.speciesId,
-                  it.scientificName,
-                  it.isInvasive,
-                  it.isThreatened,
+                  record.speciesId,
+                  record.scientificName,
+                  record.isInvasive,
+                  record.isThreatened,
               )
             }
             .toSet(),

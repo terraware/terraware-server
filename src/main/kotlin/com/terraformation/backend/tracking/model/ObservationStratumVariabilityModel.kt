@@ -39,9 +39,9 @@ data class ObservationStratumVariabilityModel(
                   },
               configuredPlotCountAtCompletion = configuredPlotCountAtCompletion,
               estimatedPlotCountRange =
-                  estimatedPlotCountLow?.let {
+                  estimatedPlotCountLow?.let { lowEstimate ->
                     ObservationPlotCountRange(
-                        it,
+                        lowEstimate,
                         estimatedPlotCountBest!!,
                         estimatedPlotCountHigh!!,
                     )

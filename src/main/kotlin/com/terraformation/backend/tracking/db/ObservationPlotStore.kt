@@ -626,10 +626,10 @@ class ObservationPlotStore(
         .select(OBSERVATIONS.PLANTING_SITE_ID, OBSERVATIONS.IS_AD_HOC)
         .from(OBSERVATIONS)
         .where(OBSERVATIONS.ID.eq(observationId))
-        .fetchOne {
+        .fetchOne { record ->
           ObservationSiteInfo(
-              it[OBSERVATIONS.PLANTING_SITE_ID]!!,
-              it[OBSERVATIONS.IS_AD_HOC]!!,
+              record[OBSERVATIONS.PLANTING_SITE_ID]!!,
+              record[OBSERVATIONS.IS_AD_HOC]!!,
           )
         } ?: throw ObservationNotFoundException(observationId)
   }

@@ -21,11 +21,11 @@ data class PlotSettingsPreviewResponsePayload(val strata: List<StratumPlotSettin
       placeableByStratum: Map<StratumId, Map<ObservationType, PreviewPlaceablePlotCounts>> =
           emptyMap(),
   ) : this(
-      site.strata.map {
+      site.strata.map { stratum ->
         StratumPlotSettingsPreviewPayload(
-            it,
-            settings[it.id].orEmpty(),
-            placeableByStratum[it.id].orEmpty(),
+            stratum,
+            settings[stratum.id].orEmpty(),
+            placeableByStratum[stratum.id].orEmpty(),
         )
       }
   )
@@ -92,11 +92,11 @@ data class PlotSettingPreviewPayload(
       precisionLevels =
           PlotPrecisionLevel.entries
               .sortedBy { it.id }
-              .map {
+              .map { level ->
                 PrecisionLevelPlotCountsPreviewPayload(
-                    it,
+                    level,
                     previewAlternative {
-                      proposed.applySetting(type, PlotSelectionSetting.PrecisionLevel(it))
+                      proposed.applySetting(type, PlotSelectionSetting.PrecisionLevel(level))
                     },
                 )
               },

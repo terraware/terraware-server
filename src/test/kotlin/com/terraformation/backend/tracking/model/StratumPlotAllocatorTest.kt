@@ -42,10 +42,10 @@ class StratumPlotAllocatorTest : BaseStratumModelTest() {
         allocator.countPlaceable(),
         "Placeable baseline counts exclude existing permanent plot",
     )
-    allocation.temporaryPlotBoundaries.forEach {
+    allocation.temporaryPlotBoundaries.forEach { plotBoundary ->
       assertEquals(
           0.0,
-          it.intersection(monitoringPlotBoundary(10)).area,
+          plotBoundary.intersection(monitoringPlotBoundary(10)).area,
           1e-12,
           "Permanent overlap",
       )

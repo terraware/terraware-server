@@ -307,21 +307,21 @@ class SplatService(
 
     with(SPLATS) {
       val skyColor =
-          modelMetadata?.skyColor?.let {
-            if (isValidHexColor(it)) {
-              it
+          modelMetadata?.skyColor?.let { color ->
+            if (isValidHexColor(color)) {
+              color
             } else {
-              log.warn("Invalid sky color $it for file $fileId")
+              log.warn("Invalid sky color $color for file $fileId")
               null
             }
           }
 
       val groundColor =
-          modelMetadata?.groundColor?.let {
-            if (isValidHexColor(it)) {
-              it
+          modelMetadata?.groundColor?.let { color ->
+            if (isValidHexColor(color)) {
+              color
             } else {
-              log.warn("Invalid ground color $it for file $fileId")
+              log.warn("Invalid ground color $color for file $fileId")
               null
             }
           }
