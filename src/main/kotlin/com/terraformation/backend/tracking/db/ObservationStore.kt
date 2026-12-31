@@ -5,10 +5,12 @@ import com.terraformation.backend.customer.db.ParentFetcher
 import com.terraformation.backend.customer.model.requirePermissions
 import com.terraformation.backend.db.EntityLocker
 import com.terraformation.backend.db.SpeciesNotFoundException
+import com.terraformation.backend.db.accelerator.tables.references.PROJECT_ACCELERATOR_DETAILS
 import com.terraformation.backend.db.asNonNullable
 import com.terraformation.backend.db.default_schema.OrganizationId
 import com.terraformation.backend.db.default_schema.ProjectId
 import com.terraformation.backend.db.default_schema.SpeciesId
+import com.terraformation.backend.db.default_schema.tables.references.PROJECTS
 import com.terraformation.backend.db.default_schema.tables.references.SPECIES
 import com.terraformation.backend.db.tracking.MonitoringPlotHistoryId
 import com.terraformation.backend.db.tracking.MonitoringPlotId
@@ -224,6 +226,26 @@ class ObservationStore(
           .orderBy(START_DATE, ID)
           .fetch { it.value1() }
     }
+  }
+
+  fun fetchUpcomingNonAcceleratorObservationIds(): List<ObservationId> {
+    return dslContext
+        .select(OBSERVATIONS.ID.asNonNullable())
+        .from(OBSERVATIONS)
+        .join(PLANTING_SITES)
+        .on(PLANTING_SITES.ID.eq(OBSERVATIONS.PLANTING_SITE_ID))
+        .leftJoin(PROJECTS)
+        .on(PROJECTS.ID.eq(PLANTING_SITES.PROJECT_ID))
+        .where(OBSERVATIONS.STATE_ID.eq(ObservationState.Upcoming))
+        .and(OBSERVATIONS.IS_AD_HOC.isFalse)
+        .and(PROJECTS.PHASE_ID.isNull)
+        .andNotExists(
+            DSL.selectOne()
+                .from(PROJECT_ACCELERATOR_DETAILS)
+                .where(PROJECT_ACCELERATOR_DETAILS.PROJECT_ID.eq(PLANTING_SITES.PROJECT_ID))
+        )
+        .orderBy(OBSERVATIONS.START_DATE, OBSERVATIONS.ID)
+        .fetch { it.value1() }
   }
 
   fun fetchStartableObservations(

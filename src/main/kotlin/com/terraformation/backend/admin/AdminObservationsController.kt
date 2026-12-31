@@ -113,5 +113,29 @@ class AdminObservationsController(
     return redirectToObservationsHome()
   }
 
+  @PostMapping("/reassignPlotsForUpcomingNonAcceleratorObservations")
+  fun adminReassignPlotsForUpcomingNonAcceleratorObservations(
+      redirectAttributes: RedirectAttributes
+  ): String {
+    try {
+      val result = observationService.reassignPlotsForUpcomingNonAcceleratorObservations()
+      val summary =
+          "Reassigned plots for ${result.assigned} observations; skipped ${result.skipped}; " +
+              "failed: ${result.failed.size}."
+      if (result.failed.isEmpty()) {
+        redirectAttributes.successMessage = summary
+      } else {
+        redirectAttributes.failureMessage = summary
+        redirectAttributes.failureDetails = result.failed.map { "Observation $it" }
+      }
+    } catch (e: Exception) {
+      log.error("Failed to reassign plots for upcoming non-accelerator observations", e)
+      redirectAttributes.failureMessage =
+          "Failed to reassign plots for upcoming non-accelerator observations: ${e.message}"
+    }
+
+    return redirectToObservationsHome()
+  }
+
   private fun redirectToObservationsHome() = "redirect:/admin/observations"
 }
