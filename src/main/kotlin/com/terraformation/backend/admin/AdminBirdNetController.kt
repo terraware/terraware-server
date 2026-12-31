@@ -1,5 +1,6 @@
 package com.terraformation.backend.admin
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties
 import com.terraformation.backend.api.RequireGlobalRole
 import com.terraformation.backend.api.toResponseEntity
 import com.terraformation.backend.db.default_schema.AssetStatus
@@ -11,6 +12,7 @@ import com.terraformation.backend.db.default_schema.tables.references.FILES
 import com.terraformation.backend.db.default_schema.tables.references.ORGANIZATIONS
 import com.terraformation.backend.db.default_schema.tables.references.SPLATS
 import com.terraformation.backend.file.FileStore
+import java.io.InputStream
 import java.net.URI
 import java.nio.file.NoSuchFileException
 import java.time.Instant
@@ -30,6 +32,8 @@ import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.ResponseBody
 import org.springframework.web.server.ResponseStatusException
+import tools.jackson.databind.ObjectMapper
+import tools.jackson.module.kotlin.readValue
 
 @ConditionalOnProperty("terraware.splatter.enabled")
 @Controller
@@ -39,6 +43,7 @@ import org.springframework.web.server.ResponseStatusException
 class AdminBirdNetController(
     private val dslContext: DSLContext,
     private val fileStore: FileStore,
+    private val objectMapper: ObjectMapper,
 ) {
   @GetMapping("/birdnet")
   fun listBirdNetResults(model: Model): String {
@@ -52,7 +57,23 @@ class AdminBirdNetController(
 
   @GetMapping("/birdnet/{fileId}")
   fun viewBirdNetResult(@PathVariable fileId: FileId, model: Model): String {
-    model.addAttribute("result", fetchResult(fileId))
+    val result = fetchResult(fileId)
+    model.addAttribute("result", result)
+
+    if (result.status == AssetStatus.Ready) {
+      try {
+        val url = result.resultsStorageUrl ?: throw NoSuchFileException("birdnet.json")
+        model.addAttribute(
+            "detections",
+            fileStore.read(url).use { parseBirdNetResults(objectMapper, it) },
+        )
+      } catch (_: NoSuchFileException) {
+        model.addAttribute("loadError", "The BirdNET results file was not found.")
+      } catch (_: Exception) {
+        model.addAttribute("loadError", "Could not read the BirdNET results file.")
+      }
+    }
+
     return "/admin/birdnetResult"
   }
 
@@ -130,4 +151,67 @@ private data class AdminBirdNetResultRow(
 ) {
   val canDownload: Boolean
     get() = status == AssetStatus.Ready && resultsStorageUrl != null
+}
+
+internal fun parseBirdNetResults(
+    objectMapper: ObjectMapper,
+    input: InputStream,
+): BirdNetDetections {
+  val raw = objectMapper.readValue<RawBirdNetDetections>(input)
+  return BirdNetDetections(
+      audioDetections = raw.audioDetections.map { it.toDetection() },
+      geoDetections = raw.geoDetections?.map { it.toDetection() },
+  )
+}
+
+internal data class BirdNetDetections(
+    val audioDetections: List<BirdNetDetection>,
+    val geoDetections: List<BirdNetDetection>?,
+)
+
+internal data class BirdNetDetection(
+    val commonName: String?,
+    val confidence: Double?,
+    val endTime: Double?,
+    val scientificName: String?,
+    val startTime: Double?,
+)
+
+@JsonIgnoreProperties(ignoreUnknown = true)
+private data class RawBirdNetDetections(
+    val audioDetections: List<RawBirdNetDetection>,
+    val geoDetections: List<RawBirdNetDetection>? = null,
+)
+
+@JsonIgnoreProperties(ignoreUnknown = true)
+private data class RawBirdNetDetection(
+    val commonName: String? = null,
+    val confidence: String? = null,
+    val endTime: String? = null,
+    val scientificName: String? = null,
+    val startTime: String? = null,
+) {
+  fun toDetection() =
+      BirdNetDetection(
+          commonName = commonName,
+          confidence = confidence?.toDoubleOrNull()?.takeIf { it in 0.0..1.0 },
+          endTime = endTime?.toSeconds(),
+          scientificName = scientificName,
+          startTime = startTime?.toSeconds(),
+      )
+}
+
+private val birdNetClockTime = Regex("""(\d+):([0-5]\d):([0-5]\d(?:\.\d+)?)""")
+
+private fun String.toSeconds(): Double? {
+  val value = trim()
+  val clockTime = birdNetClockTime.matchEntire(value)
+  val seconds =
+      if (clockTime == null) {
+        value.toDoubleOrNull()
+      } else {
+        val (hours, minutes, seconds) = clockTime.destructured
+        hours.toDouble() * 3600 + minutes.toDouble() * 60 + seconds.toDouble()
+      }
+  return seconds?.takeIf { it.isFinite() && it >= 0 }
 }

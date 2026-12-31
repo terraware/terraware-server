@@ -1,6 +1,12 @@
 <!DOCTYPE HTML>
 <html xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{/admin/header :: head}">
+    <style th:fragment="additionalStyle">
+        table { border-collapse: collapse; margin: 1em 0; }
+        th, td { border: 1px solid #999; padding: .25em .5em; text-align: left; }
+        th { background-color: #e0e0e0; }
+        .chart { position: relative; width: min(100%, 55em); height: 20em; }
+    </style>
 </head>
 <body>
 <span th:replace="~{/admin/header :: top}"/>
@@ -20,5 +26,149 @@
 </dl>
 <p th:if="${result.canDownload}"><a th:href="|/admin/birdnet/${result.fileId}/json|">Download JSON</a></p>
 <p th:if="${result.errorMessage}" role="alert"><strong>Error:</strong> <span th:text="${result.errorMessage}"></span></p>
+<p th:if="${loadError}" role="alert" th:text="${loadError}"></p>
+
+<th:block th:if="${detections != null}">
+    <label for="threshold">Minimum confidence:</label>
+    <input id="threshold" type="range" min="0.00" max="1.00" step="0.05" value="0.10"/>
+    <output for="threshold" id="threshold-value">0.10</output>
+    <p id="detection-summary" aria-live="polite"></p>
+    <p th:if="${detections.geoDetections != null}">Geo-expected species: <span id="geo-species-count"></span></p>
+    <p id="chart-unavailable" hidden>Charts are unavailable. See the detections table below.</p>
+    <section id="detection-charts" hidden>
+        <h3>Detections by Species (Top 10)</h3>
+        <div class="chart"><canvas id="species-chart" role="img" aria-label="Detection counts by species"></canvas></div>
+        <h3>Detection Timeline</h3>
+        <div class="chart"><canvas id="timeline-chart" role="img" aria-label="Detection confidence over time"></canvas></div>
+    </section>
+
+    <h3>Audio Detections</h3>
+    <p id="no-matches" hidden>No audio detections match the confidence threshold.</p>
+    <table id="audio-table" hidden>
+        <thead><tr>
+            <th>Start (s)</th><th>End (s)</th><th>Common Name</th><th>Scientific Name</th><th>Confidence</th>
+            <th th:if="${!#lists.isEmpty(detections.geoDetections)}">In Geo List</th>
+        </tr></thead>
+        <tbody id="audio-rows"></tbody>
+    </table>
+
+    <details th:if="${!#lists.isEmpty(detections.geoDetections)}">
+        <summary>Geo Detections</summary>
+        <table>
+            <thead><tr><th>Common Name</th><th>Scientific Name</th><th>Confidence</th></tr></thead>
+            <tbody id="geo-rows"></tbody>
+        </table>
+    </details>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <script th:inline="javascript">
+        (() => {
+            const {audioDetections, geoDetections} = /*[[${detections}]]*/ {audioDetections: [], geoDetections: null};
+            const byId = id => document.getElementById(id);
+            const confidence = value => value?.toFixed(3) ?? '—';
+            const speciesKey = detection => detection.scientificName || detection.commonName || 'Unknown species';
+            const speciesLabel = detection => detection.commonName || speciesKey(detection);
+            const geoSpecies = new Set((geoDetections ?? []).map(speciesKey));
+            const colors = new Map([...new Set(audioDetections.map(speciesKey))]
+                .map((species, index) => [species, `hsl(${index * 137.508 % 360}, 65%, 42%)`]));
+            const threshold = byId('threshold');
+
+            function tableRows(id, detections, values) {
+                const fragment = document.createDocumentFragment();
+                for (const detection of detections) {
+                    const row = document.createElement('tr');
+                    for (const value of values(detection)) {
+                        row.insertCell().textContent = value ?? '—';
+                    }
+                    fragment.append(row);
+                }
+                byId(id).replaceChildren(fragment);
+            }
+
+            if (geoDetections) {
+                byId('geo-species-count').textContent = geoSpecies.size;
+            }
+            if (geoDetections?.length) {
+                const sorted = [...geoDetections].sort((a, b) => (b.confidence ?? -1) - (a.confidence ?? -1));
+                tableRows('geo-rows', sorted, d => [d.commonName, d.scientificName, confidence(d.confidence)]);
+            }
+
+            const chartsAvailable = typeof Chart !== 'undefined';
+            byId('detection-charts').hidden = !chartsAvailable;
+            byId('chart-unavailable').hidden = chartsAvailable;
+            const speciesChart = chartsAvailable && new Chart(byId('species-chart'), {
+                type: 'bar',
+                data: {labels: [], datasets: [{data: []}]},
+                options: {
+                    indexAxis: 'y', animation: false, maintainAspectRatio: false,
+                    scales: {x: {beginAtZero: true, ticks: {precision: 0}}},
+                    plugins: {
+                        legend: {display: false},
+                        tooltip: {callbacks: {label: ({raw}) =>
+                            `${raw.x} detections · max confidence ${confidence(raw.max)}`}}
+                    }
+                }
+            });
+            const timelineChart = chartsAvailable && new Chart(byId('timeline-chart'), {
+                type: 'scatter',
+                data: {datasets: [{data: [], pointBackgroundColor: ({raw}) => raw?.color}]},
+                options: {
+                    animation: false, maintainAspectRatio: false,
+                    scales: {
+                        x: {title: {display: true, text: 'Start time (seconds)'}, beginAtZero: true},
+                        y: {title: {display: true, text: 'Confidence'}, min: 0, max: 1}
+                    },
+                    plugins: {
+                        legend: {display: false},
+                        tooltip: {callbacks: {label: ({raw}) =>
+                            `${raw.species}: ${raw.x}–${raw.end ?? '—'} s · confidence ${confidence(raw.y)}`}}
+                    }
+                }
+            });
+
+            function update() {
+                const minimum = Number(threshold.value);
+                byId('threshold-value').value = minimum.toFixed(2);
+                const filtered = audioDetections.filter(d => d.confidence != null && d.confidence >= minimum);
+                const species = new Map();
+                let sum = 0;
+                let max = 0;
+                for (const detection of filtered) {
+                    const key = speciesKey(detection);
+                    const group = species.get(key) ?? {label: speciesLabel(detection), count: 0, max: 0};
+                    group.count++;
+                    group.max = Math.max(group.max, detection.confidence);
+                    species.set(key, group);
+                    sum += detection.confidence;
+                    max = Math.max(max, detection.confidence);
+                }
+                const count = filtered.length;
+                byId('detection-summary').textContent = `Audio detections: ${count} · Unique species: ${species.size} · `
+                    + `Max confidence: ${confidence(count ? max : null)} · Average confidence: ${confidence(count ? sum / count : null)}`;
+                byId('audio-table').hidden = !count;
+                byId('no-matches').hidden = !!count;
+                tableRows('audio-rows', filtered, d => [
+                    d.startTime, d.endTime, d.commonName, d.scientificName, confidence(d.confidence),
+                    ...(geoDetections?.length ? [geoSpecies.has(speciesKey(d)) ? 'Yes' : 'No'] : [])
+                ]);
+
+                if (chartsAvailable) {
+                    const top = [...species.values()].sort((a, b) => b.count - a.count).slice(0, 10);
+                    speciesChart.data.labels = top.map(group => group.label);
+                    speciesChart.data.datasets[0].data = top.map((group, index) => ({x: group.count, y: index, max: group.max}));
+                    speciesChart.update();
+                    timelineChart.data.datasets[0].data = filtered.filter(d => d.startTime != null).map(d => ({
+                        x: d.startTime, y: d.confidence, end: d.endTime, species: speciesLabel(d),
+                        color: colors.get(speciesKey(d))
+                    }));
+                    timelineChart.update();
+                }
+            }
+
+            threshold.addEventListener('input', update);
+            update();
+        })();
+    </script>
+</th:block>
 </body>
 </html>
