@@ -40,13 +40,13 @@ internal object PlantingSiteKmlWriter {
         }
       }
       element("MultiGeometry") {
-        (0..<feature.geometry.numGeometries).forEach { index ->
+        for (index in 0..<feature.geometry.numGeometries) {
           val polygon = feature.geometry.getGeometryN(index) as Polygon
           element("Polygon") {
             element("outerBoundaryIs") {
               writeRing(polygon.exteriorRing, counterClockwise = true)
             }
-            (0..<polygon.numInteriorRing).forEach { holeIndex ->
+            for (holeIndex in 0..<polygon.numInteriorRing) {
               element("innerBoundaryIs") {
                 writeRing(polygon.getInteriorRingN(holeIndex), counterClockwise = false)
               }

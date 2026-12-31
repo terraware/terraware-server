@@ -75,7 +75,8 @@ class VariableImporterTest : DatabaseTest(), RunsAsUser {
 
       assertEquals(
           listOf(
-              "Message: ID must be unique across the entire all variables CSV, Field: ID, Value: Duplicate ID, Position: 3"
+              "Message: ID must be unique across the entire all variables CSV, Field: ID, " +
+                  "Value: Duplicate ID, Position: 3"
           ),
           importResult.errors,
       )
@@ -418,7 +419,8 @@ class VariableImporterTest : DatabaseTest(), RunsAsUser {
 
       assertEquals(
           listOf(
-              "Message: Select option values must be unique within the select variable, Field: Options, Value: - tiny amount" +
+              "Message: Select option values must be unique within the select variable, Field: " +
+                  "Options, Value: - tiny amount" +
                   "\n- small amount" +
                   "\n- medium amount" +
                   "\n- medium amount" +
@@ -976,7 +978,9 @@ class VariableImporterTest : DatabaseTest(), RunsAsUser {
 
       assertEquals(
           listOf(
-              "Message: Supplied Dependency Variable Stable ID does not exist, Field: Dependency Variable Stable ID, Value: $nonexistentDependencyVariableStableId, Position: 3"
+              "Message: Supplied Dependency Variable Stable ID does not exist, Field: " +
+                  "Dependency Variable Stable ID, Value: $nonexistentDependencyVariableStableId, " +
+                  "Position: 3"
           ),
           result.errors,
       )
@@ -999,7 +1003,8 @@ class VariableImporterTest : DatabaseTest(), RunsAsUser {
 
       assertEquals(
           listOf(
-              "Message: Supplied Dependency Variable Stable ID is the same as this variable's Stable ID, Field: Dependency Variable Stable ID, Value: $stableId, Position: 3"
+              "Message: Supplied Dependency Variable Stable ID is the same as this variable's " +
+                  "Stable ID, Field: Dependency Variable Stable ID, Value: $stableId, Position: 3"
           ),
           result.errors,
       )
@@ -1026,7 +1031,8 @@ class VariableImporterTest : DatabaseTest(), RunsAsUser {
       val result1 = importer.import(sizedInputStream(csvMissingDependencyVariableStableId))
       assertEquals(
           listOf(
-              "Message: Supplied Dependency Configuration is incomplete: Missing field, Field: Dependency Variable Stable ID, Value: null, Position: 3"
+              "Message: Supplied Dependency Configuration is incomplete: Missing field, Field: " +
+                  "Dependency Variable Stable ID, Value: null, Position: 3"
           ),
           result1.errors,
       )
@@ -1041,7 +1047,8 @@ class VariableImporterTest : DatabaseTest(), RunsAsUser {
       val result2 = importer.import(sizedInputStream(csvMissingDependencyCondition))
       assertEquals(
           listOf(
-              "Message: Supplied Dependency Configuration is incomplete: Missing field, Field: Dependency Condition, Value: null, Position: 3"
+              "Message: Supplied Dependency Configuration is incomplete: Missing field, Field: " +
+                  "Dependency Condition, Value: null, Position: 3"
           ),
           result2.errors,
       )
@@ -1056,7 +1063,8 @@ class VariableImporterTest : DatabaseTest(), RunsAsUser {
       val result3 = importer.import(sizedInputStream(csvMissingDependencyValue))
       assertEquals(
           listOf(
-              "Message: Supplied Dependency Configuration is incomplete: Missing field, Field: Dependency Value, Value: null, Position: 3"
+              "Message: Supplied Dependency Configuration is incomplete: Missing field, Field: " +
+                  "Dependency Value, Value: null, Position: 3"
           ),
           result3.errors,
       )

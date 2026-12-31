@@ -107,8 +107,9 @@ internal class UserStoreTest : DatabaseTest(), RunsAsUser {
 
   private lateinit var organizationId: OrganizationId
 
-  // Don't insert the mock user by default.
-  override fun insertDefaultUser() {}
+  override fun insertDefaultUser() {
+    // These tests insert their own users instead of the default mock user.
+  }
 
   @BeforeEach
   fun setUp() {

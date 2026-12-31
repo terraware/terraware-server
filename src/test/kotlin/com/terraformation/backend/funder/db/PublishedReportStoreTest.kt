@@ -632,7 +632,8 @@ class PublishedReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               ),
           ),
           indicator.currentYearProgress,
-          "Quarters with null indicator values must be excluded from currentYearProgress, and the current quarter must be excluded if unpublished",
+          "Quarters with null indicator values must be excluded from currentYearProgress, " +
+              "and the current quarter must be excluded if unpublished",
       )
     }
 

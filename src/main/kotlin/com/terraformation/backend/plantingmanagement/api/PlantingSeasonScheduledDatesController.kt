@@ -124,7 +124,8 @@ class PlantingSeasonScheduledDatesController(
   @Operation(
       summary = "Marks a scheduled date's nursery request as fulfilled.",
       description =
-          "Use this for requests fulfilled in ways that withdrawal quantities do not reflect, such as species substitutions.",
+          "Use this for requests fulfilled in ways that withdrawal quantities do not " +
+              "reflect, such as species substitutions.",
   )
   @PostMapping("/{scheduledPlantingDateId}/request/fulfill")
   fun fulfillPlantingDateRequest(

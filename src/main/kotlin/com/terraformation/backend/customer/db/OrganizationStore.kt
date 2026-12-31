@@ -834,9 +834,9 @@ class OrganizationStore(
           ?: throw UserNotFoundException(userId)
 
   private fun validateTerraformationContactEmail(userId: UserId) =
-      getUserEmail(userId).let { it ->
-        if (!it.endsWith(suffix = "@terraformation.com", ignoreCase = true)) {
-          throw InvalidTerraformationContactEmail(it)
+      getUserEmail(userId).let { email ->
+        if (!email.endsWith(suffix = "@terraformation.com", ignoreCase = true)) {
+          throw InvalidTerraformationContactEmail(email)
         }
       }
 

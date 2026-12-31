@@ -9,5 +9,7 @@ import org.gradle.api.Project
  * [TerrawareGenerator] accessible to the build process.
  */
 class JooqPlugin : Plugin<Project> {
-  override fun apply(target: Project) {}
+  override fun apply(target: Project) {
+    // The plugin only exposes TerrawareGenerator on the build classpath.
+  }
 }

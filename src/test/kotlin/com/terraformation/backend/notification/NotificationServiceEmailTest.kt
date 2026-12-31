@@ -1153,7 +1153,8 @@ internal class NotificationServiceEmailTest {
             organization.name,
             "Organization Test Organization has not scheduled an observation of planting site My Site",
             "Organization Test Organization has not scheduled an observation of planting site My Site\n\n" +
-                "Planting site My Site is ready to have its next observation scheduled, but the organization has not scheduled one.",
+                "Planting site My Site is ready to have its next observation scheduled, but the " +
+                "organization has not scheduled one.",
         )
     )
     assertRecipientsEqual(emptySet())

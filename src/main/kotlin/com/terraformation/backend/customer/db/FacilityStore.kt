@@ -181,7 +181,7 @@ class FacilityStore(
       if (newModel.subLocationNames != null) {
         newModel.subLocationNames.forEach { name -> createSubLocation(savedModel.id, name) }
       } else if (newModel.type == FacilityType.SeedBank) {
-        (1..3).forEach { num ->
+        for (num in 1..3) {
           createSubLocation(savedModel.id, messages.refrigeratorName(num))
           createSubLocation(savedModel.id, messages.freezerName(num))
         }

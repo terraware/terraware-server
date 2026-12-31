@@ -34,5 +34,7 @@ internal class JobRunrCompatibilityTest : DatabaseTest() {
     }
   }
 
-  fun doNothing() {}
+  fun doNothing() {
+    // JobRunr needs a callable target, but only scheduling is under test.
+  }
 }

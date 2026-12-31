@@ -799,7 +799,7 @@ class VariableValueStore(
 
       val maxListPosition = fetchMaxListPosition(projectId, variableId, operation.rowValueId)
       if (maxListPosition != null) {
-        (operation.values.size..maxListPosition).forEach { listPosition ->
+        for (listPosition in operation.values.size..maxListPosition) {
           val deletedValue =
               DeletedValue(
                   BaseVariableValueProperties(
