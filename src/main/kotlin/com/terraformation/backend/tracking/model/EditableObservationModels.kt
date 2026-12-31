@@ -69,15 +69,15 @@ data class EditableBiomassDetailsModel(
     fun of(record: Record): EditableBiomassDetailsModel {
       return with(OBSERVATION_BIOMASS_DETAILS) {
         EditableBiomassDetailsModel(
-            description = record[DESCRIPTION],
+            description = record[observationPlots.DESCRIPTION],
             forestType = record[FOREST_TYPE_ID]!!,
             herbaceousCoverPercent = record[HERBACEOUS_COVER_PERCENT]!!,
             ph = record[PH],
             salinityPpt = record[SALINITY_PPT],
             smallTreeCountRange =
                 record[SMALL_TREES_COUNT_LOW]!! to record[SMALL_TREES_COUNT_HIGH]!!,
-            soilAssessment = record[SOIL_ASSESSMENT]!!,
-            soilType = record[SOIL_TYPE_ID],
+            soilAssessment = record[observationPlots.SOIL_ASSESSMENT]!!,
+            soilType = record[observationPlots.SOIL_TYPE_ID],
             tide = record[TIDE_ID],
             tideTime = record[TIDE_TIME],
             waterDepthCm = record[WATER_DEPTH_CM],

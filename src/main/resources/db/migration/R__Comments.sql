@@ -584,8 +584,12 @@ COMMENT ON COLUMN tracking.observation_plot_results.trees_per_hectare IS 'Number
 
 COMMENT ON TABLE tracking.observation_plots IS 'Information about monitoring plots that are required to be surveyed as part of observations. This is not populated until the scheduled start time of the observation.';
 COMMENT ON COLUMN tracking.observation_plots.completed_time IS 'Server-generated completion date and time. This is the time the observation was submitted to the server, not the time it was performed in the field.';
+COMMENT ON COLUMN tracking.observation_plots.description IS 'Plot description recorded during the observation.';
 COMMENT ON COLUMN tracking.observation_plots.is_permanent IS 'If true, this plot was selected for observation as a permanent monitoring plot. If false, this plot was selected as a temporary monitoring plot.';
+COMMENT ON COLUMN tracking.observation_plots.notes IS 'Field notes recorded during the observation.';
 COMMENT ON COLUMN tracking.observation_plots.observed_time IS 'Client-supplied observation date and time. This is the time the observation was performed in the field, not the time it was submitted to the server.';
+COMMENT ON COLUMN tracking.observation_plots.soil_assessment IS 'Soil assessment notes recorded during the observation.';
+COMMENT ON COLUMN tracking.observation_plots.soil_type_id IS 'Soil type recorded during the observation.';
 
 COMMENT ON TABLE tracking.observation_requested_substrata IS 'If an observation should only cover a specific set of substrata, the substratum IDs are stored here. If an observation is of the entire site (the default), there will be no rows for that observation in this table.';
 

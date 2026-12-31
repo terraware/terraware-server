@@ -18,6 +18,7 @@ import com.terraformation.backend.db.tracking.ObservationState
 import com.terraformation.backend.db.tracking.ObservationType
 import com.terraformation.backend.db.tracking.PlantOrigin
 import com.terraformation.backend.db.tracking.RecordedTreeId
+import com.terraformation.backend.db.tracking.SoilType
 import com.terraformation.backend.db.tracking.TreeGrowthForm
 import com.terraformation.backend.db.tracking.tables.records.ObservationBiomassAdditionalSpeciesRecord
 import com.terraformation.backend.db.tracking.tables.records.ObservationBiomassDetailsRecord
@@ -112,6 +113,25 @@ class BiomassStore(
     }
   }
 
+  private fun updatePlotDescriptionAndSoil(
+      observationId: ObservationId,
+      plotId: MonitoringPlotId,
+      description: String?,
+      soilAssessment: String,
+      soilType: SoilType?,
+  ) {
+    with(OBSERVATION_PLOTS) {
+      dslContext
+          .update(this)
+          .set(DESCRIPTION, description)
+          .set(SOIL_ASSESSMENT, soilAssessment)
+          .set(SOIL_TYPE_ID, soilType)
+          .where(OBSERVATION_ID.eq(observationId))
+          .and(MONITORING_PLOT_ID.eq(plotId))
+          .execute()
+    }
+  }
+
   fun insertBiomassDetails(
       observationId: ObservationId,
       plotId: MonitoringPlotId,
@@ -152,17 +172,22 @@ class BiomassStore(
     model.validate()
 
     dslContext.transaction { _ ->
+      updatePlotDescriptionAndSoil(
+          observationId,
+          plotId,
+          model.description,
+          model.soilAssessment,
+          model.soilType,
+      )
+
       val observationBiomassDetailsRecord =
           ObservationBiomassDetailsRecord(
                   observationId = observationId,
                   monitoringPlotId = plotId,
-                  description = model.description,
                   forestTypeId = model.forestType,
                   smallTreesCountLow = model.smallTreeCountRange.first,
                   smallTreesCountHigh = model.smallTreeCountRange.second,
                   herbaceousCoverPercent = model.herbaceousCoverPercent,
-                  soilAssessment = model.soilAssessment,
-                  soilTypeId = model.soilType,
                   waterDepthCm =
                       if (model.forestType == BiomassForestType.Mangrove) {
                         model.waterDepthCm
@@ -719,7 +744,13 @@ class BiomassStore(
       val existing =
           with(OBSERVATION_BIOMASS_DETAILS) {
             dslContext
-                .selectFrom(OBSERVATION_BIOMASS_DETAILS)
+                .select(
+                    asterisk(),
+                    observationPlots.DESCRIPTION,
+                    observationPlots.SOIL_ASSESSMENT,
+                    observationPlots.SOIL_TYPE_ID,
+                )
+                .from(this)
                 .where(OBSERVATION_ID.eq(observationId))
                 .and(MONITORING_PLOT_ID.eq(plotId))
                 .fetchOne { EditableBiomassDetailsModel.of(it) }
@@ -732,18 +763,23 @@ class BiomassStore(
       val changedTo = updated.toEventValues(existing)
 
       if (changedFrom != changedTo) {
+        updatePlotDescriptionAndSoil(
+            observationId,
+            plotId,
+            updated.description,
+            updated.soilAssessment,
+            updated.soilType,
+        )
+
         with(OBSERVATION_BIOMASS_DETAILS) {
           dslContext
               .update(OBSERVATION_BIOMASS_DETAILS)
-              .set(DESCRIPTION, updated.description)
               .set(FOREST_TYPE_ID, updated.forestType)
               .set(HERBACEOUS_COVER_PERCENT, updated.herbaceousCoverPercent)
               .set(PH, updated.ph)
               .set(SALINITY_PPT, updated.salinityPpt)
               .set(SMALL_TREES_COUNT_LOW, updated.smallTreeCountRange.first)
               .set(SMALL_TREES_COUNT_HIGH, updated.smallTreeCountRange.second)
-              .set(SOIL_ASSESSMENT, updated.soilAssessment)
-              .set(SOIL_TYPE_ID, updated.soilType)
               .set(TIDE_ID, updated.tide)
               .set(TIDE_TIME, updated.tideTime)
               .set(WATER_DEPTH_CM, updated.waterDepthCm)

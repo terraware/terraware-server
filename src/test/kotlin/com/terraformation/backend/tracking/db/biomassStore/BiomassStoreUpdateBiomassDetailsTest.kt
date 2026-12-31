@@ -5,6 +5,7 @@ import com.terraformation.backend.db.tracking.MangroveTide
 import com.terraformation.backend.db.tracking.ObservationType
 import com.terraformation.backend.db.tracking.SoilType
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_BIOMASS_DETAILS
+import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_PLOTS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_PLOT_RESULTS
 import com.terraformation.backend.tracking.event.BiomassDetailsUpdatedEvent
 import com.terraformation.backend.tracking.event.BiomassDetailsUpdatedEventValues
@@ -44,6 +45,7 @@ class BiomassStoreUpdateBiomassDetailsTest : BaseBiomassStoreTest() {
     observationsDao.update(
         observationsDao.fetchOneById(inserted.observationId)!!.copy(observationTypeId = type)
     )
+    val plot = dslContext.fetchSingle(OBSERVATION_PLOTS)
     val before = dslContext.fetchSingle(OBSERVATION_BIOMASS_DETAILS)
 
     store.updateBiomassDetails(inserted.observationId, inserted.monitoringPlotId) {
@@ -64,15 +66,19 @@ class BiomassStoreUpdateBiomassDetailsTest : BaseBiomassStoreTest() {
     // Updates to mangrove-only values should be ignored
     val expected =
         before.copy().apply {
-          description = "New description"
           herbaceousCoverPercent = 13
           smallTreesCountLow = 5
           smallTreesCountHigh = 9
-          soilAssessment = "New soil assessment"
-          soilTypeId = SoilType.LoamySand
         }
 
     assertTableEquals(expected)
+    assertTableEquals(
+        plot.copy().apply {
+          description = "New description"
+          soilAssessment = "New soil assessment"
+          soilTypeId = SoilType.LoamySand
+        }
+    )
 
     eventPublisher.assertEventPublished(
         BiomassDetailsUpdatedEvent(
@@ -104,6 +110,7 @@ class BiomassStoreUpdateBiomassDetailsTest : BaseBiomassStoreTest() {
 
   @Test
   fun `can change terrestrial observation to mangrove`() {
+    val plot = dslContext.fetchSingle(OBSERVATION_PLOTS)
     val before = dslContext.fetchSingle(OBSERVATION_BIOMASS_DETAILS)
 
     store.updateBiomassDetails(inserted.observationId, inserted.monitoringPlotId) {
@@ -123,20 +130,24 @@ class BiomassStoreUpdateBiomassDetailsTest : BaseBiomassStoreTest() {
 
     val expected =
         before.copy().apply {
-          description = "New description"
           forestTypeId = BiomassForestType.Mangrove
           herbaceousCoverPercent = 13
           ph = BigDecimal.ONE
           salinityPpt = BigDecimal.TWO
           smallTreesCountLow = 5
           smallTreesCountHigh = 9
-          soilAssessment = "New soil assessment"
           tideId = MangroveTide.Low
           tideTime = Instant.EPOCH
           waterDepthCm = 1
         }
 
     assertTableEquals(expected)
+    assertTableEquals(
+        plot.copy().apply {
+          description = "New description"
+          soilAssessment = "New soil assessment"
+        }
+    )
 
     eventPublisher.assertEventPublished(
         BiomassDetailsUpdatedEvent(
@@ -354,7 +365,7 @@ class BiomassStoreUpdateBiomassDetailsTest : BaseBiomassStoreTest() {
 
   @Test
   fun `omits unmodified values from events`() {
-    val before = dslContext.fetchSingle(OBSERVATION_BIOMASS_DETAILS)
+    val before = dslContext.fetchSingle(OBSERVATION_PLOTS)
 
     store.updateBiomassDetails(inserted.observationId, inserted.monitoringPlotId) {
       it.copy(description = "New description")

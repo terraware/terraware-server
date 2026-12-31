@@ -2,13 +2,12 @@ package com.terraformation.backend.tracking.db
 
 import com.terraformation.backend.db.forMultiset
 import com.terraformation.backend.db.tracking.ObservationPlotPosition
-import com.terraformation.backend.db.tracking.tables.references.MONITORING_PLOTS
-import com.terraformation.backend.db.tracking.tables.references.OBSERVATIONS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_BIOMASS_ADDITIONAL_SPECIES
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_BIOMASS_DETAILS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_BIOMASS_QUADRAT_DETAILS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_BIOMASS_QUADRAT_SPECIES
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_BIOMASS_SPECIES
+import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_PLOTS
 import com.terraformation.backend.db.tracking.tables.references.RECORDED_TREES
 import com.terraformation.backend.tracking.model.BiomassQuadratModel
 import com.terraformation.backend.tracking.model.BiomassQuadratSpeciesModel
@@ -147,7 +146,7 @@ internal val biomassDetailsMultiset =
                       biomassSpeciesMultiset,
                       biomassQuadratDetailsMultiset,
                       biomassQuadratSpeciesMultiset,
-                      DESCRIPTION,
+                      OBSERVATION_PLOTS.DESCRIPTION,
                       FOREST_TYPE_ID,
                       HERBACEOUS_COVER_PERCENT,
                       OBSERVATION_ID,
@@ -156,16 +155,16 @@ internal val biomassDetailsMultiset =
                       SALINITY_PPT,
                       SMALL_TREES_COUNT_LOW,
                       SMALL_TREES_COUNT_HIGH,
-                      SOIL_ASSESSMENT,
-                      SOIL_TYPE_ID,
+                      OBSERVATION_PLOTS.SOIL_ASSESSMENT,
+                      OBSERVATION_PLOTS.SOIL_TYPE_ID,
                       MONITORING_PLOT_ID,
                       TIDE_ID,
                       TIDE_TIME,
                       WATER_DEPTH_CM,
                   )
                   .from(this)
-                  .where(OBSERVATION_ID.eq(OBSERVATIONS.ID))
-                  .and(MONITORING_PLOT_ID.eq(MONITORING_PLOTS.ID))
+                  .where(OBSERVATION_ID.eq(OBSERVATION_PLOTS.OBSERVATION_ID))
+                  .and(MONITORING_PLOT_ID.eq(OBSERVATION_PLOTS.MONITORING_PLOT_ID))
           )
           .convertFrom { result ->
             result.singleOrNull()?.let { record ->
@@ -181,7 +180,7 @@ internal val biomassDetailsMultiset =
 
               ExistingBiomassDetailsModel(
                   additionalSpecies = record[biomassAdditionalSpeciesMultiset],
-                  description = record[DESCRIPTION],
+                  description = record[OBSERVATION_PLOTS.DESCRIPTION],
                   forestType = record[FOREST_TYPE_ID]!!,
                   herbaceousCoverPercent = record[HERBACEOUS_COVER_PERCENT]!!,
                   observationId = record[OBSERVATION_ID]!!,
@@ -190,8 +189,8 @@ internal val biomassDetailsMultiset =
                   salinityPpt = record[SALINITY_PPT],
                   smallTreeCountRange =
                       record[SMALL_TREES_COUNT_LOW]!! to record[SMALL_TREES_COUNT_HIGH]!!,
-                  soilAssessment = record[SOIL_ASSESSMENT]!!,
-                  soilType = record[SOIL_TYPE_ID],
+                  soilAssessment = record[OBSERVATION_PLOTS.SOIL_ASSESSMENT]!!,
+                  soilType = record[OBSERVATION_PLOTS.SOIL_TYPE_ID],
                   species = record[biomassSpeciesMultiset],
                   plotId = record[MONITORING_PLOT_ID]!!,
                   tide = record[TIDE_ID],

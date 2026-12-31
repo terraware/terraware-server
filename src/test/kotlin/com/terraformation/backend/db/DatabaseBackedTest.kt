@@ -616,6 +616,7 @@ import com.terraformation.backend.db.tracking.tables.records.StratumPlotSelectio
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_BIOMASS_ADDITIONAL_SPECIES
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_BIOMASS_DETAILS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_BIOMASS_QUADRAT_SPECIES
+import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_PLOTS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVED_PLOT_SPECIES_TOTALS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVED_SITE_SPECIES_TOTALS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVED_STRATUM_SPECIES_TOTALS
@@ -4117,7 +4118,6 @@ abstract class DatabaseBackedTest {
   ) {
     val row =
         ObservationBiomassDetailsRow(
-            description = description,
             forestTypeId = forestType,
             herbaceousCoverPercent = herbaceousCoverPercent,
             monitoringPlotId = monitoringPlotId,
@@ -4127,14 +4127,23 @@ abstract class DatabaseBackedTest {
             salinityPpt = salinityPpt,
             smallTreesCountHigh = smallTreesCountHigh,
             smallTreesCountLow = smallTreesCountLow,
-            soilAssessment = soilAssessment,
-            soilTypeId = soilType,
             tideId = tideId,
             tideTime = tideTime,
             waterDepthCm = waterDepthCm,
         )
 
     observationBiomassDetailsDao.insert(row)
+
+    with(OBSERVATION_PLOTS) {
+      dslContext
+          .update(this)
+          .set(DESCRIPTION, description)
+          .set(SOIL_ASSESSMENT, soilAssessment)
+          .set(SOIL_TYPE_ID, soilType)
+          .where(OBSERVATION_ID.eq(observationId))
+          .and(MONITORING_PLOT_ID.eq(monitoringPlotId))
+          .execute()
+    }
   }
 
   fun insertObservationBiomassSpecies(

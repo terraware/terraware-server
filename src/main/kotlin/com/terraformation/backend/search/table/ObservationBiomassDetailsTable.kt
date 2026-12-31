@@ -8,8 +8,10 @@ import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_PLOT
 import com.terraformation.backend.db.tracking.tables.references.RECORDED_TREES
 import com.terraformation.backend.search.SearchTable
 import com.terraformation.backend.search.SublistField
+import com.terraformation.backend.search.field.DatabaseFieldSupplier
 import com.terraformation.backend.search.field.SearchField
 import com.terraformation.backend.search.field.columnsEqual
+import org.jooq.Field
 import org.jooq.OrderField
 import org.jooq.Record
 import org.jooq.Table
@@ -49,7 +51,7 @@ class ObservationBiomassDetailsTable(private val tables: SearchTables) : SearchT
 
   override val fields: List<SearchField> =
       listOf(
-          textField("description", OBSERVATION_BIOMASS_DETAILS.DESCRIPTION),
+          textField("description", getDatabaseField = plotField(OBSERVATION_PLOTS.DESCRIPTION)),
           enumField("forestType", OBSERVATION_BIOMASS_DETAILS.FOREST_TYPE_ID),
           integerField(
               "herbaceousCoverPercent",
@@ -73,8 +75,11 @@ class ObservationBiomassDetailsTable(private val tables: SearchTables) : SearchT
           integerField("smallTreesCountHigh", OBSERVATION_BIOMASS_DETAILS.SMALL_TREES_COUNT_HIGH),
           integerField("smallTreesCountLow", OBSERVATION_BIOMASS_DETAILS.SMALL_TREES_COUNT_LOW),
           noWater(bigDecimalField("salinity", OBSERVATION_BIOMASS_DETAILS.SALINITY_PPT)),
-          textField("soilAssessment", OBSERVATION_BIOMASS_DETAILS.SOIL_ASSESSMENT),
-          enumField("soilType", OBSERVATION_BIOMASS_DETAILS.SOIL_TYPE_ID),
+          textField(
+              "soilAssessment",
+              getDatabaseField = plotField(OBSERVATION_PLOTS.SOIL_ASSESSMENT),
+          ),
+          enumField("soilType", getDatabaseField = plotField(OBSERVATION_PLOTS.SOIL_TYPE_ID)),
           noWater(enumField("tide", OBSERVATION_BIOMASS_DETAILS.TIDE_ID)),
           noWater(timestampField("tideTime", OBSERVATION_BIOMASS_DETAILS.TIDE_TIME)),
           noWater(integerField("waterDepth", OBSERVATION_BIOMASS_DETAILS.WATER_DEPTH_CM)),
@@ -89,6 +94,21 @@ class ObservationBiomassDetailsTable(private val tables: SearchTables) : SearchT
 
   override val visibilitySublistName: String
     get() = "observation"
+
+  private fun <T> plotField(field: Field<T?>): DatabaseFieldSupplier<T> = { table ->
+    DSL.field(
+        DSL.select(field)
+            .from(OBSERVATION_PLOTS)
+            .where(
+                columnsEqual(
+                    OBSERVATION_PLOTS,
+                    OBSERVATION_PLOTS.OBSERVATION_PLOT_ID,
+                    table,
+                    OBSERVATION_BIOMASS_DETAILS.OBSERVATION_PLOT_ID,
+                )
+            )
+    )
+  }
 
   private fun noWater(original: SearchField) =
       nullMessageField(original, "search.observationBiomassDetails.noWater")
