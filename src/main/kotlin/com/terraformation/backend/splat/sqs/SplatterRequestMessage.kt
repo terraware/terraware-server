@@ -11,6 +11,7 @@ data class SplatterRequestFileLocation(
 data class SplatterRequestMessage(
     val abortAfter: String? = null,
     val additionalFiles: List<SplatterRequestFileLocation> = emptyList(),
+    val birdnetAudioOutput: SplatterRequestFileLocation? = null,
     val birdnetOutput: SplatterRequestFileLocation? = null,
     val input: SplatterRequestFileLocation,
     val jobId: String,

@@ -35,6 +35,7 @@ import com.terraformation.backend.splat.event.SplatGenerationFailedEvent
 import com.terraformation.backend.splat.event.SplatMarkedNeedsAttentionEvent
 import com.terraformation.backend.splat.sqs.SplatterRequestFileLocation
 import com.terraformation.backend.splat.sqs.SplatterRequestMessage
+import com.terraformation.backend.splat.sqs.SplatterResponseOutputPayload
 import com.terraformation.backend.tracking.db.ObservationNotFoundException
 import io.awspring.cloud.sqs.operations.SqsTemplate
 import jakarta.inject.Named
@@ -246,16 +247,27 @@ class SplatService(
   private fun deleteSplatRows(fileId: FileId, organizationId: OrganizationId) {
     val splatRecord = dslContext.fetchSingle(SPLATS, SPLATS.FILE_ID.eq(fileId))
 
-    val additionalFileIds = dslContext.transactionResult { _ ->
-      val unreferencedFileIds = deleteAdditionalFiles(fileId)
-      dslContext.deleteFrom(SPLAT_ANNOTATIONS).where(SPLAT_ANNOTATIONS.FILE_ID.eq(fileId)).execute()
-      dslContext.deleteFrom(BIRDNET_RESULTS).where(BIRDNET_RESULTS.FILE_ID.eq(fileId)).execute()
-      dslContext.deleteFrom(SPLATS).where(SPLATS.FILE_ID.eq(fileId)).execute()
+    val (additionalFileIds, audioStorageUrl) =
+        dslContext.transactionResult { _ ->
+          val unreferencedFileIds = deleteAdditionalFiles(fileId)
+          dslContext
+              .deleteFrom(SPLAT_ANNOTATIONS)
+              .where(SPLAT_ANNOTATIONS.FILE_ID.eq(fileId))
+              .execute()
+          val audioStorageUrl =
+              dslContext
+                  .deleteFrom(BIRDNET_RESULTS)
+                  .where(BIRDNET_RESULTS.FILE_ID.eq(fileId))
+                  .returning(BIRDNET_RESULTS.AUDIO_STORAGE_URL)
+                  .fetchOne()
+                  ?.get(BIRDNET_RESULTS.AUDIO_STORAGE_URL)
+          dslContext.deleteFrom(SPLATS).where(SPLATS.FILE_ID.eq(fileId)).execute()
 
-      unreferencedFileIds
-    }
+          unreferencedFileIds to audioStorageUrl
+        }
 
     publishAdditionalFilesDeleted(additionalFileIds)
+    audioStorageUrl?.let { deleteBirdnetAudio(it) }
 
     eventPublisher.publishEvent(
         SplatDeletedEvent(
@@ -394,16 +406,23 @@ class SplatService(
     }
   }
 
-  fun recordBirdnetSuccess(fileId: FileId) {
+  fun recordBirdnetSuccess(fileId: FileId, audioOutput: SplatterResponseOutputPayload? = null) {
     log.info("BirdNet generation completed for file $fileId")
 
     with(BIRDNET_RESULTS) {
-      dslContext
-          .update(BIRDNET_RESULTS)
-          .set(ASSET_STATUS_ID, AssetStatus.Ready)
-          .set(COMPLETED_TIME, clock.instant())
-          .where(FILE_ID.eq(fileId))
-          .execute()
+      val update =
+          dslContext
+              .update(BIRDNET_RESULTS)
+              .set(ASSET_STATUS_ID, AssetStatus.Ready)
+              .set(COMPLETED_TIME, clock.instant())
+      val updateWithAudio =
+          if (audioOutput != null) {
+            val audioStorageUrl = URI("s3", audioOutput.bucket, "/${audioOutput.key}", null)
+            update.set(AUDIO_STORAGE_URL, audioStorageUrl)
+          } else {
+            update
+          }
+      updateWithAudio.where(FILE_ID.eq(fileId)).execute()
     }
   }
 
@@ -437,6 +456,12 @@ class SplatService(
         } else {
           null
         }
+    val birdnetAudioUrl =
+        if (runBirdnet) {
+          fileStore.getUrl(Path(outputPathPrefix + "_birdnet.wav"))
+        } else {
+          null
+        }
 
     dslContext.transaction { _ ->
       val splatIsNew = insertOrRestartSplat(fileId, organizationId, splatUrl, force)
@@ -467,6 +492,7 @@ class SplatService(
           SplatterRequestMessage(
               abortAfter = params.abortAfter,
               additionalFiles = listAdditionalFileLocations(fileId),
+              birdnetAudioOutput = birdnetAudioUrl?.let { fileLocation(it) },
               birdnetOutput = birdnetUrl?.let { fileLocation(it) },
               input = fileLocation(videoUrl),
               jobId = fileId.toString(),
@@ -547,6 +573,7 @@ class SplatService(
         dslContext
             .update(BIRDNET_RESULTS)
             .set(ASSET_STATUS_ID, AssetStatus.Preparing)
+            .setNull(AUDIO_STORAGE_URL)
             .where(FILE_ID.eq(fileId))
             .execute()
       }
@@ -655,9 +682,24 @@ class SplatService(
     }
   }
 
+  private fun deleteBirdnetAudio(audioStorageUrl: URI) {
+    try {
+      fileStore.delete(audioStorageUrl)
+    } catch (_: NoSuchFileException) {
+      log.warn("BirdNET results table referred to $audioStorageUrl which does not exist")
+    }
+  }
+
   @EventListener
   fun on(event: FileDeletionStartedEvent) {
     try {
+      val birdnetRecord =
+          dslContext.fetchOne(BIRDNET_RESULTS, BIRDNET_RESULTS.FILE_ID.eq(event.fileId))
+      if (birdnetRecord != null) {
+        birdnetRecord.audioStorageUrl?.let { deleteBirdnetAudio(it) }
+        birdnetRecord.delete()
+      }
+
       val splatsRecord = dslContext.fetchOne(SPLATS, SPLATS.FILE_ID.eq(event.fileId)) ?: return
 
       splatsRecord.splatStorageUrl?.let { splatStorageUrl ->

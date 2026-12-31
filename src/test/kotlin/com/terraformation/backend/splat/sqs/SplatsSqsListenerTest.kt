@@ -33,7 +33,7 @@ class SplatsSqsListenerTest {
   fun setUp() {
     every { splatService.recordSplatSuccess(any(), any()) } just Runs
     every { splatService.recordSplatError(any(), any()) } just Runs
-    every { splatService.recordBirdnetSuccess(any()) } just Runs
+    every { splatService.recordBirdnetSuccess(any(), any()) } just Runs
     every { splatService.recordBirdnetError(any(), any()) } just Runs
   }
 
@@ -336,8 +336,10 @@ class SplatsSqsListenerTest {
   inner class ReceiveBirdnetResponse {
     @Test
     fun `records BirdNet success when birdnetSuccess is true`() {
+      val audioOutput = SplatterResponseOutputPayload("bucket", "birdnet.wav")
       val payload =
           SplatterResponsePayload(
+              birdnetAudioOutput = audioOutput,
               errorMessage = null,
               jobId = fileId,
               output = SplatterResponseOutputPayload("bucket", "key"),
@@ -349,7 +351,7 @@ class SplatsSqsListenerTest {
       listener.receiveSplatterResponse(payload)
 
       verify { splatService.recordSplatSuccess(fileId) }
-      verify { splatService.recordBirdnetSuccess(fileId) }
+      verify { splatService.recordBirdnetSuccess(fileId, audioOutput) }
       verify(exactly = 0) { splatService.recordBirdnetError(any(), any()) }
     }
 
@@ -357,6 +359,7 @@ class SplatsSqsListenerTest {
     fun `records BirdNet error when birdnetSuccess is false`() {
       val payload =
           SplatterResponsePayload(
+              birdnetAudioOutput = SplatterResponseOutputPayload("bucket", "birdnet.wav"),
               errorMessage = null,
               jobId = fileId,
               output = SplatterResponseOutputPayload("bucket", "key"),
@@ -369,7 +372,7 @@ class SplatsSqsListenerTest {
 
       verify { splatService.recordSplatSuccess(fileId) }
       verify { splatService.recordBirdnetError(fileId, "BirdNet test error") }
-      verify(exactly = 0) { splatService.recordBirdnetSuccess(any()) }
+      verify(exactly = 0) { splatService.recordBirdnetSuccess(any(), any()) }
     }
 
     @Test
@@ -403,7 +406,7 @@ class SplatsSqsListenerTest {
       listener.receiveSplatterResponse(payload)
 
       verify { splatService.recordSplatSuccess(fileId) }
-      verify(exactly = 0) { splatService.recordBirdnetSuccess(any()) }
+      verify(exactly = 0) { splatService.recordBirdnetSuccess(any(), any()) }
       verify(exactly = 0) { splatService.recordBirdnetError(any(), any()) }
     }
 

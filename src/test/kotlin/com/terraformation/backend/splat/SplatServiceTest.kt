@@ -20,12 +20,14 @@ import com.terraformation.backend.db.default_schema.tables.records.SplatAddition
 import com.terraformation.backend.db.default_schema.tables.records.SplatAnnotationsRecord
 import com.terraformation.backend.db.default_schema.tables.records.SplatsRecord
 import com.terraformation.backend.db.default_schema.tables.references.BIRDNET_RESULTS
+import com.terraformation.backend.db.default_schema.tables.references.FILES
 import com.terraformation.backend.db.default_schema.tables.references.ORGANIZATION_MEDIA_FILES
 import com.terraformation.backend.db.default_schema.tables.references.SPLATS
 import com.terraformation.backend.db.default_schema.tables.references.SPLAT_ADDITIONAL_FILES
 import com.terraformation.backend.db.default_schema.tables.references.SPLAT_ANNOTATIONS
 import com.terraformation.backend.db.tracking.ObservationId
 import com.terraformation.backend.db.tracking.ObservationState
+import com.terraformation.backend.file.FileService
 import com.terraformation.backend.file.S3FileStore
 import com.terraformation.backend.file.SizedInputStream
 import com.terraformation.backend.file.event.FileBatchFinishedUploadingEvent
@@ -38,6 +40,7 @@ import com.terraformation.backend.splat.event.SplatGenerationFailedEvent
 import com.terraformation.backend.splat.event.SplatMarkedNeedsAttentionEvent
 import com.terraformation.backend.splat.sqs.SplatterRequestFileLocation
 import com.terraformation.backend.splat.sqs.SplatterRequestMessage
+import com.terraformation.backend.splat.sqs.SplatterResponseOutputPayload
 import com.terraformation.backend.tracking.db.ObservationNotFoundException
 import io.awspring.cloud.sqs.operations.SqsTemplate
 import io.mockk.Runs
@@ -54,12 +57,14 @@ import java.time.Instant
 import kotlin.io.path.Path
 import org.jooq.impl.DSL
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
+import org.junit.jupiter.params.provider.ValueSource
 
 class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
   override lateinit var user: TerrawareUser
@@ -588,6 +593,22 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
     }
 
     @Test
+    fun `deletes confirmed BirdNet audio when its result row is removed`() {
+      val audioUrl = URI("s3://bucket/video_birdnet.wav")
+      dslContext
+          .update(BIRDNET_RESULTS)
+          .set(BIRDNET_RESULTS.AUDIO_STORAGE_URL, audioUrl)
+          .where(BIRDNET_RESULTS.FILE_ID.eq(orgFileId))
+          .execute()
+      every { fileStore.delete(audioUrl) } throws NoSuchFileException(audioUrl.toString())
+
+      service.deleteOrganizationSplat(organizationId, orgFileId)
+
+      verify(exactly = 1) { fileStore.delete(audioUrl) }
+      assertTableEmpty(BIRDNET_RESULTS)
+    }
+
+    @Test
     fun `removes additional files from database and file store`() {
       val additionalFileId = insertOrganizationMediaFile(fileId = insertFile())
       insertSplatAdditionalFile(splatFileId = orgFileId, fileId = additionalFileId, type = "imu")
@@ -963,17 +984,26 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
       insertBirdnetResult(fileId = fileId, assetStatus = AssetStatus.Preparing)
     }
 
-    @Test
-    fun `updates status to Ready and sets completed time`() {
-      service.recordBirdnetSuccess(fileId)
+    @ParameterizedTest
+    @ValueSource(booleans = [false, true])
+    fun `updates status to Ready and records completed time and confirmed audio`(
+        withAudio: Boolean
+    ) {
+      val audioOutput =
+          if (withAudio) SplatterResponseOutputPayload("bucket", "prefix/video_birdnet.wav")
+          else null
+
+      service.recordBirdnetSuccess(fileId, audioOutput)
 
       assertTableEquals(
           BirdnetResultsRecord(
-              fileId = fileId,
+              assetStatusId = AssetStatus.Ready,
+              audioStorageUrl =
+                  if (withAudio) URI("s3://bucket/prefix/video_birdnet.wav") else null,
+              completedTime = clock.instant(),
               createdBy = user.userId,
               createdTime = clock.instant(),
-              assetStatusId = AssetStatus.Ready,
-              completedTime = clock.instant(),
+              fileId = fileId,
           )
       )
     }
@@ -1279,6 +1309,9 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
 
     @Test
     fun `creates BirdNet result record when runBirdnet is true`() {
+      val messageSlot = slot<SplatterRequestMessage>()
+      every { sqsTemplate.send(any<String>(), capture(messageSlot)) } returns mockk(relaxed = true)
+
       service.generateObservationSplat(
           observationId = observationId,
           fileId = fileId,
@@ -1294,10 +1327,18 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               resultsStorageUrl = URI("s3://bucket/video_birdnet.json"),
           )
       )
+      assertEquals(
+          SplatterRequestFileLocation("bucket", "video_birdnet.wav"),
+          messageSlot.captured.birdnetAudioOutput,
+          "BirdNET audio output",
+      )
     }
 
     @Test
     fun `does not create BirdNet result record when runBirdnet is false`() {
+      val messageSlot = slot<SplatterRequestMessage>()
+      every { sqsTemplate.send(any<String>(), capture(messageSlot)) } returns mockk(relaxed = true)
+
       service.generateObservationSplat(
           observationId = observationId,
           fileId = fileId,
@@ -1305,11 +1346,16 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
       )
 
       assertTableEmpty(BIRDNET_RESULTS)
+      assertNull(messageSlot.captured.birdnetAudioOutput, "BirdNET audio output")
     }
 
     @Test
     fun `updates existing BirdNet result when force is true`() {
-      insertBirdnetResult(fileId = fileId, assetStatus = AssetStatus.Errored)
+      insertBirdnetResult(
+          assetStatus = AssetStatus.Ready,
+          audioStorageUrl = URI("s3://bucket/video_birdnet.wav"),
+          fileId = fileId,
+      )
 
       service.generateObservationSplat(
           observationId = observationId,
@@ -1332,23 +1378,33 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
   @Nested
   inner class OnFileDeletionStartedEvent {
     @Test
-    fun `deletes splat file from file store when media file is deleted`() {
+    fun `deletes splat and BirdNet audio when the source file loses its last reference`() {
       val url = URI("s3://bucket/file.sog")
       val jobArchiveUrl = URI("s3://bucket/file.sog-job.tar.gz")
+      val audioUrl = URI("s3://bucket/file_birdnet.wav")
+      val sourceUrl = URI("s3://bucket/file.mov")
+      val sourceFileId = insertFile(contentType = "video/quicktime", storageUrl = sourceUrl)
 
+      every { fileStore.delete(audioUrl) } just Runs
+      every { fileStore.delete(sourceUrl) } just Runs
       every { fileStore.delete(url) } just Runs
       every { fileStore.delete(jobArchiveUrl) } throws NoSuchFileException("Missing!")
 
-      insertSplat(splatStorageUrl = url)
+      insertSplat(fileId = sourceFileId, splatStorageUrl = url)
+      insertBirdnetResult(audioStorageUrl = audioUrl, fileId = sourceFileId)
+      eventPublisher.register<FileDeletionStartedEvent>(service::on)
+      val fileService = FileService(dslContext, clock, eventPublisher, filesDao, fileStore)
 
-      val event = FileDeletionStartedEvent(fileId, "video/quicktime")
+      fileService.on(FileReferenceDeletedEvent(sourceFileId))
 
-      service.on(event)
-
+      verify(exactly = 1) { fileStore.delete(audioUrl) }
+      verify(exactly = 1) { fileStore.delete(sourceUrl) }
       verify(exactly = 1) { fileStore.delete(url) }
       verify(exactly = 1) { fileStore.delete(jobArchiveUrl) }
 
+      assertTableEmpty(BIRDNET_RESULTS)
       assertTableEmpty(SPLATS)
+      assertNull(dslContext.fetchOne(FILES, FILES.ID.eq(sourceFileId)), "Source file")
     }
 
     @Test
