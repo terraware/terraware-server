@@ -7,8 +7,8 @@ import com.terraformation.backend.db.seedbank.CollectionSource
 import com.terraformation.backend.db.seedbank.SeedQuantityUnits
 import com.terraformation.backend.i18n.Messages
 import com.terraformation.backend.i18n.currentLocale
+import com.terraformation.backend.i18n.toBigDecimalOrNull
 import com.terraformation.backend.importer.CsvValidator
-import java.text.ParseException
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
@@ -118,13 +118,8 @@ class AccessionCsvValidator(
 
   private fun validateQuantity(value: String?, field: String) {
     if (value != null) {
-      val floatValue =
-          try {
-            decimalFormat.parse(value).toFloat()
-          } catch (e: NumberFormatException) {
-            null
-          }
-      if (floatValue == null || floatValue < 0) {
+      val quantity = value.toBigDecimalOrNull(currentLocale())
+      if (quantity == null || quantity.signum() < 0) {
         addError(
             UploadProblemType.MalformedValue,
             field,
@@ -195,15 +190,8 @@ class AccessionCsvValidator(
 
   private fun validateLatitude(value: String?, field: String) {
     if (value != null) {
-      val floatValue =
-          try {
-            decimalFormat.parse(value).toFloat()
-          } catch (e: NumberFormatException) {
-            null
-          } catch (e: ParseException) {
-            null
-          }
-      if (floatValue == null || floatValue < -90.0 || floatValue > 90.0) {
+      val latitude = value.toBigDecimalOrNull(currentLocale())
+      if (latitude == null || latitude.abs() > 90.toBigDecimal()) {
         addError(
             UploadProblemType.MalformedValue,
             field,
@@ -216,15 +204,8 @@ class AccessionCsvValidator(
 
   private fun validateLongitude(value: String?, field: String) {
     if (value != null) {
-      val floatValue =
-          try {
-            decimalFormat.parse(value).toFloat()
-          } catch (e: NumberFormatException) {
-            null
-          } catch (e: ParseException) {
-            null
-          }
-      if (floatValue == null || floatValue < -180.0 || floatValue > 180.0) {
+      val longitude = value.toBigDecimalOrNull(currentLocale())
+      if (longitude == null || longitude.abs() > 180.toBigDecimal()) {
         addError(
             UploadProblemType.MalformedValue,
             field,
@@ -254,9 +235,12 @@ class AccessionCsvValidator(
   }
 
   private fun validateUsedUpQuantity(values: List<String?>) {
-    val quantity = values[3]?.toDoubleOrNull()
+    val quantity = values[3]?.toBigDecimalOrNull(currentLocale())
 
-    if (values[5] == AccessionState.UsedUp.getDisplayName(currentLocale()) && quantity != 0.0) {
+    if (
+        values[5] == AccessionState.UsedUp.getDisplayName(currentLocale()) &&
+            quantity?.signum() != 0
+    ) {
       addError(
           UploadProblemType.MalformedValue,
           getColumnName(3),
