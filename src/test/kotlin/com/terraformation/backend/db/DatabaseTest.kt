@@ -24,11 +24,11 @@ import org.springframework.transaction.annotation.Transactional
 @AutoConfigureJooq
 @ImportAutoConfiguration
 abstract class DatabaseTest : DatabaseBackedTest() {
-  val defaultUserType: UserType
+  open val defaultUserType: UserType
     get() = UserType.Individual
 
   @BeforeEach
-  fun insertDefaultUser() {
+  open fun insertDefaultUser() {
     if (this is RunsAsUser) {
       val userId = insertUser(type = defaultUserType, cookiesConsented = true)
 

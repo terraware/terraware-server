@@ -5,6 +5,7 @@ import com.github.jk1.license.render.InventoryHtmlReportRenderer
 import com.terraformation.gradle.PostgresDockerConfigTask
 import com.terraformation.gradle.VersionFileTask
 import com.terraformation.gradle.computeGitVersion
+import dev.detekt.gradle.Detekt
 import org.apache.tools.ant.filters.FixCrLfFilter
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmDefaultMode
@@ -23,7 +24,7 @@ plugins {
   // kotlin("kapt")
 
   id("com.diffplug.spotless") version "8.12.0"
-  id("dev.detekt") version "2.0.0-alpha.8"
+  id("dev.detekt")
   id("org.springframework.boot") version "4.2.1"
   id("io.spring.dependency-management") version "1.1.7"
 
@@ -60,6 +61,7 @@ repositories {
 }
 
 dependencies {
+  detektPlugins(project(":detekt-rules"))
   val awsSdkVersion = providers.gradleProperty("awsSdkVersion").get()
   val flywayVersion = providers.gradleProperty("flywayVersion").get()
   val geoToolsVersion = providers.gradleProperty("geoToolsVersion").get()
@@ -312,19 +314,57 @@ tasks.getByName<BootJar>("bootJar") {
 }
 
 detekt {
-  source.setFrom("src/main/kotlin", "src/test/kotlin", "buildSrc/src", "jooq/src", "schema/src")
+  source.setFrom(
+      "src/main/kotlin",
+      "src/test/kotlin",
+      "buildSrc/src",
+      "jooq/src",
+      "schema/src",
+      "detekt-rules/src",
+  )
+  config.setFrom("detekt.yml")
+  buildUponDefaultConfig = true
   ignoreFailures = true
 }
+
+val detektConventions =
+    tasks.register<Detekt>("detektConventions") {
+      description = "Enforce Terraware coding conventions."
+      jvmTarget.set("27")
+      group = "verification"
+      // Type resolution needs the server classpath. The independent build plugins run
+      // only the advisory checks.
+      source("src/main/kotlin", "src/test/kotlin", generatePostgresDockerConfig)
+      include("**/*.kt")
+      libraries.from(configurations.testCompileClasspath)
+      disableDefaultRuleSets.set(true)
+      ignoreFailures.set(false)
+      config.setFrom("conventions.yml")
+    }
+
+tasks.check { dependsOn(detektConventions) }
 
 spotless {
   val ktfmtVersion = providers.gradleProperty("ktfmtVersion").get()
   kotlin {
     ktfmt(ktfmtVersion)
-    target("src/**/*.kt", "buildSrc/**/*.kt", "jooq/**/*.kt", "schema/src/**/*.kt")
+    target(
+        "src/**/*.kt",
+        "buildSrc/**/*.kt",
+        "jooq/**/*.kt",
+        "schema/src/**/*.kt",
+        "detekt-rules/src/**/*.kt",
+    )
   }
   kotlinGradle {
     ktfmt(ktfmtVersion)
-    target("*.gradle.kts", "buildSrc/*.gradle.kts", "jooq/*.gradle.kts", "schema/*.gradle.kts")
+    target(
+        "*.gradle.kts",
+        "buildSrc/*.gradle.kts",
+        "jooq/*.gradle.kts",
+        "schema/*.gradle.kts",
+        "detekt-rules/*.gradle.kts",
+    )
   }
   flexmark {
     target("*.md", "buildSrc/*.md", "docs/*.md", "src/**/*.md")

@@ -1,0 +1,6 @@
+terraware:
+  active: true
+  DistantImplicitParameter:
+    active: true
+  IfBranchBraces:
+    active: true
