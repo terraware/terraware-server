@@ -1,3 +1,7 @@
+900b7da1 Name lambda parameters in observation and species code (#5727)
+3f075361 Name lambda parameters in seed bank, nursery and planting code (#5726)
+58cf9c54 Name lambda parameters in accelerator and reporting code (#5725)
+e9d6d48e Limit implicit lambda parameters to uses near the opening brace (#5724)
 caf3d21e Align Kotlin and templates with local coding conventions (#5719)
 a0da5007 Make planting season deletes, media updates and HubSpot token writes atomic (#5718)
 010a420d Move shared payloads to separate source file (#5723)
