@@ -644,7 +644,7 @@ class ModuleEventStoreTest : DatabaseTest(), RunsAsUser {
           "Status before update. ",
       )
 
-      store.updateEventStatus(eventId, EventStatus.Ended)
+      store.updateEventStatus(eventId, 1, EventStatus.Ended)
 
       assertEquals(
           EventStatus.Ended,
@@ -658,7 +658,7 @@ class ModuleEventStoreTest : DatabaseTest(), RunsAsUser {
       every { user.canManageModuleEventStatuses() } returns true
 
       assertThrows<EventNotFoundException> {
-        store.updateEventStatus(EventId(-1), EventStatus.Ended)
+        store.updateEventStatus(EventId(-1), 1, EventStatus.Ended)
       }
     }
 
@@ -667,7 +667,7 @@ class ModuleEventStoreTest : DatabaseTest(), RunsAsUser {
       every { user.canManageModuleEventStatuses() } returns false
 
       val eventId = insertEvent(eventStatus = EventStatus.NotStarted)
-      assertThrows<AccessDeniedException> { store.updateEventStatus(eventId, EventStatus.Ended) }
+      assertThrows<AccessDeniedException> { store.updateEventStatus(eventId, 1, EventStatus.Ended) }
     }
   }
 
