@@ -227,11 +227,13 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
 
     store.insertBiomassDetails(observationId, plotId, model)
 
-    plots.single { it.observationId == observationId }.apply {
-      description = "description"
-      soilAssessment = "soil"
-      soilTypeId = SoilType.Sand
-    }
+    plots
+        .single { it.observationId == observationId }
+        .apply {
+          description = "description"
+          soilAssessment = "soil"
+          soilTypeId = SoilType.Sand
+        }
     assertTableEquals(plots)
     assertTableEquals(
         ObservationBiomassDetailsRecord(
