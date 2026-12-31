@@ -22,7 +22,7 @@ class AdminBirdNetControllerTest {
           }
         """
 
-    val results = parseBirdNetResults(objectMapper, json.byteInputStream())
+    val results = BirdNetDetections.parse(objectMapper, json.byteInputStream())
 
     assertEquals(
         BirdNetDetections(
@@ -45,7 +45,8 @@ class AdminBirdNetControllerTest {
 
   @Test
   fun `reads empty audio results with no geo detections`() {
-    val results = parseBirdNetResults(objectMapper, """{"audioDetections":[]}""".byteInputStream())
+    val results =
+        BirdNetDetections.parse(objectMapper, """{"audioDetections":[]}""".byteInputStream())
 
     assertEquals(BirdNetDetections(emptyList(), null), results)
   }
@@ -61,7 +62,7 @@ class AdminBirdNetControllerTest {
           }
         """
 
-    val results = parseBirdNetResults(objectMapper, json.byteInputStream())
+    val results = BirdNetDetections.parse(objectMapper, json.byteInputStream())
 
     assertEquals(
         BirdNetDetections(listOf(BirdNetDetection("American Crow", null, null, null, null)), null),

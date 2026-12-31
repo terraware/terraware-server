@@ -65,7 +65,7 @@ class AdminBirdNetController(
         val url = result.resultsStorageUrl ?: throw NoSuchFileException("birdnet.json")
         model.addAttribute(
             "detections",
-            fileStore.read(url).use { parseBirdNetResults(objectMapper, it) },
+            fileStore.read(url).use { BirdNetDetections.parse(objectMapper, it) },
         )
       } catch (_: NoSuchFileException) {
         model.addAttribute("loadError", "The BirdNET results file was not found.")
@@ -153,21 +153,20 @@ private data class AdminBirdNetResultRow(
     get() = status == AssetStatus.Ready && resultsStorageUrl != null
 }
 
-internal fun parseBirdNetResults(
-    objectMapper: ObjectMapper,
-    input: InputStream,
-): BirdNetDetections {
-  val raw = objectMapper.readValue<RawBirdNetDetections>(input)
-  return BirdNetDetections(
-      audioDetections = raw.audioDetections.map { it.toDetection() },
-      geoDetections = raw.geoDetections?.map { it.toDetection() },
-  )
-}
-
 internal data class BirdNetDetections(
     val audioDetections: List<BirdNetDetection>,
     val geoDetections: List<BirdNetDetection>?,
-)
+) {
+  companion object {
+    fun parse(objectMapper: ObjectMapper, input: InputStream): BirdNetDetections {
+      val raw = objectMapper.readValue<RawBirdNetDetections>(input)
+      return BirdNetDetections(
+          audioDetections = raw.audioDetections.map { it.toDetection() },
+          geoDetections = raw.geoDetections?.map { it.toDetection() },
+      )
+    }
+  }
+}
 
 internal data class BirdNetDetection(
     val commonName: String?,
