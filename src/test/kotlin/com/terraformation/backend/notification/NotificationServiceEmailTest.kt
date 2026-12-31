@@ -3006,11 +3006,11 @@ internal class NotificationServiceEmailTest {
       fail<String> {
         val header = "Should not have sent any message. But received the following messages:\n"
         header +
-            sentMessages.values.flatten().joinToString("\n=============\n") {
+            sentMessages.values.flatten().joinToString("\n=============\n") { message ->
               listOf(
-                      "MessageID: ${it.messageID}",
-                      "Recipient: ${it.allRecipients.joinToString(", ")}",
-                      "Subject: ${it.subject}",
+                      "MessageID: ${message.messageID}",
+                      "Recipient: ${message.allRecipients.joinToString(", ")}",
+                      "Subject: ${message.subject}",
                   )
                   .joinToString("\n")
             }
@@ -3027,12 +3027,12 @@ internal class NotificationServiceEmailTest {
   }
 
   private fun assertMissingContactEvent(subjectSubstring: String, vararg bodySubstrings: String) {
-    eventPublisher.assertEventPublished {
-      it is TerraformationContactMissingEvent &&
-          it.organizationId == organization.id &&
-          it.organizationName == organization.name &&
-          it.subject.contains(subjectSubstring) &&
-          bodySubstrings.all { substring -> it.body.contains(substring) }
+    eventPublisher.assertEventPublished { event ->
+      event is TerraformationContactMissingEvent &&
+          event.organizationId == organization.id &&
+          event.organizationName == organization.name &&
+          event.subject.contains(subjectSubstring) &&
+          bodySubstrings.all { substring -> event.body.contains(substring) }
     }
     assertRecipientsEqual(emptySet())
   }

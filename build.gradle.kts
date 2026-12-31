@@ -228,11 +228,11 @@ val corepackEnvironment =
 val installCorepack =
     tasks.register<NpmTask>("installCorepack") {
       args.set(
-          corepackDir.map {
+          corepackDir.map { directory ->
             listOf(
                 "install",
                 "--prefix",
-                it.asFile.absolutePath,
+                directory.asFile.absolutePath,
                 "--no-save",
                 "--no-package-lock",
                 "--ignore-scripts",

@@ -85,11 +85,11 @@ class WithdrawalCustomPurposeHelper(
           .and(TYPE_ID.eq(type))
           .and(if (includeArchived) DSL.noCondition() else IS_ARCHIVED.isFalse)
           .orderBy(NAME)
-          .fetch {
+          .fetch { record ->
             WithdrawalCustomPurposeModel(
-                id = it[ID]!!,
-                isArchived = it[IS_ARCHIVED]!!,
-                name = it[NAME]!!,
+                id = record[ID]!!,
+                isArchived = record[IS_ARCHIVED]!!,
+                name = record[NAME]!!,
             )
           }
     }

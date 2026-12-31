@@ -937,9 +937,9 @@ internal class OrganizationStoreTest : DatabaseTest(), RunsAsUser {
     val actualAfterDeletion = organizationManagedLocationTypesDao.findAll()
     assertEquals(expectedAfterDeletion, actualAfterDeletion)
     assertTableEquals(
-        messagesBefore.onEach {
-          if (it.id == soleTargetMessage) {
-            it.isActive = false
+        messagesBefore.onEach { message ->
+          if (message.id == soleTargetMessage) {
+            message.isActive = false
           }
         }
     )

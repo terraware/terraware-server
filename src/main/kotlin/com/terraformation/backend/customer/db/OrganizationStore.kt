@@ -261,12 +261,12 @@ class OrganizationStore(
 
     val normalizedCountryCode = countryCode?.uppercase()
 
-    updateWithoutPermissionCheck(organizationId) {
-      it.copy(
+    updateWithoutPermissionCheck(organizationId) { organization ->
+      organization.copy(
           botanicalCountryCode = botanicalCountryCode,
           countryCode = normalizedCountryCode,
           countrySubdivisionCode =
-              it.countrySubdivisionCode?.takeIf { subdivision ->
+              organization.countrySubdivisionCode?.takeIf { subdivision ->
                 normalizedCountryCode != null &&
                     subdivision.startsWith("$normalizedCountryCode-", ignoreCase = true)
               },

@@ -132,10 +132,10 @@ class SupportService(
       filename: String,
       sizedInputStream: SizedInputStream,
   ): List<TemporaryAttachmentModel> = sizedInputStream.use { stream ->
-    stream.contentType?.let {
-      if (!isContentTypeSupported(it)) {
+    stream.contentType?.let { contentType ->
+      if (!isContentTypeSupported(contentType)) {
         throw NotSupportedException(
-            "$it is not a supported content type. Must be one of $SUPPORTED_CONTENT_TYPES_STRING"
+            "$contentType is not a supported content type. Must be one of $SUPPORTED_CONTENT_TYPES_STRING"
         )
       }
     }

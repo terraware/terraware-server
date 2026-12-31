@@ -42,14 +42,14 @@ class VariableWorkflowController(
 
     return GetVariableWorkflowHistoryResponsePayload(
         VariablePayload.of(variable),
-        historyModels.map {
+        historyModels.map { history ->
           val values =
               variableValueStore.listValues(
                   projectId = projectId,
-                  maxValueId = it.maxVariableValueId,
+                  maxValueId = history.maxVariableValueId,
                   variableIds = setOf(variableId),
               )
-          VariableWorkflowHistoryElement(it, values)
+          VariableWorkflowHistoryElement(history, values)
         },
     )
   }

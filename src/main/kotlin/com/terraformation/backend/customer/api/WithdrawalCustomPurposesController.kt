@@ -34,11 +34,11 @@ class WithdrawalCustomPurposesController(private val helper: WithdrawalCustomPur
       @RequestParam(defaultValue = "false") includeArchived: Boolean,
   ): ListWithdrawalCustomPurposesResponsePayload =
       ListWithdrawalCustomPurposesResponsePayload(
-          helper.fetchByOrganizationId(organizationId, type, includeArchived).map {
+          helper.fetchByOrganizationId(organizationId, type, includeArchived).map { purpose ->
             WithdrawalCustomPurposePayload(
-                id = it.id,
-                isArchived = it.isArchived,
-                name = it.name,
+                id = purpose.id,
+                isArchived = purpose.isArchived,
+                name = purpose.name,
             )
           }
       )

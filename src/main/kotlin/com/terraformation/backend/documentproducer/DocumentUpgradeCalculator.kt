@@ -215,9 +215,9 @@ class DocumentUpgradeCalculator(
                       replacementVariableIds[existingUsedVariableId]
                     }
 
-                newUsedVariableId?.let {
+                newUsedVariableId?.let { replacementId ->
                   SectionValueVariable(
-                      it,
+                      replacementId,
                       sectionValue.value.usageType,
                       sectionValue.value.displayStyle,
                   )

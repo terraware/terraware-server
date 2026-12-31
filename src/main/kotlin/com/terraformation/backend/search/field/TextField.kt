@@ -36,10 +36,10 @@ class TextField(
           DSL.or(
               listOfNotNull(if (fieldNode.values.any { it == null }) databaseField.isNull else null)
                   .plus(
-                      nonNullValues.map {
+                      nonNullValues.map { value ->
                         DSL.lower(collatedDatabaseField)
                             .unaccent()
-                            .contains(DSL.lower(it).unaccent())
+                            .contains(DSL.lower(value).unaccent())
                       }
                   )
           )

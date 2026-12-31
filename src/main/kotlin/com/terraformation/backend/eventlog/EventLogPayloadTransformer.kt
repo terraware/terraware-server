@@ -238,11 +238,15 @@ class EventLogPayloadTransformer(
           calculatedValues =
               field.calculatedValues
                   .takeIf { it.isNotEmpty() }
-                  ?.map {
+                  ?.map { calculatedValue ->
                     CalculatedValuePayload(
-                        fieldKey = it.fieldName,
-                        fieldName = messages.eventSubjectFieldName(subject::class, it.fieldName),
-                        value = it.value,
+                        fieldKey = calculatedValue.fieldName,
+                        fieldName =
+                            messages.eventSubjectFieldName(
+                                subject::class,
+                                calculatedValue.fieldName,
+                            ),
+                        value = calculatedValue.value,
                     )
                   },
       )
