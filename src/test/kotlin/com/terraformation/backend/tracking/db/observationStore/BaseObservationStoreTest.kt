@@ -30,7 +30,6 @@ abstract class BaseObservationStoreTest : DatabaseTest(), RunsAsUser {
   protected val recordedTreeBackfiller: RecordedTreeBackfiller by lazy {
     RecordedTreeBackfiller(
         dslContext,
-        EntityLocker(dslContext),
         ObservationSpeciesResolver(dslContext),
     )
   }
