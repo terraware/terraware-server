@@ -1739,7 +1739,7 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
       assertThrows<OrganizationNotFoundException> {
         service.readOrganizationSplat(organizationId, orgFileId)
       }
-      assertThrows<OrganizationNotFoundException> { service.readSplat(orgFileId) }
+      assertThrows<FileNotFoundException> { service.readSplat(orgFileId) }
     }
   }
 
@@ -1981,9 +1981,7 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
       assertThrows<ObservationNotFoundException> {
         service.setObservationSplatNeedsAttention(otherObservationId, otherFileId, true)
       }
-      assertThrows<ObservationNotFoundException> {
-        service.setSplatNeedsAttention(otherFileId, true)
-      }
+      assertThrows<FileNotFoundException> { service.setSplatNeedsAttention(otherFileId, true) }
     }
 
     @Test

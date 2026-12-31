@@ -4,9 +4,11 @@ import com.terraformation.backend.auth.currentUser
 import com.terraformation.backend.config.TerrawareServerConfig
 import com.terraformation.backend.customer.db.ParentFetcher
 import com.terraformation.backend.customer.event.OrganizationVideoUploadedEvent
+import com.terraformation.backend.customer.model.PermissionRequirements
 import com.terraformation.backend.customer.model.requirePermissions
 import com.terraformation.backend.db.FileBatchNotFoundException
 import com.terraformation.backend.db.FileNotFoundException
+import com.terraformation.backend.db.OrganizationNotFoundException
 import com.terraformation.backend.db.asNonNullable
 import com.terraformation.backend.db.default_schema.AssetStatus
 import com.terraformation.backend.db.default_schema.FileBatchType
@@ -135,7 +137,7 @@ class SplatService(
   }
 
   fun readSplat(fileId: FileId): SizedInputStream {
-    requireReadPermission(resolveSplatFile(fileId))
+    requireReadPermission(fileId, resolveSplatFile(fileId))
     return readSplatContent(fileId)
   }
 
@@ -146,31 +148,31 @@ class SplatService(
       runBirdnet: Boolean = true,
   ) {
     val context = resolveSplatFile(fileId)
-    requireReadPermission(context)
+    requireReadPermission(fileId, context)
     generateSplat(context.organizationId, fileId, force, params, runBirdnet)
   }
 
   fun getSplatInfo(fileId: FileId): SplatInfoModel {
-    requireReadPermission(resolveSplatFile(fileId))
+    requireReadPermission(fileId, resolveSplatFile(fileId))
     return getSplatInfoForFile(fileId)
   }
 
   fun setSplatAnnotations(fileId: FileId, annotations: List<SplatAnnotationModel<*>>) {
-    requireReadPermission(resolveSplatFile(fileId))
+    requireReadPermission(fileId, resolveSplatFile(fileId))
     ensureSplat(fileId)
     setSplatAnnotationsForFile(fileId, annotations)
   }
 
   fun setSplatNeedsAttention(fileId: FileId, needsAttention: Boolean) {
     val context = resolveSplatFile(fileId)
-    requireUpdatePermission(context)
+    requireUpdatePermission(fileId, context)
     ensureSplat(fileId)
     setSplatNeedsAttention(context.organizationId, fileId, needsAttention)
   }
 
   fun deleteSplat(fileId: FileId) {
     val context = resolveSplatFile(fileId)
-    requireUpdatePermission(context)
+    requireUpdatePermission(fileId, context)
     ensureSplat(fileId)
     deleteSplatRows(fileId, context.organizationId)
   }
@@ -1012,8 +1014,7 @@ class SplatService(
         )
     if (observationId != null) {
       val organizationId =
-          parentFetcher.getOrganizationId(observationId)
-              ?: throw ObservationNotFoundException(observationId)
+          parentFetcher.getOrganizationId(observationId) ?: throw FileNotFoundException(fileId)
       return SplatFileContext.Observation(observationId, organizationId)
     }
 
@@ -1025,8 +1026,8 @@ class SplatService(
     return SplatFileContext.Organization(organizationId)
   }
 
-  private fun requireReadPermission(context: SplatFileContext) {
-    requirePermissions {
+  private fun requireReadPermission(fileId: FileId, context: SplatFileContext) {
+    requireSplatFilePermissions(fileId) {
       when (context) {
         is SplatFileContext.Observation -> readObservation(context.observationId)
         is SplatFileContext.Organization -> readOrganizationMedia(context.organizationId)
@@ -1034,14 +1035,27 @@ class SplatService(
     }
   }
 
-  private fun requireUpdatePermission(context: SplatFileContext) {
-    requirePermissions {
+  private fun requireUpdatePermission(fileId: FileId, context: SplatFileContext) {
+    requireSplatFilePermissions(fileId) {
       when (context) {
         is SplatFileContext.Observation -> updateObservation(context.observationId)
         is SplatFileContext.Organization -> updateOrganizationMedia(context.organizationId)
       }
     }
-    requireReadPermission(context)
+    requireReadPermission(fileId, context)
+  }
+
+  private fun requireSplatFilePermissions(
+      fileId: FileId,
+      func: PermissionRequirements.() -> Unit,
+  ) {
+    try {
+      requirePermissions(func = func)
+    } catch (_: ObservationNotFoundException) {
+      throw FileNotFoundException(fileId)
+    } catch (_: OrganizationNotFoundException) {
+      throw FileNotFoundException(fileId)
+    }
   }
 
   private fun ensureSplat(fileId: FileId) {
