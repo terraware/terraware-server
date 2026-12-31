@@ -770,11 +770,12 @@ COMMENT ON TABLE tracking.stratum_histories IS 'Versions of stratum maps over ti
 COMMENT ON TABLE tracking.stratum_plot_selection_parameters IS 'Plot selection parameters for each observation type in a stratum.';
 COMMENT ON COLUMN tracking.stratum_plot_selection_parameters.plot_selection_mode_id IS 'How the plot selection parameters are configured: precision level, custom statistical inputs, or direct plot counts.';
 COMMENT ON COLUMN tracking.stratum_plot_selection_parameters.plot_precision_level_id IS 'Precision level for this observation type in Precision Level mode. Null for Custom and Direct modes.';
+COMMENT ON COLUMN tracking.stratum_plot_selection_parameters.custom_variance IS 'Variance for the plot count statistical formula in Custom mode. Null in other modes.';
 COMMENT ON COLUMN tracking.stratum_plot_selection_parameters.error_margin IS 'Error margin for the plot count statistical formula.';
 COMMENT ON COLUMN tracking.stratum_plot_selection_parameters.num_permanent_plots IS 'Number of permanent plots to assign to the next observation, typically derived from a statistical formula. Zero for baseline surveys.';
 COMMENT ON COLUMN tracking.stratum_plot_selection_parameters.num_temporary_plots IS 'Number of temporary plots to assign to the next observation. For baseline surveys, includes any permanent plots from the statistical formula.';
 COMMENT ON COLUMN tracking.stratum_plot_selection_parameters.students_t IS 'Student''s t value for the plot count statistical formula.';
-COMMENT ON COLUMN tracking.stratum_plot_selection_parameters.variance IS 'Variance for the plot count statistical formula.';
+COMMENT ON COLUMN tracking.stratum_plot_selection_parameters.variance IS 'Default variance for the plot count statistical formula, or variance from an accepted recommendation.';
 
 COMMENT ON TABLE tracking.stratum_populations IS 'Total number of plants of each species in each stratum.';
 

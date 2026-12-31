@@ -39,11 +39,11 @@ class PlotSettingsPayloadTest {
               .single()
               .plotCounts(type)
               .copy(
+                  customVariance = BigDecimal("25"),
                   mode = PlotSelectionMode.Custom,
                   plotPrecisionLevel = null,
                   studentsT = BigDecimal("1.282"),
                   errorMargin = BigDecimal("25"),
-                  variance = BigDecimal("25"),
                   numPermanentPlots = if (type == ObservationType.BaselineSurvey) 0 else 1,
                   numTemporaryPlots = 1,
               )

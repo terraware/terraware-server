@@ -3369,6 +3369,8 @@ abstract class DatabaseBackedTest {
     dslContext
         .batchInsert(
             StratumPlotSelectionParametersRecord(
+                customVariance =
+                    plantVariance.takeIf { plantPlotSelectionMode == PlotSelectionMode.Custom },
                 stratumId = stratumId,
                 observationTypeId = ObservationType.Monitoring,
                 plotSelectionModeId = plantPlotSelectionMode,
@@ -3380,6 +3382,8 @@ abstract class DatabaseBackedTest {
                 variance = plantVariance,
             ),
             StratumPlotSelectionParametersRecord(
+                customVariance =
+                    biomassVariance.takeIf { biomassPlotSelectionMode == PlotSelectionMode.Custom },
                 stratumId = stratumId,
                 observationTypeId = ObservationType.BiomassMeasurements,
                 plotSelectionModeId = biomassPlotSelectionMode,
@@ -3391,6 +3395,10 @@ abstract class DatabaseBackedTest {
                 variance = biomassVariance,
             ),
             StratumPlotSelectionParametersRecord(
+                customVariance =
+                    baselineVariance.takeIf {
+                      baselinePlotSelectionMode == PlotSelectionMode.Custom
+                    },
                 stratumId = stratumId,
                 observationTypeId = ObservationType.BaselineSurvey,
                 plotSelectionModeId = baselinePlotSelectionMode,

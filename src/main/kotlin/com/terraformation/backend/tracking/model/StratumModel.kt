@@ -53,9 +53,14 @@ data class StratumPlotCounts(
         if (mode == PlotSelectionMode.PrecisionLevel) PlotPrecisionLevel.Medium else null,
     val studentsT: BigDecimal = DEFAULT_STUDENTS_T,
     val variance: BigDecimal = DEFAULT_VARIANCE,
+    val customVariance: BigDecimal? =
+        if (mode == PlotSelectionMode.Custom) DEFAULT_VARIANCE else null,
 ) {
+  val effectiveVariance: BigDecimal
+    get() = customVariance ?: variance
+
   val variability: BigDecimal
-    get() = variance.sqrt(MathContext.DECIMAL64)
+    get() = effectiveVariance.sqrt(MathContext.DECIMAL64)
 
   val confidenceLevel: ConfidenceLevel?
     get() =
@@ -75,6 +80,7 @@ data class StratumPlotCounts(
         when (setting) {
           is PlotSelectionSetting.PrecisionLevel -> {
             copy(
+                customVariance = null,
                 mode = PlotSelectionMode.PrecisionLevel,
                 plotPrecisionLevel = setting.level,
                 studentsT = ConfidenceLevel.Ninety.plotCountStudentsT,
@@ -95,11 +101,11 @@ data class StratumPlotCounts(
               "Variability must have at most one decimal place"
             }
             copy(
+                customVariance = setting.variability.pow(2),
                 mode = PlotSelectionMode.Custom,
                 plotPrecisionLevel = null,
                 studentsT = setting.confidenceLevel.plotCountStudentsT,
                 errorMargin = setting.targetMarginOfError,
-                variance = setting.variability.pow(2),
             )
           }
           is PlotSelectionSetting.Direct -> {
@@ -112,6 +118,7 @@ data class StratumPlotCounts(
               "Temporary plot count must be at least ${if (baseline) "one" else "zero"}"
             }
             copy(
+                customVariance = null,
                 mode = PlotSelectionMode.Direct,
                 plotPrecisionLevel = null,
                 numPermanentPlots = setting.numPermanentPlots,
@@ -138,7 +145,7 @@ data class StratumPlotCounts(
     val counts =
         PlotCountCalculator.calculatePlotCountsFromVariance(
             studentsT = studentsT,
-            variance = variance,
+            variance = effectiveVariance,
             targetMarginOfError = errorMargin,
         )
     return if (observationType == ObservationType.BaselineSurvey) {
@@ -153,18 +160,21 @@ data class StratumPlotCounts(
           numTemporaryPlots == other.numTemporaryPlots &&
           errorMargin.equalsIgnoreScale(other.errorMargin) &&
           studentsT.equalsIgnoreScale(other.studentsT) &&
-          variance.equalsIgnoreScale(other.variance)
+          effectiveVariance.equalsIgnoreScale(other.effectiveVariance)
 
   override fun equals(other: Any?) =
       other is StratumPlotCounts &&
           plotPrecisionLevel == other.plotPrecisionLevel &&
           mode == other.mode &&
+          customVariance.equalsIgnoreScale(other.customVariance) &&
+          variance.equalsIgnoreScale(other.variance) &&
           hasSameCountSettings(other)
 
   override fun hashCode() =
       Objects.hash(
           plotPrecisionLevel,
           mode,
+          customVariance?.stripTrailingZeros(),
           errorMargin.stripTrailingZeros(),
           numPermanentPlots,
           numTemporaryPlots,
@@ -827,6 +837,7 @@ data class StratumModel<
           areaHa = areaHa,
           baselinePlotCounts =
               StratumPlotCounts(
+                  customVariance = baselineVariance.takeIf { mode == PlotSelectionMode.Custom },
                   errorMargin = baselineErrorMargin,
                   mode = mode,
                   numPermanentPlots = 0,
@@ -835,17 +846,20 @@ data class StratumModel<
                           ?: (defaultBaselinePermanentPlots + defaultBaselineTemporaryPlots),
                   plotPrecisionLevel = selectedPlotPrecisionLevel,
                   studentsT = baselineStudentsT,
-                  variance = baselineVariance,
+                  variance =
+                      if (mode == PlotSelectionMode.Custom) DEFAULT_VARIANCE else baselineVariance,
               ),
           biomassPlotCounts =
               StratumPlotCounts(
+                  customVariance = biomassVariance.takeIf { mode == PlotSelectionMode.Custom },
                   errorMargin = biomassErrorMargin,
                   mode = mode,
                   numPermanentPlots = biomassNumPermanentPlots ?: defaultBiomassPermanentPlots,
                   numTemporaryPlots = biomassNumTemporaryPlots ?: defaultBiomassTemporaryPlots,
                   plotPrecisionLevel = selectedPlotPrecisionLevel,
                   studentsT = biomassStudentsT,
-                  variance = biomassVariance,
+                  variance =
+                      if (mode == PlotSelectionMode.Custom) DEFAULT_VARIANCE else biomassVariance,
               ),
           boundary = boundary,
           boundaryModifiedTime = null,
@@ -854,13 +868,15 @@ data class StratumModel<
           name = name,
           plantPlotCounts =
               StratumPlotCounts(
+                  customVariance = plantVariance.takeIf { mode == PlotSelectionMode.Custom },
                   errorMargin = plantErrorMargin,
                   mode = mode,
                   numPermanentPlots = plantNumPermanentPlots ?: defaultPlantPermanentPlots,
                   numTemporaryPlots = plantNumTemporaryPlots ?: defaultPlantTemporaryPlots,
                   plotPrecisionLevel = selectedPlotPrecisionLevel,
                   studentsT = plantStudentsT,
-                  variance = plantVariance,
+                  variance =
+                      if (mode == PlotSelectionMode.Custom) DEFAULT_VARIANCE else plantVariance,
               ),
           substrata = substrata,
           stableId = stableId,
