@@ -441,21 +441,24 @@ data class StratumModel<
   }
 
   /**
-   * Chooses locations for new permanent plots with the requested permanent indexes, trying each of
-   * [PERMANENT_PLOT_SPACING_METERS] in order. Each spacing level is an independent attempt to place
-   * all the requested plots, without keeping plots from earlier attempts. If no level fits all of
-   * them, returns the level that placed the most plots, preferring higher spacing on ties.
+   * Chooses locations for new permanent plots with the requested permanent indexes. Each spacing is
+   * tried independently. Returns the first spacing that fits all the requested plots, or the one
+   * that fits the most, preferring the first on ties.
+   *
+   * @param spacingOptionsMeters Non-empty list of spacings to try in order. Defaults to
+   *   [PERMANENT_PLOT_SPACING_METERS].
    */
   fun placePermanentPlots(
       gridOrigin: Point,
       exclusion: MultiPolygon?,
       requests: List<PermanentPlotPlacementRequest>,
       excludePlotIds: Set<MonitoringPlotId> = emptySet(),
+      spacingOptionsMeters: List<Double> = PERMANENT_PLOT_SPACING_METERS,
   ): PermanentPlotPlacement {
     val requestedCount = requests.sumOf { it.permanentIndexes.size }
     var best: PermanentPlotPlacement? = null
 
-    for (spacing in PERMANENT_PLOT_SPACING_METERS) {
+    for (spacing in spacingOptionsMeters) {
       var allocatedExclusion = exclusion
       val plots = mutableListOf<Pair<Polygon, Int>>()
       requests.forEach { request ->
@@ -487,7 +490,7 @@ data class StratumModel<
       }
     }
 
-    return best!!
+    return requireNotNull(best) { "At least one permanent plot spacing is required" }
   }
 
   /**

@@ -6,7 +6,7 @@ package com.terraformation.backend.accelerator
  * Based on the naming conventions section of the
  * [Win32 documentation](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file).
  */
-private val illegalFilenameCharacters = Regex("[<>:\"/\\\\|?*]")
+private val illegalFilenameCharacters = Regex("""[<>:"/\\|?*]""")
 
 /**
  * Replaces characters that aren't safe to include in filenames with hyphens.

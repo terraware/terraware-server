@@ -96,16 +96,9 @@ class ModuleEventService(
   fun updateEventStatusIfEventUpToDate(event: ModuleEventScheduledEvent, status: EventStatus) {
     systemUser.run {
       try {
-        val moduleEvent = eventStore.fetchOneById(event.eventId)
-        if (moduleEvent.revision == event.revision) {
-          eventStore.updateEventStatus(event.eventId, status)
-        } else {
-          log.info("Module event ${event.eventId} has been changed. Not updating status.")
-        }
+        eventStore.updateEventStatus(event.eventId, event.revision, status)
       } catch (e: EventNotFoundException) {
         log.info("Module event ${event.eventId} not found; it may have been deleted.")
-      } catch (e: Exception) {
-        log.error("Update status for event ${event.eventId} failed.", e)
       }
     }
   }

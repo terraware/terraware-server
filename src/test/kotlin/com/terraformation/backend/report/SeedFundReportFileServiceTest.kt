@@ -362,26 +362,26 @@ class SeedFundReportFileServiceTest : DatabaseTest(), RunsAsUser {
   }
 
   private fun storeFile(
-      SeedFundReportId: SeedFundReportId = this.seedFundReportId,
+      seedFundReportId: SeedFundReportId = this.seedFundReportId,
       content: ByteArray = ByteArray(0),
       contentType: String = excelContentType,
       filename: String = "file.xls",
   ): FileId {
     return service.storeFile(
-        SeedFundReportId,
+        seedFundReportId,
         content.inputStream(),
         FileMetadata.of(contentType, filename, content.size.toLong()),
     )
   }
 
   private fun storePhoto(
-      SeedFundReportId: SeedFundReportId = this.seedFundReportId,
+      seedFundReportId: SeedFundReportId = this.seedFundReportId,
       content: ByteArray = ByteArray(0),
       contentType: String = MediaType.IMAGE_JPEG_VALUE,
       filename: String = "upload.jpg",
   ): FileId {
     return service.storePhoto(
-        SeedFundReportId,
+        seedFundReportId,
         content.inputStream(),
         FileMetadata.of(contentType, filename, content.size.toLong()),
     )

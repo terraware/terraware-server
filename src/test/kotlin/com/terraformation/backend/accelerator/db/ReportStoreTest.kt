@@ -2395,7 +2395,8 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       assertEquals(
           expectedReportModel,
           store.fetchOne(reportId = reportId, includeIndicators = true),
-          "Cumulative indicators should have current year progress from all same-year quarters with values excluding future quarters",
+          "Cumulative indicators should have current year progress from all same-year " +
+              "quarters with values excluding future quarters",
       )
     }
 

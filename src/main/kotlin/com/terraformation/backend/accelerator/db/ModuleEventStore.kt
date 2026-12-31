@@ -188,18 +188,31 @@ class ModuleEventStore(
     }
   }
 
-  /**
-   * Update event status. Primarily used by job scheduler to update event status at scheduled times.
-   */
-  fun updateEventStatus(eventId: EventId, status: EventStatus) {
+  /** Advance the status only if the job still belongs to the current schedule. */
+  fun updateEventStatus(eventId: EventId, revision: Int, status: EventStatus) {
     requirePermissions { manageModuleEventStatuses() }
+
+    val earlierStatuses =
+        when (status) {
+          EventStatus.NotStarted -> emptyList()
+          EventStatus.StartingSoon -> listOf(EventStatus.NotStarted)
+          EventStatus.InProgress -> listOf(EventStatus.NotStarted, EventStatus.StartingSoon)
+          EventStatus.Ended ->
+              listOf(EventStatus.NotStarted, EventStatus.StartingSoon, EventStatus.InProgress)
+        }
 
     val rowsUpdated =
         with(EVENTS) {
-          dslContext.update(this).set(EVENT_STATUS_ID, status).where(ID.eq(eventId)).execute()
+          dslContext
+              .update(this)
+              .set(EVENT_STATUS_ID, status)
+              .where(ID.eq(eventId))
+              .and(REVISION.eq(revision))
+              .and(EVENT_STATUS_ID.`in`(earlierStatuses))
+              .execute()
         }
 
-    if (rowsUpdated < 1) {
+    if (rowsUpdated == 0 && !eventsDao.existsById(eventId)) {
       throw EventNotFoundException(eventId)
     }
   }

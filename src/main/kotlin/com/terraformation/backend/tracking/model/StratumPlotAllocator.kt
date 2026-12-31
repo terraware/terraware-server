@@ -93,7 +93,7 @@ class StratumPlotAllocator(
 
   /**
    * Returns how many permanent and temporary plots fit in the stratum for its configured counts,
-   * simulating placement of any missing permanent plots first.
+   * simulating placement of any missing permanent plots at zero spacing first.
    */
   fun countPlaceable(): PlaceablePlotCounts {
     val targetStratum = withSimulatedPermanentPlots()
@@ -191,6 +191,7 @@ class StratumPlotAllocator(
             gridOrigin = gridOrigin,
             exclusion = exclusion,
             requests = listOf(PermanentPlotPlacementRequest(stratum.boundary, missingIndexes)),
+            spacingOptionsMeters = listOf(0.0),
         )
     if (placement.plots.isEmpty()) {
       return stratum

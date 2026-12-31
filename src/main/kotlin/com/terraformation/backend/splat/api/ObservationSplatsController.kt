@@ -178,7 +178,8 @@ class ObservationSplatsController(
   @Operation(
       summary = "Sets the list of annotations for a splat model.",
       description =
-          "Updates existing annotations that have IDs, deletes annotations not in the list, and creates new annotations without IDs.",
+          "Updates existing annotations that have IDs, deletes annotations not in the " +
+              "list, and creates new annotations without IDs.",
   )
   fun setObservationSplatAnnotations(
       @PathVariable observationId: ObservationId,

@@ -240,16 +240,33 @@ class StratumModelTest : BaseStratumModelTest() {
     fun `prefers higher spacing on a partial placement tie`() {
       val boundary = Turtle(siteOrigin).makeMultiPolygon { square(31) }
       val stratum = stratumModel(boundary = boundary, substrata = emptyList())
+      val requests = listOf(PermanentPlotPlacementRequest(boundary, listOf(1, 2)))
 
-      val actual =
-          stratum.placePermanentPlots(
-              siteOrigin,
-              null,
-              listOf(PermanentPlotPlacementRequest(boundary, listOf(1, 2))),
-          )
+      val actual = stratum.placePermanentPlots(siteOrigin, null, requests)
 
       assertEquals(200.0, actual.spacingMeters, "Spacing used")
       assertEquals(listOf(1), actual.plots.map { it.second }, "Permanent indexes that fit")
+
+      val atZeroSpacing =
+          stratum.placePermanentPlots(
+              siteOrigin,
+              null,
+              requests,
+              spacingOptionsMeters = listOf(0.0),
+          )
+
+      assertEquals(actual.copy(spacingMeters = 0.0), atZeroSpacing, "Fixed spacing placement")
+    }
+
+    @Test
+    fun `rejects an empty list of spacings`() {
+      val boundary = Turtle(siteOrigin).makeMultiPolygon { square(31) }
+      val stratum = stratumModel(boundary = boundary, substrata = emptyList())
+      val requests = listOf(PermanentPlotPlacementRequest(boundary, listOf(1)))
+
+      assertThrows<IllegalArgumentException> {
+        stratum.placePermanentPlots(siteOrigin, null, requests, spacingOptionsMeters = emptyList())
+      }
     }
   }
 

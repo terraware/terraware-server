@@ -472,7 +472,7 @@ class StratumPlotAllocatorTest : BaseStratumModelTest() {
   }
 
   @Test
-  fun `countPlaceable uses permanent plot spacing when simulating missing permanent plots`() {
+  fun `countPlaceable can place a permanent plot across substratum boundaries`() {
     val sub1 =
         Turtle(siteOrigin)
             .makePolygon {
@@ -483,7 +483,7 @@ class StratumPlotAllocatorTest : BaseStratumModelTest() {
               west(MONITORING_PLOT_SIZE * 1.5)
             }
             .toMultiPolygon()
-    val sub2Left =
+    val sub2 =
         Turtle(siteOrigin).makePolygon {
           east(MONITORING_PLOT_SIZE * 1.5)
           startDrawing()
@@ -491,11 +491,6 @@ class StratumPlotAllocatorTest : BaseStratumModelTest() {
           east(MONITORING_PLOT_SIZE * 0.5)
           south(MONITORING_PLOT_SIZE)
           west(MONITORING_PLOT_SIZE * 0.5)
-        }
-    val sub2Right =
-        Turtle(siteOrigin).makePolygon {
-          east(MONITORING_PLOT_SIZE * 8)
-          square(MONITORING_PLOT_SIZE)
         }
     val existingPermanentPlot =
         monitoringPlotModel(
@@ -517,7 +512,7 @@ class StratumPlotAllocatorTest : BaseStratumModelTest() {
                     substratumModel(
                         id = 2,
                         plots = emptyList(),
-                        boundary = sub2Left.union(sub2Right).toMultiPolygon(),
+                        boundary = sub2.toMultiPolygon(),
                     ),
                 ),
         )
@@ -532,7 +527,7 @@ class StratumPlotAllocatorTest : BaseStratumModelTest() {
                 assignedPermanentPlotIds = emptySet(),
             )
             .countPlaceable(),
-        "200m permanent plot spacing leaves only the boundary-crossing cell, fitting no temporary plots",
+        "The remaining grid cell fits a permanent plot but not a temporary plot",
     )
   }
 

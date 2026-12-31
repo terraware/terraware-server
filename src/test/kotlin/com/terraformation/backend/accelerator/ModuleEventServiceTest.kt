@@ -27,6 +27,10 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.api.parallel.ResourceLock
+import org.junit.jupiter.api.parallel.Resources
+import org.springframework.dao.DataIntegrityViolationException
 
 class ModuleEventServiceTest : DatabaseTest(), RunsAsUser {
   override val user: TerrawareUser = mockUser()
@@ -164,6 +168,37 @@ class ModuleEventServiceTest : DatabaseTest(), RunsAsUser {
 
   @Nested
   inner class UpdateEventStatusIfEventUpToDate {
+    @Test
+    fun `late jobs cannot move an ended event backwards`() {
+      val eventId = insertEvent(eventStatus = EventStatus.Ended)
+      val event = ModuleEventScheduledEvent(eventId, 1)
+
+      service.updateEventStatusIfEventUpToDate(event, EventStatus.StartingSoon)
+      service.updateEventStatusIfEventUpToDate(event, EventStatus.InProgress)
+
+      assertEquals(EventStatus.Ended, eventsDao.fetchOneById(eventId)!!.eventStatusId)
+    }
+
+    @Test
+    @ResourceLock(Resources.GLOBAL) // ALTER TABLE needs exclusive access.
+    fun `database failure reaches the scheduler and the job can be retried`() {
+      val eventId = insertEvent(eventStatus = EventStatus.NotStarted)
+      val event = ModuleEventScheduledEvent(eventId, 1)
+
+      assertThrows<DataIntegrityViolationException> {
+        dslContext.transaction { _ ->
+          dslContext.execute(
+              "ALTER TABLE accelerator.events ADD CHECK (event_status_id = ${EventStatus.NotStarted.id}) NOT VALID"
+          )
+          service.updateEventStatusIfEventUpToDate(event, EventStatus.InProgress)
+        }
+      }
+
+      assertEquals(EventStatus.NotStarted, eventsDao.fetchOneById(eventId)!!.eventStatusId)
+      service.updateEventStatusIfEventUpToDate(event, EventStatus.InProgress)
+      assertEquals(EventStatus.InProgress, eventsDao.fetchOneById(eventId)!!.eventStatusId)
+    }
+
     @Test
     fun `updates event status if revision is current`() {
       val moduleEventId = insertEvent(revision = 1, eventStatus = EventStatus.NotStarted)
