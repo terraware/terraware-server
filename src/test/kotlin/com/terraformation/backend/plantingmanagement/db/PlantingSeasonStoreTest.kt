@@ -13,6 +13,9 @@ import com.terraformation.backend.db.tracking.PlantingSeasonId
 import com.terraformation.backend.db.tracking.PlantingSeasonStatus
 import com.terraformation.backend.db.tracking.PlantingSiteId
 import com.terraformation.backend.db.tracking.tables.records.PlantingSeasonsRecord
+import com.terraformation.backend.db.tracking.tables.references.PLANTING_DATE_REQUESTS
+import com.terraformation.backend.db.tracking.tables.references.PLANTING_SEASONS
+import com.terraformation.backend.db.tracking.tables.references.SCHEDULED_PLANTING_DATES
 import com.terraformation.backend.plantingmanagement.ExistingPlantingSeasonModel
 import com.terraformation.backend.plantingmanagement.NewPlantingSeasonModel
 import com.terraformation.backend.plantingmanagement.PlantingSeasonSpeciesTargetModel
@@ -667,6 +670,23 @@ internal class PlantingSeasonStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               plantingSiteId = plantingSiteId,
           )
       )
+    }
+
+    @Test
+    fun `restores the season and its requests if a deletion listener fails`() {
+      val id = insertPlantingSeason()
+      insertPlantingSeasonScheduledDate()
+      insertPlantingDateRequest()
+      val seasons = dslContext.fetch(PLANTING_SEASONS)
+      val dates = dslContext.fetch(SCHEDULED_PLANTING_DATES)
+      val requests = dslContext.fetch(PLANTING_DATE_REQUESTS)
+      eventPublisher.register<PlantingSeasonDeletedEvent> { error("Listener failed") }
+
+      assertThrows<IllegalStateException> { store.delete(id) }
+
+      assertTableEquals(seasons)
+      assertTableEquals(dates)
+      assertTableEquals(requests)
     }
 
     @Test
