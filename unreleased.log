@@ -1,3 +1,5 @@
+caf3d21e Align Kotlin and templates with local coding conventions (#5719)
+a0da5007 Make planting season deletes, media updates and HubSpot token writes atomic (#5718)
 010a420d Move shared payloads to separate source file (#5723)
 8efe7421 Add braces to Kotlin if statements and multiline if expressions (#5722)
 08680f0e Remove unnecessary dependency from OpenApiConfig (#5721)
