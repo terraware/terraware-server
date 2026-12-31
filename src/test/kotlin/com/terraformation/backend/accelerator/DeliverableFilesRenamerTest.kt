@@ -24,6 +24,7 @@ import com.terraformation.backend.util.toInstant
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import java.io.IOException
 import java.net.URI
 import java.time.LocalDate
 import java.time.LocalTime
@@ -32,9 +33,13 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.api.parallel.ResourceLock
+import org.junit.jupiter.api.parallel.Resources
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
+import org.springframework.dao.DataIntegrityViolationException
 
 class DeliverableFilesRenamerTest : DatabaseTest(), RunsAsUser {
   override val user: TerrawareUser = mockUser()
@@ -128,6 +133,58 @@ class DeliverableFilesRenamerTest : DatabaseTest(), RunsAsUser {
         )
       }
       verify(exactly = 0) { googleDriveWriter.renameFile(any(), any()) }
+    }
+
+    private fun insertGoogleDocument() {
+      every { projectAcceleratorDetailsService.fetchOneById(projectId) } returns
+          ProjectAcceleratorDetailsModel(projectId = projectId, googleFolderUrl = oldFolderUrl)
+      insertModule()
+      insertProjectModule()
+      insertDeliverable(name = "Report", deliverableTypeId = DeliverableType.Document)
+      insertSubmission()
+      insertSubmissionDocument(
+          createdTime = LocalDate.of(2024, 8, 1).toInstant(ZoneId.of("UTC"), LocalTime.MIDNIGHT),
+          description = "Draft",
+          location = "document",
+          name = "old.txt",
+          originalName = "original.txt",
+      )
+    }
+
+    @Test
+    fun `keeps the old name if Drive cannot rename the file`() {
+      insertGoogleDocument()
+      val original = submissionDocumentsDao.findAll().single()
+      every { googleDriveWriter.renameFile("document", any()) } throws IOException()
+
+      renamer.on(ApplicationInternalNameUpdatedEvent(applicationId))
+
+      verify { googleDriveWriter.renameFile("document", any()) }
+      assertEquals(original, submissionDocumentsDao.findAll().single())
+    }
+
+    @Test
+    @ResourceLock(Resources.GLOBAL) // ALTER TABLE needs exclusive access.
+    fun `propagates a database failure after a Drive rename and can retry`() {
+      insertGoogleDocument()
+      val original = submissionDocumentsDao.findAll().single()
+      val event = ApplicationInternalNameUpdatedEvent(applicationId)
+      val expectedName = "Report_2024-08-01_XXX_Organization_Draft.txt"
+
+      assertThrows<DataIntegrityViolationException> {
+        dslContext.transaction { _ ->
+          dslContext.execute(
+              "ALTER TABLE accelerator.submission_documents ADD CHECK (name = 'old.txt')"
+          )
+          renamer.on(event)
+        }
+      }
+      verify(exactly = 1) { googleDriveWriter.renameFile("document", expectedName) }
+      assertEquals(original, submissionDocumentsDao.findAll().single())
+
+      renamer.on(event)
+
+      assertEquals(original.copy(name = expectedName), submissionDocumentsDao.findAll().single())
     }
 
     @Test
