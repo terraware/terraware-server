@@ -327,15 +327,17 @@ class UserStore(
     return (fetchOneById(userId) as? IndividualUser)?.fullName
   }
 
+  data class FetchOrCreateResult(val user: IndividualUser, val isNewUser: Boolean)
+
   /**
    * Fetches the user with a particular email address, or creates one without any authentication
    * information. This is used when inviting users who don't have accounts yet. When they register
    * on Keycloak, their Keycloak identity will be linked to the user that's created here.
    */
-  fun fetchOrCreateByEmail(email: String): IndividualUser {
+  fun fetchOrCreateByEmail(email: String): FetchOrCreateResult {
     val existingUser = fetchByEmail(email)
     if (existingUser != null) {
-      return existingUser
+      return FetchOrCreateResult(existingUser, isNewUser = false)
     }
 
     val row =
@@ -351,7 +353,7 @@ class UserStore(
 
     log.info("Created unregistered user ${row.id} for email $email")
 
-    return rowToIndividualUser(row)
+    return FetchOrCreateResult(rowToIndividualUser(row), isNewUser = true)
   }
 
   /**
