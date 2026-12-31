@@ -9,6 +9,7 @@ import com.terraformation.backend.db.default_schema.GlobalRole
 import com.terraformation.backend.db.default_schema.OrganizationId
 import com.terraformation.backend.db.default_schema.tables.daos.FilesDao
 import com.terraformation.backend.db.default_schema.tables.daos.SplatsDao
+import com.terraformation.backend.db.default_schema.tables.references.BIRDNET_RESULTS
 import com.terraformation.backend.db.default_schema.tables.references.FILES
 import com.terraformation.backend.db.default_schema.tables.references.SPLATS
 import com.terraformation.backend.db.default_schema.tables.references.THUMBNAILS
@@ -190,6 +191,14 @@ class AdminSplatsController(
   @GetMapping("/splats/organization/{organizationId}")
   fun listOrganizationSplats(@PathVariable organizationId: OrganizationId, model: Model): String {
     val organization = organizationStore.fetchOneById(organizationId)
+    val hasBirdNetField =
+        DSL.field(
+            DSL.exists(
+                DSL.selectOne()
+                    .from(BIRDNET_RESULTS)
+                    .where(BIRDNET_RESULTS.FILE_ID.eq(SPLATS.FILE_ID))
+            )
+        )
     val hasThumbnailField =
         DSL.field(
             DSL.exists(
@@ -212,6 +221,7 @@ class AdminSplatsController(
                 FILES.CREATED_TIME,
                 FILES.FILE_NAME,
                 FILES.STORAGE_URL,
+                hasBirdNetField,
                 hasThumbnailField,
             )
             .from(SPLATS)
@@ -225,6 +235,7 @@ class AdminSplatsController(
                   fileId = record[SPLATS.FILE_ID]!!,
                   errorMessage = record[SPLATS.ERROR_MESSAGE],
                   filename = record[FILES.FILE_NAME],
+                  hasBirdNet = record[hasBirdNetField] == true,
                   hasJobArchive = status == AssetStatus.Ready || status == AssetStatus.Errored,
                   hasModel = status == AssetStatus.Ready,
                   hasThumbnail = record[hasThumbnailField] == true,
@@ -301,6 +312,7 @@ data class AdminSplatRow(
     val fileId: FileId,
     val errorMessage: String?,
     val filename: String?,
+    val hasBirdNet: Boolean,
     val hasJobArchive: Boolean,
     val hasModel: Boolean,
     val hasThumbnail: Boolean,

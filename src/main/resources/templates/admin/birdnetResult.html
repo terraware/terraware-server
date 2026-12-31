@@ -1,0 +1,24 @@
+<!DOCTYPE HTML>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{/admin/header :: head}">
+</head>
+<body>
+<span th:replace="~{/admin/header :: top}"/>
+
+<a href="/admin/">Home</a> - <a href="/admin/birdnet">BirdNET Results</a>
+<th:block th:if="${result.organizationId != null}">
+    - <a th:href="|/admin/organization/${result.organizationId}|" th:text="${result.organizationName}">Organization</a>
+</th:block>
+<h2 th:text="|BirdNET Results for File ${result.fileId}|">BirdNET Results</h2>
+<dl>
+    <dt>Filename</dt><dd th:text="${result.filename}"></dd>
+    <dt>Status</dt><dd th:text="${result.status}"></dd>
+    <dt>Created Time (UTC)</dt>
+    <dd th:text="${#temporals.format(result.createdTime, 'yyyy-MM-dd HH:mm:ss', 'UTC')}"></dd>
+    <dt>Completed Time (UTC)</dt>
+    <dd th:text="${#temporals.format(result.completedTime, 'yyyy-MM-dd HH:mm:ss', 'UTC')}"></dd>
+</dl>
+<p th:if="${result.canDownload}"><a th:href="|/admin/birdnet/${result.fileId}/json|">Download JSON</a></p>
+<p th:if="${result.errorMessage}" role="alert"><strong>Error:</strong> <span th:text="${result.errorMessage}"></span></p>
+</body>
+</html>

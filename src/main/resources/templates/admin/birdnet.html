@@ -1,0 +1,42 @@
+<!DOCTYPE HTML>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{/admin/header :: head}">
+    <style th:fragment="additionalStyle">
+        table { border-collapse: collapse; }
+        th, td { border: 1px solid #999; padding: .25em .5em; text-align: left; }
+        th { background-color: #e0e0e0; }
+    </style>
+</head>
+<body>
+<span th:replace="~{/admin/header :: top}"/>
+
+<a href="/admin/">Home</a>
+<h2>BirdNET Results</h2>
+<p th:if="${results.isEmpty()}">No BirdNET results found.</p>
+<table th:unless="${results.isEmpty()}">
+    <thead>
+    <tr>
+        <th>File ID</th><th>Status</th><th>Organization</th><th>Filename</th>
+        <th>Created Time (UTC)</th><th>Completed Time (UTC)</th><th>Error</th><th>Actions</th>
+    </tr>
+    </thead>
+    <tbody>
+    <tr th:each="result : ${results}">
+        <td th:text="${result.fileId}"></td>
+        <td th:text="${result.status}"></td>
+        <td><a th:if="${result.organizationId != null}" th:href="|/admin/organization/${result.organizationId}|"
+               th:text="${result.organizationName}">Organization</a></td>
+        <td th:text="${result.filename}"></td>
+        <td th:text="${#temporals.format(result.createdTime, 'yyyy-MM-dd HH:mm:ss', 'UTC')}"></td>
+        <td th:text="${#temporals.format(result.completedTime, 'yyyy-MM-dd HH:mm:ss', 'UTC')}"></td>
+        <td><button th:if="${result.errorMessage}" type="button" th:text="${result.errorMessage}"
+                    title="Click to copy" onclick="navigator.clipboard.writeText(this.textContent)"></button></td>
+        <td>
+            <a th:href="|/admin/birdnet/${result.fileId}|">View Results</a>
+            <a th:if="${result.canDownload}" th:href="|/admin/birdnet/${result.fileId}/json|">Download JSON</a>
+        </td>
+    </tr>
+    </tbody>
+</table>
+</body>
+</html>

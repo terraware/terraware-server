@@ -1,0 +1,133 @@
+package com.terraformation.backend.admin
+
+import com.terraformation.backend.api.RequireGlobalRole
+import com.terraformation.backend.api.toResponseEntity
+import com.terraformation.backend.db.default_schema.AssetStatus
+import com.terraformation.backend.db.default_schema.FileId
+import com.terraformation.backend.db.default_schema.GlobalRole
+import com.terraformation.backend.db.default_schema.OrganizationId
+import com.terraformation.backend.db.default_schema.tables.references.BIRDNET_RESULTS
+import com.terraformation.backend.db.default_schema.tables.references.FILES
+import com.terraformation.backend.db.default_schema.tables.references.ORGANIZATIONS
+import com.terraformation.backend.db.default_schema.tables.references.SPLATS
+import com.terraformation.backend.file.FileStore
+import java.net.URI
+import java.nio.file.NoSuchFileException
+import java.time.Instant
+import org.jooq.DSLContext
+import org.jooq.Record
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
+import org.springframework.core.io.InputStreamResource
+import org.springframework.http.ContentDisposition
+import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
+import org.springframework.http.ResponseEntity
+import org.springframework.stereotype.Controller
+import org.springframework.ui.Model
+import org.springframework.validation.annotation.Validated
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.ResponseBody
+import org.springframework.web.server.ResponseStatusException
+
+@ConditionalOnProperty("terraware.splatter.enabled")
+@Controller
+@RequestMapping("/admin")
+@RequireGlobalRole([GlobalRole.SuperAdmin])
+@Validated
+class AdminBirdNetController(
+    private val dslContext: DSLContext,
+    private val fileStore: FileStore,
+) {
+  @GetMapping("/birdnet")
+  fun listBirdNetResults(model: Model): String {
+    val results =
+        selectResults()
+            .orderBy(BIRDNET_RESULTS.CREATED_TIME.desc(), BIRDNET_RESULTS.FILE_ID.desc())
+            .fetch(::toResultRow)
+    model.addAttribute("results", results)
+    return "/admin/birdnet"
+  }
+
+  @GetMapping("/birdnet/{fileId}")
+  fun viewBirdNetResult(@PathVariable fileId: FileId, model: Model): String {
+    model.addAttribute("result", fetchResult(fileId))
+    return "/admin/birdnetResult"
+  }
+
+  @GetMapping("/birdnet/{fileId}/json")
+  @ResponseBody
+  fun downloadBirdNetResult(@PathVariable fileId: FileId): ResponseEntity<InputStreamResource> {
+    val url =
+        fetchResult(fileId).takeIf { it.canDownload }?.resultsStorageUrl
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+    val stream =
+        try {
+          fileStore.read(url)
+        } catch (_: NoSuchFileException) {
+          throw ResponseStatusException(HttpStatus.NOT_FOUND)
+        }
+
+    return stream.toResponseEntity {
+      contentType = MediaType.APPLICATION_JSON
+      contentDisposition = ContentDisposition.attachment().filename("birdnet.json").build()
+    }
+  }
+
+  private fun fetchResult(fileId: FileId): AdminBirdNetResultRow =
+      selectResults().where(BIRDNET_RESULTS.FILE_ID.eq(fileId)).fetchOne(::toResultRow)
+          ?: throw ResponseStatusException(HttpStatus.NOT_FOUND)
+
+  private fun selectResults() =
+      dslContext
+          .select(
+              BIRDNET_RESULTS.ASSET_STATUS_ID,
+              BIRDNET_RESULTS.COMPLETED_TIME,
+              BIRDNET_RESULTS.CREATED_TIME,
+              BIRDNET_RESULTS.ERROR_MESSAGE,
+              BIRDNET_RESULTS.FILE_ID,
+              BIRDNET_RESULTS.RESULTS_STORAGE_URL,
+              FILES.FILE_NAME,
+              ORGANIZATIONS.ID,
+              ORGANIZATIONS.NAME,
+          )
+          .from(BIRDNET_RESULTS)
+          .join(FILES)
+          .on(BIRDNET_RESULTS.FILE_ID.eq(FILES.ID))
+          .leftJoin(SPLATS)
+          .on(BIRDNET_RESULTS.FILE_ID.eq(SPLATS.FILE_ID))
+          .leftJoin(ORGANIZATIONS)
+          .on(SPLATS.ORGANIZATION_ID.eq(ORGANIZATIONS.ID))
+
+  private fun toResultRow(record: Record): AdminBirdNetResultRow {
+    val status = record[BIRDNET_RESULTS.ASSET_STATUS_ID]!!
+    return AdminBirdNetResultRow(
+        completedTime = record[BIRDNET_RESULTS.COMPLETED_TIME],
+        createdTime = record[BIRDNET_RESULTS.CREATED_TIME]!!,
+        errorMessage =
+            if (status == AssetStatus.Errored) record[BIRDNET_RESULTS.ERROR_MESSAGE] else null,
+        fileId = record[BIRDNET_RESULTS.FILE_ID]!!,
+        filename = record[FILES.FILE_NAME],
+        organizationId = record[ORGANIZATIONS.ID],
+        organizationName = record[ORGANIZATIONS.NAME],
+        resultsStorageUrl = record[BIRDNET_RESULTS.RESULTS_STORAGE_URL],
+        status = status,
+    )
+  }
+}
+
+private data class AdminBirdNetResultRow(
+    val completedTime: Instant?,
+    val createdTime: Instant,
+    val errorMessage: String?,
+    val fileId: FileId,
+    val filename: String?,
+    val organizationId: OrganizationId?,
+    val organizationName: String?,
+    val resultsStorageUrl: URI?,
+    val status: AssetStatus,
+) {
+  val canDownload: Boolean
+    get() = status == AssetStatus.Ready && resultsStorageUrl != null
+}
