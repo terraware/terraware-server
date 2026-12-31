@@ -4,7 +4,7 @@ import com.terraformation.backend.db.default_schema.UploadId
 import com.terraformation.backend.db.default_schema.UploadProblemType
 import com.terraformation.backend.i18n.Messages
 import com.terraformation.backend.i18n.currentLocale
-import com.terraformation.backend.i18n.toBigDecimal
+import com.terraformation.backend.i18n.toBigDecimalOrNull
 import com.terraformation.backend.importer.CsvValidator
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
@@ -52,24 +52,14 @@ class BatchCsvValidator(
   }
 
   private fun validateQuantity(value: String?, field: String) {
-    if (value != null) {
-      val bigDecimalValue =
-          try {
-            value.toBigDecimal(currentLocale())
-          } catch (e: Exception) {
-            null
-          }
-      if (
-          bigDecimalValue == null || bigDecimalValue.signum() == -1 || bigDecimalValue.scale() > 0
-      ) {
-        addError(
-            UploadProblemType.MalformedValue,
-            field,
-            value,
-            messages.batchCsvQuantityInvalid(),
-            rowNum,
-        )
-      }
+    if (value != null && value.toBatchQuantityOrNull() == null) {
+      addError(
+          UploadProblemType.MalformedValue,
+          field,
+          value,
+          messages.batchCsvQuantityInvalid(),
+          rowNum,
+      )
     }
   }
 
@@ -84,4 +74,12 @@ class BatchCsvValidator(
       )
     }
   }
+}
+
+internal fun String.toBatchQuantityOrNull(): Int? {
+  val quantity = toBigDecimalOrNull(currentLocale()) ?: return null
+  if (quantity.signum() < 0 || quantity.scale() > 0 || quantity > Int.MAX_VALUE.toBigDecimal()) {
+    return null
+  }
+  return quantity.intValueExact()
 }
