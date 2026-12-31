@@ -1,3 +1,5 @@
+89de0099 Reject partially parsed and overflowing nursery CSV quantities (#5735)
+7067fc13 Choose invitation events from a single user lookup (#5736)
 8cbc75e1 Reset non-accelerator custom plot precision to Medium (#5734)
 7908674e Propagate unexpected lookup failures during variable conversion (#5733)
 900b7da1 Name lambda parameters in observation and species code (#5727)
