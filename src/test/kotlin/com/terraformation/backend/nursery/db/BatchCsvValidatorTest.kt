@@ -11,6 +11,8 @@ import java.io.InputStreamReader
 import java.time.LocalDate
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 
 internal class BatchCsvValidatorTest {
   private val header: String by lazy {
@@ -164,6 +166,30 @@ internal class BatchCsvValidatorTest {
     )
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = ["12abc", "123&456", "2147483648", "4294967297", "NaN"])
+  fun `rejects counts that cannot be fully parsed as integers`(quantity: String) {
+    assertValidationResults(
+        header + "Scientific name,,$quantity,1,1,2022-01-01,\n",
+        setOf(
+            UploadProblemsRow(
+                field = "Germinating Quantity",
+                isError = true,
+                message = messages.batchCsvQuantityInvalid(),
+                position = 2,
+                typeId = UploadProblemType.MalformedValue,
+                uploadId = uploadId,
+                value = quantity,
+            )
+        ),
+    )
+  }
+
+  @Test
+  fun `accepts maximum integer count`() {
+    assertValidationResults(header + "Scientific name,,2147483647,0,0,2022-01-01,\n")
+  }
+
   @Test
   fun `rejects rows with invalid seedling counts`() {
     assertValidationResults(
@@ -305,7 +331,7 @@ internal class BatchCsvValidatorTest {
   @Test
   fun `accepts localized number formatting`() {
     Locales.GIBBERISH.use {
-      assertValidationResults("${header}Scientific name,,0,123&456,,2022-01-01,\n")
+      assertValidationResults("${header}Scientific name,,0,123\u202f456,,2022-01-01,\n")
     }
   }
 
