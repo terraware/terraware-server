@@ -44,10 +44,10 @@ private fun decimalParser(locale: Locale): DecimalFormat {
  * whitespace characters from the string before parsing it.
  */
 fun String.toBigDecimal(locale: Locale): BigDecimal {
-  return decimalParser(locale).parse(replace(whitespace, "")) as BigDecimal
+  return requireNotNull(toBigDecimalOrNull(locale))
 }
 
-/** Like [toBigDecimal], but requires the entire string to be a finite number. */
+/** Like [toBigDecimal], but returns null if the entire string is not a finite number. */
 fun String.toBigDecimalOrNull(locale: Locale): BigDecimal? {
   val input = replace(whitespace, "")
   val position = ParsePosition(0)

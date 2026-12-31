@@ -5,11 +5,9 @@ import com.terraformation.backend.db.default_schema.UploadId
 import com.terraformation.backend.db.default_schema.UploadProblemType
 import com.terraformation.backend.db.default_schema.tables.pojos.UploadProblemsRow
 import com.terraformation.backend.i18n.Messages
-import com.terraformation.backend.i18n.currentLocale
 import com.terraformation.backend.species.model.validateScientificNameSyntax
 import java.io.InputStream
 import java.io.InputStreamReader
-import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 
@@ -34,8 +32,6 @@ abstract class CsvValidator(
   val errors = mutableListOf<UploadProblemsRow>()
 
   protected var rowNum = 1
-
-  protected val decimalFormat = NumberFormat.getNumberInstance(currentLocale())!!
 
   fun validate(inputStream: InputStream) {
     val csvReader = CSVReader(InputStreamReader(inputStream))
