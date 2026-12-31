@@ -1976,7 +1976,9 @@ class ObservationStoreSurvivalRateCalculationTest : ObservationScenarioTest() {
     val expectedRates = loadExpectedSurvivalRates(prefix, numSpecies)
     assertSurvivalRates(expectedRates, "$prefix - Survival Rate")
 
-    if (changeFunction == null) return
+    if (changeFunction == null) {
+      return
+    }
 
     changeFunction()
 
@@ -2729,7 +2731,9 @@ class ObservationStoreSurvivalRateCalculationTest : ObservationScenarioTest() {
         completedPlotIds
             .mapNotNull { plotId ->
               val speciesMap = expected.plotRates[plotId] ?: return@mapNotNull null
-              if (!speciesMap.containsKey(null)) return@mapNotNull null
+              if (!speciesMap.containsKey(null)) {
+                return@mapNotNull null
+              }
               plotId to speciesMap[null]?.toRoundedInt()
             }
             .toMap()

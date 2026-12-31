@@ -112,6 +112,9 @@ class NotificationStore(
   }
 
   private fun isOrganizationIdClause(organizationId: OrganizationId?) =
-      if (organizationId == null) NOTIFICATIONS.ORGANIZATION_ID.isNull
-      else NOTIFICATIONS.ORGANIZATION_ID.eq(organizationId)
+      if (organizationId == null) {
+        NOTIFICATIONS.ORGANIZATION_ID.isNull
+      } else {
+        NOTIFICATIONS.ORGANIZATION_ID.eq(organizationId)
+      }
 }

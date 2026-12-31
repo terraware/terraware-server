@@ -170,8 +170,11 @@ class SeedFundReportStore(
         listOfNotNull(
             SEED_FUND_REPORTS.ID.eq(reportId),
             SEED_FUND_REPORTS.STATUS_ID.notEqual(SeedFundReportStatus.Submitted),
-            if (force) null
-            else SEED_FUND_REPORTS.LOCKED_TIME.isNull.or(SEED_FUND_REPORTS.LOCKED_BY.eq(userId)),
+            if (force) {
+              null
+            } else {
+              SEED_FUND_REPORTS.LOCKED_TIME.isNull.or(SEED_FUND_REPORTS.LOCKED_BY.eq(userId))
+            },
         )
 
     val rowsUpdated =

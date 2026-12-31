@@ -174,8 +174,11 @@ data class StratumPlotSelectionSettingsChangedEventV1(
           source = source,
           observationType = observationType,
           changedFrom =
-              if (includeCountChanges && previous != null) from.withCountChanges(previous, counts)
-              else from,
+              if (includeCountChanges && previous != null) {
+                from.withCountChanges(previous, counts)
+              } else {
+                from
+              },
           changedTo = if (includeCountChanges) to.withCountChanges(counts, previous) else to,
           numPermanentPlots = counts.numPermanentPlots,
           numTemporaryPlots = counts.numTemporaryPlots,

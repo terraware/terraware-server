@@ -215,7 +215,10 @@ class GeometryFileParser(private val objectMapper: ObjectMapper) {
               if ((reader.namespaceURI ?: "") == kmlNamespace) {
                 when (reader.localName) {
                   "LinearRing" -> ringDepth++
-                  "coordinates" -> if (ringDepth > 0) validateRingCoordinates(reader.elementText)
+                  "coordinates" ->
+                      if (ringDepth > 0) {
+                        validateRingCoordinates(reader.elementText)
+                      }
                 }
               }
             }
@@ -329,9 +332,11 @@ class GeometryFileParser(private val objectMapper: ObjectMapper) {
     val components =
         (listOf("shp") + SECONDARY_EXTENSIONS).associateWith { extension ->
           entries.singleOrNull { it.name.equals("$basename.$extension", ignoreCase = true) }
-              ?: throw if (extension == "prj")
-                  UnknownCoordinateSystemException(message = "Shapefile is missing .prj")
-              else InvalidGeometryFileException(message = "Shapefile is missing .$extension")
+              ?: throw if (extension == "prj") {
+                UnknownCoordinateSystemException(message = "Shapefile is missing .prj")
+              } else {
+                InvalidGeometryFileException(message = "Shapefile is missing .$extension")
+              }
         }
 
     // The shapefile reader needs the secondary files next to the main one under a common basename.
@@ -344,7 +349,9 @@ class GeometryFileParser(private val objectMapper: ObjectMapper) {
             var componentBytes = 0L
             while (true) {
               val count = input.read(buffer)
-              if (count < 0) break
+              if (count < 0) {
+                break
+              }
               componentBytes += count
               totalBytes += count
               if (componentBytes > MAX_COMPONENT_BYTES) {

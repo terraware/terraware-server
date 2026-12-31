@@ -306,13 +306,15 @@ data class TextVariable(
               oldValue.value.title?.let { title -> "$title (${oldValue.value.url})" }
                   ?: "${oldValue.value.url}"
           is SelectValue ->
-              if (oldVariable is SelectVariable)
-                  oldValue.value
-                      .mapNotNull { optionId ->
-                        oldVariable.options.firstOrNull { it.id == optionId }?.name
-                      }
-                      .joinToString(", ")
-              else null
+              if (oldVariable is SelectVariable) {
+                oldValue.value
+                    .mapNotNull { optionId ->
+                      oldVariable.options.firstOrNull { it.id == optionId }?.name
+                    }
+                    .joinToString(", ")
+              } else {
+                null
+              }
           is DeletedValue,
           is ImageValue,
           is SectionValue,

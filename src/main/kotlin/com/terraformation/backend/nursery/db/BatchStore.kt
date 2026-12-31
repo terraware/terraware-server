@@ -312,9 +312,11 @@ class BatchStore(
                         newModel.activeGrowthQuantity > 0 ||
                             newModel.hardeningOffQuantity > 0 ||
                             newModel.readyQuantity > 0
-                    )
-                        0
-                    else null,
+                    ) {
+                      0
+                    } else {
+                      null
+                    },
                 modifiedBy = userId,
                 modifiedTime = now,
                 organizationId = organizationId,
@@ -1338,7 +1340,9 @@ class BatchStore(
       userSuppliedDate: LocalDate,
       zone: ZoneId,
   ): Instant {
-    if (userSuppliedDate == LocalDate.ofInstant(recorded, zone)) return recorded
+    if (userSuppliedDate == LocalDate.ofInstant(recorded, zone)) {
+      return recorded
+    }
 
     val userTime = userSuppliedDate.atStartOfDay(zone).toInstant()
     return minOf(recorded, previous?.let { maxOf(userTime, it) } ?: userTime)
@@ -1713,7 +1717,9 @@ class BatchStore(
    * quantities don't account for the change from the previous row.
    */
   private fun isReplayable(historyRows: List<TimeInStageHistoryRow>): Boolean {
-    if (historyRows.isEmpty()) return false
+    if (historyRows.isEmpty()) {
+      return false
+    }
 
     val first = historyRows.first()
     return first.historyType == BatchQuantityHistoryType.Observed &&
@@ -1783,7 +1789,9 @@ class BatchStore(
 
   private fun updateTimeInStage(batchId: BatchId) {
     val historyRows = fetchTimeInStageHistory(batchId)
-    if (!isReplayable(historyRows)) return
+    if (!isReplayable(historyRows)) {
+      return
+    }
 
     val first = historyRows.first()
     val batchDateRow =
@@ -1901,7 +1909,9 @@ class BatchStore(
       var recompute = false
       historyRows.forEach { row ->
         val storedEffectiveTime = row[BATCH_QUANTITY_HISTORY.EFFECTIVE_TIME]
-        if (storedEffectiveTime == null) recompute = true
+        if (storedEffectiveTime == null) {
+          recompute = true
+        }
         val effectiveTime =
             if (recompute) {
               val createdTime = row[BATCH_QUANTITY_HISTORY.CREATED_TIME]!!

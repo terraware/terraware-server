@@ -100,11 +100,17 @@ class DraftPlantingSiteMapConverterTest {
       substratumName: String? = "\"1\"",
   ): String {
     val fields = mutableListOf<String>()
-    if (name != null) fields.add("\"name\": $name")
+    if (name != null) {
+      fields.add("\"name\": $name")
+    }
     fields.add("\"boundary\": $boundary")
-    if (density != null) fields.add("\"initialPlantingDensity\": $density")
+    if (density != null) {
+      fields.add("\"initialPlantingDensity\": $density")
+    }
     val substratumFields = mutableListOf<String>()
-    if (substratumName != null) substratumFields.add("\"name\": $substratumName")
+    if (substratumName != null) {
+      substratumFields.add("\"name\": $substratumName")
+    }
     substratumFields.add("\"boundary\": ${geoJson(substratumBoundary)}")
     fields.add("\"substrata\": [{${substratumFields.joinToString()}}]")
     return """{"siteType": "detailed", "strata": [{${fields.joinToString()}}]}"""

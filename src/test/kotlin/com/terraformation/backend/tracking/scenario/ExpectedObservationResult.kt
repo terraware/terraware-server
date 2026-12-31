@@ -106,19 +106,18 @@ abstract class ExpectedObservationResult<
           biomassSpecies.speciesId,
           biomassSpecies.scientificName,
       )
-    } else
-        when (number) {
-          ObservationScenario.OTHER ->
-              SpeciesIdentity(RecordedSpeciesCertainty.Other, null, "Other")
-          ObservationScenario.UNKNOWN ->
-              SpeciesIdentity(RecordedSpeciesCertainty.Unknown, null, null)
-          else ->
-              SpeciesIdentity(
-                  RecordedSpeciesCertainty.Known,
-                  scenario.getOrInsertSpecies(number),
-                  null,
-              )
-        }
+    } else {
+      when (number) {
+        ObservationScenario.OTHER -> SpeciesIdentity(RecordedSpeciesCertainty.Other, null, "Other")
+        ObservationScenario.UNKNOWN -> SpeciesIdentity(RecordedSpeciesCertainty.Unknown, null, null)
+        else ->
+            SpeciesIdentity(
+                RecordedSpeciesCertainty.Known,
+                scenario.getOrInsertSpecies(number),
+                null,
+            )
+      }
+    }
   }
 
   /** Returns the ratio between two integers as a percentage value with half-up rounding. */

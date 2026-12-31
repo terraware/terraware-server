@@ -81,8 +81,11 @@ class SupportService(
   }
 
   private fun String.truncateForJira(maxLength: Int): String =
-      if (length <= maxLength) this
-      else take(maxLength - 3).trimEnd { it.isHighSurrogate() } + "..."
+      if (length <= maxLength) {
+        this
+      } else {
+        take(maxLength - 3).trimEnd { it.isHighSurrogate() } + "..."
+      }
 
   fun submitServiceRequest(
       requestType: SupportRequestType,

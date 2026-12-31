@@ -413,8 +413,11 @@ class SeedBankDashboardStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     val scope = SeedBankDashboardScope(inserted.organizationId, facilityId, projectId)
     val stateCounts =
         AccessionState.entries.associateWith {
-          if (it in setOf(AccessionState.Drying, AccessionState.InStorage, AccessionState.UsedUp)) 1
-          else 0
+          if (it in setOf(AccessionState.Drying, AccessionState.InStorage, AccessionState.UsedUp)) {
+            1
+          } else {
+            0
+          }
         }
     val expected =
         SeedBankDashboardSummary(

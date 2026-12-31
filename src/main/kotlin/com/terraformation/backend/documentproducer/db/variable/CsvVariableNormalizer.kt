@@ -50,9 +50,11 @@ class CsvVariableNormalizer {
           maxValue = normalizeFloat(values[VARIABLE_CSV_COLUMN_INDEX_MAX_VALUE]),
           decimalPlaces = normalizeNumber(values[VARIABLE_CSV_COLUMN_INDEX_DECIMAL_PLACES]),
           tableStyle =
-              if (values[VARIABLE_CSV_COLUMN_INDEX_TABLE_STYLE]?.lowercase() == "vertical")
-                  VariableTableStyle.Vertical
-              else VariableTableStyle.Horizontal,
+              if (values[VARIABLE_CSV_COLUMN_INDEX_TABLE_STYLE]?.lowercase() == "vertical") {
+                VariableTableStyle.Vertical
+              } else {
+                VariableTableStyle.Horizontal
+              },
           isHeader = normalizeBoolean(values[VARIABLE_CSV_COLUMN_INDEX_IS_HEADER]),
           notes = values[VARIABLE_CSV_COLUMN_INDEX_NOTES],
           deliverableQuestion = values[VARIABLE_CSV_COLUMN_INDEX_DELIVERABLE_QUESTION],

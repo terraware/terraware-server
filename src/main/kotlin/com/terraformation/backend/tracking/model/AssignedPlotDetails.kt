@@ -27,8 +27,11 @@ data class AssignedPlotDetails(
 ) {
   fun gpxWaypoints(messages: Messages): List<GpxWaypoint> {
     val plotType =
-        if (model.isPermanent) messages.monitoringPlotTypePermanent()
-        else messages.monitoringPlotTypeTemporary()
+        if (model.isPermanent) {
+          messages.monitoringPlotTypePermanent()
+        } else {
+          messages.monitoringPlotTypeTemporary()
+        }
 
     return listOf(
         GpxWaypoint(

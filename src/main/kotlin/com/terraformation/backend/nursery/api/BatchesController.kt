@@ -278,7 +278,9 @@ data class BatchTimeInStagePayload(
 ) {
   companion object {
     fun of(stats: Map<BatchStage, StageTimeStats>, now: Instant): BatchTimeInStagePayload? {
-      if (stats.isEmpty()) return null
+      if (stats.isEmpty()) {
+        return null
+      }
 
       fun payload(stage: BatchStage) =
           BatchStageTimePayload(now = now, stats = stats.getValue(stage))

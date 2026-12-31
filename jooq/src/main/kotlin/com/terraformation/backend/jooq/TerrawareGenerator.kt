@@ -88,9 +88,11 @@ class TerrawareGenerator : KotlinGenerator() {
                             obj is String -> "\"$obj\""
                             obj is BigDecimal -> "java.math.BigDecimal(\"$obj\")"
                             columnInfo.isTableEnum ->
-                                if (columnInfo.columnDataType.endsWith("?") && "$obj" == "null")
-                                    "null"
-                                else "${columnInfo.columnDataType}.forId($obj)!!"
+                                if (columnInfo.columnDataType.endsWith("?") && "$obj" == "null") {
+                                  "null"
+                                } else {
+                                  "${columnInfo.columnDataType}.forId($obj)!!"
+                                }
                             else -> "$obj"
                           }
                         })

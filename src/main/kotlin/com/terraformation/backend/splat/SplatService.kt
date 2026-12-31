@@ -308,8 +308,9 @@ class SplatService(
     with(SPLATS) {
       val skyColor =
           modelMetadata?.skyColor?.let {
-            if (isValidHexColor(it)) it
-            else {
+            if (isValidHexColor(it)) {
+              it
+            } else {
               log.warn("Invalid sky color $it for file $fileId")
               null
             }
@@ -317,8 +318,9 @@ class SplatService(
 
       val groundColor =
           modelMetadata?.groundColor?.let {
-            if (isValidHexColor(it)) it
-            else {
+            if (isValidHexColor(it)) {
+              it
+            } else {
               log.warn("Invalid ground color $it for file $fileId")
               null
             }
@@ -329,22 +331,28 @@ class SplatService(
           .set(ASSET_STATUS_ID, AssetStatus.Ready)
           .set(COMPLETED_TIME, clock.instant())
           .let { step ->
-            if (modelMetadata != null)
-                step
-                    .set(AVERAGE_CAMERA_HEIGHT, modelMetadata.averageCameraHeight)
-                    .set(SKY_COLOR, skyColor)
-                    .set(GROUND_COLOR, groundColor)
-            else step
+            if (modelMetadata != null) {
+              step
+                  .set(AVERAGE_CAMERA_HEIGHT, modelMetadata.averageCameraHeight)
+                  .set(SKY_COLOR, skyColor)
+                  .set(GROUND_COLOR, groundColor)
+            } else {
+              step
+            }
           }
           .let { step ->
-            if (modelMetadata?.sceneBounds != null)
-                step.set(SCENE_BOUNDS, modelMetadata.sceneBounds.toPointField())
-            else step
+            if (modelMetadata?.sceneBounds != null) {
+              step.set(SCENE_BOUNDS, modelMetadata.sceneBounds.toPointField())
+            } else {
+              step
+            }
           }
           .let { step ->
-            if (modelMetadata?.groundPlane != null)
-                step.set(GROUND_PLANE, modelMetadata.groundPlane.toMultiPointField())
-            else step
+            if (modelMetadata?.groundPlane != null) {
+              step.set(GROUND_PLANE, modelMetadata.groundPlane.toMultiPointField())
+            } else {
+              step
+            }
           }
           .where(FILE_ID.eq(fileId))
           .execute()

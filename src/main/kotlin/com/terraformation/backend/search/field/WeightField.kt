@@ -166,8 +166,11 @@ class WeightField(
     val unitsName = matches.groupValues[2].lowercase().replaceFirstChar { it.titlecase() }
 
     val units =
-        if (unitsName.isEmpty()) desiredUnits
-        else SeedQuantityUnits.forDisplayName(unitsName, currentLocale())
+        if (unitsName.isEmpty()) {
+          desiredUnits
+        } else {
+          SeedQuantityUnits.forDisplayName(unitsName, currentLocale())
+        }
 
     return SeedQuantityModel(number, units)
   }

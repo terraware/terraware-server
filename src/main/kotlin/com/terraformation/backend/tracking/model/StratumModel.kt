@@ -810,9 +810,11 @@ data class StratumModel<
         biomassVariance: BigDecimal = plantVariance,
     ): NewStratumModel {
       val selectedPlotPrecisionLevel =
-          if (mode == PlotSelectionMode.PrecisionLevel)
-              plotPrecisionLevel ?: PlotPrecisionLevel.Medium
-          else null
+          if (mode == PlotSelectionMode.PrecisionLevel) {
+            plotPrecisionLevel ?: PlotPrecisionLevel.Medium
+          } else {
+            null
+          }
       val areaHa: BigDecimal = boundary.differenceNullable(exclusion).calculateAreaHectares()
       val (defaultBaselinePermanentPlots, defaultBaselineTemporaryPlots) =
           calculatePlotCounts(baselineErrorMargin, baselineStudentsT, baselineVariance)

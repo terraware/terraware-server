@@ -556,7 +556,9 @@ class GeometryFileParserTest {
       buildMap {
         generateSequence { input.nextEntry }
             .forEach { entry ->
-              if (entry.name.startsWith("PlantingSite.")) put(entry.name, input.readAllBytes())
+              if (entry.name.startsWith("PlantingSite.")) {
+                put(entry.name, input.readAllBytes())
+              }
             }
       }
     }

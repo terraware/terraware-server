@@ -31,7 +31,9 @@ class SeasonHelper(private val dslContext: DSLContext) {
   fun fetchSubstrataInfo(
       substratumIds: Collection<SubstratumId>
   ): Map<SubstratumId, SubstratumInfo> {
-    if (substratumIds.isEmpty()) return emptyMap()
+    if (substratumIds.isEmpty()) {
+      return emptyMap()
+    }
 
     val latestHistoryIdField =
         DSL.field(

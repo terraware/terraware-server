@@ -150,8 +150,11 @@ class ObservationCompletedStep(
               .where(MONITORING_PLOTS.ID.eq(monitoringPlotId))
               .fetchSingle(MONITORING_PLOTS.IS_AD_HOC) == true
       require(plotIsAdHoc == this@ObservationCompletedStep.isAdHoc) {
-        if (plotIsAdHoc) "Ad hoc plots can only be in ad hoc observations"
-        else "Ad hoc observations can only contain ad hoc plots"
+        if (plotIsAdHoc) {
+          "Ad hoc plots can only be in ad hoc observations"
+        } else {
+          "Ad hoc observations can only contain ad hoc plots"
+        }
       }
       require(
           !isPermanent ||
@@ -171,8 +174,11 @@ class ObservationCompletedStep(
           monitoringPlotHistoryId = scenario.monitoringPlotHistoryIds[monitoringPlotId]!!,
           observationId = observationId,
           statusId =
-              if (status == ObservationPlotStatus.Completed) ObservationPlotStatus.Claimed
-              else status,
+              if (status == ObservationPlotStatus.Completed) {
+                ObservationPlotStatus.Claimed
+              } else {
+                status
+              },
       )
 
       if (herbaceousCoverPercent != null) {

@@ -149,9 +149,11 @@ class PlantingSeasonStore(
 
       val now = clock.instant()
       val status =
-          if (existingSeason.startDate == startDate && existingSeason.endDate == endDate)
-              existingSeason.status
-          else calculateStatus(startDate, endDate, existingSeason.plantingSiteId)
+          if (existingSeason.startDate == startDate && existingSeason.endDate == endDate) {
+            existingSeason.status
+          } else {
+            calculateStatus(startDate, endDate, existingSeason.plantingSiteId)
+          }
 
       val rowsUpdated =
           with(PLANTING_SEASONS) {

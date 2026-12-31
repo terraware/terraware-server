@@ -38,8 +38,11 @@ class LocalDateTimeField(
       SearchFilterType.Exact ->
           DSL.or(
               listOfNotNull(
-                  if (nonNullLocalDateTime.isNotEmpty()) databaseField.`in`(nonNullLocalDateTime)
-                  else null,
+                  if (nonNullLocalDateTime.isNotEmpty()) {
+                    databaseField.`in`(nonNullLocalDateTime)
+                  } else {
+                    null
+                  },
                   if (fieldNode.values.any { it == null }) databaseField.isNull else null,
               )
           )

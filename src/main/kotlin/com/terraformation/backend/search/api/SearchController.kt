@@ -137,8 +137,11 @@ class SearchController(
 
     val columnNames =
         payload.getSearchFieldPaths(rootPrefix).map { fieldPath ->
-          if (fieldPath.searchField.exportable) fieldPath.searchField.getDisplayName(messages)
-          else throw SearchFieldNotExportableException(fieldPath.searchField.fieldName)
+          if (fieldPath.searchField.exportable) {
+            fieldPath.searchField.getDisplayName(messages)
+          } else {
+            throw SearchFieldNotExportableException(fieldPath.searchField.fieldName)
+          }
         }
 
     return csvResponse(filename, columnNames) { csvWriter ->

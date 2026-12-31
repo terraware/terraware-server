@@ -164,11 +164,17 @@ class BiomassStore(
                   soilAssessment = model.soilAssessment,
                   soilTypeId = model.soilType,
                   waterDepthCm =
-                      if (model.forestType == BiomassForestType.Mangrove) model.waterDepthCm
-                      else null,
+                      if (model.forestType == BiomassForestType.Mangrove) {
+                        model.waterDepthCm
+                      } else {
+                        null
+                      },
                   salinityPpt =
-                      if (model.forestType == BiomassForestType.Mangrove) model.salinityPpt
-                      else null,
+                      if (model.forestType == BiomassForestType.Mangrove) {
+                        model.salinityPpt
+                      } else {
+                        null
+                      },
                   ph = if (model.forestType == BiomassForestType.Mangrove) model.ph else null,
                   tideId = if (model.forestType == BiomassForestType.Mangrove) model.tide else null,
                   tideTime =
@@ -317,34 +323,44 @@ class BiomassStore(
                         if (
                             treeModel.treeGrowthForm == TreeGrowthForm.Tree ||
                                 treeModel.treeGrowthForm == TreeGrowthForm.Stem
-                        )
-                            treeModel.diameterAtBreastHeightCm
-                        else null,
+                        ) {
+                          treeModel.diameterAtBreastHeightCm
+                        } else {
+                          null
+                        },
                     pointOfMeasurementM =
                         if (
                             treeModel.treeGrowthForm == TreeGrowthForm.Tree ||
                                 treeModel.treeGrowthForm == TreeGrowthForm.Stem
-                        )
-                            treeModel.pointOfMeasurementM
-                        else null,
+                        ) {
+                          treeModel.pointOfMeasurementM
+                        } else {
+                          null
+                        },
                     heightM =
                         if (
                             treeModel.treeGrowthForm == TreeGrowthForm.Tree ||
                                 treeModel.treeGrowthForm == TreeGrowthForm.Stem
-                        )
-                            treeModel.heightM
-                        else null,
+                        ) {
+                          treeModel.heightM
+                        } else {
+                          null
+                        },
                     shrubDiameterCm =
-                        if (treeModel.treeGrowthForm == TreeGrowthForm.Shrub)
-                            treeModel.shrubDiameterCm
-                        else null,
+                        if (treeModel.treeGrowthForm == TreeGrowthForm.Shrub) {
+                          treeModel.shrubDiameterCm
+                        } else {
+                          null
+                        },
                     treeCrownDiameterCm =
                         if (
                             treeModel.treeGrowthForm == TreeGrowthForm.Tree ||
                                 treeModel.treeGrowthForm == TreeGrowthForm.Stem
-                        )
-                            treeModel.treeCrownDiameterCm
-                        else null,
+                        ) {
+                          treeModel.treeCrownDiameterCm
+                        } else {
+                          null
+                        },
                     description = treeModel.description,
                 )
                 .attach(dslContext)

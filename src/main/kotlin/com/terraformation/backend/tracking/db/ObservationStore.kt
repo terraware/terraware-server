@@ -1607,12 +1607,18 @@ class ObservationStore(
               updateScope.observedTotalsScopeHistoryField
                   .eq(updateScope.scopeHistoryId)
                   .and(
-                      if (speciesKey.id != null) speciesIdField.eq(speciesKey.id)
-                      else speciesIdField.isNull
+                      if (speciesKey.id != null) {
+                        speciesIdField.eq(speciesKey.id)
+                      } else {
+                        speciesIdField.isNull
+                      }
                   )
                   .and(
-                      if (speciesKey.name != null) speciesNameField.eq(speciesKey.name)
-                      else speciesNameField.isNull
+                      if (speciesKey.name != null) {
+                        speciesNameField.eq(speciesKey.name)
+                      } else {
+                        speciesNameField.isNull
+                      }
                   )
 
           val rowsUpdated =

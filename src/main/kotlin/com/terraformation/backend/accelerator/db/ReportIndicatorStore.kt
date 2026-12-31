@@ -210,7 +210,9 @@ class ReportIndicatorStore(
                 .where(condition)
                 .execute()
           }
-      if (rowsUpdated == 0) throw CommonIndicatorNotFoundException(indicatorId)
+      if (rowsUpdated == 0) {
+        throw CommonIndicatorNotFoundException(indicatorId)
+      }
       if (!canEditSharedFields) {
         val changes =
             listOfNotNull(
