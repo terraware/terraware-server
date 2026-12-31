@@ -31,9 +31,10 @@ import com.terraformation.backend.db.tracking.tables.pojos.ObservationPlotsRow
 import com.terraformation.backend.db.tracking.tables.pojos.ObservationRequestedSubstrataRow
 import com.terraformation.backend.db.tracking.tables.pojos.ObservationsRow
 import com.terraformation.backend.db.tracking.tables.pojos.PlantingSitesRow
+import com.terraformation.backend.db.tracking.tables.records.ObservationBiomassSpeciesRecord
 import com.terraformation.backend.db.tracking.tables.records.ObservationPlotConditionsRecord
 import com.terraformation.backend.db.tracking.tables.records.ObservedPlotSpeciesTotalsRecord
-import com.terraformation.backend.db.tracking.tables.records.RecordedPlantsRecord
+import com.terraformation.backend.db.tracking.tables.records.RecordedTreesRecord
 import com.terraformation.backend.db.tracking.tables.references.MONITORING_PLOTS
 import com.terraformation.backend.db.tracking.tables.references.MONITORING_PLOT_HISTORIES
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATIONS
@@ -47,7 +48,6 @@ import com.terraformation.backend.db.tracking.tables.references.PLANTING_SITES
 import com.terraformation.backend.db.tracking.tables.references.PLANTING_SITE_HISTORIES
 import com.terraformation.backend.db.tracking.tables.references.PLOT_T0_DENSITIES
 import com.terraformation.backend.db.tracking.tables.references.PLOT_T0_OBSERVATIONS
-import com.terraformation.backend.db.tracking.tables.references.RECORDED_PLANTS
 import com.terraformation.backend.db.tracking.tables.references.STRATUM_HISTORIES
 import com.terraformation.backend.db.tracking.tables.references.SUBSTRATA
 import com.terraformation.backend.db.tracking.tables.references.SUBSTRATUM_HISTORIES
@@ -61,6 +61,7 @@ import com.terraformation.backend.tracking.event.ObservationPlotEditedEvent
 import com.terraformation.backend.tracking.event.ObservationStateUpdatedEvent
 import com.terraformation.backend.tracking.model.AffectedObservations
 import com.terraformation.backend.tracking.model.AffectedStrata
+import com.terraformation.backend.tracking.model.BiomassSpeciesKey
 import com.terraformation.backend.tracking.model.EditableMonitoringSpeciesModel
 import com.terraformation.backend.tracking.model.EditableObservationPlotDetailsModel
 import com.terraformation.backend.tracking.model.ExistingObservationModel
@@ -108,7 +109,6 @@ class ObservationStore(
     private val observationRequestedSubstrataDao: ObservationRequestedSubstrataDao,
     private val observationSpeciesResolver: ObservationSpeciesResolver,
     private val parentFetcher: ParentFetcher,
-    private val recordedTreeBackfiller: RecordedTreeBackfiller,
 ) {
   companion object {
     val requestedSubstratumIdsField: Field<Set<SubstratumId>> =
@@ -694,24 +694,14 @@ class ObservationStore(
           conditions.map { ObservationPlotConditionsRow(observationId, monitoringPlotId, it) }
       )
 
-      val plantRecords = plants.map { plant ->
-        val species = RecordedSpeciesKey.forPlant(plant.speciesId, plant.speciesName)
-        RecordedPlantsRecord(
-            certaintyId = species.certainty,
-            gpsCoordinates = plant.gpsCoordinates,
-            monitoringPlotId = monitoringPlotId,
-            observationId = observationId,
-            speciesId = species.id,
-            speciesName = species.name,
-            statusId = plant.validatedPlantStatus(),
-        )
-      }
+      val plantCountsBySpecies =
+          plants
+              .groupBy { RecordedSpeciesKey.forPlant(it.speciesId, it.speciesName) }
+              .mapValues { (_, speciesPlants) ->
+                speciesPlants.groupingBy { it.validatedPlantStatus() }.eachCount()
+              }
 
-      dslContext.batchInsert(plantRecords).execute()
-
-      if (plantRecords.isNotEmpty()) {
-        recordedTreeBackfiller.mirrorPlot(observationId, monitoringPlotId)
-      }
+      insertPlants(observationId, monitoringPlotId, plants)
 
       observationPlotsDao.update(
           observationPlotsRow.copy(
@@ -728,13 +718,6 @@ class ObservationStore(
       }
 
       if (usesRecordedPlants) {
-        val plantCountsBySpecies =
-            plantRecords
-                .groupBy { plant ->
-                  RecordedSpeciesKey(plant.certaintyId!!, plant.speciesId, plant.speciesName)
-                }
-                .mapValues { (_, records) -> records.groupingBy { it.statusId!! }.eachCount() }
-
         updateSpeciesTotals(
             observationId,
             plantingSite,
@@ -761,6 +744,52 @@ class ObservationStore(
           plantingSite.projectId,
       )
     }
+  }
+
+  /**
+   * Inserts the individual plants recorded in a plot. Must be called in a transaction with the
+   * planting site or observation locked.
+   */
+  private fun insertPlants(
+      observationId: ObservationId,
+      monitoringPlotId: MonitoringPlotId,
+      plants: Collection<NewRecordedTreeModel>,
+  ) {
+    if (plants.isEmpty()) {
+      return
+    }
+
+    val speciesKeys = plants.map { plant ->
+      val species = RecordedSpeciesKey.forPlant(plant.speciesId, plant.speciesName)
+      BiomassSpeciesKey(species.id, species.name)
+    }
+    observationSpeciesResolver.insertMissing(
+        speciesKeys.distinct().map { key ->
+          ObservationBiomassSpeciesRecord(
+              observationId = observationId,
+              scientificName = key.scientificName,
+              speciesId = key.speciesId,
+          )
+        }
+    )
+    val biomassSpeciesIds = observationSpeciesResolver.fetchIds(observationId)
+
+    dslContext
+        .batchInsert(
+            plants.zip(speciesKeys) { plant, speciesKey ->
+              RecordedTreesRecord(
+                  biomassSpeciesId = biomassSpeciesIds.getValue(speciesKey),
+                  gpsCoordinates = plant.gpsCoordinates,
+                  isDead = plant.isDead,
+                  monitoringPlotId = monitoringPlotId,
+                  observationId = observationId,
+                  plantOriginId = plant.plantOrigin,
+                  stemNumber = plant.stemNumber,
+                  treeNumber = plant.treeNumber,
+              )
+            }
+        )
+        .execute()
   }
 
   /**
@@ -878,18 +907,6 @@ class ObservationStore(
 
     // Make the raw data (individual recorded plants) refer to the target species. This has no
     // impact on statistics; those are adjusted later.
-    with(RECORDED_PLANTS) {
-      dslContext
-          .update(RECORDED_PLANTS)
-          .set(CERTAINTY_ID, RecordedSpeciesCertainty.Known)
-          .set(SPECIES_ID, speciesId)
-          .setNull(SPECIES_NAME)
-          .where(OBSERVATION_ID.eq(observationId))
-          .and(SPECIES_NAME.eq(otherSpeciesName))
-          .and(CERTAINTY_ID.eq(RecordedSpeciesCertainty.Other))
-          .execute()
-    }
-
     observationSpeciesResolver.mergeOtherPlantSpecies(observationId, otherSpeciesName, speciesId)
 
     // We need to adjust the plot-level summary statistics for all the sightings of the Other

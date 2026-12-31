@@ -12,7 +12,6 @@ import com.terraformation.backend.db.tracking.tables.records.ObservedPlotSpecies
 import com.terraformation.backend.db.tracking.tables.records.ObservedSiteSpeciesTotalsRecord
 import com.terraformation.backend.db.tracking.tables.records.ObservedStratumSpeciesTotalsRecord
 import com.terraformation.backend.db.tracking.tables.records.ObservedSubstratumSpeciesTotalsRecord
-import com.terraformation.backend.db.tracking.tables.records.RecordedPlantsRecord
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_SITE_RESULTS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVED_PLOT_SPECIES_TOTALS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVED_SITE_SPECIES_TOTALS
@@ -45,20 +44,32 @@ class ObservationStoreMergeOtherSpeciesTest : BaseObservationStoreTest() {
   }
 
   @Test
-  fun `updates raw recorded plants data`() {
-    val gpsCoordinates = point(1)
+  fun `only merges the requested species in the requested observation`() {
     val speciesId = insertSpecies()
 
+    fun insertPlant(speciesName: String) {
+      insertObservationBiomassSpecies(
+          isInvasive = null,
+          isThreatened = null,
+          scientificName = speciesName,
+      )
+      insertRecordedTree(
+          gpsCoordinates = point(1),
+          plantOrigin = PlantOrigin.Planted,
+          treeGrowthForm = null,
+      )
+    }
+
     val observationId1 = insertObservation()
-    insertObservationRequestedSubstratum()
     insertObservationPlot()
-    insertRecordedPlant(speciesName = "Species to merge", gpsCoordinates = gpsCoordinates)
-    insertRecordedPlant(speciesName = "Other species", gpsCoordinates = gpsCoordinates)
+    insertPlant("Species to merge")
+    insertPlant("Other species")
 
     val observationId2 = insertObservation()
-    insertObservationRequestedSubstratum()
     insertObservationPlot()
-    insertRecordedPlant(speciesName = "Species to merge", gpsCoordinates = gpsCoordinates)
+    insertPlant("Species to merge")
+
+    val treesBefore = dslContext.fetch(RECORDED_TREES)
 
     store.mergeOtherSpeciesForMonitoring(
         observationId1,
@@ -67,36 +78,20 @@ class ObservationStoreMergeOtherSpeciesTest : BaseObservationStoreTest() {
         speciesId,
     )
 
-    recalculator.recalculateAllSites()
-
     assertTableEquals(
         listOf(
-            RecordedPlantsRecord(
-                certaintyId = RecordedSpeciesCertainty.Known,
-                gpsCoordinates = gpsCoordinates,
-                monitoringPlotId = monitoringPlotId,
+            ObservationBiomassSpeciesRecord(observationId = observationId1, speciesId = speciesId),
+            ObservationBiomassSpeciesRecord(
                 observationId = observationId1,
-                speciesId = speciesId,
-                statusId = RecordedPlantStatus.Live,
+                scientificName = "Other species",
             ),
-            RecordedPlantsRecord(
-                certaintyId = RecordedSpeciesCertainty.Other,
-                gpsCoordinates = gpsCoordinates,
-                monitoringPlotId = monitoringPlotId,
-                observationId = observationId1,
-                speciesName = "Other species",
-                statusId = RecordedPlantStatus.Live,
-            ),
-            RecordedPlantsRecord(
-                certaintyId = RecordedSpeciesCertainty.Other,
-                gpsCoordinates = gpsCoordinates,
-                monitoringPlotId = monitoringPlotId,
+            ObservationBiomassSpeciesRecord(
                 observationId = observationId2,
-                speciesName = "Species to merge",
-                statusId = RecordedPlantStatus.Live,
+                scientificName = "Species to merge",
             ),
         )
     )
+    assertTableEquals(treesBefore)
   }
 
   @Test

@@ -36,6 +36,7 @@ import com.terraformation.backend.db.tracking.ObservationPlotPosition
 import com.terraformation.backend.db.tracking.ObservationPlotStatus
 import com.terraformation.backend.db.tracking.ObservationState
 import com.terraformation.backend.db.tracking.ObservationType
+import com.terraformation.backend.db.tracking.PlantOrigin
 import com.terraformation.backend.db.tracking.PlantingSiteHistoryId
 import com.terraformation.backend.db.tracking.PlantingSiteId
 import com.terraformation.backend.db.tracking.PlotPrecisionLevel
@@ -61,7 +62,7 @@ import com.terraformation.backend.db.tracking.tables.records.ObservationSiteResu
 import com.terraformation.backend.db.tracking.tables.records.ObservationStratumResultsRecord
 import com.terraformation.backend.db.tracking.tables.records.ObservationsRecord
 import com.terraformation.backend.db.tracking.tables.records.ObservedSiteSpeciesTotalsRecord
-import com.terraformation.backend.db.tracking.tables.records.RecordedPlantsRecord
+import com.terraformation.backend.db.tracking.tables.records.RecordedTreesRecord
 import com.terraformation.backend.db.tracking.tables.references.MONITORING_PLOTS
 import com.terraformation.backend.db.tracking.tables.references.MONITORING_PLOT_HISTORIES
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATIONS
@@ -73,7 +74,6 @@ import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_PLOT
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_SITE_RESULTS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVED_PLOT_SPECIES_TOTALS
 import com.terraformation.backend.db.tracking.tables.references.PLANTING_SITES
-import com.terraformation.backend.db.tracking.tables.references.RECORDED_PLANTS
 import com.terraformation.backend.db.tracking.tables.references.RECORDED_TREES
 import com.terraformation.backend.db.tracking.tables.references.STRATA
 import com.terraformation.backend.db.tracking.tables.references.STRATUM_PLOT_SELECTION_PARAMETERS
@@ -120,7 +120,6 @@ import com.terraformation.backend.tracking.db.PlotNotCompletedException
 import com.terraformation.backend.tracking.db.PlotNotFoundException
 import com.terraformation.backend.tracking.db.PlotNotInObservationException
 import com.terraformation.backend.tracking.db.PlotSizeNotReplaceableException
-import com.terraformation.backend.tracking.db.RecordedTreeBackfiller
 import com.terraformation.backend.tracking.db.RecordedTreeNotFoundException
 import com.terraformation.backend.tracking.db.ScheduleObservationWithoutPlantsException
 import com.terraformation.backend.tracking.db.SpeciesInWrongOrganizationException
@@ -231,12 +230,6 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
   private val observationPlotStore: ObservationPlotStore by lazy {
     ObservationPlotStore(clock, dslContext, entityLocker, eventPublisher, parentFetcher)
   }
-  private val recordedTreeBackfiller: RecordedTreeBackfiller by lazy {
-    RecordedTreeBackfiller(
-        dslContext,
-        ObservationSpeciesResolver(dslContext),
-    )
-  }
   private val observationStore: ObservationStore by lazy {
     spyk(
         ObservationStore(
@@ -251,7 +244,6 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
             observationRequestedSubstrataDao,
             ObservationSpeciesResolver(dslContext),
             parentFetcher,
-            recordedTreeBackfiller,
         )
     )
   }
@@ -3871,7 +3863,6 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               .statusId,
           "Plot status",
       )
-      assertTableEmpty(RECORDED_PLANTS)
       eventPublisher.assertEventPublished(ObservationCompletedEvent(observationId))
       assertTableEquals(
           ObservationPlotResultsRecord(
@@ -3945,7 +3936,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
       }
 
       assertTableEmpty(OBSERVATION_BIOMASS_DETAILS)
-      assertTableEmpty(RECORDED_PLANTS)
+      assertTableEmpty(RECORDED_TREES)
       eventPublisher.assertEventNotPublished<ObservationCompletedEvent>()
     }
 
@@ -4062,13 +4053,15 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
       )
 
       assertTableEquals(
-          RecordedPlantsRecord(
-              certaintyId = Known,
+          RecordedTreesRecord(
+              biomassSpeciesId = dslContext.fetchSingle(OBSERVATION_BIOMASS_SPECIES).id,
               gpsCoordinates = point(1),
+              isDead = false,
               monitoringPlotId = plotIds.single(),
               observationId = observationId,
-              speciesId = speciesId,
-              statusId = RecordedPlantStatus.Live,
+              plantOriginId = PlantOrigin.Planted,
+              stemNumber = 1,
+              treeNumber = 1,
           ),
       )
       assertTableEmpty(OBSERVATION_BIOMASS_DETAILS)
@@ -4161,7 +4154,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
           missingMonitoringPlantsException.message,
       )
       assertTableEmpty(OBSERVATION_BIOMASS_DETAILS)
-      assertTableEmpty(RECORDED_PLANTS)
+      assertTableEmpty(RECORDED_TREES)
     }
 
     @ParameterizedTest
@@ -4191,7 +4184,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
         )
       }
 
-      assertTableEmpty(RECORDED_PLANTS)
+      assertTableEmpty(RECORDED_TREES)
     }
 
     @Test
@@ -4224,7 +4217,7 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
         )
       }
 
-      assertTableEmpty(RECORDED_PLANTS)
+      assertTableEmpty(RECORDED_TREES)
       assertEquals(
           ObservationPlotStatus.Claimed,
           observationPlotsDao.findAll().single().statusId,

@@ -25,7 +25,6 @@ import com.terraformation.backend.db.tracking.tables.records.ObservationStratumR
 import com.terraformation.backend.db.tracking.tables.records.ObservationStratumVariabilityRecord
 import com.terraformation.backend.db.tracking.tables.records.ObservationSubstratumResultsRecord
 import com.terraformation.backend.db.tracking.tables.records.PlantingSitePopulationsRecord
-import com.terraformation.backend.db.tracking.tables.records.RecordedPlantsRecord
 import com.terraformation.backend.db.tracking.tables.records.RecordedTreesRecord
 import com.terraformation.backend.db.tracking.tables.records.StratumPopulationsRecord
 import com.terraformation.backend.db.tracking.tables.records.SubstratumPopulationsRecord
@@ -39,7 +38,7 @@ import com.terraformation.backend.db.tracking.tables.references.OBSERVED_PLOT_SP
 import com.terraformation.backend.db.tracking.tables.references.OBSERVED_SITE_SPECIES_TOTALS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVED_STRATUM_SPECIES_TOTALS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVED_SUBSTRATUM_SPECIES_TOTALS
-import com.terraformation.backend.db.tracking.tables.references.RECORDED_PLANTS
+import com.terraformation.backend.db.tracking.tables.references.RECORDED_TREES
 import com.terraformation.backend.point
 import com.terraformation.backend.tracking.db.PlotAlreadyCompletedException
 import com.terraformation.backend.tracking.db.PlotNotInObservationException
@@ -114,7 +113,7 @@ class ObservationStoreCompletePlotTest : BaseObservationStoreTest() {
         }
 
     assertEquals("Only Monitoring observations may contain recorded plants", exception.message)
-    assertTableEmpty(RECORDED_PLANTS)
+    assertTableEmpty(RECORDED_TREES)
     assertEquals(
         ObservationPlotStatus.Claimed,
         observationPlotsDao
@@ -191,40 +190,6 @@ class ObservationStoreCompletePlotTest : BaseObservationStoreTest() {
             ObservationPlotConditionsRow(observationId, plotId, ObservableCondition.FastGrowth),
         )
 
-    val expectedPlants =
-        listOf(
-            RecordedPlantsRecord(
-                certaintyId = RecordedSpeciesCertainty.Known,
-                gpsCoordinates = point(1),
-                monitoringPlotId = plotId,
-                observationId = observationId,
-                speciesId = speciesId,
-                statusId = RecordedPlantStatus.Live,
-            ),
-            RecordedPlantsRecord(
-                certaintyId = RecordedSpeciesCertainty.Unknown,
-                gpsCoordinates = point(2),
-                monitoringPlotId = plotId,
-                observationId = observationId,
-                statusId = RecordedPlantStatus.Dead,
-            ),
-            RecordedPlantsRecord(
-                certaintyId = RecordedSpeciesCertainty.Other,
-                gpsCoordinates = point(3),
-                monitoringPlotId = plotId,
-                observationId = observationId,
-                speciesName = "Who knows",
-                statusId = RecordedPlantStatus.Existing,
-            ),
-            RecordedPlantsRecord(
-                certaintyId = RecordedSpeciesCertainty.Known,
-                gpsCoordinates = point(1),
-                monitoringPlotId = plotId,
-                observationId = observationId,
-                speciesId = speciesId,
-                statusId = RecordedPlantStatus.Live,
-            ),
-        )
     // Verify that only the row for this plot in this observation was updated.
     val expectedRows =
         initialRows
@@ -244,7 +209,6 @@ class ObservationStoreCompletePlotTest : BaseObservationStoreTest() {
             .toSet()
 
     assertEquals(expectedConditions, observationPlotConditionsDao.findAll().toSet())
-    assertTableEquals(expectedPlants)
     assertTableEquals(
         listOf(
             ObservationBiomassSpeciesRecord(observationId = observationId, speciesId = speciesId),
@@ -1142,7 +1106,7 @@ class ObservationStoreCompletePlotTest : BaseObservationStoreTest() {
 
     assertTableEquals(ObservationPlotsRecord(newRow), "Updated observation plot entry")
     assertTableEquals(expectedConditions, "Inserted observation plot conditions")
-    assertTableEmpty(RECORDED_PLANTS, "No plants recorded")
+    assertTableEmpty(RECORDED_TREES, "No plants recorded")
 
     assertTableEmpty(OBSERVED_PLOT_SPECIES_TOTALS, "Observed plot species should be empty")
     assertTableEmpty(
