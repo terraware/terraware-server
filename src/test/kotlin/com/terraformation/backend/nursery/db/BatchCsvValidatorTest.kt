@@ -167,7 +167,7 @@ internal class BatchCsvValidatorTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = ["12abc", "123&456", "2147483648", "4294967297", "NaN"])
+  @ValueSource(strings = ["12abc", "123&456", "2147483648", "4294967297", "1E-2147483648", "NaN"])
   fun `rejects counts that cannot be fully parsed as integers`(quantity: String) {
     assertValidationResults(
         header + "Scientific name,,$quantity,1,1,2022-01-01,\n",

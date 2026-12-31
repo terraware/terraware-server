@@ -51,6 +51,12 @@ fun String.toBigDecimal(locale: Locale): BigDecimal {
 fun String.toBigDecimalOrNull(locale: Locale): BigDecimal? {
   val input = replace(whitespace, "")
   val position = ParsePosition(0)
-  val value = decimalParser(locale).parse(input, position) as? BigDecimal
+  val value =
+      try {
+        decimalParser(locale).parse(input, position) as? BigDecimal
+      } catch (_: ArithmeticException) {
+        // DecimalFormat can underflow when the exponent exceeds the BigDecimal scale range.
+        return null
+      }
   return if (position.index == input.length) value else null
 }
