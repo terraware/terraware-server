@@ -383,12 +383,12 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
   inner class Fetch {
     @BeforeEach
     fun initializeAutoCalculatedIndicators() {
-      AutoCalculatedIndicator.entries.forEach {
+      AutoCalculatedIndicator.entries.forEach { indicator ->
         insertProjectAutoCalculatedIndicator(
-            autoCalculatedIndicatorId = it,
-            isPublishable = it != AutoCalculatedIndicator.SeedsCollected,
+            autoCalculatedIndicatorId = indicator,
+            isPublishable = indicator != AutoCalculatedIndicator.SeedsCollected,
             projectId = projectId,
-            refId = it.refId,
+            refId = indicator.refId,
         )
       }
     }
@@ -1610,12 +1610,12 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
   inner class FetchOne {
     @BeforeEach
     fun initializeAutoCalculatedIndicators() {
-      AutoCalculatedIndicator.entries.forEach {
+      AutoCalculatedIndicator.entries.forEach { indicator ->
         insertProjectAutoCalculatedIndicator(
-            autoCalculatedIndicatorId = it,
-            isPublishable = it != AutoCalculatedIndicator.SeedsCollected,
+            autoCalculatedIndicatorId = indicator,
+            isPublishable = indicator != AutoCalculatedIndicator.SeedsCollected,
             projectId = projectId,
-            refId = it.refId,
+            refId = indicator.refId,
         )
       }
     }
@@ -3587,10 +3587,10 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
               endDate = LocalDate.of(1972, 3, 31),
           )
 
-      listOf(notNeededReportId, submittedReportId, approvedReportId).forEach {
+      listOf(notNeededReportId, submittedReportId, approvedReportId).forEach { reportId ->
         assertThrows<IllegalStateException> {
           store.updateReport(
-              reportId = it,
+              reportId = reportId,
               highlights = "Highlights",
               achievements = emptyList(),
               challenges = emptyList(),
@@ -5808,12 +5808,12 @@ class ReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
   inner class PublishReport {
     @BeforeEach
     fun initializeAutoCalculatedIndicators() {
-      AutoCalculatedIndicator.entries.forEach {
+      AutoCalculatedIndicator.entries.forEach { indicator ->
         insertProjectAutoCalculatedIndicator(
-            autoCalculatedIndicatorId = it,
-            isPublishable = it != AutoCalculatedIndicator.SeedsCollected,
+            autoCalculatedIndicatorId = indicator,
+            isPublishable = indicator != AutoCalculatedIndicator.SeedsCollected,
             projectId = projectId,
-            refId = it.refId,
+            refId = indicator.refId,
         )
       }
     }

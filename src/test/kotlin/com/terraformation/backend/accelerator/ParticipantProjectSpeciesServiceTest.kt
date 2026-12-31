@@ -234,10 +234,10 @@ class ParticipantProjectSpeciesServiceTest : DatabaseTest(), RunsAsUser {
       )
 
       eventPublisher.assertEventsPublished(
-          existingModels.toSet().map {
+          existingModels.toSet().map { model ->
             ParticipantProjectSpeciesAddedEvent(
                 deliverableId = deliverableId,
-                participantProjectSpecies = it,
+                participantProjectSpecies = model,
             )
           }
       )
@@ -323,10 +323,10 @@ class ParticipantProjectSpeciesServiceTest : DatabaseTest(), RunsAsUser {
       )
 
       eventPublisher.assertEventsPublished(
-          existingModels.toSet().map {
+          existingModels.toSet().map { model ->
             ParticipantProjectSpeciesAddedEvent(
                 deliverableId = deliverableIdMostRecent,
-                participantProjectSpecies = it,
+                participantProjectSpecies = model,
             )
           }
       )

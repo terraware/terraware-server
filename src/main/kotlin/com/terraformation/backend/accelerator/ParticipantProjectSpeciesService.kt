@@ -141,17 +141,18 @@ class ParticipantProjectSpeciesService(
 
     val speciesData =
         participantProjectSpeciesStore.fetchSpeciesForParticipantProject(event.projectId)
-    val rows: List<List<Pair<String, String?>>> = speciesData.map {
+    val rows: List<List<Pair<String, String?>>> = speciesData.map { projectSpecies ->
       listOf(
-          "Project ID" to it.project.id.toString(),
-          "Species ID" to it.species.id.toString(),
-          "Status" to it.participantProjectSpecies.submissionStatus.jsonValue,
-          "Rationale" to it.participantProjectSpecies.rationale,
-          "Feedback" to it.participantProjectSpecies.feedback,
-          "Internal Comment" to it.participantProjectSpecies.internalComment,
-          "Native / Non-Native" to it.participantProjectSpecies.speciesNativeCategory?.jsonValue,
-          "Species Scientific Name" to it.species.scientificName,
-          "Species Common Name" to it.species.commonName,
+          "Project ID" to projectSpecies.project.id.toString(),
+          "Species ID" to projectSpecies.species.id.toString(),
+          "Status" to projectSpecies.participantProjectSpecies.submissionStatus.jsonValue,
+          "Rationale" to projectSpecies.participantProjectSpecies.rationale,
+          "Feedback" to projectSpecies.participantProjectSpecies.feedback,
+          "Internal Comment" to projectSpecies.participantProjectSpecies.internalComment,
+          "Native / Non-Native" to
+              projectSpecies.participantProjectSpecies.speciesNativeCategory?.jsonValue,
+          "Species Scientific Name" to projectSpecies.species.scientificName,
+          "Species Common Name" to projectSpecies.species.commonName,
       )
     }
 

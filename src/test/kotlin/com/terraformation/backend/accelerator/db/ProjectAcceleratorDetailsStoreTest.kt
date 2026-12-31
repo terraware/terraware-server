@@ -274,11 +274,11 @@ class ProjectAcceleratorDetailsStoreTest : DatabaseTest(), RunsAsUser {
               ),
           ),
           store
-              .fetch(DSL.trueCondition()) {
-                if (it == projectWithDetails) {
+              .fetch(DSL.trueCondition()) { id ->
+                if (id == projectWithDetails) {
                   variableValues
                 } else {
-                  ProjectAcceleratorVariableValuesModel(projectId = it)
+                  ProjectAcceleratorVariableValuesModel(projectId = id)
                 }
               }
               .toSet(),

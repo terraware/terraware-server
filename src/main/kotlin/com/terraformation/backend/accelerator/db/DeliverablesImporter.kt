@@ -95,11 +95,11 @@ class DeliverablesImporter(
         val isRequired = values[COLUMN_REQUIRED]?.lowercase() in trueValues
         val isSensitive = values[COLUMN_SENSITIVE]?.lowercase() in trueValues
         val templateUrl =
-            values[COLUMN_TEMPLATE]?.let {
+            values[COLUMN_TEMPLATE]?.let { url ->
               try {
-                URI.create(it)
+                URI.create(url)
               } catch (e: Exception) {
-                addError("Invalid template URL $it")
+                addError("Invalid template URL $url")
                 null
               }
             }

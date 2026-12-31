@@ -103,12 +103,12 @@ class ReportServiceTest : DatabaseTest(), RunsAsDatabaseUser {
   fun setup() {
     organizationId = insertOrganization(timeZone = ZoneOffset.UTC)
     projectId = insertProject()
-    AutoCalculatedIndicator.entries.forEach {
+    AutoCalculatedIndicator.entries.forEach { indicator ->
       insertProjectAutoCalculatedIndicator(
-          autoCalculatedIndicatorId = it,
-          isPublishable = it != AutoCalculatedIndicator.SeedsCollected,
+          autoCalculatedIndicatorId = indicator,
+          isPublishable = indicator != AutoCalculatedIndicator.SeedsCollected,
           projectId = projectId,
-          refId = it.refId,
+          refId = indicator.refId,
       )
     }
 

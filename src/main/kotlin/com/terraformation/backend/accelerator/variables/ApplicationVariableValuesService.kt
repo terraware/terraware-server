@@ -45,10 +45,10 @@ class ApplicationVariableValuesService(
 
   private val variablesById: Map<VariableId, Variable> by lazy {
     applicationVariablesStableIds
-        .mapNotNull {
-          val variable = variableStore.fetchByStableId(it)
+        .mapNotNull { stableId ->
+          val variable = variableStore.fetchByStableId(stableId)
           if (variable == null) {
-            log.warn("Variable with stableId=${it.value} not found")
+            log.warn("Variable with stableId=${stableId.value} not found")
           }
           variable
         }
@@ -77,11 +77,12 @@ class ApplicationVariableValuesService(
 
     val countryCode =
         getSingleSelectValue(variablesById, valuesByStableId, StableIds.country)?.let {
+            selectedCountry ->
           // This depends on the countries table name field matching up to the select values of the
           // country variable
-          val countryRow = countriesDao.fetchOneByName(it)
+          val countryRow = countriesDao.fetchOneByName(selectedCountry)
           if (countryRow == null) {
-            log.error("Found unknown country name $it for project $projectId")
+            log.error("Found unknown country name $selectedCountry for project $projectId")
           }
           countryRow?.code
         }
