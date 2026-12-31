@@ -15,6 +15,7 @@ import com.terraformation.backend.db.default_schema.ProjectId
 import com.terraformation.backend.file.GoogleDriveWriter
 import com.terraformation.backend.log.perClassLogger
 import jakarta.inject.Named
+import java.io.IOException
 import java.net.URI
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -89,8 +90,8 @@ class DeliverableFilesRenamer(
     val folderId =
         try {
           googleDriveWriter.getFileIdForFolderUrl(folderUrl)
-        } catch (e: Exception) {
-          log.warn("Folder $folderUrl is not a valid Google drive")
+        } catch (e: IllegalArgumentException) {
+          log.warn("Invalid Google Drive folder URL $folderUrl", e)
           null
         }
     val allDeliverables = listOf(projectDeliverables, applicationDeliverables).flatten()
@@ -98,7 +99,7 @@ class DeliverableFilesRenamer(
     allDeliverables.forEach { deliverable ->
       deliverable.documents
           .filter { it.documentStore == DocumentStore.Google } // only rename Google files
-          .forEach { existing ->
+          .forEach document@{ existing ->
             // Move the document file to the correct folder
             val documentRow = submissionDocumentsDao.fetchOneById(existing.id)!!
             val fileId = documentRow.location!!
@@ -106,8 +107,8 @@ class DeliverableFilesRenamer(
             folderId?.let { targetFolderId ->
               try {
                 googleDriveWriter.moveFile(fileId, targetFolderId)
-              } catch (e: Exception) {
-                log.warn("Failed to move file $fileId into drive $folderUrl")
+              } catch (e: IOException) {
+                log.warn("Failed to move file $fileId into drive $folderUrl", e)
               }
             }
 
@@ -167,10 +168,12 @@ class DeliverableFilesRenamer(
 
               try {
                 googleDriveWriter.renameFile(fileId, fileName)
-                submissionDocumentsDao.update(documentRow.copy(name = fileName))
-              } catch (e: Exception) {
-                log.warn("Failed to rename file $fileId")
+              } catch (e: IOException) {
+                log.warn("Failed to rename Google Drive file $fileId", e)
+                return@document
               }
+
+              submissionDocumentsDao.update(documentRow.copy(name = fileName))
             }
           }
     }
