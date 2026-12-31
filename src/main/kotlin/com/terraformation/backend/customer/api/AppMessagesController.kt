@@ -43,8 +43,10 @@ data class AppMessagePayload(
             "Per-platform version ranges. An empty list targets all platforms and versions."
     )
     val platforms: List<AppMessagePlatformPayload>,
-    @Schema(description = "Inclusive start of the display window.") val startTime: Instant?,
-    @Schema(description = "Exclusive end of the display window.") val endTime: Instant?,
+    @Schema(description = "Inclusive start of the display window.") //
+    val startTime: Instant?,
+    @Schema(description = "Exclusive end of the display window.") //
+    val endTime: Instant?,
     val createdTime: Instant,
     @Schema(
         description =

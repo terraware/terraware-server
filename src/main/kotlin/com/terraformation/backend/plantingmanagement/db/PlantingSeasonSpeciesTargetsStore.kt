@@ -255,14 +255,14 @@ class PlantingSeasonSpeciesTargetsStore(
                 )
                 .select(
                     DSL.select(
-                            DSL.`val`(toPlantingSeasonId),
+                            DSL.value(toPlantingSeasonId),
                             SUBSTRATUM_ID,
                             SPECIES_ID,
-                            DSL.`val`(0),
-                            DSL.`val`(userId),
-                            DSL.`val`(now),
-                            DSL.`val`(userId),
-                            DSL.`val`(now),
+                            DSL.value(0),
+                            DSL.value(userId),
+                            DSL.value(now),
+                            DSL.value(userId),
+                            DSL.value(now),
                         )
                         .from(PLANTING_SEASON_SPECIES_TARGETS)
                         .where(PLANTING_SEASON_ID.eq(fromPlantingSeasonId))
