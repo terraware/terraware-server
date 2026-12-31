@@ -925,12 +925,12 @@ class ReportIndicatorStoreTest : DatabaseTest(), RunsAsDatabaseUser {
         }
         expected
             .filter { it.commonIndicatorId == existingIndicatorId }
-            .forEach {
-              it.active = true
-              it.isPublishable = false
-              it.notes = null
-              it.primaryDataSource = null
-              it.refId = null
+            .forEach { record ->
+              record.active = true
+              record.isPublishable = false
+              record.notes = null
+              record.primaryDataSource = null
+              record.refId = null
             }
         assertTableEquals(expected)
       }

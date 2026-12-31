@@ -59,12 +59,12 @@ class PublishedReportStoreTest : DatabaseTest(), RunsAsDatabaseUser {
     insertFundingEntityUser()
     insertOrganization()
     projectId = insertProject()
-    AutoCalculatedIndicator.entries.forEach {
+    AutoCalculatedIndicator.entries.forEach { indicator ->
       insertProjectAutoCalculatedIndicator(
-          autoCalculatedIndicatorId = it,
-          isPublishable = it != AutoCalculatedIndicator.SeedsCollected,
+          autoCalculatedIndicatorId = indicator,
+          isPublishable = indicator != AutoCalculatedIndicator.SeedsCollected,
           projectId = projectId,
-          refId = it.refId,
+          refId = indicator.refId,
       )
     }
 

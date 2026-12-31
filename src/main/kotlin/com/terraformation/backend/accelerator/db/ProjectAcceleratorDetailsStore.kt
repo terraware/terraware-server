@@ -74,11 +74,11 @@ class ProjectAcceleratorDetailsStore(
         .on(PROJECTS.ID.eq(PROJECT_ACCELERATOR_DETAILS.PROJECT_ID))
         .where(condition)
         .filter { filterFn(it[PROJECTS.ID]!!) }
-        .map {
+        .map { record ->
           ProjectAcceleratorDetailsModel.of(
-              it,
+              record,
               projectProgressMultiset,
-              projectVariableValues(it[PROJECTS.ID]!!),
+              projectVariableValues(record[PROJECTS.ID]!!),
           )
         }
   }

@@ -48,11 +48,11 @@ class ModuleEventStore(
   ): List<EventModel> {
     val condition =
         DSL.and(
-            projectId?.let {
+            projectId?.let { id ->
               DSL.exists(
                   DSL.selectOne()
                       .from(EVENT_PROJECTS)
-                      .where(EVENT_PROJECTS.PROJECT_ID.eq(it))
+                      .where(EVENT_PROJECTS.PROJECT_ID.eq(id))
                       .and(EVENT_PROJECTS.EVENT_ID.eq(EVENTS.ID))
               )
             },

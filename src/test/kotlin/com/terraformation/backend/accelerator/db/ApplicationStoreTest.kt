@@ -1202,14 +1202,14 @@ class ApplicationStoreTest : DatabaseTest(), RunsAsUser {
     @Test
     fun `throws exception if application is already submitted`() {
       val submittedStauses =
-          ApplicationStatus.entries.filter {
-            it != ApplicationStatus.NotSubmitted &&
-                it != ApplicationStatus.FailedPreScreen &&
-                it != ApplicationStatus.PassedPreScreen
+          ApplicationStatus.entries.filter { status ->
+            status != ApplicationStatus.NotSubmitted &&
+                status != ApplicationStatus.FailedPreScreen &&
+                status != ApplicationStatus.PassedPreScreen
           }
-      submittedStauses.forEach {
+      submittedStauses.forEach { status ->
         insertProject()
-        val applicationId = insertApplication(status = it, internalName = "Application $it")
+        val applicationId = insertApplication(status = status, internalName = "Application $status")
         assertThrows<IllegalStateException> { store.restart(applicationId) }
       }
     }

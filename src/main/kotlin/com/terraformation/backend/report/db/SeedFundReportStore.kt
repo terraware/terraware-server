@@ -600,28 +600,31 @@ class SeedFundReportStore(
     val reportBody = body.toLatestVersion()
     reportBody.seedBanks
         .filter { it.selected }
-        .forEach {
-          val seedBank = facilitiesDao.fetchOneById(it.id)
+        .forEach { reportedSeedBank ->
+          val seedBank = facilitiesDao.fetchOneById(reportedSeedBank.id)
           if (
-              it.buildStartedDate == seedBank?.buildStartedDate &&
-                  it.buildCompletedDate == seedBank?.buildCompletedDate &&
-                  it.operationStartedDate == seedBank?.operationStartedDate
+              reportedSeedBank.buildStartedDate == seedBank?.buildStartedDate &&
+                  reportedSeedBank.buildCompletedDate == seedBank?.buildCompletedDate &&
+                  reportedSeedBank.operationStartedDate == seedBank?.operationStartedDate
           ) {
             return
           }
           dslContext
               .update(FACILITIES)
-              .set(FACILITIES.BUILD_STARTED_DATE, it.buildStartedDate ?: seedBank?.buildStartedDate)
+              .set(
+                  FACILITIES.BUILD_STARTED_DATE,
+                  reportedSeedBank.buildStartedDate ?: seedBank?.buildStartedDate,
+              )
               .set(
                   FACILITIES.BUILD_COMPLETED_DATE,
-                  it.buildCompletedDate ?: seedBank?.buildCompletedDate,
+                  reportedSeedBank.buildCompletedDate ?: seedBank?.buildCompletedDate,
               )
               .set(
                   FACILITIES.OPERATION_STARTED_DATE,
-                  it.operationStartedDate ?: seedBank?.operationStartedDate,
+                  reportedSeedBank.operationStartedDate ?: seedBank?.operationStartedDate,
               )
               .where(FACILITIES.TYPE_ID.eq(FacilityType.SeedBank))
-              .and(FACILITIES.ID.eq(it.id))
+              .and(FACILITIES.ID.eq(reportedSeedBank.id))
               .execute()
         }
   }
@@ -631,30 +634,33 @@ class SeedFundReportStore(
     val reportBody = body.toLatestVersion()
     reportBody.nurseries
         .filter { it.selected }
-        .forEach {
-          val nursery = facilitiesDao.fetchOneById(it.id)
+        .forEach { reportedNursery ->
+          val nursery = facilitiesDao.fetchOneById(reportedNursery.id)
           if (
-              it.buildStartedDate == nursery?.buildStartedDate &&
-                  it.buildCompletedDate == nursery?.buildCompletedDate &&
-                  it.operationStartedDate == nursery?.operationStartedDate &&
-                  it.capacity == nursery?.capacity
+              reportedNursery.buildStartedDate == nursery?.buildStartedDate &&
+                  reportedNursery.buildCompletedDate == nursery?.buildCompletedDate &&
+                  reportedNursery.operationStartedDate == nursery?.operationStartedDate &&
+                  reportedNursery.capacity == nursery?.capacity
           ) {
             return
           }
           dslContext
               .update(FACILITIES)
-              .set(FACILITIES.BUILD_STARTED_DATE, it.buildStartedDate ?: nursery?.buildStartedDate)
+              .set(
+                  FACILITIES.BUILD_STARTED_DATE,
+                  reportedNursery.buildStartedDate ?: nursery?.buildStartedDate,
+              )
               .set(
                   FACILITIES.BUILD_COMPLETED_DATE,
-                  it.buildCompletedDate ?: nursery?.buildCompletedDate,
+                  reportedNursery.buildCompletedDate ?: nursery?.buildCompletedDate,
               )
               .set(
                   FACILITIES.OPERATION_STARTED_DATE,
-                  it.operationStartedDate ?: nursery?.operationStartedDate,
+                  reportedNursery.operationStartedDate ?: nursery?.operationStartedDate,
               )
-              .set(FACILITIES.CAPACITY, it.capacity ?: nursery?.capacity)
+              .set(FACILITIES.CAPACITY, reportedNursery.capacity ?: nursery?.capacity)
               .where(FACILITIES.TYPE_ID.eq(FacilityType.Nursery))
-              .and(FACILITIES.ID.eq(it.id))
+              .and(FACILITIES.ID.eq(reportedNursery.id))
               .execute()
         }
   }

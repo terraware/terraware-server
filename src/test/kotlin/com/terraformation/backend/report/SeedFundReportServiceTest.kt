@@ -925,9 +925,9 @@ class SeedFundReportServiceTest : DatabaseTest(), RunsAsUser {
       val newNotes = "new notes"
       var calledWithSeedBanks: List<SeedFundReportBodyModelV1.SeedBank>? = null
 
-      service.update(reportId) {
-        calledWithSeedBanks = it.seedBanks
-        it.copy(notes = newNotes)
+      service.update(reportId) { report ->
+        calledWithSeedBanks = report.seedBanks
+        report.copy(notes = newNotes)
       }
 
       assertEquals(

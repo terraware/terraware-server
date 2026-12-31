@@ -1292,9 +1292,9 @@ class ReportStore(
 
       existingReports
           .filter { it.id != reportToKeep?.id && it.statusId != ReportStatus.NotNeeded }
-          .forEach {
+          .forEach { report ->
             reportRowsToUpdate.add(
-                it.copy(
+                report.copy(
                     statusId = ReportStatus.NotNeeded,
                     modifiedBy = systemUser.userId,
                     modifiedTime = now,
@@ -1360,9 +1360,9 @@ class ReportStore(
             .on(REPORTS.PROJECT_ID.eq(PROJECT_ACCELERATOR_DETAILS.PROJECT_ID))
             .where(condition)
             .orderBy(REPORTS.START_DATE.desc())
-            .fetch {
+            .fetch { record ->
               ReportModel.of(
-                  record = it,
+                  record = record,
                   achievementsField = achievementsMultiset,
                   challengesField = challengesMultiset,
                   photosField = photosMultiset,
@@ -2143,14 +2143,14 @@ class ReportStore(
           )
           .convertFrom { results ->
             results
-                .map {
+                .map { record ->
                   SimpleUserModel.create(
-                      it[ID.asNonNullable()],
-                      it[FIRST_NAME],
-                      it[LAST_NAME],
-                      it[EMAIL.asNonNullable()],
-                      it[sameOrgField],
-                      it[DELETED_TIME] != null,
+                      record[ID.asNonNullable()],
+                      record[FIRST_NAME],
+                      record[LAST_NAME],
+                      record[EMAIL.asNonNullable()],
+                      record[sameOrgField],
+                      record[DELETED_TIME] != null,
                       messages,
                   )
                 }
@@ -2526,9 +2526,9 @@ class ReportStore(
                 )
         )
         .convertFrom { results ->
-          results.map {
+          results.map { record ->
             ReportAutoCalculatedIndicatorModel.of(
-                it,
+                record,
                 systemValueField,
                 sumAtPreviousYearEnd,
                 currentYearProgressField,

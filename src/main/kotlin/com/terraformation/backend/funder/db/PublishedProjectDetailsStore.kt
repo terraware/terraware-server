@@ -47,9 +47,9 @@ class PublishedProjectDetailsStore(
               .from(this)
               .where(PROJECT_ID.eq(projectId))
               .fetch(SDG_NUMBER.asNonNullable())
-              .map {
-                SustainableDevelopmentGoal.bySdgNumber[it]
-                    ?: throw IllegalArgumentException("Unknown goal $it")
+              .map { number ->
+                SustainableDevelopmentGoal.bySdgNumber[number]
+                    ?: throw IllegalArgumentException("Unknown goal $number")
               }
               .toSet()
         }
