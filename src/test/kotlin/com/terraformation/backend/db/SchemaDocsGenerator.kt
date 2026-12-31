@@ -487,7 +487,7 @@ class SchemaDocsGenerator : DatabaseTest() {
                   "plot_t0_densities" to setOf(ALL, TRACKING),
                   "plot_t0_observations" to setOf(ALL, TRACKING),
                   "recorded_plant_statuses" to setOf(ALL, TRACKING),
-                  "recorded_plants" to setOf(ALL, TRACKING),
+                  "recorded_plants" to emptySet(),
                   "recorded_species_certainties" to setOf(ALL, TRACKING),
                   "recorded_trees" to setOf(ALL, TRACKING),
                   "scheduled_planting_date_species" to setOf(ALL, TRACKING),

@@ -901,15 +901,11 @@ internal class SpeciesStoreTest : DatabaseTest(), RunsAsUser {
       insertMonitoringPlot()
       insertObservation()
       insertObservationPlot()
-      insertRecordedPlant(speciesId = inUseSpeciesId)
-
-      val sharedSpeciesId = insertSpecies()
-      insertObservationBiomassSpecies(speciesId = sharedSpeciesId)
+      insertObservationBiomassSpecies(speciesId = inUseSpeciesId)
       val correctedSpeciesId = insertSpecies()
       insertObservedPlotSpeciesTotals(speciesId = correctedSpeciesId, totalLive = 1)
 
-      val expected =
-          listOf(inUseSpeciesId, sharedSpeciesId, correctedSpeciesId).map(store::fetchSpeciesById)
+      val expected = listOf(inUseSpeciesId, correctedSpeciesId).map(store::fetchSpeciesById)
       val actual = store.findAllSpecies(organizationId, inUse = true)
 
       assertEquals(expected, actual)
