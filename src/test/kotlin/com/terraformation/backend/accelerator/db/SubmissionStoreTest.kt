@@ -296,9 +296,9 @@ class SubmissionStoreTest : DatabaseTest(), RunsAsUser {
               SubmissionStatus.NotNeeded,
           )
 
-      illegalStatuses.forEach {
+      illegalStatuses.forEach { status ->
         assertThrows<IllegalArgumentException> {
-          store.createSubmission(deliverableId, projectId, it)
+          store.createSubmission(deliverableId, projectId, status)
         }
       }
     }

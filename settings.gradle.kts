@@ -1,4 +1,5 @@
 pluginManagement {
+  plugins { id("dev.detekt") version providers.gradleProperty("detektVersion").get() }
   repositories {
     mavenCentral()
     gradlePluginPortal()
@@ -22,6 +23,8 @@ plugins {
 }
 
 rootProject.name = "terraware-server"
+
+include("detekt-rules")
 
 include("schema")
 

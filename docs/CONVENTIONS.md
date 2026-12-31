@@ -6,6 +6,8 @@ It runs on the JVM, and thus makes extensive use of Java libraries. There are no
 
 We use the Amazon Corretto JVM and will generally target the most recent Corretto release. See [SETUP.md](SETUP.md#prerequisites) for the currently required Java version.
 
+Run `./gradlew detektConventions` to check lambda parameter names and `if` braces. Violations fail the build. The built-in rules run separately with `./gradlew detekt` and are advisory.
+
 ## Formatting
 
 All Kotlin code must be formatted with [ktfmt](https://github.com/facebookincubator/ktfmt). You can run ktfmt in a couple different ways:
