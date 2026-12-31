@@ -1377,6 +1377,7 @@ class PlantingSiteStore(
                 BigDecimal.valueOf(snapshot.plausibleVariabilityHigh!!)
               },
           )
+      val variance = variability.pow(2)
       val site = fetchSiteById(plantingSiteId, PlantingSiteDepth.Site)
       val monitoringSettings =
           mapOf(
@@ -1387,7 +1388,9 @@ class PlantingSiteStore(
                     }
                     current
                         .copy(
-                            variance = variability.pow(2),
+                            customVariance =
+                                variance.takeIf { current.mode == PlotSelectionMode.Custom },
+                            variance = variance,
                         )
                         .recalculatePlotCounts(ObservationType.Monitoring)
                   }
@@ -1513,7 +1516,7 @@ class PlantingSiteStore(
                 if (submitted.hasSameCountSettings(current)) {
                   current
                 } else {
-                  submitted
+                  submitted.copy(variance = current.variance)
                 }
               }
 
@@ -1738,6 +1741,7 @@ class PlantingSiteStore(
               }
               val record =
                   StratumPlotSelectionParametersRecord(
+                      customVariance = parameters.customVariance,
                       stratumId = stratumId,
                       observationTypeId = type,
                       plotSelectionModeId = parameters.mode,
@@ -2784,6 +2788,7 @@ class PlantingSiteStore(
       with(STRATUM_PLOT_SELECTION_PARAMETERS) {
         DSL.multiset(
                 DSL.select(
+                        CUSTOM_VARIANCE,
                         ERROR_MARGIN,
                         NUM_PERMANENT_PLOTS,
                         NUM_TEMPORARY_PLOTS,
@@ -2800,6 +2805,7 @@ class PlantingSiteStore(
               result.associate { record ->
                 record[OBSERVATION_TYPE_ID]!! to
                     StratumPlotCounts(
+                        customVariance = record[CUSTOM_VARIANCE],
                         errorMargin = record[ERROR_MARGIN]!!,
                         mode = record[PLOT_SELECTION_MODE_ID]!!,
                         plotPrecisionLevel = record[PLOT_PRECISION_LEVEL_ID],

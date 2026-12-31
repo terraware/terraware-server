@@ -539,30 +539,30 @@ class AdminPlantingSitesController(
           mapOf(
               ObservationType.BaselineSurvey to
                   StratumPlotCounts(
+                      customVariance = baselineVariance,
                       mode = PlotSelectionMode.Custom,
                       errorMargin = baselineErrorMargin,
                       numPermanentPlots = 0,
                       numTemporaryPlots = baselineNumTemporary,
                       studentsT = baselineStudentsT,
-                      variance = baselineVariance,
                   ),
               ObservationType.BiomassMeasurements to
                   StratumPlotCounts(
+                      customVariance = biomassVariance,
                       mode = PlotSelectionMode.Custom,
                       errorMargin = biomassErrorMargin,
                       numPermanentPlots = biomassNumPermanent,
                       numTemporaryPlots = biomassNumTemporary,
                       studentsT = biomassStudentsT,
-                      variance = biomassVariance,
                   ),
               ObservationType.Monitoring to
                   StratumPlotCounts(
+                      customVariance = plantVariance,
                       mode = PlotSelectionMode.Custom,
                       errorMargin = plantErrorMargin,
                       numPermanentPlots = plantNumPermanent,
                       numTemporaryPlots = plantNumTemporary,
                       studentsT = plantStudentsT,
-                      variance = plantVariance,
                   ),
           ),
       ) { row ->

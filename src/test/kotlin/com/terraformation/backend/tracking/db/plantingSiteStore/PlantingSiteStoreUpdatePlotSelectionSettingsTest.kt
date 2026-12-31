@@ -34,15 +34,33 @@ internal class PlantingSiteStoreUpdatePlotSelectionSettingsTest : BasePlantingSi
         store.fetchSiteById(siteId, PlantingSiteDepth.Stratum).strata.single().plantPlotCounts
     val unchangedDefault = PlotPrecisionLevel.Medium
     val siteBeforeEdits = dslContext.fetch(PLANTING_SITES)
+    val expectedParameters =
+        dslContext.fetch(STRATUM_PLOT_SELECTION_PARAMETERS).onEach { record ->
+          if (record.observationTypeId == ObservationType.Monitoring) {
+            record.customVariance = BigDecimal("75")
+            record.numPermanentPlots = 7
+            record.plotPrecisionLevelId = null
+            record.plotSelectionModeId = PlotSelectionMode.Custom
+          }
+        }
     clock.instant = Instant.ofEpochSecond(100)
-    // Separate updates require the count edit to retain the saved variance;
+    // Separate updates require the count edit to retain the saved custom variance;
     // a combined copy would not detect an edit based on stale values.
     store.updatePlotSelectionSettings(
         siteId,
         unchangedDefault,
         mapOf(
             stratumId to
-                mapOf(ObservationType.Monitoring to { it.copy(variance = BigDecimal("75")) })
+                mapOf(
+                    ObservationType.Monitoring to
+                        {
+                          it.copy(
+                              customVariance = BigDecimal("75"),
+                              mode = PlotSelectionMode.Custom,
+                              plotPrecisionLevel = null,
+                          )
+                        }
+                )
         ),
     )
     eventPublisher.assertEventNotPublished<PlantingSitePlotCountsUpdatedEvent>()
@@ -51,12 +69,20 @@ internal class PlantingSiteStoreUpdatePlotSelectionSettingsTest : BasePlantingSi
         unchangedDefault,
         mapOf(stratumId to mapOf(ObservationType.Monitoring to { it.copy(numPermanentPlots = 7) })),
     )
+
+    assertTableEquals(expectedParameters, "Custom edits retain the preset variance")
     assertTableEquals(
         siteBeforeEdits,
         "Unchanged default preserves site metadata",
     )
     eventPublisher.assertEventNotPublished<DefaultPlotPrecisionLevelChangedEvent>()
-    val expectedPlotCounts = initial.copy(variance = BigDecimal("75"), numPermanentPlots = 7)
+    val expectedPlotCounts =
+        initial.copy(
+            customVariance = BigDecimal("75"),
+            mode = PlotSelectionMode.Custom,
+            numPermanentPlots = 7,
+            plotPrecisionLevel = null,
+        )
     assertEquals(
         expectedPlotCounts,
         store.fetchSiteById(siteId, PlantingSiteDepth.Stratum).strata.single().plantPlotCounts,

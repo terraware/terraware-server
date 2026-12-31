@@ -46,7 +46,12 @@ internal class PlantingSiteStoreUpdateStratumTest : BasePlantingSiteStoreTest() 
       val counts = initial.plotCounts(type)
       val submitted =
           when (edit) {
-            "Custom" -> counts.copy(mode = PlotSelectionMode.Custom, plotPrecisionLevel = null)
+            "Custom" ->
+                counts.copy(
+                    customVariance = counts.variance,
+                    mode = PlotSelectionMode.Custom,
+                    plotPrecisionLevel = null,
+                )
             "Direct" -> counts.copy(mode = PlotSelectionMode.Direct, plotPrecisionLevel = null)
             "Unchanged" -> counts
             "High" -> counts.copy(plotPrecisionLevel = PlotPrecisionLevel.High)
@@ -72,11 +77,11 @@ internal class PlantingSiteStoreUpdateStratumTest : BasePlantingSiteStoreTest() 
       val counts = initial.plotCounts(type)
       val changed =
           counts.copy(
+              customVariance = BigDecimal(625),
               mode = PlotSelectionMode.Custom,
               plotPrecisionLevel = null,
               errorMargin = BigDecimal(21),
               studentsT = BigDecimal("1.96"),
-              variance = BigDecimal(625),
           )
 
       store.updateStratum(inserted.stratumId, mapOf(type to changed)) { it }
@@ -117,7 +122,7 @@ internal class PlantingSiteStoreUpdateStratumTest : BasePlantingSiteStoreTest() 
       eventPublisher.clear()
       store.updateStratum(
           inserted.stratumId,
-          mapOf(type to changed.copy(variance = changed.variance.setScale(3))),
+          mapOf(type to changed.copy(customVariance = changed.customVariance!!.setScale(3))),
       ) {
         it
       }
@@ -142,6 +147,8 @@ internal class PlantingSiteStoreUpdateStratumTest : BasePlantingSiteStoreTest() 
             mapOf(
                 ObservationType.Monitoring to
                     StratumPlotCounts(
+                        customVariance =
+                            BigDecimal("1234").takeIf { mode == PlotSelectionMode.Custom },
                         mode = mode,
                         plotPrecisionLevel = level,
                         variance = BigDecimal("1234"),
@@ -190,12 +197,12 @@ internal class PlantingSiteStoreUpdateStratumTest : BasePlantingSiteStoreTest() 
           mapOf(
               ObservationType.BaselineSurvey to
                   StratumPlotCounts(
+                      customVariance = BigDecimal(25),
                       mode = PlotSelectionMode.Custom,
                       errorMargin = BigDecimal(21),
                       numPermanentPlots = 0,
                       numTemporaryPlots = 45,
                       studentsT = BigDecimal(24),
-                      variance = BigDecimal(25),
                   ),
               ObservationType.BiomassMeasurements to
                   StratumPlotCounts(
@@ -235,6 +242,10 @@ internal class PlantingSiteStoreUpdateStratumTest : BasePlantingSiteStoreTest() 
               targetPlantDensity = newTargetPlantDensity,
           )
 
+      val expectedPlotCounts = expectedCounts.mapValues { (_, counts) ->
+        counts.copy(variance = BigDecimal.ZERO)
+      }
+
       store.updateStratum(stratumId, expectedCounts) {
         it.copy(
             // Editable
@@ -253,7 +264,7 @@ internal class PlantingSiteStoreUpdateStratumTest : BasePlantingSiteStoreTest() 
 
       assertEquals(expected, strataDao.fetchOneById(stratumId))
       assertTableEquals(
-          expectedCounts.map { (type, counts) ->
+          expectedPlotCounts.map { (type, counts) ->
             dslContext.newRecord(STRATUM_PLOT_SELECTION_PARAMETERS, counts).apply {
               this.stratumId = stratumId
               observationTypeId = type
@@ -263,7 +274,11 @@ internal class PlantingSiteStoreUpdateStratumTest : BasePlantingSiteStoreTest() 
           }
       )
       val stratum = store.fetchSiteById(plantingSiteId, PlantingSiteDepth.Stratum).strata.single()
-      assertEquals(expectedCounts, ObservationType.entries.associateWith { stratum.plotCounts(it) })
+      assertEquals(
+          expectedPlotCounts,
+          ObservationType.entries.associateWith { stratum.plotCounts(it) },
+          "Editing stratum settings preserves preset variances",
+      )
     }
 
     @Test

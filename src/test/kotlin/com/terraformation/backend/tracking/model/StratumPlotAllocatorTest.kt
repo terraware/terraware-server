@@ -5,6 +5,7 @@ import com.terraformation.backend.db.tracking.ObservationType
 import com.terraformation.backend.tracking.model.PlantingSiteBuilder.Companion.existingSite
 import com.terraformation.backend.util.Turtle
 import com.terraformation.backend.util.toMultiPolygon
+import java.math.BigDecimal
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -555,7 +556,16 @@ class StratumPlotAllocatorTest : BaseStratumModelTest() {
             stratum.id to
                 mapOf(
                     ObservationType.Monitoring to
-                        stratum.plantPlotCounts.copy(numPermanentPlots = 6, numTemporaryPlots = 2)
+                        stratum.plantPlotCounts
+                            .copy(variance = BigDecimal("25"))
+                            .applySetting(
+                                ObservationType.Monitoring,
+                                PlotSelectionSetting.Custom(
+                                    confidenceLevel = ConfidenceLevel.Ninety,
+                                    targetMarginOfError = BigDecimal("15"),
+                                    variability = BigDecimal("25"),
+                                ),
+                            )
                 )
         )
 
@@ -593,7 +603,7 @@ class StratumPlotAllocatorTest : BaseStratumModelTest() {
                 )
         ),
         StratumPlotAllocator.countPlaceablePlotsForPreview(smallSite, proposed),
-        "Preview helper recomputes other types when maxPermanentPlots increases",
+        "Preview uses custom variance for Custom placement and recomputes other types",
     )
     assertEquals(
         PreviewPlaceablePlotCounts(

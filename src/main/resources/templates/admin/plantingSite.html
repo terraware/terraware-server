@@ -242,7 +242,7 @@
                     <td>
                         <input type="number" required min="0.001" step="0.001" name="biomassVariance" size="8"
                                th:id="|biomassVariance-${stratum.id}|"
-                               th:value="${stratum.biomassPlotCounts.variance}" th:form="|stratum-${stratum.id}|"/>
+                               th:value="${stratum.biomassPlotCounts.effectiveVariance}" th:form="|stratum-${stratum.id}|"/>
                     </td>
                     <td>
                         <input type="number" required min="0.001" step="0.001" name="biomassErrorMargin"
@@ -288,7 +288,7 @@
                     <td>
                         <input type="number" required min="0.001" step="0.001" name="plantVariance" size="8"
                                th:id="|plantVariance-${stratum.id}|"
-                               th:value="${stratum.plantPlotCounts.variance}" th:form="|stratum-${stratum.id}|"/>
+                               th:value="${stratum.plantPlotCounts.effectiveVariance}" th:form="|stratum-${stratum.id}|"/>
                     </td>
                     <td>
                         <input type="number" required min="0.001" step="0.001" name="plantErrorMargin"
@@ -326,7 +326,7 @@
                     <td>
                         <input type="number" required min="0.001" step="0.001" name="baselineVariance" size="8"
                                th:id="|baselineVariance-${stratum.id}|"
-                               th:value="${stratum.baselinePlotCounts.variance}" th:form="|stratum-${stratum.id}|"/>
+                               th:value="${stratum.baselinePlotCounts.effectiveVariance}" th:form="|stratum-${stratum.id}|"/>
                     </td>
                     <td>
                         <input type="number" required min="0.001" step="0.001" name="baselineErrorMargin"

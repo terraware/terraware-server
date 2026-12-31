@@ -40,6 +40,13 @@ class PlotSelectionSettingTest {
       permanent: Int,
       temporary: Int,
   ) {
+    val current =
+        initial.copy(
+            customVariance = BigDecimal("2500"),
+            mode = PlotSelectionMode.Custom,
+            plotPrecisionLevel = null,
+        )
+
     listOf(ObservationType.Monitoring, ObservationType.BiomassMeasurements).forEach { type ->
       assertEquals(
           initial.copy(
@@ -50,7 +57,7 @@ class PlotSelectionSettingTest {
               numPermanentPlots = permanent,
               numTemporaryPlots = temporary,
           ),
-          initial.applySetting(type, PlotSelectionSetting.PrecisionLevel(level = level)),
+          current.applySetting(type, PlotSelectionSetting.PrecisionLevel(level = level)),
           "precision setting preserves variance and recalculates counts",
       )
     }
@@ -66,11 +73,11 @@ class PlotSelectionSettingTest {
   ) {
     assertEquals(
         initial.copy(
+            customVariance = variability.pow(2),
             mode = PlotSelectionMode.Custom,
             plotPrecisionLevel = null,
             studentsT = BigDecimal("1.282"),
             errorMargin = margin,
-            variance = variability.pow(2),
             numPermanentPlots = permanent,
             numTemporaryPlots = temporary,
         ),
@@ -104,11 +111,14 @@ class PlotSelectionSettingTest {
   ) {
     val current =
         initial.copy(
-            mode = PlotSelectionMode.PrecisionLevel,
-            plotPrecisionLevel = PlotPrecisionLevel.High,
+            customVariance = BigDecimal("2500"),
+            mode = PlotSelectionMode.Custom,
+            plotPrecisionLevel = null,
         )
+
     assertEquals(
         current.copy(
+            customVariance = null,
             mode = PlotSelectionMode.Direct,
             plotPrecisionLevel = null,
             numPermanentPlots = permanent,
@@ -150,10 +160,10 @@ class PlotSelectionSettingTest {
         )
     assertEquals(
         initial.copy(
+            customVariance = BigDecimal.ONE,
             mode = PlotSelectionMode.Custom,
             plotPrecisionLevel = null,
             errorMargin = BigDecimal("25"),
-            variance = BigDecimal.ONE,
             numPermanentPlots = 0,
             numTemporaryPlots = 1,
         ),

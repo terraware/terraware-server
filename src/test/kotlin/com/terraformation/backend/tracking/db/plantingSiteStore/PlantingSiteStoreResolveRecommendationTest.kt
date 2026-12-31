@@ -18,7 +18,6 @@ import com.terraformation.backend.tracking.model.ObservationPlotCountRecommendat
 import com.terraformation.backend.tracking.model.ObservationResultsDepth
 import com.terraformation.backend.tracking.model.PlantingSiteDepth
 import com.terraformation.backend.tracking.model.PlotCountRecommendationType
-import com.terraformation.backend.tracking.model.StratumModel.Companion.DEFAULT_VARIANCE
 import io.mockk.every
 import java.math.BigDecimal
 import java.time.Instant
@@ -363,7 +362,12 @@ internal class PlantingSiteStoreResolveRecommendationTest : BasePlantingSiteStor
             .plantPlotCounts
 
     val settings = dslContext.fetch(STRATUM_PLOT_SELECTION_PARAMETERS)
-    val submitted = monitoring.copy(mode = PlotSelectionMode.Custom, plotPrecisionLevel = null)
+    val submitted =
+        monitoring.copy(
+            customVariance = monitoring.variance,
+            mode = PlotSelectionMode.Custom,
+            plotPrecisionLevel = null,
+        )
     store.updateStratum(inserted.stratumId, mapOf(ObservationType.Monitoring to submitted)) {
       it.copy(name = "Renamed stratum")
     }
@@ -400,6 +404,7 @@ internal class PlantingSiteStoreResolveRecommendationTest : BasePlantingSiteStor
     settings
         .single { it.observationTypeId == ObservationType.Monitoring }
         .apply {
+          customVariance = monitoring.variance
           plotSelectionModeId = PlotSelectionMode.Custom
           plotPrecisionLevelId = null
           numPermanentPlots = monitoring.numPermanentPlots + 1
@@ -526,6 +531,8 @@ internal class PlantingSiteStoreResolveRecommendationTest : BasePlantingSiteStor
                     ObservationType.Monitoring to
                         { current ->
                           current.copy(
+                              customVariance =
+                                  BigDecimal("625").takeIf { mode == PlotSelectionMode.Custom },
                               mode = mode,
                               plotPrecisionLevel =
                                   if (mode == PlotSelectionMode.PrecisionLevel) {
@@ -544,6 +551,7 @@ internal class PlantingSiteStoreResolveRecommendationTest : BasePlantingSiteStor
     val expectedSettings =
         dslContext.fetch(STRATUM_PLOT_SELECTION_PARAMETERS).onEach { parameters ->
           if (parameters.observationTypeId == ObservationType.Monitoring) {
+            parameters.customVariance = variance.takeIf { mode == PlotSelectionMode.Custom }
             parameters.variance = variance
             parameters.numPermanentPlots = permanent
             parameters.numTemporaryPlots = temporary
@@ -557,6 +565,7 @@ internal class PlantingSiteStoreResolveRecommendationTest : BasePlantingSiteStor
             .plantPlotCounts
     val after =
         before.copy(
+            customVariance = variance.takeIf { mode == PlotSelectionMode.Custom },
             variance = variance,
             numPermanentPlots = permanent,
             numTemporaryPlots = temporary,
@@ -575,7 +584,7 @@ internal class PlantingSiteStoreResolveRecommendationTest : BasePlantingSiteStor
 
     assertTableEquals(
         expectedSettings,
-        "Acceptance preserves mode and precision level while updating only Monitoring variance and counts",
+        "Acceptance preserves mode and precision level and updates Monitoring variances and counts",
     )
     assertTableEquals(snapshot, "Acceptance records its resolution, actor and time")
     eventPublisher.assertEventPublished(
@@ -611,7 +620,7 @@ internal class PlantingSiteStoreResolveRecommendationTest : BasePlantingSiteStor
             changedFrom =
                 StratumPlotSelectionSettingsChangedEventValues(
                     expectedPrecision = before.expectedPrecision,
-                    variance = DEFAULT_VARIANCE,
+                    variance = before.effectiveVariance,
                 ),
             changedTo =
                 StratumPlotSelectionSettingsChangedEventValues(
@@ -645,6 +654,7 @@ internal class PlantingSiteStoreResolveRecommendationTest : BasePlantingSiteStor
                         { current ->
                           current
                               .copy(
+                                  customVariance = BigDecimal("1600.00"),
                                   mode = PlotSelectionMode.Custom,
                                   plotPrecisionLevel = null,
                                   variance = BigDecimal("1600.00"),

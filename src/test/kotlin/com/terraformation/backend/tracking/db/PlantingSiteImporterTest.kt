@@ -17,6 +17,7 @@ import com.terraformation.backend.tracking.ShapefileGenerator
 import com.terraformation.backend.tracking.model.MONITORING_PLOT_SIZE_INT
 import com.terraformation.backend.tracking.model.PlantingSiteValidationFailure
 import com.terraformation.backend.tracking.model.Shapefile
+import com.terraformation.backend.tracking.model.StratumModel
 import com.terraformation.backend.util.GeometrySimplifier
 import io.mockk.every
 import io.mockk.mockk
@@ -242,6 +243,7 @@ internal class PlantingSiteImporterTest : DatabaseTest(), RunsAsUser {
       assertTableEquals(
           ObservationType.entries.map { type ->
             StratumPlotSelectionParametersRecord(
+                customVariance = BigDecimal(70000),
                 stratumId = stratumId,
                 observationTypeId = type,
                 plotSelectionModeId = PlotSelectionMode.Custom,
@@ -249,7 +251,7 @@ internal class PlantingSiteImporterTest : DatabaseTest(), RunsAsUser {
                 numPermanentPlots = if (type == ObservationType.BaselineSurvey) 0 else 15,
                 numTemporaryPlots = if (type == ObservationType.BaselineSurvey) 19 else 4,
                 studentsT = BigDecimal(1.7),
-                variance = BigDecimal(70000),
+                variance = StratumModel.DEFAULT_VARIANCE,
             )
           }
       )

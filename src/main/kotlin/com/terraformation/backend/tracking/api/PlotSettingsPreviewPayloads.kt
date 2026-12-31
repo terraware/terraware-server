@@ -66,8 +66,9 @@ data class PlotSettingPreviewPayload(
         arraySchema =
             Schema(
                 description =
-                    "Alternatives for every precision level. Counts and expected precision are null " +
-                        "when an alternative exceeds the supported plot count limit."
+                    "Alternatives for every precision level, using the default or accepted " +
+                        "recommendation variance. Counts and expected precision are null when an " +
+                        "alternative exceeds the supported plot count limit."
             )
     )
     val precisionLevels: List<PrecisionLevelPlotCountsPreviewPayload>,
