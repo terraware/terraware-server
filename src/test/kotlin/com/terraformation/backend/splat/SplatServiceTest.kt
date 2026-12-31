@@ -977,11 +977,15 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
   @Nested
   inner class RecordBirdnetSuccess {
     private lateinit var fileId: FileId
+    private val videoUrl = URI("s3://bucket/prefix/videos/video.mp4")
+    private val audioUrl = URI("s3://bucket/prefix/videos/video_birdnet.wav")
 
     @BeforeEach
     fun setUp() {
-      fileId = insertFile()
+      fileId = insertFile(storageUrl = videoUrl)
       insertBirdnetResult(fileId = fileId, assetStatus = AssetStatus.Preparing)
+      every { fileStore.getPath(videoUrl) } returns Path("videos/video.mp4")
+      every { fileStore.getUrl(Path("videos/video_birdnet.wav")) } returns audioUrl
     }
 
     @ParameterizedTest
@@ -990,7 +994,7 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
         withAudio: Boolean
     ) {
       val audioOutput =
-          if (withAudio) SplatterResponseOutputPayload("bucket", "prefix/video_birdnet.wav")
+          if (withAudio) SplatterResponseOutputPayload("bucket", "prefix/videos/video_birdnet.wav")
           else null
 
       service.recordBirdnetSuccess(fileId, audioOutput)
@@ -998,8 +1002,7 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
       assertTableEquals(
           BirdnetResultsRecord(
               assetStatusId = AssetStatus.Ready,
-              audioStorageUrl =
-                  if (withAudio) URI("s3://bucket/prefix/video_birdnet.wav") else null,
+              audioStorageUrl = audioUrl.takeIf { withAudio },
               completedTime = clock.instant(),
               createdBy = user.userId,
               createdTime = clock.instant(),

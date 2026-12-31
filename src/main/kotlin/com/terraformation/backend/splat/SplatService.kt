@@ -259,8 +259,7 @@ class SplatService(
                   .deleteFrom(BIRDNET_RESULTS)
                   .where(BIRDNET_RESULTS.FILE_ID.eq(fileId))
                   .returning(BIRDNET_RESULTS.AUDIO_STORAGE_URL)
-                  .fetchOne()
-                  ?.get(BIRDNET_RESULTS.AUDIO_STORAGE_URL)
+                  .fetchOne(BIRDNET_RESULTS.AUDIO_STORAGE_URL)
           dslContext.deleteFrom(SPLATS).where(SPLATS.FILE_ID.eq(fileId)).execute()
 
           unreferencedFileIds to audioStorageUrl
@@ -409,6 +408,15 @@ class SplatService(
   fun recordBirdnetSuccess(fileId: FileId, audioOutput: SplatterResponseOutputPayload? = null) {
     log.info("BirdNet generation completed for file $fileId")
 
+    val audioStorageUrl =
+        if (audioOutput != null) {
+          dslContext.fetchValue(FILES.STORAGE_URL, FILES.ID.eq(fileId))?.let { videoUrl ->
+            birdnetAudioUrl(outputPathPrefix(videoUrl))
+          }
+        } else {
+          null
+        }
+
     with(BIRDNET_RESULTS) {
       val update =
           dslContext
@@ -416,8 +424,7 @@ class SplatService(
               .set(ASSET_STATUS_ID, AssetStatus.Ready)
               .set(COMPLETED_TIME, clock.instant())
       val updateWithAudio =
-          if (audioOutput != null) {
-            val audioStorageUrl = URI("s3", audioOutput.bucket, "/${audioOutput.key}", null)
+          if (audioStorageUrl != null) {
             update.set(AUDIO_STORAGE_URL, audioStorageUrl)
           } else {
             update
@@ -448,7 +455,7 @@ class SplatService(
     val videoUrl =
         dslContext.fetchValue(FILES.STORAGE_URL, FILES.ID.eq(fileId))
             ?: throw FileNotFoundException(fileId)
-    val outputPathPrefix = fileStore.getPath(videoUrl).pathString.substringBeforeLast('.')
+    val outputPathPrefix = outputPathPrefix(videoUrl)
     val splatUrl = fileStore.getUrl(Path(outputPathPrefix + splatFileExtension))
     val birdnetUrl =
         if (runBirdnet) {
@@ -458,7 +465,7 @@ class SplatService(
         }
     val birdnetAudioUrl =
         if (runBirdnet) {
-          fileStore.getUrl(Path(outputPathPrefix + "_birdnet.wav"))
+          birdnetAudioUrl(outputPathPrefix)
         } else {
           null
         }
@@ -579,6 +586,12 @@ class SplatService(
       }
     }
   }
+
+  private fun outputPathPrefix(videoUrl: URI): String =
+      fileStore.getPath(videoUrl).pathString.substringBeforeLast('.')
+
+  private fun birdnetAudioUrl(outputPathPrefix: String): URI =
+      fileStore.getUrl(Path(outputPathPrefix + "_birdnet.wav"))
 
   private fun hasAdditionalFiles(splatFileId: FileId): Boolean =
       dslContext.fetchExists(
