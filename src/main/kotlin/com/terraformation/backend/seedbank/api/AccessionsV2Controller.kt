@@ -128,7 +128,8 @@ data class AccessionStateTimePayload(
     val inProgress: Boolean,
     @Schema(description = "True if any counted visit to this state is a lower bound.")
     val isLowerBound: Boolean,
-    @Schema(description = "Number of counted visits to this state.") val periods: Int,
+    @Schema(description = "Number of counted visits to this state.") //
+    val periods: Int,
 ) {
   companion object {
     fun of(now: Instant, stats: StateTimeStats): AccessionStateTimePayload? {

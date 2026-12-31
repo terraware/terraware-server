@@ -295,7 +295,8 @@ data class CreateDraftPlantingSiteRequestPayload(
     )
     @JsonDeserialize(using = UnvalidatedGeometryDeserializer::class)
     val boundary: Geometry? = null,
-    @Schema(description = "Not allowed if data is supplied.") val boundarySource: String? = null,
+    @Schema(description = "Not allowed if data is supplied.") //
+    val boundarySource: String? = null,
     @Schema(deprecated = true, description = DATA_DESCRIPTION)
     val data: ArbitraryJsonObject? = null,
     val description: String?,
@@ -313,7 +314,8 @@ data class CreateDraftPlantingSiteRequestPayload(
     val organizationId: OrganizationId,
     @Schema(description = "If the draft is associated with a project, its ID.")
     val projectId: ProjectId?,
-    @Schema(description = "Not allowed if data is supplied.") val siteEditStep: String? = null,
+    @Schema(description = "Not allowed if data is supplied.") //
+    val siteEditStep: String? = null,
     @Schema(description = "Required if data is not supplied.")
     val siteType: DraftPlantingSiteType? = null,
     @Schema(
@@ -420,7 +422,8 @@ data class UpdateDraftPlantingSiteRequestPayload(
     )
     @JsonDeserialize(using = UnvalidatedGeometryDeserializer::class)
     val boundary: Geometry? = null,
-    @Schema(description = "Not allowed if data is supplied.") val boundarySource: String? = null,
+    @Schema(description = "Not allowed if data is supplied.") //
+    val boundarySource: String? = null,
     @Schema(deprecated = true, description = DATA_DESCRIPTION)
     val data: ArbitraryJsonObject? = null,
     val description: String?,
@@ -437,7 +440,8 @@ data class UpdateDraftPlantingSiteRequestPayload(
     val numSubstrata: Int?,
     @Schema(description = "If the draft is associated with a project, its ID.")
     val projectId: ProjectId?,
-    @Schema(description = "Not allowed if data is supplied.") val siteEditStep: String? = null,
+    @Schema(description = "Not allowed if data is supplied.") //
+    val siteEditStep: String? = null,
     @Schema(
         description =
             "Not allowed if data is supplied. If omitted, the stored site type is kept. The site " +

@@ -297,7 +297,7 @@ class PlantingDateRequestsStore(
           .insertInto(PLANTING_DATE_REQUEST_SPECIES)
           .select(
               DSL.select(
-                      DSL.`val`(scheduledPlantingDateId),
+                      DSL.value(scheduledPlantingDateId),
                       SUBSTRATUM_ID,
                       SPECIES_ID,
                       QUANTITY,

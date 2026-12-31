@@ -445,7 +445,7 @@ class ParentFetcher(private val dslContext: DSLContext) {
    */
   fun hasAcceleratorOrApplicationProjects(organizationId: OrganizationId?): Boolean =
       organizationId != null &&
-          dslContext.fetchExists(acceleratorOrApplicationProjects(DSL.`val`(organizationId)))
+          dslContext.fetchExists(acceleratorOrApplicationProjects(DSL.value(organizationId)))
 
   fun isProjectInAccelerator(projectId: ProjectId?): Boolean =
       projectId != null &&

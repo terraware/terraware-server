@@ -20,7 +20,12 @@ import java.time.Instant
 import java.time.temporal.ChronoUnit
 import java.util.concurrent.ConcurrentHashMap
 import javax.imageio.ImageIO
-import kotlin.math.*
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.floor
+import kotlin.math.ln
+import kotlin.math.pow
+import kotlin.math.tan
 import kotlinx.coroutines.runBlocking
 import org.locationtech.jts.geom.Point
 

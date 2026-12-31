@@ -409,7 +409,7 @@ class PlantingSeasonStore(
       DSL.field(
           "({0} AT TIME ZONE COALESCE({1}, {2}, 'UTC'))::date",
           LocalDate::class.java,
-          DSL.`val`(instant),
+          DSL.value(instant),
           PLANTING_SITES.TIME_ZONE,
           PLANTING_SITES.organizations.TIME_ZONE,
       )

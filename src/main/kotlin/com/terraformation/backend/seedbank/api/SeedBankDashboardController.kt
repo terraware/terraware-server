@@ -201,7 +201,8 @@ data class SeedBankDashboardActivityResponsePayload(
 
 data class SeedBankDashboardActivityMonthPayload(
     val accessionsCollected: Int,
-    @Schema(example = "2026-12") val month: String,
+    @Schema(example = "2026-12") //
+    val month: String,
     @Schema(
         description = "Counts for Nursery, Out-planting, Viability Testing, and Other.",
         implementation = SeedBankWithdrawalPurposeCountsSchema::class,
