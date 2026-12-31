@@ -182,7 +182,11 @@ sealed interface Variable : BaseVariable {
       try {
         validate(convertedValue, fetchVariable)
         convertedValue
-      } catch (e: Exception) {
+      } catch (_: VariableNotListException) {
+        null
+      } catch (_: VariableTypeMismatchException) {
+        null
+      } catch (_: VariableValueInvalidException) {
         null
       }
     }
