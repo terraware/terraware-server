@@ -1,3 +1,4 @@
+8cbc75e1 Reset non-accelerator custom plot precision to Medium (#5734)
 7908674e Propagate unexpected lookup failures during variable conversion (#5733)
 900b7da1 Name lambda parameters in observation and species code (#5727)
 3f075361 Name lambda parameters in seed bank, nursery and planting code (#5726)
