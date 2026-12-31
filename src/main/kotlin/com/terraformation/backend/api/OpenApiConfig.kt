@@ -33,10 +33,8 @@ import kotlin.reflect.jvm.javaField
 import kotlin.reflect.jvm.javaType
 import kotlin.reflect.jvm.jvmErasure
 import kotlin.reflect.typeOf
-import org.jooq.DSLContext
 import org.springdoc.core.customizers.OpenApiCustomizer
 import org.springdoc.core.utils.SpringDocUtils
-import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider
 
 /**
@@ -47,8 +45,6 @@ import org.springframework.context.annotation.ClassPathScanningCandidateComponen
  */
 @Named
 class OpenApiConfig(private val keycloakInfo: KeycloakInfo) : OpenApiCustomizer {
-  @Autowired(required = false) var dslContext: DSLContext? = null
-
   init {
     val config = SpringDocUtils.getConfig()
 
@@ -119,9 +115,7 @@ class OpenApiConfig(private val keycloakInfo: KeycloakInfo) : OpenApiCustomizer 
           val propertyName = propertyAnnotation?.name.orEmpty().ifEmpty { property.name }
           var propertySchema = classSchema.properties?.get(propertyName)
 
-          if (
-              propertySchema != null && propertySchema.`$ref` != null && propertyAnnotation != null
-          ) {
+          if (propertySchema?.`$ref` != null && propertyAnnotation != null) {
             val composedSchema = ComposedSchema()
 
             if (propertyAnnotation.oneOf.isEmpty()) {
