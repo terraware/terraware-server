@@ -911,7 +911,7 @@ class NestedQueryBuilder(
           NestedQueryBuilder(dslContext, prefix.withSublist(sublistName), includeSortValues)
       if (criteria != null) {
         criteria.referencedSublists().filterTo(queryBuilder.flattenedSublists) {
-          it.sublist.isFlattened
+          it.parentTable == queryBuilder.prefix.searchTable && it.sublist.isFlattened
         }
         queryBuilder.addCondition(
             filterResults(SearchFieldPrefix(queryBuilder.prefix.searchTable), criteria, true)
