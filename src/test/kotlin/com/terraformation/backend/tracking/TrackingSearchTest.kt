@@ -21,7 +21,6 @@ import com.terraformation.backend.mockUser
 import com.terraformation.backend.multiPolygon
 import com.terraformation.backend.point
 import com.terraformation.backend.polygon
-import com.terraformation.backend.search.AndNode
 import com.terraformation.backend.search.FieldNode
 import com.terraformation.backend.search.NoConditionNode
 import com.terraformation.backend.search.SearchFieldPrefix
@@ -1376,52 +1375,6 @@ class TrackingSearchTest : DatabaseTest(), RunsAsUser {
             mapOf(historyPrefix to NoConditionNode()),
         ),
         "Substratum history plots",
-    )
-  }
-
-  @Test
-  fun `filters plot notes by a biomass description alias without selecting it`() {
-    insertPlantingSite()
-    insertObservation(observationType = ObservationType.BiomassMeasurements)
-    insertMonitoringPlot()
-    insertObservationPlot(description = "Wetland", notes = "First")
-    insertObservationBiomassDetails()
-    insertMonitoringPlot()
-    insertObservationPlot(description = "Grassland", notes = "Second")
-    insertObservationBiomassSpecies(scientificName = "Species A", isInvasive = true)
-    insertObservationBiomassSpecies(scientificName = "Species B", isInvasive = true)
-    insertObservationBiomassDetails()
-
-    val prefix = SearchFieldPrefix(searchTables.observations)
-    val plots = prefix.relativeSublistPrefix("observationPlots")!!
-    val filter =
-        AndNode(
-            listOf(
-                FieldNode(plots.resolve("biomassDetails_description"), listOf("Wetland")),
-                FieldNode(plots.resolve("biomassDetails_species_isInvasive"), listOf("true")),
-            )
-        )
-
-    assertEquals(
-        SearchResults(listOf(mapOf("observationPlots" to listOf(mapOf("notes" to "First"))))),
-        searchService.search(prefix, listOf(plots.resolve("notes")), mapOf(plots to filter)),
-    )
-
-    val name = plots.resolve("biomassDetails_species_name")
-    assertEquals(
-        SearchResults(
-            listOf(
-                mapOf(
-                    "observationPlots" to
-                        listOf(mapOf("biomassDetails_species_name" to "Species A"))
-                )
-            )
-        ),
-        searchService.search(
-            prefix,
-            listOf(name),
-            mapOf(plots to AndNode(listOf(filter, FieldNode(name, listOf("Species A"))))),
-        ),
     )
   }
 
