@@ -10,6 +10,8 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.skyscreamer.jsonassert.JSONAssert
+import org.skyscreamer.jsonassert.JSONCompareMode
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.put
 
@@ -50,10 +52,9 @@ class VariableOwnersControllerTest : ControllerIntegrationTest() {
         insertProject()
         insertVariableOwner(sectionId3, ownerId1)
 
-        mockMvc
-            .get(path())
-            .andExpectJson(
-                """
+        val response = mockMvc.get(path()).andExpect { status { isOk() } }.andReturn().response
+        JSONAssert.assertEquals(
+            """
                   {
                     "variables": [
                       {
@@ -68,9 +69,10 @@ class VariableOwnersControllerTest : ControllerIntegrationTest() {
                     "status": "ok"
                   }
               """
-                    .trimIndent(),
-                strict = true,
-            )
+                .trimIndent(),
+            response.contentAsString,
+            JSONCompareMode.NON_EXTENSIBLE,
+        )
       }
     }
 

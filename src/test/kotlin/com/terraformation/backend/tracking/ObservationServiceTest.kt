@@ -485,7 +485,8 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
       insertObservationRequestedSubstratum(substratumId = substratumId)
       insertObservationRequestedSubstratum(substratumId = secondSubstratumId)
       service.assignPlotsToNewObservation(upcomingId)
-      val upcomingPlots = observationPlotsDao.fetchByObservationId(upcomingId)
+      val upcomingPlots =
+          dslContext.fetch(OBSERVATION_PLOTS, OBSERVATION_PLOTS.OBSERVATION_ID.eq(upcomingId))
       assertEquals(2, upcomingPlots.size, "Upcoming observation is preassigned in both strata")
 
       eventPublisher.clear()
@@ -497,10 +498,10 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
                   mapOf(ObservationType.BaselineSurvey to { it.copy(variance = BigDecimal("75")) })
           ),
       )
-      assertEquals(
+      assertTableEquals(
           upcomingPlots,
-          observationPlotsDao.fetchByObservationId(upcomingId),
           "An edit with unchanged counts preserves upcoming assignments",
+          where = OBSERVATION_PLOTS.OBSERVATION_ID.eq(upcomingId),
       )
       plantingSiteEventPublisher.assertEventNotPublished<PlantingSitePlotCountsUpdatedEvent>()
       eventPublisher.assertEventNotPublished<ObservationPlotsReassignedEvent>()

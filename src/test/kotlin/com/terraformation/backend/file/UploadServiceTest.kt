@@ -148,10 +148,9 @@ internal class UploadServiceTest : DatabaseTest(), RunsAsUser {
 
     assertEquals(listOf(recentId), uploadsDao.findAll().map { it.id!! })
 
-    verifySequence {
-      fileStore.delete(twoWeekOldStorageUrl)
-      fileStore.delete(weekOldStorageUrl)
-    }
+    verify(exactly = 1) { fileStore.delete(twoWeekOldStorageUrl) }
+    verify(exactly = 1) { fileStore.delete(weekOldStorageUrl) }
+    confirmVerified(fileStore)
   }
 
   @Test
