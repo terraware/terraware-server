@@ -13,6 +13,35 @@ import org.junit.jupiter.api.Test
 
 internal class SearchServiceAliasedFieldTest : SearchServiceTest() {
   @Test
+  fun `filters nested accessions by a bag alias with and without selecting bags`() {
+    bagsDao.insert(BagsRow(accessionId = accessionId1, bagNumber = "A"))
+    bagsDao.insert(BagsRow(accessionId = accessionId1, bagNumber = "B"))
+
+    val prefix = SearchFieldPrefix(tables.facilities)
+    val accessions = prefix.withSublist("accessions")
+    val bagNumber = accessions.resolve("bagNumber")
+
+    assertEquals(
+        SearchResults(listOf(mapOf("accessions" to listOf(mapOf("accessionNumber" to "XYZ"))))),
+        searchService.search(
+            prefix,
+            listOf(accessions.resolve("accessionNumber")),
+            mapOf(accessions to FieldNode(bagNumber, listOf("A", "B"))),
+        ),
+        "Two matching bags should return the accession only once",
+    )
+    assertEquals(
+        SearchResults(listOf(mapOf("accessions" to listOf(mapOf("bags_number" to "A"))))),
+        searchService.search(
+            prefix,
+            listOf(accessions.resolve("bags_number")),
+            mapOf(accessions to FieldNode(bagNumber, listOf("A"))),
+        ),
+        "Only the matching bag should be returned",
+    )
+  }
+
+  @Test
   fun `can select a flattened alias in a flattened sublist`() {
     val prefix = SearchFieldPrefix(tables.facilities)
 
