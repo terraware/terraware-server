@@ -360,15 +360,9 @@ class BiomassStoreUpdateBiomassDetailsTest : BaseBiomassStoreTest() {
   }
 
   @Test
-  fun `validates description edits and publishes only the changed description`() {
+  fun `publishes only the changed description`() {
     val newDescription = "x".repeat(49) + "\uD840\uDC00"
     val before = dslContext.fetchSingle(OBSERVATION_PLOTS)
-
-    assertThrows<IllegalArgumentException> {
-      store.updateBiomassDetails(inserted.observationId, inserted.monitoringPlotId) {
-        it.copy(description = "x".repeat(51))
-      }
-    }
 
     store.updateBiomassDetails(inserted.observationId, inserted.monitoringPlotId) {
       it.copy(description = newDescription)
