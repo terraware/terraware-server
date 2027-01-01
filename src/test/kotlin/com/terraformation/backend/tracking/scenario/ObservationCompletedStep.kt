@@ -173,6 +173,7 @@ class ObservationCompletedStep(
           monitoringPlotId = monitoringPlotId,
           monitoringPlotHistoryId = scenario.monitoringPlotHistoryIds[monitoringPlotId]!!,
           observationId = observationId,
+          soilAssessment = if (herbaceousCoverPercent != null) "Soil Assessment" else null,
           statusId =
               if (status == ObservationPlotStatus.Completed) {
                 ObservationPlotStatus.Claimed

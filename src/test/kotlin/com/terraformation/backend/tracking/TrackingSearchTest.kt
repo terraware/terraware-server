@@ -252,9 +252,14 @@ class TrackingSearchTest : DatabaseTest(), RunsAsUser {
             observationType = ObservationType.BiomassMeasurements,
             completedTime = Instant.ofEpochSecond(7),
         )
-    insertObservationPlot(monitoringPlotId = exteriorPlotId9, isPermanent = false)
-    insertObservationBiomassDetails(
+    insertObservationPlot(
         description = "Biomass description",
+        isPermanent = false,
+        monitoringPlotId = exteriorPlotId9,
+        soilAssessment = "Looks like dirt to me",
+        soilType = SoilType.LoamySand,
+    )
+    insertObservationBiomassDetails(
         forestType = BiomassForestType.Mangrove,
         herbaceousCoverPercent = 33,
         monitoringPlotId = exteriorPlotId9,
@@ -262,8 +267,6 @@ class TrackingSearchTest : DatabaseTest(), RunsAsUser {
         salinityPpt = BigDecimal(15),
         smallTreesCountHigh = 50,
         smallTreesCountLow = 11,
-        soilAssessment = "Looks like dirt to me",
-        soilType = SoilType.LoamySand,
         tideId = MangroveTide.Low,
         tideTime = Instant.ofEpochSecond(1),
         waterDepthCm = 11,

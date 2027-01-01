@@ -1,5 +1,5 @@
 ALTER TABLE tracking.observation_plots
-    ADD COLUMN description VARCHAR(50),
+    ADD COLUMN description TEXT,
     ADD COLUMN soil_assessment TEXT,
     ADD COLUMN soil_type_id INTEGER REFERENCES tracking.soil_types;
 

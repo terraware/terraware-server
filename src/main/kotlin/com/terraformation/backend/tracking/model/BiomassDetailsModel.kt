@@ -275,9 +275,7 @@ data class BiomassDetailsModel<
       }
     }
 
-    if (description != null && description.length > 50) {
-      throw IllegalStateException("Description must not be longer than 50 characters.")
-    }
+    validatePlotDescription(description)
 
     // Map of tree number to list of stem numbers
     val treesByNumbers = trees.groupBy { it.treeNumber }
@@ -321,3 +319,9 @@ typealias ExistingBiomassDetailsModel =
     BiomassDetailsModel<ObservationId, MonitoringPlotId, RecordedTreeId>
 
 typealias NewBiomassDetailsModel = BiomassDetailsModel<Nothing?, Nothing?, Nothing?>
+
+internal fun validatePlotDescription(description: String?) {
+  require(description == null || description.length <= 50) {
+    "Description must not be longer than 50 characters."
+  }
+}

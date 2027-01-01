@@ -60,6 +60,7 @@ import com.terraformation.backend.tracking.model.NewBiomassDetailsModel
 import com.terraformation.backend.tracking.model.NewRecordedTreeModel
 import com.terraformation.backend.tracking.model.ObservationModule
 import com.terraformation.backend.tracking.model.RecordedTreeModel
+import com.terraformation.backend.tracking.model.validatePlotDescription
 import jakarta.inject.Named
 import org.jooq.Condition
 import org.jooq.DSLContext
@@ -758,6 +759,7 @@ class BiomassStore(
           }
 
       val updated = updateFunc(existing).sanitizeForForestType()
+      validatePlotDescription(updated.description)
 
       val changedFrom = existing.toEventValues(updated)
       val changedTo = updated.toEventValues(existing)

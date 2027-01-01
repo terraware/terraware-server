@@ -1414,15 +1414,17 @@ class ObservationScenarioV2Test : ObservationScenarioTest() {
               isAdHoc = isAdHoc,
               observationType = observationType,
           )
-      insertObservationPlot(completedBy = user.userId)
-      insertObservationBiomassDetails(
+      insertObservationPlot(
+          completedBy = user.userId,
           description = "Forest plot",
+          soilAssessment = "Moist soil",
+          soilType = SoilType.Loam,
+      )
+      insertObservationBiomassDetails(
           forestType = BiomassForestType.Terrestrial,
           herbaceousCoverPercent = 25,
           smallTreesCountLow = 5,
           smallTreesCountHigh = 10,
-          soilAssessment = "Moist soil",
-          soilType = SoilType.Loam,
       )
       val speciesId = insertSpecies()
       insertObservationBiomassSpecies(speciesId = speciesId, isThreatened = true)

@@ -616,7 +616,6 @@ import com.terraformation.backend.db.tracking.tables.records.StratumPlotSelectio
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_BIOMASS_ADDITIONAL_SPECIES
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_BIOMASS_DETAILS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_BIOMASS_QUADRAT_SPECIES
-import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_PLOTS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVED_PLOT_SPECIES_TOTALS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVED_SITE_SPECIES_TOTALS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVED_STRATUM_SPECIES_TOTALS
@@ -4102,13 +4101,10 @@ abstract class DatabaseBackedTest {
   fun insertObservationBiomassDetails(
       observationId: ObservationId = inserted.observationId,
       monitoringPlotId: MonitoringPlotId = inserted.monitoringPlotId,
-      description: String? = null,
       forestType: BiomassForestType = BiomassForestType.Terrestrial,
       smallTreesCountLow: Int = 0,
       smallTreesCountHigh: Int = 0,
       herbaceousCoverPercent: Int = 0,
-      soilAssessment: String = "Soil Assessment",
-      soilType: SoilType? = null,
       waterDepthCm: Int? = null,
       salinityPpt: BigDecimal? = null,
       ph: BigDecimal? = null,
@@ -4133,17 +4129,6 @@ abstract class DatabaseBackedTest {
         )
 
     observationBiomassDetailsDao.insert(row)
-
-    with(OBSERVATION_PLOTS) {
-      dslContext
-          .update(this)
-          .set(DESCRIPTION, description)
-          .set(SOIL_ASSESSMENT, soilAssessment)
-          .set(SOIL_TYPE_ID, soilType)
-          .where(OBSERVATION_ID.eq(observationId))
-          .and(MONITORING_PLOT_ID.eq(monitoringPlotId))
-          .execute()
-    }
   }
 
   fun insertObservationBiomassSpecies(
@@ -4393,6 +4378,7 @@ abstract class DatabaseBackedTest {
       claimedTime: Instant? = if (claimedBy != null) clock.instant() else null,
       createdBy: UserId = inserted.userId,
       createdTime: Instant = clock.instant(),
+      description: String? = null,
       isPermanent: Boolean = false,
       monitoringPlotId: MonitoringPlotId = inserted.monitoringPlotId,
       monitoringPlotHistoryId: MonitoringPlotHistoryId =
@@ -4401,6 +4387,8 @@ abstract class DatabaseBackedTest {
       observationId: ObservationId = inserted.observationId,
       notes: String? = null,
       observedTime: Instant? = null,
+      soilAssessment: String? = null,
+      soilType: SoilType? = null,
       statusId: ObservationPlotStatus =
           when {
             completedTime != null -> ObservationPlotStatus.Completed
@@ -4416,6 +4404,7 @@ abstract class DatabaseBackedTest {
             completedTime = completedTime,
             createdBy = createdBy,
             createdTime = createdTime,
+            description = description,
             isPermanent = isPermanent,
             observationId = observationId,
             notes = notes,
@@ -4424,6 +4413,8 @@ abstract class DatabaseBackedTest {
             modifiedTime = createdTime,
             monitoringPlotHistoryId = monitoringPlotHistoryId,
             monitoringPlotId = monitoringPlotId,
+            soilAssessment = soilAssessment,
+            soilTypeId = soilType,
             statusId = statusId,
         )
 

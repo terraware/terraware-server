@@ -28,14 +28,16 @@ class BiomassStoreUpdateBiomassDetailsTest : BaseBiomassStoreTest() {
     insertSubstratum()
     insertMonitoringPlot(isAdHoc = true)
     insertObservation(isAdHoc = true, observationType = ObservationType.BiomassMeasurements)
-    insertObservationPlot(completedBy = user.userId)
-    insertObservationBiomassDetails(
+    insertObservationPlot(
+        completedBy = user.userId,
         description = "Original description",
+        soilAssessment = "Original soil assessment",
+        soilType = SoilType.Loam,
+    )
+    insertObservationBiomassDetails(
         herbaceousCoverPercent = 10,
         smallTreesCountLow = 1,
         smallTreesCountHigh = 4,
-        soilAssessment = "Original soil assessment",
-        soilType = SoilType.Loam,
     )
   }
 
@@ -184,14 +186,12 @@ class BiomassStoreUpdateBiomassDetailsTest : BaseBiomassStoreTest() {
   fun `clears mangrove-only values when changing from mangrove to terrestrial`() {
     dslContext.deleteFrom(OBSERVATION_BIOMASS_DETAILS).execute()
     insertObservationBiomassDetails(
-        description = "Original description",
         forestType = BiomassForestType.Mangrove,
         herbaceousCoverPercent = 10,
         ph = BigDecimal.ONE,
         salinityPpt = BigDecimal.TWO,
         smallTreesCountLow = 1,
         smallTreesCountHigh = 4,
-        soilAssessment = "Original soil assessment",
         tideId = MangroveTide.Low,
         tideTime = Instant.EPOCH,
         waterDepthCm = 1,
@@ -240,14 +240,12 @@ class BiomassStoreUpdateBiomassDetailsTest : BaseBiomassStoreTest() {
   fun `updates mangrove-only values`() {
     dslContext.deleteFrom(OBSERVATION_BIOMASS_DETAILS).execute()
     insertObservationBiomassDetails(
-        description = "Original description",
         forestType = BiomassForestType.Mangrove,
         herbaceousCoverPercent = 10,
         ph = BigDecimal.ONE,
         salinityPpt = BigDecimal.TWO,
         smallTreesCountLow = 1,
         smallTreesCountHigh = 4,
-        soilAssessment = "Original soil assessment",
         tideId = MangroveTide.Low,
         tideTime = Instant.EPOCH,
         waterDepthCm = 1,
@@ -308,14 +306,12 @@ class BiomassStoreUpdateBiomassDetailsTest : BaseBiomassStoreTest() {
   fun `can clear mangrove-only water measurements`() {
     dslContext.deleteFrom(OBSERVATION_BIOMASS_DETAILS).execute()
     insertObservationBiomassDetails(
-        description = "Original description",
         forestType = BiomassForestType.Mangrove,
         herbaceousCoverPercent = 10,
         ph = BigDecimal.ONE,
         salinityPpt = BigDecimal.TWO,
         smallTreesCountLow = 1,
         smallTreesCountHigh = 4,
-        soilAssessment = "Original soil assessment",
         tideId = MangroveTide.Low,
         tideTime = Instant.EPOCH,
         waterDepthCm = 1,
@@ -364,8 +360,14 @@ class BiomassStoreUpdateBiomassDetailsTest : BaseBiomassStoreTest() {
   }
 
   @Test
-  fun `omits unmodified values from events`() {
+  fun `validates description edits and publishes only the changed description`() {
     val before = dslContext.fetchSingle(OBSERVATION_PLOTS)
+
+    assertThrows<IllegalArgumentException> {
+      store.updateBiomassDetails(inserted.observationId, inserted.monitoringPlotId) {
+        it.copy(description = "x".repeat(51))
+      }
+    }
 
     store.updateBiomassDetails(inserted.observationId, inserted.monitoringPlotId) {
       it.copy(description = "New description")
