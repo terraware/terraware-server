@@ -811,6 +811,11 @@ class NestedQueryBuilder(
     }
   }
 
+  /**
+   * Adds a field to the list of fields the caller wants to get back in the search results.
+   *
+   * If the field is in a sublist, adds it to the sublist query, creating the query if needed.
+   */
   private fun addSelectField(fieldPath: SearchFieldPath) {
     val relativeField = fieldPath.relativeTo(prefix)
 
@@ -882,6 +887,7 @@ class NestedQueryBuilder(
     }
   }
 
+  /** Returns the [NestedQueryBuilder] for a nested sublist, creating it if needed. */
   private fun getSublistQuery(relativeField: SearchFieldPath): NestedQueryBuilder {
     if (!relativeField.isNested) {
       throw IllegalArgumentException("Cannot get sublist for non-nested field $relativeField")
