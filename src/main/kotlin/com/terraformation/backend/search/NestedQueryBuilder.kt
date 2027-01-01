@@ -910,12 +910,15 @@ class NestedQueryBuilder(
       val queryBuilder =
           NestedQueryBuilder(dslContext, prefix.withSublist(sublistName), includeSortValues)
       if (criteria != null) {
-        criteria.referencedSublists().filterTo(queryBuilder.flattenedSublists) {
-          it.parentTable == queryBuilder.prefix.searchTable && it.sublist.isFlattened
+        val root = queryBuilder.prefix.searchTable
+        val joinedTables = mutableSetOf(root)
+        for (reference in criteria.referencedSublists()) {
+          if (reference.parentTable in joinedTables && reference.sublist.isFlattened) {
+            queryBuilder.flattenedSublists.add(reference)
+            joinedTables.add(reference.sublist.searchTable)
+          }
         }
-        queryBuilder.addCondition(
-            filterResults(SearchFieldPrefix(queryBuilder.prefix.searchTable), criteria, true)
-        )
+        queryBuilder.addCondition(filterResults(SearchFieldPrefix(root), criteria, true))
       }
       queryBuilder
     }

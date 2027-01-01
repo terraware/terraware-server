@@ -1379,29 +1379,23 @@ class TrackingSearchTest : DatabaseTest(), RunsAsUser {
   }
 
   @Test
-  fun `filters biomass details by plot description without selecting plot fields`() {
+  fun `filters plot notes by a biomass description alias without selecting it`() {
     insertPlantingSite()
     insertObservation(observationType = ObservationType.BiomassMeasurements)
     insertMonitoringPlot()
-    insertObservationPlot(description = "Wetland")
-    insertObservationBiomassDetails(herbaceousCoverPercent = 33)
+    insertObservationPlot(description = "Wetland", notes = "First")
+    insertObservationBiomassDetails()
     insertMonitoringPlot()
-    insertObservationPlot(description = "Grassland")
-    insertObservationBiomassDetails(herbaceousCoverPercent = 50)
+    insertObservationPlot(description = "Grassland", notes = "Second")
+    insertObservationBiomassDetails()
 
     val prefix = SearchFieldPrefix(searchTables.observations)
-    val details = prefix.relativeSublistPrefix("biomassDetails")!!
-    val filter = FieldNode(prefix.resolve("biomassDetails.description"), listOf("Wetland"))
+    val plots = prefix.relativeSublistPrefix("observationPlots")!!
+    val filter = FieldNode(plots.resolve("biomassDetails_description"), listOf("Wetland"))
 
     assertEquals(
-        SearchResults(
-            listOf(mapOf("biomassDetails" to listOf(mapOf("herbaceousCoverPercent" to "33"))))
-        ),
-        searchService.search(
-            prefix,
-            listOf(prefix.resolve("biomassDetails.herbaceousCoverPercent")),
-            mapOf(details to filter),
-        ),
+        SearchResults(listOf(mapOf("observationPlots" to listOf(mapOf("notes" to "First"))))),
+        searchService.search(prefix, listOf(plots.resolve("notes")), mapOf(plots to filter)),
     )
   }
 
