@@ -24,10 +24,10 @@ import io.swagger.v3.oas.annotations.media.ArraySchema
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.Min
+import jakarta.validation.constraints.Size
 import jakarta.ws.rs.BadRequestException
 import java.math.BigDecimal
 import java.time.Instant
-import org.hibernate.validator.constraints.CodePointLength
 import org.locationtech.jts.geom.Point
 
 data class BiomassSpeciesPayload(
@@ -474,7 +474,7 @@ data class ExistingBiomassMeasurementPayload(
             "either all be present or all be absent if forestType is Mangrove."
 )
 data class NewBiomassMeasurementPayload(
-    @field:CodePointLength(max = 50) val description: String?,
+    @field:Size(max = 50) val description: String?,
     val forestType: BiomassForestType,
     @Schema(minimum = "0", maximum = "100") //
     val herbaceousCoverPercent: Int,
