@@ -321,7 +321,7 @@ typealias ExistingBiomassDetailsModel =
 typealias NewBiomassDetailsModel = BiomassDetailsModel<Nothing?, Nothing?, Nothing?>
 
 internal fun validatePlotDescription(description: String?) {
-  require(description == null || description.length <= 50) {
+  require(description == null || description.codePointCount(0, description.length) <= 50) {
     "Description must not be longer than 50 characters."
   }
 }

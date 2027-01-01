@@ -361,6 +361,7 @@ class BiomassStoreUpdateBiomassDetailsTest : BaseBiomassStoreTest() {
 
   @Test
   fun `validates description edits and publishes only the changed description`() {
+    val newDescription = "x".repeat(49) + "\uD840\uDC00"
     val before = dslContext.fetchSingle(OBSERVATION_PLOTS)
 
     assertThrows<IllegalArgumentException> {
@@ -370,17 +371,17 @@ class BiomassStoreUpdateBiomassDetailsTest : BaseBiomassStoreTest() {
     }
 
     store.updateBiomassDetails(inserted.observationId, inserted.monitoringPlotId) {
-      it.copy(description = "New description")
+      it.copy(description = newDescription)
     }
 
-    val expected = before.copy().apply { description = "New description" }
+    val expected = before.copy().apply { description = newDescription }
 
     assertTableEquals(expected)
 
     eventPublisher.assertEventPublished(
         BiomassDetailsUpdatedEvent(
             changedFrom = BiomassDetailsUpdatedEventValues(description = "Original description"),
-            changedTo = BiomassDetailsUpdatedEventValues(description = "New description"),
+            changedTo = BiomassDetailsUpdatedEventValues(description = newDescription),
             monitoringPlotId = inserted.monitoringPlotId,
             observationId = inserted.observationId,
             organizationId = inserted.organizationId,
