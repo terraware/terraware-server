@@ -3968,19 +3968,16 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               herbaceousCoverPercent = 0,
               smallTreesCountLow = 0,
               smallTreesCountHigh = 0,
-              soilAssessment = "Soil",
               nextTreeNumber = if (includeSpecies) 2 else 1,
           )
       )
       assertEquals(if (includeSpecies) 1 else 0, recordedTreesDao.count(), "Recorded trees")
-      assertEquals(
-          ObservationPlotStatus.Completed,
+      val plot =
           observationPlotsDao
               .fetchByObservationPlotId(ObservationPlotId(observationId, plotId))
               .single()
-              .statusId,
-          "Plot status",
-      )
+      assertEquals(ObservationPlotStatus.Completed, plot.statusId, "Plot status")
+      assertEquals("Soil", plot.soilAssessment, "Soil assessment")
       assertTableEmpty(RECORDED_PLANTS)
       eventPublisher.assertEventPublished(ObservationCompletedEvent(observationId))
       assertTableEquals(
@@ -4785,11 +4782,14 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               completedTime = clock.instant,
               createdBy = user.userId,
               createdTime = clock.instant,
+              description = "Basic biomass details",
               isPermanent = false,
               modifiedBy = user.userId,
               modifiedTime = clock.instant,
               observedTime = observedTime,
               notes = "Notes",
+              soilAssessment = "Basic soil assessment",
+              soilTypeId = SoilType.ClayLoam,
               statusId = ObservationPlotStatus.Completed,
               monitoringPlotHistoryId = latestPlotHistoryId,
           ),
@@ -4801,13 +4801,10 @@ class ObservationServiceTest : DatabaseTest(), RunsAsDatabaseUser {
           ObservationBiomassDetailsRecord(
               observationId = observationId,
               monitoringPlotId = plotId,
-              description = "Basic biomass details",
               forestTypeId = BiomassForestType.Terrestrial,
               herbaceousCoverPercent = 0,
               smallTreesCountLow = 0,
               smallTreesCountHigh = 0,
-              soilAssessment = "Basic soil assessment",
-              soilTypeId = SoilType.ClayLoam,
               nextTreeNumber = 1,
           ),
           "Biomass details table",

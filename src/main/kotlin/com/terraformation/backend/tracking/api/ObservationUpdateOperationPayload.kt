@@ -22,6 +22,8 @@ import com.terraformation.backend.tracking.model.ExistingRecordedTreeModel
 import com.terraformation.backend.tracking.model.NewRecordedTreeModel
 import com.terraformation.backend.util.patchNullable
 import io.swagger.v3.oas.annotations.media.Schema
+import jakarta.validation.constraints.Size
+import jakarta.validation.valueextraction.Unwrapping
 import java.math.BigDecimal
 import java.time.Instant
 import java.util.Optional
@@ -139,7 +141,7 @@ data class DeleteBiomassSpeciesOperationPayload(
 
 @JsonTypeName("Biomass")
 data class BiomassUpdateOperationPayload(
-    val description: Optional<String>?,
+    @field:Size(max = 50, payload = [Unwrapping.Unwrap::class]) val description: Optional<String>?,
     val forestType: BiomassForestType?,
     val herbaceousCoverPercent: Int?,
     val ph: Optional<BigDecimal>?,

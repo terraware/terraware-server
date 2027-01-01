@@ -275,10 +275,6 @@ data class BiomassDetailsModel<
       }
     }
 
-    if (description != null && description.length > 50) {
-      throw IllegalStateException("Description must not be longer than 50 characters.")
-    }
-
     // Map of tree number to list of stem numbers
     val treesByNumbers = trees.groupBy { it.treeNumber }
 

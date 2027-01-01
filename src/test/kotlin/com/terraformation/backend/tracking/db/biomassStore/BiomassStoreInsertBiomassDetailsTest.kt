@@ -19,6 +19,7 @@ import com.terraformation.backend.db.tracking.tables.records.ObservationBiomassS
 import com.terraformation.backend.db.tracking.tables.records.RecordedTreesRecord
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_BIOMASS_QUADRAT_DETAILS
 import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_BIOMASS_SPECIES
+import com.terraformation.backend.db.tracking.tables.references.OBSERVATION_PLOTS
 import com.terraformation.backend.db.tracking.tables.references.RECORDED_TREES
 import com.terraformation.backend.point
 import com.terraformation.backend.tracking.db.ObservationNotFoundException
@@ -222,21 +223,28 @@ class BiomassStoreInsertBiomassDetailsTest : BaseBiomassStoreTest() {
             waterDepthCm = 2,
         )
 
+    val plots = dslContext.fetch(OBSERVATION_PLOTS)
+
     store.insertBiomassDetails(observationId, plotId, model)
 
+    plots
+        .single { it.observationId == observationId }
+        .apply {
+          description = "description"
+          soilAssessment = "soil"
+          soilTypeId = SoilType.Sand
+        }
+    assertTableEquals(plots)
     assertTableEquals(
         ObservationBiomassDetailsRecord(
             observationId = observationId,
             monitoringPlotId = plotId,
-            description = "description",
             forestTypeId = BiomassForestType.Mangrove,
             herbaceousCoverPercent = 10,
             ph = BigDecimal.valueOf(6.5),
             salinityPpt = BigDecimal.valueOf(20),
             smallTreesCountHigh = 10,
             smallTreesCountLow = 0,
-            soilAssessment = "soil",
-            soilTypeId = SoilType.Sand,
             tideId = MangroveTide.High,
             tideTime = Instant.ofEpochSecond(123),
             waterDepthCm = 2,

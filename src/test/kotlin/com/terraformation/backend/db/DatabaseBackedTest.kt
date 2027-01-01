@@ -4101,13 +4101,10 @@ abstract class DatabaseBackedTest {
   fun insertObservationBiomassDetails(
       observationId: ObservationId = inserted.observationId,
       monitoringPlotId: MonitoringPlotId = inserted.monitoringPlotId,
-      description: String? = null,
       forestType: BiomassForestType = BiomassForestType.Terrestrial,
       smallTreesCountLow: Int = 0,
       smallTreesCountHigh: Int = 0,
       herbaceousCoverPercent: Int = 0,
-      soilAssessment: String = "Soil Assessment",
-      soilType: SoilType? = null,
       waterDepthCm: Int? = null,
       salinityPpt: BigDecimal? = null,
       ph: BigDecimal? = null,
@@ -4117,7 +4114,6 @@ abstract class DatabaseBackedTest {
   ) {
     val row =
         ObservationBiomassDetailsRow(
-            description = description,
             forestTypeId = forestType,
             herbaceousCoverPercent = herbaceousCoverPercent,
             monitoringPlotId = monitoringPlotId,
@@ -4127,8 +4123,6 @@ abstract class DatabaseBackedTest {
             salinityPpt = salinityPpt,
             smallTreesCountHigh = smallTreesCountHigh,
             smallTreesCountLow = smallTreesCountLow,
-            soilAssessment = soilAssessment,
-            soilTypeId = soilType,
             tideId = tideId,
             tideTime = tideTime,
             waterDepthCm = waterDepthCm,
@@ -4384,6 +4378,7 @@ abstract class DatabaseBackedTest {
       claimedTime: Instant? = if (claimedBy != null) clock.instant() else null,
       createdBy: UserId = inserted.userId,
       createdTime: Instant = clock.instant(),
+      description: String? = null,
       isPermanent: Boolean = false,
       monitoringPlotId: MonitoringPlotId = inserted.monitoringPlotId,
       monitoringPlotHistoryId: MonitoringPlotHistoryId =
@@ -4392,6 +4387,8 @@ abstract class DatabaseBackedTest {
       observationId: ObservationId = inserted.observationId,
       notes: String? = null,
       observedTime: Instant? = null,
+      soilAssessment: String? = null,
+      soilType: SoilType? = null,
       statusId: ObservationPlotStatus =
           when {
             completedTime != null -> ObservationPlotStatus.Completed
@@ -4407,6 +4404,7 @@ abstract class DatabaseBackedTest {
             completedTime = completedTime,
             createdBy = createdBy,
             createdTime = createdTime,
+            description = description,
             isPermanent = isPermanent,
             observationId = observationId,
             notes = notes,
@@ -4415,6 +4413,8 @@ abstract class DatabaseBackedTest {
             modifiedTime = createdTime,
             monitoringPlotHistoryId = monitoringPlotHistoryId,
             monitoringPlotId = monitoringPlotId,
+            soilAssessment = soilAssessment,
+            soilTypeId = soilType,
             statusId = statusId,
         )
 

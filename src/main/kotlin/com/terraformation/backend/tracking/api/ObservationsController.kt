@@ -358,7 +358,7 @@ class ObservationsController(
   fun completePlotObservation(
       @PathVariable observationId: ObservationId,
       @PathVariable plotId: MonitoringPlotId,
-      @RequestBody payload: CompletePlotObservationRequestPayload,
+      @RequestBody @Valid payload: CompletePlotObservationRequestPayload,
   ): SimpleSuccessResponsePayload {
     observationService.completePlot(
         observationId = observationId,
@@ -394,7 +394,7 @@ class ObservationsController(
   fun updateCompletedObservationPlot(
       @PathVariable observationId: ObservationId,
       @PathVariable plotId: MonitoringPlotId,
-      @RequestBody payload: UpdateObservationRequestPayload,
+      @RequestBody @Valid payload: UpdateObservationRequestPayload,
   ): SimpleSuccessResponsePayload {
     val includesQuantityUpdates =
         payload.updates.any { update ->
@@ -804,7 +804,7 @@ class ObservationsController(
   @Operation(summary = "Records a new completed ad-hoc observation.")
   @PostMapping("/adHoc")
   fun completeAdHocObservation(
-      @RequestBody payload: CompleteAdHocObservationRequestPayload
+      @RequestBody @Valid payload: CompleteAdHocObservationRequestPayload
   ): CompleteAdHocObservationResponsePayload {
     val (observationId, plotId) =
         observationService.completeAdHocObservation(
@@ -1069,6 +1069,7 @@ data class ObservationMonitoringPlotCoordinatesPayload(
 
 data class CompleteAdHocObservationRequestPayload(
     @Schema(description = "Biomass Measurements. Required for biomass measurement observations")
+    @field:Valid
     val biomassMeasurements: NewBiomassMeasurementPayload?,
     val conditions: Set<ObservableCondition>,
     @Schema(description = "Use longitude first in coordinate system. Defaults to false.")
@@ -1096,6 +1097,7 @@ data class CompletePlotObservationRequestPayload(
         description =
             "Biomass measurements. Required for biomass observations; omitted for monitoring observations."
     )
+    @field:Valid
     val biomassMeasurements: NewBiomassMeasurementPayload? = null,
     val conditions: Set<ObservableCondition>,
     @Schema(description = "Use longitude first in coordinate system. Defaults to false.")
@@ -1320,6 +1322,7 @@ data class UpdateObservationRequestPayload(
                         "Changes are all-or-nothing; if any of them fails, none of them is applied."
             )
     )
+    @field:Valid
     val updates: List<ObservationUpdateOperationPayload>,
 )
 

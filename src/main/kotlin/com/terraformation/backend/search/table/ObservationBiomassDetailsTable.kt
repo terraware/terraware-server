@@ -47,38 +47,39 @@ class ObservationBiomassDetailsTable(private val tables: SearchTables) : SearchT
     }
   }
 
-  override val fields: List<SearchField> =
-      listOf(
-          textField("description", OBSERVATION_BIOMASS_DETAILS.DESCRIPTION),
-          enumField("forestType", OBSERVATION_BIOMASS_DETAILS.FOREST_TYPE_ID),
-          integerField(
-              "herbaceousCoverPercent",
-              OBSERVATION_BIOMASS_DETAILS.HERBACEOUS_COVER_PERCENT,
-          ),
-          integerField("numPlants") { table ->
-            DSL.field(
-                DSL.select(DSL.countDistinct(RECORDED_TREES.TREE_NUMBER))
-                    .from(RECORDED_TREES)
-                    .where(sameObservationPlot(table))
-            )
-          },
-          integerField("numSpecies") { table ->
-            DSL.field(
-                DSL.select(DSL.countDistinct(RECORDED_TREES.BIOMASS_SPECIES_ID))
-                    .from(RECORDED_TREES)
-                    .where(sameObservationPlot(table))
-            )
-          },
-          noWater(bigDecimalField("ph", OBSERVATION_BIOMASS_DETAILS.PH)),
-          integerField("smallTreesCountHigh", OBSERVATION_BIOMASS_DETAILS.SMALL_TREES_COUNT_HIGH),
-          integerField("smallTreesCountLow", OBSERVATION_BIOMASS_DETAILS.SMALL_TREES_COUNT_LOW),
-          noWater(bigDecimalField("salinity", OBSERVATION_BIOMASS_DETAILS.SALINITY_PPT)),
-          textField("soilAssessment", OBSERVATION_BIOMASS_DETAILS.SOIL_ASSESSMENT),
-          enumField("soilType", OBSERVATION_BIOMASS_DETAILS.SOIL_TYPE_ID),
-          noWater(enumField("tide", OBSERVATION_BIOMASS_DETAILS.TIDE_ID)),
-          noWater(timestampField("tideTime", OBSERVATION_BIOMASS_DETAILS.TIDE_TIME)),
-          noWater(integerField("waterDepth", OBSERVATION_BIOMASS_DETAILS.WATER_DEPTH_CM)),
-      )
+  override val fields: List<SearchField> by lazy {
+    listOf(
+        aliasField("description", "observationPlot_description"),
+        enumField("forestType", OBSERVATION_BIOMASS_DETAILS.FOREST_TYPE_ID),
+        integerField(
+            "herbaceousCoverPercent",
+            OBSERVATION_BIOMASS_DETAILS.HERBACEOUS_COVER_PERCENT,
+        ),
+        integerField("numPlants") { table ->
+          DSL.field(
+              DSL.select(DSL.countDistinct(RECORDED_TREES.TREE_NUMBER))
+                  .from(RECORDED_TREES)
+                  .where(sameObservationPlot(table))
+          )
+        },
+        integerField("numSpecies") { table ->
+          DSL.field(
+              DSL.select(DSL.countDistinct(RECORDED_TREES.BIOMASS_SPECIES_ID))
+                  .from(RECORDED_TREES)
+                  .where(sameObservationPlot(table))
+          )
+        },
+        noWater(bigDecimalField("ph", OBSERVATION_BIOMASS_DETAILS.PH)),
+        integerField("smallTreesCountHigh", OBSERVATION_BIOMASS_DETAILS.SMALL_TREES_COUNT_HIGH),
+        integerField("smallTreesCountLow", OBSERVATION_BIOMASS_DETAILS.SMALL_TREES_COUNT_LOW),
+        noWater(bigDecimalField("salinity", OBSERVATION_BIOMASS_DETAILS.SALINITY_PPT)),
+        aliasField("soilAssessment", "observationPlot_soilAssessment"),
+        aliasField("soilType", "observationPlot_soilType"),
+        noWater(enumField("tide", OBSERVATION_BIOMASS_DETAILS.TIDE_ID)),
+        noWater(timestampField("tideTime", OBSERVATION_BIOMASS_DETAILS.TIDE_TIME)),
+        noWater(integerField("waterDepth", OBSERVATION_BIOMASS_DETAILS.WATER_DEPTH_CM)),
+    )
+  }
 
   override val defaultOrderFields: List<OrderField<*>>
     get() =

@@ -21,7 +21,7 @@ class BiomassStoreUpdateBiomassQuadratDetailsTest : BaseBiomassStoreTest() {
     insertSubstratum()
     insertMonitoringPlot(isAdHoc = true)
     insertObservation(isAdHoc = true, observationType = ObservationType.BiomassMeasurements)
-    insertObservationPlot(completedBy = user.userId)
+    insertObservationPlot(completedBy = user.userId, soilAssessment = "Original soil assessment")
     insertObservationBiomassDetails()
     insertObservationBiomassQuadratDetails(
         description = "Original description",
