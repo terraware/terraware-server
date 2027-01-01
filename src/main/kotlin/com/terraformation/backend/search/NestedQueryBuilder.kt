@@ -625,12 +625,17 @@ class NestedQueryBuilder(
    *
    * @throws IllegalStateException The query has already been rendered.
    */
-  fun addSelectFields(
-      fields: Collection<SearchFieldPath>,
-      criteria: Map<SearchFieldPrefix, SearchNode>,
-  ) {
+  fun addSelectFields(fields: Collection<SearchFieldPath>) {
     assertNotRendered()
-    fields.forEach { addSelectField(it, criteria) }
+    fields.forEach { addSelectField(it) }
+  }
+
+  /** Apply filters after all flattened joins for selected and sorted fields are known. */
+  fun addFilters(criteria: Map<SearchFieldPrefix, SearchNode>) {
+    if (isRoot() || prefix in criteria) {
+      addCondition(filterResults(prefix, criteria[prefix]))
+    }
+    sublistQueryBuilders.values.forEach { it.addFilters(criteria) }
   }
 
   /**
@@ -809,14 +814,9 @@ class NestedQueryBuilder(
   /**
    * Adds a field to the list of fields the caller wants to get back in the search results.
    *
-   * If the field is in a sublist, adds it to the sublist query, creating the query if needed. If
-   * the [fieldPath] matches a prefix in the [criteria] map, the sublist query will filter based on
-   * that [SearchNode].
+   * If the field is in a sublist, adds it to the sublist query, creating the query if needed.
    */
-  private fun addSelectField(
-      fieldPath: SearchFieldPath,
-      criteria: Map<SearchFieldPrefix, SearchNode>,
-  ) {
+  private fun addSelectField(fieldPath: SearchFieldPath) {
     val relativeField = fieldPath.relativeTo(prefix)
 
     addFlattenedSublists(relativeField)
@@ -832,9 +832,7 @@ class NestedQueryBuilder(
     } else if (relativeField.isNested) {
       // Prefix = a.b, fieldName = a.b.c.d => make a sublist "c" to hold field "d"
       val sublistName = getSublistName(relativeField)
-      val sublistQuery =
-          getSublistQuery(relativeField, criteria[prefix.relativeSublistPrefix(sublistName)])
-      sublistQuery.addSelectField(fieldPath, criteria)
+      getSublistQuery(relativeField).addSelectField(fieldPath)
       selectFieldPositions.computeIfAbsent(sublistName) { nextSelectFieldPosition++ }
     } else {
       val searchField = fieldPath.searchField
@@ -889,32 +887,16 @@ class NestedQueryBuilder(
     }
   }
 
-  /**
-   * Returns the [NestedQueryBuilder] for a nested sublist, creating it if needed.
-   *
-   * If [criteria] is specified, filter the sublist with that [SearchNode].
-   */
-  private fun getSublistQuery(
-      relativeField: SearchFieldPath,
-      criteria: SearchNode? = null,
-  ): NestedQueryBuilder {
+  /** Returns the [NestedQueryBuilder] for a nested sublist, creating it if needed. */
+  private fun getSublistQuery(relativeField: SearchFieldPath): NestedQueryBuilder {
     if (!relativeField.isNested) {
       throw IllegalArgumentException("Cannot get sublist for non-nested field $relativeField")
     }
 
     val sublistName = relativeField.sublists.first().name
 
-    // Retrieve the sublist query builder by name if it exists. Create it if it doesn't exist. When
-    // creating it, if searchCriteria is passed in, then add the filter to sublist query builder.
     return sublistQueryBuilders.computeIfAbsent(sublistName) {
-      val queryBuilder =
-          NestedQueryBuilder(dslContext, prefix.withSublist(sublistName), includeSortValues)
-      if (criteria != null) {
-        queryBuilder.addCondition(
-            filterResults(SearchFieldPrefix(relativeField.searchTable), criteria, true)
-        )
-      }
-      queryBuilder
+      NestedQueryBuilder(dslContext, prefix.withSublist(sublistName), includeSortValues)
     }
   }
 
@@ -1261,20 +1243,14 @@ class NestedQueryBuilder(
     }
   }
 
-  /**
-   * Returns a condition that filters search results based on [criteria].
-   *
-   * If this is for a sublist filter, then fewer left joins are needed for the
-   * `joinWithSecondaryTable`. [isSublistFilter] controls this.
-   */
-  fun filterResults(
+  /** Returns a condition that filters search results based on [criteria]. */
+  private fun filterResults(
       rootPrefix: SearchFieldPrefix,
       criteria: SearchNode? = null,
-      isSublistFilter: Boolean = false,
   ): Condition {
     // Filter out results the user doesn't have the ability to see. NestedQueryBuilder will include
     // the visibility check on the root table, but not on parent tables.
-    val rootTable = rootPrefix.root
+    val rootTable = rootPrefix.searchTable
     val rootCriterion = criteria ?: NoConditionNode()
     val conditions =
         listOfNotNull(
@@ -1284,15 +1260,11 @@ class NestedQueryBuilder(
 
     val primaryKeyFields = rootTable.primaryKeyFields
 
-    // the criteria for a sublist filter will already be in conditions instead of the secondary
-    // table joins since the conditions don't need the table joined
-    val secondaryTablesCriteria = if (isSublistFilter) NoConditionNode() else rootCriterion
-
     val subquery =
         joinWithSecondaryTables(
                 DSL.select(primaryKeyFields).from(rootTable.fromTable),
                 rootPrefix,
-                secondaryTablesCriteria,
+                rootCriterion,
             )
             .where(conditions)
 
@@ -1378,7 +1350,13 @@ class NestedQueryBuilder(
       rootPrefix: SearchFieldPrefix,
       criteria: SearchNode,
   ): SelectJoinStep<T> {
-    val referencedSublists = criteria.referencedSublists().distinctBy { it.sublist.searchTable }
+    // Correlate projected sublist fields with the current row instead of matching any sibling.
+    val outerTables =
+        if (isRoot()) emptySet() else flattenedSublists.map { it.sublist.searchTable }.toSet()
+    val referencedSublists =
+        (criteria.referencedSublists() - rootPrefix.referencedSublists().toSet())
+            .filterNot { it.sublist.searchTable in outerTables }
+            .distinctBy { it.sublist.searchTable }
     val referencedTables = referencedSublists.map { it.sublist.searchTable }.toSet()
 
     val joinedQuery =
@@ -1393,6 +1371,6 @@ class NestedQueryBuilder(
               )
         }
 
-    return joinForVisibility(joinedQuery, referencedTables, rootPrefix.root)
+    return joinForVisibility(joinedQuery, referencedTables, rootPrefix.searchTable)
   }
 }

@@ -116,11 +116,9 @@ class SearchService(private val dslContext: DSLContext) {
 
     val queryBuilder = NestedQueryBuilder(dslContext, aliasedRootPrefix, includeSortValues)
 
-    queryBuilder.addSelectFields(aliasedFields, aliasedCriteria)
+    queryBuilder.addSelectFields(aliasedFields)
     queryBuilder.addSortFields(aliasedSortOrder)
-    queryBuilder.addCondition(
-        queryBuilder.filterResults(aliasedRootPrefix, aliasedCriteria[aliasedRootPrefix])
-    )
+    queryBuilder.addFilters(aliasedCriteria)
 
     return queryBuilder
   }
