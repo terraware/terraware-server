@@ -83,8 +83,11 @@ class ObservationPlotsTable(private val tables: SearchTables) : SearchTable() {
       listOf(
           timestampField("claimedTime", OBSERVATION_PLOTS.CLAIMED_TIME),
           timestampField("completedTime", OBSERVATION_PLOTS.COMPLETED_TIME),
+          textField("description", OBSERVATION_PLOTS.DESCRIPTION),
           booleanField("isPermanent", OBSERVATION_PLOTS.IS_PERMANENT),
           textField("notes", OBSERVATION_PLOTS.NOTES),
+          textField("soilAssessment", OBSERVATION_PLOTS.SOIL_ASSESSMENT),
+          enumField("soilType", OBSERVATION_PLOTS.SOIL_TYPE_ID),
       )
 
   override val defaultOrderFields: List<OrderField<*>>
