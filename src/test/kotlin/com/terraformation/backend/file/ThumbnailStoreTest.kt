@@ -22,6 +22,7 @@ import java.time.Instant
 import javax.imageio.ImageIO
 import javax.imageio.stream.MemoryCacheImageInputStream
 import kotlin.random.Random
+import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -445,13 +446,26 @@ internal class ThumbnailStoreTest : DatabaseTest(), RunsAsUser {
     fun `leaves database row in place if deletion from file store fails`() {
       val rows = listOf(insertThumbnail(10, 10), insertThumbnail(20, 20))
 
-      fileStore.throwOnFile(rows[1].storageUrl!!)
+      val attempts = mutableListOf<URI>()
+      val failingFileStore = spyk(fileStore)
+      every { failingFileStore.delete(capture(attempts)) } answers
+          {
+            if (attempts.size == 2) {
+              throw IOException("Second delete failed")
+            }
+            callOriginal()
+          }
+      val thumbnailStore =
+          ThumbnailStore(clock, dslContext, failingFileStore, filesDao, thumbnailsDao, imageUtils)
 
-      assertThrows<IOException> { store.deleteThumbnails(fileId) }
+      assertThrows<IOException> { thumbnailStore.deleteThumbnails(fileId) }
 
-      fileStore.assertFileWasDeleted(rows[0].storageUrl!!)
-
-      assertEquals(listOf(rows[1]), thumbnailsDao.findAll())
+      assertThat(attempts).containsExactlyInAnyOrderElementsOf(rows.map { it.storageUrl!! })
+      fileStore.assertFileWasDeleted(attempts.first())
+      assertEquals(
+          rows.single { it.storageUrl == attempts.last() },
+          thumbnailsDao.findAll().single(),
+      )
     }
 
     @Test

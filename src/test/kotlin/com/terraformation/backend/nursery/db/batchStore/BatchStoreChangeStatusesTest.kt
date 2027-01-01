@@ -120,7 +120,7 @@ internal class BatchStoreChangeStatusesTest : BatchStoreTest() {
                 effectiveTime = updateTime,
             ),
         ),
-        batchQuantityHistoryDao.findAll().map { it.copy(id = null) },
+        batchQuantityHistoryDao.findAll().sortedBy { it.version }.map { it.copy(id = null) },
     )
   }
 

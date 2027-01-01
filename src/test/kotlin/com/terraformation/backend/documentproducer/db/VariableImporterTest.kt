@@ -223,7 +223,9 @@ class VariableImporterTest : DatabaseTest(), RunsAsUser {
           )
 
       val actualSelectOptionRows =
-          variableSelectOptionsDao.fetchByVariableId(tableColumnVariableRow1.id!!)
+          variableSelectOptionsDao.fetchByVariableId(tableColumnVariableRow1.id!!).sortedBy {
+            it.position
+          }
       val expectedSelectOptionRows =
           listOf(
               VariableSelectOptionsRow(

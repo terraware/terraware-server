@@ -313,28 +313,28 @@ class T0Store(
                     )
             )
 
-    val combined =
-        withdrawnSpecies
-            .unionAll(observedNotWithdrawnSpecies)
-            .orderBy(MONITORING_PLOTS.ID, DSL.field("species_id"))
-            .asTable("combined")
+    val combined = withdrawnSpecies.unionAll(observedNotWithdrawnSpecies).asTable("combined")
 
     val plotIdField = combined.field(MONITORING_PLOTS.ID)
     val speciesIdField = combined.field("species_id")!!
     val densityResultField = combined.field("density")
 
-    return dslContext.selectFrom(combined).fetchGroups(plotIdField).map { (plotId, records) ->
-      PlotSpeciesModel(
-          monitoringPlotId = plotId as MonitoringPlotId,
-          species =
-              records.map { record ->
-                OptionalSpeciesDensityModel(
-                    speciesId = record[speciesIdField] as SpeciesId,
-                    density = record[densityResultField] as BigDecimal?,
-                )
-              },
-      )
-    }
+    return dslContext
+        .selectFrom(combined)
+        .orderBy(plotIdField, speciesIdField)
+        .fetchGroups(plotIdField)
+        .map { (plotId, records) ->
+          PlotSpeciesModel(
+              monitoringPlotId = plotId as MonitoringPlotId,
+              species =
+                  records.map { record ->
+                    OptionalSpeciesDensityModel(
+                        speciesId = record[speciesIdField] as SpeciesId,
+                        density = record[densityResultField] as BigDecimal?,
+                    )
+                  },
+          )
+        }
   }
 
   fun assignT0PlotObservation(

@@ -794,7 +794,8 @@ class SplatServiceTest : DatabaseTest(), RunsAsDatabaseUser {
               skyColor = null,
           )
 
-      assertEquals(expected, service.getObservationSplatInfo(observationId, fileId))
+      val actual = service.getObservationSplatInfo(observationId, fileId)
+      assertEquals(expected, actual.copy(annotations = actual.annotations.sortedBy { it.id }))
     }
 
     @Test

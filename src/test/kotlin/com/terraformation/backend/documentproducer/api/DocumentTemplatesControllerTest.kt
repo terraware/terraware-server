@@ -3,6 +3,8 @@ package com.terraformation.backend.documentproducer.api
 import com.terraformation.backend.api.ControllerIntegrationTest
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.skyscreamer.jsonassert.JSONAssert
+import org.skyscreamer.jsonassert.JSONCompareMode
 import org.springframework.test.web.servlet.get
 
 class DocumentTemplatesControllerTest : ControllerIntegrationTest() {
@@ -16,10 +18,9 @@ class DocumentTemplatesControllerTest : ControllerIntegrationTest() {
       insertVariableManifest(documentTemplateId = documentTemplateId)
       val otherDocumentTemplateId = insertDocumentTemplate(name = "Other Document Template")
 
-      mockMvc
-          .get(path)
-          .andExpectJson(
-              """
+      val response = mockMvc.get(path).andExpect { status { isOk() } }.andReturn().response
+      JSONAssert.assertEquals(
+          """
                 {
                   "documentTemplates": [
                     {
@@ -34,9 +35,10 @@ class DocumentTemplatesControllerTest : ControllerIntegrationTest() {
                   ],
                   "status": "ok"
                 }"""
-                  .trimIndent(),
-              strict = true,
-          )
+              .trimIndent(),
+          response.contentAsString,
+          JSONCompareMode.NON_EXTENSIBLE,
+      )
     }
   }
 }

@@ -24,6 +24,7 @@ import java.net.URI
 import java.time.LocalDate
 import java.time.ZoneOffset
 import kotlin.random.Random
+import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.BeforeEach
@@ -61,8 +62,8 @@ class PublishedProjectDetailsStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       insertPublishedProjectDetails(dealName = "Published Details 2")
       insertProject(name = "Unpublished")
 
-      val expected =
-          listOf(
+      assertThat(store.fetchAll())
+          .containsExactlyInAnyOrder(
               PublishedProjectNameModel(
                   projectId = projectId1,
                   dealName = "Published Details 1",
@@ -72,7 +73,6 @@ class PublishedProjectDetailsStoreTest : DatabaseTest(), RunsAsDatabaseUser {
                   dealName = "Published Details 2",
               ),
           )
-      assertEquals(expected, store.fetchAll(), "Fetch All should return published projects from db")
     }
   }
 

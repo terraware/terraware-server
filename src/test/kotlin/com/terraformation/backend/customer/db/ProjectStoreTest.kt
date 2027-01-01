@@ -34,6 +34,7 @@ import com.terraformation.backend.db.default_schema.tables.references.ORGANIZATI
 import com.terraformation.backend.db.default_schema.tables.references.PROJECTS
 import com.terraformation.backend.db.default_schema.tables.references.PROJECT_INTERNAL_USERS
 import java.time.Instant
+import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.BeforeEach
@@ -624,14 +625,11 @@ class ProjectStoreTest : DatabaseTest(), RunsAsDatabaseUser {
           ),
       )
 
-      assertEquals(
-          listOf(
+      assertThat(store.fetchInternalUsers(projectId))
+          .containsExactlyInAnyOrder(
               createProjectInternalRow(roleName = "TheBestRole"),
               createProjectInternalRow(userId = userId2, roleName = "AnotherRole"),
-          ),
-          store.fetchInternalUsers(projectId),
-          "Should have added user to internal users",
-      )
+          )
       eventPublisher.assertEventsPublished(
           listOf(
               ProjectInternalUserAddedEvent(
@@ -800,18 +798,15 @@ class ProjectStoreTest : DatabaseTest(), RunsAsDatabaseUser {
       val userId2 = insertUser()
       insertProjectInternalUser(roleName = "Rock Star")
 
-      assertEquals(
-          listOf(
+      assertThat(store.fetchInternalUsers(projectId))
+          .containsExactlyInAnyOrder(
               createProjectInternalRow(role = ProjectInternalRole.ProjectLead),
               createProjectInternalRow(
                   userId = userId2,
                   roleName = "Rock Star",
                   createdBy = userId2,
               ),
-          ),
-          store.fetchInternalUsers(projectId),
-          "Should have 2 internal users",
-      )
+          )
     }
 
     @Test
