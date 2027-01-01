@@ -1406,6 +1406,23 @@ class TrackingSearchTest : DatabaseTest(), RunsAsUser {
         SearchResults(listOf(mapOf("observationPlots" to listOf(mapOf("notes" to "First"))))),
         searchService.search(prefix, listOf(plots.resolve("notes")), mapOf(plots to filter)),
     )
+
+    val name = plots.resolve("biomassDetails_species_name")
+    assertEquals(
+        SearchResults(
+            listOf(
+                mapOf(
+                    "observationPlots" to
+                        listOf(mapOf("biomassDetails_species_name" to "Species A"))
+                )
+            )
+        ),
+        searchService.search(
+            prefix,
+            listOf(name),
+            mapOf(plots to AndNode(listOf(filter, FieldNode(name, listOf("Species A"))))),
+        ),
+    )
   }
 
   @Test
