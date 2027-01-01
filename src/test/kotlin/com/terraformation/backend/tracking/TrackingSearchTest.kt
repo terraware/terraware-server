@@ -1379,6 +1379,33 @@ class TrackingSearchTest : DatabaseTest(), RunsAsUser {
   }
 
   @Test
+  fun `filters biomass details by plot description without selecting plot fields`() {
+    insertPlantingSite()
+    insertObservation(observationType = ObservationType.BiomassMeasurements)
+    insertMonitoringPlot()
+    insertObservationPlot(description = "Wetland")
+    insertObservationBiomassDetails(herbaceousCoverPercent = 33)
+    insertMonitoringPlot()
+    insertObservationPlot(description = "Grassland")
+    insertObservationBiomassDetails(herbaceousCoverPercent = 50)
+
+    val prefix = SearchFieldPrefix(searchTables.observations)
+    val details = prefix.relativeSublistPrefix("biomassDetails")!!
+    val filter = FieldNode(prefix.resolve("biomassDetails.description"), listOf("Wetland"))
+
+    assertEquals(
+        SearchResults(
+            listOf(mapOf("biomassDetails" to listOf(mapOf("herbaceousCoverPercent" to "33"))))
+        ),
+        searchService.search(
+            prefix,
+            listOf(prefix.resolve("biomassDetails.herbaceousCoverPercent")),
+            mapOf(details to filter),
+        ),
+    )
+  }
+
+  @Test
   fun `ad-hoc biomass searches return the plot number and exclude recorded plants`() {
     insertPlantingSite()
     val monitoringPlotId = insertMonitoringPlot(isAdHoc = true, plotNumber = 42)
