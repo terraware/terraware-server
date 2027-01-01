@@ -910,15 +910,7 @@ class NestedQueryBuilder(
       val queryBuilder =
           NestedQueryBuilder(dslContext, prefix.withSublist(sublistName), includeSortValues)
       if (criteria != null) {
-        val root = queryBuilder.prefix.searchTable
-        val joinedTables = mutableSetOf(root)
-        for (reference in criteria.referencedSublists()) {
-          if (reference.parentTable in joinedTables && reference.sublist.isFlattened) {
-            queryBuilder.flattenedSublists.add(reference)
-            joinedTables.add(reference.sublist.searchTable)
-          }
-        }
-        queryBuilder.addCondition(filterResults(SearchFieldPrefix(root), criteria, true))
+        queryBuilder.addCondition(filterResults(queryBuilder.prefix, criteria))
       }
       queryBuilder
     }
@@ -1267,20 +1259,11 @@ class NestedQueryBuilder(
     }
   }
 
-  /**
-   * Returns a condition that filters search results based on [criteria].
-   *
-   * If this is for a sublist filter, then fewer left joins are needed for the
-   * `joinWithSecondaryTable`. [isSublistFilter] controls this.
-   */
-  fun filterResults(
-      rootPrefix: SearchFieldPrefix,
-      criteria: SearchNode? = null,
-      isSublistFilter: Boolean = false,
-  ): Condition {
+  /** Returns a condition that filters search results based on [criteria]. */
+  fun filterResults(rootPrefix: SearchFieldPrefix, criteria: SearchNode? = null): Condition {
     // Filter out results the user doesn't have the ability to see. NestedQueryBuilder will include
     // the visibility check on the root table, but not on parent tables.
-    val rootTable = rootPrefix.root
+    val rootTable = rootPrefix.searchTable
     val rootCriterion = criteria ?: NoConditionNode()
     val conditions =
         listOfNotNull(
@@ -1290,15 +1273,11 @@ class NestedQueryBuilder(
 
     val primaryKeyFields = rootTable.primaryKeyFields
 
-    // the criteria for a sublist filter will already be in conditions instead of the secondary
-    // table joins since the conditions don't need the table joined
-    val secondaryTablesCriteria = if (isSublistFilter) NoConditionNode() else rootCriterion
-
     val subquery =
         joinWithSecondaryTables(
                 DSL.select(primaryKeyFields).from(rootTable.fromTable),
                 rootPrefix,
-                secondaryTablesCriteria,
+                rootCriterion,
             )
             .where(conditions)
 
@@ -1384,7 +1363,10 @@ class NestedQueryBuilder(
       rootPrefix: SearchFieldPrefix,
       criteria: SearchNode,
   ): SelectJoinStep<T> {
-    val referencedSublists = criteria.referencedSublists().distinctBy { it.sublist.searchTable }
+    val referencedSublists =
+        (criteria.referencedSublists() - rootPrefix.referencedSublists().toSet()).distinctBy {
+          it.sublist.searchTable
+        }
     val referencedTables = referencedSublists.map { it.sublist.searchTable }.toSet()
 
     val joinedQuery =
@@ -1399,6 +1381,6 @@ class NestedQueryBuilder(
               )
         }
 
-    return joinForVisibility(joinedQuery, referencedTables, rootPrefix.root)
+    return joinForVisibility(joinedQuery, referencedTables, rootPrefix.searchTable)
   }
 }

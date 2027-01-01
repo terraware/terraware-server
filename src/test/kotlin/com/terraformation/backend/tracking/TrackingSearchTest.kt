@@ -21,6 +21,7 @@ import com.terraformation.backend.mockUser
 import com.terraformation.backend.multiPolygon
 import com.terraformation.backend.point
 import com.terraformation.backend.polygon
+import com.terraformation.backend.search.AndNode
 import com.terraformation.backend.search.FieldNode
 import com.terraformation.backend.search.NoConditionNode
 import com.terraformation.backend.search.SearchFieldPrefix
@@ -1387,11 +1388,19 @@ class TrackingSearchTest : DatabaseTest(), RunsAsUser {
     insertObservationBiomassDetails()
     insertMonitoringPlot()
     insertObservationPlot(description = "Grassland", notes = "Second")
+    insertObservationBiomassSpecies(scientificName = "Species A", isInvasive = true)
+    insertObservationBiomassSpecies(scientificName = "Species B", isInvasive = true)
     insertObservationBiomassDetails()
 
     val prefix = SearchFieldPrefix(searchTables.observations)
     val plots = prefix.relativeSublistPrefix("observationPlots")!!
-    val filter = FieldNode(plots.resolve("biomassDetails_description"), listOf("Wetland"))
+    val filter =
+        AndNode(
+            listOf(
+                FieldNode(plots.resolve("biomassDetails_description"), listOf("Wetland")),
+                FieldNode(plots.resolve("biomassDetails_species_isInvasive"), listOf("true")),
+            )
+        )
 
     assertEquals(
         SearchResults(listOf(mapOf("observationPlots" to listOf(mapOf("notes" to "First"))))),
